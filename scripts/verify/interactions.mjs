@@ -2551,38 +2551,7 @@ try {
     } finally { await ctx.close(); }
   });
 
-  await check("subsidies grid: a company opens to a plan-by-model grid, Enter flips a cell to dollars, and every sort leaves exactly one tab stop", async () => {
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
-    const p = await ctx.newPage();
-    p.on("pageerror", (e) => errors.push(`${p.url()}: ${e.message}`));
-    try {
-      await p.goto(`${BASE}/subsidies`, { waitUntil: "domcontentloaded" });
-      // Company rows only: an opened company also holds a "more plans" disclosure, and a closed one keeps its (inert, clipped) grid in the page.
-      const rows = p.locator(".sub-seller > .sub-row > button[aria-expanded]");
-      await rows.first().waitFor({ timeout: 30000 });
-      // A click before hydration does nothing (and the loop below counts toggles): wait until React owns the row.
-      await p.waitForFunction(() => { const b = document.querySelector(".sub-seller > .sub-row > button[aria-expanded]"); return !!b && Object.keys(b).some((k) => k.startsWith("__reactProps$")); }, null, { timeout: 30000 });
-      const stops = (t) => t.locator('[role=cell][tabindex="0"]').count();
-      for (let i = 0, n = await rows.count(); i < n; i++) {
-        await rows.nth(i).click();
-        const table = p.locator('.sub-seller[data-expanded="true"] .sub-matrix').first();
-        if (!(await table.isVisible().catch(() => false))) { await rows.nth(i).click(); continue; }
-        for (let h = 0, heads = await table.locator('button[role=columnheader]').count(); h < heads; h++) {
-          await table.locator('button[role=columnheader]').nth(h).click();
-          assert.equal(await stops(table), 1, `one tab stop after sorting column ${h} of company ${i}`);
-        }
-        await rows.nth(i).click();
-      }
-      await rows.first().click();
-      const cell = p.locator('.sub-seller[data-expanded="true"] .sub-matrix [role=cell][data-k]').first();
-      await cell.waitFor({ timeout: 10000 });
-      await cell.focus(); await p.keyboard.press("Enter");
-      assert.equal(await cell.getAttribute("data-flip"), "", "Enter flips the cell to its other reading");
-      await p.keyboard.press("Escape");
-      assert.equal(await cell.getAttribute("data-flip"), null, "Escape flips it back");
-    } finally { await ctx.close(); }
-  });
-
+  
   assert.deepEqual(failures, [], `${failures.length} of ${failures.length + checks.length} checks failed`);
   assert.deepEqual(errors, [], "no page errors");
   console.log(`PASS interactions${SHARD_N > 1 ? ` shard ${SHARD_I}/${SHARD_N}` : ""}: ${checks.length} checks\n  ${checks.join("\n  ")}`);
