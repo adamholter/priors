@@ -20,7 +20,7 @@ const HEADS: { id: Col; label: string; sort?: ModelSort }[] = [
 function ColumnHead({ order, onSort, cost, indexName }: { order: Order; onSort: (id: ModelSort) => void; cost: boolean; indexName: string }) {
   const TIP: Partial<Record<Col, string>> = {
     rank: `Rank on ${indexName}, Priors' default ranking, at the model's best reasoning effort.`,
-    score: `Score on ${indexName}. Bars run 0 to 100; a gap marks a lower reasoning effort.`,
+    score: `Score on ${indexName} at the model's best reasoning effort. Bars run 0 to 100.`,
     released: "When the lab released it.",
     benchmarks: "How many benchmarks publish a result for it, any reasoning effort. Priors' estimates don't count.",
     cost: "Measured cost of one task at its best reasoning effort.",
@@ -80,14 +80,13 @@ const Row = memo(function Row({ x, showLab, cost, color }: { x: ModelItem; showL
         <span className="md-name">
           <LabLogo lab={x.labId} name={x.labName} color={x.labColor} size={20} />
           <span className="md-text">
-            <span className="md-title"><span className="md-trunc md-title-text" title={x.name}>{x.name}</span>{x.openWeights && <OpenIcon />}</span>
-            {sub && <span className="md-sub md-trunc">{sub}</span>}
+            <span className="md-title"><span className="md-trunc md-title-text" title={x.name}>{x.name}</span>{x.openWeights && <OpenIcon />}{sub && <span className="md-sub md-trunc">{sub}</span>}</span>
             <span className="md-line2 md-trunc">{line2}</span>
           </span>
         </span>
         <span className="md-c-score md-scorecell">
           {x.score != null && <span className={ranked ? "num md-num" : "num md-num md-grey"}>{x.score.toFixed(1)}</span>}
-          {ranked ? <ScoreBar score={x.score!} color={color} efforts={x.efforts} /> : <Why x={x} />}
+          {ranked ? <ScoreBar score={x.score!} color={color} /> : <Why x={x} />}
         </span>
         <span className={isNew(x.releaseDate) ? "md-c-released num md-new" : "md-c-released num"} title={dateText(x.releaseDate)} suppressHydrationWarning>{when}</span>
         <span className="md-c-benchmarks num">{x.benchmarks}</span>

@@ -4,7 +4,7 @@ import { IconArrowsSort, IconCalendar, IconCheck, IconLockOpen, IconSearch, Icon
 import { LabLogo } from "@/components/LabLogo";
 import { useLabColor } from "@/components/chart/echarts";
 import { useDismiss } from "@/components/use-popover";
-import { effortsText, lowerEfforts, MODEL_SORTS, nextOrder, reasonText, reasonWord, SINCE, type Effort, type Facet, type LabInfo, type ModelItem, type Order } from "@/lib/model-list";
+import { MODEL_SORTS, nextOrder, reasonText, reasonWord, SINCE, type Facet, type LabInfo, type ModelItem, type Order } from "@/lib/model-list";
 
 /** "/" focuses the search field from anywhere that is not a field. */
 export function useSlash(ref: RefObject<HTMLInputElement | null>) {
@@ -31,13 +31,11 @@ export function useMarkColor() {
   }, [color]);
 }
 
-/** A score on the fixed published 0 to 100 axis, never rescaled, so the leader does not read 100. With `efforts`, a thin gap in the bar marks each lower reasoning effort: one bar reads as a ladder up to the best. */
-export function ScoreBar({ score, color, efforts }: { score: number; color?: string; efforts?: Effort[] }) {
-  const pct = (v: number) => `${Math.max(0, Math.min(100, v))}%`;
-  const tip = efforts && efforts.length > 1 ? effortsText(efforts) : undefined;
+/** A score on the fixed published 0 to 100 axis, never rescaled, so the leader does not read 100. */
+export function ScoreBar({ score, color }: { score: number; color?: string }) {
   return (
-    <span className={tip ? "md-barwrap md-tip" : "md-barwrap"} {...(tip ? { "data-tip": tip, role: "img", "aria-label": `Efforts: ${tip}` } : { "aria-hidden": true })}>
-      <span className="md-bar"><i style={{ width: pct(score), ...(color ? { background: color } : {}) }} />{lowerEfforts(efforts, score).map((e) => <b key={e.effort} style={{ left: pct(e.score) }} />)}</span>
+    <span className="md-barwrap" aria-hidden="true">
+      <span className="md-bar"><i style={{ width: `${Math.max(0, Math.min(100, score))}%`, ...(color ? { background: color } : {}) }} /></span>
     </span>
   );
 }
