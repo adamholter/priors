@@ -6,6 +6,7 @@ import { barShare, scoringNote, type RankedVariant } from "@/engine";
 import { variantLabel } from "./chart/ParetoChart";
 import { markColor, markFillCss, useChartPalette } from "./chart/echarts";
 import { LabLogo } from "./LabLogo";
+import { useLogoWarmup } from "./use-logo-warmup";
 import { labTitle, shownScore, tieLabel, tiesOf, type Tie } from "@/lib/ranking-rows";
 import "./ranking-list.css";
 
@@ -50,6 +51,7 @@ export function RankingList({ ranked, labs, rows, limit, expanded, onToggle, sho
   const plain = useMemo(() => markFillCss(markColor(undefined, pal), pal), [pal]);
   const text = useCallback((r: RankedVariant) => (format ? format(r) : r.score.toFixed(1)), [format]);
   const ties = useMemo(() => tiesOf(ranked.map((r) => ({ id: r.variant.id, rank: r.rank, text: text(r) }))), [ranked, text]);
+  useLogoWarmup(ranked.map((r) => r.model.labId));
   const max = useMemo(() => Math.max(...rows.map((r) => r.score), 1), [rows]);
   // The click handler reads the latest props through a ref, so it stays the same function and memoized rows are not re-rendered by it.
   const latest = useRef({ onSelect, selected });
