@@ -43,7 +43,8 @@ describe("OpenCode Go's limits", () => {
   it("gives each plan's share of API price as fee over limit", () => {
     expect(1 / share("opencode_go::glm-5.3")).toBeCloseTo(50, 6);
     expect(1 / share("opencode_go_plus::glm-5.3")).toBeCloseTo(25, 6);
-    expect(1 / share("opencode_go_teams::glm-5.3")).toBeCloseTo(25.25, 6);
+    // Go Teams ($20 a member, two members at least) is not a plan one person can buy for $20, so it is not listed.
+    expect(points.some((p) => p.id.startsWith("opencode_go_teams"))).toBe(false);
     expect(1 / share("opencode_go::deepseek-v4.1-flash-1017")).toBeCloseTo(10, 6);
   });
   it("prices against the highest rate and covers a family's current revision", () => {
@@ -57,7 +58,8 @@ describe("OpenCode Go's limits", () => {
     const row = parseSubscriptions({ ...payload, points: [own] }, conventions, channels, new Date("2026-11-18T00:00:00Z"), points).find((r) => r.modelLabel === "GLM 5.3")!;
     const details = row.details as unknown as { plan: string; plans: { plan: string }[] };
     expect(details.plan).toBe("OpenCode Go");
-    expect(details.plans.map((p) => p.plan)).toEqual(expect.arrayContaining(["GLM Coding Pro", "OpenCode Go", "OpenCode Go Plus", "OpenCode Go Teams"]));
+    expect(details.plans.map((p) => p.plan)).toEqual(expect.arrayContaining(["GLM Coding Pro", "OpenCode Go", "OpenCode Go Plus"]));
+    expect(details.plans.some((p) => p.plan === "OpenCode Go Teams")).toBe(false);
   });
   it("drops Real API Pricing's Go rows, including models OpenCode no longer sells", () => {
     const stale = point("opencode_go::mimo-v2.5", "OpenCode Go", "Xiaomi", 0.0013, { model_display: "MiMo V2.5", price_usd: 10 });
@@ -66,7 +68,7 @@ describe("OpenCode Go's limits", () => {
   it("tags a promotional limit on every Go plan, until the limit drops back", () => {
     const kimi = (usage: [number, number, number]) => model("kimi-k3.1-pro", "Kimi K3.1 Pro", "moonshotai/kimi-k3.1-pro", 2, 10, 0.2, usage);
     const promo = parseOpenCodeGo(page, { data: [kimi([60, 120, 65])] }, mix, "2026-11-25");
-    expect(promo.map((p) => p.preliminary?.label)).toEqual(["Promotion", "Promotion", "Promotion"]);
+    expect(promo.map((p) => p.preliminary?.label)).toEqual(["Promotion", "Promotion"]);
     expect(promo[0].preliminary?.short).toMatch(/Gimme Kimi Phase 1/);
     expect(parseOpenCodeGo(page, { data: [kimi([15, 60, 20])] }, mix, "2026-11-22").some((p) => p.preliminary)).toBe(false);
     expect(points.some((p) => p.preliminary)).toBe(false);

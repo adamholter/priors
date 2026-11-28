@@ -37,7 +37,9 @@ const PRIORS_IDS: Record<string, string> = { "gemini-4-argon": "gemini-4" };
 /** OpenCode Go: the docs give each plan's fee, the model list each model's monthly dollar limit on each plan. Real API Pricing lags them, so they replace its rows. */
 export const OPENCODE_GO_DOCS = "https://opencode.ai/v2/docs/console/go";
 export const OPENCODE_GO_MODELS = "https://opencode.ai/inference/go/v1/models";
-const OPENCODE_PLANS = [{ planId: "opencode_go", plan: "OpenCode Go", key: "go" }, { planId: "opencode_go_plus", plan: "OpenCode Go Plus", key: "go-plus" }, { planId: "opencode_go_teams", plan: "OpenCode Go Teams", key: "go-teams" }];
+// Go Teams is left out: it is $20 per member with a two-member minimum, so nobody can buy it for $20, and one person pays $40 for
+// limits only $5 above Go's (Adam, 2026-11-28: "That's not a thing"). Go and Go Plus are what one person buys.
+const OPENCODE_PLANS = [{ planId: "opencode_go", plan: "OpenCode Go", key: "go" }, { planId: "opencode_go_plus", plan: "OpenCode Go Plus", key: "go-plus" }];
 const isOpenCodeGo = (id: string) => id.startsWith("opencode_go");
 
 /**
@@ -65,7 +67,7 @@ type OpenCodeModel = { id: string; name: string; canonical_id?: string | null; c
 export function parseOpenCodeGo(html: string, list: { data?: OpenCodeModel[] }, mix: TokenMix, date: string): Point[] {
   const text = html.replace(/<\/t[dh]>/g, " | ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
   const fee = (plan: string, unit: string) => { const m = new RegExp(`\\b${plan} \\| \\$(\\d+)/${unit}`).exec(text); if (!m) throw new Error(`OpenCode Go docs: no price for ${plan}; page changed?`); return Number(m[1]); };
-  const fees = [fee("Go", "month"), fee("Go Plus", "month"), fee("Go Teams", "member")];
+  const fees = [fee("Go", "month"), fee("Go Plus", "month")];
   const points = (list.data ?? []).flatMap((m) => {
     const usage = m.go?.monthly_usage, rate = m.cost?.text, input = rate?.input?.price, output = rate?.output?.price;
     if (!usage || m.go?.training || !input || !output) return [];
