@@ -38,9 +38,6 @@ export function startAnalytics(): Promise<PostHog> | null {
       capture_exceptions: true,
       before_send: (event) => (event?.event === "$exception" && isNoiseException(event.properties) ? null : event),
     });
-    // The Rank models A/B test (src/lib/ab-rank.ts): every event says which placement this visitor sees.
-    const place = document.documentElement.dataset.rankPlace;
-    if (place === "header" || place === "corner") posthog.register({ rank_placement: place });
     // The page-translation guard (DOM_GUARD_SCRIPT) stepped in: count it, with the languages, once per page.
     let guarded = false;
     window.addEventListener("priors:dom-guard", () => {
