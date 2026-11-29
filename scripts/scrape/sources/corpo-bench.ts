@@ -31,7 +31,7 @@ const money = (s: string) => { const m = s.match(/(≥|&ge;)?\s*\$([\d.,]+)/); r
 export function parseCorpoHome(html: string): { slugs: string[]; date?: string } {
   const board = html.match(/<section[^>]*data-board="corpo"[\s\S]*?<\/section>/)?.[0];
   if (!board) throw new Error("Corpo-Bench: Corpo Index board missing from the home page");
-  const slugs = [...new Set([...board.matchAll(/<a class="row\b[^"]*" href="\/models\/([^"/]+)\/"/g)].map((m) => m[1]))];
+  const slugs = [...new Set([...board.matchAll(/<a class="row\b[^"]*"[^>]*?\shref="\/models\/([^"/]+)\/"/g)].map((m) => m[1]))];
   if (!slugs.length) throw new Error("Corpo-Bench: no model rows on the home page");
   return { slugs, date: footerDate(html) };
 }
