@@ -283,6 +283,8 @@ const OVERRIDES: Record<string, BenchmarkSize | null> = {
   spectrobench: { tasks: 12, runs: 1, url: "https://spectrobench.ssh.codes" },
   // 76 daily games of seven prompts each, one play per model (the site's data.json).
   krillionbench: { tasks: 532, runs: 1, url: "https://krillion.infinite.games" },
+  // 500 sealed visits, one pass per model (visitbench.com; the 50 emergencies were also rerun five times, but the score uses the first pass).
+  visitbench: { tasks: 500, runs: 1, url: "https://visitbench.com/" },
   // Added 2026-11-27: 544 prompts in 136 families of four; each family is scored as a whole (family pass^4).
   hfe: { tasks: 544, url: "https://www.kaggle.com/benchmarks/deepmind/hfe" },
   // The board's own vote count on 2026-11-23 (its page data, `metadata.totalVotes`).

@@ -264,6 +264,8 @@ export const ALIASES: Record<string, string> = {
 const VALS_PUBLISHED_MODELS: Record<string, { id: string; name: string; lab: string; reasoning: boolean }> = {
   "ling 3.0 flash": { id: "aa-ling-3-0-flash", name: "Ling 3.0 Flash", lab: "ant-group", reasoning: true },
   "ling 3.0 flash fin": { id: "aa-ling-3-0-flash-fin", name: "Ling 3.0 Flash Fin", lab: "ant-group", reasoning: true },
+  // VisitBench's name for it; Artificial Analysis lists it as LingSante-3.1-flash.
+  "lingsante 3.1 flash": { id: "aa-lingsante-3-1-flash", name: "LingSante-3.1-flash", lab: "ant-group", reasoning: true },
   "nemotron 3 ultra": { id: "aa-nvidia-nemotron-3-ultra-550b-a55b", name: "Nemotron 3 Ultra 550B A55B", lab: "nvidia", reasoning: true },
   "nemotron 3.5 lightning": { id: "aa-nemotron-3-5-lightning", name: "Nemotron 3.5 Lightning", lab: "nvidia", reasoning: true },
   // RWE-Bench, GameFeel and Benchmark Heaven name it this way; Artificial Analysis already lists it under this id.
@@ -380,7 +382,7 @@ export function normalizeLabel(label: string, effortHint?: string): Normalized |
   // Hy4 preview and final Hy4 are different models, with different weights and scores, so "preview" is not noise here.
   if (/\bhy[\s-]*4[\s-]*preview\b/.test(cleaned)) return { ok: true, modelId: "hy-4-preview", modelName: "Hy4 preview", labId: "tencent", effort, reasoningFamily: true, cleaned };
   // Hy4 Flash (2026-11-16) is Tencent's cheaper, smaller Hy4, not Hy4 with a speed setting, so "flash" is not noise here either.
-  if (/\bhy[\s-]*4[\s-]*flash\b/.test(cleaned)) return { ok: true, modelId: "hy-4-flash", modelName: "Hy4 Flash", labId: "tencent", effort, reasoningFamily: true, cleaned };
+  if (/\b(?:hy|hunyuan)[\s-]*4[\s-]*flash\b/.test(cleaned)) return { ok: true, modelId: "hy-4-flash", modelName: "Hy4 Flash", labId: "tencent", effort, reasoningFamily: true, cleaned };
   // o1-preview (Sept 2024) and o1 (Dec 2024) are different models with different scores, so "preview" is not noise here either.
   // Kimi K2 Thinking is its own release (Nov 2025), not K2 in a thinking mode; "thinking" is stripped as noise below, so it is caught here.
   if (/\bkimi[\s-]*k2[\s-]*thinking\b/.test(cleaned)) return { ok: true, modelId: "kimi-k2-thinking", modelName: "Kimi K2 Thinking", labId: "moonshot", effort, reasoningFamily: true, cleaned };

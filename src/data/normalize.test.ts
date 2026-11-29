@@ -121,6 +121,8 @@ describe("normalizeLabel", () => {
     expect(normalizeLabel("Gemma 4 31B IT")).toMatchObject({ modelId: "gemma-4-31b-it", labId: "google" });
     expect(normalizeLabel("Ling 3.0 Flash")).toMatchObject({ modelId: "aa-ling-3-0-flash", labId: "ant-group" });
     expect(normalizeLabel("Ling 3.0 Flash Fin")).toMatchObject({ modelId: "aa-ling-3-0-flash-fin", labId: "ant-group" });
+    expect(normalizeLabel("LingSante 3.1 Flash")).toMatchObject({ modelId: "aa-lingsante-3-1-flash", labId: "ant-group" });
+    expect(normalizeLabel("Hunyuan 4 Flash")).toMatchObject({ modelId: "hy-4-flash", labId: "tencent" });
     expect(normalizeLabel("Nemotron 3 Ultra")).toMatchObject({ modelId: "aa-nvidia-nemotron-3-ultra-550b-a55b", labId: "nvidia" });
     expect(normalizeLabel("Nemotron 3.5 Lightning")).toMatchObject({ modelId: "aa-nemotron-3-5-lightning", labId: "nvidia" });
     expect(normalizeLabel("Mercury 2.5")).toMatchObject({ modelId: "mercury-2.5", labId: "inception" });
