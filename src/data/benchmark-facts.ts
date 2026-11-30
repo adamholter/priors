@@ -421,6 +421,8 @@ const OVERRIDES: Record<string, BenchmarkFacts> = {
   "bh-ugi-writing": { grading: "automatic" },
   "aa-ttft": { grading: "automatic" },
   hearingbench: { grading: "mixed", gradingNote: "Word and sentence clips are scored by rule; the other tiers are read and scored by Claude Opus 5.5." },
+  // Added 2026-11-30: Adam's observational sycophancy bench from real agent logs; conversations stay private, counts are public.
+  yesman: { test: "private", testNote: "The conversations are private agent logs (Adam Holter's and consenting Wrapped by Adam sharers); only the per-model counts, the judge instructions and the code are public.", testUrl: "https://github.com/adamholter/yesman-bench", released: "2026-11-30", grading: "llm-judge", gradingNote: "Claude Haiku 5.5 and GPT-6 Luna judge each exchange blind; a moment counts only when both see pushback, and the two scores are averaged." },
   // Added 2026-11-22: Priors' own board of visitors' rankings; there is no test set, the votes keep coming.
   priorsbench: { test: "private", testNote: "There is no test set: the votes are the rankings people finish on Priors, which keep arriving.", testUrl: "https://mypriors.com/priorsbench", released: "2026-11-22", refreshed: true, grading: "human-votes" },
   // Added 2026-11-23 by hand from mazebench.com/blog ("Introducing MazeBench", 28 July 2026): anyone can play the world on the site, and

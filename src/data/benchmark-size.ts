@@ -196,6 +196,7 @@ const RESEARCHED: Record<string, BenchmarkSize> = {
   "gamefeel-v1.5.2": {"tasks":12,"url":"https://github.com/kodasdream/gamefeel-benchmark"},
   "gdpx": {"tasks":206,"runs":3,"url":"https://gdpx.semianalysis.com"},
   "hearingbench": {"tasks":100,"url":"https://hearing-bench.adamholter.chatgpt.site/"},
+  "yesman": {"tasks":420,"url":"https://github.com/adamholter/yesman-bench"},
   "honeybench-v0.2": {"tasks":20,"runs":10,"url":"https://goodhartlabs.com/honeybench"},
   "humanitys-sixth-sense": {"tasks":522,"runs":3,"url":"https://labs.scale.com/leaderboard/hss"},
   "julius-deepfinance": {"tasks":21,"runs":10,"url":"https://arxiv.org/html/2611.10926"},
