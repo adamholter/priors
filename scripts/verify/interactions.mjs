@@ -1430,7 +1430,8 @@ try {
       // Choose the left side from the picker.
       await c.getByRole("button", { name: /First ranking/ }).click();
       await c.getByPlaceholder(/Search people/).fill("artificial");
-      await c.getByRole("button", { name: /Artificial Analysis/ }).first().click();
+      // Visitors publish rankings named after it ("Artificial Analysis Index"), so pick the preset itself.
+      await c.getByRole("button", { name: /Artificial Analysis/ }).filter({ hasText: "Preset mix" }).first().click();
       assert.equal((await c.locator(".cmp-sides .cmp-card-title").first().innerText()).trim(), "Artificial Analysis", "the picker sets the side");
       // A reload from the link shows the same comparison.
       await c.reload({ waitUntil: "domcontentloaded" });
