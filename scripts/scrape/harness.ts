@@ -40,12 +40,12 @@ export function makeContext(sourceId: string, log = (m: string) => console.log(`
     fetchText: async (url, init) => (await fetchWithRetry(url, init)).text(),
     fetchJson: async (url, init) => (await fetchWithRetry(url, init)).json(),
     // One Chromium for the whole run, a fresh context per page: launching a browser per page cost ~1-2s each.
-    withPage: async (url, fn) => {
+    withPage: async (url, fn, opts) => {
       const browser = await sharedBrowser();
       const context = await browser.newContext({ userAgent: UA, viewport: { width: 1440, height: 1200 } });
       try {
         const page = await context.newPage();
-        await page.goto(url, { waitUntil: "networkidle", timeout: 90_000 });
+        await page.goto(url, { waitUntil: opts?.waitUntil ?? "networkidle", timeout: 90_000 });
         return await fn(page);
       } finally { await context.close(); }
     },

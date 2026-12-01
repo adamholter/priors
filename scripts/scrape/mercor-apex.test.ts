@@ -17,7 +17,13 @@ describe("Mercor APEX OWE-Bench (config board)", () => {
     expect(fable.ci![1]).toBeCloseTo(63);
     expect(rows.find((r) => r.modelLabel === "Gemini 4 Argon")?.effort).toBe("high");
     expect(normalizeLabel(fable.modelLabel)).toMatchObject({ ok: true, modelId: "claude-fable-5.2" });
-    expect(rows.length).toBeGreaterThanOrEqual(13);
+    expect(rows.find((r) => r.modelLabel === "GPT-6.2 Astra")).toMatchObject({ value: 67.2, effort: "max" });
+    expect(normalizeLabel("GPT-6.2 Astra")).toMatchObject({ ok: true, modelId: "gpt-6.2-astra" });
+    expect(normalizeLabel("Gemini 4 Neon")).toMatchObject({ ok: true, modelId: "gemini-4-neon" });
+    expect(rows.length).toBeGreaterThanOrEqual(17);
+  });
+  it("renders the page in Chromium and stops at DOM ready: Cloudflare 403s plain fetches and the page never goes network idle", () => {
+    expect(config).toMatchObject({ browser: true, waitUntil: "domcontentloaded" });
   });
   it("throws when the board is gone, so the last scores stand", () => {
     expect(() => parseBoard(config, page([]))).toThrow(/no array at props\.pageProps\.benchmarks/);

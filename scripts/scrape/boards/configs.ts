@@ -21,7 +21,9 @@ export const BOARDS: BoardConfig[] = [
   {
     // Mercor's APEX page ships every board it runs in __NEXT_DATA__; OpenWorldEngineer launched November 12, 2026. Headline is Mean@8 with
     // a 95% interval across tasks (`error` is the half-width). Mercor names Reflection's Beam 1.0 just "Beam".
-    id: "owe-bench", sourceId: "mercor-apex", name: "OpenWorldEngineer (OWE-Bench)", shortName: "OWE-Bench", url: "https://openworldengineer.mercor.com", fetch: "https://www.mercor.com/apex/",
+    // Since November 30, 2026 Cloudflare answers plain HTTP clients with 403; headless Chromium with a desktop user agent still gets the page.
+    // The page keeps connections open and never reaches network idle; __NEXT_DATA__ is in the server HTML, so DOM ready is enough.
+    id: "owe-bench", sourceId: "mercor-apex", name: "OpenWorldEngineer (OWE-Bench)", shortName: "OWE-Bench", url: "https://openworldengineer.mercor.com", fetch: "https://www.mercor.com/apex/", browser: true, waitUntil: "domcontentloaded",
     reader: "nextData", rows: "props.pageProps.benchmarks[leaderboardKey=open-world-engineer-leaderboard].globalLeaderboard",
     label: "model.modelName", value: "passScores[pass=mean-8].score", ciHalf: "passScores[pass=mean-8].error", effort: "model.effort",
     details: { mercorModelId: "model.modelId", "best-8": "passScores[pass=best-8].score", elo: "passScores[pass=elo].score" },

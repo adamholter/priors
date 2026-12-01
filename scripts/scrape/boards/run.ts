@@ -16,6 +16,8 @@ interface BoardBase {
   fetch?: string;
   /** Render with headless Chromium first, for pages that build the board in the browser. */
   browser?: boolean;
+  /** With `browser`: stop waiting at this load state instead of network idle (for pages with open connections that never go idle). */
+  waitUntil?: "load" | "domcontentloaded";
   /** Source id in the snapshot and the scrape log; default the benchmark id. */
   sourceId?: string;
   unit: BenchmarkUnit;
@@ -91,9 +93,9 @@ export function boardBenchmark(c: BoardConfig): Benchmark {
   };
 }
 
-export async function fetchBoard(ctx: ScrapeContext, c: Pick<BoardBase, "url" | "fetch" | "browser">): Promise<string> {
+export async function fetchBoard(ctx: ScrapeContext, c: Pick<BoardBase, "url" | "fetch" | "browser" | "waitUntil">): Promise<string> {
   const url = c.fetch ?? c.url;
-  return c.browser ? ctx.withPage(url, (page) => page.content()) : ctx.fetchText(url);
+  return c.browser ? ctx.withPage(url, (page) => page.content(), c.waitUntil ? { waitUntil: c.waitUntil } : undefined) : ctx.fetchText(url);
 }
 
 /** Parse one board; throws when it parses fewer than `minRows`, so only this board fails. */

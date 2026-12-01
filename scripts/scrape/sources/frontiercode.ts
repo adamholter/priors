@@ -3,7 +3,8 @@
  * /data/frontier-code-2.0/data.json with the same per-model x effort shape. 1.1 (07.07.26) stays as
  * history: "Main" (100 tasks) and "Extended" (150 tasks); the Diamond subset is deprecated and skipped.
  * The leaderboard is a client component hydrated from a static JSON document at
- * /data/frontiercode-leaderboard/data.json — scores are `new_score` (mergeability %)
+ * /data/frontier-code-1.1/data.json (moved from /data/frontiercode-leaderboard/ on 30 Nov 2026, when
+ * the 1.1 board was cut to 8 models) — scores are `new_score` (mergeability %)
  * per model × reasoning effort × subset, with per-task cost and a flag rate for
  * runs caught consulting solution-bearing sources. The page itself is archived for
  * provenance; v1 (1.0) rows in the payload are ignored.
@@ -12,7 +13,7 @@ import type { Source, ScrapeResult, RawRow, Benchmark } from "../../../src/data/
 
 const SITE = "https://cognition.com";
 const PAGE = `${SITE}/frontiercode`;
-const DATA = `${SITE}/data/frontiercode-leaderboard/data.json`;
+const DATA = `${SITE}/data/frontier-code-1.1/data.json`;
 const DATA_2 = `${SITE}/data/frontier-code-2.0/data.json`;
 
 const isNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);

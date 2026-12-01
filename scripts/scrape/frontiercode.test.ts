@@ -11,7 +11,7 @@ const ctx = {
   now: "2026-10-27T00:00:00.000Z", log: () => undefined,
   fetchText: async (url: string) => {
     if (url.endsWith("/frontier-code-2.0/data.json")) return fixture("frontiercode-2.0.json");
-    if (url.endsWith("/frontiercode-leaderboard/data.json")) return fixture("frontiercode-1.1.json");
+    if (url.endsWith("/frontier-code-1.1/data.json")) return fixture("frontiercode-1.1.json");
     return "<html></html>";
   },
 } as unknown as ScrapeContext;
@@ -27,7 +27,8 @@ describe("FrontierCode source", () => {
     const xhigh = fable.find((x) => x.effort === "xhigh")!;
     expect(xhigh.value).toBeCloseTo(32.44, 6);
     expect(xhigh.costUsd).toBe(8.68);
-    expect(r.rows.some((x) => x.benchmarkId === "frontiercode-1.1-main" && x.modelLabel === "Claude Opus 5.5")).toBe(true);
+    expect(r.rows.some((x) => x.benchmarkId === "frontiercode-1.1-main" && x.modelLabel === "Claude Sonnet 5")).toBe(true);
+    expect(r.rows.find((x) => x.benchmarkId === "frontiercode-1.1-extended" && x.modelLabel === "Claude Opus 4.6" && x.effort === "max")?.value).toBeCloseTo(42.9, 6);
   });
 });
 

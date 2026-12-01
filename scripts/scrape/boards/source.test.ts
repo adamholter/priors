@@ -61,7 +61,7 @@ describe("config boards", () => {
     const r = await boards.scrape(ctxServing(pages));
     expect(r.benchmarks.map((b) => b.id)).toEqual(["company-agent-bench"]);
     expect(r.rows.every((x) => x.benchmarkId === "company-agent-bench")).toBe(true);
-    expect(r.notes?.some((n) => /^mercor-apex FAILED: 404/.test(n))).toBe(true);
+    expect(r.notes?.some((n) => /^mercor-apex FAILED: no browser in tests/.test(n))).toBe(true);
     await expect(boards.scrape(ctxServing({}))).rejects.toThrow(/every board failed/);
   });
 });
