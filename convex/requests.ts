@@ -22,7 +22,7 @@ function guard(token: string) {
 async function readable(ctx: QueryCtx, r: Doc<"requests">) {
   const files = await ctx.db.query("requestFiles").withIndex("by_request", (q) => q.eq("requestId", r._id)).collect();
   const linked = await Promise.all(files.flatMap((f) => (f.storageId ? [f as typeof f & { storageId: Id<"_storage"> }] : [])).map(async (f) => ({ id: f._id, name: f.name, type: f.type, size: f.size, url: await ctx.storage.getUrl(f.storageId) })));
-  return { id: r._id, kind: r.kind, text: r.text, url: r.url, contact: r.contact, context: r.context, handle: r.handle, createdAt: r.createdAt, status: r.status, files: linked };
+  return { id: r._id, kind: r.kind, benchmarkId: r.benchmarkId, text: r.text, url: r.url, contact: r.contact, context: r.context, handle: r.handle, createdAt: r.createdAt, status: r.status, files: linked };
 }
 
 /**
@@ -32,11 +32,11 @@ async function readable(ctx: QueryCtx, r: Doc<"requests">) {
  * nothing is stored.
  */
 export const submit = mutation({
-  args: { kind: requestKind, text: v.string(), url: v.optional(v.string()), contact: v.optional(v.string()), context: v.optional(v.string()), files: v.optional(v.array(v.id("requestFiles"))), client: v.optional(v.string()), website: v.optional(v.string()) },
+  args: { kind: requestKind, benchmarkId: v.optional(v.string()), text: v.string(), url: v.optional(v.string()), contact: v.optional(v.string()), context: v.optional(v.string()), files: v.optional(v.array(v.id("requestFiles"))), client: v.optional(v.string()), website: v.optional(v.string()) },
   returns: v.union(v.object({ ok: v.literal(true) }), v.object({ ok: v.literal(false), reason: v.union(v.literal("invalid"), v.literal("cooldown"), v.literal("full")), error: v.string() })),
-  handler: async (ctx, { kind, text, url, contact, context, files, client, website }) => {
+  handler: async (ctx, { kind, benchmarkId, text, url, contact, context, files, client, website }) => {
     if (website) return { ok: true as const };
-    const cleaned = cleanRequest({ kind, text, url, contact, context });
+    const cleaned = cleanRequest({ kind, benchmarkId, text, url, contact, context });
     if (!cleaned.ok) return { ok: false as const, reason: "invalid" as const, error: cleaned.error };
     // Files were uploaded a moment ago through /request-file, which gave the form their ids. One that is gone, old or already sent is refused.
     const fileIds = [...new Set(files ?? [])];
@@ -48,6 +48,11 @@ export const submit = mutation({
     const identity = await ctx.auth.getUserIdentity();
     const profile = identity ? await ctx.db.query("profiles").withIndex("by_clerk", (q) => q.eq("clerkId", identity.subject)).unique() : null;
     const key = clientKey(identity?.subject, client), now = Date.now();
+    // One open claim per benchmark from one sender: a second press would only be a second message to Adam.
+    if (cleaned.value.kind === "claim" && key !== "anon") {
+      const mine = await ctx.db.query("requests").withIndex("by_client", (q) => q.eq("client", key)).order("desc").take(50);
+      if (mine.some((r) => r.kind === "claim" && r.benchmarkId === cleaned.value.benchmarkId && r.status !== "done")) return { ok: false as const, reason: "invalid" as const, error: "You already claimed this one. Adam will write to you." };
+    }
     const last = await ctx.db.query("requests").withIndex("by_client", (q) => q.eq("client", key)).order("desc").first();
     const day = await ctx.db.query("requests").withIndex("by_created", (q) => q.gt("createdAt", now - DAY_MS)).take(cap());
     const limit = limitOf({ now, lastAt: last?.createdAt, dayCount: day.length, anonCount: day.filter((r) => !isAccountKey(r.client)).length, signedIn: !!identity, cap: cap() });

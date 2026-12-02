@@ -31,7 +31,7 @@ import type { SlicePeers } from "@/lib/benchmark-slices";
 import { metricChartOf } from "@/lib/benchmark-chart";
 import { benchmarkMetrics, benchmarkSeries } from "@/lib/benchmark-metrics";
 import { SiteHeader } from "@/components/SiteHeader";
-import { CreatorBlocks, CreatorPageProvider, type CreatorPage } from "./CreatorBlocks";
+import { CreatorBlocks, CreatorCover, CreatorPageProvider, type CreatorPage } from "./CreatorBlocks";
 import type { EmbedRow } from "@/lib/benchmark-embed";
 
 const fmt = formatBenchValue;
@@ -112,6 +112,7 @@ export function BenchmarkPage({ snapshot: base, benchmarkId, models, relatives, 
       <SiteHeader current="benchmarks" />
       <CreatorPageProvider page={creator ?? null} benchmark={embedBenchmark} rows={embedRows}><BenchmarkStars><HighlightContext.Provider value={highlightState}><ScoreAxisContext.Provider value={plotRaw ? axis : { ...INDEX_SCORE_AXIS, name: "Score (Priors scale)" }}>
         <div className="max-w-[1100px] mx-auto px-5 sm:px-8 py-10 grid gap-12">
+          <CreatorCover />
           <BenchmarkHeader b={b} benchmarkId={benchmarkId} quality={quality} relatives={relatives} models={models} results={result.ranked.length} date={snapshot.date} host={host} failingSince={failingSince} />
 
           <CreatorBlocks placement="above" />

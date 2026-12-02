@@ -5,6 +5,10 @@
  *   npm run creators -- revoke <benchmark> <handle>
  *   npm run creators -- clear <benchmark>          remove every block creators added to that page
  *   npm run creators -- list [benchmark]
+ * Claims sent from /benchmarks/claim (they also reach requests.json, kind "claim"):
+ *   npm run creators -- claims
+ *   npm run creators -- approve <claim id> [--handle h] [--note "how verified"]
+ *   npm run creators -- decline <claim id>
  * <benchmark> is an id, a name or a page slug, checked against the live data so a typo cannot grant a benchmark that does not exist.
  * Writes go to production (`npx convex run --prod`); add --dev for the dev deployment.
  */
@@ -13,7 +17,7 @@ import { execFileSync } from "node:child_process";
 const args = process.argv.slice(2);
 const flag = (name: string) => { const i = args.indexOf(`--${name}`); if (i < 0) return undefined; const v = args[i + 1]; args.splice(i, 2); return v; };
 const dev = args.includes("--dev"); if (dev) args.splice(args.indexOf("--dev"), 1);
-const note = flag("note");
+const note = flag("note"), as = flag("handle");
 const [cmd, benchArg, handle] = args;
 
 const run = (fn: string, payload: Record<string, unknown>) => {
@@ -33,7 +37,7 @@ async function benchmarkId(name: string) {
   return id;
 }
 
-const usage = "usage: npm run creators -- grant|revoke <benchmark> <handle> [--note text] | clear <benchmark> | list [benchmark]   (--dev for the dev deployment)";
+const usage = "usage: npm run creators -- grant|revoke <benchmark> <handle> [--note text] | clear <benchmark> | list [benchmark] | claims | approve <claim id> [--handle h] | decline <claim id>   (--dev for the dev deployment)";
 if (cmd === "grant" || cmd === "revoke") {
   if (!benchArg || !handle) throw new Error(usage);
   run(cmd, { benchmarkId: await benchmarkId(benchArg), handle: handle.replace(/^@/, ""), ...(cmd === "grant" && note ? { note } : {}) });
@@ -42,6 +46,11 @@ if (cmd === "grant" || cmd === "revoke") {
   run("clearPage", { benchmarkId: await benchmarkId(benchArg) });
 } else if (cmd === "list") {
   run("list", benchArg ? { benchmarkId: await benchmarkId(benchArg) } : {});
+} else if (cmd === "claims") {
+  run("claims", {});
+} else if (cmd === "approve" || cmd === "decline") {
+  if (!benchArg) throw new Error(usage);
+  run(cmd, { id: benchArg, ...(cmd === "approve" ? { ...(as ? { handle: as.replace(/^@/, "") } : {}), ...(note ? { note } : {}) } : {}) });
 } else {
   console.error(usage);
   process.exit(1);

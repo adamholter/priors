@@ -30,6 +30,7 @@ try {
     ["/benchmarks", () => page.getByRole("heading", { name: "Benchmarks" })],
     ["/subsidies", () => page.getByRole("heading", { name: "Plan subsidies" })],
     ["/models/claude-opus-5.5/compare", () => page.getByRole("searchbox").or(page.getByLabel("Search models or labs")).first()],
+    ["/benchmarks/claim", () => page.getByRole("combobox", { name: "Find your benchmark" })],
     ["/benchmarks/methodology", () => page.getByRole("heading", { name: "How benchmark scores work" })],
     ["/methods/scoring", () => page.getByRole("heading", { name: "Scoring methods", exact: true })],
     ["/priorsbench", () => page.getByRole("heading", { name: "Leaderboard", exact: true })],

@@ -4,10 +4,11 @@ import { useMutation, useQuery } from "convex/react";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
-import { cleanRequest, FILE_KINDS, MAX_CONTACT, MAX_FILE_BYTES, MAX_FILES, MAX_TEXT, MAX_URL, REQUEST_KINDS, type RequestKind } from "../../../convex/requestRules";
+import { cleanRequest, FILE_KINDS, MAX_CONTACT, MAX_FILE_BYTES, MAX_FILES, MAX_TEXT, MAX_URL, REQUEST_KINDS, type RequestFormKind as RequestKind } from "../../../convex/requestRules";
 import { authEnabled, convexEnabled } from "@/app/providers";
 import { track } from "@/lib/analytics";
 import { useUser } from "@/lib/auth";
+import { requestClient } from "@/lib/request-client";
 
 type Send = (args: { kind: RequestKind; text: string; url?: string; contact?: string; context?: string; files?: Id<"requestFiles">[]; client?: string; website?: string }) => Promise<{ ok: true } | { ok: false; error: string }>;
 
@@ -26,16 +27,6 @@ function bugContext(): string {
   let from = "";
   try { const r = new URL(document.referrer); if (r.origin === location.origin) from = ` · from ${r.pathname}${r.search}`; } catch { /* no referrer */ }
   return `${navigator.userAgent} · ${innerWidth}x${innerHeight}${matchMedia("(prefers-color-scheme: dark)").matches ? " · dark" : ""}${from}`;
-}
-
-const CLIENT_KEY = "priors:request-client";
-/** A random id this browser keeps, so the server can space out requests from one sender. It names nobody. */
-function clientId(): string | undefined {
-  try {
-    let id = localStorage.getItem(CLIENT_KEY);
-    if (!id) { id = crypto.randomUUID(); localStorage.setItem(CLIENT_KEY, id); }
-    return id;
-  } catch { return undefined; }
 }
 
 /** False in the server's HTML and until React runs here: a press on Send before then would post the form the browser's way and lose it. */
@@ -118,7 +109,7 @@ function Form({ send, note }: { send: Send | null; note?: ReactNode }) {
       const website = String(new FormData(e.currentTarget).get("website") ?? "");
       setError(""); setState("busy");
       try {
-        const client = clientId(), ids: Id<"requestFiles">[] = [];
+        const client = requestClient(), ids: Id<"requestFiles">[] = [];
         // A script that filled the trap field is told it worked; nothing of its is uploaded either.
         if (!website) for (const [i, f] of files.entries()) {
           setProgress(`Uploading ${i + 1} of ${files.length}`);
@@ -127,7 +118,7 @@ function Form({ send, note }: { send: Send | null; note?: ReactNode }) {
         }
         setProgress("");
         const late = new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 15_000));
-        const result = await Promise.race([send({ ...cleaned.value, ...(ids.length ? { files: ids } : {}), client, website: website || undefined }), late]);
+        const result = await Promise.race([send({ ...cleaned.value, kind, ...(ids.length ? { files: ids } : {}), client, website: website || undefined }), late]);
         if (!result.ok) { setError(result.error); setState("idle"); return; }
         track("request_sent", { kind, files: ids.length });
         setState("done");

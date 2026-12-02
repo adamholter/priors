@@ -86,6 +86,40 @@ try {
     } finally { await context.close(); }
   });
 
+  await check("claim a benchmark: linked from the footer only, finds a benchmark, checks the contact, and sends", async () => {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/benchmarks`, { waitUntil: "domcontentloaded" });
+      assert.equal(await p.locator('footer a[href="/benchmarks/claim"]').count(), 1, "the footer links the claim page");
+      assert.equal(await p.locator('a[href^="/benchmarks/claim"]').count(), 1, "nothing else does");
+      assert.ok(!(await (await c.request.get(`${BASE}/sitemap.xml`)).text()).includes("/benchmarks/claim"), "nor the sitemap");
+      await p.goto(`${BASE}/benchmarks/claim`, { waitUntil: "domcontentloaded" });
+      const find = p.getByRole("combobox", { name: "Find your benchmark" });
+      // Typed again until the list answers: before React runs the field takes text nobody reads.
+      const option = p.getByRole("option", { name: /Colleague-bench/ });
+      await assert.doesNotReject(async () => { for (let n = 0; n < 20 && !(await option.count()); n++) { await find.fill(""); await find.fill("colleague"); await p.waitForTimeout(500); } await option.waitFor({ timeout: 5000 }); });
+      await find.press("Enter");
+      await p.locator("[data-claim-card]").getByRole("heading", { name: "Colleague-bench" }).waitFor();
+      assert.match(p.url(), /benchmark=colleague-bench/, "the choice is in the address");
+      const form = p.locator("[data-claim-card] form"), send = form.getByRole("button", { name: "Send claim" });
+      await send.click();
+      await form.getByRole("alert").filter({ hasText: "Add your X handle." }).waitFor();
+      await form.locator('input[name="contact"]').fill("not a handle");
+      await send.click();
+      await form.getByRole("alert").filter({ hasText: "not an X handle" }).waitFor();
+      await form.getByRole("button", { name: "Email" }).click();
+      await send.click();
+      await form.getByRole("alert").filter({ hasText: "not an email" }).waitFor();
+      await form.locator('input[name="contact"]').fill("maker@example.com");
+      // The trap field makes the backend answer "sent" and store nothing, so this check never leaves a claim behind.
+      await form.locator('input[name="website"]').evaluate((el) => { el.value = "https://spam.example"; });
+      await send.click();
+      if (await form.getAttribute("data-backend").catch(() => "on") === "off") await form.getByRole("alert").filter({ hasText: "not set up" }).waitFor();
+      else await p.getByRole("heading", { name: "Sent" }).waitFor({ timeout: 20000 });
+    } finally { await c.close(); }
+  });
+
   await check("request form: it checks what you typed, hides its trap field, and sends", async () => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const p = await context.newPage();

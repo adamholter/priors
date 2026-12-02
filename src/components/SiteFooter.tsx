@@ -1,6 +1,6 @@
 import Link from "next/link";
 import {
-  IconArrowsLeftRight, IconBox, IconCoin, IconLock, IconMathFunction, IconMessageReport, IconScale, IconSearch, IconSparkles, IconTerminal2, IconTimeline, IconTool, IconTrophy, IconUpload,
+  IconArrowsLeftRight, IconBox, IconCoin, IconLock, IconMathFunction, IconMessageReport, IconScale, IconSearch, IconSparkles, IconTerminal2, IconTimeline, IconTool, IconTrophy, IconUpload, IconUserCheck,
 } from "@tabler/icons-react";
 import { SITE_PLACES } from "./site-places";
 import { SupportLink } from "./SupportLink";
@@ -11,7 +11,7 @@ type Icon = typeof IconCoin;
 const GROUPS: { title: string; links: ({ href: string; label: string; icon: Icon } | "support")[] }[] = [
   { title: "Browse", links: [{ href: "/subsidies", label: "Plan subsidies", icon: IconCoin }, { href: "/history", label: "Rankings through time", icon: IconTimeline }] },
   { title: "Community", links: [{ href: "/compare", label: "Compare rankings", icon: IconArrowsLeftRight }, { href: "/model-finder", label: "Model finder", icon: IconSearch }, { href: "/priorsbench", label: "PriorsBench", icon: IconTrophy }] },
-  { title: "Build on Priors", links: [{ href: "/tools", label: "Tools", icon: IconTool }, { href: "/cli", label: "CLI and MCP", icon: IconTerminal2 }, { href: "/skill", label: "Agent skill", icon: IconSparkles }, { href: "/import", label: "Import data", icon: IconUpload }, { href: "/3d", label: "3D view", icon: IconBox }] },
+  { title: "Build on Priors", links: [{ href: "/tools", label: "Tools", icon: IconTool }, { href: "/cli", label: "CLI and MCP", icon: IconTerminal2 }, { href: "/skill", label: "Agent skill", icon: IconSparkles }, { href: "/import", label: "Import data", icon: IconUpload }, { href: "/benchmarks/claim", label: "Claim a benchmark", icon: IconUserCheck }, { href: "/3d", label: "3D view", icon: IconBox }] },
   { title: "About", links: [{ href: "/methods/scoring", label: "How scores work", icon: IconMathFunction }, { href: "/benchmarks/methodology", label: "Benchmark quality", icon: IconScale }, "support", { href: "/request", label: "Report or request", icon: IconMessageReport }, { href: "/privacy", label: "Privacy", icon: IconLock }] },
 ];
 

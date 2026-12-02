@@ -12,9 +12,13 @@ export const ANON_SHARE = 0.75;
 export const anonCapOf = (cap: number) => Math.floor(cap * ANON_SHARE);
 
 export const REQUEST_KINDS = ["bug", "feature", "benchmark", "other"] as const;
-export type RequestKind = (typeof REQUEST_KINDS)[number];
+/** What the form on /request offers. A claim has its own form, on /benchmarks/claim. */
+export type RequestFormKind = (typeof REQUEST_KINDS)[number];
+export type RequestKind = RequestFormKind | "claim";
+/** A benchmark's id as it is stored and as it stands in its page's address. */
+export const BENCHMARK_ID = /^[a-z0-9][a-z0-9._:-]{0,119}$/i;
 /** `context` is what the form adds to a bug report by itself: the browser, the screen and the page the sender came from. */
-export interface CleanRequest { kind: RequestKind; text: string; url?: string; contact?: string; context?: string }
+export interface CleanRequest { kind: RequestKind; benchmarkId?: string; text: string; url?: string; contact?: string; context?: string }
 export type Cleaned = { ok: true; value: CleanRequest } | { ok: false; error: string };
 
 // Everything below a space except tab and newline, plus DEL.
@@ -31,14 +35,28 @@ export function cleanUrl(raw: string): string | null {
   return url.href.length <= MAX_URL ? url.href : null;
 }
 
-/** What a request must be before it is stored: a known kind, some text within the cap, and a real link when one is given. */
-export function cleanRequest(input: { kind: string; text: string; url?: string; contact?: string; context?: string }): Cleaned {
-  if (!(REQUEST_KINDS as readonly string[]).includes(input.kind)) return { ok: false, error: "Choose what this is." };
+/** A claimant's X handle, however they typed it ("@x", "x", "x.com/x"), or null. */
+export function cleanXHandle(raw: string): string | null {
+  const m = raw.trim().match(/^(?:(?:https?:\/\/)?(?:www\.|mobile\.)?(?:x|twitter)\.com\/)?@?([A-Za-z0-9_]{1,15})\/?(?:\?.*)?$/i);
+  return m ? `@${m[1]}` : null;
+}
+/** An email address as typed, or null. Only its shape is checked. */
+export const cleanEmail = (raw: string): string | null => { const t = raw.trim(); return t.length <= MAX_CONTACT && /^[^\s@<>"]+@[^\s@<>".]+(\.[^\s@<>".]+)+$/.test(t) ? t : null; };
+
+/**
+ * What a request must be before it is stored: a known kind, some text within the cap, and a real link when one is given. A claim names
+ * a benchmark and says how to reach the claimant (an X handle or an email); its text, what shows the benchmark is theirs, is optional.
+ */
+export function cleanRequest(input: { kind: string; benchmarkId?: string; text: string; url?: string; contact?: string; context?: string }): Cleaned {
+  const claim = input.kind === "claim";
+  if (!claim && !(REQUEST_KINDS as readonly string[]).includes(input.kind)) return { ok: false, error: "Choose what this is." };
   const kind = input.kind as RequestKind;
+  const benchmarkId = (input.benchmarkId ?? "").trim();
+  if (claim && !BENCHMARK_ID.test(benchmarkId)) return { ok: false, error: "Choose your benchmark." };
   const text = input.text.replace(/\r\n?/g, "\n").replace(CONTROL, "").trim();
-  if (!text) return { ok: false, error: kind === "bug" ? "Write what went wrong." : "Write what you are asking for." };
+  if (!text && !claim) return { ok: false, error: kind === "bug" ? "Write what went wrong." : "Write what you are asking for." };
   if (text.length > MAX_TEXT) return { ok: false, error: `Keep it under ${MAX_TEXT} characters.` };
-  const value: CleanRequest = { kind, text };
+  const value: CleanRequest = { kind, ...(claim ? { benchmarkId } : {}), text };
   if (input.url?.trim()) {
     const url = cleanUrl(input.url);
     if (!url) return { ok: false, error: "The link must be a web address, like https://example.com/leaderboard." };
@@ -46,7 +64,11 @@ export function cleanRequest(input: { kind: string; text: string; url?: string; 
   }
   const contact = (input.contact ?? "").replace(CONTROL, "").replace(/\s+/g, " ").trim();
   if (contact.length > MAX_CONTACT) return { ok: false, error: `Keep the contact under ${MAX_CONTACT} characters.` };
-  if (contact) value.contact = contact;
+  if (claim) {
+    const reach = cleanXHandle(contact) ?? cleanEmail(contact);
+    if (!reach) return { ok: false, error: contact ? "That is not an X handle or an email address." : "Leave an X handle or an email, so Adam can reach you." };
+    value.contact = reach;
+  } else if (contact) value.contact = contact;
   // Written by the form, not the sender, so it is cut to size rather than refused.
   const context = (input.context ?? "").replace(CONTROL, "").replace(/\s+/g, " ").trim().slice(0, MAX_CONTEXT);
   if (context) value.context = context;

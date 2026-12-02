@@ -1,6 +1,6 @@
 # Priors: editing a benchmark's page as its creator
 
-A benchmark's verified creator can add their own content to its page on Priors (`mypriors.com/benchmarks/<id>`): an interactive embed (a clip player, a search tool, a chart, a small game) or plain text, above or below the leaderboard. Priors' own sections (leaderboard, quality, charts, all results) stay as they are.
+A benchmark's verified creator can add their own content to its page on Priors (`mypriors.com/benchmarks/<id>`): an interactive embed (a clip player, a search tool, a chart, a small game), plain text, an image or a video, above or below the leaderboard. Priors' own sections (leaderboard, quality, charts, all results) stay as they are.
 
 ## Who can
 
@@ -18,7 +18,7 @@ Only verified creators. Adam verifies creators himself: the creator tells him th
 | `preview_benchmark_embed` | No token, publishes nothing: returns an HTML file that runs your embed exactly as the page will, with the benchmark's real rows and a light/dark switch |
 | `get_benchmark_page` | What visitors see now |
 
-A block is `{ id, kind: "embed" | "text", title?, html?, body?, height?, placement?: "above" | "below", hidden? }`. `hidden: true` keeps it off the public page while the creator, signed in, still sees it there (dashed outline). At most 12 blocks, 400 KB of HTML per embed and about 900 KB in all.
+A block is `{ id, kind: "embed" | "text" | "image" | "video", title?, html?, body?, url?, image?, height?, placement?: "above" | "below", hidden? }`. `hidden: true` keeps it off the public page while the creator, signed in, still sees it there (dashed outline). A video's `url` is a YouTube or Vimeo address. An image is uploaded by the creator on the page itself (Edit page, or an embed can load one from your host); keep its `image` id as it is. On both, `body` is the caption. At most 12 blocks, 400 KB of HTML per embed and about 900 KB in all.
 
 Workflow: write the HTML, run `preview_benchmark_embed`, save its `document` to a file, open it in a browser (or screenshot it with a headless browser) in both modes, fix, then `upsert_benchmark_block`. Publish with `hidden: true` first when the user wants to look before visitors do. After writing, call `get_benchmark_page` to check.
 

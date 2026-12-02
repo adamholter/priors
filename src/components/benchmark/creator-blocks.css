@@ -3,3 +3,17 @@
 @media (prefers-reduced-motion:reduce){.creator-embed{transition:none}}
 /* A hidden block, shown only to its creators: framed so it cannot be mistaken for what visitors see. */
 .creator-hidden-block{outline:1.5px dashed var(--hair-3);outline-offset:10px;border-radius:2px}
+
+/* What a creator can add besides embeds. */
+.creator-cover{display:block;width:100%;aspect-ratio:4/1;object-fit:cover;border-radius:8px}
+@media (max-width:640px){.creator-cover{aspect-ratio:5/2}}
+.creator-links{display:flex;flex-wrap:wrap;gap:0 20px;margin-top:8px;font-size:14px;line-height:1}
+.creator-links a{display:inline-flex;align-items:center;gap:7px;min-height:32px;color:var(--ink-2);text-decoration:none;border-radius:4px}
+.creator-links a:hover{color:var(--ink);text-decoration:underline dotted;text-underline-offset:3px}
+.creator-links a:focus-visible{outline:2px solid var(--indigo);outline-offset:2px}
+.creator-links svg{flex:none;color:var(--grey)}
+@media (pointer:coarse){.creator-links a{min-height:44px}}
+.creator-figure{display:grid;gap:10px;margin:0}
+.creator-figure img{display:block;max-width:100%;height:auto;max-height:80vh;justify-self:start;border-radius:8px}
+.creator-figure figcaption{font-size:13.5px;line-height:1.5;color:var(--ink-2);max-width:68ch}
+.creator-video{display:block;width:100%;aspect-ratio:16/9;border:0;border-radius:8px;background:var(--hair-2)}

@@ -90,11 +90,12 @@ export type ProfileTheme = Infer<typeof profileTheme>;
 
 /**
  * A visitor's request for a benchmark or a feature (requests.ts). `handle` is set by the server from the sign-in, never by
- * the sender. `client` is the sender's cooldown key and never leaves the server.
+ * the sender. `client` is the sender's cooldown key and never leaves the server. A `claim` is someone asking to edit the page of the
+ * benchmark they made (`/benchmarks/claim`); only it has a `benchmarkId`.
  */
-export const requestKind = v.union(v.literal("bug"), v.literal("feature"), v.literal("benchmark"), v.literal("other"));
+export const requestKind = v.union(v.literal("bug"), v.literal("feature"), v.literal("benchmark"), v.literal("other"), v.literal("claim"));
 export const requestStatus = v.union(v.literal("new"), v.literal("seen"), v.literal("done"));
-export const request = v.object({ kind: requestKind, text: v.string(), url: v.optional(v.string()), contact: v.optional(v.string()), context: v.optional(v.string()), handle: v.optional(v.string()), client: v.optional(v.string()), createdAt: v.number(), status: requestStatus });
+export const request = v.object({ kind: requestKind, benchmarkId: v.optional(v.string()), text: v.string(), url: v.optional(v.string()), contact: v.optional(v.string()), context: v.optional(v.string()), handle: v.optional(v.string()), client: v.optional(v.string()), createdAt: v.number(), status: requestStatus });
 /**
  * A file sent with a report (a screenshot, a log). The server stores it and writes this row itself (http.ts), so a file id
  * never comes from a browser. A row is written before the body is read, with no `storageId` yet, so uploads still arriving count against the limits.
@@ -124,21 +125,29 @@ export function storableIndex(c: IndexConfig): IndexConfig {
 
 /**
  * One block a benchmark's verified creator puts on its page (`benchmarkPages`). An embed is a full HTML document fragment that runs in
- * a sandboxed frame with the Priors bridge (`src/lib/benchmark-embed.ts`); a text block is plain text. Limits: `benchmarkPageRules.ts`.
+ * a sandboxed frame with the Priors bridge (`src/lib/benchmark-embed.ts`); a text block is plain text; an image is a file stored by
+ * `/upload?field=benchmark`; a video is a YouTube or Vimeo address. Limits: `benchmarkPageRules.ts`.
  */
 export const benchmarkBlock = v.object({
   id: v.string(),
-  kind: v.union(v.literal("embed"), v.literal("text")),
+  kind: v.union(v.literal("embed"), v.literal("text"), v.literal("image"), v.literal("video")),
   title: v.optional(v.string()),
-  /** text: the words, shown with line breaks kept. */
+  /** text: the words, shown with line breaks kept. image and video: the caption. */
   body: v.optional(v.string()),
   /** embed: the HTML. */
   html: v.optional(v.string()),
   /** embed: a fixed height in pixels. Without it the frame takes the height its document reports. */
   height: v.optional(v.number()),
+  /** image: the stored file. */
+  image: v.optional(v.id("_storage")),
+  /** video: its page on YouTube or Vimeo. */
+  url: v.optional(v.string()),
   /** Above or below the leaderboard; below by default. */
   placement: v.optional(v.union(v.literal("above"), v.literal("below"))),
   /** Shown only to the benchmark's creators while signed in, to check a block before visitors see it. */
   hidden: v.optional(v.boolean()),
 });
 export type BenchmarkBlock = Infer<typeof benchmarkBlock>;
+/** A link under a benchmark's title, added by its creator. */
+export const benchmarkLink = v.object({ label: v.string(), url: v.string() });
+export type BenchmarkLink = Infer<typeof benchmarkLink>;

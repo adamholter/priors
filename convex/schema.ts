@@ -1,6 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { benchmarkBlock, indexConfig, profileTheme, request, requestFile, section } from "./validators";
+import { benchmarkBlock, benchmarkLink, indexConfig, profileTheme, request, requestFile, section } from "./validators";
 
 
 
@@ -27,7 +27,7 @@ export default defineSchema({
   /** Image uploads per signed-in account per UTC day, for the daily cap (reserveUpload in profiles.ts). */
   uploadUsage: defineTable({ userId: v.string(), day: v.string(), count: v.number() }).index("by_user_day", ["userId", "day"]),
   /** Which page a stored image belongs to: written by the `/upload` endpoint when it stores one (setImage in profiles.ts). */
-  uploads: defineTable({ storageId: v.id("_storage"), profileId: v.id("profiles") }).index("by_storage", ["storageId"]).index("by_profile", ["profileId"]),
+  uploads: defineTable({ storageId: v.id("_storage"), profileId: v.id("profiles"), /** An image a creator added to this benchmark's page, rather than to their own. */ benchmarkId: v.optional(v.string()) }).index("by_storage", ["storageId"]).index("by_profile", ["profileId"]).index("by_benchmark", ["benchmarkId"]),
 
   /** User-imported benchmark data (from the skill / JSON upload). Merged into the snapshot at render time. */
   imports: defineTable({
@@ -70,8 +70,8 @@ export default defineSchema({
 
   /** Who may edit a benchmark's page: verified creators, granted by Adam with `benchmarkPages:grant` (no public way in). By page, so a renamed handle keeps its grants. */
   benchmarkCreators: defineTable({ benchmarkId: v.string(), profileId: v.id("profiles"), grantedAt: v.number(), note: v.optional(v.string()) }).index("by_benchmark", ["benchmarkId"]).index("by_profile", ["profileId"]),
-  /** What a benchmark's creators added to its page (benchmarkPages.ts): an ordered list of blocks. */
-  benchmarkPages: defineTable({ benchmarkId: v.string(), blocks: v.array(benchmarkBlock), updatedAt: v.number(), updatedBy: v.id("profiles") }).index("by_benchmark", ["benchmarkId"]),
+  /** What a benchmark's creators added to its page (benchmarkPages.ts): an ordered list of blocks, and their own description, links and cover. */
+  benchmarkPages: defineTable({ benchmarkId: v.string(), blocks: v.array(benchmarkBlock), description: v.optional(v.string()), links: v.optional(v.array(benchmarkLink)), cover: v.optional(v.id("_storage")), updatedAt: v.number(), updatedBy: v.id("profiles") }).index("by_benchmark", ["benchmarkId"]),
 
   /** Requests for a benchmark or a feature, sent from `/request` and read only with `REQUESTS_TOKEN` (requests.ts). */
   requests: defineTable(request).index("by_created", ["createdAt"]).index("by_client", ["client", "createdAt"]),

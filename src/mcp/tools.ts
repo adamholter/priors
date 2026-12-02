@@ -289,12 +289,12 @@ const readTools: Tool[] = [
     },
   },
   {
-    name: "get_benchmark_page", description: "What a benchmark's verified creators added to its page on Priors: who they are and the blocks visitors see (embeds and text), in order.",
+    name: "get_benchmark_page", description: "What a benchmark's verified creators added to its page on Priors: who they are and the blocks visitors see (embeds, text, images and videos), in order, with the description and links they wrote.",
     inputSchema: obj({ benchmark: str("Benchmark id or name.") }, ["benchmark"]),
     async run(a, env) {
       const b = benchOf(await snapshotNow(), a.benchmark);
       const page = await convex().query(api.benchmarkPages.byBenchmark, { benchmarkId: b.id });
-      return { benchmark: b.id, url: `${env.origin}${benchmarkPath(b.id)}`, creators: (page?.creators ?? []).map((c) => ({ ...c, url: `${env.origin}/${c.handle}` })), blocks: page?.blocks ?? [] };
+      return { benchmark: b.id, url: `${env.origin}${benchmarkPath(b.id)}`, creators: (page?.creators ?? []).map((c) => ({ ...c, url: `${env.origin}/${c.handle}` })), blocks: page?.blocks ?? [], description: page?.description ?? null, links: page?.links ?? [] };
     },
   },
   {
@@ -465,8 +465,8 @@ async function creatorApply(env: ToolEnv, action: "mine" | "get" | "set", benchm
 const blockList = (blocks: Block[]) => blocks.map((b) => `${b.id}:${b.kind}${b.placement === "above" ? " (above)" : ""}${b.hidden ? " (hidden)" : ""}`);
 const BLOCK_SCHEMA = {
   type: "object", additionalProperties: false, required: ["id", "kind"],
-  description: `A block: { id, kind: "embed" | "text", title?, html? (embed, at most ${BLOCK_LIMITS.html} characters), body? (text), height? (embed: fixed pixels ${BLOCK_LIMITS.minHeight} to ${BLOCK_LIMITS.maxHeight}; leave out to fit the content), placement?: "above" | "below" the leaderboard (default below), hidden? (only you see it, signed in) }.`,
-  properties: { id: str("Lowercase letters, digits and dashes, like \"player\"."), kind: { type: "string", enum: ["embed", "text"] }, title: str("Heading over the block."), html: str("embed: the HTML (fragment or full document)."), body: str("text: the words."), height: num("embed: fixed height in pixels."), placement: { type: "string", enum: ["above", "below"] }, hidden: { type: "boolean" } },
+  description: `A block: { id, kind: "embed" | "text" | "video" | "image", title?, html? (embed, at most ${BLOCK_LIMITS.html} characters), body? (text: the words; video and image: the caption), url? (video: its YouTube or Vimeo address), image? (image: its stored file, uploaded by the creator on the page with Edit page; keep it as it is), height? (embed: fixed pixels ${BLOCK_LIMITS.minHeight} to ${BLOCK_LIMITS.maxHeight}; leave out to fit the content), placement?: "above" | "below" the leaderboard (default below), hidden? (only you see it, signed in) }.`,
+  properties: { id: str("Lowercase letters, digits and dashes, like \"player\"."), kind: { type: "string", enum: ["embed", "text", "video", "image"] }, title: str("Heading over the block."), html: str("embed: the HTML (fragment or full document)."), body: str("text: the words. video and image: the caption."), url: str("video: a YouTube or Vimeo address."), image: str("image: the stored file's id, as read from the page."), height: num("embed: fixed height in pixels."), placement: { type: "string", enum: ["above", "below"] }, hidden: { type: "boolean" } },
 };
 
 const creatorTools: Tool[] = [

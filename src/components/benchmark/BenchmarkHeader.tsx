@@ -16,7 +16,7 @@ import { BenchmarkStar } from "./BenchmarkStar";
 import { Relatives } from "./BenchmarkExtras";
 import type { SlicePeers } from "@/lib/benchmark-slices";
 import type { QualityView } from "./QualityPanel";
-import { CreatorByline } from "./CreatorBlocks";
+import { CreatorByline, CreatorDescription, CreatorLinks } from "./CreatorBlocks";
 import { Chevron, Glued, jumpToQuality, morph, Ring, Tip, usePhone } from "./header-ui";
 import "./benchmark-header.css";
 
@@ -203,8 +203,9 @@ export const BenchmarkHeader = memo(function BenchmarkHeader(p: BenchmarkHeaderP
     <div className="bench-top-title">
       <h1 className="text-[34px] sm:text-[44px] leading-[1.05]" aria-label={b.name}>{words.join(" ")}{words.length ? " " : ""}<span className="bench-top-nowrap">{last}<span className="bench-top-title-end">{quality && <BenchmarkStar id={benchmarkId} name={b.name} count={quality.stars} className="bench-top-starbtn hit" />}</span></span></h1>
     </div>
-    <Description text={b.description} />
+    <CreatorDescription fallback={b.description} show={(text) => <Description text={text} />} />
     <CreatorByline />
+    <CreatorLinks />
     <Notes rows={f.caveats} />
     {relatives.family.length + relatives.versions.length > 0 && <div className="bench-top-rel"><Relatives current={benchmarkId} family={relatives.family} familyLabel={relatives.familyLabel} versions={relatives.versions} peers={relatives.peers} /></div>}
     <FactRow f={f} b={b} host={host} />

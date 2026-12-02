@@ -6,7 +6,7 @@ import type { Id } from "./_generated/dataModel";
 import { cleanFileName, FILE_KINDS, isText, MAX_FILE_BYTES, sniffFile, uploaderKey, relayedAddress } from "./requestRules";
 
 /**
- * POST /upload?field=avatar|banner, with the signed-in user's Convex token as a bearer token and the
+ * POST /upload?field=avatar|banner, or field=benchmark&benchmark=<id> from a verified creator editing that page, with the signed-in user's Convex token as a bearer token and the
  * image as the body. This is the only way an image reaches a page. The server reads the file, checks
  * it and stores it itself, so no file id ever comes from a browser and a stored file always has a
  * known owner. Nothing is stored until every check has passed, and the body is read under its limits.
@@ -15,7 +15,7 @@ const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const BAD_IMAGE = "Use a PNG, JPEG, WebP, GIF or AVIF image";
 // The token travels in a header, never a cookie, so another site's page has nothing to ride on and any origin may call.
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "authorization, content-type", "Access-Control-Max-Age": "86400" };
-const reply = (status: number, body: { ok: true } | { error: string }) => new Response(JSON.stringify(body), { status, headers: { ...CORS, "content-type": "application/json", "cache-control": "no-store" } });
+const reply = (status: number, body: { ok: true; id?: string; url?: string | null } | { error: string }) => new Response(JSON.stringify(body), { status, headers: { ...CORS, "content-type": "application/json", "cache-control": "no-store" } });
 
 /**
  * What a file is, from its first bytes: raster formats only. This decides the type the image is
@@ -65,20 +65,23 @@ async function readImage(request: Request): Promise<{ bytes: Uint8Array<ArrayBuf
 }
 
 const upload = httpAction(async (ctx, request) => {
-  const field = new URL(request.url).searchParams.get("field");
-  if (field !== "avatar" && field !== "banner") return reply(400, { error: "field must be avatar or banner" });
+  const q = new URL(request.url).searchParams, field = q.get("field"), benchmarkId = q.get("benchmark") ?? "";
+  if (field !== "avatar" && field !== "banner" && field !== "benchmark") return reply(400, { error: "field must be avatar, banner or benchmark" });
   // A token that does not parse makes this throw rather than return nothing: either way, not signed in.
   if (!(await ctx.auth.getUserIdentity().catch(() => null))) return reply(401, { error: "Sign in first" });
   // Cheapest first: the stated size, then the account's daily count, and only then the body, read under its own limit.
   if (Number(request.headers.get("content-length")) > MAX_IMAGE_BYTES) return reply(413, { error: "That image is over 8 MB" });
   try {
+    if (field === "benchmark" && !(await ctx.runQuery(internal.benchmarkPages.canEdit, { benchmarkId }))) return reply(403, { error: "You can no longer edit this page." });
     await ctx.runMutation(internal.profiles.reserveUpload, {});
     const image = await readImage(request);
     if ("error" in image) return reply(image.status, { error: image.error });
     const storageId = await ctx.storage.store(new Blob([image.bytes], { type: image.type }));
     // If the page cannot take it after all, the file this request just stored goes again.
-    try { await ctx.runMutation(internal.profiles.setImage, { field, storageId }); }
-    catch (e) { await ctx.storage.delete(storageId); throw e; }
+    try {
+      if (field === "benchmark") { const image: { id: string; url: string | null } = await ctx.runMutation(internal.benchmarkPages.addImage, { benchmarkId, storageId }); return reply(200, { ok: true, ...image }); }
+      await ctx.runMutation(internal.profiles.setImage, { field, storageId });
+    } catch (e) { await ctx.storage.delete(storageId); throw e; }
     return reply(200, { ok: true });
   } catch (e) {
     if (e instanceof ConvexError && typeof e.data === "string") return reply(/Too many/.test(e.data) ? 429 : 403, { error: e.data });

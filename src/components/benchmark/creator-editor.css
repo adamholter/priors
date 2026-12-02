@@ -1,0 +1,67 @@
+/* The benchmark page's editor (CreatorEditor.tsx). The frames, bar and buttons are the profile editor's (page-themes.css). */
+.edit-bar.creator-bar{top:0;z-index:30;padding-inline:max(16px,calc((100vw - 1036px)/2))}
+.creator-bar .btn{min-height:30px;padding-block:5px}
+.edit-bar-status.is-bad{color:var(--danger)}
+.creator-bar .edit-btn[aria-pressed="true"]{background:var(--indigo-soft)}
+
+.creator-drop{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:132px;padding:16px;border:1.5px dashed var(--hair-3);border-radius:8px;background:transparent;color:var(--ink-2);font-size:14px;transition:border-color .15s,background .15s,color .15s}
+.creator-drop.is-cover{min-height:84px}
+.creator-drop:hover,.creator-drop:focus-visible,.creator-drop.is-over{border-color:var(--indigo);color:var(--indigo);background:var(--indigo-soft);outline:none}
+.creator-drop:disabled{opacity:.7}
+.creator-alert{font-size:13px;color:var(--danger);margin-top:6px}
+.creator-cover-edit{position:relative}
+.creator-cover-tools{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;margin-top:8px}
+.creator-cover-tools .edit-btn,.creator-media .edit-btn,.creator-link-add .edit-btn,.creator-empty .edit-btn{background:var(--white)}
+
+.inline-edit.creator-grow{display:block;width:100%;resize:none;overflow:hidden}
+.creator-desc{margin-top:12px;max-width:68ch;display:grid;gap:4px;justify-items:start}
+.creator-desc textarea.bench-top-desc{font:inherit;font-size:15px;line-height:1.55;color:var(--ink-2)}
+.creator-text-btn{padding:4px 0;background:none;border:0;font-size:13px;color:var(--indigo);text-decoration:none}
+.creator-text-btn:hover{text-decoration:underline;text-underline-offset:3px}
+
+.creator-link-edit{display:grid;gap:8px;margin-top:12px;max-width:640px}
+.creator-link-row{display:grid;grid-template-columns:20px minmax(80px,140px) minmax(0,1fr) 32px;gap:8px;align-items:center;color:var(--grey)}
+.creator-link-row .inp{min-height:34px;color:var(--ink);background:var(--white)}
+.creator-link-add{display:flex;flex-wrap:wrap;gap:6px}
+
+.creator-blocks-edit{display:grid;gap:10px;min-width:0}
+.creator-over{position:relative}
+.creator-over::before{content:"";position:absolute;left:0;right:0;top:-7px;height:3px;border-radius:2px;background:var(--indigo)}
+.creator-frame .edit-toolbar>svg{flex:none;color:var(--grey)}
+.creator-body{display:grid;gap:14px;min-width:0}
+.inline-edit.creator-title{width:100%;font-family:var(--font-serif);font-size:24px;line-height:1.2;color:var(--ink)}
+.creator-text{font:inherit;font-size:15.5px;line-height:1.7;color:var(--ink-2);min-height:84px;max-width:72ch}
+.inline-edit.creator-caption{width:100%;max-width:68ch;font-size:13.5px;color:var(--ink-2)}
+.creator-media{display:grid;gap:12px;min-width:0}
+.creator-media>.inp{min-height:38px;max-width:560px;background:var(--white)}
+
+.creator-empty{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:12px 14px;border:1.5px dashed var(--hair-3);border-radius:8px;font-size:13.5px;color:var(--ink-2)}
+.creator-empty-kinds,.creator-starters,.creator-embed-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.creator-kinds>button{display:flex;align-items:center;gap:9px}
+.creator-kinds svg{color:var(--grey)}
+.creator-note{font-size:13px;color:var(--grey)}
+.creator-embed-tools .creator-text-btn{margin-left:auto}
+.creator-height{display:inline-flex;align-items:center;gap:8px}
+.creator-px{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--grey)}
+.creator-px .inp{width:84px;background:var(--white)}
+.creator-code{display:block;width:100%;min-height:220px;padding:14px;resize:vertical;border:1px solid var(--hair);border-radius:8px;background:var(--white);color:var(--ink);font:12.5px/1.6 var(--font-mono);tab-size:2;white-space:pre;overflow:auto}
+.creator-code:focus-visible{outline:2px solid var(--indigo);outline-offset:-1px}
+
+/* text fields are 16px on phones, so iOS does not zoom the page into them; a finger needs 44px */
+@media (max-width:639px){
+  .creator-link-row{grid-template-columns:20px minmax(0,1fr) 44px}
+  .creator-link-row .inp:nth-of-type(2){grid-column:2/4}
+  .creator-link-row .edit-icon{grid-row:1;grid-column:3}
+  .creator-link-row .inp,.creator-media>.inp,.creator-px .inp,.creator-desc textarea.bench-top-desc,.creator-text,.inline-edit.creator-caption,.creator-code{font-size:16px}
+  .creator-embed-tools .creator-text-btn{margin-left:0}
+  .creator-bar .edit-bar-title{display:none}
+}
+@media (pointer:coarse){
+  .creator-bar .edit-icon,.creator-frame .edit-icon,.creator-link-row .edit-icon{width:44px;height:44px}
+  .creator-bar .edit-btn,.creator-bar .btn,.creator-frame .edit-btn,.creator-link-add .edit-btn,.creator-empty .edit-btn,.creator-cover-tools .edit-btn{min-height:44px;height:auto}
+  .creator-link-row .inp,.creator-media>.inp{min-height:44px}
+}
+@media (prefers-reduced-motion:reduce){.creator-drop{transition:none}}
+/* the corner button would cover controls */
+body:has([data-creator-bar]) .rank-float{display:none}
+.creator-height .seg>button{padding:6px 10px;font-size:12.5px}
