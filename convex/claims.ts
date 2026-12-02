@@ -19,6 +19,16 @@ const PROVE_WAIT_MS = 20_000;
 async function senderOf(ctx: QueryCtx, r: Doc<"requests">) {
   return r.client?.startsWith("u:") ? ctx.db.query("profiles").withIndex("by_clerk", (q) => q.eq("clerkId", r.client!.slice(2))).unique() : null;
 }
+/** Everything one account has claimed on one benchmark, so sending it again does not start over. */
+async function siblings(ctx: QueryCtx, r: Doc<"requests">) {
+  if (!r.client?.startsWith("u:")) return [r];
+  return (await ctx.db.query("requests").withIndex("by_client", (q) => q.eq("client", r.client)).order("desc").take(300)).filter((x) => x.kind === "claim" && x.benchmarkId === r.benchmarkId);
+}
+/** Whether a claim may still be granted without Adam: never declined, never judged not the maker's, never taken away, and not past its share of reviews. */
+async function mayAuto(ctx: QueryCtx, r: Doc<"requests">) {
+  const all = await siblings(ctx, r);
+  return all.every((x) => x.outcome !== "declined" && x.review?.verdict !== "not_maker") && all.reduce((n, x) => n + (x.review?.count ?? 0), 0) < MAX_REVIEWS;
+}
 async function grantTo(ctx: MutationCtx, r: Doc<"requests">, p: Doc<"profiles">, note: string) {
   const held = await ctx.db.query("benchmarkCreators").withIndex("by_profile", (q) => q.eq("profileId", p._id)).collect();
   if (!held.some((g) => g.benchmarkId === r.benchmarkId)) await ctx.db.insert("benchmarkCreators", { benchmarkId: r.benchmarkId!, profileId: p._id, grantedAt: Date.now(), note });
@@ -29,6 +39,11 @@ const claimRow = async (ctx: QueryCtx, r: Doc<"requests">) => ({
   sentBy: (await senderOf(ctx, r))?.handle ?? null, createdAt: r.createdAt, status: r.status, outcome: r.outcome ?? null, review: r.review ?? null,
 });
 const recentClaims = async (ctx: QueryCtx) => (await ctx.db.query("requests").withIndex("by_created").order("desc").take(2000)).filter((r) => r.kind === "claim" && r.benchmarkId);
+
+/** Remembers that access was taken away, as a declined claim, so proving it again waits for Adam. */
+export async function noteRevoked(ctx: MutationCtx, p: Doc<"profiles">, benchmarkId: string) {
+  await ctx.db.insert("requests", { kind: "claim", benchmarkId, text: "", client: `u:${p.clerkId}`, handle: p.handle, createdAt: Date.now(), status: "done", outcome: "declined" });
+}
 
 /** Rings the reviewer's webhook. It carries nothing a claimant wrote: the reviewer reads the claims itself. */
 export const ring = internalAction({
@@ -64,8 +79,9 @@ export const toReview = query({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
     guard(token, process.env.CLAIMS_TOKEN);
-    const open = (await recentClaims(ctx)).filter((r) => r.status !== "done" && (!r.review || ((r.proofAt ?? 0) > r.review.at && r.review.verdict !== "not_maker" && (r.review.count ?? 1) < MAX_REVIEWS))).reverse().slice(0, 20);
-    return Promise.all(open.map((r) => claimRow(ctx, r)));
+    const waiting = (await recentClaims(ctx)).filter((r) => r.status !== "done" && (!r.review || (r.proofAt ?? 0) > r.review.at)).reverse().slice(0, 40), open: Doc<"requests">[] = [];
+    for (const r of waiting) if (!r.review || await mayAuto(ctx, r)) open.push(r);
+    return Promise.all(open.slice(0, 20).map((r) => claimRow(ctx, r)));
   },
 });
 
@@ -78,12 +94,12 @@ export const settle = mutation({
     const r = await ctx.db.get(id);
     if (!r || r.kind !== "claim" || !r.benchmarkId || r.status === "done") return { granted: false, reason: "no longer open" };
     if ((r.code ?? null) !== code || (r.url ?? null) !== url || (r.proofAt ?? null) !== proofAt) return { granted: false, reason: "changed while it was reviewed" };
-    const was = r.review;
+    const was = r.review, may = await mayAuto(ctx, r);
     await ctx.db.patch(id, { review: { ...review, notes: review.notes.slice(0, 600), count: (was?.count ?? 0) + 1 }, status: r.status === "new" ? "seen" : r.status });
     if (!approve) return { granted: false };
     const p = await senderOf(ctx, r);
     // Every condition the reviewer had is asked again here, as far as the stored claim can answer it.
-    if (!p || !code || !url || !review.codeFound || review.verdict !== "maker" || was?.verdict === "not_maker" || (was?.count ?? 0) >= MAX_REVIEWS) return { granted: false, reason: "not provable" };
+    if (!p || !code || !url || !review.codeFound || review.verdict !== "maker" || !may || !/^https:\/\/([^/]+\/\.well-known\/priors\.txt|github\.com\/[^/]+\/[^/]+)$/.test(review.where ?? "")) return { granted: false, reason: "not provable" };
     await grantTo(ctx, r, p, `claim ${id}, code found at ${review.where ?? url}`.slice(0, 300));
     return { granted: true };
   },
@@ -147,7 +163,7 @@ export const adminAct = mutation({
     const p = await page(a.handle);
     if (!p) return no(`No Priors page is called "${a.handle}".`);
     const mine = (await ctx.db.query("benchmarkCreators").withIndex("by_profile", (q) => q.eq("profileId", p._id)).collect()).filter((g) => g.benchmarkId === a.benchmarkId);
-    if (a.do === "revoke") { for (const g of mine) await ctx.db.delete(g._id); return { ok: true }; }
+    if (a.do === "revoke") { for (const g of mine) await ctx.db.delete(g._id); await noteRevoked(ctx, p, a.benchmarkId); return { ok: true }; }
     if (!mine.length) await ctx.db.insert("benchmarkCreators", { benchmarkId: a.benchmarkId, profileId: p._id, grantedAt: Date.now(), note: "granted in admin" });
     return { ok: true };
   },

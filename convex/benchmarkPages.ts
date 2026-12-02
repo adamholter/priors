@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { profileByToken } from "./agentToken";
+import { noteRevoked } from "./claims";
 import { BENCHMARK_ID, checkAbout, checkBlocks } from "./benchmarkPageRules";
 import { benchmarkBlock, benchmarkLink, type BenchmarkBlock } from "./validators";
 
@@ -225,6 +226,7 @@ export const revoke = internalMutation({
     const p = await byHandle(ctx, handle);
     const rows = (await ctx.db.query("benchmarkCreators").withIndex("by_profile", (q) => q.eq("profileId", p._id)).collect()).filter((g) => g.benchmarkId === benchmarkId);
     for (const g of rows) await ctx.db.delete(g._id);
+    if (rows.length) await noteRevoked(ctx, p, benchmarkId);
     return { ok: true, removed: rows.length, benchmarkId, handle: p.handle };
   },
 });

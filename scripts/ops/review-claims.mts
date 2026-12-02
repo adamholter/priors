@@ -6,7 +6,7 @@
  * What decides. A claim is granted only when ALL of these hold, the first three worked out here in code (convex/claimRules.ts):
  *   1. it was sent by a signed-in account, and the grant can only go to that account;
  *   2. the code that account was given is at the link, and the link is a place only the benchmark's maker controls (`proofPlace`);
- *   3. for a post on X, the benchmark's own page says in its head that the account is its own (twitter:site, twitter:creator, rel=me);
+ *   3. that link is the site's /.well-known/priors.txt or the repository's README at HEAD. A post on X is looked at and left for Adam, with what was found;
  *   4. the model, reading the benchmark's own page as data, says this is the maker. It is asked only once the code is found, and never sees a word
  *      the claimant wrote: not their note, not their post.
  * The model can only withhold. It has no tools, no files, no network and no memory, runs on a fixed prompt in an empty folder, and must answer in a
@@ -19,7 +19,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { autoApproves, holdsCode, ownXAccounts, proofPlace, xLinks, type Proof } from "../../convex/claimRules";
+import { autoApproves, holdsCode, proofPlace, xLinks, type Proof } from "../../convex/claimRules";
 
 process.env.SNAPSHOT_BASE_URL ??= "https://raw.githubusercontent.com/adamholter/priors/data-live/data/snapshots";
 const dry = process.argv.includes("--dry");
@@ -80,11 +80,11 @@ async function findProof(c: Claim, benchmarkUrl: string, page: string): Promise<
     try { tweet = (JSON.parse(body ?? "") as { tweet?: typeof tweet }).tweet; } catch { /* not readable */ }
     const author = tweet?.author?.screen_name?.toLowerCase();
     if (!author || !/^[a-z0-9_]{1,15}$/.test(author)) return { proof: null, note: "The X post could not be read." };
-    const codeFound = !!tweet!.text?.includes(c.code), owned = ownXAccounts(page).includes(author), linked = xLinks(page).includes(author);
-    return { proof: { kind: "x", codeFound, author, owned }, where: place.link, note: `X post by @${author}: code ${codeFound ? "found" : "not found"}; the benchmark's page ${owned ? "says that account is its own" : linked ? "links to that account but does not say it is its own" : "does not link to that account"}.` };
+    const codeFound = !!tweet!.text?.includes(c.code), linked = xLinks(page).includes(author);
+    return { proof: { kind: "x", codeFound, author, linked }, where: place.link, note: `X post by @${author}: code ${codeFound ? "found" : "not found"}; the benchmark's page ${linked ? "links to" : "does not link to"} that account.` };
   }
   const text = await read(place.fetch), codeFound = text != null && holdsCode(text, c.code, place);
-  return { proof: { kind: place.kind, codeFound }, where: place.link, note: text == null ? "The proof page could not be read." : `Code ${codeFound ? "found" : "not found"} on ${place.kind === "repo" ? "the benchmark's README" : "the benchmark's own site"}.` };
+  return { proof: { kind: place.kind, codeFound }, where: place.link, note: text == null ? "The proof page could not be read." : `Code ${codeFound ? "found" : "not found"} on ${place.kind === "repo" ? "the benchmark's README" : "the benchmark's priors.txt"}.` };
 }
 
 const SYSTEM = `You check whether the person claiming a benchmark's page on Priors (mypriors.com) is the one who makes that benchmark.

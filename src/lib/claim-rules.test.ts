@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoApproves, claimCode, holdsCode, ownXAccounts, proofPlace, xLinks } from "../../convex/claimRules";
+import { autoApproves, claimCode, holdsCode, proofPlace, xLinks } from "../../convex/claimRules";
 
 const ZAVO = "https://zavo.ai/colleague-bench", REPO = "https://github.com/adamholter/yesman-bench";
 
@@ -11,8 +11,9 @@ describe("claimCode", () => {
 });
 
 describe("proofPlace", () => {
-  it("takes the benchmark's own page, its front page and its well-known file", () => {
-    for (const l of [ZAVO, `${ZAVO}/`, "https://zavo.ai/", "https://www.zavo.ai/colleague-bench", "https://zavo.ai/.well-known/priors.txt"]) expect(proofPlace(l, ZAVO)?.kind).toBe("site");
+  it("takes the site's own file, and no page of it", () => {
+    for (const l of ["https://zavo.ai/.well-known/priors.txt", "https://www.zavo.ai/.well-known/priors.txt"]) expect(proofPlace(l, ZAVO)?.kind).toBe("site");
+    for (const l of [ZAVO, "https://zavo.ai/", "https://zavo.ai/.well-known/priors.txt/x", "https://zavo.ai/x/.well-known/priors.txt", "https://zavo.ai/.well-known/priors.txt?x=1"]) expect(proofPlace(l, ZAVO)).toBeNull();
   });
   it("refuses every other page, so a comment or a page that repeats its address proves nothing", () => {
     for (const l of ["https://zavo.ai/blog/comments", "https://zavo.ai/?q=priors-verify-ada-1", "https://zavo.ai/#priors-verify-ada-1", "https://zavo.ai.evil.com/colleague-bench", "https://evil.com/colleague-bench", "https://sub.zavo.ai/", "http://zavo.ai/", "https://zavo.ai:8443/", "https://zavo.ai@evil.com/", "https://user:pw@zavo.ai/", "http://127.0.0.1/", "https://localhost/", "file:///etc/passwd", "javascript:alert(1)", "nope"]) expect(proofPlace(l, ZAVO)).toBeNull();
@@ -37,23 +38,13 @@ describe("proofPlace", () => {
 });
 
 describe("holdsCode", () => {
-  const code = "priors-verify-ada-0123456789ab", page = proofPlace(ZAVO, ZAVO)!, file = proofPlace("https://zavo.ai/.well-known/priors.txt", ZAVO)!, repo = proofPlace(REPO, REPO)!;
-  it("reads a page's verify tag in its head, and nothing visitors could write", () => {
-    expect(holdsCode(`<head><meta name="priors-verify" content="${code}"></head>`, code, page)).toBe(true);
-    expect(holdsCode(`<html><META content='${code}' name=priors-verify /><body>`, code, page)).toBe(true);
-    for (const html of [`<head></head><body>${code}</body>`, `<head><title>${code}</title></head>`, `<head></head><body><meta name="priors-verify" content="${code}"></body>`, `<body><meta name="priors-verify" content="${code}">`, `<head><!-- <meta name="priors-verify" content="${code}"> --></head>`, `<head><script>'<meta name="priors-verify" content="${code}">'</script></head>`, `<head><meta name="description" content="${code}"></head>`, `<head><meta name="priors-verify" content="x ${code}"></head>`, `<head><title><meta name="priors-verify" content="${code}"></title></head>`]) expect(holdsCode(html, code, page)).toBe(false);
-  });
+  const code = "priors-verify-ada-0123456789ab", file = proofPlace("https://zavo.ai/.well-known/priors.txt", ZAVO)!, repo = proofPlace(REPO, REPO)!;
   it("needs a whole line of the file", () => {
     expect(holdsCode(`hello\r\n${code}\n`, code, file)).toBe(true);
-    expect(holdsCode(`not found: ${code}`, code, file)).toBe(false);
+    for (const f of [`not found: ${code}`, `${code}x`, `<p>${code}</p>`, ""]) expect(holdsCode(f, code, file)).toBe(false);
   });
   it("takes it anywhere in the README, which only the repository's writers can change", () => expect(holdsCode(`# Bench\n${code}`, code, repo)).toBe(true));
-});
-
-describe("ownXAccounts", () => {
-  it("reads only what the page says about itself in its head", () => {
-    expect(ownXAccounts('<head><meta name="twitter:site" content="@ZavoAI"><meta property="twitter:creator" content="canz101"><link rel="me" href="https://x.com/ilkangzr"></head><body><a href="https://x.com/tester">t</a><a rel="me" href="https://x.com/visitor">v</a><meta name="twitter:creator" content="@evil"></body>')).toEqual(["zavoai", "canz101", "ilkangzr"]);
-  });
+  it("never from an X post", () => expect(holdsCode(code, code, proofPlace("https://x.com/a/status/2127447590396428459", ZAVO)!)).toBe(false));
 });
 
 describe("xLinks", () => {
@@ -64,14 +55,14 @@ describe("xLinks", () => {
 });
 
 describe("autoApproves", () => {
-  const site = { kind: "site", codeFound: true } as const, x = { kind: "x", codeFound: true, author: "ada", owned: true } as const;
+  const site = { kind: "site", codeFound: true } as const, x = { kind: "x", codeFound: true, author: "ada", linked: true } as const;
   it("needs the account, the code in the maker's own place, and the model's agreement", () => {
     expect(autoApproves(true, site, "maker")).toBe(true);
-    expect(autoApproves(true, x, "maker")).toBe(true);
+    // Who an X account belongs to is for Adam to judge.
+    expect(autoApproves(true, x, "maker")).toBe(false);
     expect(autoApproves(false, site, "maker")).toBe(false);
     expect(autoApproves(true, null, "maker")).toBe(false);
     expect(autoApproves(true, { ...site, codeFound: false }, "maker")).toBe(false);
-    expect(autoApproves(true, { ...x, owned: false }, "maker")).toBe(false);
     for (const v of ["unsure", "not_maker"] as const) expect(autoApproves(true, site, v)).toBe(false);
   });
 });

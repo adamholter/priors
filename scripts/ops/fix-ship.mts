@@ -1,20 +1,27 @@
 /**
- * The only way the daily bug fixer ships. Run inside its worktree, with the fix committed on top of origin/main:
- *   npx tsx scripts/ops/fix-ship.mts
- * Looks at what would be pushed and refuses anything outside reading benchmarks and showing pages, anything large, and the things a planted fix
- * would need (new addresses, code that runs code, secrets). Then pushes to main, where the pre-push hook runs CI and the browser checks.
+ * How the daily data fixer ships. Run from a clean checkout of main (~/priors-scrape), never from the one the fix was made in, so the rules that judge a
+ * fix are not part of it:
+ *   cd ~/priors-scrape && npx tsx scripts/ops/fix-ship.mts <worktree>
+ * The worktree's fix is committed on top of origin/main. Refuses anything `src/lib/fix-gate.ts` does, then pushes the judged commit to main, where the
+ * pre-push hook runs CI and the browser checks.
  */
 import { execFileSync } from "node:child_process";
+import { realpathSync } from "node:fs";
 import { checkFix } from "../../src/lib/fix-gate";
 
-const git = (...a: string[]) => execFileSync("git", a, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+const dir = realpathSync(process.argv[2] ?? "");
+if (dir === realpathSync(process.cwd())) throw new Error("Run this from a clean checkout, with the fix's worktree as the argument.");
+const git = (...a: string[]) => execFileSync("git", ["-C", dir, ...a], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+if (execFileSync("git", ["diff", "--name-only", "origin/main", "--", "scripts/ops", "src/lib/fix-gate.ts"], { encoding: "utf8" }).trim()) throw new Error("This checkout is not main's: update it first.");
 if (git("status", "--porcelain").trim()) throw new Error("Commit the fix first; nothing may be left uncommitted.");
 git("fetch", "-q", "origin", "main");
 git("rebase", "-q", "origin/main");
-const diff = git("diff", "--no-color", "--no-ext-diff", "--no-renames", "-U0", "origin/main", "HEAD");
-const known = new Set<string>();
-for (const h of git("grep", "-hoE", "https?://[A-Za-z0-9.-]+", "origin/main", "--", "src", "scripts", "docs").split("\n")) known.add(h.replace(/^https?:\/\//, "").toLowerCase());
-const problems = checkFix(diff, known);
+const head = git("rev-parse", "HEAD").trim(), range = ["origin/main", head];
+const paths = git("diff", "--name-only", "-z", "--no-renames", ...range).split("\0").filter(Boolean);
+const diff = git("diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "-U0", ...range);
+// The hosts the scrapers read today, from the code itself: not from docs, tests or recorded pages, which a fix may write.
+const known = new Set(git("grep", "-hoE", "https://[A-Za-z0-9.-]+", "origin/main", "--", "scripts/scrape/sources/*.ts", ":!*.test.ts").split("\n").map((h) => h.replace("https://", "").toLowerCase()).filter(Boolean));
+const problems = checkFix(paths, diff, known);
 if (problems.length) { console.error(`REFUSED. Leave this one for Adam.\n- ${problems.join("\n- ")}`); process.exit(2); }
-execFileSync("git", ["push", "origin", "HEAD:main"], { stdio: "inherit" });
-console.log(`SHIPPED ${git("rev-parse", "HEAD").trim()}`);
+execFileSync("git", ["-C", dir, "push", "origin", `${head}:main`], { stdio: "inherit" });
+console.log(`SHIPPED ${head}`);
