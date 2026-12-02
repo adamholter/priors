@@ -45,6 +45,12 @@ export function findTab<T extends Named>(indices: T[], key: string | null | unde
   return indices.find((i) => i.id === key) ?? indices.find((i) => tabSlug(i.name) === key);
 }
 
+/** Where publishing lands: the owner's page, open on the index just published, whichever tab it is. */
+export function publishedHref(handle: string, indices: Named[], name: string): string {
+  const key = name.trim().toLowerCase(), at = indices.findIndex((i) => i.name.trim().toLowerCase() === key);
+  return `/${handle}?${at > 0 ? `hi=${encodeURIComponent(tabKey(indices, indices[at]))}&` : ""}published=1`;
+}
+
 /** The sections one tab shows, in page order. */
 export function tabSections(layout: Section[], indices: Named[], activeId: string | undefined): Section[] {
   return layout.filter((s) => { const tab = sectionTab(s, indices); return tab === undefined || tab === activeId; });

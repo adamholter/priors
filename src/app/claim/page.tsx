@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../../convex/_generated/api";
 import { Wordmark } from "@/components/Wordmark";
 import { decodeIndices } from "@/lib/url";
-import { saveToPage } from "@/lib/page-layout";
+import { publishedHref, saveToPage } from "@/lib/page-layout";
 import { cleanHandle, pageFromAccount, suggestedHandle, takeIntent } from "@/lib/publish-intent";
 import { markPublished } from "@/lib/publish-mark";
 import { authEnabled } from "@/app/providers";
@@ -68,10 +68,11 @@ function Claim() {
         setBusy(true);
         // Joins the page as a tab of its own: they could not see, signed out, what a ranking of the same name would replace.
         const names = new Set(mine.indices.map((i) => i.name.trim().toLowerCase())), fresh = (n: string) => { let out = n; for (let k = 2; names.has(out.trim().toLowerCase()); k++) out = `${n} ${k}`; return out; };
-        try { await update({ patch: { indices: saveToPage(mine.indices, pending.map((i) => ({ ...storableIndex(i), name: fresh(i.name) }))).indices } }); }
+        const named = pending.map((i) => ({ ...storableIndex(i), name: fresh(i.name) })), { indices } = saveToPage(mine.indices, named);
+        try { await update({ patch: { indices } }); }
         catch (e) { console.error("Publish after sign-in failed", e); setBusy(false); publishing.current = false; return; }
         clearPending(); localStorage.setItem("priors:handle", mine.handle); markPublished();
-        router.replace(`/${mine.handle}?published=1`);
+        router.replace(publishedHref(mine.handle, indices, named[0].name) as Route);
       } else if (intent.handle.length >= 2) { setHandle(intent.handle); await publish(intent.handle); }
     };
     void run();

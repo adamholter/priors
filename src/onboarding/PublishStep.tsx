@@ -1,7 +1,7 @@
 "use client";
 /**
- * What finishing a ranking leads to: publishing it. Signed out, the visitor names the page here and signs in once; `/claim` then publishes what they
- * asked for without asking again. Signed in, it publishes on the spot. Nothing is public until Publish is pressed, and keeping it private is one
+ * What finishing a ranking leads to: publishing it and exploring the numbers on the page it makes. Signed out, the visitor names the page here and signs in once; `/claim` then publishes what they
+ * asked for without asking again. Signed in, it publishes on the spot. Nothing is public until Publish is pressed, and exploring it privately is one
  * press beside it.
  */
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
@@ -13,7 +13,7 @@ import { storableIndex } from "../../convex/validators";
 import type { IndexConfig } from "@/engine";
 import { track } from "@/lib/analytics";
 import { useUser } from "@/lib/auth";
-import { saveToPage } from "@/lib/page-layout";
+import { publishedHref, saveToPage } from "@/lib/page-layout";
 import { cleanHandle, pageFromAccount, setIntent, suggestedHandle } from "@/lib/publish-intent";
 import { markPublished } from "@/lib/publish-mark";
 import { stashForPublish } from "@/lib/share";
@@ -35,13 +35,14 @@ export function PublishStep({ index }: { index: IndexConfig }) {
 
   async function publish() {
     if (busy || waiting) return;
-    if (!mine && handle && free === false) { setError("That name is taken or not allowed."); return; }
+    if (isSignedIn && !mine && handle && free === false) { setError("That name is taken or not allowed."); return; }
     setBusy(true); setError("");
     track("publish_clicked", { from: "onboarding", account: mine ? "page" : isSignedIn ? "account" : "none", named: handle.length >= 2 });
     try {
       if (mine) {
-        await update({ patch: { indices: saveToPage(mine.indices, [storableIndex(index)]).indices } });
-        markPublished(); router.push(`/${mine.handle}?published=1` as "/");
+        const { indices } = saveToPage(mine.indices, [storableIndex(index)]);
+        await update({ patch: { indices } });
+        markPublished(); router.push(publishedHref(mine.handle, indices, index.name) as "/");
       } else if (isSignedIn && user && handle.length >= 2) {
         await claim({ handle, ...pageFromAccount(user, handle), indices: [storableIndex(index)] });
         localStorage.setItem("priors:handle", handle); markPublished(); track("profile_claimed", { handle });
@@ -58,9 +59,10 @@ export function PublishStep({ index }: { index: IndexConfig }) {
     {!mine && <label className="publish-name"><span className="num">mypriors.com/</span>
       <input value={handle} onChange={(e) => { setTyped(cleanHandle(e.target.value)); setError(""); }} aria-label="Your page's name" placeholder="yourname" autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} data-1p-ignore="" data-lpignore="true" />
     </label>}
-    <button type="submit" className="primary-action publish-go" disabled={busy || waiting}>{busy ? "Publishing…" : mine ? (replaces ? "Update your page" : "Publish to your page") : "Publish"}<IconArrowRight size={18} aria-hidden="true" /></button>
+    <button type="submit" className="primary-action publish-go" disabled={busy || waiting}>{busy ? "Publishing…" : replaces ? "Update & explore" : "Publish & explore"}<IconArrowRight size={18} aria-hidden="true" /></button>
     {error || (!mine && handle.length >= 2 && free === false)
-      ? <p className="publish-note is-bad" role="alert">{error || "That name is taken or not allowed."}</p>
-      : <p className="publish-note">{mine ? `mypriors.com/${mine.handle}` : "Public, and listed on Explore."}</p>}
+      // Signed out, a taken name may be their own page: signing in adds the ranking to it.
+      ? <p className="publish-note is-bad" role="alert">{error || (isSignedIn ? "That name is taken or not allowed." : "That name is taken. If it’s yours, go on: signing in adds this to it.")}</p>
+      : <p className="publish-note">{mine ? `${replaces ? "Updates" : "Adds to"} your page, mypriors.com/${mine.handle}, and opens it.` : "Opens your page with all the numbers. Public, and listed on Explore."}</p>}
   </form>;
 }

@@ -38,7 +38,7 @@ export function Finish({ update, models, cardUrl, resultUrl, publicUrl, referenc
    <PublishStep index={index} />
    <div className="finish-more">
     <ShareMenu imageUrl={cardUrl} link={publicUrl} top={top} note={take.hook} label="Share image" from="onboarding" onMessage={setMessage} />
-    <Link className="finish-private" href={resultUrl as "/builder"} onClick={() => { clearIntent(); track("publish_declined", { from: "onboarding" }); }}>Keep it private</Link>
+    <Link className="finish-private" href={resultUrl as "/builder"} onClick={() => { clearIntent(); track("publish_declined", { from: "onboarding" }); }}>Explore privately <IconArrowRight size={16} aria-hidden="true" /></Link>
    </div>
   </> : <div className="finish-actions">
    <ShareMenu imageUrl={cardUrl} link={publicUrl} top={top} note={take.hook} label="Share your ranking" from="onboarding" onMessage={setMessage} />

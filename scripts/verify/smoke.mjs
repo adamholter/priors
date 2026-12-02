@@ -81,7 +81,7 @@ try {
   const step = rank.locator("[data-publish-step]");
   if (await step.count()) {
     assert.ok(await step.getByRole("button", { name: /^Publish/ }).isVisible(), "Publish is the main action on the result");
-    await rank.getByRole("link", { name: "Keep it private" }).click();
+    await rank.getByRole("link", { name: "Explore privately" }).click();
   } else await rank.getByRole("link", { name: /Explore your index/ }).click();
   await rank.waitForURL(/\/builder\?/);
   await rank.locator(".ranking-list [data-k]").first().waitFor({ timeout: 30000 });

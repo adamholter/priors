@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Section } from "../../convex/validators";
-import { findTab, pageLayout, removeIndex, saveToPage, sectionTab, tabKey, tabSections, tabSlug } from "./page-layout";
+import { findTab, pageLayout, publishedHref, removeIndex, saveToPage, sectionTab, tabKey, tabSections, tabSlug } from "./page-layout";
 
 type Idx = { id: string; name: string; weights: Record<string, number> };
 const A: Idx = { id: "i0", name: "Capabilities", weights: { a: 1 } }, B: Idx = { id: "i1", name: "3D", weights: { b: 1 } };
@@ -100,5 +100,10 @@ describe("page layout", () => {
     const r = removeIndex([A, B], [sec("a", "rankings", "i0"), sec("b", "rankings", "i1"), sec("t", "text")], "i1");
     expect(r.indices).toEqual([A]);
     expect(ids(r.sections)).toEqual(["a", "t"]);
+  });
+  it("opens a published page on the index just published", () => {
+    expect(publishedHref("me", [A, B], "Capabilities")).toBe("/me?published=1");
+    expect(publishedHref("me", [A, B], " 3d ")).toBe("/me?hi=3d&published=1");
+    expect(publishedHref("me", [A, B], "gone")).toBe("/me?published=1");
   });
 });
