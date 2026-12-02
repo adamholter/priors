@@ -1484,8 +1484,10 @@ try {
       await c.goto(`${BASE}/models/claude-fable-5.2/compare`, { waitUntil: "domcontentloaded" });
       const search = c.getByRole("combobox", { name: "Search models or labs" });
       await search.waitFor({ timeout: 30000 });
-      await search.fill("gem");
-      assert.match(await c.locator(".chooser .cap[role=status]").first().innerText(), /\d+ match/, "the match count shows");
+      // On a busy machine the field is on screen before the page's scripts run, and what is typed then is lost: type until it answers.
+      const count = c.locator(".chooser .cap[role=status]").first();
+      for (let tries = 0; tries < 30 && !(await count.isVisible()); tries++) { await search.fill(""); await search.fill("gem"); await c.waitForTimeout(400); }
+      assert.match(await count.innerText(), /\d+ match/, "the match count shows");
       await search.press("Escape");
       assert.equal(await search.inputValue(), "", "Esc clears the query first");
       await search.fill("gem");
