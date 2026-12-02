@@ -252,25 +252,35 @@ export const list = internalQuery({
   },
 });
 
+/** The page of the account that sent a claim, as it is named now. Null when it was sent without one. */
+async function senderOf(ctx: QueryCtx, r: Doc<"requests">) {
+  if (!r.client?.startsWith("u:")) return null;
+  const p = await ctx.db.query("profiles").withIndex("by_clerk", (q) => q.eq("clerkId", r.client!.slice(2))).unique();
+  return p?.handle ?? null;
+}
+
 /** Claims from `/benchmarks/claim` still waiting on Adam, oldest first. */
 export const claims = internalQuery({
   args: {},
   handler: async (ctx) => {
     const rows = (await ctx.db.query("requests").withIndex("by_created").order("desc").take(2000)).filter((r) => r.kind === "claim" && r.status !== "done").reverse();
-    return Promise.all(rows.map(async (r) => ({ id: r._id, benchmarkId: r.benchmarkId, contact: r.contact, handle: r.handle ?? null, proof: r.text || null, link: r.url ?? null, sent: new Date(r.createdAt).toISOString(), creatorsNow: (await creatorsOf(ctx, r.benchmarkId ?? "")).map((p) => p.handle) })));
+    return Promise.all(rows.map(async (r) => ({ id: r._id, benchmarkId: r.benchmarkId, contact: r.contact, sentBy: await senderOf(ctx, r), proof: r.text || null, link: r.url ?? null, sent: new Date(r.createdAt).toISOString(), creatorsNow: (await creatorsOf(ctx, r.benchmarkId ?? "")).map((p) => p.handle) })));
   },
 });
 
-/** Grants what a claim asked for and closes it. The handle is the claimant's own, or the one they gave Adam since. */
+/**
+ * Grants what a claim asked for and closes it. The handle is always given, as the contact named it to Adam: a claim can be sent by anyone
+ * with someone else's X handle or email as the contact, so the account that sent it is shown (`claims`) but never granted by itself.
+ * `benchmarkId` is the one Adam saw (`npm run creators` checks it against live data) and must be the claim's.
+ */
 export const approve = internalMutation({
-  args: { id: v.id("requests"), handle: v.optional(v.string()), note: v.optional(v.string()) },
-  handler: async (ctx, { id, handle, note }) => {
+  args: { id: v.id("requests"), benchmarkId: v.string(), handle: v.string(), note: v.optional(v.string()) },
+  handler: async (ctx, { id, benchmarkId, handle, note }) => {
     const r = await ctx.db.get(id);
     if (!r || r.kind !== "claim" || !r.benchmarkId) throw new ConvexError("No such claim.");
+    if (r.benchmarkId !== benchmarkId) throw new ConvexError(`That claim is for "${r.benchmarkId}".`);
     if (r.status === "done") throw new ConvexError("That claim is already closed.");
-    const to = handle ?? r.handle;
-    if (!to) throw new ConvexError(`This claim came without a Priors account. Ask ${r.contact ?? "them"} for their handle (they claim one at mypriors.com/claim), then approve with --handle.`);
-    const p = await byHandle(ctx, to);
+    const p = await byHandle(ctx, handle);
     if (!(await isCreator(ctx, r.benchmarkId, p._id))) await ctx.db.insert("benchmarkCreators", { benchmarkId: r.benchmarkId, profileId: p._id, grantedAt: Date.now(), note: note ?? `claim ${id}, ${r.contact}` });
     await ctx.db.patch(id, { status: "done" });
     return { ok: true, benchmarkId: r.benchmarkId, handle: p.handle, tell: r.contact };

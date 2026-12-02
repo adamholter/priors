@@ -144,7 +144,8 @@ export const remove = mutation({
     for (const row of await ctx.db.query("imports").withIndex("by_profile", (q) => q.eq("profileId", m.profile!._id)).collect()) await ctx.db.delete(row._id);
     for (const file of new Set([m.profile.avatarStorageId, m.profile.bannerStorageId])) if (file) await dropFile(ctx, file, m.profile._id);
     // Anything else on record as this page's (there should be none: a replaced image is deleted when it is replaced).
-    for (const r of await ctx.db.query("uploads").withIndex("by_profile", (q) => q.eq("profileId", m.profile!._id)).take(100)) {
+    // Images on a benchmark's page belong to that page, like its blocks, and go when the page stops showing them (sweepImages).
+    for (const r of await ctx.db.query("uploads").withIndex("by_profile", (q) => q.eq("profileId", m.profile!._id)).filter((q) => q.eq(q.field("benchmarkId"), undefined)).take(100)) {
       if (await ctx.db.system.get(r.storageId)) await ctx.storage.delete(r.storageId);
       await ctx.db.delete(r._id);
     }
