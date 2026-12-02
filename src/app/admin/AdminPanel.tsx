@@ -70,7 +70,7 @@ export function AdminPanel({ data, benchmarks, site }: { data: Data; benchmarks:
     </section>}
     {tab === "creators" && <Creators data={data} benchmarks={benchmarks} nameOf={nameOf} send={send} />}
     {tab === "requests" && <ul className="grid gap-4">{data.requests.length ? data.requests.map((r) => <li key={r.id} className={`admin-card ${r.status === "done" ? "is-done" : ""}`}>
-      <div className="admin-row"><b className="capitalize">{r.kind}</b><span className="text-ink-2">{[r.handle ? `mypriors.com/${r.handle}` : "", r.contact ?? ""].filter(Boolean).join(" · ")}</span><When t={r.createdAt} /></div>
+      <div className="admin-row"><b className="capitalize">{r.kind}</b>{r.benchmarkId && <Link href={benchmarkPath(r.benchmarkId) as "/"}>{nameOf(r.benchmarkId)}</Link>}{r.creator && <span className="text-ink-2">From its creator</span>}<span className="text-ink-2">{[r.handle ? `mypriors.com/${r.handle}` : "", r.contact ?? ""].filter(Boolean).join(" · ")}</span><When t={r.createdAt} /></div>
       <p className="whitespace-pre-wrap break-words">{r.text}</p>
       {r.url && <p><Out url={r.url}>{r.url}</Out></p>}
       {r.context && <p className="cap break-words">{r.context}</p>}

@@ -79,8 +79,10 @@ describe("a claim", () => {
     expect(cleanRequest({ ...claim, contact: "call me maybe" }).ok).toBe(false);
     for (const benchmarkId of [undefined, "", "../x", "a b"]) expect(cleanRequest({ ...claim, benchmarkId, contact: "@a" }).ok).toBe(false);
   });
-  it("only a claim carries a benchmark", () => {
-    expect(cleanRequest({ kind: "bug", text: "x", benchmarkId: "y" })).toEqual({ ok: true, value: { kind: "bug", text: "x" } });
+  it("a bug report may name a benchmark, and nothing else carries one", () => {
+    expect(cleanRequest({ kind: "bug", text: "x", benchmarkId: "y" })).toEqual({ ok: true, value: { kind: "bug", benchmarkId: "y", text: "x" } });
+    expect(cleanRequest({ kind: "bug", text: "x", benchmarkId: "../y" })).toEqual({ ok: true, value: { kind: "bug", text: "x" } });
+    expect(cleanRequest({ kind: "feature", text: "x", benchmarkId: "y" })).toEqual({ ok: true, value: { kind: "feature", text: "x" } });
   });
   it("reads handles and emails as people type them", () => {
     for (const h of ["@Ada_1", "Ada_1", "x.com/Ada_1", "https://twitter.com/Ada_1/", "https://www.x.com/Ada_1?s=20"]) expect(cleanXHandle(h)).toBe("@Ada_1");

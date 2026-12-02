@@ -56,7 +56,8 @@ export function cleanRequest(input: { kind: string; benchmarkId?: string; text: 
   const text = input.text.replace(/\r\n?/g, "\n").replace(CONTROL, "").trim();
   if (!text && !claim) return { ok: false, error: kind === "bug" ? "Write what went wrong." : "Write what you are asking for." };
   if (text.length > MAX_TEXT) return { ok: false, error: `Keep it under ${MAX_TEXT} characters.` };
-  const value: CleanRequest = { kind, ...(claim ? { benchmarkId } : {}), text };
+  // A claim names its benchmark; a bug report may, when it is about one.
+  const value: CleanRequest = { kind, ...(claim || (kind === "bug" && BENCHMARK_ID.test(benchmarkId)) ? { benchmarkId } : {}), text };
   if (input.url?.trim()) {
     const url = cleanUrl(input.url);
     if (!url) return { ok: false, error: "The link must be a web address, like https://example.com/leaderboard." };

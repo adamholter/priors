@@ -75,7 +75,7 @@ function EditorView({ base, children }: { base: CreatorView; children: ReactNode
     return { ...base, blocks: mine.blocks, description: mine.description, links: mine.links ?? [], coverUrl: mine.coverUrl, editor };
   }, [base, mine, editing, preview, session, start, stop]);
   return <CreatorContext.Provider value={value}>
-    {value.editor?.session && <EditBar editor={value.editor} session={value.editor.session} name={base.benchmark.name} />}
+    {value.editor?.session && <EditBar editor={value.editor} session={value.editor.session} benchmark={base.benchmark} />}
     {children}
   </CreatorContext.Provider>;
 }

@@ -24,7 +24,7 @@ function guard(token: string) {
 async function readable(ctx: QueryCtx, r: Doc<"requests">) {
   const files = await ctx.db.query("requestFiles").withIndex("by_request", (q) => q.eq("requestId", r._id)).collect();
   const linked = await Promise.all(files.flatMap((f) => (f.storageId ? [f as typeof f & { storageId: Id<"_storage"> }] : [])).map(async (f) => ({ id: f._id, name: f.name, type: f.type, size: f.size, url: await ctx.storage.getUrl(f.storageId) })));
-  return { id: r._id, kind: r.kind, benchmarkId: r.benchmarkId, text: r.text, url: r.url, contact: r.contact, context: r.context, handle: r.handle, createdAt: r.createdAt, status: r.status, files: linked };
+  return { id: r._id, kind: r.kind, benchmarkId: r.benchmarkId, creator: r.creator, text: r.text, url: r.url, contact: r.contact, context: r.context, handle: r.handle, createdAt: r.createdAt, status: r.status, files: linked };
 }
 
 /**
@@ -60,7 +60,9 @@ export const submit = mutation({
     const limit = limitOf({ now, lastAt: last?.createdAt, dayCount: day.length, anonCount: day.filter((r) => !isAccountKey(r.client)).length, signedIn: !!identity, cap: cap() });
     if (limit) return { ok: false as const, reason: limit, error: LIMIT_MESSAGE[limit] };
     const claim = cleaned.value.kind === "claim";
-    const requestId = await ctx.db.insert("requests", { ...cleaned.value, handle: profile?.handle, client: key, createdAt: now, status: "new", ...(claim && profile ? { code: claimCode(profile.handle) } : {}) });
+    const about = cleaned.value.kind === "bug" ? cleaned.value.benchmarkId : undefined;
+    const creator = !!about && !!profile && (await ctx.db.query("benchmarkCreators").withIndex("by_profile", (q) => q.eq("profileId", profile._id)).collect()).some((g) => g.benchmarkId === about);
+    const requestId = await ctx.db.insert("requests", { ...(creator ? { creator } : {}), ...cleaned.value, handle: profile?.handle, client: key, createdAt: now, status: "new", ...(claim && profile ? { code: claimCode(profile.handle) } : {}) });
     if (claim) await ctx.scheduler.runAfter(0, internal.claims.ring, {});
     for (const id of fileIds) await ctx.db.patch(id, { requestId });
     return { ok: true as const };

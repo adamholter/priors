@@ -5,8 +5,12 @@
  */
 import { Fragment, useEffect, useId, useRef, useState, type DragEvent, type ReactNode, type RefObject } from "react";
 import {
-  IconArrowBackUp, IconArrowDown, IconArrowUp, IconCode, IconEye, IconEyeOff, IconGripVertical, IconLetterT, IconPhoto, IconPlus, IconTrash, IconVideo, type Icon,
+  IconArrowBackUp, IconArrowDown, IconArrowUp, IconCode, IconEye, IconEyeOff, IconFlag, IconGripVertical, IconLetterT, IconPhoto, IconPlus, IconTrash, IconVideo, type Icon,
 } from "@tabler/icons-react";
+import { useMutation } from "convex/react";
+import { api } from "../../../convex/_generated/api";
+import { MAX_TEXT } from "../../../convex/requestRules";
+import { requestClient } from "@/lib/request-client";
 import { BLOCK_LIMITS, videoOf } from "../../../convex/benchmarkPageRules";
 import { addBlock, inPlace, placeBlock, stepBlock, type BlockKind, type Draft, type DraftBlock, type Placement } from "@/lib/creator-draft";
 import { EMBED_STARTERS } from "@/lib/embed-starters";
@@ -27,7 +31,32 @@ const ORDER: BlockKind[] = ["text", "image", "video", "embed"];
 
 const says = (s: SaveState) => s.kind === "saving" ? "Saving…" : s.kind === "dirty" ? "Unsaved changes" : s.kind === "error" ? "Couldn’t save. Retrying on your next change." : s.kind === "conflict" ? "This page changed somewhere else." : s.kind === "problem" ? `Not saved. ${s.text}` : s.kind === "refused" ? `Not saved. ${s.text}` : "All changes saved";
 
-export function EditBar({ editor, session, name }: { editor: Editing; session: CreatorSession; name: string }) {
+/** "The data looks wrong", to Adam. Creators never change results themselves. */
+function ReportProblem({ benchmark }: { benchmark: { id: string; name: string } }) {
+  const submit = useMutation(api.requests.submit);
+  const [open, setOpen] = useState(false), [text, setText] = useState(""), [state, setState] = useState<"idle" | "busy" | "sent">("idle"), [error, setError] = useState("");
+  const box = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null);
+  useDismiss(open, [box], () => setOpen(false), () => trigger.current?.focus());
+  return <div ref={box} className="creator-report">
+    <button ref={trigger} type="button" className="edit-btn" aria-expanded={open} onClick={() => { setOpen(!open); if (state === "sent") setState("idle"); }}><IconFlag size={15} />Data looks wrong</button>
+    {open && <form className="creator-report-pop" role="dialog" aria-label="Report a problem" onSubmit={async (e) => {
+      e.preventDefault(); if (state === "busy" || !text.trim()) return;
+      setState("busy"); setError("");
+      try {
+        const r = await submit({ kind: "bug", benchmarkId: benchmark.id, text, context: `Benchmark page editor · ${benchmark.name}`, client: requestClient() });
+        if (r.ok) { setState("sent"); setText(""); } else { setError(r.error); setState("idle"); }
+      } catch { setError("Could not send it. Try again."); setState("idle"); }
+    }}>
+      {state === "sent" ? <p role="status">Sent. Thanks.</p> : <>
+        <textarea autoFocus className="inp" rows={4} maxLength={MAX_TEXT} aria-label="What looks wrong" placeholder="GPT-6.2 Astra should be 61.7, not 60.1. The leaderboard changed on Dec 1." value={text} onChange={(e) => { setText(e.target.value); setError(""); }} />
+        {error && <p role="alert" className="creator-alert">{error}</p>}
+        <button type="submit" className="btn" disabled={state === "busy" || !text.trim()}>{state === "busy" ? "Sending…" : "Send"}</button>
+      </>}
+    </form>}
+  </div>;
+}
+
+export function EditBar({ editor, session, benchmark }: { editor: Editing; session: CreatorSession; benchmark: { id: string; name: string } }) {
   const { save, undo, canUndo } = session;
   // Undo from the keyboard, except inside a field, which has its own.
   useEffect(() => {
@@ -40,7 +69,7 @@ export function EditBar({ editor, session, name }: { editor: Editing; session: C
   }, [undo]);
   const bad = save.kind === "problem" || save.kind === "refused" || save.kind === "error" || save.kind === "conflict";
   return <div className="edit-bar creator-bar" role="region" aria-label="Editing this page" data-creator-bar>
-    <span className="edit-bar-title">Editing {name}</span>
+    <span className="edit-bar-title">Editing {benchmark.name}</span>
     <span className={`edit-bar-status ${bad ? "is-bad" : ""}`} role="status" data-save={save.kind}>{says(save)}</span>
     {save.kind === "conflict" && <>
       <button type="button" className="btn-quiet" onClick={session.takeTheirs}>Load the new version</button>
@@ -48,6 +77,7 @@ export function EditBar({ editor, session, name }: { editor: Editing; session: C
     </>}
     <button type="button" className="edit-icon" aria-label="Undo" title="Undo" disabled={!canUndo} onClick={undo}><IconArrowBackUp size={17} /></button>
     <button type="button" className="edit-btn" aria-pressed={editor.preview} onClick={() => editor.setPreview(!editor.preview)}><IconEye size={15} />Preview</button>
+    <ReportProblem benchmark={benchmark} />
     <button type="button" className="btn" disabled={save.kind === "problem" || save.kind === "refused" || save.kind === "conflict"} onClick={() => { session.retry(); editor.stop(); }}>Done</button>
   </div>;
 }

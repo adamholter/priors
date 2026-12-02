@@ -65,3 +65,7 @@
 /* the corner button would cover controls */
 body:has([data-creator-bar]) .rank-float{display:none}
 .creator-height .seg>button{padding:6px 10px;font-size:12.5px}
+.creator-report{position:relative}
+.creator-report-pop{position:absolute;right:0;top:calc(100% + 8px);z-index:40;display:grid;gap:10px;justify-items:start;width:min(360px,calc(100vw - 32px));padding:14px;border:1px solid var(--hair);border-radius:8px;background:var(--white);box-shadow:0 18px 50px -24px var(--shadow);font-size:14px}
+.creator-report-pop .inp{font-size:16px;line-height:1.45;padding:9px 11px;resize:vertical}
+@media (max-width:639px){.creator-report{position:static}.creator-report-pop{left:16px;right:16px;width:auto}}

@@ -104,7 +104,7 @@ export const adminOverview = query({
     return {
       claims: await Promise.all(claims.slice(0, 100).map((r) => claimRow(ctx, r))),
       creators: grants.map((g) => ({ benchmarkId: g.benchmarkId, handle: byId.get(g.profileId)?.handle ?? null, name: byId.get(g.profileId)?.displayName ?? null, grantedAt: g.grantedAt, note: g.note ?? null, blocks: edited.get(g.benchmarkId)?.blocks.length ?? 0, editedAt: edited.get(g.benchmarkId)?.updatedAt ?? null })).sort((a, b) => b.grantedAt - a.grantedAt),
-      requests: requests.filter((r) => r.kind !== "claim").slice(0, 100).map((r) => ({ id: r._id, kind: r.kind, text: r.text, url: r.url ?? null, contact: r.contact ?? null, handle: r.handle ?? null, context: r.context ?? null, createdAt: r.createdAt, status: r.status, files: files.filter((f) => f.requestId === r._id).length })),
+      requests: requests.filter((r) => r.kind !== "claim").slice(0, 100).map((r) => ({ id: r._id, kind: r.kind, benchmarkId: r.benchmarkId ?? null, creator: r.creator ?? false, text: r.text, url: r.url ?? null, contact: r.contact ?? null, handle: r.handle ?? null, context: r.context ?? null, createdAt: r.createdAt, status: r.status, files: files.filter((f) => f.requestId === r._id).length })),
       stats: {
         pages: profiles.length, pagesWeek: profiles.filter((p) => p._creationTime > week).length, pagesEditedWeek: profiles.filter((p) => p.updatedAt > week).length,
         stars: stars.length, creators: new Set(grants.map((g) => g.profileId)).size, openClaims: claims.filter((r) => r.status !== "done").length, openRequests: requests.filter((r) => r.kind !== "claim" && r.status !== "done").length,
