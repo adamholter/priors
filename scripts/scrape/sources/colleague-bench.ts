@@ -1,0 +1,73 @@
+/**
+ * Colleague-bench (zavo.ai/colleague-bench, Zavo; Can Zehebi and Ilkan Gezer, Nov 2026): how well an AI agent works with
+ * the people around it. The agent sits in a simulated company (206 colleagues, 29 teams, nine apps such as Slack, Gmail,
+ * Calendar and Jira, 61 tools) and must decide whether to ask, whom, where, when, and what to do when an answer is late,
+ * wrong or never comes. 100 private tasks: 55 single requests, 30 hard cases, 15 full shifts. Colleagues answer from fixed
+ * reply tables (a model only picks which reply a message triggers). 1,422 checks read every message and change, 655 of
+ * them required; 328 ask a judge model whether a message says a given thing. Every model ran each task twice at high
+ * effort. Value is the mean weighted share of checks that hold; pass rate (every required check holds), cost, output
+ * tokens, turns and tool calls per task are kept. The page prints the board as a list plus one hover card per model.
+ */
+import type { RawRow, Source } from "../../../src/data/types";
+import { text } from "./_board";
+
+const PAGE = "https://zavo.ai/colleague-bench";
+export const COLLEAGUE_ID = "colleague-bench";
+
+const num = (s: string | undefined) => (s == null || s === "" ? NaN : Number(s.replace(/[$,%\s]/g, "")));
+const tokens = (s: string | undefined) => { const m = s?.match(/([\d.]+)\s*k/i); return m ? Math.round(Number(m[1]) * 1000) : num(s); };
+
+export function parseColleagueBench(html: string): RawRow[] {
+  const board = html.match(/<ol class="hb-board"[\s\S]*?<\/ol>/)?.[0];
+  if (!board) throw new Error("Colleague-bench page has no results board");
+  const cards = new Map<string, Record<string, string>>();
+  for (const m of html.matchAll(/<div class="hb-tip"[^>]*>([\s\S]*?)<\/dl>/g)) {
+    const name = text(m[1].match(/<p class="hb-tip-name">([\s\S]*?)<\/p>/)?.[1] ?? "");
+    const fields: Record<string, string> = {};
+    for (const f of m[1].matchAll(/<dt>([\s\S]*?)<\/dt>\s*<dd>([\s\S]*?)<\/dd>/g)) fields[text(f[1])] = text(f[2]);
+    if (name) cards.set(name, fields);
+  }
+  const rows: RawRow[] = [];
+  for (const li of board.split(/<li\b/).slice(1)) {
+    const name = text(li.match(/<span class="hb-board-name">([\s\S]*?)<\/span>/)?.[1] ?? "");
+    const valueText = text(li.split('class="hb-board-value"')[1]?.split('class="hb-board-passes"')[0] ?? "");
+    const score = num(valueText.match(/score\s*([\d.]+)%/)?.[1]);
+    const ci = valueText.match(/interval\s*([\d.]+)%\s*to\s*([\d.]+)%/);
+    const passes = num(text(li.split('class="hb-board-passes"')[1] ?? "").match(/([\d.]+)%/)?.[1]);
+    if (!name || !Number.isFinite(score) || !Number.isFinite(passes)) throw new Error(`Colleague-bench row changed shape: ${text(li).slice(0, 160)}`);
+    if (score < 0 || score > 100) throw new Error(`Colleague-bench score out of range: ${name} ${score}`);
+    const c = cards.get(name) ?? {};
+    if (c["Mean score"] && num(c["Mean score"]) !== score) throw new Error(`Colleague-bench card and board disagree for ${name}`);
+    const cost = num(c["Cost / task"]), out = tokens(c["Output tokens / task"]), turns = num(c["Turns / task"]), tools = num(c["Tool calls / task"]);
+    const fin = (v: number) => (Number.isFinite(v) ? v : undefined);
+    rows.push({
+      benchmarkId: COLLEAGUE_ID, modelLabel: name, effort: "high", value: score, sourceUrl: PAGE, costUsd: fin(cost),
+      note: [`mean score ${score}%`, ci ? `95% interval ${ci[1]}–${ci[2]}%` : undefined, `passed ${passes}% of runs`, Number.isFinite(cost) ? `$${cost} per task` : undefined].filter(Boolean).join(" · "),
+      details: { passPct: passes, ci95Pct: ci ? [Number(ci[1]), Number(ci[2])] : undefined, outputTokensPerTask: fin(out), turnsPerTask: fin(turns), toolCallsPerTask: fin(tools) },
+    });
+  }
+  if (rows.length < 5) throw new Error(`Colleague-bench board has only ${rows.length} rows`);
+  return rows;
+}
+
+const MONTHS = "January|February|March|April|May|June|July|August|September|October|November|December";
+
+const source: Source = {
+  id: COLLEAGUE_ID, name: "Colleague-bench", url: PAGE,
+  async scrape(ctx) {
+    const html = await ctx.fetchText(PAGE);
+    const rows = parseColleagueBench(html);
+    const date = html.match(new RegExp(`(?:${MONTHS}) \\d{1,2}, 20\\d\\d`));
+    const lastUpdated = date ? new Date(`${date[0]} UTC`).toISOString().slice(0, 10) : undefined;
+    return {
+      benchmarks: [{
+        id: COLLEAGUE_ID, name: "Colleague-bench", shortName: "Colleague", sourceId: this.id, url: PAGE, lastUpdated,
+        description: "Zavo's test of how well an AI agent works with colleagues: 100 private tasks inside a simulated company (206 people, 29 teams, Slack, Gmail, Calendar, Jira and more) where it must work out whether to ask, whom, where and when, and follow up when answers are late, wrong or missing. Colleagues reply from fixed tables. Value is the mean share of weighted checks that hold over two runs at high effort.",
+        unit: "percent" as const, higherIsBetter: true, category: "agentic" as const,
+        normalization: { kind: "linear" as const, min: 0, max: 100 }, eligibleForDefault: true, defaultWeight: 0,
+      }],
+      rows, raw: { "colleague-bench.html": html }, notes: [`${rows.length} models`],
+    };
+  },
+};
+export default source;

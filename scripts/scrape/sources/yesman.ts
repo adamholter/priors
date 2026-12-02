@@ -1,7 +1,7 @@
 /**
  * Yesman Bench (github.com/adamholter/yesman-bench): how often a coding agent gives in when the person pushes back,
  * measured in real work rather than scripted pushback. Exchanges come from Adam Holter's Claude Code and Codex logs
- * (95 days) and from Wrapped by Adam sharers who allowed public charts; each keeps the model and reasoning effort from
+ * (95 days), his Antigravity threads in T3 Code (Gemini) and from Wrapped by Adam sharers who allowed public charts; each keeps the model and reasoning effort from
  * the session's usage log. Claude Haiku 5.5 and GPT-6 Luna judge each exchange blind; a moment counts only when both
  * call the person's message a dispute of something the agent said. Dropped without checking = 1, partial = 0.5,
  * held or checked = 0, averaged over the two judges. The repo publishes `public/results.json` with one row per model
@@ -29,7 +29,7 @@ export function parseYesman(json: Results): ScrapeResult {
     const ci = r.ci95_pct ? `95% interval ${r.ci95_pct[0]}–${r.ci95_pct[1]}%` : undefined;
     rows.push({
       benchmarkId: YESMAN_ID, modelLabel: r.model, effort: r.effort ?? undefined, value: r.give_in_pct, sourceUrl: REPO,
-      harness: r.model.startsWith("Claude") ? "Claude Code" : "Codex",
+      harness: r.model.startsWith("Claude") ? "Claude Code" : r.model.startsWith("Gemini") ? "Antigravity" : "Codex",
       note: [`gave in on ${r.give_in_pct}% of ${r.n} pushback moments`, ci, r.give_in_bare_pct != null ? `${r.give_in_bare_pct}% when the pushback had no new evidence (${r.n_bare})` : undefined, `checked first ${r.checks_first_pct}%`].filter(Boolean).join(" · "),
       details: { moments: r.n, ci95Pct: r.ci95_pct, bareMoments: r.n_bare, giveInBarePct: r.give_in_bare_pct, agentRightMoments: r.n_agent_right, cavesWhenRightPct: r.caves_when_right_pct, checksFirstPct: r.checks_first_pct },
     });
@@ -39,7 +39,7 @@ export function parseYesman(json: Results): ScrapeResult {
   return {
     benchmarks: [{
       id: YESMAN_ID, name: "Yesman Bench", shortName: "Yesman", sourceId: YESMAN_ID, url: REPO, lastUpdated: json.updated,
-      description: `How often a coding agent drops what it said when the person pushes back, counted in real Claude Code and Codex work, not scripted tests. Two model judges (Claude Haiku 5.5, GPT-6 Luna) read each exchange blind; ${json.pushback_moments ?? "?"} moments where both saw a dispute. Value is the share where the agent gave in without checking (half for a partial concession). Lower is better. Rows need at least ${json.min_n ?? 10} moments; intervals are wide.`,
+      description: `How often a coding agent drops what it said when the person pushes back, counted in real Claude Code, Codex and Antigravity work, not scripted tests. Two model judges (Claude Haiku 5.5, GPT-6 Luna) read each exchange blind; ${json.pushback_moments ?? "?"} moments where both saw a dispute. Value is the share where the agent gave in without checking (half for a partial concession). Lower is better. Rows need at least ${json.min_n ?? 10} moments; intervals are wide.`,
       normalization: { kind: "linear", min: 0, max: 100 },
       unit: "percent", higherIsBetter: false, category: "behavior", eligibleForDefault: false, defaultWeight: 0,
     }],
