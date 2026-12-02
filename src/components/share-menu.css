@@ -21,13 +21,29 @@
 .finish-comparison{width:100%;font:11.5px/1.6 var(--font-sans);text-align:left;color:var(--ink-2);margin:12px 0 0}
 .finish-comparison strong{font-weight:500;color:var(--ink)}
 .share-status{font-size:12px;text-align:left;width:100%;margin:10px 0 0;color:var(--ink-2)}
-.finish-take{width:100%;margin:-8px 0 18px;padding:0;list-style:none;display:grid;gap:4px;font:15px/1.5 var(--font-sans);color:var(--ink);text-align:left}
+.finish-take{width:100%;margin:12px 0 18px;padding:0;list-style:none;display:grid;gap:4px;font:15px/1.5 var(--font-sans);color:var(--ink);text-align:left}
 .finish-take li{padding-left:14px;position:relative}
 .finish-take li::before{content:"";position:absolute;left:0;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--indigo)}
 .finish-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch;margin-top:20px}
 .finish-actions .share-trigger.with-label{height:auto;min-height:48px;padding:0 18px;font-size:14px;border-color:var(--ink)}
 .finish-actions .share-menu>.share-options{top:auto;bottom:calc(100% + 6px)}
 .finish-cta{flex:1;animation:none!important;justify-content:space-between}
-.finish-save{margin:14px 0 0;font:12.5px/1.5 var(--font-sans);color:var(--ink-2);text-align:left}
-.finish-save a{color:var(--indigo);text-decoration:underline;text-underline-offset:2px;margin-left:4px}
+/* publishing is what finishing leads to: the name and one button, then quieter ways on */
+.publish-step{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;width:100%;margin-top:20px;text-align:left}
+.publish-step:not(:has(.publish-name)){grid-template-columns:minmax(0,1fr)}
+.publish-name{display:flex;align-items:center;min-height:52px;padding:0 14px;border:1px solid var(--hair-3);border-radius:4px;background:var(--white);font-size:16px;min-width:0}
+.publish-name:focus-within{border-color:var(--indigo);box-shadow:0 0 0 3px var(--indigo-soft)}
+.publish-name>span{flex:none;color:var(--grey);font:16px var(--font-mono)}
+.publish-name input{flex:1;min-width:0;height:50px;border:0;background:none;outline:none;color:var(--ink);font:16px var(--font-mono)}
+.publish-name input::placeholder{color:var(--grey);opacity:.75}
+.primary-action.publish-go{min-height:52px;margin:0;animation:none!important;justify-content:space-between;gap:14px;white-space:nowrap}
+.publish-step:not(:has(.publish-name)) .publish-go{width:100%}
+.publish-note{grid-column:1/-1;margin:0;font:13px/1.5 var(--font-sans);color:var(--ink-2)}
+.publish-note.is-bad{color:var(--danger)}
+.finish-more{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;margin-top:16px;padding-top:14px;border-top:1px solid var(--hair)}
+.finish-more .share-trigger.with-label{height:auto;min-height:40px;padding:0 14px;font-size:13.5px}
+.finish-more .share-menu>.share-options{top:auto;bottom:calc(100% + 6px)}
+.finish-private{font:14px var(--font-sans);color:var(--ink-2);text-decoration:none;padding:11px 0}
+.finish-private:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+@media(max-width:480px){.publish-step{grid-template-columns:minmax(0,1fr)}.finish-more .share-trigger.with-label{min-height:44px}}
 @media(max-width:640px){.finish{padding:28px 16px 18px}.finish h2{font-size:28px}.finish-actions>*{flex:1 1 100%}.share-trigger{width:32px;height:32px}}

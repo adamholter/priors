@@ -71,7 +71,7 @@ Search pipeline per settings row (`SETTINGS`): build single-benchmark surrogate 
 
 ## The result
 
-The completion dialog (`Finish.tsx`) shows the ranking card with a share menu and "Explore your index". Visitors arriving from a published profile also see how similar their ranking is to that page's. Returning visitors at `/` go straight to the builder. "Just want the data?", a row with a See the data button under the matchup, opens the builder on the Artificial Analysis mix (`defaultPriorsMix`) without ranking; the builder then saves the mix cookie, so `/` skips the onboarding from then on.
+The completion dialog (`Finish.tsx`) shows the ranking card and leads to publishing it (`PublishStep.tsx`; Adam, 2026-12-02: of 735 people who finished in a month, 7 pressed the small publish link that was under "Explore your index"). Signed out, the visitor names the page there and presses Publish; the name waits in `priors:publish` for 15 minutes (`publish-intent.ts`) while they sign in, and `/claim` then makes the page without asking again. Someone signing in to an account that has a page gets the index saved to it. Signed in, it publishes on the spot. Share image and "Keep it private" (opens the builder, `publish_declined`) sit under it. Nothing is public until Publish is pressed. Without accounts set up the main action is "Explore your index". Visitors arriving from a published profile also see how similar their ranking is to that page's. Returning visitors at `/` go straight to the builder. "Just want the data?", a row with a See the data button under the matchup, opens the builder on the Artificial Analysis mix (`defaultPriorsMix`) without ranking; the builder then saves the mix cookie, so `/` skips the onboarding from then on.
 
 ## The search panel
 

@@ -77,7 +77,12 @@ try {
   assert.equal(await rank.locator(".ladder-rows i").count(), wanted, "search panel shows one slot per model");
   await rank.getByRole("status", { name: "Search complete", exact: true }).waitFor({ timeout: 90000 });
   await rank.locator(".done-dialog[open]").waitFor({ timeout: 5000 });
-  await rank.getByRole("link", { name: /Explore your index/ }).click();
+  // Publishing is what finishing leads to, where accounts are set up; the other way on is a choice beside it.
+  const step = rank.locator("[data-publish-step]");
+  if (await step.count()) {
+    assert.ok(await step.getByRole("button", { name: /^Publish/ }).isVisible(), "Publish is the main action on the result");
+    await rank.getByRole("link", { name: "Keep it private" }).click();
+  } else await rank.getByRole("link", { name: /Explore your index/ }).click();
   await rank.waitForURL(/\/builder\?/);
   await rank.locator(".ranking-list [data-k]").first().waitFor({ timeout: 30000 });
 

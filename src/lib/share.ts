@@ -1,5 +1,6 @@
 import { withoutPristineDefault } from "./default-index";
 import type { IndexConfig } from "@/engine";
+import { clearIntent } from "./publish-intent";
 import { encodeIndices } from "./url";
 
 export async function copyCardImage(imageUrl: string): Promise<string> {
@@ -60,8 +61,9 @@ export async function shareCardToX({ imageUrl, text, url, fileName = "priors.png
   } catch { return "Couldn't copy the image. Use Download and attach it."; }
 }
 
-/** Remembers the page to come back to after sign-in. localStorage, not sessionStorage: OAuth leaves the origin and drops session state. */
+/** Remembers the page to come back to after sign-in, for any reason but Publish (which sets its intent after this). localStorage, not sessionStorage: OAuth leaves the origin and drops session state. */
 export function stashReturn() {
+  clearIntent();
   try { localStorage.setItem("priors:return", window.location.pathname + window.location.search); } catch { /* private mode */ }
 }
 
