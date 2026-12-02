@@ -34,6 +34,14 @@ describe("checkFix", () => {
   it("refuses any address but a whole one the scrapers already read", () => {
     for (const u of ["'https://evil.example/x'", "'HTTPS://EVIL.EXAMPLE'", "'//evil.example'", "'https://zavo.ai@evil.example/'", "'https://zavo.ai:8443/'", "'wss://zavo.ai/'", "'http://zavo.ai/'", "'https:/evil.example'", "'https:\\\\\\\\evil.example'", "'\\\\x68ttps://evil.example/'".replace("\\\\x", "\\x"), "'https:' + x", "'https://' + x", "`https://${x}/`", "`${s}://${h}`", "'https://zavo.ai' + x", "['https://zavo.ai', x].join('')", "`https://zavo.ai${x}`", "'https://zavo.ai.evil.example/'", "'data:text/html,x'"]) expect(run(src(`export const u = ${u};`), t), u).not.toEqual([]);
   });
+  it("counts uses, keeps away from scrapers that hold a key, and gives tests only what tests need", () => {
+    const has = 'export const a = fetch("x");\n';
+    expect(run({ path: SRC, add: ["fetch(y);"], base: has, head: `${has}fetch(y);\n` }, t).join()).toMatch(/fetch/);
+    expect(run({ path: SRC, add: ["const b = 1;"], base: "const k = process.env.K;\n", head: "const k = process.env.K;\nconst b = 1;\n" }, t).join()).toMatch(/with a key/);
+    const spec = (line: string) => run({ ...t, add: [line, ...t.add!], head: `${line}\n${t.head}` });
+    expect(spec('import { readFileSync } from "node:fs";')).toEqual([]);
+    for (const l of ['import fs from "node:fs";', 'import * as f from "node:fs";', 'import { rmSync } from "node:fs";', 'import { spawn } from "node:child_process";']) expect(spec(l), l).not.toEqual([]);
+  });
   it("wants a check, keeps the ones there are, and stays small", () => {
     expect(run(src("export const b = 1;")).join()).toMatch(/no check/);
     expect(run({ path: "scripts/scrape/a.test.ts", del: ["  expect(1).toBe(1);", "  expect(2).toBe(2);"], add: ["  expect(3).toBe(3);"] }).join()).toMatch(/takes checks away/);

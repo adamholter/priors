@@ -8,12 +8,14 @@ const MAY = [/^scripts\/scrape\/sources\/[A-Za-z0-9._-]+\.ts$/, /^scripts\/scrap
 const DATA = /\.(?:json|html|md|csv|txt)$/;
 /** Names a change to how a page is read has no use for: ways out (network, files, processes) and ways to run text or build such names. */
 const NO = /^(?:eval|Function|constructor|prototype|__proto__|globalThis|global|window|self|document|process|require|module|exports|child_process|worker_threads|exec(?:Sync|File|FileSync)?|spawn(?:Sync)?|fork|vm|fs|net|tls|dns|http2?|os|fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|navigator|localStorage|sessionStorage|cookie|Buffer|atob|btoa|fromCharCode|fromCodePoint|unescape|decodeURI(?:Component)?|Reflect|Proxy|setTimeout|setInterval|setImmediate|WebAssembly|env|withPage|evaluate|addScriptTag|goto|Deno|Bun)$/;
-const TEST_IMPORT = /^(?:vitest|node:fs|\.\/sources\/[a-z0-9-]+|\.\.\/\.\.\/src\/data\/normalize)$/;
+const TEST_IMPORT = /^import:(?:vitest|\.\/sources\/[a-z0-9-]+|\.\.\/\.\.\/src\/data\/normalize)#1$|^import:node:fs#1$/, TEST_NAMES = /^names:import \{ (?:readFileSync|describe|expect|it|normalizeLabel|[a-zA-Z0-9_, ]+) \} from "(?:node:fs|vitest|\.\/sources\/[a-z0-9-]+|\.\.\/\.\.\/src\/data\/normalize)";#1$/;
 
 /** What a file can do, read from its parsed code: what it imports, the risky names it uses, and every address its strings could make. `why` is said when one is new. */
 function abilities(code: string, known: Set<string>): Map<string, string> {
   const out = new Map<string, string>(), file = ts.createSourceFile("x.ts", code, ts.ScriptTarget.Latest, true);
-  const add = (key: string, why: string) => out.set(key, why);
+  const times = new Map<string, number>();
+  // Each use counts: a file that already does a thing once may not do it a second time.
+  const add = (key: string, why: string) => { const n = (times.get(key) ?? 0) + 1; times.set(key, n); out.set(`${key}#${n}`, why); };
   if ((file as unknown as { parseDiagnostics?: unknown[] }).parseDiagnostics?.length) add("unparsed", "does not parse");
   // Scheme, authority or a backslash where one could be: judged on what the string means, not on how it is written.
   const address = (text: string) => /\/\/|\\|[a-z][a-z0-9+.-]*:\s*$|^\s*(?:https?|wss?|ftp|data|file|blob|javascript|node|about|view-source):/i.test(text);
@@ -26,7 +28,7 @@ function abilities(code: string, known: Set<string>): Map<string, string> {
     if (!ok || (joined && !/[/?#]$/.test(ok))) add(`address:${text}`, `names a new address: ${text.replace(/[^\x20-\x7e]/g, "?").slice(0, 60)}`);
   };
   const visit = (n: ts.Node) => {
-    if (ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) { if (n.moduleSpecifier && ts.isStringLiteral(n.moduleSpecifier)) { const names = n.getText(file).replace(/\s+/g, " "); add(`import:${n.moduleSpecifier.text}`, `imports ${n.moduleSpecifier.text}`); if (!/^(?:vitest|node:fs)$/.test(n.moduleSpecifier.text)) add(`names:${names}`, `imports more from ${n.moduleSpecifier.text}`); return; } }
+    if (ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) { if (n.moduleSpecifier && ts.isStringLiteral(n.moduleSpecifier)) { const names = n.getText(file).replace(/\s+/g, " "); add(`import:${n.moduleSpecifier.text}`, `imports ${n.moduleSpecifier.text}`); if (n.moduleSpecifier.text !== "vitest") add(`names:${names}`, `imports more from ${n.moduleSpecifier.text}`); return; } }
     if (ts.isImportEqualsDeclaration(n) || n.kind === ts.SyntaxKind.ImportKeyword || ts.isMetaProperty(n)) add(`dynamic:${n.parent?.getText(file).slice(0, 80)}`, "imports something worked out at run time");
     if (n.kind === ts.SyntaxKind.JsxElement || ts.isDecorator(n) || ts.isWithStatement(n)) add(`odd:${n.kind}`, "uses something a scraper has no use for");
     if ((ts.isIdentifier(n) || ts.isPrivateIdentifier(n)) && NO.test(n.text)) add(`name:${n.text}`, `uses ${n.text}`);
@@ -78,8 +80,10 @@ export function checkFix(paths: string[], diff: string, known: Set<string>, read
     // Only what the file could not do before counts. A new scraper is Adam's: there is nothing to compare it with.
     const before = read(path, "base");
     if (before == null && !test) { out.push(`${path}: is a new file of code.`); return; }
+    // A scraper that signs in or holds a key is never touched without Adam.
+    if (!test && /process\.env|keychain|find-generic-password|authorization/i.test(before ?? "")) { out.push(`${path}: reads something with a key.`); return; }
     const had = abilities(before ?? "", known);
-    for (const [key, why] of abilities(now, known)) if (!had.has(key) && !(test && (/^names:/.test(key) || TEST_IMPORT.test(key.replace(/^import:/, "")) || /^(?:name|text):fs$/.test(key) || key === "dynamic:import.meta.url"))) out.push(`${path}: ${why}.`);
+    for (const [key, why] of abilities(now, known)) if (!had.has(key) && !(test && (TEST_IMPORT.test(key) || (TEST_NAMES.test(key) && (!key.includes("node:fs") || key === 'names:import { readFileSync } from "node:fs";#1')) || /^dynamic:import\.meta\.url#\d$/.test(key)))) out.push(`${path}: ${why}.`);
   });
   if (lines > MAX_LINES) out.push(`${lines} lines of code changed; at most ${MAX_LINES}.`);
   if (dataLines > MAX_DATA_LINES) out.push(`${dataLines} lines of recorded data changed; at most ${MAX_DATA_LINES}.`);
