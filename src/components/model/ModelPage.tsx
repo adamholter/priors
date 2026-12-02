@@ -59,6 +59,8 @@ export function ModelPage({ view, summary, availability, othersUrl, options, cur
   const [showAll, setShowAll] = useState(unranked), [wasUnranked, setWasUnranked] = useState(unranked);
   if (unranked !== wasUnranked) { setWasUnranked(unranked); if (unranked) setShowAll(true); }
   const all = useRef<HTMLDetailsElement>(null);
+  // Opened before the page's scripts ran, the list has no press left to hear: it is drawn as soon as they do.
+  useEffect(() => { const id = requestAnimationFrame(() => { if (all.current?.open) setShowAll(true); }); return () => cancelAnimationFrame(id); }, []);
   const openAll = useCallback(() => {
     setShowAll(true);
     requestAnimationFrame(() => all.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }));
