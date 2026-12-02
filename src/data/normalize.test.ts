@@ -83,6 +83,10 @@ const cases: [string, string, string | undefined][] = [
   ["Inkling 2 Small", "inkling-2-small", undefined],
   ["thinkingmachines/inkling-2-small", "inkling-2-small", undefined],
   ["Inkling 2 Small (xhigh)", "inkling-2-small", "xhigh"],
+  ["Inkling 2 Mini", "inkling-2-mini", undefined],
+  ["Thinking Machines: Inkling 2 Mini", "inkling-2-mini", undefined],
+  ["Ergo 1.0", "aa-amazon-ergo", undefined],
+  ["Amazon Ergo", "aa-amazon-ergo", undefined],
   ["Inkling (high reasoning)", "inkling", "high"],
   // Vals drops Meta's brand: its "Wonder Full" landed on an orphan model instead of Muse Wonder Full.
   ["Wonder Full", "aa-muse-wonder-full", undefined],

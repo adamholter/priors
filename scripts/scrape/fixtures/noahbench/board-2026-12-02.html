@@ -1,0 +1,1014 @@
+<!doctype html>
+<html lang="en" style="color-scheme:dark;background:#1d1918"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1d1918">
+<title>NoahBench</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2018%2018%22%3E%3Cpath%20d%3D%22M3.25%209.75l3.75%203.5%207.75-8.5%22%20fill%3D%22none%22%20stroke%3D%22%23f48763%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="https://cdn.jsdelivr.net/npm/@fontsource-variable/inter@5.3.0/files/inter-latin-wght-normal.woff2">
+<style>
+@font-face{font-family:'Inter Variable';font-style:normal;font-display:swap;font-weight:100 900;
+  src:url(https://cdn.jsdelivr.net/npm/@fontsource-variable/inter@5.3.0/files/inter-latin-wght-normal.woff2) format('woff2-variations');
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Inter Variable';font-style:normal;font-display:swap;font-weight:100 900;
+  src:url(https://cdn.jsdelivr.net/npm/@fontsource-variable/inter@5.3.0/files/inter-latin-ext-wght-normal.woff2) format('woff2-variations');
+  unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+:root{--canvas:#1d1918;--ink:#fbf6f4;--muted:rgb(251 246 244/.5);--faint:rgb(251 246 244/.24);--line:rgb(251 246 244/.08);
+  --line-strong:rgb(255 255 255/.12);--tokens:#fdba74;--settle:cubic-bezier(.19,1,.22,1)}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+h1{font:inherit}
+html{background:var(--canvas);color-scheme:dark;overscroll-behavior-y:none;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
+  -webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{background:var(--canvas);color:var(--ink);font-family:'Inter Variable',ui-sans-serif,system-ui,sans-serif;font-weight:500;
+  letter-spacing:-.25px;font-feature-settings:'cv05' 1;-webkit-tap-highlight-color:transparent}
+p{text-wrap:pretty}
+b,i,em{font-weight:inherit;font-style:normal}
+button{font:inherit;color:inherit;letter-spacing:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--tokens);outline-offset:2px}
+::selection{background:var(--tokens);color:var(--canvas)}
+.frame{display:flex;width:100%;max-width:580px;margin:0 auto;flex-direction:column;gap:12px;padding:72px 20px}
+@media(min-width:640px){.frame{padding-inline:0}}
+.title{position:relative;display:flex;width:100%;align-items:center;gap:6px;font-size:16px;line-height:24px;white-space:nowrap}
+.slash{color:var(--muted)}
+.scope{display:flex;height:24px;align-items:center;color:var(--muted);transition:color 150ms,scale 150ms}
+.scope:has(button:hover){color:var(--ink)}
+.scope:has(button:active){scale:.96}
+.scope button{position:relative;display:inline-flex;height:24px;align-items:center;border-radius:2px}
+.scope button::after{content:'';position:absolute;inset-inline:0;top:50%;height:40px;translate:0 -50%}
+.aside{position:absolute;top:0;right:0;display:flex;height:24px;align-items:center;gap:6px;font-size:12px;line-height:1.7;color:var(--faint);
+  animation:veil-in 320ms var(--settle) backwards}
+.aside b,.pct,.num,.rank,.figure{font-variant-numeric:tabular-nums}
+.page{display:flex;width:100%;flex-direction:column;gap:36px}
+.page.veil{animation:veil-in 320ms var(--settle) backwards}
+.report{font-size:14px;line-height:1.7;color:var(--muted)}
+.tokens{color:var(--tokens)}
+/* the leaderboard: one grid, so every figure sits in its column */
+.board{display:flex;flex-direction:column}
+.cols,.row>summary,.row>.sum{display:grid;grid-template-columns:20px minmax(0,1fr) 112px 40px 52px 60px;align-items:center;column-gap:12px;padding-inline:10px}
+.cols{height:28px;font-size:12px;color:var(--faint)}
+.cols .passed{grid-column:3/5}
+.num,.pct{text-align:right;white-space:nowrap}
+.row{border-top:1px solid var(--line)}
+.row:last-child{border-bottom:1px solid var(--line)}
+.row>summary,.row>.sum{height:36px;list-style:none;cursor:pointer;font-size:14px;line-height:24px;transition:background-color 150ms}
+.partial>.sum{cursor:default;color:var(--faint)}
+.ran{grid-column:3/-1;text-align:right;font-size:13px}
+.row>summary::-webkit-details-marker{display:none}
+.row>summary:hover,.row[open]>summary{background:rgb(255 255 255/.03)}
+.rank{font-size:12px;color:var(--faint)}
+.row:nth-child(-n+4) .rank{color:var(--muted)}
+.model{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar{height:6px;overflow:hidden;border-radius:99px;background:var(--line-strong)}
+.bar i{display:block;height:100%;border-radius:99px;background:var(--hex)}
+.pct{color:var(--hex)}
+.row .num{color:var(--muted)}
+.more{display:flex;flex-direction:column;gap:2px;padding:6px 10px 14px 42px;animation:section-in 240ms var(--settle)}
+.line{display:flex;align-items:center;gap:12px;font-size:13px;line-height:24px}
+.label{width:52px;flex-shrink:0;color:var(--muted)}
+.figure{display:flex;flex-wrap:wrap;gap:4px;color:var(--ink)}
+.figure i,.figure em{color:var(--faint)}
+.chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.chip{display:inline-flex;align-items:center;border-radius:999px;padding:0 9px;font-size:12px;line-height:22px;white-space:nowrap}
+.vendor{font-size:12px;color:var(--faint)}
+@media(max-width:520px){
+  .cols,.row>summary,.row>.sum{grid-template-columns:16px minmax(0,1fr) 34px 34px 48px;column-gap:8px;padding-inline:6px}
+  .bar{display:none}
+  .cols .passed{grid-column:auto;text-align:right}
+  .more{padding-left:30px}
+}
+.notes{display:flex;flex-direction:column;gap:8px;margin-top:28px;font-size:12px;line-height:1.7;color:var(--faint)}
+.notes h2{font:inherit;color:var(--muted)}
+.empty{font-size:14px;line-height:1.7;color:var(--muted)}
+.cascade>*{animation:section-in 320ms var(--settle) backwards}
+.cascade>:nth-child(2){animation-delay:80ms}
+@keyframes section-in{from{opacity:0;translate:0 8px}}
+/* ?drop=<model>: rows below make room, the model lands, its bar fills and its % counts up.
+   Pure CSS on one clock, so homework-drop can pause it and step it frame by frame into a video. */
+@property --pct{syntax:'<integer>';inherits:false;initial-value:0}
+@property --rank{syntax:'<integer>';inherits:false;initial-value:0}
+.dropping .notes{display:none}
+.shift{animation:make-room 1000ms var(--settle) 1100ms backwards}
+.shift .rank{--rank:var(--r);counter-reset:rank var(--rank);animation:rank-up 1000ms var(--settle) 1100ms backwards}
+.shift .rank::after{content:counter(rank)}
+.drop{animation:land 1000ms var(--settle) 1600ms backwards}
+.drop>summary{background:color-mix(in srgb,var(--hex) 9%,transparent)}
+.drop .bar i{animation:fill 1800ms var(--settle) 2300ms backwards}
+.drop .pct{--pct:var(--to);counter-reset:pct var(--pct);animation:count 1800ms var(--settle) 2300ms backwards}
+.drop .pct::after{content:counter(pct) '%'}
+.new{display:inline-block;margin-left:8px;border-radius:999px;padding:0 7px;font-size:11px;line-height:18px;vertical-align:1px;
+  color:var(--hex);background:color-mix(in srgb,var(--hex) 16%,transparent)}
+/* ?launch=<bench>: rows land top to bottom, each bar fills and its % counts up. Same single clock as the drop. */
+.launch{animation:land 900ms var(--settle) calc(700ms + var(--i) * 170ms) backwards}
+.launch .bar i{animation:fill 1600ms var(--settle) calc(1150ms + var(--i) * 170ms) backwards}
+.launch .pct{--pct:var(--to);counter-reset:pct var(--pct);animation:count 1600ms var(--settle) calc(1150ms + var(--i) * 170ms) backwards}
+.launch .pct::after{content:counter(pct) '%'}
+.launched{--hex:#f4f0ea;margin-left:10px;vertical-align:4px;animation:veil-in 700ms var(--settle) 300ms backwards}
+@keyframes make-room{from{translate:0 -37px}}
+@keyframes rank-up{from{--rank:calc(var(--r) - 1)}}
+@keyframes land{from{opacity:0;translate:0 -10px;filter:blur(6px)}}
+@keyframes fill{from{width:0}}
+@keyframes count{from{--pct:0}}
+@keyframes veil-in{from{opacity:0;filter:blur(6px)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0ms!important;transition-duration:.01ms!important}}
+</style>
+</head><body><main class="frame">
+<h1 class="title"><span class="ink">NoahBench</span><span class="slash">/</span><span class="scope"><button type="button">v1</button></span><span class="aside" title="Last push 02/12/2026, 01:20:16 UTC">Updated <b>15h ago</b></span></h1>
+<section class="page cascade" data-scope="v1">
+  <p class="report"><span class="tokens">Twenty tasks</span> from Noah’s coding sessions, asked word for word and run in a fresh Linux sandbox, with tests the model never sees deciding pass or fail.</p>
+  <div class="board">
+    <div class="cols"><span></span><span>Model</span><span class="passed">Passed</span><span class="num">Time</span><span class="num">Cost</span></div>
+    <details class="row " style="--hex:#b39cf5;--r:1;--i:0;--to:61">
+  <summary title="gpt-6.1-sol:xhigh">
+    <span class="rank">1</span>
+    <span class="model">GPT-6.1 Sol</span>
+    <span class="bar"><i style="width:61.0%"></i></span>
+    <span class="pct">61%</span>
+    <span class="num">16m</span>
+    <span class="num">$0.85</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">12.2 of 20</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">16m<i>/</i><em>5h 21m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">167k<i>/</i><em>3.3M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$0.85<i>/</i><em>$16.94 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$2 in · $0.10 cached · $10 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#2b2340;color:#b39cf5">Codex</span><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">OpenAI</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#b39cf5;--r:2;--i:1;--to:60">
+  <summary title="gpt-6.2-astra:xhigh">
+    <span class="rank">2</span>
+    <span class="model">GPT-6.2 Astra</span>
+    <span class="bar"><i style="width:60.0%"></i></span>
+    <span class="pct">60%</span>
+    <span class="num">23m</span>
+    <span class="num">$3.60</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">12 of 20</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">23m<i>/</i><em>7h 33m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">148k<i>/</i><em>3.0M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$3.60<i>/</i><em>$72.03 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$8 in · $0.40 cached · $40 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#2b2340;color:#b39cf5">Codex</span><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">OpenAI</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#f48763;--r:3;--i:2;--to:58">
+  <summary title="claude-fable-5-1:xhigh">
+    <span class="rank">3</span>
+    <span class="model">Claude Fable 5.1</span>
+    <span class="bar"><i style="width:58.4%"></i></span>
+    <span class="pct">58%</span>
+    <span class="num">33m</span>
+    <span class="num">$12.50</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">11.7 of 20</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">33m<i>/</i><em>10h 51m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">383k<i>/</i><em>7.7M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$12.50<i>/</i><em>$250.01 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$10 in · $0.25 cached · $50 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#382016;color:#f48763">Claude Code</span><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">Anthropic</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#f48763;--r:4;--i:3;--to:58">
+  <summary title="claude-fable-5-2:xhigh">
+    <span class="rank">4</span>
+    <span class="model">Claude Fable 5.2</span>
+    <span class="bar"><i style="width:58.4%"></i></span>
+    <span class="pct">58%</span>
+    <span class="num">59m</span>
+    <span class="num">$20.95</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">11.7 of 20</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">59m<i>/</i><em>19h 34m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">922k<i>/</i><em>18M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$20.95<i>/</i><em>$419.05 total</em></span></div>
+    
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#382016;color:#f48763">Claude Code</span><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">Anthropic</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#f48763;--r:5;--i:4;--to:57">
+  <summary title="claude-opus-5-5:xhigh">
+    <span class="rank">5</span>
+    <span class="model">Claude Opus 5.5</span>
+    <span class="bar"><i style="width:56.6%"></i></span>
+    <span class="pct">57%</span>
+    <span class="num">44m</span>
+    <span class="num">$10.27</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">11.3 of 20</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">44m<i>/</i><em>14h 34m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">526k<i>/</i><em>11M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$10.27<i>/</i><em>$205.42 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$4 in · $0.20 cached · $20 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#382016;color:#f48763">Claude Code</span><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">Anthropic</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#ffffff;--r:6;--i:5;--to:55">
+  <summary title="ck/meta/muse-wonder">
+    <span class="rank">6</span>
+    <span class="model">Muse Wonder</span>
+    <span class="bar"><i style="width:55.0%"></i></span>
+    <span class="pct">55%</span>
+    <span class="num">13m</span>
+    <span class="num">$6.33</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">11 of 20</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">13m<i>/</i><em>4h 26m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">1.1M<i>/</i><em>22M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$6.33<i>/</i><em>$126.59 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$4 in · $0.20 cached · $20 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#474240;color:#ffffff">ck</span><span class="vendor">Meta</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#639ff4;--r:7;--i:6;--to:55">
+  <summary title="ck/openrouter/deepseek/deepseek-v4.1-flash-1017">
+    <span class="rank">7</span>
+    <span class="model">DeepSeek V4.1 Flash 1017</span>
+    <span class="bar"><i style="width:55.0%"></i></span>
+    <span class="pct">55%</span>
+    <span class="num">1h 18m</span>
+    <span class="num">$0.81</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">11 of 20</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">1h 18m<i>/</i><em>25h 53m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">2.1M<i>/</i><em>42M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$0.81<i>/</i><em>$16.25 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$0.30 in · $0.006 cached · $1.20 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#1b2d46;color:#639ff4">ck</span><span class="vendor">DeepSeek</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#6fd7c4;--r:8;--i:7;--to:53">
+  <summary title="grok-4.7:xhigh">
+    <span class="rank">8</span>
+    <span class="model">Grok 4.7</span>
+    <span class="bar"><i style="width:53.3%"></i></span>
+    <span class="pct">53%</span>
+    <span class="num">33m</span>
+    <span class="num">$3.35</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">10.7 of 20</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">33m<i>/</i><em>10h 56m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">498k<i>/</i><em>10.0M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$3.35<i>/</i><em>$67.02 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">priced by xAI's API meter</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#143430;color:#6fd7c4">Grok CLI</span><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">xAI</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#f48763;--r:9;--i:8;--to:52">
+  <summary title="claude-sonnet-5-5:xhigh">
+    <span class="rank">9</span>
+    <span class="model">Claude Sonnet 5.5</span>
+    <span class="bar"><i style="width:51.6%"></i></span>
+    <span class="pct">52%</span>
+    <span class="num">33m</span>
+    <span class="num">$7.04</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">10.3 of 20</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">33m<i>/</i><em>10h 57m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">547k<i>/</i><em>11M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$7.04<i>/</i><em>$140.81 total</em></span></div>
+    
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#382016;color:#f48763">Claude Code</span><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">Anthropic</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#b39cf5;--r:10;--i:9;--to:51">
+  <summary title="gpt-6-astra:xhigh">
+    <span class="rank">10</span>
+    <span class="model">GPT-6 Astra</span>
+    <span class="bar"><i style="width:50.8%"></i></span>
+    <span class="pct">51%</span>
+    <span class="num">15m</span>
+    <span class="num">$5.04</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">10.2 of 20</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">15m<i>/</i><em>5h 4m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">146k<i>/</i><em>2.9M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$5.04<i>/</i><em>$100.85 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$10 in · $1 cached · $50 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#2b2340;color:#b39cf5">Codex</span><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">OpenAI</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#b39cf5;--r:11;--i:10;--to:50">
+  <summary title="gpt-6.1-terra:xhigh">
+    <span class="rank">11</span>
+    <span class="model">GPT-6.1 Terra</span>
+    <span class="bar"><i style="width:50.0%"></i></span>
+    <span class="pct">50%</span>
+    <span class="num">4m</span>
+    <span class="num">$0.24</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">10 of 20</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">4m<i>/</i><em>1h 18m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">88k<i>/</i><em>1.8M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$0.24<i>/</i><em>$4.79 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$1 in · $0.05 cached · $5 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#2b2340;color:#b39cf5">Codex</span><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">OpenAI</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#f48763;--r:12;--i:11;--to:48">
+  <summary title="claude-opus-5:xhigh">
+    <span class="rank">12</span>
+    <span class="model">Claude Opus 5</span>
+    <span class="bar"><i style="width:48.4%"></i></span>
+    <span class="pct">48%</span>
+    <span class="num">41m</span>
+    <span class="num">$12.95</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">9.7 of 20</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">41m<i>/</i><em>13h 42m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">351k<i>/</i><em>7.0M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$12.95<i>/</i><em>$258.95 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$5 in · $0.50 cached · $25 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#382016;color:#f48763">Claude Code</span><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">Anthropic</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#b39cf5;--r:13;--i:12;--to:48">
+  <summary title="gpt-5.6-sol:xhigh">
+    <span class="rank">13</span>
+    <span class="model">GPT-5.6 Sol</span>
+    <span class="bar"><i style="width:47.5%"></i></span>
+    <span class="pct">48%</span>
+    <span class="num">15m</span>
+    <span class="num">$3.83</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">9.5 of 20</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">15m<i>/</i><em>5h 0m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">189k<i>/</i><em>3.8M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$3.83<i>/</i><em>$76.56 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$4 in · $0.40 cached · $20 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#2b2340;color:#b39cf5">Codex</span><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">OpenAI</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#f48763;--r:14;--i:13;--to:45">
+  <summary title="claude-haiku-5-5:xhigh">
+    <span class="rank">14</span>
+    <span class="model">Claude Haiku 5.5</span>
+    <span class="bar"><i style="width:45.0%"></i></span>
+    <span class="pct">45%</span>
+    <span class="num">20m</span>
+    <span class="num">$1.52</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">9 of 20</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">20m<i>/</i><em>6h 36m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">499k<i>/</i><em>10.0M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$1.52<i>/</i><em>$30.33 total</em></span></div>
+    
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#382016;color:#f48763">Claude Code</span><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">Anthropic</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#b39cf5;--r:15;--i:14;--to:45">
+  <summary title="gpt-6-sol:xhigh">
+    <span class="rank">15</span>
+    <span class="model">GPT-6 Sol</span>
+    <span class="bar"><i style="width:44.6%"></i></span>
+    <span class="pct">45%</span>
+    <span class="num">14m</span>
+    <span class="num">$1.35</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">8.9 of 20</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">14m<i>/</i><em>4h 34m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">136k<i>/</i><em>2.7M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$1.35<i>/</i><em>$26.92 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$2 in · $0.20 cached · $10 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#2b2340;color:#b39cf5">Codex</span><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">OpenAI</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#b39cf5;--r:16;--i:15;--to:40">
+  <summary title="gpt-6.2-sol:xhigh">
+    <span class="rank">16</span>
+    <span class="model">GPT-6.2 Sol</span>
+    <span class="bar"><i style="width:40.0%"></i></span>
+    <span class="pct">40%</span>
+    <span class="num">12m</span>
+    <span class="num">$0.80</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">8 of 20</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">12m<i>/</i><em>3h 51m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">147k<i>/</i><em>2.9M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$0.80<i>/</i><em>$16.03 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$2 in · $0.10 cached · $10 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#2b2340;color:#b39cf5">Codex</span><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">OpenAI</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#ffffff;--r:17;--i:16;--to:35">
+  <summary title="ck/google/gemini-4-argon">
+    <span class="rank">17</span>
+    <span class="model">Gemini 4 Argon</span>
+    <span class="bar"><i style="width:35.0%"></i></span>
+    <span class="pct">35%</span>
+    <span class="num">10m</span>
+    <span class="num">$3.14</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">7 of 20</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">10m<i>/</i><em>3h 21m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">1.0M<i>/</i><em>21M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$3.14<i>/</i><em>$62.82 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$2 in · $0.10 cached · $10 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#474240;color:#ffffff">ck</span><span class="vendor">Google</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#639ff4;--r:18;--i:17;--to:35">
+  <summary title="ck/openrouter/deepseek/deepseek-v4.1-flash">
+    <span class="rank">18</span>
+    <span class="model">DeepSeek V4.1 Flash</span>
+    <span class="bar"><i style="width:35.0%"></i></span>
+    <span class="pct">35%</span>
+    <span class="num">23m</span>
+    <span class="num">$0.31</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">7 of 20</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">23m<i>/</i><em>7h 43m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">587k<i>/</i><em>12M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$0.31<i>/</i><em>$6.29 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$0.30 in · $0.006 cached · $1.20 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#1b2d46;color:#639ff4">ck</span><span class="vendor">DeepSeek</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#639ff4;--r:19;--i:18;--to:35">
+  <summary title="ck/openrouter/deepseek/deepseek-v4-flash-0731">
+    <span class="rank">19</span>
+    <span class="model">DeepSeek V4 Flash 0731</span>
+    <span class="bar"><i style="width:35.0%"></i></span>
+    <span class="pct">35%</span>
+    <span class="num">28m</span>
+    <span class="num">$0.25</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">7 of 20</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">28m<i>/</i><em>9h 26m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">300k<i>/</i><em>6.0M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$0.25<i>/</i><em>$4.92 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$0.021 in · $0.016 cached · $0.32 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#1b2d46;color:#639ff4">ck</span><span class="vendor">DeepSeek</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#b39cf5;--r:20;--i:19;--to:27">
+  <summary title="gpt-6-luna:xhigh">
+    <span class="rank">20</span>
+    <span class="model">GPT-6 Luna</span>
+    <span class="bar"><i style="width:27.4%"></i></span>
+    <span class="pct">27%</span>
+    <span class="num">21m</span>
+    <span class="num">$0.10</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">5.5 of 20</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">21m<i>/</i><em>6h 51m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">195k<i>/</i><em>3.9M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$0.10<i>/</i><em>$1.90 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$0.10 in · $0.01 cached · $0.50 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#2b2340;color:#b39cf5">Codex</span><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">OpenAI</span></span></div>
+  </div>
+</details>
+  </div>
+</section>
+<section class="page" data-scope="v2" hidden>
+  <p class="report"><span class="tokens">Twenty-eight tasks</span> from Noah’s coding sessions: v1’s twenty plus newer ones, graded the same way.</p>
+  <div class="board">
+    <div class="cols"><span></span><span>Model</span><span class="passed">Passed</span><span class="num">Time</span><span class="num">Cost</span></div>
+    <details class="row " style="--hex:#ffffff;--r:1;--i:0;--to:68">
+  <summary title="agy/gemini-4-neon:xhigh">
+    <span class="rank">1</span>
+    <span class="model">Gemini 4 Neon</span>
+    <span class="bar"><i style="width:67.9%"></i></span>
+    <span class="pct">68%</span>
+    <span class="num">31m</span>
+    <span class="num">—</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">19 of 28</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">31m<i>/</i><em>14h 23m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">721k<i>/</i><em>20M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">—</span></div>
+    
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">Google</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#ffffff;--r:2;--i:1;--to:64">
+  <summary title="agy/gemini-4-carbon:high">
+    <span class="rank">2</span>
+    <span class="model">Gemini 4 Carbon</span>
+    <span class="bar"><i style="width:64.3%"></i></span>
+    <span class="pct">64%</span>
+    <span class="num">50m</span>
+    <span class="num">—</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">18 of 28</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">50m<i>/</i><em>23h 29m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">1.1M<i>/</i><em>29M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">—</span></div>
+    
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#474240;color:#ffffff">High</span><span class="vendor">Google</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#b39cf5;--r:3;--i:2;--to:64">
+  <summary title="gpt-6.2-astra:xhigh">
+    <span class="rank">3</span>
+    <span class="model">GPT-6.2 Astra</span>
+    <span class="bar"><i style="width:64.3%"></i></span>
+    <span class="pct">64%</span>
+    <span class="num">23m</span>
+    <span class="num">$3.71</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">18 of 28</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">23m<i>/</i><em>10h 46m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">153k<i>/</i><em>4.3M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$3.71<i>/</i><em>$103.84 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$8 in · $0.40 cached · $40 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#2b2340;color:#b39cf5">Codex</span><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">OpenAI</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#f48763;--r:4;--i:3;--to:63">
+  <summary title="claude-fable-5-2:xhigh">
+    <span class="rank">4</span>
+    <span class="model">Claude Fable 5.2</span>
+    <span class="bar"><i style="width:63.1%"></i></span>
+    <span class="pct">63%</span>
+    <span class="num">59m</span>
+    <span class="num">$20.59</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">17.7 of 28</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">59m<i>/</i><em>27h 42m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">911k<i>/</i><em>26M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$20.59<i>/</i><em>$576.54 total</em></span></div>
+    
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#382016;color:#f48763">Claude Code</span><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">Anthropic</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#f48763;--r:5;--i:4;--to:62">
+  <summary title="claude-opus-5-5:xhigh">
+    <span class="rank">5</span>
+    <span class="model">Claude Opus 5.5</span>
+    <span class="bar"><i style="width:61.9%"></i></span>
+    <span class="pct">62%</span>
+    <span class="num">43m</span>
+    <span class="num">$9.99</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">17.3 of 28</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">43m<i>/</i><em>20h 16m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">506k<i>/</i><em>14M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$9.99<i>/</i><em>$279.66 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$4 in · $0.20 cached · $20 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#382016;color:#f48763">Claude Code</span><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">Anthropic</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#b39cf5;--r:6;--i:5;--to:61">
+  <summary title="gpt-6.1-sol:xhigh">
+    <span class="rank">6</span>
+    <span class="model">GPT-6.1 Sol</span>
+    <span class="bar"><i style="width:61.4%"></i></span>
+    <span class="pct">61%</span>
+    <span class="num">15m</span>
+    <span class="num">$0.87</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">17.2 of 28</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">15m<i>/</i><em>7h 1m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">165k<i>/</i><em>4.6M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$0.87<i>/</i><em>$24.49 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$2 in · $0.10 cached · $10 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#2b2340;color:#b39cf5">Codex</span><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">OpenAI</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#639ff4;--r:7;--i:6;--to:57">
+  <summary title="ck/openrouter/deepseek/deepseek-v4.1-flash-1017">
+    <span class="rank">7</span>
+    <span class="model">DeepSeek V4.1 Flash 1017</span>
+    <span class="bar"><i style="width:57.1%"></i></span>
+    <span class="pct">57%</span>
+    <span class="num">1h 22m</span>
+    <span class="num">$0.90</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">16 of 28</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">1h 22m<i>/</i><em>38h 17m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">2.4M<i>/</i><em>66M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$0.90<i>/</i><em>$25.28 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$0.30 in · $0.006 cached · $1.20 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#1b2d46;color:#639ff4">ck</span><span class="vendor">DeepSeek</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#ffffff;--r:8;--i:7;--to:54">
+  <summary title="ck/amazon/ergo-1.0">
+    <span class="rank">8</span>
+    <span class="model">Ergo 1.0</span>
+    <span class="bar"><i style="width:53.6%"></i></span>
+    <span class="pct">54%</span>
+    <span class="num">45m</span>
+    <span class="num">$2.69</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">15 of 28</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">45m<i>/</i><em>21h 8m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">969k<i>/</i><em>27M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$2.69<i>/</i><em>$75.31 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$1 in · $0.03 cached · $3 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#474240;color:#ffffff">ck</span><span class="vendor">Amazon</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#b39cf5;--r:9;--i:8;--to:50">
+  <summary title="gpt-6-sol:xhigh">
+    <span class="rank">9</span>
+    <span class="model">GPT-6 Sol</span>
+    <span class="bar"><i style="width:49.8%"></i></span>
+    <span class="pct">50%</span>
+    <span class="num">13m</span>
+    <span class="num">$1.43</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">13.9 of 28</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">13m<i>/</i><em>6h 1m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">139k<i>/</i><em>3.9M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$1.43<i>/</i><em>$40.09 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$2 in · $0.20 cached · $10 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#2b2340;color:#b39cf5">Codex</span><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">OpenAI</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#b39cf5;--r:10;--i:9;--to:48">
+  <summary title="gpt-6.2-sol:xhigh">
+    <span class="rank">10</span>
+    <span class="model">GPT-6.2 Sol</span>
+    <span class="bar"><i style="width:48.2%"></i></span>
+    <span class="pct">48%</span>
+    <span class="num">12m</span>
+    <span class="num">$0.88</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">13.5 of 28</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">12m<i>/</i><em>5h 29m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">155k<i>/</i><em>4.3M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$0.88<i>/</i><em>$24.64 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$2 in · $0.10 cached · $10 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#2b2340;color:#b39cf5">Codex</span><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">OpenAI</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#b39cf5;--r:11;--i:10;--to:46">
+  <summary title="gpt-6.1-terra:xhigh">
+    <span class="rank">11</span>
+    <span class="model">GPT-6.1 Terra</span>
+    <span class="bar"><i style="width:46.4%"></i></span>
+    <span class="pct">46%</span>
+    <span class="num">4m</span>
+    <span class="num">$0.25</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">13 of 28</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">4m<i>/</i><em>1h 48m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">90k<i>/</i><em>2.5M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$0.25<i>/</i><em>$7.03 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$1 in · $0.05 cached · $5 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#2b2340;color:#b39cf5">Codex</span><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">OpenAI</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#ffffff;--r:12;--i:11;--to:46">
+  <summary title="ck/thinkingmachines/inkling-2-mini">
+    <span class="rank">12</span>
+    <span class="model">Inkling 2 Mini</span>
+    <span class="bar"><i style="width:46.4%"></i></span>
+    <span class="pct">46%</span>
+    <span class="num">59m</span>
+    <span class="num">$0.83</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">13 of 28</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">59m<i>/</i><em>27h 37m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">2.6M<i>/</i><em>73M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$0.83<i>/</i><em>$23.21 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$0.10 in · $0.02 cached · $0.40 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#474240;color:#ffffff">ck</span><span class="vendor">Thinking Machines</span></span></div>
+  </div>
+</details>
+    <div class="row partial"><div class="sum" title="claude-haiku-5-5:xhigh">
+    <span class="rank"></span><span class="model">Claude Haiku 5.5</span><span class="ran">24 of 28 run</span>
+  </div></div>
+    <div class="row partial"><div class="sum" title="claude-fable-5-1:xhigh">
+    <span class="rank"></span><span class="model">Claude Fable 5.1</span><span class="ran">20 of 28 run</span>
+  </div></div>
+    <div class="row partial"><div class="sum" title="ck/meta/muse-wonder">
+    <span class="rank"></span><span class="model">Muse Wonder</span><span class="ran">20 of 28 run</span>
+  </div></div>
+    <div class="row partial"><div class="sum" title="grok-4.7:xhigh">
+    <span class="rank"></span><span class="model">Grok 4.7</span><span class="ran">20 of 28 run</span>
+  </div></div>
+    <div class="row partial"><div class="sum" title="claude-sonnet-5-5:xhigh">
+    <span class="rank"></span><span class="model">Claude Sonnet 5.5</span><span class="ran">20 of 28 run</span>
+  </div></div>
+    <div class="row partial"><div class="sum" title="gpt-6-astra:xhigh">
+    <span class="rank"></span><span class="model">GPT-6 Astra</span><span class="ran">20 of 28 run</span>
+  </div></div>
+    <div class="row partial"><div class="sum" title="claude-opus-5:xhigh">
+    <span class="rank"></span><span class="model">Claude Opus 5</span><span class="ran">20 of 28 run</span>
+  </div></div>
+    <div class="row partial"><div class="sum" title="gpt-5.6-sol:xhigh">
+    <span class="rank"></span><span class="model">GPT-5.6 Sol</span><span class="ran">20 of 28 run</span>
+  </div></div>
+    <div class="row partial"><div class="sum" title="ck/google/gemini-4-argon">
+    <span class="rank"></span><span class="model">Gemini 4 Argon</span><span class="ran">20 of 28 run</span>
+  </div></div>
+    <div class="row partial"><div class="sum" title="ck/openrouter/deepseek/deepseek-v4.1-flash">
+    <span class="rank"></span><span class="model">DeepSeek V4.1 Flash</span><span class="ran">20 of 28 run</span>
+  </div></div>
+    <div class="row partial"><div class="sum" title="ck/openrouter/deepseek/deepseek-v4-flash-0731">
+    <span class="rank"></span><span class="model">DeepSeek V4 Flash 0731</span><span class="ran">20 of 28 run</span>
+  </div></div>
+    <div class="row partial"><div class="sum" title="gpt-6-luna:xhigh">
+    <span class="rank"></span><span class="model">GPT-6 Luna</span><span class="ran">20 of 28 run</span>
+  </div></div>
+  </div>
+</section>
+<section class="page" data-scope="comprehension" hidden>
+  <p class="report"><span class="tokens">Nineteen tasks</span> where a model misread what Noah asked, real and synthetic in his voice: the model only explains what he meant and a three-model panel grades it, three runs each, on the tasks models disagree on.</p>
+  <div class="board">
+    <div class="cols"><span></span><span>Model</span><span class="passed">Passed</span><span class="num">Time</span><span class="num">Cost</span></div>
+    <details class="row " style="--hex:#ffffff;--r:1;--i:0;--to:72">
+  <summary title="ck/google/gemini-4-carbon">
+    <span class="rank">1</span>
+    <span class="model">Gemini 4 Carbon</span>
+    <span class="bar"><i style="width:71.9%"></i></span>
+    <span class="pct">72%</span>
+    <span class="num">2m</span>
+    <span class="num">—</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">13.7 of 19</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">2m<i>/</i><em>45m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">32k<i>/</i><em>602k total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">—</span></div>
+    
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#474240;color:#ffffff">ck</span><span class="vendor">Google</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#f48763;--r:2;--i:1;--to:68">
+  <summary title="claude-fable-5-1:xhigh">
+    <span class="rank">2</span>
+    <span class="model">Claude Fable 5.1</span>
+    <span class="bar"><i style="width:68.4%"></i></span>
+    <span class="pct">68%</span>
+    <span class="num">1m</span>
+    <span class="num">$0.52</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">13 of 19</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">1m<i>/</i><em>23m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">20k<i>/</i><em>378k total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$0.52<i>/</i><em>$9.90 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$10 in · $0.25 cached · $50 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#382016;color:#f48763">Claude Code</span><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">Anthropic</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#f48763;--r:3;--i:2;--to:65">
+  <summary title="claude-fable-5-2:xhigh">
+    <span class="rank">3</span>
+    <span class="model">Claude Fable 5.2</span>
+    <span class="bar"><i style="width:64.9%"></i></span>
+    <span class="pct">65%</span>
+    <span class="num">1m</span>
+    <span class="num">$0.39</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">12.3 of 19</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">1m<i>/</i><em>22m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">22k<i>/</i><em>415k total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$0.39<i>/</i><em>$7.42 total</em></span></div>
+    
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#382016;color:#f48763">Claude Code</span><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">Anthropic</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#f48763;--r:4;--i:3;--to:60">
+  <summary title="claude-opus-5-5:xhigh">
+    <span class="rank">4</span>
+    <span class="model">Claude Opus 5.5</span>
+    <span class="bar"><i style="width:59.6%"></i></span>
+    <span class="pct">60%</span>
+    <span class="num">41s</span>
+    <span class="num">$0.16</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">11.3 of 19</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">41s<i>/</i><em>13m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">15k<i>/</i><em>289k total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$0.16<i>/</i><em>$3.11 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$4 in · $0.20 cached · $20 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#382016;color:#f48763">Claude Code</span><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">Anthropic</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#ffffff;--r:5;--i:4;--to:58">
+  <summary title="agy/gemini-4-neon:xhigh">
+    <span class="rank">5</span>
+    <span class="model">Gemini 4 Neon</span>
+    <span class="bar"><i style="width:57.9%"></i></span>
+    <span class="pct">58%</span>
+    <span class="num">3m</span>
+    <span class="num">—</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">11 of 19</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">3m<i>/</i><em>1h 5m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">63k<i>/</i><em>1.2M total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">—</span></div>
+    
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">Google</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#b39cf5;--r:6;--i:5;--to:54">
+  <summary title="gpt-6-astra:xhigh">
+    <span class="rank">6</span>
+    <span class="model">GPT-6 Astra</span>
+    <span class="bar"><i style="width:54.4%"></i></span>
+    <span class="pct">54%</span>
+    <span class="num">28s</span>
+    <span class="num">$0.21</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">10.3 of 19</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">28s<i>/</i><em>9m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">15k<i>/</i><em>284k total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$0.21<i>/</i><em>$3.93 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$10 in · $1 cached · $50 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#2b2340;color:#b39cf5">Codex</span><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">OpenAI</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#6fd7c4;--r:7;--i:6;--to:51">
+  <summary title="grok-4.7:xhigh">
+    <span class="rank">7</span>
+    <span class="model">Grok 4.7</span>
+    <span class="bar"><i style="width:50.9%"></i></span>
+    <span class="pct">51%</span>
+    <span class="num">1m</span>
+    <span class="num">$0.09</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">9.7 of 19</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">1m<i>/</i><em>25m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">25k<i>/</i><em>478k total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$0.09<i>/</i><em>$1.74 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">priced by xAI's API meter</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#143430;color:#6fd7c4">Grok CLI</span><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">xAI</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#b39cf5;--r:8;--i:7;--to:47">
+  <summary title="gpt-6.1-sol:xhigh">
+    <span class="rank">8</span>
+    <span class="model">GPT-6.1 Sol</span>
+    <span class="bar"><i style="width:47.4%"></i></span>
+    <span class="pct">47%</span>
+    <span class="num">30s</span>
+    <span class="num">$0.03</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">9 of 19</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">30s<i>/</i><em>10m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">8k<i>/</i><em>156k total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$0.03<i>/</i><em>$0.51 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$2 in · $0.10 cached · $10 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#2b2340;color:#b39cf5">Codex</span><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">OpenAI</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#b39cf5;--r:9;--i:8;--to:47">
+  <summary title="gpt-6.2-astra:xhigh">
+    <span class="rank">9</span>
+    <span class="model">GPT-6.2 Astra</span>
+    <span class="bar"><i style="width:47.4%"></i></span>
+    <span class="pct">47%</span>
+    <span class="num">59s</span>
+    <span class="num">$0.10</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">9 of 19</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">59s<i>/</i><em>19m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">9k<i>/</i><em>174k total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$0.10<i>/</i><em>$1.96 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$8 in · $0.40 cached · $40 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#2b2340;color:#b39cf5">Codex</span><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">OpenAI</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#b39cf5;--r:10;--i:9;--to:46">
+  <summary title="gpt-6.2-sol:xhigh">
+    <span class="rank">10</span>
+    <span class="model">GPT-6.2 Sol</span>
+    <span class="bar"><i style="width:45.6%"></i></span>
+    <span class="pct">46%</span>
+    <span class="num">26s</span>
+    <span class="num">$0.03</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">8.7 of 19</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">26s<i>/</i><em>8m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">11k<i>/</i><em>209k total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$0.03<i>/</i><em>$0.59 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$2 in · $0.10 cached · $10 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#2b2340;color:#b39cf5">Codex</span><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">OpenAI</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#ffffff;--r:11;--i:10;--to:44">
+  <summary title="ck/google/gemini-4-hydrogen">
+    <span class="rank">11</span>
+    <span class="model">Gemini 4 Hydrogen</span>
+    <span class="bar"><i style="width:43.8%"></i></span>
+    <span class="pct">44%</span>
+    <span class="num">30s</span>
+    <span class="num">—</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">8.3 of 19</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">30s<i>/</i><em>10m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">19k<i>/</i><em>362k total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">—</span></div>
+    
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#474240;color:#ffffff">ck</span><span class="vendor">Google</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#ffffff;--r:12;--i:11;--to:40">
+  <summary title="ck/amazon/ergo-1.0">
+    <span class="rank">12</span>
+    <span class="model">Ergo 1.0</span>
+    <span class="bar"><i style="width:40.4%"></i></span>
+    <span class="pct">40%</span>
+    <span class="num">19s</span>
+    <span class="num">$0.02</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">7.7 of 19</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">19s<i>/</i><em>6m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">10k<i>/</i><em>186k total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$0.02<i>/</i><em>$0.30 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$1 in · $0.03 cached · $3 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#474240;color:#ffffff">ck</span><span class="vendor">Amazon</span></span></div>
+  </div>
+</details>
+    <details class="row " style="--hex:#b39cf5;--r:13;--i:12;--to:37">
+  <summary title="gpt-6.1-terra:xhigh">
+    <span class="rank">13</span>
+    <span class="model">GPT-6.1 Terra</span>
+    <span class="bar"><i style="width:36.8%"></i></span>
+    <span class="pct">37%</span>
+    <span class="num">31s</span>
+    <span class="num">$0.01</span>
+  </summary>
+  <div class="more">
+    <div class="line"><span class="label">Passed</span><span class="figure">7 of 19</span></div>
+    <div class="line"><span class="label">Time</span><span class="figure">31s<i>/</i><em>10m total</em></span></div>
+    <div class="line"><span class="label">Tokens</span><span class="figure">7k<i>/</i><em>126k total</em></span></div>
+    <div class="line"><span class="label">Cost</span><span class="figure">$0.01<i>/</i><em>$0.18 total</em></span></div>
+    <div class="line"><span class="label">Rate</span><span class="figure">$1 in · $0.05 cached · $5 out</span></div>
+    <div class="line"><span class="label">Via</span><span class="chips"><span class="chip" style="background:#2b2340;color:#b39cf5">Codex</span><span class="chip" style="background:#474240;color:#ffffff">XHigh</span><span class="vendor">OpenAI</span></span></div>
+  </div>
+</details>
+  </div>
+</section>
+<footer class="notes">
+  <h2>How it’s scored</h2>
+  <p>Ranked by share of tasks passed; ties go to the model with less time per task. Each task runs several times
+    and counts the share of runs passed, so passing 2 of 3 is ⅔ of a task. Time and cost are per task; tap a row for tokens, totals and rates.</p>
+  <p>Cost is the vendor’s API list price, even for runs made on a subscription. Codex and ck runs are priced from their
+    token counts at the rates shown (USD per million tokens); Claude Code and the Grok CLI report their own cost. Claude Code
+    runs that timed out never reported usage, so tokens and cost average over the tasks that did.</p>
+  <p>v1 is frozen: every model on it ran all of it. On v2, a model that hasn’t run every task yet is greyed and unranked
+    rather than scored as failing what it never ran.</p>
+</footer>
+</main>
+<script>
+(() => {
+  const word = document.querySelector('.scope button')
+  if (!word) return
+  const pages = [...document.querySelectorAll('[data-scope]')]
+  let at = 0
+  const show = () => {
+    pages.forEach((p, i) => { p.hidden = i !== at })
+    const next = pages[(at + 1) % pages.length].dataset.scope
+    word.textContent = pages[at].dataset.scope
+    word.title = 'Showing ' + word.textContent + '. Click for ' + next + '.'
+    word.setAttribute('aria-label', 'Bench: ' + word.textContent + '. Switch to ' + next + '.')
+  }
+  word.onclick = () => {
+    at = (at + 1) % pages.length
+    show()
+    pages[at].classList.remove('veil'); void pages[at].offsetWidth; pages[at].classList.add('veil')
+  }
+  show()
+})()
+</script>
+</body></html>

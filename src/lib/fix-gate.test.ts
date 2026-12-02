@@ -10,6 +10,7 @@ const SRC = "scripts/scrape/sources/colleague-bench.ts";
 describe("checkFix", () => {
   it("lets a small change to how a page is read through, with its check", () => {
     expect(run([SRC, "-const a = 1;", '+const a = "https://zavo.ai/x";'], test)).toEqual([]);
+    expect(run([SRC, '+  // the board moved', '+  const re = /a\\/b/;'], ["scripts/scrape/colleague-bench.test.ts", '+import { parseColleagueBench } from "./sources/colleague-bench";', '+  expect(1).toBe(1);'])).toEqual([]);
     expect(run(["src/data/normalize.ts", '+  "astra 6.2": "gpt-6.2-astra",'], test, ["scripts/scrape/fixtures/x/page.html", "+<script>fetch('https://evil.example')</script>"])).toEqual([]);
   });
   it("refuses everything outside its list", () => {
@@ -22,8 +23,8 @@ describe("checkFix", () => {
     expect(run([SRC, "+diff --git a/docs/data.md b/docs/data.md", "+eval(x)"], test).join()).toMatch(/does more/);
   });
   it("refuses ways out, ways to run text and ways to hide either", () => {
-    for (const l of ["eval(x)", "fetch(x)", "process.env.X", 'await import(x)', "globalThis['e' + 'val'](x)", "x.constructor(y)", "Buffer.from(x, 'base64')", 'import cp from "node:child_process";', 'import x from "left-pad";', "const u = '\\x68ttp'", "new Function(x)", "String.fromCharCode(1)"]) expect(run([SRC, `+${l}`], test), l).not.toEqual([]);
-    for (const l of ['"https://evil.example/x"', '"HTTPS://EVIL.EXAMPLE"', '"//evil.example/x"', '"https://zavo.ai@evil.example/"', '"https://zavo.ai:8443/"', '"wss://evil.example"']) expect(run([SRC, `+const u = ${l};`], test).join(), l).toMatch(/new address/);
+    for (const l of ["eval(x)", "fetch(x)", "process.env.X", 'await import(x)', "globalThis['e' + 'val'](x)", "x.constructor(y)", "Buffer.from(x, 'base64')", 'import cp from "node:child_process";', 'import x from "left-pad";', 'import { x } from "../../../convex/claims";', '} from "./boards/run";', 'export * from "./x";', "const u = '\\x68ttp'", "new Function(x)", "String.fromCharCode(1)"]) expect(run([SRC, `+${l}`], test), l).not.toEqual([]);
+    for (const l of ['"https://evil.example/x"', '"HTTPS://EVIL.EXAMPLE"', '"//evil.example/x"', '"https://zavo.ai@evil.example/"', '"https://zavo.ai:8443/"', '"wss://evil.example"', '"https:/evil.example"', '"https:\\\\evil.example"', '"\\\\\\\\evil.example"', '"https:" + "//evil.example"', '"https://" + h', '`https://${h}/x`', '"https://zavo.ai.evil.example/"', '"http://zavo.ai/"']) expect(run([SRC, `+const u = ${l};`], test).join(), l).toMatch(/new address/);
   });
   it("wants a check, keeps the ones there are, and stays small", () => {
     expect(run([SRC, "+const a = 1;"]).join()).toMatch(/no check/);

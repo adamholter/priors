@@ -43,9 +43,12 @@ export function checkFix(paths: string[], diff: string, known: Set<string>): str
     if (test && f.removed.filter((l) => /\bexpect\(/.test(l)).length > f.added.filter((l) => /\bexpect\(/.test(l)).length) out.push(`${path}: takes checks away.`);
     for (const l of f.added) {
       if (NO.test(l)) out.push(`${path}: a line does more than read a page: ${l.trim().replace(/[^\x20-\x7e]/g, "?").slice(0, 80)}`);
-      if (/^\s*import\b/.test(l) && !/from\s+["'](?:\.{1,2}\/|node:fs["']$|vitest["'])/.test(l.replace(/;\s*$/, "")) ) out.push(`${path}: imports something new.`);
+      // No new way in: a change to how a page is read uses what the file already has. A test may add what tests use.
+      if (/\bfrom\s*["'`]|^\s*(?:import|export\s*[*{])/.test(l) && !(test && /^import \{[A-Za-z0-9_, ]+\} from "(?:vitest|node:fs|\.\/sources\/[a-z0-9-]+)";$/.test(l))) out.push(`${path}: imports something new.`);
       if (/[^\x09\x20-\x7e\u2013\u2014\u2018\u2019\u201c\u201d\u00b7\u2026]/.test(l)) out.push(`${path}: has characters that cannot be read plainly.`);
-      for (const m of l.matchAll(/(?:[a-z][a-z0-9+.-]*:)?\/\/([^\s/"'`?#)]+)/gi)) if (/^(?:[a-z]+:)?\/\//i.test(m[0]) && /[.:@]/.test(m[1]) && !known.has(m[1].toLowerCase())) out.push(`${path}: names a new address: ${m[1].slice(0, 60)}`);
+      // Every address is written whole, https and a host the scrapers already read, and nothing else in the line may make one.
+      const rest = l.replace(/https:\/\/([A-Za-z0-9.-]+)(?=["'`/\s)]|$)/g, (whole, h: string) => (known.has(h.toLowerCase()) ? "" : whole)).replace(/^\s*\/\/ .*$|^\s*\*? ?[^"'`]*$/, (c) => (/:\/|\/\//.test(c.replace(/^\s*\/\/ /, "")) ? c : ""));
+      if (/[a-z]\s*:\s*[\\/]|[\\/]{2}|\b(?:https?|wss?|ftp|data|file|blob|javascript)\s*:/i.test(rest.replace(/^\s*\/\/ /, ""))) out.push(`${path}: names a new address: ${l.trim().replace(/[^\x20-\x7e]/g, "?").slice(0, 80)}`);
     }
   });
   if (lines > MAX_LINES) out.push(`${lines} lines of code changed; at most ${MAX_LINES}.`);

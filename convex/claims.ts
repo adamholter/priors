@@ -22,12 +22,15 @@ async function senderOf(ctx: QueryCtx, r: Doc<"requests">) {
 /** Everything one account has claimed on one benchmark, so sending it again does not start over. */
 async function siblings(ctx: QueryCtx, r: Doc<"requests">) {
   if (!r.client?.startsWith("u:")) return [r];
-  return (await ctx.db.query("requests").withIndex("by_client", (q) => q.eq("client", r.client)).order("desc").take(300)).filter((x) => x.kind === "claim" && x.benchmarkId === r.benchmarkId);
+  return (await ctx.db.query("requests").withIndex("by_client", (q) => q.eq("client", r.client)).collect()).filter((x) => x.kind === "claim" && x.benchmarkId === r.benchmarkId);
 }
+const REMOVED = "access removed";
 /** Whether a claim may still be granted without Adam: never declined, never judged not the maker's, never taken away, and not past its share of reviews. */
 async function mayAuto(ctx: QueryCtx, r: Doc<"requests">) {
   const all = await siblings(ctx, r);
-  return all.every((x) => x.outcome !== "declined" && x.review?.verdict !== "not_maker") && all.reduce((n, x) => n + (x.review?.count ?? 0), 0) < MAX_REVIEWS;
+  // Once access to a benchmark has been taken from anyone, every claim on it is Adam's, whoever sends it.
+  const removed = await ctx.db.query("requests").withIndex("by_client", (q) => q.eq("client", `removed:${r.benchmarkId}`)).first();
+  return !removed && all.every((x) => x.outcome !== "declined" && x.review?.verdict !== "not_maker") && all.reduce((n, x) => n + (x.review?.count ?? 0), 0) < MAX_REVIEWS;
 }
 async function grantTo(ctx: MutationCtx, r: Doc<"requests">, p: Doc<"profiles">, note: string) {
   const held = await ctx.db.query("benchmarkCreators").withIndex("by_profile", (q) => q.eq("profileId", p._id)).collect();
@@ -40,9 +43,9 @@ const claimRow = async (ctx: QueryCtx, r: Doc<"requests">) => ({
 });
 const recentClaims = async (ctx: QueryCtx) => (await ctx.db.query("requests").withIndex("by_created").order("desc").take(2000)).filter((r) => r.kind === "claim" && r.benchmarkId);
 
-/** Remembers that access was taken away, as a declined claim, so proving it again waits for Adam. */
+/** Remembers that access was taken away, as a closed claim of its own, for as long as the claims are kept. */
 export async function noteRevoked(ctx: MutationCtx, p: Doc<"profiles">, benchmarkId: string) {
-  await ctx.db.insert("requests", { kind: "claim", benchmarkId, text: "", client: `u:${p.clerkId}`, handle: p.handle, createdAt: Date.now(), status: "done", outcome: "declined" });
+  await ctx.db.insert("requests", { kind: "claim", benchmarkId, text: REMOVED, client: `removed:${benchmarkId}`, handle: p.handle, createdAt: Date.now(), status: "done", outcome: "declined" });
 }
 
 /** Rings the reviewer's webhook. It carries nothing a claimant wrote: the reviewer reads the claims itself. */
@@ -79,9 +82,9 @@ export const toReview = query({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
     guard(token, process.env.CLAIMS_TOKEN);
-    const waiting = (await recentClaims(ctx)).filter((r) => r.status !== "done" && (!r.review || (r.proofAt ?? 0) > r.review.at)).reverse().slice(0, 40), open: Doc<"requests">[] = [];
-    for (const r of waiting) if (!r.review || await mayAuto(ctx, r)) open.push(r);
-    return Promise.all(open.slice(0, 20).map((r) => claimRow(ctx, r)));
+    const waiting = (await recentClaims(ctx)).filter((r) => r.status !== "done" && (!r.review || (r.proofAt ?? 0) > r.review.at)).reverse(), open: Doc<"requests">[] = [];
+    for (const r of waiting) { if (open.length >= 20) break; if (!r.review || await mayAuto(ctx, r)) open.push(r); }
+    return Promise.all(open.map((r) => claimRow(ctx, r)));
   },
 });
 

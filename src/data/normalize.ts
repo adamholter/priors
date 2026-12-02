@@ -172,7 +172,10 @@ const FAMILIES: { re: RegExp; id: (m: RegExpMatchArray) => string; name: (m: Reg
   // Muse Wonder's and Muse Ember's efforts are efforts: AA's "Muse Wonder (High)" and "Muse Ember (Xhigh)" were their own models, so the cost chart labeled each name twice. The ids stay as AA first made them.
   { re: /\bmuse[\s-]*(wonder|ember)(?:[\s-]*\d+(?:\.\d+)?)?(?:[\s-]*(full))?\b/, id: (m) => `aa-muse-${m[1]}${m[2] ? "-full" : ""}`, name: (m) => `Muse ${cap(m[1])}${m[2] ? " Full" : ""}`, lab: "meta", reasoning: true },
   // A generation number is a new model, never noise: "Inkling 2 Small" (594B) is not the original 975B Inkling.
-  { re: /\binkling(?:[\s-]*(\d+(?:\.\d+)?))?(?:[\s-]*(small))?\b/, id: (m) => `inkling${m[1] ? "-" + m[1] : ""}${m[2] ? "-small" : ""}`, name: (m) => `Inkling${m[1] ? " " + m[1] : ""}${m[2] ? " Small" : ""}`, lab: "thinking-machines", reasoning: true },
+  // So is a size: every "Inkling 2" Priors had was Inkling 2 Mini, read without its last word.
+  { re: /\binkling(?:[\s-]*(\d+(?:\.\d+)?))?(?:[\s-]*(small|mini))?\b/, id: (m) => `inkling${m[1] ? "-" + m[1] : ""}${m[2] ? "-" + m[2] : ""}`, name: (m) => `Inkling${m[1] ? " " + m[1] : ""}${m[2] ? " " + cap(m[2]) : ""}`, lab: "thinking-machines", reasoning: true },
+  // The id is the one AA's listing made first. A later Ergo is another model.
+  { re: /\bergo(?![\s-]*(?:\d{2}|[02-9]|1\.[1-9]))(?:[\s-]*1(?:\.0)?)?\b/, id: () => "aa-amazon-ergo", name: () => "Amazon Ergo", lab: "amazon", reasoning: true },
   { re: /\bhy[\s-]*(\d+(?:\.\d+)?)\b/, id: (m) => `hy-${m[1]}`, name: (m) => `Hy${m[1]}`, lab: "tencent", reasoning: true },
   { re: /\bcomposer[\s-]*(\d+(?:\.\d+)?)\b/, id: (m) => `composer-${m[1]}`, name: (m) => `Composer ${m[1]}`, lab: "cursor" },
   // Cognition's own SWE models (FrontierCode / FrontierSWE leaderboards)
