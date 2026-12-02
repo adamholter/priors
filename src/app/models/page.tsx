@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { loadSnapshot } from "@/data/load";
 import { SiteFooter } from "@/components/SiteFooter";
 import { ModelDirectory } from "@/components/model/ModelDirectory";
+import { builtFromData } from "@/lib/data-built";
 import { modelDirectory } from "@/lib/model-directory";
 import { pageMeta } from "@/lib/site-meta";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -10,10 +11,12 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = pageMeta({ title: "Models", description: "Search every AI model Priors tracks, by lab: its rank, release date, how many benchmarks measure it and what a task costs. Each has its own page with every score.", path: "/models" });
 
 export default async function Page() {
-  const snapshot = await loadSnapshot();
-  // An error is never stored, so the CDN keeps its last good copy.
-  if (!snapshot) throw new Error("No model data");
-  const { items, indexName } = modelDirectory(snapshot);
+  const { items, indexName } = await builtFromData("models", async () => {
+    const snapshot = await loadSnapshot();
+    // An error is never stored, so the CDN keeps its last good copy.
+    if (!snapshot) throw new Error("No model data");
+    return modelDirectory(snapshot);
+  });
   return (
     <main className="min-h-screen">
       <SiteHeader current="models" />

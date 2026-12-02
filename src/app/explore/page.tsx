@@ -4,6 +4,7 @@ import { ConvexHttpClient } from "convex/browser";
 import { api } from "../../../convex/_generated/api";
 import { loadSnapshot } from "@/data/load";
 import { SiteFooter } from "@/components/SiteFooter";
+import { builtFromData, reshare } from "@/lib/data-built";
 import { buildCards, featuredCards, type PublishedPage } from "@/lib/explore-cards";
 import { EXPLORE_LIMIT } from "@/lib/explore-find";
 import { FeaturedMixCard } from "@/components/explore/ExploreCard";
@@ -20,16 +21,19 @@ async function publishedPages(): Promise<PublishedPage[]> {
   return url ? new ConvexHttpClient(url).query(api.profiles.explore, {}) : [];
 }
 
+async function build() {
+  const [snapshot, pages] = await Promise.all([loadSnapshot(), publishedPages()]);
+  if (!snapshot) throw new Error("No benchmark data to rank the published pages with");
+  return { featured: featuredCards(snapshot), cards: buildCards(snapshot, pages), count: pages.length, /** What a newer change by the visitor is checked against. */ builtAt: Date.now() };
+}
+
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export default async function Explore({ searchParams }: PageProps<"/explore">) {
   const sp = await searchParams;
-  const [snapshot, pages] = await Promise.all([loadSnapshot(), publishedPages()]);
-  if (!snapshot) throw new Error("No benchmark data to rank the published pages with");
-  // eslint-disable-next-line react-hooks/purity -- when this copy was made, which is what the CDN's copy is checked against
-  const renderedAt = Date.now();
-  const featured = featuredCards(snapshot);
-  const cards = buildCards(snapshot, pages);
+  // `v` is a visitor who just changed their own page (src/lib/publish-mark.ts): built now, not shared.
+  const { featured, cards: stored, count, builtAt: renderedAt } = await (one(sp.v) ? build() : builtFromData("explore", build));
+  const cards = reshare(stored, ["mix", "podium"]);
 
   return <main className="min-h-dvh">
     <SiteHeader current="explore" />
@@ -50,7 +54,7 @@ export default async function Explore({ searchParams }: PageProps<"/explore">) {
         <h2 id="featured-mixes" className="text-[22px] mb-3">Featured</h2>
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{featured.map((c) => <FeaturedMixCard key={c.name} c={c} />)}</ul>
       </section>}
-      <PublishedGrid cards={cards} renderedAt={renderedAt} capped={pages.length >= EXPLORE_LIMIT} initial={{ q: one(sp.q), sort: one(sp.sort), all: one(sp.all) }} />
+      <PublishedGrid cards={cards} renderedAt={renderedAt} capped={count >= EXPLORE_LIMIT} initial={{ q: one(sp.q), sort: one(sp.sort), all: one(sp.all) }} />
     </div>
     <SiteFooter />
   </main>;

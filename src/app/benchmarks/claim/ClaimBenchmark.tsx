@@ -92,7 +92,7 @@ function Prove({ w, site }: { w: Waiting; site?: string }) {
     setBusy(false);
   }}>
     <div className="claim-code"><code className="mono">{w.code}</code><button type="button" className="btn-quiet" onClick={async () => { try { await navigator.clipboard.writeText(w.code!); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* clipboard blocked: the code is on screen */ } }}>{copied ? "Copied" : "Copy"}</button></div>
-    <p>Put this in {github ? "the benchmark’s README" : host ? <>a page on {host}, at <code className="mono">/.well-known/priors.txt</code> or the benchmark&rsquo;s own page,</> : "the benchmark’s own page"} or in a post from an X account the benchmark&rsquo;s page links to. Then paste the link.</p>
+    <p>Put this in {github ? "the benchmark’s README" : <>{host ? <>{host}</> : "your site"}<code className="mono">/.well-known/priors.txt</code>, in <code className="mono">&lt;meta name=&quot;priors-verify&quot; content=&quot;…&quot;&gt;</code> on the benchmark&rsquo;s page</>}, or in a post from the X account its page names as its own. Then paste the link.</p>
     <div className="claim-prove-row"><input className="inp" aria-label="Link to where the code is" inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="https://" value={url} onChange={(e) => { setUrl(e.target.value); setError(""); }} /><button type="submit" className="btn" disabled={busy || !url.trim() || w.checking}>{w.checking ? "Checking…" : "Check"}</button></div>
     {error && <p role="alert" className="text-[var(--danger)]">{error}</p>}
     {!error && w.checked && <p role="status">{w.codeFound ? "Found it. Adam is taking a look." : "The code wasn’t found there. Check the link, or leave it for Adam."}</p>}

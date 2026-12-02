@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalAction, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { MAX_REVIEWS } from "./claimRules";
 import { BENCHMARK_ID, cleanUrl, tokenMatches } from "./requestRules";
 import { claimReview } from "./validators";
 
@@ -63,7 +64,7 @@ export const toReview = query({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
     guard(token, process.env.CLAIMS_TOKEN);
-    const open = (await recentClaims(ctx)).filter((r) => r.status !== "done" && (!r.review || (r.proofAt ?? 0) > r.review.at)).reverse().slice(0, 20);
+    const open = (await recentClaims(ctx)).filter((r) => r.status !== "done" && (!r.review || ((r.proofAt ?? 0) > r.review.at && r.review.verdict !== "not_maker" && (r.review.count ?? 1) < MAX_REVIEWS))).reverse().slice(0, 20);
     return Promise.all(open.map((r) => claimRow(ctx, r)));
   },
 });
@@ -77,11 +78,12 @@ export const settle = mutation({
     const r = await ctx.db.get(id);
     if (!r || r.kind !== "claim" || !r.benchmarkId || r.status === "done") return { granted: false, reason: "no longer open" };
     if ((r.code ?? null) !== code || (r.url ?? null) !== url || (r.proofAt ?? null) !== proofAt) return { granted: false, reason: "changed while it was reviewed" };
-    await ctx.db.patch(id, { review: { ...review, notes: review.notes.slice(0, 600) }, status: r.status === "new" ? "seen" : r.status });
+    const was = r.review;
+    await ctx.db.patch(id, { review: { ...review, notes: review.notes.slice(0, 600), count: (was?.count ?? 0) + 1 }, status: r.status === "new" ? "seen" : r.status });
     if (!approve) return { granted: false };
     const p = await senderOf(ctx, r);
     // Every condition the reviewer had is asked again here, as far as the stored claim can answer it.
-    if (!p || !code || !url || !review.codeFound || review.verdict !== "maker") return { granted: false, reason: "not provable" };
+    if (!p || !code || !url || !review.codeFound || review.verdict !== "maker" || was?.verdict === "not_maker" || (was?.count ?? 0) >= MAX_REVIEWS) return { granted: false, reason: "not provable" };
     await grantTo(ctx, r, p, `claim ${id}, code found at ${review.where ?? url}`.slice(0, 300));
     return { granted: true };
   },

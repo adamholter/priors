@@ -95,7 +95,7 @@ export type ProfileTheme = Infer<typeof profileTheme>;
  */
 export const requestKind = v.union(v.literal("bug"), v.literal("feature"), v.literal("benchmark"), v.literal("other"), v.literal("claim"));
 export const requestStatus = v.union(v.literal("new"), v.literal("seen"), v.literal("done"));
-export const claimReview = v.object({ at: v.number(), /** The proof link it looked at. */ url: v.optional(v.string()), codeFound: v.boolean(), /** Where the code was found. */ where: v.optional(v.string()), verdict: v.union(v.literal("maker"), v.literal("unsure"), v.literal("not_maker")), notes: v.string() });
+export const claimReview = v.object({ at: v.number(), /** The proof link it looked at. */ url: v.optional(v.string()), codeFound: v.boolean(), /** Where the code was found. */ where: v.optional(v.string()), verdict: v.union(v.literal("maker"), v.literal("unsure"), v.literal("not_maker")), notes: v.string(), /** How many reviews this claim has had. */ count: v.optional(v.number()) });
 export const request = v.object({ kind: requestKind, benchmarkId: v.optional(v.string()), text: v.string(), url: v.optional(v.string()), contact: v.optional(v.string()), context: v.optional(v.string()), handle: v.optional(v.string()), client: v.optional(v.string()), createdAt: v.number(), status: requestStatus,
   /** A claim sent by a signed-in account: the code that account proves the benchmark is theirs with (claims.ts), and when they last said where it is (`url`). */
   code: v.optional(v.string()), proofAt: v.optional(v.number()),

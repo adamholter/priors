@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoApproves, claimCode, proofPlace, xLinks } from "../../convex/claimRules";
+import { autoApproves, claimCode, holdsCode, ownXAccounts, proofPlace, xLinks } from "../../convex/claimRules";
 
 const ZAVO = "https://zavo.ai/colleague-bench", REPO = "https://github.com/adamholter/yesman-bench";
 
@@ -36,6 +36,26 @@ describe("proofPlace", () => {
   });
 });
 
+describe("holdsCode", () => {
+  const code = "priors-verify-ada-0123456789ab", page = proofPlace(ZAVO, ZAVO)!, file = proofPlace("https://zavo.ai/.well-known/priors.txt", ZAVO)!, repo = proofPlace(REPO, REPO)!;
+  it("reads a page's verify tag in its head, and nothing visitors could write", () => {
+    expect(holdsCode(`<head><meta name="priors-verify" content="${code}"></head>`, code, page)).toBe(true);
+    expect(holdsCode(`<html><META content='${code}' name=priors-verify /><body>`, code, page)).toBe(true);
+    for (const html of [`<head></head><body>${code}</body>`, `<head><title>${code}</title></head>`, `<head></head><body><meta name="priors-verify" content="${code}"></body>`, `<body><meta name="priors-verify" content="${code}">`, `<head><!-- <meta name="priors-verify" content="${code}"> --></head>`, `<head><script>'<meta name="priors-verify" content="${code}">'</script></head>`, `<head><meta name="description" content="${code}"></head>`, `<head><meta name="priors-verify" content="x ${code}"></head>`, `<head><title><meta name="priors-verify" content="${code}"></title></head>`]) expect(holdsCode(html, code, page)).toBe(false);
+  });
+  it("needs a whole line of the file", () => {
+    expect(holdsCode(`hello\r\n${code}\n`, code, file)).toBe(true);
+    expect(holdsCode(`not found: ${code}`, code, file)).toBe(false);
+  });
+  it("takes it anywhere in the README, which only the repository's writers can change", () => expect(holdsCode(`# Bench\n${code}`, code, repo)).toBe(true));
+});
+
+describe("ownXAccounts", () => {
+  it("reads only what the page says about itself in its head", () => {
+    expect(ownXAccounts('<head><meta name="twitter:site" content="@ZavoAI"><meta property="twitter:creator" content="canz101"><link rel="me" href="https://x.com/ilkangzr"></head><body><a href="https://x.com/tester">t</a><a rel="me" href="https://x.com/visitor">v</a><meta name="twitter:creator" content="@evil"></body>')).toEqual(["zavoai", "canz101", "ilkangzr"]);
+  });
+});
+
 describe("xLinks", () => {
   it("finds the accounts a page links to, not share buttons", () => {
     expect(xLinks('<a href="https://x.com/canz101">a</a> <a href="https://twitter.com/IlkanGzr?lang=en">b</a> <a href="https://x.com/intent/post?text=https://x.com/evil">s</a>')).toEqual(["canz101", "ilkangzr", "evil"]);
@@ -44,14 +64,14 @@ describe("xLinks", () => {
 });
 
 describe("autoApproves", () => {
-  const site = { kind: "site", codeFound: true } as const, x = { kind: "x", codeFound: true, author: "ada", linked: true } as const;
+  const site = { kind: "site", codeFound: true } as const, x = { kind: "x", codeFound: true, author: "ada", owned: true } as const;
   it("needs the account, the code in the maker's own place, and the model's agreement", () => {
     expect(autoApproves(true, site, "maker")).toBe(true);
     expect(autoApproves(true, x, "maker")).toBe(true);
     expect(autoApproves(false, site, "maker")).toBe(false);
     expect(autoApproves(true, null, "maker")).toBe(false);
     expect(autoApproves(true, { ...site, codeFound: false }, "maker")).toBe(false);
-    expect(autoApproves(true, { ...x, linked: false }, "maker")).toBe(false);
+    expect(autoApproves(true, { ...x, owned: false }, "maker")).toBe(false);
     for (const v of ["unsure", "not_maker"] as const) expect(autoApproves(true, site, v)).toBe(false);
   });
 });
