@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { WarmLink } from "./WarmLink";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { SITE_PLACES, type SiteId as Id } from "./site-places";
@@ -13,12 +14,14 @@ import { IconSearch } from "@tabler/icons-react";
  * Rank models is not here: it is the floating corner button (`RankFloat`), and stays in the footer.
  */
 const NAV_PLACES = SITE_PLACES.filter((p) => p.id !== "rank");
+/** The two places whose whole page comes down with the click: fetched while the pointer is on its way. */
+const linkFor = (id: Id) => (id === "models" || id === "explore" ? WarmLink : Link);
 export function SiteNav({ current, mobile = false }: { current?: Id; mobile?: boolean }) {
   if (mobile) return <PhoneNav current={current} />;
   return <nav aria-label="Site" className="flex items-center gap-0.5">
-    {NAV_PLACES.map((p) => <Link key={p.id} href={p.href} title={p.title} aria-current={current === p.id ? "page" : undefined}
+    {NAV_PLACES.map((p) => { const L = linkFor(p.id); return <L key={p.id} href={p.href} title={p.title} aria-current={current === p.id ? "page" : undefined}
       className={`inline-flex items-center gap-1.5 px-1.5 lg:px-2.5 py-1.5 rounded-md text-[13px] whitespace-nowrap no-underline ${current === p.id ? "text-ink bg-hair-2" : "text-ink-2 hover:text-ink hover:bg-hair-2/60"}`}>
-      <p.icon size={16} stroke={1.6} aria-hidden="true" className="max-lg:hidden" />{p.label}</Link>)}
+      <p.icon size={16} stroke={1.6} aria-hidden="true" className="max-lg:hidden" />{p.label}</L>; })}
   </nav>;
 }
 
@@ -60,9 +63,9 @@ function PhoneNav({ current }: { current?: Id }) {
   return <div ref={spot} className="sm:hidden" style={pinned && height ? { height } : undefined}>
     <nav ref={bar} aria-label="Site"
       className={`flex [&>*]:flex-1 ${pinned ? `fixed top-0 inset-x-0 z-40 px-4 bg-bone/95 backdrop-blur border-b hairline transition-transform duration-200 motion-reduce:transition-none ${mode === "hidden" ? "-translate-y-full" : "translate-y-0"}` : "-mx-1"}`}>
-      {NAV_PLACES.map((p) => <Link key={p.id} href={p.href} aria-current={current === p.id ? "page" : undefined}
+      {NAV_PLACES.map((p) => { const L = linkFor(p.id); return <L key={p.id} href={p.href} aria-current={current === p.id ? "page" : undefined}
         className={`grid justify-items-center gap-0.5 py-1.5 text-[11px] no-underline ${current === p.id ? "text-ink" : "text-ink-2"}`}>
-        <p.icon size={19} stroke={current === p.id ? 2 : 1.6} aria-hidden="true" />{p.short}</Link>)}
+        <p.icon size={19} stroke={current === p.id ? 2 : 1.6} aria-hidden="true" />{p.short}</L>; })}
       <button type="button" onClick={openSiteSearch} className="grid justify-items-center gap-0.5 py-1.5 text-[11px] text-ink-2"><IconSearch size={19} stroke={1.6} aria-hidden="true" />Search</button>
     </nav>
   </div>;

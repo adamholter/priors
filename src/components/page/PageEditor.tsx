@@ -14,6 +14,7 @@ import { api } from "../../../convex/_generated/api";
 import type { Profile } from "./IndexPage";
 import { encodeIndices, PAGE_KEY, pageRef, prettyQuery } from "@/lib/url";
 import { authEnabled } from "@/app/providers";
+import { markPublished } from "@/lib/publish-mark";
 
 
 /**
@@ -96,6 +97,7 @@ function DeletePage({ handle }: { handle: string }) {
     setState("busy");
     try {
       await remove({ handle });
+      markPublished();
       try { localStorage.removeItem("priors:handle"); } catch { /* storage can be disabled */ }
       // A full load: every open query still points at the page that is gone.
       window.location.assign("/builder");

@@ -5,6 +5,7 @@ import { IconCheck, IconSearch } from "@tabler/icons-react";
 import { leaving } from "@/components/nav-progress";
 import type { ExploreCardData } from "@/lib/explore-cards";
 import { arrange, EXPLORE_LIMIT, EXPLORE_SORTS, hiddenMatches, isExploreSort, plural, prepare, type ExploreSort } from "@/lib/explore-find";
+import { fresherExplore, publishMark } from "@/lib/publish-mark";
 import { ExploreCard } from "./ExploreCard";
 
 const PAGE = 48;
@@ -18,7 +19,8 @@ export interface GridParams { q?: string; sort?: string; all?: string }
  * Every published page: search, sort and a switch that hides unchanged copies of the default index over one grid.
  * Pages that rank nothing come last. The view mirrors itself into the address so a link keeps it.
  */
-export function PublishedGrid({ cards, initial, failed, capped }: { cards: ExploreCardData[]; initial?: GridParams; failed?: boolean; capped?: boolean }) {
+export function PublishedGrid({ cards, initial, renderedAt, capped }: { cards: ExploreCardData[]; initial?: GridParams; /** When the server made this copy. */ renderedAt: number; capped?: boolean }) {
+  const router = useRouter();
   const [q, setQ] = useState(initial?.q ?? "");
   const [sort, setSort] = useState<ExploreSort>(isExploreSort(initial?.sort) ? initial.sort : "updated");
   const [all, setAll] = useState(initial?.all === "1");
@@ -49,6 +51,12 @@ export function PublishedGrid({ cards, initial, failed, capped }: { cards: Explo
     return () => window.clearTimeout(t);
   }, [q, sort, all]);
 
+  // This copy may be older than the visitor's own last change to their page.
+  useEffect(() => {
+    const next = fresherExplore(window.location.href, renderedAt, publishMark());
+    if (next) router.replace(next as "/explore", { scroll: false });
+  }, [renderedAt, router]);
+
   // "/" jumps to the search field from anywhere on the page.
   useEffect(() => {
     if (!bar) return;
@@ -57,7 +65,6 @@ export function PublishedGrid({ cards, initial, failed, capped }: { cards: Explo
     return () => window.removeEventListener("keydown", on);
   }, [bar]);
 
-  if (failed) return <Failed />;
   if (!cards.length) return <p className="cap py-16 text-center">No published pages yet. Build an index and claim your page to be the first.</p>;
   return <div>
     {bar && <div className="ex-bar">
@@ -78,10 +85,4 @@ export function PublishedGrid({ cards, initial, failed, capped }: { cards: Explo
     {rows.length > shown && <div className="ex-more-row"><button type="button" className="ex-more" onClick={() => setPaged({ sig, n: shown + PAGE })}>Show {Math.min(rows.length - shown, PAGE).toLocaleString("en-US")} more</button></div>}
     {capped && <p className="cap ex-capnote">Newest {EXPLORE_LIMIT} shown</p>}
   </div>;
-}
-
-/** The query failed: say so, instead of claiming nobody has published. */
-function Failed() {
-  const router = useRouter();
-  return <div className="ex-block" role="alert"><p>Couldn&apos;t load pages.</p><button type="button" className="ex-textbtn" onClick={() => router.refresh()}>Retry</button></div>;
 }

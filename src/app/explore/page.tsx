@@ -14,16 +14,23 @@ import { SiteHeader } from "@/components/SiteHeader";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = pageMeta({ title: "Explore rankings", description: "AI model rankings people have built and published on Priors.", path: "/explore" });
 
+/** The last pages read. A failed read answers with these; without any the page fails, so the CDN keeps serving its last good copy instead of storing an empty one. */
+let lastPages: PublishedPage[] | null = null;
+async function publishedPages(): Promise<PublishedPage[]> {
+  const url = process.env.NEXT_PUBLIC_CONVEX_URL;
+  if (!url) return [];
+  try { return lastPages = await new ConvexHttpClient(url).query(api.profiles.explore, {}); }
+  catch (e) { if (lastPages) return lastPages; throw e; }
+}
+
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export default async function Explore({ searchParams }: PageProps<"/explore">) {
   const sp = await searchParams;
-  const url = process.env.NEXT_PUBLIC_CONVEX_URL;
-  let failed = false;
-  const [snapshot, pages] = await Promise.all([
-    loadSnapshot(),
-    url ? new ConvexHttpClient(url).query(api.profiles.explore, {}).catch(() => { failed = true; return [] as PublishedPage[]; }) : Promise.resolve([] as PublishedPage[]),
-  ]);
+  const [snapshot, pages] = await Promise.all([loadSnapshot(), publishedPages()]);
+  if (!snapshot) throw new Error("No benchmark data to rank the published pages with");
+  // eslint-disable-next-line react-hooks/purity -- when this copy was made, which is what the CDN's copy is checked against
+  const renderedAt = Date.now();
   const featured = featuredCards(snapshot);
   const cards = buildCards(snapshot, pages);
 
@@ -46,7 +53,7 @@ export default async function Explore({ searchParams }: PageProps<"/explore">) {
         <h2 id="featured-mixes" className="text-[22px] mb-3">Featured</h2>
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{featured.map((c) => <FeaturedMixCard key={c.name} c={c} />)}</ul>
       </section>}
-      <PublishedGrid cards={cards} failed={failed} capped={pages.length >= EXPLORE_LIMIT} initial={{ q: one(sp.q), sort: one(sp.sort), all: one(sp.all) }} />
+      <PublishedGrid cards={cards} renderedAt={renderedAt} capped={pages.length >= EXPLORE_LIMIT} initial={{ q: one(sp.q), sort: one(sp.sort), all: one(sp.all) }} />
     </div>
     <SiteFooter />
   </main>;

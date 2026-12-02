@@ -5,6 +5,7 @@ import { api } from "../../../convex/_generated/api";
 import { storableIndex, type Section } from "../../../convex/validators";
 import type { Profile } from "./IndexPage";
 import { midCode } from "@/lib/konami";
+import { markPublished } from "@/lib/publish-mark";
 import { IconArrowDown, IconArrowLeft, IconArrowRight, IconArrowUp, IconEye, IconEyeOff, IconGripVertical, IconPlus, IconStar, IconTrash } from "@tabler/icons-react";
 
 /** Reports whether the signed-in user owns this page. Mounted only when auth is configured. */
@@ -31,7 +32,7 @@ export function Autosave({ profile, onState }: { profile: Profile; onState: (s: 
     const t = setTimeout(() => {
       onState("saving");
       update({ patch: { displayName, bio, socials: socials?.filter((x) => x.url && !SOCIAL_STUBS.includes(x.url.trim())), indices: indices.map(storableIndex), sections, theme } })
-        .then(() => onState("saved"))
+        .then(() => { markPublished(); onState("saved"); })
         .catch((e) => { console.error("Page save failed", e); onState("error"); });
     }, 900);
     return () => clearTimeout(t);

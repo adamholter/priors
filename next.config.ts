@@ -9,6 +9,8 @@ const nextConfig: NextConfig = {
   ...(process.env.PRIORS_CLOUDFLARE === "1" ? {
     turbopack: { resolveAlias: { "@/lib/rasterize": "./src/lib/rasterize-cloudflare.ts" } },
   } : {}),
+  // Profile photos stored in Convex, for `avatarSrc` (src/lib/avatar.ts). Only our own deployments: the resizer must not fetch anyone's images.
+  images: { remotePatterns: [...new Set(["small-eel-326.convex.cloud", ...(process.env.NEXT_PUBLIC_CONVEX_URL ? [new URL(process.env.NEXT_PUBLIC_CONVEX_URL).hostname] : [])])].map((hostname) => ({ protocol: "https" as const, hostname, pathname: "/api/storage/**" })), minimumCacheTTL: 2_678_400 },
   devIndicators: false,
   // PostHog posts to trailing-slash endpoints through /ingest (src/app/ingest); don't redirect them.
   skipTrailingSlashRedirect: true,
@@ -19,7 +21,10 @@ const nextConfig: NextConfig = {
     return { beforeFiles: [{ source: "/intro/:file([a-z0-9-]+\\.png)", destination: "https://raw.githubusercontent.com/adamholter/priors/data-live/public/intro/:file" }], afterFiles: [], fallback: [] };
   },
   async headers() {
-    return [{ source: "/subsidies", headers: [{ key: "Vercel-CDN-Cache-Control", value: "public, s-maxage=300, stale-while-revalidate=3600" }, { key: "Vercel-Cache-Tag", value: "priors-data" }] }, { source: "/logos/:file([a-z0-9-]+\\.(?:png|svg))", headers: [{ key: "Cache-Control", value: "public, max-age=86400, s-maxage=604800" }] }, { source: "/intro/:file([a-z0-9-]+\\.png)", headers: [{ key: "X-Content-Type-Options", value: "nosniff" }, { key: "Cache-Control", value: "public, max-age=300, s-maxage=300" }] }];
+    // The same for every visitor, so the CDN keeps them: a copy up to an hour old is served at once while the next is made, and a data publish drops
+    // it (the tag). /explore and /models are asked for again right after a publish (scripts/ops/daily-scrape.sh), so visitors do not wait for the first render.
+    const kept = (fresh: number) => [{ key: "Vercel-CDN-Cache-Control", value: `public, s-maxage=${fresh}, stale-while-revalidate=3600` }, { key: "Vercel-Cache-Tag", value: "priors-data" }];
+    return [{ source: "/subsidies", headers: kept(300) }, { source: "/explore", headers: kept(60) }, { source: "/models", headers: kept(60) }, { source: "/logos/:file([a-z0-9-]+\\.(?:png|svg))", headers: [{ key: "Cache-Control", value: "public, max-age=86400, s-maxage=604800" }] }, { source: "/intro/:file([a-z0-9-]+\\.png)", headers: [{ key: "X-Content-Type-Options", value: "nosniff" }, { key: "Cache-Control", value: "public, max-age=300, s-maxage=300" }] }];
   },
   outputFileTracingIncludes: {
     "/og": ["./src/lib/og-fonts/*"],

@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../../../convex/_generated/api";
 import { Wordmark } from "@/components/Wordmark";
 import { decodeIndices } from "@/lib/url";
+import { markPublished } from "@/lib/publish-mark";
 import { authEnabled } from "@/app/providers";
 import { PageTransition } from "@/components/PageTransition";
 
@@ -67,7 +68,7 @@ function Claim() {
     <main className="min-h-screen grid place-items-center p-8">
       <form className="grid gap-5 w-full max-w-[380px]" onSubmit={async (e) => {
         e.preventDefault(); setBusy(true); setErr(null);
-        try { await claim({ handle, displayName: user.fullName || [user.firstName, user.lastName].filter(Boolean).join(" ") || user.username || user.primaryEmailAddress?.emailAddress.split("@")[0] || handle, avatarUrl: user.externalAccounts.find((a) => /google/.test(a.provider))?.imageUrl || (user.hasImage ? user.imageUrl : undefined), indices: pending.map(storableIndex) }); const back = localStorage.getItem("priors:return"); localStorage.removeItem("priors:pending"); sessionStorage.removeItem("priors:pending"); localStorage.removeItem("priors:return"); localStorage.setItem("priors:handle", handle); track("profile_claimed", { handle });
+        try { await claim({ handle, displayName: user.fullName || [user.firstName, user.lastName].filter(Boolean).join(" ") || user.username || user.primaryEmailAddress?.emailAddress.split("@")[0] || handle, avatarUrl: user.externalAccounts.find((a) => /google/.test(a.provider))?.imageUrl || (user.hasImage ? user.imageUrl : undefined), indices: pending.map(storableIndex) }); const back = localStorage.getItem("priors:return"); localStorage.removeItem("priors:pending"); sessionStorage.removeItem("priors:pending"); localStorage.removeItem("priors:return"); localStorage.setItem("priors:handle", handle); markPublished(); track("profile_claimed", { handle });
           // Someone who made an account to claim a benchmark goes back to that, not to a page with nothing on it yet.
           router.replace(back && /^\/benchmarks\/claim(?:\?|$)/.test(back) ? back as Route : `/${handle}?published=1`); }
         catch (x) { setErr((x as Error).message.replace(/^[\s\S]*Uncaught Error:\s*/, "").split("\n")[0]); setBusy(false); }

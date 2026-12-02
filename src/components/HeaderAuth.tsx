@@ -12,6 +12,7 @@ import { stashForPublish } from "@/lib/share";
 import { saveToPage } from "@/lib/page-layout";
 import { authEnabled } from "@/app/providers";
 import { track } from "@/lib/analytics";
+import { markPublished } from "@/lib/publish-mark";
 import { AccountMenu } from "@/components/AccountMenu";
 
 /** `canPublish` false: the visitor is still on the untouched default, so a signed-out header offers only Sign in. */
@@ -40,7 +41,7 @@ function Inner({ indices, canPublish }: { indices: IndexConfig[]; canPublish: bo
   if (!mine) return <Link href="/claim" onClick={stash} transitionTypes={["nav-forward"]} className="btn">Publish to Explore</Link>;
   return (
     <div className="flex items-center gap-2">
-      <button type="button" className="icon-btn" aria-label="Save to my page" data-tip={saving ? "Saving…" : saved || "Save to my page"} data-tip-open={saving || saved ? "" : undefined} aria-busy={saving} disabled={saving} onClick={async () => { setSaving(true); setError(""); try { const next = saveToPage(mine.indices, indices.map(storableIndex), { from: indices.map((i) => pageIndexId(i, mine.handle, pageKey())) }); await update({ patch: { indices: next.indices } }); setSaved(next.added.length ? "Added to your page" : "Saved"); setTimeout(() => setSaved(""), next.added.length ? 2600 : 1400); } catch (e) { console.error("Save to page failed", e); setError(e instanceof ConvexError ? String(e.data) : "Save failed. Please try again."); } finally { setSaving(false); } }}><SaveIcon /></button>
+      <button type="button" className="icon-btn" aria-label="Save to my page" data-tip={saving ? "Saving…" : saved || "Save to my page"} data-tip-open={saving || saved ? "" : undefined} aria-busy={saving} disabled={saving} onClick={async () => { setSaving(true); setError(""); try { const next = saveToPage(mine.indices, indices.map(storableIndex), { from: indices.map((i) => pageIndexId(i, mine.handle, pageKey())) }); await update({ patch: { indices: next.indices } }); markPublished(); setSaved(next.added.length ? "Added to your page" : "Saved"); setTimeout(() => setSaved(""), next.added.length ? 2600 : 1400); } catch (e) { console.error("Save to page failed", e); setError(e instanceof ConvexError ? String(e.data) : "Save failed. Please try again."); } finally { setSaving(false); } }}><SaveIcon /></button>
       {error && <span role="alert" className="text-xs">{error}</span>}
       <AccountMenu />
     </div>

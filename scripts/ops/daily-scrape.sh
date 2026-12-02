@@ -131,6 +131,14 @@ point_site() {
   return 0
 }
 
+# Ranking every published page takes seconds the first time after new data or a deploy, so each run waits for that instead of a visitor,
+# and keeps the CDN's copies from running out between visits. Never fails the run.
+warm_pages() {
+  for page in explore models; do
+    curl -s -o /dev/null --max-time 40 -A "Mozilla/5.0 AppleWebKit/537.36 (Priors warm-up)" "https://mypriors.com/$page" -w "warmed /$page in %{time_total}s\n" || echo "warm-up of /$page failed"
+  done
+}
+
 # exec kept the pid but dropped nothing else: release the lock when this run ends, however it ends.
 LOCKDIR=${TMPDIR:-/tmp}/priors-scrape.lock
 trap '[ "$(cat "$LOCKDIR/pid" 2>/dev/null)" = "$$" ] && rm -rf "$LOCKDIR"' EXIT
@@ -206,6 +214,7 @@ SNAPSHOT_BASELINE_REF=${HAVE_LIVE:+origin/$LIVE} npx tsx scripts/ops/snapshot-ch
 CHANGE_STATUS=$?
 case "$CHANGE_STATUS" in
   0) [ -n "$HAVE_LIVE" ] && { node scripts/ops/data-pointer.mjs touch "$(git rev-parse "origin/$LIVE")" 2>&1 || true; }
+     warm_pages
      echo "== done $(date -Iseconds)"; exit 0 ;;
   10) ;; # Meaningful data (or default ranking membership) changed.
   *) notify "Priors snapshot change check failed — see logs/scrape.log"; exit 1 ;;
@@ -238,5 +247,6 @@ if ! publish_live; then
   exit 1
 fi
 [ -n "${LIVE_SHA:-}" ] && point_site set "$LIVE_SHA"
+warm_pages
 echo "TIMING published ${SECONDS}s"
 echo "== done $(date -Iseconds)"

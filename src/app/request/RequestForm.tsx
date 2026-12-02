@@ -55,7 +55,7 @@ function SignedInNote() {
   const { isSignedIn } = useUser();
   const mine = useQuery(api.profiles.mine, isSignedIn ? {} : "skip");
   if (!mine) return null;
-  return <p className="text-[13px] text-ink-2" data-request-handle>You are signed in, so this is sent with your page, <span className="text-ink">@{mine.handle}</span>.</p>;
+  return <p className="text-[13px] text-ink-2" data-request-handle>You are signed in, so this is sent from your Priors page, <span className="text-ink">mypriors.com/{mine.handle}</span>.</p>;
 }
 
 /** `?kind=benchmark` opens the form on that choice (the import page links here that way). Read after hydration, so the server's HTML and the first render agree. */

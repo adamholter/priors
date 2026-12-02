@@ -5,8 +5,13 @@ describe("avatarSrc", () => {
   it("asks Clerk's image host for twice the shown size", () => {
     expect(avatarSrc("https://img.clerk.com/abc", 36)).toBe("https://img.clerk.com/abc?width=72&height=72&fit=crop");
   });
+  it("sends a stored upload through the site's resizer, at a width it makes", () => {
+    expect(avatarSrc("https://x.convex.cloud/api/storage/1", 36)).toBe("/_next/image?url=https%3A%2F%2Fx.convex.cloud%2Fapi%2Fstorage%2F1&w=96&q=75");
+    expect(avatarSrc("https://x.convex.cloud/api/storage/1", 80)).toContain("&w=256&");
+  });
   it("leaves every other address alone", () => {
-    expect(avatarSrc("https://x.convex.cloud/api/storage/1", 36)).toBe("https://x.convex.cloud/api/storage/1");
+    expect(avatarSrc("https://example.com/me.png", 36)).toBe("https://example.com/me.png");
+    expect(avatarSrc("https://x.convex.cloud.evil.com/api/storage/1", 36)).toBe("https://x.convex.cloud.evil.com/api/storage/1");
     expect(avatarSrc("not a url", 36)).toBe("not a url");
   });
 });

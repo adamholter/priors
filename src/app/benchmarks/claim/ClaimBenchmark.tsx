@@ -132,7 +132,7 @@ function ClaimForm({ item, send, mine, onChange }: { item: ClaimItem; send: Send
       <h3 ref={done} tabIndex={-1} className="text-[22px] outline-none flex items-center gap-2"><IconCheck size={22} stroke={1.8} aria-hidden="true" className="text-indigo" />Sent</h3>
       <p className="text-[15px] text-ink-2 leading-relaxed">Adam will write to {reach} and ask you to show it&rsquo;s yours.</p>
       {mine === null && authEnabled && <p className="text-[15px] text-ink-2 leading-relaxed">Editing needs a Priors account. <Link href="/sign-in" onClick={stashReturn} className="text-indigo hover:underline">Make one</Link> and give Adam your handle.</p>}
-      {mine?.handle && <p className="text-[15px] text-ink-2 leading-relaxed">Adam will also ask which Priors handle to give access to. Yours is @{mine.handle}.</p>}
+      {mine?.handle && <p className="text-[15px] text-ink-2 leading-relaxed">Adam will also ask which Priors page to give access to. Yours is mypriors.com/{mine.handle}.</p>}
     </div>
       : mineAlready ? <div className="claim-body"><Link href={`${benchmarkPath(item.id)}?edit=1` as "/"} className="btn claim-send w-fit inline-flex items-center gap-1.5"><IconPencil size={16} stroke={1.6} aria-hidden="true" />Edit page</Link></div>
       : waiting ? <div className="claim-body"><p className="claim-wait text-[15px]"><IconClock size={18} stroke={1.6} aria-hidden="true" />Waiting for Adam</p></div>
@@ -177,7 +177,7 @@ function ClaimForm({ item, send, mine, onChange }: { item: ClaimItem; send: Send
         {error && <p role="alert" className="text-[14px] text-[var(--danger)]">{error}</p>}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <button type="submit" className="btn claim-send" disabled={!ready || state === "busy"}>{state === "busy" ? "Sending…" : "Send claim"}</button>
-          {mine?.handle ? <span className="text-[13.5px] text-ink-2">Sent with your page, @{mine.handle}</span>
+          {mine?.handle ? <span className="text-[13.5px] text-ink-2">Sent from your Priors page, mypriors.com/{mine.handle}</span>
             : mine === null && authEnabled ? <span className="text-[13.5px] text-ink-2">Have a Priors account? <Link href="/sign-in" onClick={stashReturn} className="text-indigo hover:underline">Sign in first</Link></span> : null}
         </div>
       </form>}

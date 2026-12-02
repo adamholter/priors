@@ -11,13 +11,15 @@ export const metadata: Metadata = pageMeta({ title: "Models", description: "Sear
 
 export default async function Page() {
   const snapshot = await loadSnapshot();
-  const { items, indexName } = snapshot ? modelDirectory(snapshot) : { items: [], indexName: "General frontier" };
+  // An error is never stored, so the CDN keeps its last good copy.
+  if (!snapshot) throw new Error("No model data");
+  const { items, indexName } = modelDirectory(snapshot);
   return (
     <main className="min-h-screen">
       <SiteHeader current="models" />
       <div className="max-w-[1240px] mx-auto px-5 sm:px-8 py-10 grid gap-8">
         <h1 className="text-[38px] leading-tight">Models</h1>
-        {items.length ? <ModelDirectory items={items} indexName={indexName} /> : <p className="text-ink-2">Model data is temporarily unavailable.</p>}
+        <ModelDirectory items={items} indexName={indexName} />
       </div>
       <SiteFooter />
     </main>
