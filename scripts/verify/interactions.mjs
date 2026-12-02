@@ -1977,6 +1977,39 @@ try {
     } finally { await c.context().close(); }
   });
 
+  await check("builder: a preset fills an untouched mix, and opens beside one you made", async () => {
+    const c = await (await browser.newContext({ viewport: { width: 1360, height: 900 } })).newPage();
+    try {
+      await c.goto(`${BASE}/builder`, { waitUntil: "domcontentloaded" });
+      await c.getByRole("button", { name: "Change the mix", exact: true }).click({ timeout: 30000 });
+      const presets = c.getByRole("region", { name: "Presets" }), sliders = c.locator("#mix input[type=range]");
+      await presets.getByRole("button", { name: "Coding", exact: true }).click();
+      await c.waitForFunction(() => document.querySelectorAll("#mix input[type=range]").length >= 3);
+      await c.waitForFunction(() => /Coding/.test(document.querySelector("h1")?.textContent ?? ""));
+      // Changed by hand, it is theirs: another preset joins it as a mix of its own.
+      const n = await sliders.count();
+      await c.getByRole("button", { name: /^Remove / }).first().click();
+      await c.waitForFunction((k) => document.querySelectorAll("#mix input[type=range]").length === k, n - 1);
+      await presets.getByRole("button", { name: "Best overall", exact: true }).click();
+      await c.waitForFunction(() => /Best overall/.test(document.querySelector("h1")?.textContent ?? ""));
+      await mixTitle(c).click();
+      assert.deepEqual(await c.getByRole("menuitemradio").allInnerTexts().then((l) => l.map((t) => t.trim())), ["Coding", "Best overall"]);
+    } finally { await c.context().close(); }
+  });
+
+  await check("model page: the cheapest ways to run it are under the name, and bars are three wins and three misses until opened", async () => {
+    const c = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+    try {
+      await c.goto(`${BASE}/models/claude-opus-5.5`, { waitUntil: "networkidle" });
+      await c.locator("[data-best-value]").getByText("Best subscription value").waitFor({ timeout: 30000 });
+      const strengths = c.locator("section", { has: c.getByRole("heading", { name: "Strengths" }) });
+      assert.deepEqual([await strengths.getByRole("group", { name: "Wins" }).locator("li").count(), await strengths.getByRole("group", { name: "Misses" }).locator("li").count()], [3, 3]);
+      const all = strengths.getByRole("button", { name: /^Show all \d+ benchmarks/ }), n = Number(/\d+/.exec(await all.innerText())[0]);
+      await all.click();
+      assert.equal(await strengths.locator("ol li").count(), n);
+    } finally { await c.context().close(); }
+  });
+
   await check("benchmarks directory: rail filters, a value's tooltip waits for a hover, and the methodology link works", async () => {
     const c = await browser.newPage({ viewport: { width: 1360, height: 900 } });
     try {
@@ -1987,7 +2020,11 @@ try {
       // "All" lists every benchmark: a new one with no mixes yet once sat below a 40-row cut-off and looked missing.
       const total = Number(/(\d+) benchmarks?/.exec(before)?.[1]);
       assert.ok(total > 40, `directory counts ${total}`);
+      // Rows join as the end of the list comes near, so the page opens light and reading on reaches all of them.
+      assert.ok(await rows.count() < total, "the page opens on the first rows only");
+      for (let i = 0; i < 60 && await rows.count() < total; i++) { await c.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await c.waitForTimeout(150); }
       assert.equal(await rows.count(), total, "All shows every benchmark it counts");
+      await c.evaluate(() => scrollTo(0, 0));
       assert.equal(await c.getByRole("button", { name: /^Show all/ }).count(), 0);
       await rail.getByRole("button", { name: /^Math/ }).click();
       await c.waitForFunction((t) => document.querySelector("[role=status]")?.textContent !== t, before);
