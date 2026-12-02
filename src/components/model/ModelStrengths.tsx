@@ -15,7 +15,7 @@ import "../chart/radar.css";
  */
 export function ModelStrengths({ data, labColors, onInfo }: { data: NonNullable<ModelView["strengths"]>; labColors: ModelView["labColors"]; onInfo: (benchmarkId: string) => void }) {
   const pal = useChartPalette();
-  const { axes, me, leader, median, place, models, mixName } = data;
+  const { axes, me, leader, median, place, mixName } = data;
   const [axis, setAxis] = useState<number | null>(null);
   // With many benchmarks the spokes are categories, which have no benchmark card to open.
   const grouped = axes.some((a) => a.id.startsWith("cat:")), open = grouped ? undefined : onInfo;
@@ -55,7 +55,6 @@ export function ModelStrengths({ data, labColors, onInfo }: { data: NonNullable<
           })}
         </ol>
       </div>
-      <p className="cap">Bars show where {me.name} sits among the {models} ranked models on each {grouped ? "category of this ranking's benchmarks" : "benchmark"} (right is best); the tick is the field median.</p>
     </section>
   );
 }

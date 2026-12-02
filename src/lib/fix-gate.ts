@@ -1,11 +1,42 @@
+import ts from "typescript";
+
 /**
  * What the daily data fixer may ship by itself (scripts/ops/fix-ship.mts). An allowlist: the readers of benchmark sites, what names things, their tests
  * and recorded pages. Everything else, and anything that looks like more than reading a page differently, is Adam's.
  */
 const MAY = [/^scripts\/scrape\/sources\/[A-Za-z0-9._-]+\.ts$/, /^scripts\/scrape\/[A-Za-z0-9._-]+\.test\.ts$/, /^scripts\/scrape\/fixtures\/[A-Za-z0-9._/-]+\.(?:json|html|md|csv|txt)$/, /^src\/data\/(?:normalize(?:\.test)?|benchmark-facts|benchmark-size)\.ts$/, /^src\/data\/catalog\/[A-Za-z0-9._-]+\.ts$/, /^src\/engine\/fixtures\/expected\.json$/, /^docs\/data\.md$/];
 const DATA = /\.(?:json|html|md|csv|txt)$/;
-/** Words a change to how a page is read has no use for: ways out (network, files, processes), ways to run text, ways to build names of either. */
-const NO = /\b(?:eval|Function|constructor|prototype|__proto__|globalThis|global|window|document|process|require|module|import\.meta|child_process|worker_threads|exec\w*|spawn\w*|fork|vm|fs|net|tls|dns|http2?|https\b(?!:)|os|XMLHttpRequest|WebSocket|EventSource|sendBeacon|navigator|localStorage|sessionStorage|cookie|Buffer|atob|btoa|fromCharCode|fromCodePoint|unescape|decodeURI\w*|Reflect|Proxy|setTimeout|setInterval|WebAssembly|secret|token|password|api[_-]?key)\b|\\x[0-9a-f]{2}|\\u|\bfetch\s*\(|\bimport\s*\(/i;
+/** Names a change to how a page is read has no use for: ways out (network, files, processes) and ways to run text or build such names. */
+const NO = /^(?:eval|Function|constructor|prototype|__proto__|globalThis|global|window|self|document|process|require|module|exports|child_process|worker_threads|exec(?:Sync|File|FileSync)?|spawn(?:Sync)?|fork|vm|fs|net|tls|dns|http2?|os|fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|navigator|localStorage|sessionStorage|cookie|Buffer|atob|btoa|fromCharCode|fromCodePoint|unescape|decodeURI(?:Component)?|Reflect|Proxy|setTimeout|setInterval|setImmediate|WebAssembly|env|withPage|evaluate|addScriptTag|goto|Deno|Bun)$/;
+const TEST_IMPORT = /^(?:vitest|node:fs|\.\/sources\/[a-z0-9-]+|\.\.\/\.\.\/src\/data\/normalize)$/;
+
+/** What a file can do, read from its parsed code: what it imports, the risky names it uses, and every address its strings could make. `why` is said when one is new. */
+function abilities(code: string, known: Set<string>): Map<string, string> {
+  const out = new Map<string, string>(), file = ts.createSourceFile("x.ts", code, ts.ScriptTarget.Latest, true);
+  const add = (key: string, why: string) => out.set(key, why);
+  if ((file as unknown as { parseDiagnostics?: unknown[] }).parseDiagnostics?.length) add("unparsed", "does not parse");
+  // Scheme, authority or a backslash where one could be: judged on what the string means, not on how it is written.
+  const address = (text: string) => /\/\/|\\|[a-z][a-z0-9+.-]*:\s*$|^\s*(?:https?|wss?|ftp|data|file|blob|javascript|node|about|view-source):/i.test(text);
+  const whole = (text: string) => { const m = text.match(/^https:\/\/([A-Za-z0-9.-]+)(?:[/?#]|$)/); return m && known.has(m[1].toLowerCase()) && !/\/\/|\\/.test(text.slice(8)) ? m[0] : null; };
+  const literal = (node: ts.Node, text: string, joined: boolean) => {
+    if (NO.test(text)) add(`text:${text}`, `names ${text}`);
+    if (!address(text)) return;
+    const ok = whole(text);
+    // A host that ends where more is joined on could become another host.
+    if (!ok || (joined && !/[/?#]$/.test(ok))) add(`address:${text}`, `names a new address: ${text.replace(/[^\x20-\x7e]/g, "?").slice(0, 60)}`);
+  };
+  const visit = (n: ts.Node) => {
+    if (ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) { if (n.moduleSpecifier && ts.isStringLiteral(n.moduleSpecifier)) { const names = n.getText(file).replace(/\s+/g, " "); add(`import:${n.moduleSpecifier.text}`, `imports ${n.moduleSpecifier.text}`); if (!/^(?:vitest|node:fs)$/.test(n.moduleSpecifier.text)) add(`names:${names}`, `imports more from ${n.moduleSpecifier.text}`); return; } }
+    if (ts.isImportEqualsDeclaration(n) || n.kind === ts.SyntaxKind.ImportKeyword || ts.isMetaProperty(n)) add(`dynamic:${n.parent?.getText(file).slice(0, 80)}`, "imports something worked out at run time");
+    if (n.kind === ts.SyntaxKind.JsxElement || ts.isDecorator(n) || ts.isWithStatement(n)) add(`odd:${n.kind}`, "uses something a scraper has no use for");
+    if ((ts.isIdentifier(n) || ts.isPrivateIdentifier(n)) && NO.test(n.text)) add(`name:${n.text}`, `uses ${n.text}`);
+    if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) literal(n, n.text, !!n.parent && ((ts.isBinaryExpression(n.parent) && n.parent.operatorToken.kind === ts.SyntaxKind.PlusToken) || (ts.isArrayLiteralExpression(n.parent) && ts.isPropertyAccessExpression(n.parent.parent))));
+    if (ts.isTemplateExpression(n)) { literal(n, n.head.text, true); for (const s of n.templateSpans) if (/\/\/|\\|:\s*$/.test(s.literal.text)) add(`address:${s.literal.text}`, "builds an address from parts"); }
+    ts.forEachChild(n, visit);
+  };
+  visit(file);
+  return out;
+}
 const MAX_FILES = 8, MAX_LINES = 160, MAX_DATA_LINES = 4000;
 
 /** Every file of a `git diff -U0` with its added and removed lines. Headers are read only before a file's first hunk, so a line of code cannot pass for one. */
@@ -25,8 +56,8 @@ function parse(diff: string) {
   return files;
 }
 
-/** Why a change may not ship, or nothing. `paths` is git's own list (`--name-only -z`), in the diff's order; `known` the hosts the scrapers already read. */
-export function checkFix(paths: string[], diff: string, known: Set<string>): string[] {
+/** Why a change may not ship, or nothing. `paths` is git's own list (`--name-only -z`), in the diff's order; `known` the hosts the scrapers already read; `read` a file as it was on main and as the fix leaves it. */
+export function checkFix(paths: string[], diff: string, known: Set<string>, read: (path: string, side: "base" | "head") => string | null): string[] {
   const files = parse(diff), out: string[] = [];
   if (!paths.length) return ["Nothing to ship."];
   if (files.length !== paths.length) return ["The diff does not match its list of files."];
@@ -41,15 +72,14 @@ export function checkFix(paths: string[], diff: string, known: Set<string>): str
     const test = /\.test\.ts$/.test(path);
     if (test && f.added.some((l) => /\bexpect\(/.test(l))) tested = true;
     if (test && f.removed.filter((l) => /\bexpect\(/.test(l)).length > f.added.filter((l) => /\bexpect\(/.test(l)).length) out.push(`${path}: takes checks away.`);
-    for (const l of f.added) {
-      if (NO.test(l)) out.push(`${path}: a line does more than read a page: ${l.trim().replace(/[^\x20-\x7e]/g, "?").slice(0, 80)}`);
-      // No new way in: a change to how a page is read uses what the file already has. A test may add what tests use.
-      if (/\bfrom\s*["'`]|^\s*(?:import|export\s*[*{])/.test(l) && !(test && /^import \{[A-Za-z0-9_, ]+\} from "(?:vitest|node:fs|\.\/sources\/[a-z0-9-]+)";$/.test(l))) out.push(`${path}: imports something new.`);
-      if (/[^\x09\x20-\x7e\u2013\u2014\u2018\u2019\u201c\u201d\u00b7\u2026]/.test(l)) out.push(`${path}: has characters that cannot be read plainly.`);
-      // Every address is written whole, https and a host the scrapers already read, and nothing else in the line may make one.
-      const rest = l.replace(/https:\/\/([A-Za-z0-9.-]+)(?=["'`/\s)]|$)/g, (whole, h: string) => (known.has(h.toLowerCase()) ? "" : whole)).replace(/^\s*\/\/ .*$|^\s*\*? ?[^"'`]*$/, (c) => (/:\/|\/\//.test(c.replace(/^\s*\/\/ /, "")) ? c : ""));
-      if (/[a-z]\s*:\s*[\\/]|[\\/]{2}|\b(?:https?|wss?|ftp|data|file|blob|javascript)\s*:/i.test(rest.replace(/^\s*\/\/ /, ""))) out.push(`${path}: names a new address: ${l.trim().replace(/[^\x20-\x7e]/g, "?").slice(0, 80)}`);
-    }
+    if (f.added.some((l) => /[^\x09\x20-\x7e\u2013\u2014\u2018\u2019\u201c\u201d\u00b7\u2026]/.test(l))) out.push(`${path}: has characters that cannot be read plainly.`);
+    const now = read(path, "head");
+    if (now == null) { out.push(`${path}: cannot be read.`); return; }
+    // Only what the file could not do before counts. A new scraper is Adam's: there is nothing to compare it with.
+    const before = read(path, "base");
+    if (before == null && !test) { out.push(`${path}: is a new file of code.`); return; }
+    const had = abilities(before ?? "", known);
+    for (const [key, why] of abilities(now, known)) if (!had.has(key) && !(test && (/^names:/.test(key) || TEST_IMPORT.test(key.replace(/^import:/, "")) || /^(?:name|text):fs$/.test(key) || key === "dynamic:import.meta.url"))) out.push(`${path}: ${why}.`);
   });
   if (lines > MAX_LINES) out.push(`${lines} lines of code changed; at most ${MAX_LINES}.`);
   if (dataLines > MAX_DATA_LINES) out.push(`${dataLines} lines of recorded data changed; at most ${MAX_DATA_LINES}.`);

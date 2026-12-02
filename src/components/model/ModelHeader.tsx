@@ -36,7 +36,6 @@ export function ModelHeader({ view, summary, labC, options, current, onPick, ran
   // No score yet, and a ranking on its way: show the shape of one.
   const computing = pending && !top;
   const align = usePhone() ? "left" : "right";
-  const effort = top && top.effort !== "default" && mine.length > 1 ? ` · best at ${top.effort}` : "";
   return (
     <section className="grid gap-5 sm:grid-cols-[1fr_auto] items-end">
       {/* On a phone the score comes before Compare, so it is on the first screen. */}
@@ -45,7 +44,7 @@ export function ModelHeader({ view, summary, labC, options, current, onPick, ran
           <p className="cap flex items-center gap-2"><i className="inline-block w-2.5 h-2.5 rounded-full" style={{ background: labC }} />{lab ? <Link href={labPath(lab.id) as "/"} prefetch={false} className="hover:text-ink">{lab.name}</Link> : null}{model.releaseDate && ` · released ${model.releaseDate}`}</p>
           <h1 className="text-[44px] leading-[1.05] mt-2">{model.name}</h1>
           {summary && <p className="text-[13.5px] text-ink-2 mt-2 max-w-[70ch]">{summary}</p>}
-          <p className="text-[13.5px] text-ink-2 mt-2">Measured on {measured} benchmarks{mine.length > 1 ? ` across ${mine.length} reasoning efforts` : ""}.</p>
+          <p className="text-[13.5px] text-ink-2 mt-2">Measured on {measured} benchmarks.</p>
         </div>
         <Link href={`/models/${encodeURIComponent(model.id)}/compare` as "/"} prefetch={false} className="btn-quiet inline-flex items-center mt-3 justify-self-start max-sm:order-4 max-sm:mt-0 max-sm:min-h-[44px]">Compare</Link>
       </div>
@@ -53,7 +52,7 @@ export function ModelHeader({ view, summary, labC, options, current, onPick, ran
         {computing ? <Computing /> : top ? (
           <div className="grid gap-2 justify-items-end max-sm:justify-items-start">
             <Score value={top.score} dim={pending || !!error} />
-            <p className="text-[13.5px] leading-[1.4] text-ink-2 flex items-center gap-1.5">#{view.place + 1} of {view.models} models{effort}{!onOwn && <ScoreInfo view={view} ranking={cur?.label} align={align} />}</p>
+            <p className="text-[13.5px] leading-[1.4] text-ink-2 flex items-center gap-1.5">#{view.place + 1} of {view.models} models{!onOwn && <ScoreInfo view={view} ranking={cur?.label} align={align} />}</p>
           </div>
         ) : <Unranked view={view} options={options} current={cur} ranks={ranks} onPick={onPick} onShowAll={onShowAll} dim={pending || !!error} />}
         {error && <p className="cap" role="status">Could not load. <button type="button" className="hit underline hover:text-ink" onClick={retry}>Retry</button></p>}

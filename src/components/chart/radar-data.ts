@@ -86,9 +86,9 @@ export function medianPoints(rows: RankedVariant[], axes: RadarAxis[], norm: Rad
   });
 }
 
-/** Ring captions, outermost last. */
+/** Ring captions, outermost last. None against the field, where the outer ring is simply the best. */
 export function ringLabels(norm: RadarNorm): string[] {
-  return norm === "score" ? ["25", "50", "75", "100"] : norm === "rank" ? ["p25", "p50", "p75", "top"] : ["", "", "", "best"];
+  return norm === "score" ? ["25", "50", "75", "100"] : norm === "rank" ? ["p25", "p50", "p75", "top"] : [];
 }
 
 export function formatValue(p: RadarPoint, axis: RadarAxis): string {

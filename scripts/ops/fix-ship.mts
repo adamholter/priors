@@ -23,7 +23,8 @@ const paths = git("diff", "--name-only", "-z", "--no-renames", ...range).split("
 const diff = git("diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "-U0", ...range);
 // The hosts the scrapers read today, from the code itself: not from docs, tests or recorded pages, which a fix may write.
 const known = new Set(git("grep", "-hoE", "https://[A-Za-z0-9.-]+", main, "--", "scripts/scrape/sources/*.ts", ":!*.test.ts").split("\n").map((h) => h.replace("https://", "").toLowerCase()).filter(Boolean));
-const problems = checkFix(paths, diff, known);
+const read = (path: string, side: "base" | "head") => { try { return execFileSync("git", ["-C", dir, "show", `${side === "base" ? main : head}:${path}`], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] }); } catch { return null; } };
+const problems = checkFix(paths, diff, known, read);
 if (problems.length) { console.error(`REFUSED. Leave this one for Adam.\n- ${problems.join("\n- ")}`); process.exit(2); }
 execFileSync("git", ["-C", dir, "push", "origin", `${head}:main`], { stdio: "inherit" });
 console.log(`SHIPPED ${head}`);
