@@ -59,13 +59,16 @@ function Claim() {
   useEffect(() => {
     if (!isLoaded || !user || authLoading || mine === undefined || tried.current) return;
     tried.current = true;
-    const intent = pending.length ? takeIntent() : null;
+    const intent = pending.length ? takeIntent(new URLSearchParams(window.location.search).get("publish")) : null;
     if (!intent) return;
+    if (!intent.asked) { if (!mine && intent.handle) requestAnimationFrame(() => setHandle(intent.handle)); return; }
     publishing.current = !!mine;
     const run = async () => {
       if (mine) {
         setBusy(true);
-        try { await update({ patch: { indices: saveToPage(mine.indices, pending.map(storableIndex)).indices } }); }
+        // Joins the page as a tab of its own: they could not see, signed out, what a ranking of the same name would replace.
+        const names = new Set(mine.indices.map((i) => i.name.trim().toLowerCase())), fresh = (n: string) => { let out = n; for (let k = 2; names.has(out.trim().toLowerCase()); k++) out = `${n} ${k}`; return out; };
+        try { await update({ patch: { indices: saveToPage(mine.indices, pending.map((i) => ({ ...storableIndex(i), name: fresh(i.name) }))).indices } }); }
         catch (e) { console.error("Publish after sign-in failed", e); setBusy(false); publishing.current = false; return; }
         clearPending(); localStorage.setItem("priors:handle", mine.handle); markPublished();
         router.replace(`/${mine.handle}?published=1`);

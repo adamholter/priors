@@ -47,8 +47,9 @@ export function PublishStep({ index }: { index: IndexConfig }) {
         localStorage.setItem("priors:handle", handle); markPublished(); track("profile_claimed", { handle });
         router.push(`/${handle}?published=1` as "/");
       } else {
-        stashForPublish([index]); setIntent(handle);
-        router.push(isSignedIn ? "/claim" : "/sign-in");
+        stashForPublish([index]);
+        const mark = setIntent(handle);
+        router.push((isSignedIn ? "/claim" : `/sign-in?publish=${mark}`) as "/claim");
       }
     } catch (e) { console.error("Publish failed", e); setError(problem(e)); setBusy(false); }
   }
