@@ -16,7 +16,7 @@ import { ModelStrengths } from "./ModelStrengths";
 import { ModelDomains } from "./ModelDomains";
 import { FieldStrip, type StripPoint } from "./FieldStrip";
 import { ModelCostSpeed } from "./ModelCostSpeed";
-import { ModelAvailabilitySection } from "./ModelAvailability";
+import { BestValue, ModelAvailabilitySection } from "./ModelAvailability";
 import { escapeSvg as esc } from "../chart/export-frame";
 import { useNearView } from "../use-near-view";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -76,6 +76,8 @@ export function ModelPage({ view, summary, availability, othersUrl, options, cur
       <BestEffortContext.Provider value={bestEffort}>
       <div className="max-w-[1100px] mx-auto px-5 sm:px-8 py-10 grid gap-12">
         <ModelHeader view={view} summary={summary} labC={labC} options={options} current={current} onPick={onPick} ranks={ranks} own={own} pending={pending} error={error} retry={retry} onMenu={onMenu} onShowAll={openAll} />
+
+        {availability && <BestValue data={availability} />}
 
         <ModelEfforts data={efforts} color={labC} pending={pending} />
 

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { startTransition, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import {
   IconBolt, IconBook2, IconBrain, IconBriefcase, IconChartPie, IconChess, IconCode, IconCube, IconDots, IconEye, IconFileText, IconFlask, IconHistory, IconLanguage, IconMathFunction, IconMoodSmile, IconPalette,
   IconArrowDown, IconArrowUp, IconCheck, IconFilter, IconReceipt, IconRepeat, IconRobot, IconRosetteDiscountCheck, IconSearch, IconShieldCheck, IconStack2, IconThumbUp, IconTrophy, IconUsers, IconWorld,
@@ -58,6 +58,11 @@ const title = categoryName;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 
+/** Rows drawn at first and each time the end of the list comes near. */
+const CHUNK = 60;
+/** How far down this visit has read, so coming back from a benchmark finds the same rows. */
+let reached = CHUNK;
+
 export function BenchmarkDirectory({ items }: { items: DirectoryItem[] }) {
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("all");
@@ -93,10 +98,24 @@ export function BenchmarkDirectory({ items }: { items: DirectoryItem[] }) {
   }, [base, ranked, category, sort, dir, q, searching]);
   const column = (id: DirectorySort) => setOrder((o) => clickColumn(o, id));
   const totals = useMemo(() => ({ models: Math.max(0, ...base.map((x) => x.models)), publishers: new Set(base.map((x) => x.host).filter(Boolean)).size }), [base]);
-  // Every benchmark is listed, so a new one is never hidden below a cut-off (and find-in-page sees it). Only search results stop at 60.
-  // What keeps ~450 rows light: rows off screen skip layout and paint (content-visibility in benchmarks.css), and their icons
-  // are references to one shared sprite rather than a full inline SVG each.
-  const shown = searching ? found.slice(0, 60) : found;
+  // Every benchmark is listed, so a new one is never hidden below a cut-off: rows are added as the end of the list comes near, and all of them
+  // when the browser's find is opened. Only search results stop at 60. All ~400 rows at once were 19,000 elements, which froze a phone for two
+  // seconds when session replay read them. Row icons are references to one shared sprite rather than a full inline SVG each.
+  const list = `${category}|${sort}|${dir}|${everything}|${searching}`;
+  const [drawn, setDrawn] = useState({ list, limit: reached });
+  if (drawn.list !== list) setDrawn({ list, limit: CHUNK });
+  const limit = drawn.list === list ? drawn.limit : CHUNK, shown = found.slice(0, searching ? CHUNK : limit), more = !searching && shown.length < found.length;
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    reached = limit;
+    const el = end.current;
+    if (!more || !el) return;
+    const grow = (to: (n: number) => number) => startTransition(() => setDrawn((d) => ({ ...d, limit: to(d.limit) })));
+    const seen = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) grow((n) => n + CHUNK); }, { rootMargin: "1500px 0px" });
+    const find = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") grow(() => Infinity); };
+    seen.observe(el); addEventListener("keydown", find);
+    return () => { seen.disconnect(); removeEventListener("keydown", find); };
+  }, [limit, more]);
   const choose = (c: string) => setCategory(c);
 
   return (
@@ -140,6 +159,7 @@ export function BenchmarkDirectory({ items }: { items: DirectoryItem[] }) {
               <Head id="stars" order={order} onClick={column} text={TIP.stars} end>Stars</Head>
             </div>
             <ul className="grid">{shown.map((x) => <Row key={x.id} x={x} showCategory={category === "all"} view={view} withAdjustments={withAdjustments} />)}</ul>
+            {more && <div ref={end} aria-hidden="true" style={{ height: 1 }} />}
           </div> : <p className="cap py-6">Nothing matches &ldquo;{q}&rdquo;. Try a word for what you want measured, such as coding, math or agents.</p>}
         </div>
       </div>

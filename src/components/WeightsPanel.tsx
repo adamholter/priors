@@ -1,6 +1,6 @@
 "use client";
 import { categoryName, categoryOrder, normalizeCategory } from "@/data/categories";
-import { useId, useMemo, useState, useRef, useCallback } from "react";
+import { startTransition, useCallback, useDeferredValue, useId, useMemo, useOptimistic, useRef, useState } from "react";
 import type { Benchmark, Snapshot } from "@/data/types";
 import type { IndexConfig, IndexResult } from "@/engine";
 import Link from "next/link";
@@ -13,10 +13,15 @@ import { useLabColor } from "./chart/echarts";
 import { groupBySource, tierBenchmarks } from "@/lib/benchmark-groups";
 import { benchmarkFamilies } from "@/lib/benchmark-family";
 import { FamilyGear } from "./FamilyGear";
-import { benchmarkQuality } from "@/onboarding/quality";
+import { benchmarkQuality, type BenchmarkQuality } from "@/onboarding/quality";
+import { benchmarkLeaders, leaderReleases } from "@/lib/benchmark-leaders";
+import { presetOf, qualityPresets, type QualityPreset } from "@/lib/quality-presets";
 
-
-export function WeightsPanel({ snapshot, config, onChange }: { snapshot: Snapshot; config: IndexConfig; result: IndexResult; onChange: (c: IndexConfig) => void }) {
+export function WeightsPanel({ snapshot, config: saved, onChange: save, onPreset }: { snapshot: Snapshot; config: IndexConfig; result: IndexResult; onChange: (c: IndexConfig) => void; onPreset: (p: QualityPreset) => void }) {
+  // A tick or a slider shows at once; the ranking and charts it changes redraw behind it, so the panel never waits for them.
+  const [config, preview] = useOptimistic(saved);
+  const onChange = (c: IndexConfig) => startTransition(() => { preview(c); save(c); });
+  const pickPreset = (p: QualityPreset) => startTransition(() => { preview({ ...config, weights: p.weights }); onPreset(p); });
   const [open, setOpen] = useState(false);
   const picker = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -54,36 +59,31 @@ export function WeightsPanel({ snapshot, config, onChange }: { snapshot: Snapsho
   const listable = useMemo(() => searchable.filter((b) => !b.variantOf), [searchable]);
   const families = useMemo(() => benchmarkFamilies(snapshot.benchmarks), [snapshot]);
   // Who is on top of each benchmark right now, shown as a lab-colored dot.
-  const leaders = useMemo(() => {
-    const model = new Map(snapshot.variants.map((v) => [v.id, v.modelId])), names = new Map(snapshot.models.map((m) => [m.id, m]));
-    const best = new Map<string, { modelId: string; value: number }>();
-    for (const o of snapshot.observations) {
-      const b = benches.get(o.benchmarkId); if (!b || !Number.isFinite(o.value)) continue;
-      const modelId = model.get(o.variantId) ?? model.get(o.variantId.split("~")[0]) ?? o.variantId.split("@")[0];
-      const cur = best.get(o.benchmarkId);
-      if (!cur || (b.higherIsBetter === false ? o.value < cur.value : o.value > cur.value)) best.set(o.benchmarkId, { modelId, value: o.value });
-    }
-    const out = new Map<string, { name: string; labId: string; value: number; released?: string }>();
-    for (const [id, l] of best) { const m = names.get(l.modelId); if (m) out.set(id, { name: m.name, labId: m.labId, value: l.value, released: m.releaseDate }); }
-    return out;
-  }, [snapshot, benches]);
+  const leaders = useMemo(() => benchmarkLeaders(snapshot), [snapshot]);
+  const quality = useMemo(() => new Map(benchmarkQuality(snapshot).map((q) => [q.id, q])), [snapshot]);
+  const presets = useMemo(() => qualityPresets(snapshot), [snapshot]);
+  const preset = presetOf(presets, config.weights);
   const labs = useMemo(() => new Map(snapshot.labs.map((l) => [l.id, l.color])), [snapshot]);
-  const tiers = useMemo(() => tierBenchmarks(listable, new Map(benchmarkQuality(snapshot).map((q) => [q.id, q])), new Map([...leaders].map(([id, l]) => [id, l.released])), snapshot.date), [listable, snapshot, leaders]);
+  const tiers = useMemo(() => tierBenchmarks(listable, quality, leaderReleases(snapshot), snapshot.date), [listable, snapshot, quality]);
   const [by, setBy] = useState<"topic" | "source">("topic");
   // Rows hold still while the list is open: what was in the mix when it opened stays pinned on top,
   // and anything added while browsing is checked in place instead of jumping away.
   const [pinnedIds, setPinnedIds] = useState<Set<string>>(new Set());
   const openList = () => { if (!open) setPinnedIds(new Set(active.map((b) => b.id))); setOpen(true); };
-  const terms = query.trim().split(/\s+/).filter(Boolean);
+  // Typing stays ahead of the list, which is a few hundred rows.
+  const listed = useDeferredValue(query);
+  const terms = listed.trim().split(/\s+/).filter(Boolean);
   const inactive = (terms.length ? searchable : listable).filter((b) => !pinnedIds.has(b.id));
   // Names rank first, then other fields, then descriptions (src/lib/benchmark-search.ts). A search shows one list, best match first; browsing groups by category.
   const catName = categoryName;
-  const matches = searchBenchmarks(inactive, query, catName);
-  const pinned = searchBenchmarks(searchable.filter((b) => pinnedIds.has(b.id)), query, catName);
+  const matches = searchBenchmarks(inactive, listed, catName);
+  const pinned = searchBenchmarks(searchable.filter((b) => pinnedIds.has(b.id)), listed, catName);
+  /** The best match for what is typed now, not for the list still on screen. */
+  const addBest = () => { const best = query.trim() && searchBenchmarks(searchable.filter((b) => !pinnedIds.has(b.id)), query, catName)[0]; if (best) addBenchmark(best.id); };
   const unpinned = (l: Benchmark[]) => l.filter((b) => !pinnedIds.has(b.id));
   const mainList = unpinned(tiers.main), popularList = unpinned(tiers.popular), oldList = unpinned(tiers.old);
   const sections: [string, Benchmark[]][] = by === "source" ? groupBySource(mainList) : Object.entries(mainList.reduce<Record<string, Benchmark[]>>((acc, b) => ((acc[normalizeCategory(b.category)] ??= []).push(b), acc), {})).map(([c, l]) => [catName(c), l]);
-  const row = (b: Benchmark) => <BenchRow key={b.id} b={b} on={config.weights[b.id] > 0} models={coverage(b.id)} fresh={recent === b.id} leader={leaders.get(b.id)} labColor={labs.get(leaders.get(b.id)?.labId ?? "")} gear={gear(b, "add")} onToggle={() => toggle(b.id)} onInfo={() => setInfo(b.id)} />;
+  const row = (b: Benchmark) => <BenchRow key={b.id} b={b} on={config.weights[b.id] > 0} models={coverage(b.id)} fresh={recent === b.id} quality={quality.get(b.id)} leader={leaders.get(b.id)} labColor={labs.get(leaders.get(b.id)?.labId ?? "")} gear={gear(b, "add")} onToggle={() => toggle(b.id)} onInfo={() => setInfo(b.id)} />;
   const groups = terms.length ? { "Best matches": matches } : matches.reduce<Record<string, Benchmark[]>>((acc, b) => ((acc[normalizeCategory(b.category)] ??= []).push(b), acc), {});
   // Adding keeps the list open and the query intact: people often add several while browsing.
   const toggle = (id: string) => { const on = config.weights[id] > 0; setW(id, on ? 0 : added); setRecent(on ? null : id); };
@@ -101,13 +101,18 @@ export function WeightsPanel({ snapshot, config, onChange }: { snapshot: Snapsho
 
   return (
     <div className="grid gap-5">
+      <section className="grid gap-2" aria-label="Presets">
+        <div className="mix-presets">{presets.map((p) => <button key={p.id} type="button" aria-pressed={preset?.id === p.id} title={p.blurb} onClick={() => pickPreset(p)}>{p.name}</button>)}</div>
+        <p className="text-[12px] leading-[1.5] text-ink-2">{preset ? `${preset.blurb}, weighted by quality.` : "Presets pick the highest-quality benchmarks and weight them by quality."} <Link href="/benchmarks/methodology" className="underline underline-offset-2 hover:text-ink" transitionTypes={["nav-forward"]}>How quality is scored</Link></p>
+      </section>
+
       <div className="grid gap-2.5">
         {active.map((b) => {
           const share = shareOf(b.id), req = isRequired(b.id);
           return (
             <div key={b.id} className="grid gap-1.5">
               <div className="flex items-center justify-between gap-2 min-w-0">
-                <span className="flex items-center gap-1 min-w-0"><LeaderDot leader={leaders.get(b.id)} color={labs.get(leaders.get(b.id)?.labId ?? "")} /><span className="truncate text-[13px] max-lg:whitespace-normal max-lg:overflow-visible" title={b.description}>{b.name}</span><InfoIcon name={b.name} onClick={() => setInfo(b.id)} />{gear(b, "swap")}{req && <span className="cap shrink-0" title="Models without a measured score here are not ranked. Change this in Calculation settings.">required</span>}</span>
+                <span className="flex items-center gap-1 min-w-0"><LeaderDot leader={leaders.get(b.id)} color={labs.get(leaders.get(b.id)?.labId ?? "")} /><span className="truncate text-[13px] max-lg:whitespace-normal max-lg:overflow-visible" title={b.description}>{b.name}</span><InfoIcon name={b.name} onClick={() => setInfo(b.id)} />{gear(b, "swap")}{weak(quality.get(b.id)) && <span className="cap shrink-0" title={`${quality.get(b.id)!.score} of 100. ${weak(quality.get(b.id))}`}>low quality</span>}{req && <span className="cap shrink-0" title="Models without a measured score here are not ranked. Change this in Calculation settings.">required</span>}</span>
                 <span className="flex items-center shrink-0"><span className="num text-right text-[12.5px] w-9">{share.toFixed(0)}%</span><button type="button" onClick={() => setW(b.id, 0)} className="bench-remove hit" aria-label={`Remove ${b.name}`} title={`Remove ${b.name}`}>×</button></span>
               </div>
               <input type="range" min={0} max={SLIDER_MAX} step={1} value={Math.round(toSlider(config.weights[b.id], unit))} onChange={(e) => setW(b.id, fromSlider(+e.target.value, unit))} className="w-full h-[3px]" aria-label={`${b.name} weight`} aria-valuetext={`${share.toFixed(0)}% of the mix`} />
@@ -123,7 +128,7 @@ export function WeightsPanel({ snapshot, config, onChange }: { snapshot: Snapsho
             onChange={(e) => { setQuery(e.target.value); openList(); }}
             onKeyDown={(e) => {
               if (e.key === "Escape") { e.preventDefault(); setQuery(""); setOpen(false); }
-              if (e.key === "Enter" && open && terms.length && matches.length) { e.preventDefault(); addBenchmark(matches[0].id); }
+              if (e.key === "Enter" && open) { e.preventDefault(); addBest(); }
             }}
             className="min-w-0 flex-1 bg-transparent text-[12.5px] text-ink-2 outline-none placeholder:text-ink-2" />
           <button type="button" aria-label={open ? "Hide benchmarks" : "Browse all benchmarks"} aria-expanded={open} aria-controls={resultsId} onClick={() => open ? setOpen(false) : openList()} className="cap shrink-0 hover:text-ink">{open ? "Close" : `Browse ${listable.length}`}</button>
@@ -136,21 +141,22 @@ export function WeightsPanel({ snapshot, config, onChange }: { snapshot: Snapsho
               <div className="flex items-center gap-2 border hairline rounded-sm px-2.5 py-1.5 focus-within:border-indigo bg-white">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" className="text-grey shrink-0" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></svg>
                 <input autoFocus type="search" aria-label="Search benchmarks" placeholder="Search by name, topic, lab or category" value={query} onChange={(e) => setQuery(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); setOpen(false); setQuery(""); search.current?.focus(); } if (e.key === "Enter" && terms.length && matches.length) { e.preventDefault(); addBenchmark(matches[0].id); } }}
+                  onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); setOpen(false); setQuery(""); search.current?.focus(); } if (e.key === "Enter") { e.preventDefault(); addBest(); } }}
                   className="min-w-0 flex-1 bg-transparent text-[13px] outline-none" />
               </div>
               <div className="flex items-center justify-between mt-2.5"><span className="cap">{terms.length ? `${pinned.length + matches.length} matching` : `${active.length} in your mix · ${listable.length - active.length} more`}</span><span className="flex items-center gap-3"><Link className="text-[12.5px] text-indigo hover:underline" href="/benchmarks" transitionTypes={["nav-forward"]}>Explore benchmarks</Link><button type="button" className="btn-quiet !py-1" onClick={() => { setOpen(false); setQuery(""); }}>Done</button></span></div>
             </div>
             <div className="bench-sheet-body grid gap-4">
+              <p className="text-[12px] text-ink-2">Best first. The number on the right is quality out of 100: whether the questions are private, how much room is left, how new it is, how it is graded. <Link className="text-indigo hover:underline" href="/benchmarks/methodology" transitionTypes={["nav-forward"]}>How it is scored</Link></p>
               {pinned.length > 0 && <BenchGroup label="In your mix">{pinned.map(row)}</BenchGroup>}
               {!matches.length && !pinned.length && <p className="cap py-2" role="status">No matching benchmarks.</p>}
               {terms.length
                 ? Object.entries(groups).map(([cat, list]) => <BenchGroup key={cat} label={cat}>{list.map(row)}</BenchGroup>)
                 : <>
-                  {popularList.length > 0 && <BenchGroup label="Popular">{popularList.map(row)}</BenchGroup>}
+                  {popularList.length > 0 && <BenchGroup label="Highest quality">{popularList.map(row)}</BenchGroup>}
                   <div className="flex items-center justify-between gap-3 border-t hairline pt-3">
                     <span className="cap">All benchmarks</span>
-                    <div className="seg" role="group" aria-label="Group benchmarks"><button type="button" aria-pressed={by === "topic"} onClick={() => setBy("topic")}>By topic</button><button type="button" aria-pressed={by === "source"} onClick={() => setBy("source")}>By source</button></div>
+                    <div className="seg text-[12.5px]" role="group" aria-label="Group benchmarks"><button type="button" aria-pressed={by === "topic"} onClick={() => setBy("topic")}>By topic</button><button type="button" aria-pressed={by === "source"} onClick={() => setBy("source")}>By source</button></div>
                   </div>
                   {sections.map(([label, list]) => <BenchGroup key={label} label={label}>{list.map(row)}</BenchGroup>)}
                   {oldList.length > 0 && <details className="bench-old">
@@ -165,7 +171,7 @@ export function WeightsPanel({ snapshot, config, onChange }: { snapshot: Snapsho
         )}
       </div>
 
-      <BenchmarkInfo snapshot={snapshot} benchmarkId={info} inMix={!!info && config.weights[info] > 0} onAdd={(id) => setW(id, added)} onClose={() => setInfo(null)} />
+      <BenchmarkInfo snapshot={snapshot} quality={info ? quality.get(info) : undefined} benchmarkId={info} inMix={!!info && config.weights[info] > 0} onAdd={(id) => setW(id, added)} onClose={() => setInfo(null)} />
     </div>
   );
 }
@@ -175,14 +181,16 @@ function BenchGroup({ label, children }: { label: string; children: React.ReactN
 }
 
 /** One benchmark: the whole row toggles it in or out of the mix; the info icon opens its leaderboard. */
-function BenchRow({ b, on, models, fresh, leader, labColor, gear, onToggle, onInfo }: { b: Benchmark; on: boolean; models: number; fresh: boolean; leader?: Leader; labColor?: string; gear?: React.ReactNode; onToggle: () => void; onInfo: () => void }) {
+function BenchRow({ b, on, models, quality, fresh, leader, labColor, gear, onToggle, onInfo }: { b: Benchmark; on: boolean; models: number; quality?: BenchmarkQuality; fresh: boolean; leader?: Leader; labColor?: string; gear?: React.ReactNode; onToggle: () => void; onInfo: () => void }) {
   return (
     <div className={`bench-row flex items-center gap-1 min-w-0 rounded-sm ${fresh ? "bench-fresh" : ""}`}>
       <button type="button" role="checkbox" aria-checked={on} onClick={onToggle} title={b.description} className="min-w-0 flex-1 flex items-center gap-2 py-[5px] px-1 text-left text-[12.5px]">
         <span className={`bench-check ${on ? "on" : ""}`} aria-hidden="true">{on && <svg viewBox="0 0 12 12" width="10" height="10"><path d="M2.5 6.2 5 8.6l4.6-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>}</span>
         <LeaderDot leader={leader} color={labColor} />
         <span className="truncate flex-1">{b.name}</span>
+        {quality?.testSet === "public" && <span className="cap shrink-0 max-sm:hidden" title="The scored questions are public, so labs could train on them.">public questions</span>}
         <span className="cap shrink-0">{models} models</span>
+        <span className="num shrink-0 w-[26px] text-right" title={quality ? `Quality ${quality.score} of 100` : undefined}>{quality ? Math.round(quality.score) : ""}</span>
       </button>
       {gear}
       <InfoIcon name={b.name} onClick={onInfo} />
@@ -191,6 +199,13 @@ function BenchRow({ b, on, models, fresh, leader, labColor, gear, onToggle, onIn
 }
 
 type Leader = { name: string; labId: string; value: number };
+
+/** Below this, a benchmark in the mix is called low quality, with the two parts that cost it the most. */
+const LOW_QUALITY = 50;
+function weak(q: BenchmarkQuality | undefined): string | undefined {
+  if (!q || q.score >= LOW_QUALITY) return undefined;
+  return [...q.factors].sort((a, b) => (100 - b.score) * b.weight - (100 - a.score) * a.weight).slice(0, 2).map((f) => `${f.name}: ${f.summary}.`).join(" ");
+}
 
 /** The lab color of whichever model is on top of this benchmark; hover for who. */
 function LeaderDot({ leader, color }: { leader?: Leader; color?: string }) {

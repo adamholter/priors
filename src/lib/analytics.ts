@@ -4,7 +4,7 @@ import type { PostHog } from "posthog-js";
 export type AnalyticsEvent =
   | "onboarding_completed" | "index_changed" | "profile_claimed" | "assistant_asked" | "assistant_saved"
   | "chart_exported" | "custom_theme_added" | "share_card_opened" | "share_card_shared"
-  | "onboarding_started" | "onboarding_bracket_done" | "onboarding_compare_more" | "onboarding_skipped" | "onboarding_fit_started" | "publish_clicked" | "publish_declined"
+  | "onboarding_started" | "onboarding_bracket_done" | "onboarding_compare_more" | "onboarding_skipped" | "onboarding_fit_started" | "publish_clicked" | "publish_declined" | "preset_used"
   | "share_menu_opened" | "remix_clicked" | "explore_x_clicked"
   | "dom_guarded" | "support_clicked" | "site_search_opened" | "rank_cta_clicked" | "compare_opened" | "compare_link_copied" | "compare_changed" | "request_sent" | "benchmark_claimed" | "version_notice" | "benchmark_star";
 
@@ -36,6 +36,8 @@ export function startAnalytics(): Promise<PostHog> | null {
       session_recording: { maskAllInputs: true },
       // Uncaught errors reach error tracking; error.tsx and global-error.tsx report the ones React catches.
       capture_exceptions: true,
+      // No surveys run here, and their script is 48 KB on every page.
+      disable_surveys: true,
       before_send: (event) => (event?.event === "$exception" && isNoiseException(event.properties) ? null : event),
     });
     // The page-translation guard (DOM_GUARD_SCRIPT) stepped in: count it, with the languages, once per page.

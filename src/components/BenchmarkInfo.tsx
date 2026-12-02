@@ -3,6 +3,7 @@ import { categoryNames } from "@/data/categories";
 import Link from "next/link";
 import { useEffect, useMemo, useRef } from "react";
 import type { Benchmark, Snapshot } from "@/data/types";
+import type { BenchmarkQuality } from "@/onboarding/quality";
 import { benchmarkPath } from "@/lib/benchmark-slug";
 import { useLabColor } from "./chart/echarts";
 import { StandaloneBenchmarkStar } from "./benchmark/BenchmarkStar";
@@ -24,7 +25,7 @@ function format(b: Benchmark, v: number) {
 
 /** A benchmark's own leaderboard (best configuration per model, as published), what it measures, and its source. */
 /** `snapshot` is null while a page that loads it on demand is still waiting for it. */
-export function BenchmarkInfo({ snapshot, benchmarkId, inMix, onAdd, onClose }: { snapshot: Snapshot | null; benchmarkId: string | null; inMix?: boolean; onAdd?: (id: string) => void; onClose: () => void }) {
+export function BenchmarkInfo({ snapshot, benchmarkId, quality, inMix, onAdd, onClose }: { snapshot: Snapshot | null; benchmarkId: string | null; quality?: BenchmarkQuality; inMix?: boolean; onAdd?: (id: string) => void; onClose: () => void }) {
   const labColor = useLabColor();
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { const d = ref.current; if (!d) return; if (benchmarkId && !d.open) d.showModal(); if (!benchmarkId && d.open) d.close(); }, [benchmarkId]);
@@ -64,6 +65,8 @@ export function BenchmarkInfo({ snapshot, benchmarkId, inMix, onAdd, onClose }: 
       <dl className="flex flex-wrap gap-x-6 gap-y-1 mt-4 text-[12px]">
         <div className="flex gap-1.5"><dt className="text-grey">Scale</dt><dd>{UNIT[b.unit] ?? b.unit}, {b.higherIsBetter ? "higher is better" : "lower is better"}</dd></div>
         <div className="flex gap-1.5"><dt className="text-grey">Models</dt><dd className="num">{data.total}</dd></div>
+        {quality && <div className="flex gap-1.5"><dt className="text-grey">Quality</dt><dd><span className="num">{Math.round(quality.score)}</span> of 100</dd></div>}
+        {quality?.factors.filter((f) => f.id === "testSet" || f.id === "saturation").map((f) => <div key={f.id} className="flex gap-1.5"><dt className="text-grey">{f.name}</dt><dd>{f.summary}</dd></div>)}
       </dl>
       <div className="mt-5 border-t-2 border-ink pt-3">
         <div className="flex items-baseline justify-between mb-2"><h3 className="text-[17px]">Top models</h3><span className="cap">best configuration per model</span></div>

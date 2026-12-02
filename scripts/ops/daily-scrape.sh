@@ -134,7 +134,7 @@ point_site() {
 # Ranking every published page takes seconds the first time after new data or a deploy, so each run waits for that instead of a visitor,
 # and keeps the CDN's copies from running out between visits. Never fails the run.
 warm_pages() {
-  for page in explore models; do
+  for page in explore models benchmarks; do
     curl -s -o /dev/null --max-time 40 -A "Mozilla/5.0 AppleWebKit/537.36 (Priors warm-up)" "https://mypriors.com/$page" -w "warmed /$page in %{time_total}s\n" || echo "warm-up of /$page failed"
   done
 }

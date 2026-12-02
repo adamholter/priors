@@ -4,6 +4,7 @@ import type { ModelView } from "@/lib/model-view";
 import { markColor, useChartPalette } from "../chart/echarts";
 import { Radar, RadarSwatch } from "../chart/Radar";
 import type { RadarSeries } from "../chart/radar-view";
+import { RankedBars, type BarRow } from "./RankedBars";
 import "../chart/radar.css";
 
 /**
@@ -34,10 +35,9 @@ export function ModelDomains({ data, name, labId, labColors }: { data: NonNullab
         <div className="flex justify-center min-w-0 overflow-x-clip">
           <Radar axes={axes} series={series} ghost={median} norm="rank" size={300} hoverAxis={axis} onHoverAxis={setAxis} ariaLabel={`${name}'s standing in ${axes.length} categories, against ${leader?.name ?? "the field median"}`} />
         </div>
-        <ol className="grid gap-3 min-w-0" onMouseLeave={() => setAxis(null)}>
-          {axes.map((a, i) => {
+        <RankedBars what="categories" onLeave={() => setAxis(null)} rows={axes.map((a, i): BarRow => {
             const p = me[i], m = median[i], at = rows[i];
-            return <li key={a.id} className={`grid gap-1 rounded-[4px] -mx-2 px-2 py-1 ${axis === i ? "bg-hair-2" : ""}`} onMouseEnter={() => setAxis(i)} title={a.description}>
+            return { key: a.id, rank: at.rank, of: at.of, node: <li key={a.id} className={`grid gap-1 rounded-[4px] -mx-2 px-2 py-1 ${axis === i ? "bg-hair-2" : ""}`} onMouseEnter={() => setAxis(i)} title={a.description}>
               <div className="flex items-baseline gap-2 text-[13px] min-w-0">
                 <span className="truncate">{a.name}</span>
                 <span className="cap shrink-0">{at.n} benchmarks</span>
@@ -48,9 +48,8 @@ export function ModelDomains({ data, name, labId, labColors }: { data: NonNullab
                 {p.value != null && <i className="absolute inset-y-0 left-0 rounded-[2px]" style={{ width: `${p.value}%`, background: series[0].color }} />}
                 {m.value != null && <i className="absolute -top-[3px] -bottom-[3px] w-[2px] rounded-full bg-ink" style={{ left: `calc(${m.value}% - 1px)`, opacity: 0.55 }} title="Field median" />}
               </span>
-            </li>;
-          })}
-        </ol>
+            </li> };
+          })} />
       </div>
       <p className="cap">Across {total} results on every current benchmark that measured {name}, not only this ranking&rsquo;s. The percentage is its average standing among the {models} models in this ranking that took the same benchmarks: 100% beat them all, 0% trailed them all. A benchmark in two categories counts in both; a category needs two benchmarks.</p>
     </section>

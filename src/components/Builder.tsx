@@ -33,6 +33,7 @@ import { usePageMixes } from "./use-page-mixes";
 import { openCopyOf, openedFromPage, tabPageKey } from "@/lib/page-mixes";
 import { SourceLine } from "./SourceLine";
 import { derivedMixName } from "@/lib/mix-name";
+import { presetMix, presetOf, qualityPresets, type QualityPreset } from "@/lib/quality-presets";
 import { REFERENCE_ID, REFERENCE_LABEL, indexNote, isAAWeights, isPristineDefault, restorable, withoutPristineDefault } from "@/lib/default-index";
 import { CalculationSettings } from "./CalculationSettings";
 import { methodScoreAxis, ScoreAxisContext } from "./chart/score-axis";
@@ -220,6 +221,16 @@ export function Builder({ snapshot: base, initialIndices }: { snapshot: Snapshot
     setActiveId(id);
     return { id, name };
   };
+  // A preset takes the place of a mix nobody made (AA's index, an empty mix, another preset as it came) and opens beside one that was.
+  const applyPreset = (p: QualityPreset) => {
+    track("preset_used", { preset: p.id });
+    const unmade = mixEmpty || isAAWeights(active) || !!presetOf(qualityPresets(snapshot), active.weights), open = indices.find((i) => i.id !== active.id && presetOf([p], i.weights));
+    setMixChoice(true);
+    if (open) { setActiveId(open.id); return; }
+    const id = unmade ? active.id : `i${Date.now().toString(36)}`, mix = { ...presetMix(p, id), highlight: active.highlight };
+    setIndices((l) => unmade ? l.map((i) => (i.id === active.id ? mix : i)) : [...l, mix]);
+    setActiveId(id);
+  };
   // AA's index is one click away, as a reference to compare against, but not a tab nobody asked for.
   const addReference = () => { setIndices((l) => (l.some((i) => i.id === REFERENCE_ID) ? l : [...l, { ...aaIndexMix(snapshot), id: REFERENCE_ID }])); setActiveId(REFERENCE_ID); };
   // A mix from your page opens beside the others (or is switched to, when a copy is already open), tied to the page so saving updates it.
@@ -257,7 +268,7 @@ export function Builder({ snapshot: base, initialIndices }: { snapshot: Snapshot
             <p className="cap mb-1">{result.benchmarks.length} benchmark{result.benchmarks.length === 1 ? "" : "s"} · {new Set(result.ranked.map((r) => r.model.id)).size} models<span className="sm:hidden"> · data as of {snapshot.date}</span></p>
             {indices.length === 1 && !isAAWeights(active) && <button type="button" onClick={addReference} className="cap block underline underline-offset-2 mb-1">{REFERENCE_LABEL}</button>}
             {!isAAWeights(active) && indexNote(active, "yours") ? <p className="cap mb-4 text-ink-2">{indexNote(active, "yours")}</p> : <div className="mb-4" />}
-            <WeightsPanel snapshot={snapshot} config={active} result={result} onChange={update} />
+            <WeightsPanel snapshot={snapshot} config={active} result={result} onChange={update} onPreset={applyPreset} />
             <p className="cap mt-3">Or <Link href="/rank" className="underline underline-offset-2 hover:text-ink" transitionTypes={["nav-forward"]}>rank a few models</Link> and let Priors fit the weights.</p>
             </>}
             <CalculationSettings trigger={mixOpen} config={active} result={result} snapshot={snapshot} onChange={update}>
@@ -269,7 +280,7 @@ export function Builder({ snapshot: base, initialIndices }: { snapshot: Snapshot
         {/* Keep the assistant clearance inside this column so the sidebar stays below the header at the page bottom. */}
         <section className="builder-charts grid gap-10 min-w-0 content-start pb-20 [&>div]:min-w-0">
           <div className="builder-rank">
-            <Rankings anchor="rankings" imageTitle={active.name} fresh={fresh} empty={mixEmpty ? "Your mix is empty. Add a benchmark to rank models." : undefined} limit={phone ? 10 : 20} title={<h1 className="text-[26px] leading-tight"><MixMenu snapshot={snapshot} indices={indices} active={active} mixOpen={mixOpen} openMix={openMix} onSelect={setActiveId} onAdd={add} onRename={(id, name) => update({ ...indices.find((i) => i.id === id)!, name })} onRemove={remove} page={page} onOpenPage={openPageMix} /></h1>} subtitle={<SourceLine snapshot={snapshot} config={active} />} actions={<ChartSettings label="Ranking" efforts={{ value: active.rankingEfforts ?? [...EFFORT_CHOICES], onChange: (rankingEfforts) => update({ ...active, rankingEfforts }), withMode: true }} mode={rankingMode} onChange={(rankingVariants) => update({ ...active, rankingVariants })} {...releaseProps} {...modelPicker} />} href={(r) => `/models/${encodeURIComponent(r.model.id)}${isAAWeights(active) ? "?r=aa" : ""}`} ranked={rankingRows} labs={snapshot.labs} showEffort={rankingMode === "all"} />
+            <Rankings anchor="rankings" imageTitle={active.name} fresh={fresh} empty={mixEmpty ? "Your mix is empty. Add a benchmark to rank models." : undefined} limit={phone ? 10 : 20} title={<h1 className="text-[26px] leading-tight"><MixMenu snapshot={snapshot} indices={indices} active={active} mixOpen={mixOpen} openMix={openMix} onSelect={setActiveId} onAdd={add} onRename={(id, name) => update({ ...indices.find((i) => i.id === id)!, name })} onRemove={remove} page={page} onOpenPage={openPageMix} /></h1>} subtitle={<div className="builder-source"><SourceLine snapshot={snapshot} config={active} />{!mixOpen && <button type="button" className="builder-change hit" onClick={openMix}>Change the mix</button>}</div>} actions={<ChartSettings label="Ranking" efforts={{ value: active.rankingEfforts ?? [...EFFORT_CHOICES], onChange: (rankingEfforts) => update({ ...active, rankingEfforts }), withMode: true }} mode={rankingMode} onChange={(rankingVariants) => update({ ...active, rankingVariants })} {...releaseProps} {...modelPicker} />} href={(r) => `/models/${encodeURIComponent(r.model.id)}${isAAWeights(active) ? "?r=aa" : ""}`} ranked={rankingRows} labs={snapshot.labs} showEffort={rankingMode === "all"} />
           </div>
           <div className="builder-cost">
             <ParetoChart everyVersion={versions} formulaInputs={formulaInputs(snapshot, result.ranked, active.timeSource)} basis={effectiveBasis(active.costBasis, hasSubscriptionPrices(snapshot))} description={costDescription(costSourceOf(snapshot, active.costSource), effectiveBasis(active.costBasis, hasSubscriptionPrices(snapshot)))} anchor="cost" ranked={costRanked} mode={paretoMode} labs={snapshot.labs} view={paretoView} onView={setParetoView} height={phone ? undefined : 620} title={<h2 className="text-[22px]">{effectiveBasis(active.costBasis, hasSubscriptionPrices(snapshot)) === "subscription" ? "Score vs subscription cost per task" : "Score vs cost per task"}</h2>}

@@ -5,13 +5,14 @@ import { markColor, useChartPalette } from "../chart/echarts";
 import { Radar, RadarSwatch } from "../chart/Radar";
 import { formatValue } from "../chart/radar-data";
 import type { RadarSeries } from "../chart/radar-view";
+import { RankedBars, type BarRow } from "./RankedBars";
 import { InfoIcon } from "../BenchmarkInfo";
 import "../chart/radar.css";
 
 /**
  * The model's shape across the index's benchmarks, as on the builder's Strengths panel: a radar of
  * this model against the index leader and the field median, and beside it one bar per benchmark
- * showing where the model sits in the field (the median ticked), with its value and place.
+ * showing where the model sits in the field (the median ticked), with its value and place: its three best and three worst until opened.
  */
 export function ModelStrengths({ data, labColors, onInfo }: { data: NonNullable<ModelView["strengths"]>; labColors: ModelView["labColors"]; onInfo: (benchmarkId: string) => void }) {
   const pal = useChartPalette();
@@ -37,10 +38,9 @@ export function ModelStrengths({ data, labColors, onInfo }: { data: NonNullable<
         <div className="flex justify-center min-w-0 overflow-x-clip">
           <Radar axes={axes} series={series} ghost={median} norm="field" size={300} hoverAxis={axis} onHoverAxis={setAxis} onAxisClick={open} ariaLabel={`${me.name} across the ${axes.length} ${grouped ? "categories" : "benchmarks"} in ${mixName}, against ${leader?.name ?? "the leader"} and the field median`} />
         </div>
-        <ol className="grid gap-3 min-w-0" onMouseLeave={() => setAxis(null)}>
-          {axes.map((a, i) => {
+        <RankedBars what={grouped ? "categories" : "benchmarks"} onLeave={() => setAxis(null)} rows={axes.map((a, i): BarRow => {
             const p = me.points[i], m = median[i], at = place[i];
-            return <li key={a.id} className={`grid gap-1 rounded-[4px] -mx-2 px-2 py-1 ${axis === i ? "bg-hair-2" : ""}`} onMouseEnter={() => setAxis(i)}>
+            return { key: a.id, rank: at?.rank, of: at?.n, node: <li key={a.id} className={`grid gap-1 rounded-[4px] -mx-2 px-2 py-1 ${axis === i ? "bg-hair-2" : ""}`} onMouseEnter={() => setAxis(i)}>
               <div className="flex items-baseline gap-2 text-[13px] min-w-0">
                 <span className="truncate">{a.name}</span>{open && <InfoIcon name={a.name} onClick={() => open(a.id)} />}
                 <span className="cap shrink-0">{a.share.toFixed(0)}%</span>
@@ -51,9 +51,8 @@ export function ModelStrengths({ data, labColors, onInfo }: { data: NonNullable<
                 {p.r != null && <i className="absolute inset-y-0 left-0 rounded-[2px]" style={{ width: `${p.r * 100}%`, background: series[0].color, opacity: p.estimated ? 0.55 : 1 }} />}
                 {m.r != null && <i className="absolute -top-[3px] -bottom-[3px] w-[2px] rounded-full bg-ink" style={{ left: `calc(${m.r * 100}% - 1px)`, opacity: 0.55 }} title="Field median" />}
               </span>
-            </li>;
-          })}
-        </ol>
+            </li> };
+          })} />
       </div>
     </section>
   );

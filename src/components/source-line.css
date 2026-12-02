@@ -23,3 +23,7 @@
   .source-pop { animation: none; }
   .source-link, .source-stamp { transition: none; }
 }
+
+.builder-source { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
+.builder-change { font-size: 13px; color: var(--indigo); white-space: nowrap; }
+.builder-change:hover { text-decoration: underline; text-underline-offset: 3px; }

@@ -1,5 +1,5 @@
 import type { Benchmark } from "@/data/types";
-import { PREFERRED, SUPERSEDED, type BenchmarkQuality } from "@/onboarding/quality";
+import { SUPERSEDED, type BenchmarkQuality } from "@/onboarding/quality";
 
 /** Published before this, a benchmark is of an earlier generation (HellaSwag, GSM8K, MMLU): frontier models all but max it out. */
 const OLD_BEFORE = "2024-07-01";
@@ -21,7 +21,7 @@ export interface BenchTiers { popular: Benchmark[]; main: Benchmark[]; old: Benc
 
 /** The current benchmarks with the most-used ones lifted out, and the old and niche ones set apart. Order within each follows quality. */
 export function tierBenchmarks(list: Benchmark[], quality: Map<string, BenchmarkQuality>, leaderReleased: Map<string, string | undefined> = new Map(), today?: string): BenchTiers {
-  const score = (b: Benchmark) => (PREFERRED as readonly string[]).includes(b.id) ? 100 + (quality.get(b.id)?.score ?? 0) : quality.get(b.id)?.score ?? 50;
+  const score = (b: Benchmark) => quality.get(b.id)?.score ?? 50;
   const byQuality = (a: Benchmark, b: Benchmark) => score(b) - score(a) || a.name.localeCompare(b.name);
   const old = list.filter((b) => isOldOrNiche(b, quality.get(b.id), leaderReleased.get(b.id), today)).sort((a, b) => a.name.localeCompare(b.name));
   const current = list.filter((b) => !old.includes(b)).sort(byQuality);

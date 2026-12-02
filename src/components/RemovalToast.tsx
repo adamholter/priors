@@ -24,7 +24,8 @@ export function useRemovalToast(config: IndexConfig, nameOf: (id: string) => str
     const before = prev.current;
     prev.current = config;
     if (undoing.current) { undoing.current = false; setRemoved(null); return; }
-    if (before === config || before.id !== config.id) return;
+    // A new name at the same moment is a preset taking this mix's place, not benchmarks taken out of it.
+    if (before === config || before.id !== config.id || before.name !== config.name) return;
     const gone = removedBenchmarks(before.weights, config.weights);
     if (gone.length) setRemoved(gone);
     // Adding a benchmark back by hand makes the offer moot.

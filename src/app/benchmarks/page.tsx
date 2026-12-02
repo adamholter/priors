@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { loadSnapshot } from "@/data/load";
+import { builtFromData } from "@/lib/data-built";
 import { SiteFooter } from "@/components/SiteFooter";
 import { BenchmarkDirectory } from "@/components/benchmark/BenchmarkDirectory";
 import { directoryItems, starIds } from "@/lib/benchmark-page";
@@ -12,9 +13,12 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = pageMeta({ title: "Benchmarks", description: "Search every benchmark Priors tracks. Each has its own leaderboard, its published extras, and a cost chart adjusted for subscription plans.", path: "/benchmarks" });
 
 export default async function Page() {
-  const snapshot = await loadSnapshot();
-  const community = await benchmarkCommunity(snapshot ? starIds(snapshot) : []);
-  const items = snapshot ? directoryItems(snapshot, new Map(benchmarkQuality(snapshot).map((q) => [q.id, q])), community) : [];
+  const items = await builtFromData("benchmarks", async () => {
+    const snapshot = await loadSnapshot();
+    // An error is never stored, so the CDN keeps its last good copy.
+    if (!snapshot) throw new Error("No benchmark data");
+    return directoryItems(snapshot, new Map(benchmarkQuality(snapshot).map((q) => [q.id, q])), await benchmarkCommunity(starIds(snapshot)));
+  });
   return (
     <main className="min-h-screen">
       <SiteHeader current="benchmarks" />

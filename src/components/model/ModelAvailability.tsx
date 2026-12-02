@@ -1,7 +1,8 @@
 "use client";
 import { PlanCaveatSources } from "@/components/PlanCaveatSources";
 import { useState } from "react";
-import type { ModelAvailability } from "@/lib/model-availability";
+import { bestValue } from "@/lib/best-value";
+import type { ModelAvailability, PlanOffer } from "@/lib/model-availability";
 
 const usd = (v: number) => `$${v >= 100 ? Math.round(v) : v >= 0.01 ? v.toFixed(2) : v.toPrecision(2)}`;
 const fee = (v?: number) => (v == null ? "" : v === 0 ? "free" : `$${Number.isInteger(v) ? v : v.toFixed(2)}`);
@@ -13,7 +14,7 @@ export function ModelAvailabilitySection({ data }: { data: ModelAvailability }) 
   const { plans, providers, openRouterUrl, aaUrl } = data;
   const [all, setAll] = useState(false);
   const shown = all ? providers : providers.slice(0, FIRST_PROVIDERS), top = Math.max(...plans.flatMap((p) => (p.ratio ? [1 / p.ratio] : [])), 1);
-  return <section className="grid gap-4" data-availability>
+  return <section id="availability" className="grid gap-4 scroll-mt-20" data-availability>
     <div className="border-b hairline pb-2"><h2 className="text-[26px]">Availability</h2></div>
     <div className={`grid gap-x-10 gap-y-8 ${plans.length && providers.length ? "lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" : ""}`}>
       {plans.length > 0 && <div className="grid gap-2 content-start min-w-0">
@@ -42,5 +43,28 @@ export function ModelAvailabilitySection({ data }: { data: ModelAvailability }) 
         <p className="cap">{openRouterUrl && <a className="underline" href={openRouterUrl} target="_blank" rel="noreferrer">OpenRouter</a>}{openRouterUrl && aaUrl && ", "}{aaUrl && <a className="underline" href={aaUrl} target="_blank" rel="noreferrer">Artificial Analysis</a>}</p>
       </div>}
     </div>
+  </section>;
+}
+
+/** The plan giving the most API value per dollar, right under the model's name: with the cheapest plan and API price, the cheapest ways to run it. */
+export function BestValue({ data }: { data: ModelAvailability }) {
+  const { best, cheapest, free, api } = bestValue(data);
+  if (!best && !free && !api) return null;
+  const note = (p: PlanOffer) => p.preliminary ? p.preliminary.label.toLowerCase() : p.assumed ? "assumed" : "";
+  const cells = [
+    free && { label: "Free", name: free.plan, value: "free", note: "" },
+    best && { label: "Best subscription value", name: `${best.plan}, ${fee(best.feeUsd)}/mo`, value: `${multiple(best.ratio!)} API value`, note: note(best) },
+    cheapest && { label: "Cheapest subscription", name: `${cheapest.plan}, ${fee(cheapest.feeUsd)}/mo`, value: cheapest.ratio ? `${multiple(cheapest.ratio)} API value` : "", note: note(cheapest) },
+    api && { label: "Cheapest API", name: api.provider, value: `${usd(api.input!)} in / ${usd(api.output!)} out per 1M`, note: "" },
+  ].filter((c) => !!c);
+  return <section aria-label="Cheapest ways to run it" data-best-value className="border-t hairline pt-4 -mt-4">
+    <dl className="flex flex-wrap gap-x-12 gap-y-4">
+      {cells.map((c) => <div key={c.label} className="grid gap-0.5 min-w-0">
+        <dt className="text-[13px] text-ink-2">{c.label}</dt>
+        <dd className="text-[16px] text-ink">{c.name}</dd>
+        {c.value && <dd className="text-[13px]"><span className="num text-indigo">{c.value}</span>{c.note && <span className="cap ml-2">{c.note}</span>}</dd>}
+      </div>)}
+      <a href="#availability" className="text-[13px] text-ink-2 underline underline-offset-2 hover:text-ink self-end sm:ml-auto max-sm:min-h-[44px] max-sm:flex max-sm:items-center">All plans and providers</a>
+    </dl>
   </section>;
 }

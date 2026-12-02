@@ -8,7 +8,7 @@ import { MixAssistant } from "../MixAssistant";
 import { VersionNotices, type PageNotices } from "../VersionNotices";
 import { upgradeIndex } from "@/lib/version-notices";
 import { SettingsButton } from "../SiteSettings";
-import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, startTransition, useCallback, useEffect, useMemo, useOptimistic, useState, type ReactNode } from "react";
 import type { Snapshot } from "@/data/types";
 import { chartVariantMode, computeIndex, PAGE_VIEW, DEFAULT_EFFORTS, EFFORT_CHOICES, filterEfforts, rankingRows, type IndexConfig } from "@/engine";
 import { track } from "@/lib/analytics";
@@ -110,8 +110,10 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
     window.history.replaceState(null, "", url.toString());
   }, [viewNow]);
   const activeResult = active ? results.get(active.id) : undefined;
+  // The tab answers the press at once; its charts draw behind it.
+  const [shownTab, showTab] = useOptimistic(active?.id);
   const openTab = (id: string) => {
-    setTab(id);
+    startTransition(() => { showTab(id); setTab(id); });
     const url = new URL(window.location.href);
     for (const key of ["hl", "hv", "c"]) url.searchParams.delete(key);
     const index = p.indices.find((i) => i.id === id);
@@ -326,7 +328,7 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
           </div>
         </section>
 
-        {p.indices.length > 1 && active && <PageTabs indices={p.indices} activeId={active.id} accent={accent} editing={editing} note={indexNote(active, p.displayName) || undefined} onSelect={openTab} onRename={(id, name) => patchIndex(id, { name })} onMove={moveIndex} onRemove={dropIndex} />}
+        {p.indices.length > 1 && active && <PageTabs indices={p.indices} activeId={shownTab ?? active.id} accent={accent} editing={editing} note={indexNote(active, p.displayName) || undefined} onSelect={openTab} onRename={(id, name) => patchIndex(id, { name })} onMove={moveIndex} onRemove={dropIndex} />}
 
         {shownSections.filter((s) => editing || !s.hidden).map((s, i, list) => {
           const el = renderSection(s);

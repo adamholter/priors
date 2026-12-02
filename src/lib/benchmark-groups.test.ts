@@ -19,12 +19,12 @@ describe("tierBenchmarks", () => {
     expect(isOldOrNiche(bench("fresh"), q("fresh"), "2026-01-01", "2026-10-19")).toBe(false);
     expect(isOldOrNiche(bench("unscored"), undefined)).toBe(false);
   });
-  it("lifts the preferred and best-scoring current benchmarks to the top and keeps the rest in quality order", () => {
+  it("puts the best-scoring current benchmarks first, in quality order", () => {
     const list = ["a", "b", "c", "simplebench", "old"].map((id) => bench(id));
     const quality = new Map([q("a", { score: 90 }), q("b", { score: 70 }), q("c", { score: 80 }), q("simplebench", { score: 50 }), q("old", { frontierMeasured: 0 })].map((x) => [x.id, x]));
     const t = tierBenchmarks(list, quality);
     expect(t.old.map((b) => b.id)).toEqual(["old"]);
-    expect(t.popular.map((b) => b.id)).toEqual(["simplebench", "a", "c", "b"]);
+    expect(t.popular.map((b) => b.id)).toEqual(["a", "c", "b", "simplebench"]);
     expect(t.main).toEqual([]);
   });
 });
