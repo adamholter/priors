@@ -51,3 +51,13 @@
   .claim-via>button,.claim-head .btn-quiet,.claim-yours .btn{min-height:44px}
 }
 @media (prefers-reduced-motion:reduce){.claim-card{animation:none}.claim-row-go,.claim-row{transition:none}}
+
+.claim-yours li.claim-yours-open{flex-wrap:wrap;padding:14px 0}
+.claim-prove{flex:1 0 100%;display:grid;gap:12px;font-size:14.5px;line-height:1.5;color:var(--ink-2)}
+.claim-prove p{max-width:60ch}
+.claim-prove code{overflow-wrap:anywhere}
+.claim-code{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 10px 10px 14px;border:1px solid var(--hair);border-radius:8px;background:var(--bone);color:var(--ink);font-size:14px}
+.claim-prove-row{display:flex;gap:8px}
+.claim-prove-row .inp{flex:1;min-width:0;min-height:44px;font-size:16px;border-radius:8px}
+.claim-prove-row .btn{min-height:44px;border-radius:8px;padding:0 16px}
+.claim-code .btn-quiet{flex:none;min-height:36px}

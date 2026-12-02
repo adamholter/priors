@@ -14,13 +14,10 @@ import { SiteHeader } from "@/components/SiteHeader";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = pageMeta({ title: "Explore rankings", description: "AI model rankings people have built and published on Priors.", path: "/explore" });
 
-/** The last pages read. A failed read answers with these; without any the page fails, so the CDN keeps serving its last good copy instead of storing an empty one. */
-let lastPages: PublishedPage[] | null = null;
+/** A failed read fails the page, so the CDN keeps serving its last good copy (an hour at most) instead of storing an empty one. */
 async function publishedPages(): Promise<PublishedPage[]> {
   const url = process.env.NEXT_PUBLIC_CONVEX_URL;
-  if (!url) return [];
-  try { return lastPages = await new ConvexHttpClient(url).query(api.profiles.explore, {}); }
-  catch (e) { if (lastPages) return lastPages; throw e; }
+  return url ? new ConvexHttpClient(url).query(api.profiles.explore, {}) : [];
 }
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);

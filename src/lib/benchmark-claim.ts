@@ -2,7 +2,7 @@ import { inferredObservation } from "@/engine";
 import type { Benchmark, Snapshot } from "@/data/types";
 
 /** One benchmark as the claim page lists it. */
-export interface ClaimItem { id: string; name: string; shortName?: string; sourceId: string; category: Benchmark["category"]; categories?: Benchmark["category"][]; description: string; host: string; models: number; labs: { id: string; name: string; color: string }[] }
+export interface ClaimItem { id: string; name: string; shortName?: string; sourceId: string; category: Benchmark["category"]; categories?: Benchmark["category"][]; description: string; host: string; url: string; models: number; labs: { id: string; name: string; color: string }[] }
 
 const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
 
@@ -18,6 +18,6 @@ export function claimItems(snapshot: Snapshot): ClaimItem[] {
   return snapshot.benchmarks.filter((b) => rows.has(b.id) && !b.proxy && !b.variantOf).map((b) => {
     const list = [...rows.get(b.id)!].sort((x, y) => (b.higherIsBetter === false ? x.value - y.value : y.value - x.value));
     const top = [...new Set(list.map((r) => labOf.get(r.model) ?? ""))].flatMap((id) => { const l = labs.get(id); return l ? [{ id: l.id, name: l.name, color: l.color }] : []; }).slice(0, 3);
-    return { id: b.id, name: b.name, shortName: b.shortName, sourceId: b.sourceId, category: b.category, ...(b.categories ? { categories: b.categories } : {}), description: b.description, host: host(b.url), models: new Set(list.map((r) => r.model)).size, labs: top };
+    return { id: b.id, name: b.name, shortName: b.shortName, sourceId: b.sourceId, category: b.category, ...(b.categories ? { categories: b.categories } : {}), description: b.description, host: host(b.url), url: b.url, models: new Set(list.map((r) => r.model)).size, labs: top };
   }).sort((x, y) => Number(older.has(x.id)) - Number(older.has(y.id)) || x.name.localeCompare(y.name, undefined, { numeric: true }));
 }

@@ -91,7 +91,8 @@ export const mine = query({
     const grants = me ? await ctx.db.query("benchmarkCreators").withIndex("by_profile", (q) => q.eq("profileId", me._id)).collect() : [];
     const sent = await ctx.db.query("requests").withIndex("by_client", (q) => q.eq("client", `u:${identity.subject}`)).order("desc").take(50);
     const editable = grants.map((g) => g.benchmarkId);
-    const waiting = [...new Set(sent.flatMap((r) => (r.kind === "claim" && r.status !== "done" && r.benchmarkId && !editable.includes(r.benchmarkId) ? [r.benchmarkId] : [])))];
+    const waiting = sent.flatMap((r) => (r.kind === "claim" && r.status !== "done" && r.benchmarkId && !editable.includes(r.benchmarkId) ? [{ benchmarkId: r.benchmarkId, code: r.code ?? null, url: r.url ?? null, checking: !!r.proofAt && (!r.review || r.proofAt > r.review.at), /** Looked at since the link was given, and left for Adam. */ checked: !!r.review && !!r.proofAt && r.review.at >= r.proofAt, codeFound: r.review?.codeFound ?? false }] : []))
+      .filter((x, i, all) => all.findIndex((y) => y.benchmarkId === x.benchmarkId) === i);
     return { handle: me?.handle ?? null, editable, waiting };
   },
 });
@@ -282,7 +283,7 @@ export const approve = internalMutation({
     if (r.status === "done") throw new ConvexError("That claim is already closed.");
     const p = await byHandle(ctx, handle);
     if (!(await isCreator(ctx, r.benchmarkId, p._id))) await ctx.db.insert("benchmarkCreators", { benchmarkId: r.benchmarkId, profileId: p._id, grantedAt: Date.now(), note: note ?? `claim ${id}, ${r.contact}` });
-    await ctx.db.patch(id, { status: "done" });
+    await ctx.db.patch(id, { status: "done", outcome: "approved" });
     return { ok: true, benchmarkId: r.benchmarkId, handle: p.handle, tell: r.contact };
   },
 });
@@ -293,7 +294,7 @@ export const decline = internalMutation({
   handler: async (ctx, { id }) => {
     const r = await ctx.db.get(id);
     if (!r || r.kind !== "claim") throw new ConvexError("No such claim.");
-    await ctx.db.patch(id, { status: "done" });
+    await ctx.db.patch(id, { status: "done", outcome: "declined" });
     return { ok: true, benchmarkId: r.benchmarkId, tell: r.contact };
   },
 });

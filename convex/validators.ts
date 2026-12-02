@@ -95,7 +95,12 @@ export type ProfileTheme = Infer<typeof profileTheme>;
  */
 export const requestKind = v.union(v.literal("bug"), v.literal("feature"), v.literal("benchmark"), v.literal("other"), v.literal("claim"));
 export const requestStatus = v.union(v.literal("new"), v.literal("seen"), v.literal("done"));
-export const request = v.object({ kind: requestKind, benchmarkId: v.optional(v.string()), text: v.string(), url: v.optional(v.string()), contact: v.optional(v.string()), context: v.optional(v.string()), handle: v.optional(v.string()), client: v.optional(v.string()), createdAt: v.number(), status: requestStatus });
+export const claimReview = v.object({ at: v.number(), /** The proof link it looked at. */ url: v.optional(v.string()), codeFound: v.boolean(), /** Where the code was found. */ where: v.optional(v.string()), verdict: v.union(v.literal("maker"), v.literal("unsure"), v.literal("not_maker")), notes: v.string() });
+export const request = v.object({ kind: requestKind, benchmarkId: v.optional(v.string()), text: v.string(), url: v.optional(v.string()), contact: v.optional(v.string()), context: v.optional(v.string()), handle: v.optional(v.string()), client: v.optional(v.string()), createdAt: v.number(), status: requestStatus,
+  /** A claim sent by a signed-in account: the code that account proves the benchmark is theirs with (claims.ts), and when they last said where it is (`url`). */
+  code: v.optional(v.string()), proofAt: v.optional(v.number()),
+  /** What the automatic review made of a claim, and how the claim ended. */
+  review: v.optional(claimReview), outcome: v.optional(v.union(v.literal("approved"), v.literal("declined"))), });
 /**
  * A file sent with a report (a screenshot, a log). The server stores it and writes this row itself (http.ts), so a file id
  * never comes from a browser. A row is written before the body is read, with no `storageId` yet, so uploads still arriving count against the limits.

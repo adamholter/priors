@@ -2,6 +2,8 @@ import { internalMutation, mutation, query, type QueryCtx } from "./_generated/s
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { requestKind, requestStatus } from "./validators";
+import { claimCode } from "./claimRules";
+import { internal } from "./_generated/api";
 import { cleanRequest, clientKey, DAILY_CAP, fileLimitOf, FILES_DAILY_CAP, isAccountKey, LIMIT_MESSAGE, limitOf, MAX_FILE_BYTES, MAX_FILES, tokenMatches } from "./requestRules";
 
 /**
@@ -57,7 +59,9 @@ export const submit = mutation({
     const day = await ctx.db.query("requests").withIndex("by_created", (q) => q.gt("createdAt", now - DAY_MS)).take(cap());
     const limit = limitOf({ now, lastAt: last?.createdAt, dayCount: day.length, anonCount: day.filter((r) => !isAccountKey(r.client)).length, signedIn: !!identity, cap: cap() });
     if (limit) return { ok: false as const, reason: limit, error: LIMIT_MESSAGE[limit] };
-    const requestId = await ctx.db.insert("requests", { ...cleaned.value, handle: profile?.handle, client: key, createdAt: now, status: "new" });
+    const claim = cleaned.value.kind === "claim";
+    const requestId = await ctx.db.insert("requests", { ...cleaned.value, handle: profile?.handle, client: key, createdAt: now, status: "new", ...(claim && profile ? { code: claimCode(profile.handle) } : {}) });
+    if (claim) await ctx.scheduler.runAfter(0, internal.claims.ring, {});
     for (const id of fileIds) await ctx.db.patch(id, { requestId });
     return { ok: true as const };
   },

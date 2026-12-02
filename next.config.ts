@@ -10,7 +10,7 @@ const nextConfig: NextConfig = {
     turbopack: { resolveAlias: { "@/lib/rasterize": "./src/lib/rasterize-cloudflare.ts" } },
   } : {}),
   // Profile photos stored in Convex, for `avatarSrc` (src/lib/avatar.ts). Only our own deployments: the resizer must not fetch anyone's images.
-  images: { remotePatterns: [...new Set(["small-eel-326.convex.cloud", ...(process.env.NEXT_PUBLIC_CONVEX_URL ? [new URL(process.env.NEXT_PUBLIC_CONVEX_URL).hostname] : [])])].map((hostname) => ({ protocol: "https" as const, hostname, pathname: "/api/storage/**" })), minimumCacheTTL: 2_678_400 },
+  images: { remotePatterns: [...new Set(["small-eel-326.convex.cloud", ...(process.env.NEXT_PUBLIC_CONVEX_URL ? [new URL(process.env.NEXT_PUBLIC_CONVEX_URL).hostname] : [])])].map((hostname) => ({ protocol: "https" as const, hostname, pathname: "/api/storage/**" })), /* a deleted photo is gone within the hour */ minimumCacheTTL: 3600 },
   devIndicators: false,
   // PostHog posts to trailing-slash endpoints through /ingest (src/app/ingest); don't redirect them.
   skipTrailingSlashRedirect: true,

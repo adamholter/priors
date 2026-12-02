@@ -13,6 +13,8 @@ import type * as agentToken from "../agentToken.js";
 import type * as benchmarkPageRules from "../benchmarkPageRules.js";
 import type * as benchmarkPages from "../benchmarkPages.js";
 import type * as benchmarkStars from "../benchmarkStars.js";
+import type * as claimRules from "../claimRules.js";
+import type * as claims from "../claims.js";
 import type * as crons from "../crons.js";
 import type * as dev from "../dev.js";
 import type * as http from "../http.js";
@@ -36,6 +38,8 @@ declare const fullApi: ApiFromModules<{
   benchmarkPageRules: typeof benchmarkPageRules;
   benchmarkPages: typeof benchmarkPages;
   benchmarkStars: typeof benchmarkStars;
+  claimRules: typeof claimRules;
+  claims: typeof claims;
   crons: typeof crons;
   dev: typeof dev;
   http: typeof http;

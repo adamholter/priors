@@ -18,7 +18,8 @@ import { requestClient } from "@/lib/request-client";
 import { stashReturn } from "@/lib/share";
 import "./claim.css";
 
-type Mine = { handle: string | null; editable: string[]; waiting: string[] } | null | undefined;
+interface Waiting { benchmarkId: string; code: string | null; url: string | null; checking: boolean; checked: boolean; codeFound: boolean }
+type Mine = { handle: string | null; editable: string[]; waiting: Waiting[] } | null | undefined;
 type Send = (args: { kind: "claim"; benchmarkId: string; text: string; contact?: string; context?: string; client?: string; website?: string }) => Promise<{ ok: true } | { ok: false; error: string }>;
 
 const noChange = () => () => {};
@@ -54,22 +55,48 @@ function Claim({ items, send, mine }: { items: ClaimItem[]; send: Send | null; m
     history.replaceState(history.state, "", url);
   };
   return <div className="grid gap-8">
-    <Yours items={items} mine={mine} />
+    <Yours items={items} mine={mine} open={item?.id} />
     {item ? <ClaimForm key={item.id} item={item} send={send} mine={mine} onChange={() => pick(null)} /> : <Finder items={items} onPick={pick} />}
   </div>;
 }
 
 /** What the signed-in person may edit already, and what they are waiting on. */
-function Yours({ items, mine }: { items: ClaimItem[]; mine: Mine }) {
-  if (!mine || !(mine.editable.length + mine.waiting.length)) return null;
+function Yours({ items, mine, open }: { items: ClaimItem[]; mine: Mine; /** The benchmark whose own card is showing. */ open?: string }) {
+  const waits = mine?.waiting.filter((w) => w.benchmarkId !== open) ?? [];
+  if (!mine || !(mine.editable.length + waits.length)) return null;
   const name = (id: string) => items.find((x) => x.id === id)?.name ?? id;
   return <section aria-label="Your benchmarks" data-claim-yours>
     <h2 className="text-[22px] mb-2">Yours</h2>
     <ul className="claim-yours">
       {mine.editable.map((id) => <li key={id}><Link href={benchmarkPath(id) as "/"} className="claim-yours-name">{name(id)}</Link><Link href={`${benchmarkPath(id)}?edit=1` as "/"} className="btn inline-flex items-center gap-1.5"><IconPencil size={15} stroke={1.6} aria-hidden="true" />Edit page</Link></li>)}
-      {mine.waiting.map((id) => <li key={id}><Link href={benchmarkPath(id) as "/"} className="claim-yours-name">{name(id)}</Link><span className="claim-wait"><IconClock size={16} stroke={1.6} aria-hidden="true" />Waiting for Adam</span></li>)}
+      {waits.map((w) => <li key={w.benchmarkId} className="claim-yours-open"><Link href={benchmarkPath(w.benchmarkId) as "/"} className="claim-yours-name">{name(w.benchmarkId)}</Link><Status w={w} />{w.code && <Prove w={w} site={items.find((x) => x.id === w.benchmarkId)?.url} />}</li>)}
     </ul>
   </section>;
+}
+
+/** Where a claim stands. */
+function Status({ w }: { w: Waiting }) {
+  return <span className="claim-wait" role="status"><IconClock size={16} stroke={1.6} aria-hidden="true" />{w.checking ? "Checking" : w.code && !w.url ? "Waiting for proof" : "Waiting for Adam"}</span>;
+}
+
+/** The claimant's code, where to put it, and the link to it. Found in the right place, the page is theirs within a minute or so. */
+function Prove({ w, site }: { w: Waiting; site?: string }) {
+  const prove = useMutation(api.claims.prove);
+  const [url, setUrl] = useState(w.url ?? ""), [error, setError] = useState(""), [busy, setBusy] = useState(false), [copied, setCopied] = useState(false);
+  const github = /^https?:\/\/(www\.)?github\.com\//.test(site ?? "");
+  const host = (() => { try { return new URL(site ?? "").hostname.replace(/^www\./, ""); } catch { return ""; } })();
+  return <form className="claim-prove" data-claim-prove onSubmit={async (e) => {
+    e.preventDefault(); if (busy) return;
+    setBusy(true); setError("");
+    try { const r = await prove({ benchmarkId: w.benchmarkId, url }); if (!r.ok) setError(r.error); } catch { setError("Could not send it. Try again."); }
+    setBusy(false);
+  }}>
+    <div className="claim-code"><code className="mono">{w.code}</code><button type="button" className="btn-quiet" onClick={async () => { try { await navigator.clipboard.writeText(w.code!); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* clipboard blocked: the code is on screen */ } }}>{copied ? "Copied" : "Copy"}</button></div>
+    <p>Put this in {github ? "the benchmark’s README" : host ? <>a page on {host}, at <code className="mono">/.well-known/priors.txt</code> or the benchmark&rsquo;s own page,</> : "the benchmark’s own page"} or in a post from an X account the benchmark&rsquo;s page links to. Then paste the link.</p>
+    <div className="claim-prove-row"><input className="inp" aria-label="Link to where the code is" inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="https://" value={url} onChange={(e) => { setUrl(e.target.value); setError(""); }} /><button type="submit" className="btn" disabled={busy || !url.trim() || w.checking}>{w.checking ? "Checking…" : "Check"}</button></div>
+    {error && <p role="alert" className="text-[var(--danger)]">{error}</p>}
+    {!error && w.checked && <p role="status">{w.codeFound ? "Found it. Adam is taking a look." : "The code wasn’t found there. Check the link, or leave it for Adam."}</p>}
+  </form>;
 }
 
 const Labs = ({ item }: { item: ClaimItem }) => <span className="claim-labs" title={`Top labs: ${item.labs.map((l) => l.name).join(", ")}`}>{item.labs.map((l) => <LabLogo key={l.id} lab={l.id} name={l.name} color={l.color} size={18} />)}</span>;
@@ -116,7 +143,7 @@ function ClaimForm({ item, send, mine, onChange }: { item: ClaimItem; send: Send
   const ready = useHydrated(), done = useRef<HTMLHeadingElement>(null), field = useRef<HTMLInputElement>(null);
   useEffect(() => { if (state === "done") done.current?.focus(); }, [state]);
   const reach = via === "x" ? cleanXHandle(contact) : cleanEmail(contact);
-  const mineAlready = mine?.editable.includes(item.id), waiting = mine?.waiting.includes(item.id);
+  const mineAlready = mine?.editable.includes(item.id), waiting = mine?.waiting.find((w) => w.benchmarkId === item.id);
 
   return <section className="claim-card" data-claim-card>
     {/* The benchmark's own share card: the same picture its page is shared with. */}
@@ -128,14 +155,14 @@ function ClaimForm({ item, send, mine, onChange }: { item: ClaimItem; send: Send
       <div className="min-w-0"><h2 className="text-[24px] leading-tight">{item.name}</h2><p className="text-[13.5px] text-ink-2">{item.host}</p></div>
       {state !== "done" && <button type="button" className="btn-quiet shrink-0" onClick={onChange}>Change</button>}
     </div>
-    {state === "done" ? <div className="claim-body" role="status">
+    {state === "done" && !mineAlready ? <div className="claim-body" role="status">
       <h3 ref={done} tabIndex={-1} className="text-[22px] outline-none flex items-center gap-2"><IconCheck size={22} stroke={1.8} aria-hidden="true" className="text-indigo" />Sent</h3>
-      <p className="text-[15px] text-ink-2 leading-relaxed">Adam will write to {reach} and ask you to show it&rsquo;s yours.</p>
+      {waiting?.code ? <><p className="text-[15px] text-ink-2 leading-relaxed">Prove it&rsquo;s yours now, or wait for Adam to write to {reach}.</p><Prove w={waiting} site={item.url} /></>
+        : <p className="text-[15px] text-ink-2 leading-relaxed">Adam will write to {reach} and ask you to show it&rsquo;s yours.</p>}
       {mine === null && authEnabled && <p className="text-[15px] text-ink-2 leading-relaxed">Editing needs a Priors account. <Link href="/sign-in" onClick={stashReturn} className="text-indigo hover:underline">Make one</Link> and give Adam your handle.</p>}
-      {mine?.handle && <p className="text-[15px] text-ink-2 leading-relaxed">Adam will also ask which Priors page to give access to. Yours is mypriors.com/{mine.handle}.</p>}
     </div>
       : mineAlready ? <div className="claim-body"><Link href={`${benchmarkPath(item.id)}?edit=1` as "/"} className="btn claim-send w-fit inline-flex items-center gap-1.5"><IconPencil size={16} stroke={1.6} aria-hidden="true" />Edit page</Link></div>
-      : waiting ? <div className="claim-body"><p className="claim-wait text-[15px]"><IconClock size={18} stroke={1.6} aria-hidden="true" />Waiting for Adam</p></div>
+      : waiting ? <div className="claim-body"><Status w={waiting} />{waiting.code && <Prove w={waiting} site={item.url} />}</div>
       : <form className="claim-body" noValidate data-backend={send ? "on" : "off"} onSubmit={async (e) => {
         e.preventDefault();
         if (state === "busy") return;
