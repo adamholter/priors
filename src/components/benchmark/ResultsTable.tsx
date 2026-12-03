@@ -230,7 +230,7 @@ function Who({ g, view, tabbable }: { g: Group; view: View; tabbable: boolean })
     {r.launch && <Launch />}
   </span>;
 }
-const Launch = () => <span className="results-launch" title="Launch claim: the lab's own figure, until this benchmark scores the model" data-launch-claim><IconRocket size={12} stroke={1.6} aria-label="Launch claim" /></span>;
+const Launch = () => <span className="results-launch" title="Launch figure, announced at release, until this benchmark's own data scores the model" data-launch-claim><IconRocket size={12} stroke={1.6} aria-label="Launch claim" /></span>;
 
 /** A model's bar: its best effort filled, its other efforts as notches. Hovering a notch names it (state is this bar's own). */
 function ModelBar({ g, view }: { g: Group; view: View }) {

@@ -18,7 +18,8 @@ export const VALS: Record<string, Entry> = {
   "vals-gpqa": { c: ["science", "knowledge"], d: "Graduate-level multiple-choice questions in physics, chemistry and biology, written so the answer is hard to look up. Share correct. Run by Vals AI." },
   "vals-harvey-legal-agent": { c: ["professional", "agentic"], d: "Legal work done by an agent using documents, spreadsheets, presentations and file tools. Harvey's benchmark, run by Vals AI." },
   "vals-index-v2": { c: ["composite"], d: "One score for agent performance across finance, coding and legal tasks, weighted by each field's share of the economy. From Vals AI." },
-  "vals-ioi-v2": { c: ["coding"], d: "Problems from the International Olympiad in Informatics, the top programming contest for high-school students. Vals AI's overall score." },
+  "vals-finance-index": { c: ["composite"], d: "One score for agent performance on finance work: Finance Agent and Excel Modeling for securities and investments, Tax Agent Bench for tax, each weighted by its sector's share of U.S. GDP. From Vals AI." },
+  "vals-ioi-v2": { c: ["coding"],d: "Problems from the International Olympiad in Informatics, the top programming contest for high-school students. Vals AI's overall score." },
   "vals-lcb": { c: ["coding"], d: "Competitive-programming problems collected after models were trained, so answers cannot be memorized. Share solved. Vals AI's run of LiveCodeBench." },
   "vals-legal-research": { c: ["professional", "agentic"], d: "An agent researches legal questions across many areas of US law. Share correct. From Vals AI." },
   "vals-legalbench": { c: ["professional", "reasoning"], d: "A wide range of open-source legal reasoning tasks. Share correct. Run by Vals AI." },
@@ -54,6 +55,7 @@ export const VALS: Record<string, Entry> = {
   "vals-time-horizon-ksp": { c: ["agentic", "games"], d: "A five-day autonomous run through 30 Kerbal Space Program missions. Progress through the missions, with partial credit inside a mission. From Vals AI." },
   "vals-vcb-1-100": { c: ["coding", "agentic"], d: "Extend a working web app across a long chain of requests that build on each other. Vals AI's overall score." },
   "vals-vibe-code-v1-1": { c: ["coding", "agentic"], d: "Build a working web app from scratch from a written request. Vals AI's overall score." },
+  "vals-vibe-code-v1-1-1": { c: ["coding", "agentic"], d: "Build a working web app from scratch from a written request; a browser agent then uses it against hidden tests, and a test passes only if every step works. Same apps as 1.1, graded more strictly. From Vals AI." },
   "vals-voice-code-bench": { c: ["other"], d: "Speech to text on English workplace recordings that contain exact values such as addresses, emails, dates and file paths. Share of tasks where the values come through correctly. From Vals AI." },
   "vals-web-search-index": { c: ["knowledge", "professional", "agentic"], d: "Finance and legal research that needs the web: compares each lab's built-in search with independent search tools. From Vals AI." },
 };

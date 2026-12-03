@@ -17,6 +17,8 @@ export interface ValsSourceConfig {
   description: string;
   eligibleForDefault?: boolean;
   defaultWeight?: number;
+  /** The benchmark id this version replaces. */
+  supersedes?: string;
   /**
    * Component scores an index page carries for versions no standalone page publishes (the Vals Index runs Finance Agent v2.1
    * while /benchmarks/fabv2 still shows v2). Each becomes its own benchmark, its id from the version in `metadata.tasks`.
@@ -494,7 +496,7 @@ export function createValsSource(config: ValsSourceConfig): Source {
         unit: config.unit ?? "percent",
         higherIsBetter: config.higherIsBetter ?? true,
         category: config.category,
-        versionPolicy: { kind: "fresh" },
+        versionPolicy: { kind: "fresh", ...(config.supersedes ? { supersedes: config.supersedes } : {}) },
         lastUpdated: updated,
         eligibleForDefault: config.eligibleForDefault ?? false,
         defaultWeight: config.defaultWeight ?? 0,

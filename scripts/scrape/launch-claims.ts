@@ -27,7 +27,23 @@ export interface LaunchClaim {
    * chart is AA's cost to the cent).
    */
   fillEfforts?: true;
+  /** The figure is the board's own, posted before the data Priors reads carries it (Arena announces a rating before its dataset updates). */
+  fromBoard?: true;
 }
+
+/**
+ * MiniMax M4 (MiniMax, 2026-12-03), from the blog's results table and Table 2 of the technical report; M4 ran at max effort throughout.
+ * Kept: FrontierCode 2.0-AA (AA ran it, and all seven reference scores match AA's board), Terminal-Bench v4.1-AA (all seven match; the
+ * competitor scores are AA's) and FrontierSWE v2 (the references from official traces match the board; M4 is MiniMax's own run).
+ * Left out: ProgramBench (M4 ran in OpenCode, and DeepSeek's and GLM's figures differ from Vals), Terminal-Bench-Science (the
+ * references differ from AA's and Vals' boards), the rows whose boards already list M4 (Vals Index, Vibe Code Bench v1.1.1, Vals
+ * Finance Index, Finance Agent v2.1, EMB, Tax Agent, GDPx, RSI-Infra, FrontierRSI, FrontierCS 2), and the rows nothing here tracks:
+ * SWE-Marathon, SWE-SWEEP, NL2Repo-Pro, Code++, DesignArena HTML, PMPP-Hard, PostTrainBench v1.2, the Agent Arena Index, OSWorld 2.1,
+ * Analog Design Bench, Razavi-Bench, Frontier Finance, Banker Tool Bench and YC-Bench.
+ * Code Arena WebDev is Arena's own launch figure (1731; MiniMax's table has its earlier automatic estimate, 1725): arena.ai blocks
+ * scripts, and the dataset Priors reads had not caught up.
+ */
+const M4 = { model: "MiniMax M4", effort: "max" as const, releaseDate: "2026-12-03", published: "2026-12-03" };
 
 /**
  * GPT-6.2 Astra and Sol (OpenAI, 2026-11-17). The post's charts carry their data (each model at every effort, with score and cost per
@@ -42,6 +58,12 @@ export interface LaunchClaim {
 const BLOG_62 = "https://openai.com/index/introducing-gpt-6-2-astra-sol/";
 
 export const LAUNCH_CLAIMS: LaunchClaim[] = [{
+  ...M4, by: "MiniMax", url: "https://www.minimax.io/blog/m4",
+  scores: { "aa-frontiercode-2-0": 33, "aa-terminalbench-v4-1": 56.6, "frontierswe-v2": 38.8 },
+}, {
+  ...M4, by: "Arena", url: "https://x.com/arena/status/2128512608303247805", fromBoard: true,
+  scores: { "arena-webdev": 1731 },
+}, {
   model: "Gemini 4 Carbon",
   effort: "high",
   releaseDate: "2026-10-28",
@@ -143,7 +165,8 @@ export function applyLaunchClaims(snap: Snapshot, date: string, claims: LaunchCl
       if (carriedAtStart.has(`${vid}|${benchmarkId}`)) continue;
       snap.observations.push({
         benchmarkId, variantId: vid, value, observedAt: date, sourceUrl: c.url,
-        note: `${c.by}'s self-reported launch figure (${c.published}); the board's own result replaces it once it lists the model`,
+        note: c.fromBoard ? `${c.by}'s own launch figure (${c.published}), posted before the data Priors reads carries it; the data replaces it`
+          : `${c.by}'s self-reported launch figure (${c.published}); the board's own result replaces it once it lists the model`,
         details: { launchClaim: { by: c.by, published: c.published } },
       });
       out.added.push(key);

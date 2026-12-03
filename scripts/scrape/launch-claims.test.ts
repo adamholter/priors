@@ -36,6 +36,12 @@ describe("launch claims", () => {
     expect(s.models.find((m) => m.id === "gemini-4-carbon")!.releaseDate).toBe("2026-10-28");
     expect(s.observations.at(-1)!.note).toContain("self-reported");
   });
+  it("says a figure is the board's own when the board posted it before its data did", () => {
+    const s = snapshot();
+    applyLaunchClaims(s, "2026-10-28", [{ ...claim, by: "Arena", fromBoard: true }]);
+    expect(s.observations.at(-1)!.note).toMatch(/^Arena's own launch figure/);
+    expect(s.observations.at(-1)!.note).not.toContain("self-reported");
+  });
   it("does not double a claim carried from the last snapshot", () => {
     const s = snapshot();
     applyLaunchClaims(s, "2026-10-28", [claim]);
