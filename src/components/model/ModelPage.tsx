@@ -1,5 +1,6 @@
 "use client";
 import { categoryName } from "@/data/categories";
+import { EFFORT_BASIS } from "@/data/effort-basis";
 import { SiteFooter } from "@/components/SiteFooter";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { EChartsOption } from "echarts";
@@ -173,7 +174,7 @@ function BenchScatter({ b, rows, modelId, color, plan }: { b: Bench; rows: Row[]
 /** Every result on the benchmark spread along its score (best to the right); this model, the leader and the median marked. */
 function BenchStrip({ b, rows, modelId, color }: { b: Bench; rows: Row[]; modelId: string; color: { lab: string; name: (id: string) => string } }) {
   const { field, mine, lead } = useMemo(() => {
-    const setting = (r: Row) => b.effortBasis ? "best measured setting" : r.effort;
+    const setting = (r: Row) => b.effortBasis ? EFFORT_BASIS[b.effortBasis].row : r.effort;
     const point = (r: Row): StripPoint => ({ key: r.variantId, value: r.value, label: b.effortBasis || r.effort === "default" ? "" : r.effort, tip: `<b>${esc(color.name(r.modelId))} ${esc(setting(r))}</b><br/><span style="font-family:var(--font-jetbrains)">${fmt(b, r.value)} · #${r.rank} of ${rows.length}</span>` });
     const top = rows[0];
     return { field: rows.filter((r) => r.modelId !== modelId).map(point), mine: rows.filter((r) => r.modelId === modelId).map(point), lead: top && top.modelId !== modelId ? { ...point(top), label: color.name(top.modelId) } : undefined };

@@ -43,7 +43,11 @@ export function BenchmarkPage({ snapshot: base, benchmarkId, models, relatives, 
   const [config, setConfig] = useState<IndexConfig>(() => initial ?? benchmarkIndex(snapshot, benchmarkId));
   const patch = useCallback((p: Partial<IndexConfig>) => setConfig((c) => ({ ...c, ...p })), []);
   const resetsOn = usePlanResetsOn(), plansPref = useSubscriptionPlansPref();
-  const result = useMemo(() => computeIndex(snapshot, { ...withPlansPref(withResetsPref(config, resetsOn), plansPref), variants: "all" }, benchmarkView(snapshot, benchmarkId)), [snapshot, config, benchmarkId, resetsOn, plansPref]);
+  const result = useMemo(() => {
+    const r = computeIndex(snapshot, { ...withPlansPref(withResetsPref(config, resetsOn), plansPref), variants: "all" }, benchmarkView(snapshot, benchmarkId));
+    // A score that is not one reasoning effort is not labeled with the effort of the variant it sits on.
+    return b.effortBasis ? { ...r, ranked: r.ranked.map((x) => ({ ...x, variant: { ...x.variant, effort: "default" as const } })) } : r;
+  }, [snapshot, config, benchmarkId, resetsOn, plansPref, b.effortBasis]);
   const pal = useChartPalette();
   const rankingMode = chartVariantMode(config, "ranking"), paretoMode = chartVariantMode(config, "pareto");
   const rows = useMemo(() => rankingRowsOf(result.ranked, config), [result, config]);

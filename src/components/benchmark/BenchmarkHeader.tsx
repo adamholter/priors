@@ -7,6 +7,7 @@ import Link from "next/link";
 import { memo, useId, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { IconAdjustmentsHorizontal, IconAlertTriangle, IconArchive, IconCalendar, IconCalendarEvent, IconCube, IconExternalLink, IconInfoCircle, IconLock, IconLockOpen, IconLockQuestion, IconRosetteDiscountCheck, type Icon } from "@tabler/icons-react";
 import { categoryNames } from "@/data/categories";
+import { EFFORT_BASIS } from "@/data/effort-basis";
 import { breaksFor } from "@/data/series-breaks";
 import type { Benchmark } from "@/data/types";
 import { benchmarkPath } from "@/lib/benchmark-slug";
@@ -26,7 +27,6 @@ type TestState = "private" | "partial" | "public" | "unknown";
 type Frag = ReactElement<{ children?: ReactNode }>;
 
 const TEST_ICON: Record<TestState, Icon> = { private: IconLock, partial: IconLock, public: IconLockOpen, unknown: IconLockQuestion };
-const EFFORT_TIP = "Best measured setting per model, not one reasoning effort.";
 
 interface Caveat {
   id: string;
@@ -49,7 +49,8 @@ interface Facts {
   thin: boolean;
   modelsTip: string;
   updated: { text: string; tip: string };
-  effort: boolean;
+  /** Set when a score is not one reasoning effort. */
+  effort?: Benchmark["effortBasis"];
   caveats: Caveat[];
 }
 
@@ -105,7 +106,7 @@ function useFacts({ b, benchmarkId, quality: view, relatives, models, results, d
         text: shortDay(b.lastUpdated ?? date, date),
         tip: b.stoppedPublishing ? `Not current. Last update ${b.stoppedPublishing}` : b.lastUpdated ? `Updated ${b.lastUpdated}` : `Data as of ${date}`,
       },
-      effort: !!b.effortBasis,
+      effort: b.effortBasis,
       caveats,
     };
   }, [b, benchmarkId, view, relatives, models, results, date, failingSince]);
@@ -163,7 +164,7 @@ function FactRow({ f, b, host }: { f: Facts; b: Benchmark; host: string }) {
     {f.test && TestIcon && <Tip text={f.test.tip} className="bench-top-fact"><TestIcon size={16} stroke={1.6} aria-hidden="true" /><span>{f.test.short}</span></Tip>}
     {f.models > 0 && <Tip text={f.modelsTip} className={`bench-top-fact ${f.thin ? "is-thin" : ""}`}><IconCube size={16} stroke={1.6} aria-hidden="true" /><span><b className="num">{f.models}</b></span></Tip>}
     <Tip text={f.updated.tip} className="bench-top-fact"><IconCalendar size={16} stroke={1.6} aria-hidden="true" /><span>{f.updated.text}</span></Tip>
-    {f.effort && <Tip text={EFFORT_TIP} className="bench-top-fact" data-effort-basis><IconAdjustmentsHorizontal size={16} stroke={1.6} aria-hidden="true" /><span>Best setting</span></Tip>}
+    {f.effort && <Tip text={EFFORT_BASIS[f.effort].tip} className="bench-top-fact" data-effort-basis><IconAdjustmentsHorizontal size={16} stroke={1.6} aria-hidden="true" /><span>{EFFORT_BASIS[f.effort].fact}</span></Tip>}
     {host && <a href={b.url} target="_blank" rel="noreferrer" className="bench-top-source" aria-label={`Source: ${host}`}>
       {b.sourceId === "gamefeel"
         // eslint-disable-next-line @next/next/no-img-element

@@ -1,3 +1,4 @@
+import { EFFORT_BASIS } from "@/data/effort-basis";
 import type { Benchmark, Observation, Variant } from "@/data/types";
 import type { RankedVariant } from "@/engine";
 import { subscriptionShare } from "@/engine";
@@ -19,7 +20,7 @@ export type Row = {
   id: string; variant: Variant; modelId: string; name: string; labId: string;
   /** The reasoning effort, empty when the benchmark has one setting or keeps each model's best across settings. */
   effort: string;
-  /** What the table prints for it: the effort, "best measured" when the board keeps each model's best, else "default". */
+  /** What the table prints for it: the effort, "best measured" or "effort average" when a score is not one effort, else "default". */
   effortLabel: string;
   /** The value drawn on score axes: the published value, else the index score. */
   score: number; text: string;
@@ -59,7 +60,7 @@ export function buildResults({ table, b, hasCost, basis, apiObs, ci, harness, st
     return {
       id: r.variant.id, variant: r.variant, modelId: r.model.id, name: r.model.name, labId: r.model.labId,
       effort: b.effortBasis || r.variant.effort === "default" ? "" : r.variant.effort,
-      effortLabel: b.effortBasis ? "best measured" : r.variant.effort === "default" ? "default" : r.variant.effort,
+      effortLabel: b.effortBasis ? EFFORT_BASIS[b.effortBasis].label : r.variant.effort === "default" ? "default" : r.variant.effort,
       score: raw ?? r.score, text: raw != null ? formatBenchValue(b, raw) : r.score.toFixed(1),
       half: half != null ? formatBenchValue(b, half).replace("%", "") : undefined,
       intervalTitle: interval ? `interval ${formatBenchValue(b, interval[0])} to ${formatBenchValue(b, interval[1])}` : undefined,

@@ -62,8 +62,8 @@ export interface Benchmark {
   sourceId: string; // scraper that produced it
   url: string; // canonical public page
   description: string; // one or two sentences, what it measures
-  /** The value is the model's best across settings, not one effort: the row sits on a variant so it can join others, but must not be read as that effort. */
-  effortBasis?: "best-measured";
+  /** The value is the model's best across settings ("best-measured") or its average over them ("averaged"), not one effort: the row sits on a variant so it can join others, but must not be read as that effort. */
+  effortBasis?: "best-measured" | "averaged";
   /** The publisher's version label ("1.5"), when the source can read one. A change splits the benchmark (scripts/scrape/version-splits.ts). */
   version?: string;
   /** Date the publisher last updated this benchmark's results, when published. */

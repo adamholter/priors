@@ -158,6 +158,11 @@ describe("efforts", () => {
     const one = effortsOf(snap([["a", "high"], ["b", "high"], ["c", "high"], ["d", "high"]], [["a", "low"], ["b", "low"], ["c", "low"], ["d", "low"]]));
     expect([one.score, one.summary]).toEqual([0, "One effort per model"]);
   });
+  it("gives full credit to a board that publishes each model's average over its efforts", () => {
+    const s = snap([["a", "high"], ["b", "high"], ["c", "high"], ["d", "high"]], [["a", "low"], ["b", "low"], ["c", "low"], ["d", "low"]]);
+    s.benchmarks[0].effortBasis = "averaged";
+    expect([effortsOf(s).score, effortsOf(s).summary]).toEqual([100, "Averages several efforts"]);
+  });
   it("does not count a model's unnamed default setting as a second effort, and holds at 50 with too few models", () => {
     const f = effortsOf(snap([["a", "default"], ["a", "high"], ["b", "default"], ["b", "high"]], [["a", "low"], ["b", "low"]]));
     expect([f.score, f.summary]).toEqual([50, "Too few models to tell"]);

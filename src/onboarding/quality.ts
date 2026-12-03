@@ -332,7 +332,9 @@ export function benchmarkQuality(snapshot: Snapshot, cohort: string[] = defaultL
     const staleFrontier = snapshot.date >= FRONTIER_RELEASE_DATE && !!benchmark.lastUpdated && benchmark.lastUpdated < FRONTIER_RELEASE_DATE;
     const serious = !NOT_SERIOUS.has(benchmark.id);
     const dateConfidence = verified ? "verified" as const : researched ? "researched" as const : "unknown" as const;
-    const efforts = effortsCoverage(rows, multiEffort), top = topQuarter(benchmark, rows);
+    // A board that averages efforts tested them, though only one score per model reaches the rows.
+    const averaged = benchmark.effortBasis === "averaged";
+    const efforts = averaged ? { models: 0, several: 0, score: 100 } : effortsCoverage(rows, multiEffort), top = topQuarter(benchmark, rows);
     const size = sizeOf(benchmark), sizeValue = sizeScore(size), many = (n: number) => n.toLocaleString("en-US");
     const released = releaseDate ? new Date(`${releaseDate}T12:00:00Z`) : undefined, ageDays = released ? Math.round((Date.parse(snapshot.date) - released.getTime()) / 86_400_000) : undefined;
     const summaries: Record<QualityFactorId, string> = {
@@ -342,7 +344,7 @@ export function benchmarkQuality(snapshot: Snapshot, cohort: string[] = defaultL
       objectivity: OBJECTIVITY[benchmark.id] != null ? (objectivity >= 85 ? "Exact answers or tests" : objectivity >= 70 ? "Mostly checked automatically" : "Partly judged") : facts.grading ? GRADING_SHORT[facts.grading] : "Not researched",
       frontier: added ? `${added.added} of ${added.of} new models${added.medianDays != null ? `, ${added.medianDays === 0 ? "same day" : `~${added.medianDays}d`}` : ""}` : frontier.total ? `${frontier.measured} of ${frontier.total} top models` : `${measured} models`,
       size: !size ? "Size not known" : size.votes ? `${many(size.tasks)} votes` : `${many(size.tasks)} task${size.tasks === 1 ? "" : "s"}${size.runs ? ` × ${size.runs} runs` : ""}`,
-      efforts: efforts.models < 3 ? "Too few models to tell" : efforts.several ? `${efforts.several} of ${efforts.models} models at 2+ efforts` : "One effort per model",
+      efforts: averaged ? "Averages several efforts" : efforts.models < 3 ? "Too few models to tell" : efforts.several ? `${efforts.several} of ${efforts.models} models at 2+ efforts` : "One effort per model",
       breadth: `${measured} model${measured === 1 ? "" : "s"}`,
     };
     const details: Record<QualityFactorId, [score: number, detail: string]> = {
@@ -352,7 +354,7 @@ export function benchmarkQuality(snapshot: Snapshot, cohort: string[] = defaultL
       objectivity: [objectivity, OBJECTIVITY[benchmark.id] != null ? "Set by hand from how answers are graded." : facts.grading ? `${facts.gradingNote ? facts.gradingNote.replace(/\.$/, "") : GRADING_WORDS[facts.grading]}${facts.selfReported ? "; labs report their own scores" : ""}.` : "Judged from its unit and description; the grading method has not been researched."],
       frontier: [frontierScore, added ? `Scored ${added.added} of the ${added.of} notable models released since Priors began watching it${added.medianDays != null ? `, typically ${added.medianDays === 0 ? "on release day" : `${added.medianDays} day${added.medianDays === 1 ? "" : "s"} after release`}` : ""}.` : frontier.total ? `Has measured ${frontier.measured} of today's ${frontier.total} default lineup models. Too few new models to time how quickly it adds them.` : `${measured} models measured.`],
       size: [sizeValue, !size ? "How many tasks it scores has not been found, so this is held at 50." : size.votes ? `Built on ${many(size.tasks)} votes, counted as ${many(Math.round(size.tasks * SIZE_VOTE))} tasks.` : `Scores ${many(size.tasks)} task${size.tasks === 1 ? "" : "s"}${size.runs ? `, each run ${size.runs} times and averaged` : ""}.`],
-      efforts: [efforts.score, efforts.models < 3 ? "Fewer than three of its models come in more than one reasoning effort, so this is held at 50." : `Measured ${efforts.several} of the ${efforts.models} models that come in more than one reasoning effort at two or more of them.`],
+      efforts: [efforts.score, averaged ? "Runs each model at several reasoning efforts and publishes their average as one score." : efforts.models < 3 ? "Fewer than three of its models come in more than one reasoning effort, so this is held at 50." : `Measured ${efforts.several} of the ${efforts.models} models that come in more than one reasoning effort at two or more of them.`],
       breadth: [coverage, `${measured} model${measured === 1 ? "" : "s"} measured.`],
     };
     const factors: QualityFactor[] = QUALITY_FACTORS.map(({ id, name }) => ({ id, name, score: details[id][0], weight: QUALITY_WEIGHTS[id], points: Math.round(details[id][0] * QUALITY_WEIGHTS[id] * 10) / 10, summary: summaries[id], detail: details[id][1] }));

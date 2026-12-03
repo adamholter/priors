@@ -1,6 +1,7 @@
 "use client";
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { IconClock, IconCoin, IconLetterCase } from "@tabler/icons-react";
+import { EFFORT_BASIS } from "@/data/effort-basis";
 import type { BenchRow, ViewBenchmark } from "@/lib/model-view";
 import { BEST_VALUE_NOTE, BEST_VALUE_TITLE, cardRows, fmtStep, placeOf, secs, tokens, usd, type Eff, type EffortsData } from "@/lib/model-efforts";
 import { InfoIcon } from "../BenchmarkInfo";
@@ -96,7 +97,7 @@ export function EffortRows({ b, mine, of, color, fmt }: { b: Pick<ViewBenchmark,
       <ol className="grid gap-[4px]">
         {mine.map((r) => <li key={r.variantId} className="grid grid-cols-[52px_minmax(0,1fr)_70px] items-center gap-3 text-[12.5px] h-[24px]">
           <span className="num text-[15px]" style={{ color: "var(--indigo)" }}>#{r.rank}</span>
-          <span className="truncate">{b.effortBasis ? "best measured setting" : r.effort === "default" ? "default" : r.effort} <span className="cap">of {of}</span></span>
+          <span className="truncate">{b.effortBasis ? EFFORT_BASIS[b.effortBasis].row : r.effort === "default" ? "default" : r.effort} <span className="cap">of {of}</span></span>
           <span className="num text-right">{fmt(b, r.value)}</span>
         </li>)}
       </ol>
