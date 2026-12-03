@@ -145,6 +145,7 @@ export const LAB_LOGOS: LabLogoEntry[] = [
   { id: "commandcode", name: "Command Code", file: "commandcode.svg", kind: "seller", dark: "flip", aliases: ["command-code"] },
   { id: "ollama", name: "Ollama", file: "ollama.svg", kind: "seller", dark: "flip", aliases: ["ollama-cloud"] },
   { id: "deeprelay", name: "DeepRelay", file: "deeprelay.png", kind: "seller", aliases: ["deep-relay"] },
+  { id: "opendesign", name: "OpenDesign", file: "opendesign.svg", kind: "seller", dark: "flip", aliases: ["open-design"] },
   { id: "aws", name: "AWS", file: "aws.svg", kind: "provider", dark: "flip", aliases: ["amazon-web-services-aws"] },
   { id: "together-ai", name: "Together AI", file: "together-ai.svg", kind: "provider", aliases: ["together", "togetherai"] },
   { id: "groq", name: "Groq", file: "groq.svg", kind: "provider", dark: "flip", aliases: ["groq-inc"] },

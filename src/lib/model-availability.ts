@@ -72,7 +72,7 @@ const SELLERS: { id: string; name: string; plans: RegExp; lab?: string }[] = [
   { id: "cursor", name: "Cursor", plans: /^Cursor\b/, lab: "cursor" }, { id: "kimi", name: "Kimi", plans: /^Kimi\b/, lab: "moonshot" }, { id: "zhipu", name: "Z.ai", plans: /^GLM\b/, lab: "zhipu" }, { id: "minimax", name: "MiniMax", plans: /^MiniMax\b/, lab: "minimax" },
   { id: "xiaomi", name: "Xiaomi", plans: /^MiMo\b/, lab: "xiaomi" }, { id: "tencent", name: "Tencent", plans: /^Tencent\b/, lab: "tencent" }, { id: "alibaba", name: "Alibaba", plans: /^(阿里云|Alibaba\b|Qwen\b)/, lab: "alibaba" }, { id: "mistral", name: "Mistral", plans: /^Mistral\b/, lab: "mistral" },
   { id: "opencode", name: "OpenCode", plans: /^OpenCode\b/ }, { id: "commandcode", name: "Command Code", plans: /^Command Code\b/ }, { id: "factory", name: "Factory", plans: /^Droid\b/ }, { id: "ollama", name: "Ollama", plans: /^Ollama\b/ },
-  { id: "devin", name: "Devin", plans: /^Devin\b/, lab: "cognition" }, { id: "deeprelay", name: "DeepRelay", plans: /^DeepRelay\b/ },
+  { id: "devin", name: "Devin", plans: /^Devin\b/, lab: "cognition" }, { id: "deeprelay", name: "DeepRelay", plans: /^DeepRelay\b/ }, { id: "opendesign", name: "OpenDesign", plans: /^OpenDesign\b/ },
 ];
 const earlier = (a: number[], b: number[]) => { for (let i = 0; i < Math.max(a.length, b.length); i++) { const d = (a[i] ?? Infinity) - (b[i] ?? Infinity); if (d) return d; } return 0; };
 
