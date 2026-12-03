@@ -1979,26 +1979,6 @@ try {
     } finally { await c.context().close(); }
   });
 
-  await check("builder: a preset fills an untouched mix, and opens beside one you made", async () => {
-    const c = await (await browser.newContext({ viewport: { width: 1360, height: 900 } })).newPage();
-    try {
-      await c.goto(`${BASE}/builder`, { waitUntil: "domcontentloaded" });
-      await c.getByRole("button", { name: "Change the mix", exact: true }).click({ timeout: 30000 });
-      const presets = c.getByRole("region", { name: "Presets" }), sliders = c.locator("#mix input[type=range]");
-      await presets.getByRole("button", { name: "Coding", exact: true }).click();
-      await c.waitForFunction(() => document.querySelectorAll("#mix input[type=range]").length >= 3);
-      await c.waitForFunction(() => /Coding/.test(document.querySelector("h1")?.textContent ?? ""));
-      // Changed by hand, it is theirs: another preset joins it as a mix of its own.
-      const n = await sliders.count();
-      await c.getByRole("button", { name: /^Remove / }).first().click();
-      await c.waitForFunction((k) => document.querySelectorAll("#mix input[type=range]").length === k, n - 1);
-      await presets.getByRole("button", { name: "Best overall", exact: true }).click();
-      await c.waitForFunction(() => /Best overall/.test(document.querySelector("h1")?.textContent ?? ""));
-      await mixTitle(c).click();
-      assert.deepEqual(await c.getByRole("menuitemradio").allInnerTexts().then((l) => l.map((t) => t.trim())), ["Coding", "Best overall"]);
-    } finally { await c.context().close(); }
-  });
-
   await check("model page: the cheapest ways to run it are under the name, and bars are three wins and three misses until opened", async () => {
     const c = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
     try {

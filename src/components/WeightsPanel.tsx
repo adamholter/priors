@@ -15,13 +15,11 @@ import { benchmarkFamilies } from "@/lib/benchmark-family";
 import { FamilyGear } from "./FamilyGear";
 import { benchmarkQuality, type BenchmarkQuality } from "@/onboarding/quality";
 import { benchmarkLeaders, leaderReleases } from "@/lib/benchmark-leaders";
-import { presetOf, qualityPresets, type QualityPreset } from "@/lib/quality-presets";
 
-export function WeightsPanel({ snapshot, config: saved, onChange: save, onPreset }: { snapshot: Snapshot; config: IndexConfig; result: IndexResult; onChange: (c: IndexConfig) => void; onPreset: (p: QualityPreset) => void }) {
+export function WeightsPanel({ snapshot, config: saved, onChange: save }: { snapshot: Snapshot; config: IndexConfig; result: IndexResult; onChange: (c: IndexConfig) => void }) {
   // A tick or a slider shows at once; the ranking and charts it changes redraw behind it, so the panel never waits for them.
   const [config, preview] = useOptimistic(saved);
   const onChange = (c: IndexConfig) => startTransition(() => { preview(c); save(c); });
-  const pickPreset = (p: QualityPreset) => startTransition(() => { preview({ ...config, weights: p.weights }); onPreset(p); });
   const [open, setOpen] = useState(false);
   const picker = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -61,8 +59,6 @@ export function WeightsPanel({ snapshot, config: saved, onChange: save, onPreset
   // Who is on top of each benchmark right now, shown as a lab-colored dot.
   const leaders = useMemo(() => benchmarkLeaders(snapshot), [snapshot]);
   const quality = useMemo(() => new Map(benchmarkQuality(snapshot).map((q) => [q.id, q])), [snapshot]);
-  const presets = useMemo(() => qualityPresets(snapshot), [snapshot]);
-  const preset = presetOf(presets, config.weights);
   const labs = useMemo(() => new Map(snapshot.labs.map((l) => [l.id, l.color])), [snapshot]);
   const tiers = useMemo(() => tierBenchmarks(listable, quality, leaderReleases(snapshot), snapshot.date), [listable, snapshot, quality]);
   const [by, setBy] = useState<"topic" | "source">("topic");
@@ -101,11 +97,6 @@ export function WeightsPanel({ snapshot, config: saved, onChange: save, onPreset
 
   return (
     <div className="grid gap-5">
-      <section className="grid gap-2" aria-label="Presets">
-        <div className="mix-presets">{presets.map((p) => <button key={p.id} type="button" aria-pressed={preset?.id === p.id} title={p.blurb} onClick={() => pickPreset(p)}>{p.name}</button>)}</div>
-        <p className="text-[12px] leading-[1.5] text-ink-2">{preset ? `${preset.blurb}, weighted by quality.` : "Presets pick the highest-quality benchmarks and weight them by quality."} <Link href="/benchmarks/methodology" className="underline underline-offset-2 hover:text-ink" transitionTypes={["nav-forward"]}>How quality is scored</Link></p>
-      </section>
-
       <div className="grid gap-2.5">
         {active.map((b) => {
           const share = shareOf(b.id), req = isRequired(b.id);

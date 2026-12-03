@@ -33,7 +33,6 @@ import { usePageMixes } from "./use-page-mixes";
 import { openCopyOf, openedFromPage, tabPageKey } from "@/lib/page-mixes";
 import { SourceLine } from "./SourceLine";
 import { derivedMixName } from "@/lib/mix-name";
-import { presetMix, presetOf, qualityPresets, type QualityPreset } from "@/lib/quality-presets";
 import { REFERENCE_ID, REFERENCE_LABEL, indexNote, isAAWeights, isPristineDefault, restorable, withoutPristineDefault } from "@/lib/default-index";
 import { CalculationSettings } from "./CalculationSettings";
 import { methodScoreAxis, ScoreAxisContext } from "./chart/score-axis";
@@ -221,16 +220,6 @@ export function Builder({ snapshot: base, initialIndices }: { snapshot: Snapshot
     setActiveId(id);
     return { id, name };
   };
-  // A preset takes the place of a mix nobody made (AA's index, an empty mix, another preset as it came) and opens beside one that was.
-  const applyPreset = (p: QualityPreset) => {
-    track("preset_used", { preset: p.id });
-    const unmade = mixEmpty || isAAWeights(active) || !!presetOf(qualityPresets(snapshot), active.weights), open = indices.find((i) => i.id !== active.id && presetOf([p], i.weights));
-    setMixChoice(true);
-    if (open) { setActiveId(open.id); return; }
-    const id = unmade ? active.id : `i${Date.now().toString(36)}`, mix = { ...presetMix(p, id), highlight: active.highlight };
-    setIndices((l) => unmade ? l.map((i) => (i.id === active.id ? mix : i)) : [...l, mix]);
-    setActiveId(id);
-  };
   // AA's index is one click away, as a reference to compare against, but not a tab nobody asked for.
   const addReference = () => { setIndices((l) => (l.some((i) => i.id === REFERENCE_ID) ? l : [...l, { ...aaIndexMix(snapshot), id: REFERENCE_ID }])); setActiveId(REFERENCE_ID); };
   // A mix from your page opens beside the others (or is switched to, when a copy is already open), tied to the page so saving updates it.
@@ -268,7 +257,7 @@ export function Builder({ snapshot: base, initialIndices }: { snapshot: Snapshot
             <p className="cap mb-1">{result.benchmarks.length} benchmark{result.benchmarks.length === 1 ? "" : "s"} · {new Set(result.ranked.map((r) => r.model.id)).size} models<span className="sm:hidden"> · data as of {snapshot.date}</span></p>
             {indices.length === 1 && !isAAWeights(active) && <button type="button" onClick={addReference} className="cap block underline underline-offset-2 mb-1">{REFERENCE_LABEL}</button>}
             {!isAAWeights(active) && indexNote(active, "yours") ? <p className="cap mb-4 text-ink-2">{indexNote(active, "yours")}</p> : <div className="mb-4" />}
-            <WeightsPanel snapshot={snapshot} config={active} result={result} onChange={update} onPreset={applyPreset} />
+            <WeightsPanel snapshot={snapshot} config={active} result={result} onChange={update} />
             <p className="cap mt-3">Or <Link href="/rank" className="underline underline-offset-2 hover:text-ink" transitionTypes={["nav-forward"]}>rank a few models</Link> and let Priors fit the weights.</p>
             </>}
             <CalculationSettings trigger={mixOpen} config={active} result={result} snapshot={snapshot} onChange={update}>
