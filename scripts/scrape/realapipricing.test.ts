@@ -137,8 +137,8 @@ describe("Real API Pricing subscriptions", () => {
     const got = parseSubscriptions({ ...payload, points: [point("claude_max_5x::claude-sonnet-5.5", "Claude Max 5x", "Anthropic", 0.003, { model_display: "Claude Sonnet 5.5", confidence: "low", list_price: { cached: 0.1, input: 2, output: 10, currency: "USD" } }), point("droid_max::claude-sonnet-5.5", "Droid Max", "Anthropic", 0.04, { model_display: "Claude Sonnet 5.5", price_usd: 200 }), point("thin_plan::claude-sonnet-5.5", "Thin Plan", "Anthropic", 0.001, { model_display: "Claude Sonnet 5.5", confidence: "low" })] }, conventions, channels).find((r) => r.modelLabel === "Claude Sonnet 5.5")!;
     expect(got).toMatchObject({ value: 0.003, details: { plan: "Claude Max 5x" } });
   });
-  it("labels Max 20x as Ultra, the name it sells under now, at the price Real API Pricing measured", () => {
-    expect(row("Claude Fable 5").details).toMatchObject({ plans: expect.arrayContaining([expect.objectContaining({ plan: "Claude Ultra", usdPerMtok: 0.16 })]) });
+  it("labels Max 20x as Ultra, the name it sells under now, at Real API Pricing's allowance (Fable's on the shared limit)", () => {
+    expect(row("Claude Fable 5").details).toMatchObject({ plans: expect.arrayContaining([expect.objectContaining({ plan: "Claude Ultra", usdPerMtok: 0.08 })]) });
     expect(JSON.stringify(row("Claude Fable 5").details)).not.toContain("Max 20x");
   });
   const computed = rows.filter((r) => !(r.details as { source?: string; sameAs?: string }).source && !(r.details as { sameAs?: string }).sameAs && r.sourceUrl !== VIBE);
@@ -284,10 +284,17 @@ describe("Real API Pricing subscriptions", () => {
     expect(details.readings?.map((r) => r.id)).toEqual(["shared", "own"]);
     expect(details.readings?.[1].ratio).toBeCloseTo(0.0734, 4);
   });
+  it("prices Real API Pricing's half-capped Fable points on the shared weekly limit, and leaves other models and other sellers' Fable alone", () => {
+    const rows = parseSubscriptions({ ...payload, points: [...payload.points, point("claude_max_20x::claude-fable-5.1", "Claude Max 20x", "Anthropic", 0.115741, { model_display: "Claude Fable 5.1" }), point("droid_max::claude-fable-5.1", "Droid Max", "Anthropic", 0.197941, { model_display: "Claude Fable 5.1" })] }, conventions, channels);
+    const plans = (rows.find((r) => r.modelLabel === "Claude Fable 5.1")!.details as { plans: { plan: string; usdPerMtok: number; halfCap?: boolean }[] }).plans;
+    expect(plans.find((p) => /Ultra|Max 20x/.test(p.plan))).toMatchObject({ usdPerMtok: 0.115741 / 2, halfCap: true });
+    expect(plans.find((p) => p.plan === "Droid Max")).toMatchObject({ usdPerMtok: 0.197941 });
+    expect(plans.find((p) => p.plan === "Droid Max")!.halfCap).toBeUndefined();
+  });
   it("takes the biggest subsidy, and low-confidence rows only when they are the lab's own and it has nothing surer", () => {
     expect(row("GPT 5.6 Sol")).toMatchObject({ value: 0.0155, details: { plan: "ChatGPT Pro 20x", feeUsd: 200, confidence: "medium" } });
     expect(row("Claude Opus 5.5")).toMatchObject({ value: 0.0055, details: { plan: "Claude Max 5x", confidence: "high" } });
-    expect(row("Claude Fable 5")).toMatchObject({ value: 0.16, details: { confidence: "low" } });
+    expect(row("Claude Fable 5")).toMatchObject({ value: 0.08, details: { confidence: "low", plans: [{ usdPerMtok: 0.08, halfCap: true }] } });
   });
   it("records the workload mix and the source's list price in USD", () => {
     expect(row("Claude Opus 5.5").details).toMatchObject({ mix: { cache: 0.97, input: 0, cacheWrite: 0.025, output: 0.005 } });

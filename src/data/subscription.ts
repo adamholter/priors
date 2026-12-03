@@ -67,12 +67,13 @@ export interface SubscriptionDetails {
   listUntil?: string;
   /** This figure is early: see `PlanCaveat`. */
   preliminary?: PlanCaveat;
-  plans: { plan: string; feeUsd?: number; usdPerMtok: number; confidence: string; preliminary?: PlanCaveat }[];
+  /** `halfCap`: the plan lets this model use half its weekly limit; the price is on the shared limit, and the "own" reading doubles it. */
+  plans: { plan: string; feeUsd?: number; usdPerMtok: number; confidence: string; preliminary?: PlanCaveat; halfCap?: boolean }[];
   /** A curated share read two ways; the first is `ratio`. An index picks another with `planReading`. */
   readings?: PlanReading[];
 }
 
-/** One reading of a curated share of API price (Fable 5.2: the shared weekly limit, or only the Fable a plan can buy). */
+/** One reading of a share of API price (Fable: the shared weekly limit, or only the Fable a plan can buy). */
 export interface PlanReading { id: string; name: string; ratio: number; note: string }
 
 export interface SubscriptionPrice {
@@ -265,13 +266,16 @@ export function subscriptionPrices(snapshot: Snapshot, picks: Record<string, str
       continue;
     }
     const want = labOf && chosen[labOf.get(modelId) ?? ""], pick = want !== undefined ? d?.plans?.find((p) => currentPlanName(p.plan) === currentPlanName(want) && positive(p.usdPerMtok)) : undefined;
-    const value = pick?.usdPerMtok ?? rowValue;
+    // A half-capped plan (Fable 5 and 5.1 on Claude Max) is priced on the shared limit; the "own" reading counts only the half the model can use.
+    const capped = (pick ?? d?.plans?.find((p) => currentPlanName(p.plan) === currentPlanName(d.plan)))?.halfCap;
+    const value = (pick?.usdPerMtok ?? rowValue) * (capped && reading === "own" ? OWN_HALF : 1);
+    const read = capped ? { reading: reading === "own" ? "own" : "shared" } : {};
     if (!positive(value)) continue;
     const prices = d?.listPrice ?? aaPrices.get(modelId);
     if (!d?.mix || !prices) continue;
     const api = blendedApiPrice(prices, d.mix);
     const aaList = d.listUntil ? aaPrices.get(modelId) : undefined, aaCost = aaList ? { aaCostRatio: value / blendedApiPrice(aaList, d.mix) } : {};
-    if (positive(api)) { out.set(modelId, pick ? { ratio: value / api, ...aaCost, plan: planDisplayName(pick.plan), feeUsd: pick.feeUsd, confidence: pick.confidence, ...(pick.preliminary ? { preliminary: pick.preliminary } : {}) } : { ratio: value / api, ...aaCost, plan: planDisplayName(d.plan), feeUsd: d.feeUsd, confidence: d.confidence, ...(d.preliminary ? { preliminary: d.preliminary } : {}) }); mixes.set(modelId, d.mix); }
+    if (positive(api)) { out.set(modelId, pick ? { ratio: value / api, ...aaCost, ...read, plan: planDisplayName(pick.plan), feeUsd: pick.feeUsd, confidence: pick.confidence, ...(pick.preliminary ? { preliminary: pick.preliminary } : {}) } : { ratio: value / api, ...aaCost, ...read, plan: planDisplayName(d.plan), feeUsd: d.feeUsd, confidence: d.confidence, ...(d.preliminary ? { preliminary: d.preliminary } : {}) }); mixes.set(modelId, d.mix); }
   }
   // A model assumed to match another's subsidy pays that model's share, whatever its own list price (a free tier is not a plan's subsidy).
   // Its label follows the plan the other model is priced at ("Google AI Pro (assumed same as Argon)").
@@ -317,12 +321,24 @@ export function subscriptionPrices(snapshot: Snapshot, picks: Record<string, str
   return out;
 }
 
-/** Models whose plan rate has more than one reading, with the readings (the first is the default). Empty while the snapshot has none. */
+/** What the "own" reading multiplies a half-capped plan's price by: the model may use half of the weekly limit. */
+const OWN_HALF = 2;
+const halfReadings = (ratio: number): PlanReading[] => [
+  { id: "shared", name: "Shared limit", ratio, note: "Counts what Fable takes from the weekly limit it shares with other Claude models. Fable stops at half the limit." },
+  { id: "own", name: "Fable only", ratio: ratio * OWN_HALF, note: "Only the Fable a plan can buy, priced as if the half of the weekly limit it cannot use went unused." },
+];
+
+/** Models whose plan rate has more than one reading, with the readings (the first is the default): curated rows first, then half-capped plan rows. Empty while the snapshot has none. */
 export function planReadings(snapshot: Snapshot): { modelId: string; name: string; readings: PlanReading[] }[] {
-  const variants = columnsOf(snapshot).modelOf, names = new Map(snapshot.models.map((m) => [m.id, m.name])), out = new Map<string, PlanReading[]>();
+  const variants = columnsOf(snapshot).modelOf, names = new Map(snapshot.models.map((m) => [m.id, m.name])), out = new Map<string, PlanReading[]>(), capped = new Set<string>();
   for (const o of observationsOf(snapshot, SUBSCRIPTION_BENCHMARK)) {
-    const readings = (o.details as unknown as SubscriptionDetails | undefined)?.readings;
-    if (readings && readings.length > 1) out.set(variants.get(o.variantId) ?? o.variantId.split("@")[0], readings);
+    const d = o.details as unknown as SubscriptionDetails | undefined, modelId = variants.get(o.variantId) ?? o.variantId.split("@")[0];
+    if (d?.readings && d.readings.length > 1) out.set(modelId, d.readings);
+    else if (d?.plans?.some((p) => p.halfCap)) capped.add(modelId);
+  }
+  if (capped.size) {
+    const prices = subscriptionPrices(snapshot);
+    for (const id of capped) { const p = prices.get(id); if (p?.reading) out.set(id, halfReadings(p.ratio)); }
   }
   return [...out].map(([modelId, readings]) => ({ modelId, name: names.get(modelId) ?? modelId, readings }));
 }

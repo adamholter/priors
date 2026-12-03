@@ -13,7 +13,7 @@
 import type { Source, ScrapeResult, RawRow } from "../../../src/data/types";
 import { normalizeLabel } from "../../../src/data/normalize";
 import { blendedApiPrice, offPeakOf, planDisplayName, SUBSCRIPTION_BENCHMARK, type PlanCaveat, type SubscriptionDetails, type TokenMix } from "../../../src/data/subscription";
-import { BUDGET_PLANS, LEGACY_PLANS, type BudgetRates, LIST_PRICES_UNTIL, PLAN_CHANGES, PLAN_MULTIPLES, SUBSIDY_ASSUMPTIONS, SUBSIDY_OVERRIDES, planUsageEstimates } from "./subscription-overrides";
+import { BUDGET_PLANS, FABLE_HALF_CAP, LEGACY_PLANS, type BudgetRates, LIST_PRICES_UNTIL, PLAN_CHANGES, PLAN_MULTIPLES, SUBSIDY_ASSUMPTIONS, SUBSIDY_OVERRIDES, planUsageEstimates } from "./subscription-overrides";
 
 const SITE = "https://realapipricing.com";
 const REPO = "https://github.com/FeiZhuLulu/real-api-pricing";
@@ -25,6 +25,8 @@ type Point = {
   price_usd?: number | null; real_usd_per_mtok: number; confidence: string; unmetered?: boolean; data_date?: string | null;
   /** Set on curated budget points only. */
   preliminary?: PlanCaveat;
+  /** Real API Pricing counted only the half of the week this model may use; the price here is on the whole shared limit (`FABLE_HALF_CAP`). */
+  halfCap?: true;
 };
 export type Points = { generatedAt: string; points: Point[] };
 export type Conventions = { usdPerCny: number; standardTokenMix: TokenMix; lowCacheTokenMix: TokenMix; anthropicTokenMix: { cache: number; cacheWrite: number; output: number } };
@@ -99,7 +101,7 @@ export function parseSubscriptions(json: Points, conventions: Conventions, chann
   const budgets = budgetPoints(conventions, now).filter((b) => budgetOf(b.id)?.supersedes || !json.points.some((p) => p.id === b.id));
   const statedIds = new Set([...stated.map((p) => p.id), ...budgets.filter((b) => budgetOf(b.id)?.supersedes).map((b) => b.id)]);
   // OpenCode's own list is complete, so a model Real API Pricing still shows on Go but OpenCode dropped goes too.
-  for (const p of [...withMultiples(json.points.filter((p) => !statedIds.has(p.id) && !(stated.length && isOpenCodeGo(p.id))).map(changed)), ...budgets, ...stated]) {
+  for (const p of [...withMultiples(json.points.filter((p) => !statedIds.has(p.id) && !(stated.length && isOpenCodeGo(p.id))).map(changed).map(onSharedLimit)), ...budgets, ...stated]) {
     if (p.billing !== "subscription" || p.unmetered || !(p.real_usd_per_mtok > 0)) continue;
     const group = channelOf(p.id) === p.vendor ? byModel : resold;
     (group.get(p.model) ?? group.set(p.model, []).get(p.model)!).push(p);
@@ -141,10 +143,10 @@ export function parseSubscriptions(json: Points, conventions: Conventions, chann
     const details: SubscriptionDetails = {
       plan: name(pick), feeUsd: pick.price_usd ?? undefined, confidence: pick.confidence, mix: mixOf(pick.workload), dataDate: pick.data_date ?? undefined, ...(pick.preliminary ? { preliminary: pick.preliminary } : {}),
       ...(list ? { listPrice: { cached: list.cached / rate, input: list.input / rate, output: list.output / rate } } : {}), ...(until ? { listUntil: until.until } : {}),
-      plans: [...all].sort(cheaper).map((p) => ({ plan: name(p), feeUsd: p.price_usd ?? undefined, usdPerMtok: priceOf(p), confidence: p.confidence, ...(p.preliminary ? { preliminary: p.preliminary } : {}) })),
+      plans: [...all].sort(cheaper).map((p) => ({ plan: name(p), feeUsd: p.price_usd ?? undefined, usdPerMtok: priceOf(p), confidence: p.confidence, ...(p.preliminary ? { preliminary: p.preliminary } : {}), ...(p.halfCap ? { halfCap: true as const } : {}) })),
     };
     const budget = budgetOf(pick.id);
-    rows.push({ benchmarkId: SUBSCRIPTION_BENCHMARK, modelLabel: label, value: pick.real_usd_per_mtok, sourceUrl: budget?.source ?? SITE, note: `${name(pick)}${pick.price_usd ? `, $${pick.price_usd}/month` : ""}; ${pick.confidence} confidence; ${note}${budget ? `; ${budget.note}` : ""}`, details: details as unknown as Record<string, unknown> });
+    rows.push({ benchmarkId: SUBSCRIPTION_BENCHMARK, modelLabel: label, value: pick.real_usd_per_mtok, sourceUrl: budget?.source ?? SITE, note: `${name(pick)}${pick.price_usd ? `, $${pick.price_usd}/month` : ""}; ${pick.confidence} confidence; ${note}${pick.halfCap ? "; Real API Pricing counts only Fable's half of the weekly limit, priced here on the shared limit like Fable 5.2" : ""}${budget ? `; ${budget.note}` : ""}`, details: details as unknown as Record<string, unknown> });
   };
   // Speed tiers and previews ("-fast", "-flashx", "-preview") normalize onto their base model; a
   // price for one must not be shown as the other's, so the label has to survive normalization whole.
@@ -234,6 +236,11 @@ export function parseSubscriptions(json: Points, conventions: Conventions, chann
     (rows[rows.length - 1].details as unknown as SubscriptionDetails).listOnly = true;
   }
   return rows;
+}
+
+/** A half-capped Fable point on the whole weekly limit: the same fee buys twice the tokens' worth of the shared pool. */
+export function onSharedLimit(p: Point): Point {
+  return FABLE_HALF_CAP.test(p.id) ? { ...p, real_usd_per_mtok: p.real_usd_per_mtok / 2, halfCap: true } : p;
 }
 
 /** A point measured before a plan's allowance changed, priced at the allowance it sells with now. */

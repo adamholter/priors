@@ -11,7 +11,7 @@ import "./plan-picker.css";
 /** `multiple`: how many times the fee in API value the lab's models get on the plan (median), when measured. */
 type Lab = { labId: string; name: string; plans: { plan: string; feeUsd?: number; models: number; multiple?: number }[]; median: { plan: string; models: number }[] };
 export interface PlanOptions { labs: Lab[]; value: Record<string, string>; onChange: (labId: string, plan?: string) => void; onReset: () => void }
-/** Two readings of a model's plan rate (Fable 5.2), from `planReadingSettings`. */
+/** Two readings of a model's plan rate (Fable), from `planReadingSettings`. */
 export type PlanReading = { models: { name: string }[]; options: { id: string; name: string; note: string }[]; value: string; onChange: (id: string) => void };
 interface Props { id: string; plans: PlanOptions; basis: { value: CostBasis; onChange: (basis: CostBasis) => void } }
 
@@ -39,12 +39,12 @@ function StudentOfferCard({ offer }: { offer: StudentOffer }) {
   </div>;
 }
 
-/** Fable 5.2's two readings as a two-way switch, with what each means on hover. */
+/** Fable's two readings as a two-way switch, with what each means on hover. */
 export function PlanReadingSwitch({ reading }: { reading: PlanReading }) {
-  const label = `${reading.models.map((m) => m.name).join(", ")} counts`;
+  const names = reading.models.map((m) => m.name), label = `${names.length > 1 && names.every((n) => /Fable/.test(n)) ? "Fable" : names.join(", ")} counts`;
   return <div className="pp-reading">
     <span title={reading.options.map((o) => `${o.name}: ${o.note}`).join("\n\n")}>{label}<IconInfoCircle size={13} stroke={1.6} aria-hidden="true" /></span>
-    <div role="group" aria-label={`${reading.models.map((m) => m.name).join(", ")} plan rate`}>{reading.options.map((o) => <button key={o.id} type="button" aria-pressed={reading.value === o.id} title={o.note} onClick={() => reading.onChange(o.id)}>{o.name}</button>)}</div>
+    <div role="group" aria-label={`${names.join(", ")} plan rate`}>{reading.options.map((o) => <button key={o.id} type="button" aria-pressed={reading.value === o.id} title={o.note} onClick={() => reading.onChange(o.id)}>{o.name}</button>)}</div>
   </div>;
 }
 

@@ -5,7 +5,7 @@ import { computeIndex, type IndexConfig } from "../engine";
 import { decodeIndex, encodeIndex } from "../lib/url";
 import { clientSnapshot } from "./client-snapshot";
 import { countedResets, extraWeeks, hasFableGrant, planResetBoosts, planResetNote, planResetRows, resetBoostFor } from "./plan-resets";
-import { blendedApiPrice, currentPlanName, CODEX_LIMITS_BENCHMARK, measuredTokenMixes, offPeakOf, peakKind, planDisplayName, subscriptionPlanOptions, subscriptionPrices, SUBSCRIPTION_BENCHMARK, tokenPrice, type SubscriptionDetails } from "./subscription";
+import { blendedApiPrice, currentPlanName, CODEX_LIMITS_BENCHMARK, measuredTokenMixes, offPeakOf, peakKind, planDisplayName, planReadings, subscriptionPlanOptions, subscriptionPrices, SUBSCRIPTION_BENCHMARK, tokenPrice, type SubscriptionDetails } from "./subscription";
 
 const standard = { cache: 0.97, input: 0.025, output: 0.005 };
 const plan = (name: string, extra: Partial<SubscriptionDetails> = {}): Record<string, unknown> => ({ plan: name, feeUsd: 20, confidence: "high", mix: standard, plans: [], ...extra });
@@ -431,3 +431,18 @@ describe("preliminary plan figures", () => {
   });
 });
 
+
+describe("half-capped Fable plans", () => {
+  it("prices them on the shared limit by default, doubles them under the Fable-only reading, and offers both", () => {
+    const s = snap();
+    s.observations = s.observations.map((o) => o.benchmarkId === SUBSCRIPTION_BENCHMARK && o.variantId === "a@max"
+      ? { ...o, details: { ...(o.details as object), plan: "Claude Max", plans: [{ plan: "Claude Max", usdPerMtok: 0.00419, confidence: "low", halfCap: true }] } } : o);
+    const shared = subscriptionPrices(s).get("a")!, own = subscriptionPrices(s, {}, { reading: "own" }).get("a")!;
+    expect(shared.reading).toBe("shared");
+    expect(own.reading).toBe("own");
+    expect(own.ratio).toBeCloseTo(shared.ratio * 2, 10);
+    expect(subscriptionPrices(s, { anthropic: "Claude Max" }, { reading: "own" }).get("a")!.ratio).toBeCloseTo(shared.ratio * 2, 10);
+    expect(subscriptionPrices(s, {}, { reading: "own" }).get("b")!.ratio).toBe(subscriptionPrices(s).get("b")!.ratio);
+    expect(planReadings(s)).toMatchObject([{ modelId: "a", readings: [{ id: "shared", ratio: shared.ratio }, { id: "own", ratio: shared.ratio * 2 }] }]);
+  });
+});

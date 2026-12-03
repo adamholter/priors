@@ -27,12 +27,20 @@ export interface SubsidyOverride {
 /** One reading of a curated share of API price. `id` is what an index stores to pick it (`planReading`). */
 export interface SubsidyReading { id: string; name: string; ratio: number; note: string }
 
+/**
+ * Claude's Max plans stop Fable at half the weekly limit, and Real API Pricing counts only that half for Fable 5 and 5.1 (the plan's Opus tokens × 0.5
+ * ÷ Fable's weight). Priors prices every Fable model on the shared limit by default, as it does Fable 5.2 (Adam, November 11): the other half goes to
+ * other models, so these points' token price is halved. The "own" reading multiplies it back to Real API Pricing's figure. Remove a model here if Real
+ * API Pricing stops applying the cap to it.
+ */
+export const FABLE_HALF_CAP = /^claude_max_(5x|20x)::claude-fable-5(\.1)?$/;
+
 /** Opus 5.5's share of API price on Claude Ultra, from Real API Pricing's measured row. The Fable 5.2 readings are multiples of it. */
 const OPUS_ULTRA_SHARE = 0.015135;
 const FABLE_READINGS: SubsidyReading[] = [
   {
     id: "shared", name: "Shared limit", ratio: OPUS_ULTRA_SHARE * 2.4267,
-    note: "A Fable dollar priced at what it burns of the weekly limit it shares with Opus ($34.2 of Fable vs $14.1 of Opus per 1% of the week): 2.4x Opus' rate. Fable stops at half the limit.",
+    note: "A Fable dollar priced at what it burns of the weekly limit it shares with Opus ($14.1 of Fable vs $34.2 of Opus per 1% of the week): 2.4x Opus' rate. Fable stops at half the limit.",
   },
   {
     id: "own", name: "Fable only", ratio: OPUS_ULTRA_SHARE * (3421 / 705),
@@ -53,7 +61,7 @@ export const SUBSIDY_OVERRIDES: SubsidyOverride[] = [
   // API Pricing applies the cap. Revisit this entry when it does.
   {
     modelId: "claude-fable-5.2", label: "Claude Fable 5.2", plan: "Claude Ultra", feeUsd: 200, ratio: FABLE_READINGS[0].ratio, readings: FABLE_READINGS, confidence: "medium", source: "https://x.com/theo/status/2119960608816988596", checked: "2026-11-11",
-    note: "Measured on one Max 20x (now Ultra) account, 1.1M requests through November 9, 2026. Fable 5.2 stops at half the weekly limit. Per 1% of the week, Fable burned $34.2 of API value and Opus 5.5 $14.1, so a Fable dollar uses 2.4 times as much of the shared limit: 2.4 times Opus 5.5's share of API price, the default. Counting only the Fable a plan can buy ($705 a week in its half, against $3,421 for a full week of Opus 5.5) gives 4.9 times, the other reading. Real API Pricing's first sample (Claude Pro, November 9) gives 2.5 and 5.1 times. A second Ultra account read 1.8 and 3.6 times, but it applied a banked Fable reset in its window, which made Fable look cheaper per point of the week, so it is not evidence for the rate.",
+    note: "Measured on one Max 20x (now Ultra) account, 1.1M requests through November 9, 2026. Fable 5.2 stops at half the weekly limit. 1% of the week buys $14.1 of Fable 5.2 at API prices and $34.2 of Opus 5.5, so a Fable dollar uses 2.4 times as much of the shared limit: 2.4 times Opus 5.5's share of API price, the default. Counting only the Fable a plan can buy ($705 a week in its half, against $3,421 for a full week of Opus 5.5) gives 4.9 times, the other reading. Real API Pricing's first sample (Claude Pro, November 9) gives 2.5 and 5.1 times. A second Ultra account read 1.8 and 3.6 times, but it applied a banked Fable reset in its window, which made Fable look cheaper per point of the week, so it is not evidence for the rate.",
   },
 ];
 
