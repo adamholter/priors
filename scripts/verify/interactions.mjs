@@ -2145,7 +2145,7 @@ try {
       const rows = chart.locator(".chart-left-row");
       assert.equal(await rows.count(), count, "one row per model left out");
       await rows.first().locator("button").click();
-      await p.waitForFunction((n) => { const t = document.querySelector("#cost details[data-chart-left-out] summary .chart-eye-count")?.textContent; return !t || Number(t) < n; }, count, { timeout: 5000 });
+      await p.waitForFunction((n) => { const t = document.querySelector("#cost details[data-chart-left-out] summary .chart-eye-count")?.textContent; return !t || Number(t) < n; }, count, { timeout: 15000 }); // the chart redraws first; GitHub's runners took over 5 s
       // K shows the lab key over the plot and a second K takes it away (the mouse is off the chart, where a rest would also show it).
       await p.mouse.move(5, 5);
       await p.locator("#cost [role=img]").focus();
