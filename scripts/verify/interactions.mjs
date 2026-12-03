@@ -1771,6 +1771,10 @@ try {
       await hydrated(see);
       await see.click();
       await c.locator("#panel-benchmarks article").first().waitFor({ timeout: 10000 });
+      // Its tab starts on all of them: an old model has little among the current boards.
+      await c.goto(`${BASE}/models/aa-palm-2?tab=benchmarks`, { waitUntil: "networkidle" });
+      assert.equal(await c.getByRole("button", { name: "All", exact: true }).getAttribute("aria-pressed"), "true");
+      await c.waitForFunction(() => document.querySelectorAll("#panel-benchmarks .mp-rows li").length > 10);
     } finally { await c.context().close(); }
   });
 

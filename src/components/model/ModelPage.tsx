@@ -52,7 +52,11 @@ export function ModelPage({ view, summary, availability, initialTab, othersUrl, 
   const [tab, setTab] = useState<ModelTab>(initialTab);
   // The benchmarks tab fetches the long list the first time it is opened.
   const [listed, setListed] = useState(initialTab === "benchmarks");
-  const [filter, setFilter] = useState<BenchFilter>(FIRST_FILTER);
+  // A model a ranking leaves out is mostly an older one, with little among the current boards: its list starts with all of them.
+  const unranked = mine.length === 0;
+  const first = useMemo<BenchFilter>(() => (unranked ? { ...FIRST_FILTER, scope: "all" } : FIRST_FILTER), [unranked]);
+  const [filter, setFilter] = useState(first), [wasUnranked, setWasUnranked] = useState(unranked);
+  if (unranked !== wasUnranked) { setWasUnranked(unranked); setFilter(first); }
   const spot = useRef<HTMLDivElement>(null);
   const show = useCallback((t: ModelTab) => {
     setTab(t);
@@ -65,7 +69,7 @@ export function ModelPage({ view, summary, availability, initialTab, othersUrl, 
     const top = spot.current?.getBoundingClientRect().top ?? 0;
     if (top < 0) window.scrollTo({ top: top + window.scrollY, behavior: "instant" });
   }, []);
-  const list = useCallback((patch: Partial<BenchFilter>) => { setFilter({ ...FIRST_FILTER, ...patch }); show("benchmarks"); }, [show]);
+  const list = useCallback((patch: Partial<BenchFilter>) => { setFilter({ ...first, ...patch }); show("benchmarks"); }, [first, show]);
   /** The address of a tab, in the ranking on screen. */
   const hrefOf = (t: ModelTab) => `/models/${encodeURIComponent(model.id)}?${new URLSearchParams({ r: current, ...(t === "overview" ? {} : { tab: t }) })}`;
   // Links from before the tabs (`#availability`) still land on the plans and providers.
