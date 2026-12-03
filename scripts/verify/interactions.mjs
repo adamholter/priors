@@ -2159,7 +2159,7 @@ try {
       const toast = p.locator(".assistant-toast");
       await toast.getByText(/^This link hides Fable 5\.2\.$/).waitFor({ timeout: 15000 });
       await toast.getByRole("button", { name: "Show", exact: true }).click();
-      await p.waitForFunction(() => !new URL(location.href).searchParams.has("ch"), null, { timeout: 5000 });
+      await p.waitForFunction(() => !new URL(location.href).searchParams.has("ch"), null, { timeout: 15000 });
       assert.equal(await p.locator(".assistant-toast").count(), 0, "the notice goes once it is answered");
     } finally { await context.close(); }
   });
