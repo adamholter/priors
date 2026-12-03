@@ -11,6 +11,7 @@ import type { RankSummary } from "@/lib/model-rank-text";
 import { modelAvailability } from "@/lib/model-availability";
 import { pageMeta } from "@/lib/site-meta";
 import { modelDescription, modelStanding } from "@/lib/og-model";
+import { modelTab } from "@/lib/model-tabs";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +29,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { id } = await params;
-  const { r } = await searchParams;
+  const { r, tab } = await searchParams;
   const snapshot = await loadSnapshot();
   const m = snapshot?.models.find((x) => x.id === id);
   if (!snapshot || !m) notFound();
@@ -51,5 +52,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const listed: [string, IndexConfig][] = [["preset:general", presetConfig(snapshot, "preset:general")], ["preset:aa", presetConfig(snapshot, "preset:aa")], ...(own ? [[OWN_KEY, own.config] as [string, IndexConfig]] : [])];
   const ranks = Object.fromEntries(listed.map(([k, c]): [string, RankSummary] => [k, k === key ? { ...sizeOf(c), standing: here } : summarize(snapshot, c, id)]));
   const standing = await isSearchBot() ? modelStanding(snapshot, id) : null;
-  return <ModelLoader view={view} availability={modelAvailability(snapshot, id)} rankingKey={key} modelId={id} rank={typeof r === "string" ? r : undefined} summary={standing ? modelDescription(standing) : undefined} ranks={ranks} own={own ?? undefined} />;
+  return <ModelLoader view={view} availability={modelAvailability(snapshot, id)} rankingKey={key} modelId={id} rank={typeof r === "string" ? r : undefined} tab={modelTab(tab)} summary={standing ? modelDescription(standing) : undefined} ranks={ranks} own={own ?? undefined} />;
 }

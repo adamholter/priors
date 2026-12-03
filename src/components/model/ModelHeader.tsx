@@ -1,6 +1,10 @@
 "use client";
 import Link from "next/link";
+import { LabLogo } from "@/components/LabLogo";
+import { bestValue } from "@/lib/best-value";
+import type { ModelAvailability } from "@/lib/model-availability";
 import type { ModelView } from "@/lib/model-view";
+import { usd } from "@/lib/plan-text";
 import { OWN_KEY, rankParam, type RankingOption } from "@/lib/model-ranking-param";
 import { pct, unrankedLine, type RankSummary } from "@/lib/model-rank-text";
 import type { OwnRanking } from "@/lib/model-ranks";
@@ -10,7 +14,7 @@ import { RankMenu } from "./RankMenu";
 import { labPath } from "@/lib/lab-path";
 
 export interface ModelHeaderProps {
-  view: ModelView; summary?: string; labC: string;
+  view: ModelView; summary?: string; availability?: ModelAvailability;
   options: RankingOption[]; current: string; onPick: (param: string) => void;
   /** Where the model stands in each ranking on offer, by option key; a ranking not yet worked out is missing. */
   ranks: Record<string, RankSummary | undefined>;
@@ -20,7 +24,7 @@ export interface ModelHeaderProps {
   pending: boolean; error: string; retry: () => void;
   /** The picker opened or closed. */
   onMenu: (open: boolean) => void;
-  /** Open "All N benchmarks" and bring it to the top of the screen. */
+  /** Open the list of every benchmark. */
   onShowAll: () => void;
 }
 
@@ -28,8 +32,8 @@ export interface ModelHeaderProps {
  * The model's name and facts at the left, its score at the right: the number, its place, the ranking it is placed in (a menu that
  * lists where the model stands in every ranking), and for a model no standard ranking places, the ranking made from its own benchmarks.
  */
-export function ModelHeader({ view, summary, labC, options, current, onPick, ranks, own, pending, error, retry, onMenu, onShowAll }: ModelHeaderProps) {
-  const { model, lab, mine, measured } = view;
+export function ModelHeader({ view, summary, availability, options, current, onPick, ranks, own, pending, error, retry, onMenu, onShowAll }: ModelHeaderProps) {
+  const { model, lab, mine } = view;
   const top = mine[0];
   const cur = options.find((o) => rankParam(o) === current) ?? options[0];
   const onOwn = cur?.key === OWN_KEY;
@@ -37,16 +41,18 @@ export function ModelHeader({ view, summary, labC, options, current, onPick, ran
   const computing = pending && !top;
   const align = usePhone() ? "left" : "right";
   return (
-    <section className="grid gap-5 sm:grid-cols-[1fr_auto] items-end">
+    <section className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_auto] items-end">
       {/* On a phone the score comes before Compare, so it is on the first screen. */}
       <div className="max-sm:contents">
-        <div className="min-w-0">
-          <p className="cap flex items-center gap-2"><i className="inline-block w-2.5 h-2.5 rounded-full" style={{ background: labC }} />{lab ? <Link href={labPath(lab.id) as "/"} prefetch={false} className="hover:text-ink">{lab.name}</Link> : null}{model.releaseDate && ` · released ${model.releaseDate}`}</p>
-          <h1 className="text-[44px] leading-[1.05] mt-2">{model.name}</h1>
-          {summary && <p className="text-[13.5px] text-ink-2 mt-2 max-w-[70ch]">{summary}</p>}
-          <p className="text-[13.5px] text-ink-2 mt-2">Measured on {measured} benchmarks.</p>
+        <div className="min-w-0 grid gap-2.5">
+          <div className="flex items-center gap-3 min-w-0">
+            {lab && <LabLogo lab={lab.id} name={lab.name} color={lab.color} size={34} />}
+            <h1 className="mp-h1">{model.name}</h1>
+          </div>
+          {summary && <p className="text-[13.5px] text-ink-2 max-w-[70ch]">{summary}</p>}
+          <Facts view={view} availability={availability} onShowAll={onShowAll} />
         </div>
-        <Link href={`/models/${encodeURIComponent(model.id)}/compare` as "/"} prefetch={false} className="btn-quiet inline-flex items-center mt-3 justify-self-start max-sm:order-4 max-sm:mt-0 max-sm:min-h-[44px]">Compare</Link>
+        <Link href={`/models/${encodeURIComponent(model.id)}/compare` as "/"} prefetch={false} className="sm:hidden btn-quiet inline-flex items-center justify-self-start order-4 min-h-[44px]">Compare</Link>
       </div>
       <div className="min-w-0 max-sm:order-2 grid gap-2 justify-items-end text-right max-sm:justify-items-start max-sm:text-left">
         {computing ? <Computing /> : top ? (
@@ -62,6 +68,28 @@ export function ModelHeader({ view, summary, labC, options, current, onPick, ran
       </div>
     </section>
   );
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const day = (iso: string) => { const [y, m, d] = iso.split("-").map(Number); return d ? `${MONTHS[m - 1]} ${d}, ${y}` : iso; };
+const tokenCount = (n: number) => (n >= 1e6 ? `${+(n / 1e6).toFixed(n % 1e6 ? 1 : 0)}M` : `${Math.round(n / 1000)}k`);
+
+/** The loose facts about a model, as one line: who made it and when, how widely it is measured, and what it costs and holds. */
+function Facts({ view, availability, onShowAll }: { view: ModelView; availability?: ModelAvailability; onShowAll: () => void }) {
+  const { model, lab, measured, mine, cost } = view;
+  const api = availability ? bestValue(availability).api : undefined;
+  const speed = cost.rows.find((r) => r.id === mine[0]?.id)?.speed;
+  const context = Math.max(0, ...(availability?.providers.map((p) => p.context ?? 0) ?? []));
+  const items = [
+    lab && <Link key="lab" href={labPath(lab.id) as "/"} prefetch={false} className="mp-link">{lab.name}</Link>,
+    model.releaseDate && <span key="date" title={`Released ${model.releaseDate}`}>{day(model.releaseDate)}</span>,
+    <button key="n" type="button" className="mp-link hit" onClick={onShowAll}>{measured} benchmark{measured === 1 ? "" : "s"}</button>,
+    api && <span key="price" title={`Cheapest API: ${api.provider}`}>{usd(api.input!)} in, {usd(api.output!)} out per 1M</span>,
+    speed != null && speed > 0 && <span key="speed" title="Output speed">{Math.round(speed)} tok/s</span>,
+    context > 0 && <span key="context">{tokenCount(context)} context</span>,
+    model.openWeights && <span key="open">Open weights</span>,
+  ].filter(Boolean);
+  return <p className="mp-facts">{items.map((x, i) => <span key={i}>{x}</span>)}</p>;
 }
 
 /** The info icon beside a ranked score: what the number is, and what is estimated in it. */

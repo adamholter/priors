@@ -21,7 +21,7 @@ import type { Unranked } from "@/lib/model-rank-text";
  * when a visitor's own ranking or pricing choice asks for something else (`ModelLoader`).
  */
 export interface ModelView {
-  model: { id: string; name: string; releaseDate?: string };
+  model: { id: string; name: string; releaseDate?: string; openWeights?: boolean };
   lab?: { id: string; name: string; color?: string };
   labColors: Record<string, string | undefined>;
   builderHref: string;
@@ -44,6 +44,8 @@ export interface ModelView {
   strengths?: { name: string; axes: RadarAxis[]; me: RadarModel; leader?: RadarModel; median: RadarPoint[]; place: ({ n: number; rank: number } | null)[]; models: number; mixName: string };
   /** Where the model stands in each category, over every current benchmark that measured it, not only this ranking's. */
   domains?: ModelDomains;
+  /** Its best and worst places: on this ranking's benchmarks when at least six place it, else on every current benchmark with a real field. */
+  ends: { best: EndBench[]; worst: EndBench[] };
   /** What the benchmark cards' cost per task is priced at: a subscriber's plan (models without one at API price), or API list price. */
   costBasis: CostBasis;
   cost: { rows: CostRow[]; floor: number; hasFree: boolean; models: number; token?: TokenPrice; timeNote?: string; apiDefaultEffort?: string };
@@ -56,7 +58,13 @@ export interface ViewField {
   variants: { id: string; modelId: string; effort: string; cost?: number }[];
   names: Record<string, string>;
 }
+/** One benchmark's place for this model, at its best setting: `place` runs from 1 (first of the models measured) to 0 (last). */
+export interface EndBench extends Pick<Benchmark, "id" | "name" | "unit"> { value: number; rank: number; of: number; place: number; /** The effort that got the result, when it is a lower one than the ranking scores the model at. */ effort?: string }
 export interface ViewBenchmark extends Pick<Benchmark, "id" | "name" | "category" | "unit" | "higherIsBetter" | "effortBasis"> {
+  /** An older version, a sub-board or a board its publisher stopped updating. */
+  old?: true;
+  /** Every category it sits in, main one first, when there is more than one. */
+  categories?: Benchmark["category"][];
   /** Results, best first: an index into `variants` and the score. */
   v: number[]; value: number[];
 }
@@ -139,6 +147,38 @@ const DOMAIN_MIN_BENCHMARKS = 2;
 const DOMAIN_MIN_MODELS = 5;
 type Standing = Map<string, Map<string, { sum: number; n: number }>>;
 
+/** Benchmarks a newer version has replaced. */
+const olderIds = (snapshot: Snapshot) => new Set(snapshot.benchmarks.map((b) => b.versionPolicy?.kind === "fresh" ? b.versionPolicy.supersedes : b.versionPolicy?.kind === "fallback" ? b.versionPolicy.fallbackTo : undefined));
+const isOld = (b: Benchmark, older: Set<string | undefined>) => !!b.variantOf || !!b.stoppedPublishing || older.has(b.id);
+
+/** Efforts from least to most. A result whose source states no effort is filed under the highest, so only a lower one is worth naming. */
+const EFFORT_ORDER = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
+
+/** Where this model places on a benchmark among the models measured, each at its best result. `scored` is the effort the ranking scores it at: a best result from a lower one says so. */
+export function modelPlace(rows: Pick<BenchRow, "modelId" | "value" | "effort">[], modelId: string, scored?: string, basis?: Benchmark["effortBasis"]): Pick<EndBench, "value" | "rank" | "of" | "place" | "effort"> | undefined {
+  const seen = new Set<string>();
+  let at = -1, value = 0, effort = "";
+  for (const r of rows) if (!seen.has(r.modelId)) { if (r.modelId === modelId) { at = seen.size; value = r.value; effort = r.effort; } seen.add(r.modelId); }
+  const lower = !!scored && !basis && EFFORT_ORDER.includes(effort) && EFFORT_ORDER.indexOf(effort) < EFFORT_ORDER.indexOf(scored);
+  return at < 0 ? undefined : { value, rank: at + 1, of: seen.size, place: seen.size > 1 ? 1 - at / (seen.size - 1) : 1, ...(lower ? { effort } : {}) };
+}
+
+/** Each end of a model's places: shown at most this many. */
+const ENDS = 4;
+/** A ranking with fewer places than this cannot be split into best and worst, so every current benchmark is used. */
+const ENDS_FROM_MIX = 6;
+function ends(snapshot: Snapshot, modelId: string, scored: string | undefined, inMix: Benchmark[], measured: Benchmark[], perBench: Map<string, BenchRow[]>): ModelView["ends"] {
+  const older = olderIds(snapshot);
+  const placed = (list: Benchmark[], floor: number) => list.flatMap((b): EndBench[] => {
+    const at = modelPlace(perBench.get(b.id) ?? [], modelId, scored, b.effortBasis);
+    return at && at.of >= floor ? [{ id: b.id, name: b.name, unit: b.unit, ...at }] : [];
+  });
+  const mix = placed(inMix, 2);
+  const pool = mix.length >= ENDS_FROM_MIX ? mix : placed(measured.filter((b) => !isOld(b, older) && categoriesOf(b).some((c) => !NOT_A_DOMAIN.has(c))), DOMAIN_MIN_MODELS * 2);
+  const sorted = pool.sort((a, b) => b.place - a.place || b.of - a.of || a.name.localeCompare(b.name)), k = Math.min(ENDS, Math.ceil(sorted.length / 2));
+  return { best: sorted.slice(0, k), worst: sorted.slice(Math.max(k, sorted.length - ENDS)).reverse() };
+}
+
 /**
  * Each model's average standing per category. On one benchmark a model's standing is its place among
  * the ranking's models measured there, from 1 (best) to 0 (worst), at its best setting; a category
@@ -146,7 +186,7 @@ type Standing = Map<string, Map<string, { sum: number; n: number }>>;
  * two categories counts in both.
  */
 function standing(snapshot: Snapshot, perBench: Map<string, BenchRow[]>, field: Set<string>): Standing {
-  const older = new Set(snapshot.benchmarks.map((b) => b.versionPolicy?.kind === "fresh" ? b.versionPolicy.supersedes : b.versionPolicy?.kind === "fallback" ? b.versionPolicy.fallbackTo : undefined));
+  const older = olderIds(snapshot);
   const out: Standing = new Map();
   for (const b of snapshot.benchmarks) {
     if (b.proxy || b.variantOf || b.stoppedPublishing || older.has(b.id)) continue;
@@ -187,9 +227,10 @@ function measuredIn(snapshot: Snapshot, modelId: string, mix: IndexConfig, perBe
 function fieldOf(snapshot: Snapshot, list: Benchmark[], perBench: Map<string, BenchRow[]>): ViewField {
   const variants: ViewField["variants"] = [], at = new Map<string, number>(), names: ViewField["names"] = {};
   const modelNames = new Map(snapshot.models.map((m) => [m.id, m.name]));
-  const benchmarks = list.map(({ id, name, category, unit, higherIsBetter, effortBasis }): ViewBenchmark => {
-    const rows = perBench.get(id)!;
-    return { id, name, category, unit, higherIsBetter, ...(effortBasis ? { effortBasis } : {}), value: rows.map((r) => r.value), v: rows.map((r) => {
+  const older = olderIds(snapshot);
+  const benchmarks = list.map((b): ViewBenchmark => {
+    const { id, name, category, unit, higherIsBetter, effortBasis } = b, rows = perBench.get(id)!;
+    return { id, name, category, unit, higherIsBetter, ...(effortBasis ? { effortBasis } : {}), ...(isOld(b, older) ? { old: true as const } : {}), ...(categoriesOf(b).length > 1 ? { categories: categoriesOf(b) } : {}), value: rows.map((r) => r.value), v: rows.map((r) => {
       let i = at.get(r.variantId);
       if (i === undefined) { i = variants.length; at.set(r.variantId, i); variants.push({ id: r.variantId, modelId: r.modelId, effort: r.effort, cost: r.cost }); names[r.modelId] = modelNames.get(r.modelId) ?? r.modelId; }
       return i;
@@ -221,7 +262,7 @@ export function modelView(snapshot: Snapshot, modelId: string, mix: IndexConfig,
   const first = best[0]?.model;
   const panels = () => (strict ? shared.panels ??= panelValues(snapshot, shown.ranked, mix) : panelValues(snapshot, shown.ranked, mix));
   return {
-    model: { id: model.id, name: model.name, releaseDate: model.releaseDate },
+    model: { id: model.id, name: model.name, releaseDate: model.releaseDate, ...(model.openWeights ? { openWeights: true } : {}) },
     lab: lab && { id: lab.id, name: lab.name, color: lab.color },
     labColors: Object.fromEntries(snapshot.labs.map((l) => [l.id, l.color])),
     builderHref: `/builder?${prettyQuery(encodeIndices([mix]))}`,
@@ -236,8 +277,9 @@ export function modelView(snapshot: Snapshot, modelId: string, mix: IndexConfig,
     others: others.length, otherField: inlineOthers ? fieldOf(snapshot, others, perBench) : undefined,
     strengths: mine.length ? strengths(modelId, mix.name, radar()) : undefined,
     domains: domains(modelId, table, first && { id: first.id, name: first.name, labId: first.labId }, best.length),
+    ends: ends(snapshot, modelId, mine[0]?.variant.effort, inMix, [...inMix, ...others], perBench),
     costBasis: effectiveBasis(costConfig.costBasis, hasSubscriptionPrices(snapshot)),
-    cost: mine.length ? costSide(snapshot, modelId, shown.ranked, mix, panels()) : { rows: [], floor: 0, hasFree: false, models: 0 },
+    cost: mine.length ? costSide(snapshot, modelId, shown.ranked, mix, panels()) : { rows: [], floor: 0, hasFree: false, models: 0, token: tokenPrice(snapshot, modelId, mix.subscriptionPlans) },
   };
 }
 

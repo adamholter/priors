@@ -1768,11 +1768,11 @@ try {
       await c.goto(`${BASE}/models/aa-palm-2`, { waitUntil: "domcontentloaded" });
       await c.getByText("Not ranked", { exact: true }).first().waitFor({ timeout: 10000 });
       await c.getByRole("button", { name: /^See its \d+ benchmarks/ }).click();
-      await c.locator("details[open] article").first().waitFor({ timeout: 10000 });
+      await c.locator("#panel-benchmarks article").first().waitFor({ timeout: 10000 });
     } finally { await c.context().close(); }
   });
 
-  await check("model page: the HTML carries no dataset, and the closed benchmark list and off-screen charts are not drawn", async () => {
+  await check("model page: the HTML carries no dataset, and closed tabs and off-screen charts are not drawn", async () => {
     const c = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
     c.on("pageerror", (e) => errors.push(`${c.url()}: ${e.message}`));
     try {
@@ -1784,10 +1784,12 @@ try {
       await c.getByText(/#\d+ of \d+ models/).waitFor({ timeout: 30000 });
       const nodes = await c.evaluate(() => document.getElementsByTagName("*").length);
       assert.ok(nodes < 8000, `model page has ${nodes} DOM nodes`);
-      const all = c.locator("details", { has: c.locator("summary", { hasText: /^All \d+ benchmarks/ }) });
-      await all.locator("summary").click();
-      await all.locator("article").first().waitFor({ timeout: 30000 });
-      assert.ok(await all.locator("article").count() > 10, "opening the list draws its cards");
+      // Cost charts say what they compare against; the effort table's column icons are images too.
+      assert.equal(await c.locator('#panel-effort [role=img][aria-label*="against"] svg, #panel-benchmarks article').count(), 0, "a closed tab draws charts");
+      const list = c.locator("#panel-benchmarks");
+      await c.getByRole("tab", { name: "Benchmarks" }).click();
+      await list.getByRole("button", { name: "Charts" }).click();
+      await c.waitForFunction(() => document.querySelectorAll("#panel-benchmarks article").length > 10, null, { timeout: 30000 });
     } finally { await c.context().close(); }
   });
 
@@ -1854,10 +1856,9 @@ try {
       await c.waitForLoadState("networkidle");
       const data = () => seen.filter((u) => /\/api\/snapshot/.test(u)).length;
       assert.equal(data(), 0, "a plain visit downloads the dataset");
-      // The long list arrives when it opens.
-      const all = c.locator("details", { has: c.locator("summary", { hasText: /^All \d+ benchmarks/ }) });
-      await all.locator("summary").click();
-      await all.locator("article").first().waitFor({ timeout: 10000 });
+      // The long list arrives when its tab opens.
+      await c.getByRole("tab", { name: "Benchmarks" }).click();
+      await c.waitForFunction(() => document.querySelectorAll("#panel-benchmarks .mp-rows li").length >= 30, null, { timeout: 10000 });
       assert.equal(data(), 0, "opening the list downloads the dataset");
       // The header's own "About this score" icon is server drawn: it opens its note with the mix link and needs no dataset.
       await c.getByRole("button", { name: "About this score" }).click();
@@ -1865,11 +1866,12 @@ try {
       assert.equal(data(), 0, "the score's note downloads the dataset");
       await c.keyboard.press("Escape");
       // A benchmark's details do need the dataset (a benchmark's "About <name>" button, not the page's own notes: the header's score and ranking, the efforts' best value).
-      await c.getByRole("button", { name: /^About (?!(this (score|ranking)|best value)$)/ }).first().click();
+      await c.getByRole("button", { name: /^About (?!(this (score|ranking)|these categories|best value)$)/ }).first().click();
       await c.locator("dialog.bench-dialog[open] h3", { hasText: "Top models" }).waitFor({ timeout: 30000 });
       assert.equal(data(), 1, "the details load the dataset once");
       await c.keyboard.press("Escape");
       // The other standard ranking draws the same page from the dataset, and a link to it is drawn by the server.
+      await c.getByRole("tab", { name: "Overview" }).click();
       await c.getByRole("button", { name: /^Ranking to place this model in/ }).click();
       await c.getByRole("menuitemradio", { name: /Artificial Analysis/ }).click();
       await c.locator("button[aria-haspopup=menu][aria-busy=false]", { hasText: "Artificial Analysis" }).waitFor({ timeout: 30000 });
@@ -1892,7 +1894,7 @@ try {
       c.on("request", (r) => seen.push(r.url()));
       await c.reload({ waitUntil: "networkidle" });
       assert.ok(seen.some((u) => /\/api\/snapshot/.test(u)), "a pricing choice needs the dataset");
-      await c.locator("p.num").first().waitFor();
+      await c.getByText(/#\d+ of \d+ models/).waitFor();
     } finally { await context.close(); }
   });
 
@@ -1999,16 +2001,54 @@ try {
     } finally { await c.context().close(); }
   });
 
-  await check("model page: the cheapest ways to run it are under the name, and bars are three wins and three misses until opened", async () => {
+  await check("model page: the overview shows the cheapest ways to run it, and the ranking's bars are three wins and three misses until opened", async () => {
     const c = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
     try {
       await c.goto(`${BASE}/models/claude-opus-5.5`, { waitUntil: "networkidle" });
       await c.locator("[data-best-value]").getByText("Best subscription value").waitFor({ timeout: 30000 });
+      await c.getByRole("tab", { name: "Benchmarks" }).click();
       const strengths = c.locator("section", { has: c.getByRole("heading", { name: "Strengths" }) });
       assert.deepEqual([await strengths.getByRole("group", { name: "Wins" }).locator("li").count(), await strengths.getByRole("group", { name: "Misses" }).locator("li").count()], [3, 3]);
       const all = strengths.getByRole("button", { name: /^Show all \d+ benchmarks/ }), n = Number(/\d+/.exec(await all.innerText())[0]);
       await all.click();
       assert.equal(await strengths.locator("ol li").count(), n);
+    } finally { await c.context().close(); }
+  });
+
+  await check("model page: four tabs hold the page, a link opens one, and the overview leads into the others", async () => {
+    const c = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+    c.on("pageerror", (e) => errors.push(`${c.url()}: ${e.message}`));
+    try {
+      const html = await (await c.goto(`${BASE}/models/claude-opus-5.5?tab=run`, { waitUntil: "networkidle" })).text();
+      const selected = () => c.locator("[role=tab][aria-selected=true]").innerText();
+      assert.equal(await selected(), "Where to run it", "a link names the tab");
+      assert.match(html, /Reasoning effort/, "the other tabs are in the page the server draws");
+      const run = c.getByRole("tab", { name: "Where to run it" });
+      await hydrated(run);
+      await run.focus();
+      await c.keyboard.press("ArrowRight");
+      assert.equal(await selected(), "Overview", "arrows move between tabs and wrap");
+      assert.doesNotMatch(c.url(), /tab=/);
+      await c.getByRole("button", { name: "All plans and providers" }).click();
+      assert.equal(await selected(), "Where to run it");
+      await c.locator("#panel-run [data-availability]").waitFor();
+      await c.getByRole("tab", { name: "Effort and cost" }).click();
+      await c.locator('#panel-effort [role=img][aria-label*="against"] svg').first().waitFor({ timeout: 30000 });
+      assert.match(c.url(), /[?&]tab=effort/);
+      // A category on the overview opens the benchmarks behind it, with the model's standing there.
+      await c.getByRole("tab", { name: "Overview" }).click();
+      await c.getByRole("button", { name: "Coding benchmarks" }).click();
+      assert.equal(await selected(), "Benchmarks");
+      assert.equal(await c.getByRole("combobox", { name: "Category" }).inputValue(), "coding");
+      assert.match(await c.locator("[data-category-standing]").innerText(), /^#\d+ of \d+ in Coding/);
+      await c.waitForFunction(() => document.querySelectorAll("#panel-benchmarks .mp-rows li").length > 10);
+      // Pinned, the bar names the model, and a new tab starts at its top.
+      await c.mouse.wheel(0, 3000);
+      await c.locator(".mp-tabbar-lead").waitFor();
+      await c.getByRole("tab", { name: "Where to run it" }).click();
+      await c.waitForFunction(() => Math.round(document.querySelector(".mp-tabbar").getBoundingClientRect().top) === 0 && scrollY < 600);
+      await c.goto(`${BASE}/models/claude-opus-5.5#availability`, { waitUntil: "networkidle" });
+      await c.waitForFunction(() => document.querySelector("[role=tab][aria-selected=true]")?.textContent === "Where to run it");
     } finally { await c.context().close(); }
   });
 

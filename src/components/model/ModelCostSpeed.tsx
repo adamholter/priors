@@ -2,10 +2,10 @@
 import { useEffect, useMemo, useState } from "react";
 import type { EChartsOption } from "echarts";
 import { money } from "@/lib/metrics";
-import type { TokenPrice } from "@/data/subscription";
 import type { CostRow, ModelView } from "@/lib/model-view";
 import { CONTAIN_AXIS_LABELS, insideLabels, useChartPalette, useEChart } from "../chart/echarts";
 import { FieldStrip, type StripPoint } from "./FieldStrip";
+import { NearView } from "../near-view";
 import { escapeSvg as esc } from "../chart/export-frame";
 
 type Metric = { id: string; title: string; better: "lower" | "higher"; word: string; log: boolean; fmt: (v: number) => string; tick?: (v: number) => string; of: (r: CostRow) => number | undefined };
@@ -21,7 +21,7 @@ const effortOf = (r: CostRow) => (r.effort === "default" ? "" : r.effort);
  * for this model are named rather than hidden.
  */
 export function ModelCostSpeed({ data, modelId, name, color }: { data: ModelView["cost"]; modelId: string; name: string; color: string }) {
-  const { rows, floor, hasFree, models, token, timeNote, apiDefaultEffort } = data;
+  const { rows, floor, hasFree, models, timeNote, apiDefaultEffort } = data;
   const metrics = useMemo<Metric[]>(() => [
     // A free tier has no place on a log axis; it sits on the floor left of the cheapest paid cost.
     { id: "cost", title: "Cost per task", better: "lower", word: "cheapest", log: true, fmt: (v) => (v === floor ? "free" : money(v)), tick: money, of: (r) => (r.costUsd === 0 ? floor : r.costUsd && r.costUsd > 0 ? r.costUsd : undefined) },
@@ -36,31 +36,13 @@ export function ModelCostSpeed({ data, modelId, name, color }: { data: ModelView
   return (
     <section className="grid gap-4">
       <div className="flex items-baseline justify-between border-b hairline pb-2"><h2 className="text-[26px]">Cost and speed</h2><span className="cap">{models ? `against ${models} ranked models` : ""}</span></div>
-      {withCost && <ScoreCost rows={rows} floor={floor} hasFree={hasFree} modelId={modelId} color={color} />}
+      {withCost && <NearView height={300}><ScoreCost rows={rows} floor={floor} hasFree={hasFree} modelId={modelId} color={color} /></NearView>}
       {has.length > 0 && <div className="grid gap-x-8 gap-y-6 lg:grid-cols-2">{has.map((m) => <MetricCard key={m.id} m={m} ranked={rows} mine={mineAll} modelId={modelId} color={color} />)}</div>}
       {has.some((m) => m.id === "tpt") && timeNote && <p className="cap">Time per task: {timeNote}.</p>}
       {apiDefaultEffort && <p className="cap" data-api-default-effort>API default effort: {apiDefaultEffort}, per Artificial Analysis.</p>}
-      <TokenPriceCard price={token} />
       {missing.length > 0 && <p className="cap">Not measured for {name}: {missing.map((m) => m.title.toLowerCase()).join(", ")}{missing.some((m) => m.id === "cost") ? " (no published API price yet)" : ""}.</p>}
     </section>
   );
-}
-
-const HARNESS: Record<string, string> = { claudeAgent: "Claude Code", codex: "Codex", opencode: "OpenCode", cursor: "Cursor" };
-const perM = (v: number) => `$${v >= 0.01 ? v.toFixed(3) : v.toPrecision(2)}`;
-const pct = (v: number) => `${(v * 100).toFixed(v >= 0.1 ? 1 : 2)}%`;
-const day = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-
-/** What a million of this model's tokens cost, and where the token mix behind that number comes from. */
-function TokenPriceCard({ price }: { price?: TokenPrice }) {
-  if (!price) return null;
-  const { mix, measured, apiUsd, standardUsd, subscription } = price;
-  return <div className="grid gap-1" data-token-price>
-    <h3 className="text-[18px]">Token price</h3>
-    <p className="flex flex-wrap items-baseline gap-x-5"><span><span className="num text-[20px] text-indigo">{perM(apiUsd)}</span> <span className="cap">per 1M tokens at API prices</span></span>{subscription && <span><span className="num text-[20px] text-indigo">{perM(subscription.usd)}</span> <span className="cap">on {subscription.plan}</span></span>}</p>
-    <p className="cap">{pct(mix.cache)} cache read · {pct(mix.input)} fresh input · {pct(mix.cacheWrite ?? 0)} cache write · {pct(mix.output)} output</p>
-    <p className="cap">{measured ? <>Measured from T3 Code usage in {HARNESS[measured.harness] ?? measured.harness}, {day(measured.start)} to {day(measured.end)}, {measured.confidence} confidence. One app&rsquo;s users, not everyone&rsquo;s. {perM(standardUsd)} at the standard 97 / 2.5 / 0.5 mix.</> : <>Assumed mix: no measured T3 Code usage for this model.</>}</p>
-  </div>;
 }
 
 function MetricCard({ m, ranked, mine, modelId, color }: { m: Metric; ranked: CostRow[]; mine: CostRow[]; modelId: string; color: string }) {
@@ -86,7 +68,7 @@ function MetricCard({ m, ranked, mine, modelId, color }: { m: Metric; ranked: Co
         <span className="cap shrink-0">{rank === 1 ? `${m.word} of ${of}` : `#${rank} ${m.word} of ${of}`}</span>
       </div>
       <p className="num text-[22px] leading-none" style={{ color: "var(--indigo)" }}>{m.fmt(head.v)}{effortOf(head.r) && <span className="cap ml-2 align-middle">at {effortOf(head.r)}</span>}</p>
-      <FieldStrip field={field} mine={points} lead={lead} color={color} fmt={m.fmt} tick={m.tick} log={m.log} aria={`${m.title}: this model against ${of - 1} other models`} height={140} />
+      <NearView height={140}><FieldStrip field={field} mine={points} lead={lead} color={color} fmt={m.fmt} tick={m.tick} log={m.log} aria={`${m.title}: this model against ${of - 1} other models`} height={140} /></NearView>
     </article>
   );
 }
