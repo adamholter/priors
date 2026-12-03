@@ -43,7 +43,7 @@ try {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const mobile = await context.newPage();
     try {
-      for (const route of ["/explore", "/compare?a=preset:aa&b=preset:general", "/models/claude-opus-5.5", "/model-finder", "/builder", "/privacy", "/skill", "/import", "/cli", "/tools", "/request", "/history"]) {
+      for (const route of ["/explore", "/compare?a=preset:aa&b=preset:general", "/models/claude-opus-5.5", "/model-finder", "/builder", "/privacy", "/skill", "/import", "/cli", "/tools", "/request", "/sitemap"]) {
         await mobile.goto(`${BASE}${route}`, { waitUntil: "domcontentloaded" });
         await mobile.waitForTimeout(800);
         const widths = await mobile.evaluate(() => ({ inner: innerWidth, scroll: document.documentElement.scrollWidth }));
@@ -54,7 +54,7 @@ try {
     }
   });
 
-  await check("footer: the five places, then every other page in groups with Support in color, and Tools is the one door to the skill, the CLI and MCP server, import and export", async () => {
+  await check("footer: the five places, then groups with Support in color; Browse leads to the sitemap, and Tools is the one door to the skill, the CLI and MCP server, import and export", async () => {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
     const p = await context.newPage();
     try {
@@ -62,7 +62,10 @@ try {
       const foot = p.getByRole("navigation", { name: "Footer", exact: true });
       assert.deepEqual(await foot.getByRole("link").evaluateAll((links) => links.map((a) => a.getAttribute("href"))), ["/builder", "/models", "/benchmarks", "/explore", "/rank"]);
       const footer = p.locator("footer").last();
-      for (const href of ["/subsidies", "/history", "/compare", "/tools", "/cli", "/methods/scoring", "/request", "/privacy"]) assert.equal(await footer.locator(`a[href="${href}"]`).count(), 1, `the footer links ${href}`);
+      for (const href of ["/subsidies", "/sitemap", "/compare", "/tools", "/methods/scoring", "/request", "/privacy"]) assert.equal(await footer.locator(`a[href="${href}"]`).count(), 1, `the footer links ${href}`);
+      assert.deepEqual(await footer.getByRole("navigation", { name: "Browse" }).getByRole("link").evaluateAll((links) => links.map((a) => a.getAttribute("href"))), ["/models", "/benchmarks", "/explore", "/subsidies", "/sitemap"]);
+      for (const href of ["/history", "/cli", "/skill", "/import"]) assert.equal(await footer.locator(`a[href="${href}"]`).count(), 0, `the footer leaves ${href} out`);
+      assert.equal(await footer.locator('a[href="/tools"]').innerText(), "Tools (MCP)");
       const support = footer.locator('a[href="/support"]');
       assert.equal(await support.innerText(), "Support Priors");
       assert.notEqual(await support.evaluate((a) => getComputedStyle(a).color), await footer.locator('a[href="/privacy"]').evaluate((a) => getComputedStyle(a).color), "Support stands out in color");
@@ -84,6 +87,23 @@ try {
       ]);
       await p.getByRole("button", { name: "Send", exact: true }).waitFor({ timeout: 30000 });
     } finally { await context.close(); }
+  });
+
+  await check("sitemap: the pages, every benchmark by category and every lab; the old history address lands on the rankings", async () => {
+    const p = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    try {
+      await p.goto(`${BASE}/sitemap`, { waitUntil: "domcontentloaded" });
+      const main = p.locator(".sm-page"); // the header and footer link many of the same pages
+      for (const href of ["/builder", "/models", "/labs", "/benchmarks", "/explore", "/rank", "/subsidies", "/tools", "/cli", "/skill", "/import", "/privacy"]) assert.equal(await main.locator(`a[href="${href}"]`).count(), 1, `the sitemap links ${href}`);
+      assert.ok(await main.locator('a[href^="/benchmarks/"]').count() > 100, "every benchmark is linked");
+      assert.ok(await main.locator('a[href^="/labs/"]').count() > 10, "every lab is linked");
+      const first = main.locator("details").first();
+      assert.equal(await first.locator("li").first().isVisible(), false);
+      await first.locator("summary").click();
+      await first.locator("li a").first().waitFor();
+      await p.goto(`${BASE}/history`, { waitUntil: "domcontentloaded" });
+      assert.equal(new URL(p.url()).pathname, "/builder");
+    } finally { await p.close(); }
   });
 
   await check("claim a benchmark: linked from the footer only, finds a benchmark, checks the contact, and sends", async () => {

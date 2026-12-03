@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
 import {
   IconArrowBackUp, IconArrowsLeftRight, IconArrowsSort, IconBox, IconBuilding, IconChartBar, IconCoin, IconCompass, IconCube, IconHeart, IconListCheck, IconLock,
-  IconMathFunction, IconMessageReport, IconMoon, IconScale, IconSearch, IconSparkles, IconSun, IconTerminal2, IconTimeline, IconTool, IconTrophy, IconUpload,
+  IconMathFunction, IconMessageReport, IconMoon, IconScale, IconSearch, IconSitemap, IconSun, IconTool, IconTrophy,
 } from "@tabler/icons-react";
 import { useTheme } from "./Theme";
 import { labPath } from "@/lib/lab-path";
@@ -25,10 +25,9 @@ interface Index { models: { id: string; name: string; lab: string; rank?: number
 const PAGES: { href: string; label: string; icon: Icon; aka?: string }[] = [
   { href: "/builder", label: "Data", icon: IconChartBar, aka: "rankings charts" }, { href: "/models", label: "Models", icon: IconCube }, { href: "/labs", label: "Labs", icon: IconBuilding, aka: "companies makers" }, { href: "/benchmarks", label: "Benchmarks", icon: IconListCheck },
   { href: "/explore", label: "Explore", icon: IconCompass, aka: "published rankings" }, { href: "/rank", label: "Rank models", icon: IconArrowsSort, aka: "new mix priors" },
-  { href: "/subsidies", label: "Plan subsidies", icon: IconCoin, aka: "subscription price" }, { href: "/history", label: "Rankings through time", icon: IconTimeline, aka: "history" },
+  { href: "/subsidies", label: "Plan subsidies", icon: IconCoin, aka: "subscription price" }, { href: "/sitemap", label: "Sitemap", icon: IconSitemap, aka: "all pages" },
   { href: "/compare", label: "Compare rankings", icon: IconArrowsLeftRight }, { href: "/model-finder", label: "Model finder", icon: IconSearch }, { href: "/priorsbench", label: "PriorsBench", icon: IconTrophy },
-  { href: "/tools", label: "Tools", icon: IconTool, aka: "export api" }, { href: "/cli", label: "CLI and MCP", icon: IconTerminal2 }, { href: "/skill", label: "Agent skill", icon: IconSparkles },
-  { href: "/import", label: "Import data", icon: IconUpload }, { href: "/3d", label: "3D view", icon: IconBox }, { href: "/methods/scoring", label: "How scores work", icon: IconMathFunction, aka: "methodology" },
+  { href: "/tools", label: "Tools (MCP)", icon: IconTool, aka: "cli agent skill import export api" }, { href: "/3d", label: "3D view", icon: IconBox }, { href: "/methods/scoring", label: "How scores work", icon: IconMathFunction, aka: "methodology" },
   { href: "/benchmarks/methodology", label: "Benchmark quality", icon: IconScale }, { href: "/request", label: "Report or request", icon: IconMessageReport, aka: "bug feedback" }, { href: "/privacy", label: "Privacy", icon: IconLock },
 ];
 

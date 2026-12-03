@@ -171,13 +171,11 @@ A lab is a noindex page under `/lab/` that shows three or four switchable varian
 
 No labs are open at the moment.
 
-## History
-`/history` is not linked from anywhere. It shows the top 20 of an index on every snapshot date (`data/snapshots/<date>.json.gz`), played back in time (or forward) with a scrubber. The index comes from `?i=`, else the builder's saved index, else General frontier. `/api/history?i=&mode=` computes it server-side (`src/lib/history.ts`, no sign-in, cached per index), and `src/lib/history-frames.ts` interpolates between dates (ranks slide, scores blend, a model in one frame fades).
+## Footer and sitemap
+The footer's groups are `FOOT_GROUPS` in `src/components/site-places.ts`. Tools is its one link to the agent skill, the MCP server, the CLI and import. `/sitemap` lists those groups, every benchmark by category and every lab.
 
-- `mode=fixed`: today's index as written, scored on each day's data. A benchmark not yet published that day has no scores.
-- `mode=adapting`: each day also drops benchmarks that fewer than 8 models had published scores for. Identical to fixed when every benchmark was well covered throughout (true for General frontier).
-- `/history?video=1` is the bare stage; `scripts/history-video.mjs <baseUrl> <out.mp4> [seconds]` steps it frame by frame with Playwright and encodes with ffmpeg.
-- History only goes back to the first snapshot (2026-09-05).
+## History
+`/api/history?i=&mode=` computes an index on every snapshot date (`src/lib/history.ts`, no sign-in, cached per index), and the `history` tool does the same. `mode=fixed` scores today's index as written on each day's data; `mode=adapting` also drops, each day, benchmarks that fewer than 8 models had published scores for. History goes back to the first snapshot (2026-09-05). The page that played it back was removed in December 2026; `/history` redirects to the builder.
 
 **Chart links carry their look and, on benchmark pages, draw that chart.** `chartLinkUrl` adds `scheme=light|dark` (and the visitor's site theme as `theme` on the builder and benchmark pages), so a preview matches what was on screen. A benchmark page link with `c=` previews that chart (`renderBenchmarkChart` in `src/lib/og-benchmark.ts`: leaderboard, cost Pareto or a metric chart, from the benchmark's own snapshot and costs, with the link's `i` settings, hidden models and highlights) instead of the general benchmark card, and the page opens in those settings. The explored measure rides along as `bm`.
 

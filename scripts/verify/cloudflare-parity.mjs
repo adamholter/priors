@@ -11,7 +11,7 @@ const benchmark = process.env.BENCHMARK_SLUG || "aa-hle-diamond";
 const framed = new URLSearchParams({ i: index, c: "cost", xs: "900x500" });
 const cases = [
   ["/"], ["/builder"], ["/explore"], ["/model-finder"], ["/models/gpt-6-sol"], ["/adamholter"],
-  ["/benchmarks"], ["/benchmarks/methodology"], [`/benchmarks/${benchmark}`], ["/compare"], ["/cli"], ["/history"], ["/rank"],
+  ["/benchmarks"], ["/benchmarks/methodology"], [`/benchmarks/${benchmark}`], ["/compare"], ["/cli"], ["/sitemap"], ["/rank"],
   ["/privacy"], ["/support"], ["/claim"], ["/import"], ["/tools"], ["/request"], ["/3d"], ["/sign-in"],
   [`/benchmarks/${benchmark}/opengraph-image`, "png"], [`/og?${framed}`, "png"],
   ["/og/compare?a=gpt-6-sol&b=claude-sonnet-5-5", "png"], ["/robots.txt", "text/plain"],
