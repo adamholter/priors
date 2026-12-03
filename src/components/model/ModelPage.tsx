@@ -66,6 +66,8 @@ export function ModelPage({ view, summary, availability, initialTab, othersUrl, 
     if (top < 0) window.scrollTo({ top: top + window.scrollY, behavior: "instant" });
   }, []);
   const list = useCallback((patch: Partial<BenchFilter>) => { setFilter({ ...FIRST_FILTER, ...patch }); show("benchmarks"); }, [show]);
+  /** The address of a tab, in the ranking on screen. */
+  const hrefOf = (t: ModelTab) => `/models/${encodeURIComponent(model.id)}?${new URLSearchParams({ r: current, ...(t === "overview" ? {} : { tab: t }) })}`;
   // Links from before the tabs (`#availability`) still land on the plans and providers.
   useEffect(() => { if (window.location.hash !== "#availability") return; const id = requestAnimationFrame(() => show("run")); return () => cancelAnimationFrame(id); }, [show]);
   const top = mine[0];
@@ -79,7 +81,7 @@ export function ModelPage({ view, summary, availability, initialTab, othersUrl, 
         <div className="mp-wrap pt-10 pb-3">
           <ModelHeader view={view} summary={summary} availability={availability} options={options} current={current} onPick={onPick} ranks={ranks} own={own} pending={pending} error={error} retry={retry} onMenu={onMenu} onShowAll={() => list({ scope: "all", charts: !mine.length })} />
         </div>
-        <ModelTabBar tab={tab} onTab={show} spot={spot}
+        <ModelTabBar tab={tab} onTab={show} hrefOf={hrefOf} spot={spot}
           lead={<>{lab && <LabLogo lab={lab.id} name={lab.name} color={lab.color} size={18} />}<span className="truncate">{model.name}</span>{top && <b className="num">{top.score.toFixed(1)}</b>}</>}
           trailing={<Link href={compare as "/"} prefetch={false} className="btn-quiet inline-flex items-center">Compare</Link>} />
         <div className="mp-wrap mp-panels">

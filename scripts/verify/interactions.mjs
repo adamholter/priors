@@ -1767,7 +1767,9 @@ try {
       assert.equal(await c.locator(".model-head-pop").count(), 0, "Escape leaves the note open");
       await c.goto(`${BASE}/models/aa-palm-2`, { waitUntil: "domcontentloaded" });
       await c.getByText("Not ranked", { exact: true }).first().waitFor({ timeout: 10000 });
-      await c.getByRole("button", { name: /^See its \d+ benchmarks/ }).click();
+      const see = c.getByRole("button", { name: /^See its \d+ benchmarks/ });
+      await hydrated(see);
+      await see.click();
       await c.locator("#panel-benchmarks article").first().waitFor({ timeout: 10000 });
     } finally { await c.context().close(); }
   });
@@ -1786,8 +1788,9 @@ try {
       assert.ok(nodes < 8000, `model page has ${nodes} DOM nodes`);
       // Cost charts say what they compare against; the effort table's column icons are images too.
       assert.equal(await c.locator('#panel-effort [role=img][aria-label*="against"] svg, #panel-benchmarks article').count(), 0, "a closed tab draws charts");
-      const list = c.locator("#panel-benchmarks");
-      await c.getByRole("tab", { name: "Benchmarks" }).click();
+      const list = c.locator("#panel-benchmarks"), tab = c.getByRole("tab", { name: "Benchmarks" });
+      await hydrated(tab);
+      await tab.click();
       await list.getByRole("button", { name: "Charts" }).click();
       await c.waitForFunction(() => document.querySelectorAll("#panel-benchmarks article").length > 10, null, { timeout: 30000 });
     } finally { await c.context().close(); }
@@ -2050,6 +2053,15 @@ try {
       await c.goto(`${BASE}/models/claude-opus-5.5#availability`, { waitUntil: "networkidle" });
       await c.waitForFunction(() => document.querySelector("[role=tab][aria-selected=true]")?.textContent === "Where to run it");
     } finally { await c.context().close(); }
+    // A tap before the page's scripts run still opens the tab: each one is a link to itself.
+    const bare = await (await browser.newContext({ viewport: { width: 1280, height: 900 }, javaScriptEnabled: false })).newPage();
+    try {
+      await bare.goto(`${BASE}/models/claude-opus-5.5`, { waitUntil: "domcontentloaded" });
+      await bare.getByRole("tab", { name: "Effort and cost" }).click();
+      await bare.waitForURL(/[?&]tab=effort/);
+      assert.equal(await bare.locator("[role=tab][aria-selected=true]").innerText(), "Effort and cost");
+      assert.ok(await bare.getByRole("heading", { name: "Reasoning effort" }).isVisible());
+    } finally { await bare.context().close(); }
   });
 
   await check("benchmarks directory: rail filters, a value's tooltip waits for a hover, and the methodology link works", async () => {

@@ -13,7 +13,7 @@
 .mp-tabbar { position: sticky; top: var(--site-nav-inset, 0px); z-index: 30; background: var(--bone); border-bottom: 1px solid var(--hair); transition: top .2s ease; }
 .mp-tabbar-in { display: flex; align-items: center; gap: 22px; }
 .mp-tabbar [role="tablist"] { display: flex; gap: 24px; }
-.mp-tabbar [role="tab"] { min-height: 46px; margin-bottom: -1px; border-bottom: 2px solid transparent; font-size: 14px; color: var(--ink-2); white-space: nowrap; }
+.mp-tabbar [role="tab"] { display: inline-flex; align-items: center; min-height: 46px; margin-bottom: -1px; border-bottom: 2px solid transparent; font-size: 14px; color: var(--ink-2); text-decoration: none; white-space: nowrap; }
 .mp-tabbar [role="tab"]:hover { color: var(--ink); }
 .mp-tabbar [role="tab"][aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
 .mp-tabbar-lead { display: none; align-items: center; gap: 8px; min-width: 0; max-width: 330px; padding-right: 22px; border-right: 1px solid var(--hair); font-family: var(--font-serif); font-size: 17px; white-space: nowrap; }
