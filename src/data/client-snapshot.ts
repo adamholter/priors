@@ -36,6 +36,8 @@ export function clientSnapshot(snapshot: Snapshot): Snapshot {
       if (!details || observation.benchmarkId === SUBSCRIPTION_BENCHMARK) return observation;
       const usedDetails = {
         ...(details.priorsEstimate !== undefined && { priorsEstimate: details.priorsEstimate }),
+        // Marks a figure announced at launch, so its row is tagged until the board's own result replaces it.
+        ...(details.launchClaim !== undefined && { launchClaim: details.launchClaim }),
         ...(details.estimatedDecodeSecondsPerTask !== undefined && { estimatedDecodeSecondsPerTask: details.estimatedDecodeSecondsPerTask }),
         ...(details.outputTokensPerTask !== undefined && { outputTokensPerTask: details.outputTokensPerTask }),
         ...(observation.benchmarkId === "t3-usage-share" && details.window !== undefined && { window: details.window }),

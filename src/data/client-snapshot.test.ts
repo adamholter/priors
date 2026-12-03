@@ -24,6 +24,12 @@ test("client snapshot preserves rankings and calculation details", async () => {
   expect(JSON.stringify(compact).length).toBeLessThan(JSON.stringify(full).length);
 });
 
+test("a launch figure keeps its tag on the way to the browser", () => {
+  const claim = { benchmarkId: "b", variantId: "m@max", value: 1, observedAt: "", sourceUrl: "u", details: { launchClaim: { by: "Lab", published: "2026-12-03" }, raw: "dropped" } };
+  const snap = { version: 1, date: "2026-12-03", generatedAt: "", labs: [], models: [], variants: [], benchmarks: [], observations: [claim], sources: [], series: [] } as unknown as Snapshot;
+  for (const s of [clientSnapshot(snap), coreSnapshot(snap)]) expect(s.observations[0].details).toEqual({ launchClaim: { by: "Lab", published: "2026-12-03" } });
+});
+
 test("slimming keeps what the engine reads", () => {
   const base = { benchmarkId: "b", variantId: "m@max", value: 1, observedAt: "2026-10-16T00:00:00Z", sourceUrl: "u" };
   expect(slimObservation({ ...base, note: "carried from 2026-10-15", sourceModelId: "x" })).toEqual({ ...base, observedAt: "" });
