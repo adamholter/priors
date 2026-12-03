@@ -2200,7 +2200,8 @@ try {
       await toast.getByText(/^This link hides Fable 5\.2\.$/).waitFor({ timeout: 15000 });
       await toast.getByRole("button", { name: "Show", exact: true }).click();
       await p.waitForFunction(() => !new URL(location.href).searchParams.has("ch"), null, { timeout: 15000 });
-      assert.equal(await p.locator(".assistant-toast").count(), 0, "the notice goes once it is answered");
+      // The notice goes once it is answered. The address changes first, and GitHub's runners can draw the page a moment later.
+      await p.locator(".assistant-toast").waitFor({ state: "detached", timeout: 15000 });
     } finally { await context.close(); }
   });
 
