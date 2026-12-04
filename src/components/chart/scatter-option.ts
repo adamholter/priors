@@ -10,7 +10,9 @@ import { labelScale } from "./label-size";
 import { logTicks, type ZoomBox } from "./chart-zoom";
 
 export interface ScatterPoint { /** Users and turns behind a real-use measurement (T3 Code). */ users?: number; turns?: number; x: number; r: RankedVariant; /** untransformed value for tooltips/export when x is transformed */ raw?: number; /** Costs nothing: drawn on the "free" line left of the cheapest paid point. */ free?: boolean }
-export interface ScatterView { labelScale?: number; /** Lab: dot and line size multipliers (1 = default). */ dotScale?: number; lineScale?: number; scale?: "log" | "linear"; density: number; frontier: boolean; links: boolean; /** The user explicitly toggled the frontier rather than saving an old default. */ frontierChosen?: boolean; /** Dashed axis guides for highlighted efforts (default on). */ guides?: boolean; kind?: "scatter" | "bars"; /** The user picked `kind` (vs. the chart default). */ kindChosen?: boolean; /** Advanced: a custom formula that replaces the chart's metric (src/lib/formula.ts), and which direction is better. */ formula?: string; formulaBetter?: "higher" | "lower"; /** Every model on the chart, instead of the frontier and current flagships (src/lib/chart-focus.ts). */ allModels?: boolean; /** Advanced: only the models on the Pareto frontier, as the chart's pricing draws it (so API and subscription pricing can differ). */ paretoOnly?: boolean; /** Advanced: hide real-use points (T3 Code) resting on fewer users than this. */ minUsers?: number }
+/** A model name arranged by hand in the screenshot editor. `dx`/`dy`: the name's center from its dot, in plot pixels. */
+export interface LabelPlace { dx?: number; dy?: number; hidden?: boolean; show?: boolean; size?: number }
+export interface ScatterView { /** Screenshot editor: names placed, hidden, shown or resized by hand, by variant id. */ names?: Record<string, LabelPlace>; /** Screenshot editor: no transitions, so a dropped name stays where it was dropped. */ still?: boolean; labelScale?: number; /** Lab: dot and line size multipliers (1 = default). */ dotScale?: number; lineScale?: number; scale?: "log" | "linear"; density: number; frontier: boolean; links: boolean; /** The user explicitly toggled the frontier rather than saving an old default. */ frontierChosen?: boolean; /** Dashed axis guides for highlighted efforts (default on). */ guides?: boolean; kind?: "scatter" | "bars"; /** The user picked `kind` (vs. the chart default). */ kindChosen?: boolean; /** Advanced: a custom formula that replaces the chart's metric (src/lib/formula.ts), and which direction is better. */ formula?: string; formulaBetter?: "higher" | "lower"; /** Every model on the chart, instead of the frontier and current flagships (src/lib/chart-focus.ts). */ allModels?: boolean; /** Advanced: only the models on the Pareto frontier, as the chart's pricing draws it (so API and subscription pricing can differ). */ paretoOnly?: boolean; /** Advanced: hide real-use points (T3 Code) resting on fewer users than this. */ minUsers?: number }
 /**
  * Emphasis for chosen models. `items` are model ids (feature that model's best effort) or variant ids
  * (feature exactly that effort); a model may have several featured efforts. Everything else recedes
@@ -32,6 +34,11 @@ export function featuredPoints(pts: ScatterPoint[], items: string[]): ScatterPoi
 export const highlightedModels = (items: string[]) => new Set(items.flatMap((it) => tierModelIds(it.split("@")[0])));
 /** Dot size and line width multipliers: 0.5 to 3, unset at the default. */
 export const markScale = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v !== 1 ? Math.max(0.5, Math.min(3, v)) : undefined;
+/** The thin line from a name that sits away from its own dot back to it, so a crowded or hand-placed name still says which point it names. */
+export function leaderLine(dot: number[], at: { x: number; y: number; align: "left" | "right" }, stroke: string) {
+  if (Math.hypot(at.x - dot[0], at.y - dot[1]) < 15) return null;
+  return { type: "line" as const, shape: { x1: Math.round(dot[0]), y1: Math.round(dot[1]), x2: Math.round(at.x + (at.align === "left" ? -3 : 3)), y2: Math.round(at.y) }, style: { stroke, lineWidth: 0.8, opacity: 0.7 }, z: 3, silent: true };
+}
 export const DEFAULT_VIEW: ScatterView = { density: 0.45, frontier: true, links: true, kind: "scatter" };
 
 /** Preserve explicit choices while letting a changed chart default replace old implicit saves. */
@@ -140,6 +147,14 @@ export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", sc
   const ordered = [...pts].sort((a, b) => (priority.get(a.r.variant.id) ?? Infinity) - (priority.get(b.r.variant.id) ?? Infinity));
   const hl = highlightedModels(highlight?.items ?? []), on = hl.size > 0;
   const featured = new Set(featuredPoints(pts, highlight?.items ?? []).map((p) => p.r.variant.id));
+  const baseFont = (narrow ? 10.5 : 11.5) * fontScale;
+  const byHand = <M extends { label: object; emphasis?: object }>(p: ScatterPoint, mark: M) => {
+    const o = view.names?.[p.r.variant.id];
+    if (!o) return mark;
+    if (o.hidden) return { ...mark, label: { show: false }, emphasis: { label: { show: false } } };
+    const placed = o.dx != null, label = mark.label as { show?: boolean; formatter?: string; fontSize?: number };
+    return { ...mark, label: { ...label, ...(placed || o.show ? { show: true, formatter: label.formatter ?? modelLabel(p.r) } : {}), ...(o.size && o.size !== 1 ? { fontSize: (label.fontSize ?? baseFont) * o.size } : {}) } };
+  };
   const markOf = (p: ScatterPoint) => {
     const id = p.r.variant.id, c = color.get(p.r.model.labId), front = view.frontier && onFrontier.has(id);
     if (fallen?.has(id)) return { itemStyle: { opacity: 0 }, symbolSize: 0, label: { show: false }, silent: true };
@@ -164,7 +179,11 @@ export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", sc
     const at = new Map(placedOrder.map((p, i) => [p.r.variant.id, all[i]])), path = frontier.map((p) => at.get(p.r.variant.id));
     return [...all, ...path.slice(1).flatMap((b, i) => { const a = path[i]; if (!a || !b) return []; const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 6); return Array.from({ length: n }, (_, k) => ({ x: a.x + (b.x - a.x) * k / n, y: a.y + (b.y - a.y) * k / n })); })];
   } : dots;
-  const marks = drawOrder.map((p) => ({ name: chartLabel(p.r), value: [p.x, p.r.score], id: p.r.variant.id, extra: p, ...markOf(p) }));
+  const marks = drawOrder.map((p) => ({ name: chartLabel(p.r), value: [p.x, p.r.score], id: p.r.variant.id, extra: p, ...byHand(p, markOf(p)) }));
+  const fontOf = (i: number) => (marks[i].label as { fontSize?: number }).fontSize ?? baseFont;
+  const pinAt = (i: number) => { const o = view.names?.[marks[i]?.id]; return o && !o.hidden && o.dx != null ? { dx: o.dx, dy: o.dy ?? 0 } : undefined; };
+  // The room the hand-placed names take, so the automatic ones keep out of it.
+  const pins = view.names ? { at: pinAt, reserved: () => { const all = dots?.(); if (!all) return []; const at = new Map(placedOrder.map((p, i) => [p.r.variant.id, all[i]])); return marks.flatMap((m, i) => { const o = pinAt(i), d = at.get(m.id); if (!o || !d) return []; const w = ((m.label as { formatter?: string }).formatter ?? m.name).length * fontOf(i) * 0.6 + 8, h = fontOf(i) + 8; return [{ x: d.x + o.dx - w / 2, y: d.y + o.dy - h / 2, width: w, height: h }]; }); } } : undefined;
   const series: EChartsOption["series"] = [
     ...links.map((v) => { const mine = hl.has(v[0].r.model.id), c = color.get(v[0].r.model.labId); return { type: "line" as const, id: `link-${v[0].r.model.id}`, data: v.map((p) => ({ id: p.r.variant.id, value: [p.x, p.r.score] })), showSymbol: false, lineStyle: { color: on && !mine ? dimColor(c, pal) : c, width: (mine ? 2 : 1) * lw, opacity: mine ? 1 : on ? 0.25 : pal.dark ? 0.45 : 0.35 }, silent: true, animationDuration: 500, z: mine ? 4 : 1 }; }),
     ...(view.frontier && frontier.length > 1 ? [{ type: "line" as const, id: "frontier", data: frontier.map((p) => ({ id: p.r.variant.id, value: [p.x, p.r.score] })), showSymbol: false, lineStyle: { color: pal.style?.frontierColor ?? pal.ink, width: (pal.style?.frontier === "dotted" ? 1.6 : 1.4) * lw, type: (pal.style?.frontier === "dotted" ? [2, 3] : "solid") as number[] | "solid", opacity: on ? 0.3 : 1 }, silent: true, animationDuration: 500, z: 2 }] : []),
@@ -173,7 +192,7 @@ export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", sc
       type: "scatter", id: "marks", z: 5,
       data: marks,
       label: { ...markLabel(pal), fontSize: (narrow ? 10.5 : 11.5) * fontScale },
-      labelLayout: scatterLabelLayout(width ?? (() => undefined), height ?? (() => undefined), marks.map(p => p.label.show), line, marks.map(p => (p.label as { fontSize?: number }).fontSize ?? (narrow ? 10.5 : 11.5) * fontScale), onLabel && ((i, at) => onLabel(marks[i].id, at))),
+      labelLayout: scatterLabelLayout(width ?? (() => undefined), height ?? (() => undefined), marks.map(p => !!(p.label as { show?: boolean }).show), line, marks.map((_, i) => fontOf(i)), onLabel && ((i, at) => onLabel(marks[i].id, at)), pins),
       emphasis: { scale: 1.4, label: { show: true, fontWeight: 600, formatter: "{b}" } },
       clip: true, universalTransition: { enabled: false },
       // AA-style themes shade the better corner: better-than-median metric and above-median score.
@@ -187,7 +206,7 @@ export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", sc
   const free = pts.find((p) => p.free);
   if (free) (series[series.length - 1] as { markLine?: unknown }).markLine = { silent: true, symbol: "none", z: 0, animation: false, lineStyle: { color: pal.grey, type: "dashed", width: 1, opacity: 0.7 }, label: { show: true, position: "insideEndBottom", rotate: 0, align: "left", padding: [0, 0, 0, 6], formatter: "free", color: pal.grey, fontSize: 10.5 * t }, data: [[{ xAxis: free.x, yAxis: yMin }, { xAxis: free.x, yAxis: yMax }]] };
   return {
-    animation: true,
+    animation: !view.still,
     grid: { ...(narrow ? { left: 38 * t, right: 12, top: hasTitle ? 24 : 48, bottom: 40 * t } : { left: 48 * t, right: 130 * t, top: hasTitle ? 24 * t : 48, bottom: 44 * t }), ...CONTAIN_AXIS_LABELS },
     xAxis: {
       type: scale === "linear" ? "value" : scale, name, nameLocation: "end", nameGap: 8, scale: scale === "linear",

@@ -1,7 +1,8 @@
 import { FRAME_H, FRAME_W, type ImagePlace } from "../components/chart/export-frame";
+import type { LabelPlace } from "../components/chart/scatter-option";
 
 /** What a screenshot link remembers: crop size, theme, title and the chart settings it overrides. Carried in `xe`. */
-export interface EditorView { scale?: "log" | "linear"; frontier?: boolean; links?: boolean; guides?: boolean; density?: number; labelScale?: number; allModels?: boolean; grid?: boolean; paretoOnly?: boolean }
+export interface EditorView { scale?: "log" | "linear"; frontier?: boolean; links?: boolean; guides?: boolean; density?: number; labelScale?: number; allModels?: boolean; grid?: boolean; paretoOnly?: boolean; /** Model names arranged by hand, by variant id. */ names?: Record<string, LabelPlace> }
 /** `heading` is the title as drawn (custom title, else the chart name), so a link preview prints exactly what the image did. */
 export interface EditorState { w: number; h: number; ratio?: string; theme?: string; title?: string; heading?: string; view?: EditorView; /** Parts of the image that were moved or resized. */ place?: ImagePlace }
 const PLACE_KEYS = ["tx", "ty", "ts", "px", "py", "pw", "ph", "fx", "fy", "fs"] as const;
@@ -13,6 +14,13 @@ export const EDITOR_RATIOS: { id: string; label: string; r?: number }[] = [
 export const ratioOf = (id?: string) => EDITOR_RATIOS.find((r) => r.id === id)?.r;
 export const EDITOR_MIN = { w: 320, h: 220 }, EDITOR_MAX = 2400;
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(n)));
+/** A link carries this many arranged names at most. */
+const NAMES_MAX = 60;
+/** `nm`: one row per name, [id, dx, dy, size, 1 hidden or 2 shown]. */
+function packNames(names: EditorView["names"]) {
+  const round = (n?: number) => (n == null ? null : Math.round(n * 10) / 10), rows = Object.entries(names ?? {}).slice(0, NAMES_MAX).map(([id, o]) => [id, round(o.dx), round(o.dy), o.size == null ? null : Math.round(o.size * 100) / 100, o.hidden ? 1 : o.show ? 2 : 0]);
+  return rows.length ? rows : undefined;
+}
 const num = (v: unknown, lo: number, hi: number) => typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : undefined;
 
 /** A plain chart link's display toggles (`xv`): frontier, effort lines, guides as 0/1, then label density, then the background grid, then `p` for Pareto-optimal models only. The preview redraws with them. */
@@ -33,7 +41,7 @@ export function sizeForRatio(width: number, r: number) {
 export function encodeEditor(s: EditorState): string {
   const v = s.view ?? {};
   const out: Record<string, unknown> = { w: s.w, h: s.h, r: s.ratio && s.ratio !== "free" ? s.ratio : undefined, t: s.theme, ti: s.title || undefined, hd: s.heading && s.heading !== s.title ? s.heading : undefined, am: v.allModels ? 1 : undefined, po: v.paretoOnly ? 1 : undefined,
-    sc: v.scale, fr: v.frontier == null ? undefined : +v.frontier, ln: v.links == null ? undefined : +v.links, gd: v.guides == null ? undefined : +v.guides, de: v.density, ls: v.labelScale };
+    nm: packNames(v.names), sc: v.scale, fr: v.frontier == null ? undefined : +v.frontier, ln: v.links == null ? undefined : +v.links, gd: v.guides == null ? undefined : +v.guides, de: v.density, ls: v.labelScale };
   if (s.place && PLACE_KEYS.some((k) => s.place![k] != null)) out.pl = PLACE_KEYS.map((k) => s.place![k] == null ? null : Math.round(s.place![k]! * 10) / 10);
   for (const k of Object.keys(out)) if (out[k] === undefined) delete out[k];
   return btoa(unescape(encodeURIComponent(JSON.stringify(out)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -54,6 +62,14 @@ export function decodeEditor(raw: string | null | undefined): EditorState | null
     if (o.gd != null) view.guides = !!o.gd;
     if (o.am) view.allModels = true;
     if (o.po) view.paretoOnly = true;
+    if (Array.isArray(o.nm)) {
+      const names = (o.nm as unknown[]).slice(0, NAMES_MAX).flatMap((row): [string, LabelPlace][] => {
+        if (!Array.isArray(row) || typeof row[0] !== "string" || !row[0] || row[0].length > 160) return [];
+        const [id, x, y, z, flag] = row as [string, unknown, unknown, unknown, unknown], dx = num(x, -EDITOR_MAX, EDITOR_MAX), size = num(z, 0.5, 3);
+        return [[id, { ...(dx == null ? {} : { dx, dy: num(y, -EDITOR_MAX, EDITOR_MAX) ?? 0 }), ...(size == null ? {} : { size }), ...(flag === 1 ? { hidden: true } : flag === 2 ? { show: true } : {}) }]];
+      });
+      if (names.length) view.names = Object.fromEntries(names);
+    }
     const place: ImagePlace = {}; if (Array.isArray(o.pl)) PLACE_KEYS.forEach((k, i) => { const v = num((o.pl as unknown[])[i], k === "ts" ? 10 : k === "fs" ? 8 : -EDITOR_MAX, k === "ts" ? 120 : k === "fs" ? 48 : EDITOR_MAX); if (v != null) place[k] = v; });
     // The plot is the crop plus pw and ph: keep that sum inside the editor's limits, so a link cannot ask for a larger render.
     if (place.pw != null) place.pw = Math.min(EDITOR_MAX - w, Math.max(EDITOR_MIN.w - w, place.pw));

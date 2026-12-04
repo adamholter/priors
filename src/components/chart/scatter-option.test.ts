@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RankedVariant } from "../../engine";
-import { DEFAULT_VIEW, frontierOf, guidePoints, pickLabels, restoreScatterView, scatterOption, type ScatterPoint } from "./scatter-option";
+import { DEFAULT_VIEW, frontierOf, guidePoints, leaderLine, pickLabels, restoreScatterView, scatterOption, type ScatterPoint } from "./scatter-option";
 import { LIGHT_PALETTE, paletteFor, themeFor } from "./theme";
 import { themeById } from "../../lib/page-presets";
 import { modelLabel } from "../../lib/metrics";
@@ -140,4 +140,25 @@ it("shows a highlighted model's other efforts as tags, or only on hover when the
   expect(marks(false).label.show).toBe(false);
   expect(marks(false).emphasis?.label.show).toBe(true);
   expect(marks().emphasis).toBeUndefined();
+});
+
+describe("names arranged by hand", () => {
+  // "front" is newest and strongest, so with no extra names asked for only it is named.
+  const pts = [point("front", 3, 80), point("second", 2, 60), point("third", 1, 40)];
+  const marks = (names: Record<string, object>) => (scatterOption({ pts, labs: [], better: "higher", xName: "Date", formatX: String, view: { ...DEFAULT_VIEW, density: 0, names }, pal: LIGHT_PALETTE, narrow: true }).series as { id: string; data: { id: string; label: { show?: boolean; fontSize?: number; formatter?: string } }[] }[]).find((x) => x.id === "marks")!.data;
+  const of = (names: Record<string, object>, id: string) => marks(names).find((m) => m.id === id)!.label;
+
+  it("hides, shows, places and resizes only the names told to", () => {
+    expect(of({}, "front@high").show).toBe(true);
+    expect(of({ "front@high": { hidden: true } }, "front@high").show).toBe(false);
+    expect(of({}, "third@high").show).toBe(false);
+    expect(of({ "third@high": { show: true, size: 2 } }, "third@high")).toMatchObject({ show: true, formatter: "third", fontSize: 21 });
+    expect(of({ "second@high": { dx: 30, dy: -20 } }, "second@high").show).toBe(true);
+    expect(of({ "second@high": { dx: 30, dy: -20 } }, "third@high").show).toBe(false);
+  });
+
+  it("joins a name that sits away from its dot back to it, and leaves a name beside its dot alone", () => {
+    expect(leaderLine([100, 100], { x: 108, y: 100, align: "left" }, "#000")).toBeNull();
+    expect(leaderLine([100, 100], { x: 160, y: 130, align: "left" }, "#000")?.shape).toEqual({ x1: 100, y1: 100, x2: 157, y2: 130 });
+  });
 });

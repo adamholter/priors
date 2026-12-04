@@ -54,4 +54,11 @@ describe("benchmark share card", async () => {
     expect(plain.readUInt32BE(16) / plain.readUInt32BE(20)).toBeCloseTo(1200 / 630, 1);
     expect(png.equals(plain)).toBe(false);
   });
+
+  it("previews names where they were dragged in the screenshot editor", async () => {
+    const id = "frontiercode-1.1-main", i = encodeIndex(benchmarkIndex(benchmarkSnapshot(snap, id), id)), top = benchmarkStanding(snap, id)!.ranked[0].variant.id;
+    const draw = (names?: Record<string, { dx?: number; dy?: number; show?: boolean }>) => renderBenchmarkChart(snap, id, new URLSearchParams({ c: "cost", i, xe: encodeEditor({ w: 390, h: 480, view: { density: 1, names } }) }));
+    const [as, moved] = [await draw(), await draw({ [top]: { dx: -70, dy: 90, show: true } })];
+    expect(moved!.equals(as!)).toBe(false);
+  });
 });

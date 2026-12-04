@@ -68,3 +68,19 @@ describe("screenshot link limits", () => {
     expect(small.h + small.place!.ph!).toBe(EDITOR_MIN.h);
   });
 });
+
+describe("names arranged by hand", () => {
+  const link = (nm: unknown) => btoa(JSON.stringify({ w: 400, h: 480, nm }));
+  it("round-trips names placed, hidden, shown and resized", () => {
+    const names = { "a@high": { dx: -40.2, dy: 18, show: true }, "b@max": { hidden: true }, "c@low": { size: 1.3, show: true } };
+    expect(decodeEditor(encodeEditor({ w: 390, h: 480, view: { names } }))?.view?.names).toEqual(names);
+    expect(decodeEditor(encodeEditor({ w: 390, h: 480, view: { names: {} } }))?.view?.names).toBeUndefined();
+  });
+  it("drops junk, clamps wild numbers and caps how many a link can carry", () => {
+    const got = decodeEditor(link([["", 1, 2], [5, 1, 2], "x", ["ok", 999999, "no", 99, 7]]))!.view!.names!;
+    expect(got).toEqual({ ok: { dx: EDITOR_MAX, dy: 0, size: 3 } });
+    expect(Object.keys(decodeEditor(link(Array.from({ length: 100 }, (_, i) => [`m${i}`, 1, 1, null, 0])))!.view!.names!)).toHaveLength(60);
+    decodeEditor(link([["__proto__", 1, 1, null, 1]]));
+    expect(({} as { dx?: number }).dx).toBeUndefined();
+  });
+});

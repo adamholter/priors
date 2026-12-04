@@ -12,6 +12,7 @@ import { labelScale } from "./label-size";
 import { ChartPaletteContext, paletteFor, useChartPalette } from "./echarts";
 import { ChartShare } from "./ChartShare";
 import type { ScatterView } from "./scatter-option";
+import type { EditorPlot } from "./ExportEditor";
 import "./canvas-editor.css";
 
 type Place = Required<ImagePlace>;
@@ -40,7 +41,7 @@ const TITLE_RISE = 5 / 6, TITLE_LINE = 13 / 12, FOOT_RISE = 8 / 11, FOOT_LINE = 
 export default function CanvasEditor({ name, initial, base, showScale, onClose, link, plot, defaultScale = "linear", controls = "scatter", labBar, report }: {
   name: string; initial: EditorState; base: ScatterView; showScale: boolean; onClose: () => void; defaultScale?: "log" | "linear"; controls?: "scatter" | "rows"; labBar?: ReactNode;
   link?: (state: EditorState) => string; report: (state: EditorState) => void;
-  plot: (view: ScatterView, height: number, chartRef: { current: ECharts | null }, shot: { width: number; svg: { current: (() => string | undefined) | null } }) => ReactNode;
+  plot: EditorPlot;
 }) {
   "use no memo";
   const dialog = useRef<HTMLDialogElement>(null), stage = useRef<HTMLDivElement>(null), world = useRef<HTMLDivElement>(null), card = useRef<HTMLDivElement>(null), plotEl = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null), titleEl = useRef<HTMLDivElement>(null), footEl = useRef<HTMLDivElement>(null);
@@ -56,8 +57,8 @@ export default function CanvasEditor({ name, initial, base, showScale, onClose, 
   for (const [k, v] of Object.entries(over)) if (v !== undefined) (view as unknown as Record<string, unknown>)[k] = v;
   const heading = title.trim() || name, cleanedPlace = cleanPlace(place), placeKey = JSON.stringify(cleanedPlace);
   const state = useCallback((): EditorState => ({ ...size, ratio, theme: theme === "site" ? undefined : theme, title: title.trim() || undefined, heading: title.trim() || name, place: cleanedPlace,
-    view: { scale: showScale ? view.scale : undefined, frontier: !!view.frontier, links: !!view.links, guides: view.guides !== false, density: view.density, labelScale: view.labelScale, allModels: view.allModels || undefined, paretoOnly: view.paretoOnly || undefined } }),
-    [size, ratio, theme, title, name, showScale, placeKey, view.scale, view.frontier, view.links, view.guides, view.density, view.labelScale, view.allModels, view.paretoOnly]); // eslint-disable-line react-hooks/exhaustive-deps
+    view: { scale: showScale ? view.scale : undefined, frontier: !!view.frontier, links: !!view.links, guides: view.guides !== false, density: view.density, labelScale: view.labelScale, allModels: view.allModels || undefined, paretoOnly: view.paretoOnly || undefined, names: view.names } }),
+    [size, ratio, theme, title, name, showScale, placeKey, view.scale, view.frontier, view.links, view.guides, view.density, view.labelScale, view.allModels, view.paretoOnly, view.names]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { report(state()); }, [report, state]);
   useEffect(() => { const d = dialog.current; if (d && !d.open) d.showModal(); stage.current?.focus({ preventScroll: true }); }, []);
 

@@ -21,8 +21,8 @@ import type { ChartLinkParams } from "./ChartLink";
 import { useChartExpand } from "./ChartExpand";
 import { chartLabel, modelLabel } from "@/lib/metrics";
 import { speedTierNote } from "@/data/speed-tiers";
-import { scatterOption, frontierOf, featuredPoints, guidePoints, highlightedModels, pickLabels, DEFAULT_VIEW, restoreScatterView, type Highlight, type ScatterPoint, type ScatterView } from "./scatter-option";
-import { dimColor, type ChartPalette } from "./theme-tokens";
+import { scatterOption, leaderLine, frontierOf, featuredPoints, guidePoints, highlightedModels, pickLabels, DEFAULT_VIEW, restoreScatterView, type Highlight, type ScatterPoint, type ScatterView } from "./scatter-option";
+import { dimColor, textSize, type ChartPalette } from "./theme-tokens";
 import { IconX } from "@tabler/icons-react";
 import { labelScale } from "./label-size";
 import { ChartContextMenu, useChartContextMenu, useChartVisibility } from "./ChartContextMenu";
@@ -167,6 +167,8 @@ function PointCard({ history = [], previous, point, labs, pal, onFrontier, forma
   </div>;
 }
 
+/** Where the plot drew its dots and names, in its own pixels: the touch screenshot editor finds and moves names by it. `font`: a name's size at 100%. */
+export interface ChartGeometry { dots: { id: string; model: string; name: string; score: number; color: string; x: number; y: number }[]; labels: { id: string; x: number; y: number; align: "left" | "right" }[]; font: number }
 type ScatterProps = {
   /** Earlier versions of a model, drawn as a path into the point under the cursor. */ lineage?: (p: ScatterPoint) => ScatterPoint[];
   /** With nothing under the cursor, keep the top model's path on show. */ lineageIdle?: boolean;
@@ -175,7 +177,8 @@ type ScatterProps = {
   scale?: "linear" | "log" | "time"; formatX: (x: number) => string; formatValue?: (x: number) => string;
   height?: number; aria: string; title?: ReactNode; actions?: ReactNode; view: ScatterView; exportName: string;
   extraRows?: (p: ScatterPoint) => ExportRow; tooltipExtra?: (p: ScatterPoint) => string; anchor?: string; linkParams?: ChartLinkParams;
-  /** The screenshot editor's own copy: the plot only, no toolbar or link, sized by its container. */ bare?: boolean; chartRef?: { current: ECharts | null }; /** Lets the chart change its own view (show every model) without a trip to settings. */ onView?: (view: ScatterView, persist?: boolean) => void;
+  /** The screenshot editor's own copy: the plot only, no toolbar or link, sized by its container. */ bare?: boolean; chartRef?: { current: ECharts | null };
+  /** The screenshot editor: told where the dots and names are drawn, after each layout. */ onGeometry?: (g: ChartGeometry) => void; /** Lets the chart change its own view (show every model) without a trip to settings. */ onView?: (view: ScatterView, persist?: boolean) => void;
 };
 
 export function ScoreScatter(props: ScatterProps) {
@@ -238,6 +241,8 @@ export function ScoreScatter(props: ScatterProps) {
   const labelAt = useRef(new Map<string, { x: number; y: number; align: "left" | "right" }>());
   const onLabel = useCallback((id: string, at: { x: number; y: number; align: "left" | "right" } | null) => { if (at) labelAt.current.set(id, at); else labelAt.current.delete(id); }, []);
   const zoomRange = zoom.range;
+  const onGeometry = useRef(props.onGeometry);
+  useEffect(() => { onGeometry.current = props.onGeometry; });
   // Each new option lays its labels out afresh: a label that is no longer shown (or a dot that moved) must not keep its old
   // spot, or a leader line runs from the dot to empty space.
   // `dots` only reads the chart handle later, when ECharts runs the label layout (never while this renders).
@@ -251,8 +256,10 @@ export function ScoreScatter(props: ScatterProps) {
   useEffect(() => { pick.current = (p) => { setPinned((cur) => (cur?.r.variant.id === p.r.variant.id ? null : p)); if (hl && (!window.matchMedia("(pointer: coarse)").matches || pinned?.r.variant.id === p.r.variant.id)) toggleStar(hl, pts, p); }; }, [hl, pts, pinned]);
   // Rebuild series so mark traversal follows the new label priority after slider/filter changes.
   // Merge mode retains the previous graphic order even when the data array is reordered.
+  // The chart library arrives after the first render; the label pass below has to run again once it has.
+  const [mounted, setMounted] = useState(0);
   const { ref, chart } = useEChart(option, [option], (c) => {
-    handle.current = c;
+    handle.current = c; setMounted((n) => n + 1);
     c.on("click", (e) => { const d = (e.data as { extra?: ScatterPoint } | undefined)?.extra; if (d) pick.current(d); });
     c.on("mouseover", (e) => { const d = (e.data as { extra?: ScatterPoint } | undefined)?.extra; if (d) setHover(d); });
     c.on("mouseout", () => setHover(null));
@@ -391,15 +398,16 @@ export function ScoreScatter(props: ScatterProps) {
           { type: "text", x: grid.x - 5, y: yAt[i], style: { ...badge, text: ys[i].text, backgroundColor: col, align: "right", verticalAlign: "middle" }, z: 20 },
         ];
       });
+      onGeometry.current?.({ font: (narrow ? 10.5 : 11.5) * labelScale(view.labelScale) * textSize(pal), dots: shown.flatMap((p) => { const at = c.convertToPixel({ seriesId: "marks" }, [p.x, p.r.score]) as unknown as number[] | undefined; return at && Number.isFinite(at[0]) ? [{ id: p.r.variant.id, model: p.r.model.id, name: modelLabel(p.r), score: p.r.score, color: colorOf.get(p.r.model.labId) ?? pal.grey, x: at[0], y: at[1] }] : []; }), labels: [...labelAt.current].map(([id, at]) => ({ id, ...at })) });
       // A thin leader from each label that sits away from its own dot, so a crowded label still says which point it names.
       const byId = new Map(shown.map((p) => [p.r.variant.id, p]));
       const leaders = [...labelAt.current].flatMap(([id, at]) => {
         const p = byId.get(id); if (!p || fallen?.has(id)) return [];
         const px = c.convertToPixel({ seriesId: "marks" }, [p.x, p.r.score]) as unknown as number[] | undefined;
-        if (!px || !Number.isFinite(px[0]) || !Number.isFinite(px[1]) || Math.hypot(at.x - px[0], at.y - px[1]) < 15) return [];
+        if (!px || !Number.isFinite(px[0]) || !Number.isFinite(px[1])) return [];
         // A mark off the plot (sliding out while a zoom animates) has no visible dot to lead to.
         if (zoomable && (px[0] < grid.x - 1 || px[0] > grid.x + grid.width + 1 || px[1] < grid.y - 1 || px[1] > bottom + 1)) return [];
-        return [{ type: "line", shape: { x1: Math.round(px[0]), y1: Math.round(px[1]), x2: Math.round(at.x + (at.align === "left" ? -3 : 3)), y2: Math.round(at.y) }, style: { stroke: pal.grey, lineWidth: 0.8, opacity: 0.7 }, z: 3, silent: true }];
+        const line = leaderLine(px, at, pal.grey); return line ? [line] : [];
       });
       const key = JSON.stringify([...children, ...leaders]);
       if (key === last && (present() || !children.length)) return;
@@ -412,7 +420,7 @@ export function ScoreScatter(props: ScatterProps) {
     const scheduleDraw = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(draw); };
     c.on("finished", scheduleDraw);
     return () => { cancelAnimationFrame(frame); c.off("finished", scheduleDraw); };
-  }, [axis, guides, labs, pal, formatX, chart, option, shown, fallen, zoomable]);
+  }, [axis, guides, labs, pal, formatX, chart, option, shown, fallen, zoomable, mounted, narrow, view.labelScale]);
   // Where each dropped mark starts, measured from the laid-out chart. The least Pareto-optimal
   // (furthest below the frontier at its position) lets go first.
   const [fall, setFall] = useState<{ dots: FallingDot[]; width: number; height: number; floor: number; left: number; right: number; run: number } | null>(null);
@@ -584,7 +592,7 @@ export function ScoreScatter(props: ScatterProps) {
       {!bare && <ChartContextMenu exportControl={exportControl} state={context.menu} close={context.close} name={exportName} points={pts} visibility={visibility} chart={chart} wrap={wrapRef} expanded={expand.expanded} anchor={anchor} />}
       {editor && <ExportEditor name={exportName} initial={editor} viewOnly={editor.viewOnly} defaultScale={defaultScale === "log" ? "log" : "linear"} base={view} showScale={defaultScale !== "time"} onClose={closeEditor}
         link={(xe) => chartLinkUrl(window.location.href, anchor ?? exportName, { ...effectiveLinkParams, hidden: visibility.hidden, extra: { ...effectiveLinkParams.extra, xe: encodeEditor(xe) } }, hl ?? undefined).toString()}
-        plot={(v, h, ref) => <ScoreScatter {...props} bare view={v} height={h} chartRef={ref} />} />}
+        plot={(v, h, ref, shot) => <ScoreScatter {...props} bare view={v} height={h} chartRef={ref} onGeometry={shot.onGeometry} />} />}
     </div></ChartKeyProvider>
   );
 }

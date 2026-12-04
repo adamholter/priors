@@ -228,6 +228,51 @@ try {
     } finally { await phone.evaluate(() => navigator.clipboard.writeText("")).catch(() => {}); await context.close(); }
   });
 
+  await check("screenshot editor on a phone: a name drags where the finger puts it, the bin hides one, and the link keeps both", async () => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, permissions: ["clipboard-read", "clipboard-write"], baseURL: BASE });
+    const phone = await context.newPage();
+    phone.on("pageerror", (e) => errors.push(`${phone.url()}: ${e.message}`));
+    try {
+      await phone.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
+      const group = shareOf(phone, "Score vs subscription cost per task");
+      await group.scrollIntoViewIfNeeded();
+      await hydrated(group.getByRole("button", { name: /^Edit .* screenshot$/ }));
+      await group.getByRole("button", { name: /^Edit .* screenshot$/ }).tap();
+      const editor = phone.locator("dialog.pe[open]");
+      await editor.waitFor({ timeout: 20000 });
+      const cdp = await context.newCDPSession(phone);
+      const touch = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1 }] });
+      const drag = async (from, x, y) => {
+        const x0 = from.x + from.width / 2, y0 = from.y + from.height / 2;
+        await touch("touchStart", x0, y0);
+        for (let i = 1; i <= 10; i++) { await touch("touchMove", x0 + (x - x0) * i / 10, y0 + (y - y0) * i / 10); await phone.waitForTimeout(20); }
+        await touch("touchEnd");
+        await phone.waitForTimeout(900);
+      };
+      const names = () => editor.locator(".pe-plot svg text").evaluateAll((els) => els.map((e) => ({ t: e.textContent, ...e.getBoundingClientRect().toJSON() })).filter((e) => !/^[$0-9]|score|task/i.test(e.t)));
+      await phone.waitForFunction(() => document.querySelectorAll("dialog.pe .pe-plot svg text").length > 15, null, { timeout: 15000 });
+      await phone.waitForTimeout(900);
+      const [first, second] = await names(), x = first.x + first.width / 2 - 90, y = first.y + first.height / 2 + 90;
+      // A lifted name rides 56px above the finger.
+      await drag(first, x, y + 56);
+      const moved = (await names()).find((n) => n.t === first.t);
+      assert.ok(Math.hypot(moved.x + moved.width / 2 - x, moved.y + moved.height / 2 - y) < 25, `${first.t} stays where it was dropped (${Math.round(moved.x)},${Math.round(moved.y)} for ${Math.round(x)},${Math.round(y)})`);
+      const stage = await editor.locator(".pe-stage").boundingBox(), other = (await names()).find((n) => n.t === second.t);
+      await drag(other, stage.x + stage.width / 2, stage.y + stage.height - 40);
+      assert.ok(!(await names()).some((n) => n.t === second.t), `${second.t} is hidden by the bin`);
+      await editor.getByRole("button", { name: "Copy link", exact: true }).tap();
+      await phone.waitForFunction(() => navigator.clipboard.readText().then((s) => s.includes("xe=")), null, { timeout: 15000 });
+      const link = await phone.evaluate(() => navigator.clipboard.readText());
+      const again = await context.newPage();
+      await again.goto(link, { waitUntil: "domcontentloaded" });
+      await again.locator("dialog.xe-viewer[open]").waitFor({ timeout: 20000 });
+      await again.getByRole("button", { name: "Edit", exact: true }).tap();
+      await again.locator("dialog.pe[open] .pe-plot svg text", { hasText: first.t }).first().waitFor({ timeout: 15000 });
+      await again.waitForTimeout(900);
+      assert.equal(await again.locator("dialog.pe .pe-plot svg text", { hasText: second.t }).count(), 0, "the link keeps the hidden name hidden");
+    } finally { await phone.evaluate(() => navigator.clipboard.writeText("")).catch(() => {}); await context.close(); }
+  });
+
   await check("phones: the ranking comes first, then the mix, in one short header", async () => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     const phone = await context.newPage();

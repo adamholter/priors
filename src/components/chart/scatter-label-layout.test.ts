@@ -80,4 +80,16 @@ describe("scatter label placement around marks", () => {
     expect(a.x).toBe(116);
     expect(b.align === "right" ? b.x! < 300 : Math.abs(b.y! - 104.5) >= 16).toBe(true);
   });
+
+  it("puts a hand-placed name where it was dropped, and keeps the automatic ones out of its room", () => {
+    const heard = new Map<number, { x: number; y: number; align: string } | null>();
+    const natural = scatterLabelLayout(() => 320, () => 420, [true])(mark(0, 160));
+    // The pinned name takes the room the other mark's name would have had.
+    const layout = scatterLabelLayout(() => 320, () => 420, [true, true], undefined, undefined, (i, at) => heard.set(i, at), { at: (i) => (i === 1 ? { dx: -90, dy: 60 } : undefined), reserved: () => [{ x: natural.x! - 6, y: natural.y! - 12, width: 110, height: 24 }] });
+    const auto = layout(mark(0, 160)), pinned = layout(mark(1, 200, 200));
+    expect(auto).not.toEqual(natural);
+    expect(pinned).toMatchObject({ x: 114.5, y: 264.5, align: "center", hideOverlap: false });
+    // Its leader runs to the side of the name that faces the dot.
+    expect(heard.get(1)).toMatchObject({ align: "right", x: 159.5 });
+  });
 });

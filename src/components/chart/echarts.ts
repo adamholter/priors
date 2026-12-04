@@ -54,7 +54,8 @@ export function useEChart(option: EChartsOption, deps: unknown[] = [], onReady?:
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      chart.current?.setOption({ ...option, animation: !reduced, animationDurationUpdate: reduced ? 0 : 350, animationEasingUpdate: "cubicOut" }, { notMerge: resetSeries, replaceMerge: ["series", "graphic"] });
+      const quiet = reduced || option.animation === false;
+      chart.current?.setOption({ ...option, animation: !quiet, animationDurationUpdate: quiet ? 0 : 350, animationEasingUpdate: "cubicOut" }, { notMerge: resetSeries, replaceMerge: ["series", "graphic"] });
     });
     return () => cancelAnimationFrame(frame);
   }, deps); // eslint-disable-line react-hooks/exhaustive-deps

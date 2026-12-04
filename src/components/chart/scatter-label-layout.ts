@@ -2,15 +2,26 @@
  * Labels keep clear of each other and, where a slot allows, of the other marks (`dots`: the marks' pixel
  * positions, when the chart can supply them). `fontPx` is each label's font size: ECharts hands over the label box at the
  * size it had before a size change, so the box is scaled up to the configured size. `placed` hears where each label landed (null when hidden), so a leader line can join it to its dot. Self-contained so standalone HTML exports can use the same function. */
-export function scatterLabelLayout(width: () => number | undefined, height: () => number | undefined, visible: boolean[], dots?: () => ({ x: number; y: number }[] | undefined), fontPx?: number[], placed?: (index: number, at: { x: number; y: number; align: "left" | "right" } | null) => void) {
+export function scatterLabelLayout(width: () => number | undefined, height: () => number | undefined, visible: boolean[], dots?: () => ({ x: number; y: number }[] | undefined), fontPx?: number[], placed?: (index: number, at: { x: number; y: number; align: "left" | "right" } | null) => void,
+  /** Names placed by hand in the screenshot editor: where each goes, from its dot, and the room they all take. */
+  pins?: { at: (index: number) => { dx: number; dy: number } | undefined; reserved: () => { x: number; y: number; width: number; height: number }[] }) {
   let visited = new Set<number>();
-  let occupied: { x: number; y: number; width: number; height: number }[] = [];
-  return (p: { dataIndex?: number; rect: { x: number; y: number; width: number; height: number }; labelRect: { x: number; y: number; width: number; height: number } }): { hideOverlap: boolean; x?: number; y?: number; align?: "left" | "right"; verticalAlign?: "middle" } => {
+  let occupied: { x: number; y: number; width: number; height: number }[] | null = null;
+  return (p: { dataIndex?: number; rect: { x: number; y: number; width: number; height: number }; labelRect: { x: number; y: number; width: number; height: number } }): { hideOverlap: boolean; x?: number; y?: number; align?: "left" | "right" | "center"; verticalAlign?: "middle" } => {
     const index = p.dataIndex ?? -1;
     // ECharts may reuse marks in their old traversal order after data changes.
     // A repeated index starts a new pass; a smaller, unseen index does not.
-    if (visited.has(index)) { occupied = []; visited = new Set(); }
+    if (visited.has(index)) { occupied = null; visited = new Set(); }
     visited.add(index);
+    const taken = occupied ??= pins?.reserved() ?? [];
+    const pin = pins?.at(index);
+    if (pin) {
+      const x = p.rect.x + p.rect.width / 2 + pin.dx, y = p.rect.y + p.rect.height / 2 + pin.dy;
+      const half = p.labelRect.width / 2, tall = Math.max(p.labelRect.height, fontPx?.[index] ?? 0) / 2;
+      // The leader runs to the side of the name that faces its dot.
+      placed?.(index, Math.abs(pin.dx) > half ? { x: pin.dx > 0 ? x - half : x + half, y, align: pin.dx > 0 ? "left" : "right" } : { x: x + 3, y: pin.dy > 0 ? y - tall : y + tall, align: "left" });
+      return { x, y, align: "center", verticalAlign: "middle", hideOverlap: false };
+    }
     const w = width(), h = height(), r = p.labelRect;
     const fallback: { hideOverlap: boolean; x?: number; align?: "right" } = { hideOverlap: true };
     if (w && r.x + r.width > w - 4) { fallback.x = p.rect.x - 7; fallback.align = "right"; }
@@ -33,9 +44,9 @@ export function scatterLabelLayout(width: () => number | undefined, height: () =
       const y = p.rect.y + p.rect.height / 2 + dy;
       const box = { x: right ? x - 6 : x - tw - 6, y: y - tall / 2, width: reserve, height: tall };
       if (box.x < 4 || (w && box.x + box.width > w - 4) || box.y < 24 || (h && box.y + box.height > h - 40)) continue;
-      if (occupied.some(b => box.x < b.x + b.width + 3 && box.x + box.width + 3 > b.x && box.y < b.y + b.height + 3 && box.y + box.height + 3 > b.y)) continue;
+      if (taken.some(b => box.x < b.x + b.width + 3 && box.x + box.width + 3 > b.x && box.y < b.y + b.height + 3 && box.y + box.height + 3 > b.y)) continue;
       if (clear && others.some((d) => d.x + 5 > box.x && d.x - 5 < box.x + box.width && d.y + 5 > box.y && d.y - 5 < box.y + box.height)) continue;
-      occupied.push(box);
+      taken.push(box);
       placed?.(index, { x, y, align: right ? "left" : "right" });
       return { x, y, align: right ? "left" : "right", verticalAlign: "middle", hideOverlap: false };
     }

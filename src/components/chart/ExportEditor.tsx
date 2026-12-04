@@ -10,9 +10,16 @@ import { ChartShare } from "./ChartShare";
 import type { ScatterView } from "./scatter-option";
 import { copyLink } from "@/lib/short-link";
 import CanvasEditor from "./CanvasEditor";
+import PhoneEditor from "./PhoneEditor";
+import type { ChartGeometry } from "./ScoreScatter";
 import { FRAME_H, FRAME_W, placeGeometry } from "./export-frame";
 
 const THEMES = [{ id: "site", name: "Current page" }, ...[...THEME_CHOICES, PAGE_PRESETS.find((p) => p.id === "night")!].map((p) => ({ id: p.id, name: p.name }))];
+
+/** Draws the chart at the image's size. An ECharts chart fills `chartRef`; anything else puts a function that returns its own SVG in `shot.svg`. A scatter tells `shot.onGeometry` where its dots and names landed. */
+export type EditorPlot = (view: ScatterView, height: number, chartRef: { current: ECharts | null }, shot: { width: number; svg: { current: (() => string | undefined) | null }; onGeometry?: (g: ChartGeometry) => void }) => ReactNode;
+/** A screen to arrange the image on with fingers: a phone, upright or on its side. */
+const PHONE = "(pointer: coarse) and (max-width: 760px), (pointer: coarse) and (max-height: 500px)";
 
 /**
  * The screenshot editor: the chart at the size of the image, resizable by dragging its corner or by ratio, with its own
@@ -26,8 +33,7 @@ function ClassicEditor({ name, initial, base, showScale, onClose, link, plot, vi
   viewOnly?: boolean;
   /** The link that reopens this image. Left out for a chart that has no link of its own yet: Copy link is then not offered. */
   link?: (state: EditorState) => string;
-  /** Draws the chart at the image's size. An ECharts chart fills `chartRef`; anything else puts a function that returns its own SVG in `shot.svg`. */
-  plot: (view: ScatterView, height: number, chartRef: { current: ECharts | null }, shot: { width: number; svg: { current: (() => string | undefined) | null } }) => ReactNode;
+  plot: EditorPlot;
 }) {
   const dialog = useRef<HTMLDialogElement>(null), chartRef = useRef<ECharts | null>(null), provided = useRef<(() => string | undefined) | null>(null);
   const getSvg = () => provided.current?.() ?? chartRef.current?.renderToSVGString();
@@ -56,7 +62,7 @@ function ClassicEditor({ name, initial, base, showScale, onClose, link, plot, vi
   const set = (patch: EditorView) => setOver((o) => ({ ...o, ...patch }));
   // The link records the whole view as drawn (not only what was changed here) and the heading, so its preview can redraw this exact image.
   const state = (): EditorState => ({ place: initial.place, ...size, ratio, theme: theme === "site" ? undefined : theme, title: title.trim() || undefined, heading: title.trim() || name,
-    view: { scale: showScale ? view.scale : undefined, frontier: !!view.frontier, links: !!view.links, guides: view.guides !== false, density: view.density, labelScale: view.labelScale, allModels: view.allModels || undefined, paretoOnly: view.paretoOnly || undefined } });
+    view: { scale: showScale ? view.scale : undefined, frontier: !!view.frontier, links: !!view.links, guides: view.guides !== false, density: view.density, labelScale: view.labelScale, allModels: view.allModels || undefined, paretoOnly: view.paretoOnly || undefined, names: view.names } });
 
   useEffect(() => { const d = dialog.current; if (d && !d.open) d.showModal(); }, []);
   useEffect(() => { report?.(state()); });
@@ -145,12 +151,14 @@ function ClassicEditor({ name, initial, base, showScale, onClose, link, plot, vi
   </dialog>;
 }
 
-type EditorProps = Parameters<typeof ClassicEditor>[0];
+export type EditorProps = Parameters<typeof ClassicEditor>[0];
 
-/** The screenshot editor (`CanvasEditor`). A shared link first shows the finished image full screen, and Edit opens the editor on it. */
+/** The screenshot editor: `PhoneEditor` on a phone, else `CanvasEditor`. A shared link first shows the finished image full screen, and Edit opens the editor on it. */
 export default function ExportEditor(props: EditorProps) {
   const [viewing, setViewing] = useState(!!props.viewOnly), latest = useRef(props.initial), [start, setStart] = useState(props.initial);
+  const [phone] = useState(() => window.matchMedia(PHONE).matches);
   const report = useCallback((s: EditorState) => { latest.current = { ...s, place: s.place ?? latest.current.place }; }, []);
   if (viewing) return <ClassicEditor key="viewer" {...props} viewOnly report={report} onEditCanvas={() => { setStart(latest.current); setViewing(false); }} />;
-  return <CanvasEditor key="canvas" {...props} initial={start} report={report} />;
+  const Editor = phone ? PhoneEditor : CanvasEditor;
+  return <Editor key="editor" {...props} initial={start} report={report} />;
 }

@@ -6,7 +6,7 @@ import { timeSourceOf } from "../data/task-metrics";
 import type { RankedVariant, IndexConfig } from "../engine";
 import { chartVariantMode, filterEfforts } from "../engine";
 import { echarts, themeFor, paletteFor, markColor, DARK_PALETTE, SANS_STATIC, MONO_STATIC, type ChartPalette } from "../components/chart/theme";
-import { scatterOption, DEFAULT_VIEW, frontierOf, guidePoints, type Highlight, type ScatterPoint, type ScatterView } from "../components/chart/scatter-option";
+import { leaderLine, scatterOption, DEFAULT_VIEW, frontierOf, guidePoints, type Highlight, type ScatterPoint, type ScatterView } from "../components/chart/scatter-option";
 import { EDITOR_MAX, EDITOR_MIN, clampSize, decodeEditor, readViewParam, type EditorView } from "./export-editor";
 import { barsOption, defaultBarModels, filterBarModels, selectBars } from "../components/chart/bars-option";
 import { FRAME_H, FRAME_W, frameSvg, previewCanvas, type ImagePlace } from "../components/chart/export-frame";
@@ -232,9 +232,13 @@ export async function renderFramedPng(spec: ChartSpec, labs: Lab[], pal: ChartPa
   const theme = themeFor(pal, staticFonts(pal), over.grid);
   const chart = echarts.init(null, theme, { renderer: "svg", ssr: true, width: w, height: h });
   const highlight: Highlight | undefined = spec.highlight?.length ? { items: spec.highlight, guides: view.guides !== false } : undefined;
-  const opt = scatterOption({ ...chartSpec, axis: spec.axis, xUnit: chartSpec.xLabel, pts: spec.pts, hasTitle: spec.hasTitle, labs, view, pal, narrow: w < 560, width: () => w, height: () => h, dots: () => { try { return spec.pts.map((p) => { const [x, y] = chart.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [p.x, p.r.score]) as number[]; return { x, y }; }); } catch { return undefined; } }, highlight });
+  // Names arranged by hand carry their leader lines into the preview, as the downloaded image draws them.
+  const labelAt = new Map<string, { x: number; y: number; align: "left" | "right" }>();
+  const opt = scatterOption({ ...chartSpec, axis: spec.axis, xUnit: chartSpec.xLabel, pts: spec.pts, hasTitle: spec.hasTitle, labs, view, pal, narrow: w < 560, width: () => w, height: () => h, onLabel: view.names ? (id, at) => { if (at) labelAt.set(id, at); else labelAt.delete(id); } : undefined, dots: () => { try { return spec.pts.map((p) => { const [x, y] = chart.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [p.x, p.r.score]) as number[]; return { x, y }; }); } catch { return undefined; } }, highlight });
   chart.setOption({ ...opt, animation: false });
   if (highlight?.guides) addHighlightGuides(chart, spec.pts, highlight, labs, pal, chartSpec.formatX, spec.axis?.format);
+  const leads = [...labelAt].flatMap(([id, at]) => { const p = spec.pts.find((q) => q.r.variant.id === id); const line = p && leaderLine(chart.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [p.x, p.r.score]) as number[], at, pal.grey); return line ? [line] : []; });
+  if (leads.length) chart.setOption({ graphic: [{ id: "name-leads", type: "group", silent: true, z: 3, children: leads }] } as EChartsOption);
   for (const root of chart.getZr().storage.getRoots()) root.traverse(el => {
     const label = el.getTextContent();
     if (label && (label.x < -w || label.y < -h)) label.ignore = true;
