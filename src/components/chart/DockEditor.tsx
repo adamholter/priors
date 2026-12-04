@@ -73,6 +73,15 @@ function useLogos(rows: PosterRow[] | undefined) {
  * a model to highlight or remove it; drag any name on a scatter; pull the corner for a free shape. The chart's own controls
  * (star, left out, settings with its model list) sit in the bar and work as they do on the page.
  */
+/** A menu is centered over its button; near the window's edge it slides in until the whole of it shows. */
+const keepOnScreen = (el: HTMLElement | null) => {
+  if (!el) return;
+  // Measured from where it would sit unmoved, so running twice (React's development check) gives the same place.
+  el.style.marginLeft = "";
+  const r = el.getBoundingClientRect(), edge = 8, shift = r.left < edge ? edge - r.left : Math.min(0, window.innerWidth - edge - r.right);
+  if (shift) el.style.marginLeft = `${Math.ceil(shift)}px`;
+};
+
 export default function DockEditor({ name, initial, base, showScale, onClose, link, plot, defaultScale = "linear", controls = "scatter", board: boardData, marks, tools, report }: EditorProps & { report: (state: EditorState) => void }) {
   const scatter = controls === "scatter";
   const [start] = useState<Doc>(() => {
@@ -279,7 +288,7 @@ export default function DockEditor({ name, initial, base, showScale, onClose, li
   const swatch = (t: { id: string; name: string }) => { const p = t.id === "site" ? undefined : themeById(t.id), c = p ? paletteFor(p) : site; return <button key={t.id} type="button" aria-pressed={doc.theme === t.id} title={t.name} onClick={() => edit({ theme: t.id })}><i style={{ background: c.bg, color: c.ink }}><b style={{ background: c.labColors?.anthropic ?? c.ink2 }} /><b style={{ background: c.labColors?.openai ?? c.ink }} /><b style={{ background: c.labColors?.google ?? c.grey }} /></i><span>{t.name.replace(/^Priors /, "")}</span></button>; };
   const Menu = (id: string, icon: ReactNode, label: string, value: ReactNode, body: ReactNode, wide?: boolean) => <div className="dk-menu">
     <button type="button" aria-expanded={menu === id} aria-label={label} title={label} onClick={() => { setSel(null); setMenu(menu === id ? "" : id); }}>{icon}<span>{value}</span><IconChevronUp size={13} aria-hidden="true" className="dk-chev" /></button>
-    {menu === id && <div className="dk-pop dk-menu-pop" data-wide={wide ? "" : undefined} role="group" aria-label={label}>{body}</div>}
+    {menu === id && <div ref={keepOnScreen} className="dk-pop dk-menu-pop" data-wide={wide ? "" : undefined} role="group" aria-label={label}>{body}</div>}
   </div>;
   const check = (label: string, on: boolean, change: (v: boolean) => void) => <label className="dk-check"><input type="checkbox" checked={on} onChange={(e) => change(e.target.checked)} />{label}</label>;
   const range = (label: string, value: number, min: number, max: number, step: number, change: (v: number) => void) => <label className="dk-range"><span>{label}<output>{Math.round(value * 100)}%</output></span><input type="range" aria-label={label} min={min} max={max} step={step} value={value} onChange={(e) => change(Number(e.target.value))} /></label>;

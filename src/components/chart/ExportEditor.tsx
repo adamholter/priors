@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type { ECharts } from "echarts";
 import { themeById } from "@/lib/page-presets";
 import { plotZoom, type EditorState, type EditorView } from "@/lib/export-editor";
@@ -74,9 +75,12 @@ function SharedImage({ name, initial, base, onClose, plot, onEdit }: EditorProps
 export default function ExportEditor(props: EditorProps) {
   const [viewing, setViewing] = useState(!!props.viewOnly), latest = useRef(props.initial), [start, setStart] = useState(props.initial);
   const [phone] = useState(() => window.matchMedia(PHONE).matches);
+  // The editor sits beside the page's content, not inside the card that opened it, whose styles would reach its controls (a
+  // gallery card once turned Copy image's words black on blue). On a themed page it stays inside the root that carries the theme.
+  const [host] = useState(() => document.querySelector(".page-root") ?? document.body);
   const report = useCallback((s: EditorState) => { latest.current = s; }, []);
-  // A link's image keeps its own shape: only a picture opened fresh from the page (no heading yet) starts in the editor's.
-  if (viewing) return <SharedImage {...props} onEdit={() => { setStart({ ...latest.current, heading: latest.current.heading ?? props.name }); setViewing(false); }} />;
   const Editor = phone ? PhoneEditor : DockEditor;
-  return <Editor {...props} initial={start} report={report} />;
+  // A link's image keeps its own shape: only a picture opened fresh from the page (no heading yet) starts in the editor's.
+  return createPortal(viewing ? <SharedImage {...props} onEdit={() => { setStart({ ...latest.current, heading: latest.current.heading ?? props.name }); setViewing(false); }} />
+    : <Editor {...props} initial={start} report={report} />, host);
 }

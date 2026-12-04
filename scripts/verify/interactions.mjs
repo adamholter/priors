@@ -1416,10 +1416,56 @@ try {
     await plot.waitFor({ state: "detached", timeout: 10000 });
   });
 
-  await check("the Strengths chart has a screenshot editor, as a radar or as bars", async () => {
+  // A panel the bar opens must be wholly on screen: one that opens off the bottom cannot be used.
+  const fitsWindow = async (loc, what) => {
+    await loc.waitFor({ timeout: 5000 });
+    await page.waitForTimeout(300);
+    const b = await loc.boundingBox(), v = page.viewportSize();
+    assert.ok(b && b.x >= 0 && b.y >= 0 && b.x + b.width <= v.width && b.y + b.height <= v.height, `${what} opens on screen (${JSON.stringify(b)} in ${v.width}x${v.height})`);
+  };
+  const contrast = (loc) => loc.evaluate((el) => {
+    const light = (s) => { const [r, g, b] = s.match(/[\d.]+/g).slice(0, 3).map(Number).map((n) => { const c = n / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const style = getComputedStyle(el), a = light(style.color), z = light(style.backgroundColor);
+    return (Math.max(a, z) + 0.05) / (Math.min(a, z) + 0.05);
+  });
+  const openStrengths = async () => {
     if (!(await shareOf(page, "Strengths").isVisible().catch(() => false))) await page.locator('.cs-hit[data-row="strengths"]').click({ position: { x: 4, y: 4 } });
     await shareOf(page, "Strengths").waitFor({ timeout: 15000 });
-    const { ed, dock } = await openDock("Strengths");
+    return openDock("Strengths");
+  };
+
+  await check("the editor opened from a gallery chart keeps its own look, and every panel of its bar opens on screen", async () => {
+    const { ed, dock } = await openStrengths();
+    assert.ok(await contrast(ed.locator(".dk-primary")) >= 4.5, `Copy image is readable on its button (${(await contrast(ed.locator(".dk-primary"))).toFixed(1)}:1)`);
+    const full = page.viewportSize();
+    try {
+      for (const size of [full, { width: 1000, height: 640 }]) {
+        await page.setViewportSize(size);
+        await page.waitForTimeout(400);
+        for (const name of ["Shape", "Theme"]) {
+          await dock.getByRole("button", { name, exact: true }).click();
+          await fitsWindow(ed.locator(".dk-menu-pop"), `${name} at ${size.width} wide`);
+          await dock.getByRole("button", { name, exact: true }).click();
+        }
+        await dock.locator('summary[aria-label="Strengths settings"]').click();
+        const menu = ed.locator("details[open] .chart-settings-menu");
+        await fitsWindow(menu, `the model list at ${size.width} wide`);
+        const drawn = () => ed.getByTestId("svg-shot").innerHTML();
+        const before = await drawn(), first = menu.locator("input[type=checkbox]:checked").first();
+        await first.click();
+        await page.waitForTimeout(700);
+        assert.notEqual(await drawn(), before, "unticking a model in it takes the model off the picture");
+        await menu.locator("input[type=checkbox]:not(:checked)").first().waitFor();
+        await menu.getByRole("button", { name: /^Top \d+$/ }).click();
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(300);
+      }
+    } finally { await page.setViewportSize(full); }
+    await dockClosed();
+  });
+
+  await check("the Strengths chart has a screenshot editor, as a radar or as bars", async () => {
+    const { ed, dock } = await openStrengths();
     const picture = ed.getByTestId("svg-shot");
     await picture.locator("svg path").first().waitFor({ timeout: 10000 });
     await dock.locator('button[title^="A bar chart"]').click();

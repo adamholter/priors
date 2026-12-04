@@ -84,12 +84,14 @@
 .dk-stepper button:hover:not(:disabled) { background: var(--hair-2); }
 .dk-rule { flex: none; width: 1px; height: 22px; margin: 0 4px; background: var(--hair); }
 .dk-sel-pop .dk-rule { height: 18px; }
-.dk-primary { display: flex; align-items: center; justify-content: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 7px; background: var(--indigo-fill); color: #fff; font-size: 13.5px; font-weight: 500; }
+.dk-primary { display: flex; align-items: center; justify-content: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 7px; background: var(--indigo-fill); color: var(--on-accent); font-size: 13.5px; font-weight: 500; }
 .dk-primary:hover { filter: brightness(1.08); }
 .dk-icon, .dk-menu > button.dk-icon { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border-radius: 7px; border: 1px solid var(--hair); }
 .dk-icon:hover { border-color: var(--ink); }
 
-/* The chart's own controls, as the page has them. Their panels open upward from the bar. */
+/* The chart's own controls, as the page has them. Their panels open upward from the bar, whichever chart brought them: some
+   would open downward, off the bottom of the screen. */
+.dk-models .chart-settings-menu { top: auto; bottom: calc(100% + 10px); max-height: min(620px, calc(100dvh - 180px)); }
 .dk-models { display: flex; align-items: center; gap: 2px; white-space: normal; }
 .dk-models summary[aria-label$=" settings"] { display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 10px; border-radius: 7px; font-size: 13.5px; color: var(--ink); white-space: nowrap; }
 .dk-models summary[aria-label$=" settings"]::after { content: "Models"; }
@@ -97,5 +99,5 @@
 .dk-models .chart-left-out { top: auto; bottom: calc(100% + 10px); margin: 0; }
 .dk-models .chart-undo { color: var(--ink); }
 
-@media (max-width: 1100px) { .dk-stepper button:nth-child(2) { min-width: 64px; } .dk-menu > button { padding: 0 7px; gap: 6px; } }
+@media (max-width: 1100px) { .dk-stepper button:nth-child(2) { min-width: 64px; } .dk-menu > button { padding: 0 7px; gap: 6px; } .dk-chev { display: none; } .dk-rule { margin: 0 1px; } }
 @media (prefers-reduced-motion: reduce) { .dk-menu-pop { animation: none; } .dk-card, .dk-board [data-row] { transition: none; } }
