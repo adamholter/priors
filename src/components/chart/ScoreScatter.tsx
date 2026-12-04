@@ -38,6 +38,7 @@ import { generationChange, isPlaced, isThinScore } from "@/lib/model-lineage";
 
 const GravityLayer = dynamic(() => import("./GravityLayer"), { ssr: false });
 const ExportEditor = dynamic(() => import("./ExportEditor"), { ssr: false });
+const SplitPlot = dynamic(() => import("./SplitPlot"), { ssr: false });
 
 export { chartLabel };
 export type { Highlight, ScatterPoint, ScatterView };
@@ -51,11 +52,11 @@ export function ownerBase(owner?: OwnerView | null): ScatterView | null {
 }
 /** Only the fields an owner default stores. */
 export function toOwnerView(v: ScatterView, mode?: "all" | "best"): OwnerView {
-  const out: OwnerView = { kind: v.kind, scale: v.scale, frontier: v.frontier, links: v.links, guides: v.guides, density: v.density, labelScale: v.labelScale, formula: v.formula?.trim().slice(0, FORMULA_MAX) || undefined, formulaBetter: v.formula?.trim() ? v.formulaBetter : undefined, allModels: v.allModels || undefined, paretoOnly: v.paretoOnly || undefined, minUsers: v.minUsers || undefined, ...(mode ? { mode } : {}) };
+  const out: OwnerView = { kind: v.kind, scale: v.scale, frontier: v.frontier, links: v.links, guides: v.guides, density: v.density, labelScale: v.labelScale, formula: v.formula?.trim().slice(0, FORMULA_MAX) || undefined, formulaBetter: v.formula?.trim() ? v.formulaBetter : undefined, allModels: v.allModels || undefined, paretoOnly: v.paretoOnly || undefined, minUsers: v.minUsers || undefined, split: v.split || undefined, ...(mode ? { mode } : {}) };
   for (const k of Object.keys(out) as (keyof OwnerView)[]) if (out[k] === undefined) delete out[k];
   return out;
 }
-export type OwnerView = { kind?: "scatter" | "bars"; mode?: "all" | "best"; scale?: "log" | "linear"; frontier?: boolean; links?: boolean; guides?: boolean; density?: number; labelScale?: number; formula?: string; formulaBetter?: "higher" | "lower"; allModels?: boolean; paretoOnly?: boolean; minUsers?: number };
+export type OwnerView = { kind?: "scatter" | "bars"; mode?: "all" | "best"; scale?: "log" | "linear"; frontier?: boolean; links?: boolean; guides?: boolean; density?: number; labelScale?: number; formula?: string; formulaBetter?: "higher" | "lower"; allModels?: boolean; paretoOnly?: boolean; minUsers?: number; split?: boolean };
 
 /**
  * A chart's view state. Visitors start from the page owner's default (`owner`) and keep their own
@@ -177,7 +178,8 @@ type ScatterProps = {
   scale?: "linear" | "log" | "time"; formatX: (x: number) => string; formatValue?: (x: number) => string;
   height?: number; aria: string; title?: ReactNode; actions?: ReactNode; view: ScatterView; exportName: string;
   extraRows?: (p: ScatterPoint) => ExportRow; tooltipExtra?: (p: ScatterPoint) => string; anchor?: string; linkParams?: ChartLinkParams;
-  /** The screenshot editor's own copy: the plot only, no toolbar or link, sized by its container. */ bare?: boolean; chartRef?: { current: ECharts | null };
+  /** The screenshot editor's own copy: the plot only, no toolbar or link, sized by its container. */ bare?: boolean; chartRef?: { current: ECharts | null }; /** The editor's room, where a drawing that is not an ECharts chart leaves its SVG. */ shot?: { width: number; svg: { current: (() => string | undefined) | null } };
+  /** Cost and time per task, which can be split by lab (`view.split`). */ splittable?: boolean;
   /** The chart's own settings control alone (no chart-type switch), for the screenshot editor's bar; `actions` when not given. */ settings?: ReactNode;
   /** The screenshot editor: told where the dots and names are drawn, after each layout. */ onGeometry?: (g: ChartGeometry) => void; /** Lets the chart change its own view (show every model) without a trip to settings. */ onView?: (view: ScatterView, persist?: boolean) => void;
 };
@@ -186,6 +188,7 @@ export function ScoreScatter(props: ScatterProps) {
   const axis = useScoreAxis();
   const { pts: chartPoints, labs, better, xName: baseXName, xShort: baseXShort, xUnit = "", scale: defaultScale = "linear", formatX, formatValue, height = 420, aria, title, actions, view, exportName, extraRows, tooltipExtra, anchor, linkParams, bare, chartRef } = props;
   const scale = defaultScale === "time" ? "time" : view.scale ?? defaultScale;
+  const split = !!props.splittable && !!view.split && scale !== "time", splitSvgRef = useRef<(() => string | undefined) | null>(null);
   const xName = scale === "linear" ? baseXName.replace(/, log| \(log\)/g, "") : baseXName;
   const xShort = scale === "linear" ? baseXShort?.replace(/, log| \(log\)/g, "") : baseXShort;
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -196,7 +199,7 @@ export function ScoreScatter(props: ScatterProps) {
   const keepKey = (hl?.items ?? []).join(",");
   const allPoints = useMemo(() => trimmed ? focusPoints(chartPoints, better, keepKey ? keepKey.split(",") : []) : chartPoints, [trimmed, chartPoints, better, keepKey]);
   const grid = useChartGrid(useChartPalette());
-  const effectiveLinkParams = { ...linkParams, ls: Math.round(labelScale(view.labelScale) * 100), extra: { ...linkParams?.extra, cf: view.allModels ? "all" : undefined, xs: undefined, xv: viewParam({ ...view, grid }) } };
+  const effectiveLinkParams = { ...linkParams, ls: Math.round(labelScale(view.labelScale) * 100), extra: { ...linkParams?.extra, cf: view.allModels ? "all" : undefined, sl: split ? "1" : undefined, xs: undefined, xv: viewParam({ ...view, grid }) } };
   const visibility = useChartVisibility(allPoints, anchor ?? exportName, effectiveLinkParams);
   // "Only Pareto-optimal models": the frontier of what the chart shows, at its current pricing, and nothing else.
   const pts = useMemo(() => view.paretoOnly ? frontierOf(visibility.points, better) : visibility.points, [view.paretoOnly, visibility.points, better]);
@@ -217,6 +220,8 @@ export function ScoreScatter(props: ScatterProps) {
   }, []);
   const frontier = useMemo(() => frontierOf(pts, better), [pts, better]);
   const pal = useChartPalette();
+  // Three stacked panels need more height than one plot.
+  const splitHeight = Math.max(640, Math.round(height * 1.35 * (pal.size?.height ?? 1)));
   const plotWidth = useCallback(() => plotW || undefined, [plotW]);
   const plotHeight = useCallback(() => plotH, [plotH]);
   // Where the marks are drawn, so labels can steer around them. Set once the chart exists; the next layout pass uses it.
@@ -569,30 +574,32 @@ export function ScoreScatter(props: ScatterProps) {
   return (
     <ChartKeyProvider chart={keyChart}>{expand.backdrop}<div ref={wrapRef} id={bare ? undefined : anchor} className={`${bare ? "" : "max-sm:-mx-4 "}scroll-mt-20 ${expand.expanded ? "chart-expanded" : ""}`} role={expand.expanded ? "dialog" : undefined} aria-modal={expand.expanded || undefined} aria-label={expand.expanded ? exportName : undefined}>
       {/* Untitled charts (gallery panels) float their controls over the plot's empty top margin. */}
-      {!bare && <StarScope pts={pts} drawn={shown} better={better} xName={xShort ?? xName}><div className={`chart-toolbar flex flex-wrap items-center justify-between gap-x-4 gap-y-1 max-sm:px-4 min-h-8 ${title || expand.expanded ? "mb-1" : "-mb-8 relative z-10 pointer-events-none"}`}>
+      {!bare && <StarScope pts={pts} drawn={shown} better={better} xName={xShort ?? xName}><div className={`chart-toolbar flex flex-wrap items-center justify-between gap-x-4 gap-y-1 max-sm:px-4 min-h-8 ${title || expand.expanded || split ? "mb-1" : "-mb-8 relative z-10 pointer-events-none"}`}>
         <div className="min-w-0">{title ?? (expand.expanded && <h2 className="text-[22px]">{exportName}</h2>)}<StarList /></div>
         <div className="flex items-center gap-1 ml-auto pointer-events-auto">
           <StarMenu label={exportName} />
           <ChartKeyToolbar />
           {actions}
-          <ChartShare ref={exportControl} link={anchor ? { id: anchor, name: exportName, params: { ...effectiveLinkParams, hidden: visibility.hidden } } : undefined} name={exportName} frame onEdit={anchor ? openEditor : undefined} getHtml={getHtml} getSvg={() => chart.current?.renderToSVGString()} getRows={() => pts.map((p) => ({ rank: p.r.rank, model: p.r.model.name, effort: p.r.variant.effort, score: +p.r.score.toFixed(2), lab: p.r.model.labId, [xName]: +(p.raw ?? p.x).toFixed(4), on_frontier: onFrontierIds.has(p.r.variant.id), ...extraRows?.(p) }))} />
+          <ChartShare ref={exportControl} link={anchor ? { id: anchor, name: exportName, params: { ...effectiveLinkParams, hidden: visibility.hidden } } : undefined} name={exportName} frame onEdit={anchor ? openEditor : undefined} getHtml={split ? undefined : getHtml} getSvg={() => (split ? splitSvgRef.current?.() : chart.current?.renderToSVGString())} getRows={() => pts.map((p) => ({ rank: p.r.rank, model: p.r.model.name, effort: p.r.variant.effort, score: +p.r.score.toFixed(2), lab: p.r.model.labId, [xName]: +(p.raw ?? p.x).toFixed(4), on_frontier: onFrontierIds.has(p.r.variant.id), ...extraRows?.(p) }))} />
           {expand.button}
         </div>
       </div></StarScope>}
-      <div className={`relative ${expand.expanded ? "flex-1 min-h-0" : ""}`} style={zoom.surface}>
-        <div ref={ref} role="img" aria-label={aria} data-points={shown.map((p) => p.r.variant.id).sort().join(",")} data-zoomed={zoom.enabled ? String(zoom.zoomed) : undefined} tabIndex={0} onContextMenu={onContextMenu} onKeyDown={context.onKeyDown} style={{ width: "100%", height: expand.expanded ? "100%" : bare ? height : Math.round(height * (pal.size?.height ?? 1)), overflow: "hidden", position: "relative", isolation: "isolate" }} />
+      <div className={`relative ${expand.expanded ? "flex-1 min-h-0" : ""}`} style={split ? undefined : zoom.surface}>
+        <div ref={ref} role="img" aria-label={aria} data-points={shown.map((p) => p.r.variant.id).sort().join(",")} data-zoomed={zoom.enabled ? String(zoom.zoomed) : undefined} tabIndex={0} onContextMenu={onContextMenu} onKeyDown={context.onKeyDown} style={{ width: "100%", height: expand.expanded ? "100%" : bare ? height : split ? splitHeight : Math.round(height * (pal.size?.height ?? 1)), overflow: "hidden", position: "relative", isolation: "isolate", visibility: split ? "hidden" : undefined }} />
+        {split && <div className="absolute inset-0 max-sm:px-2"><SplitPlot pts={shown} labs={labs} better={better} scale={scale === "log" ? "log" : "linear"} view={view} formatX={formatX} formatValue={formatValue} xName={xName} starred={hlItems} width={props.shot?.width} height={bare ? height : expand.expanded ? Math.max(480, plotH) : splitHeight} svgRef={props.shot?.svg ?? splitSvgRef} onPick={hl && !bare ? (p) => toggleStar(hl, pts, p) : undefined} onMenu={bare ? undefined : (p, x, y) => contextPick.current(p, x, y)} /></div>}
         {scaleMorph && <ScaleMorphLayer key={scaleMorph.run} {...scaleMorph} onDone={() => setScaleMorph(null)} />}
         {fall && !!fallen?.size && <GravityLayer key={fall.run} dots={fall.dots} width={fall.width} height={fall.height} floor={fall.floor} left={fall.left} right={fall.right} stroke={pal.bg} />}
         <ChartKeyEmpty empty={!pts.length} />
         {/* The editor's copy sits inside the page chart's key: its hover legend stays on the page. */}
-        {!bare && <ChartKeyPlot />}
+        {!bare && !split && <ChartKeyPlot />}
         <svg ref={pathLayer} aria-hidden="true" className="absolute inset-0 z-[5] pointer-events-none" width="100%" height="100%" />
-        {zoom.overlay}
-        {focus && !zoom.dragging && <PointCard history={lineageOnCard ? steps : undefined} previous={lineageOnCard && steps.at(-1)?.r.variant.effort === focus.r.variant.effort ? steps.at(-1) : undefined} mark={() => { try { const [x, y] = chart.current?.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [focus.x, focus.r.score]) as number[]; return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : undefined; } catch { return undefined; } }} point={focus} labs={labs} pal={pal} onFrontier={view.frontier && onFrontierIds.has(focus.r.variant.id)} format={formatValue ?? formatX} unit={xUnit} extra={[tooltipExtra?.(focus), focus.r.speedTier ? ` · ${speedTierNote(focus.r)}` : ""].filter(Boolean).join("") || undefined} xLabel={xShort ?? xName} onClose={pinned && !hover ? () => setPinned(null) : undefined} />}
+        {!split && zoom.overlay}
+        {!split && focus && !zoom.dragging && <PointCard history={lineageOnCard ? steps : undefined} previous={lineageOnCard && steps.at(-1)?.r.variant.effort === focus.r.variant.effort ? steps.at(-1) : undefined} mark={() => { try { const [x, y] = chart.current?.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [focus.x, focus.r.score]) as number[]; return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : undefined; } catch { return undefined; } }} point={focus} labs={labs} pal={pal} onFrontier={view.frontier && onFrontierIds.has(focus.r.variant.id)} format={formatValue ?? formatX} unit={xUnit} extra={[tooltipExtra?.(focus), focus.r.speedTier ? ` · ${speedTierNote(focus.r)}` : ""].filter(Boolean).join("") || undefined} xLabel={xShort ?? xName} onClose={pinned && !hover ? () => setPinned(null) : undefined} />}
       </div>
       {!bare && zoom.box && <div className="mt-1 flex flex-wrap items-baseline gap-x-4 gap-y-0.5 max-sm:px-4 pr-16">{zoom.controls}<p className="cap" role="status">Zoomed to {formatX(zoom.box.x[0])} to {formatX(zoom.box.x[1])}, {axis.name.toLowerCase()} {axis.format(zoom.box.y[0])} to {axis.format(zoom.box.y[1])}: {new Set(shown.map((p) => p.r.model.id)).size} of {new Set(pts.map((p) => p.r.model.id)).size} models. <button type="button" className="underline hover:text-ink" onClick={zoom.reset}>Show all</button></p></div>}
       {!bare && <ChartContextMenu exportControl={exportControl} state={context.menu} close={context.close} name={exportName} points={pts} visibility={visibility} chart={chart} wrap={wrapRef} expanded={expand.expanded} anchor={anchor} />}
       {editor && <ExportEditor name={exportName} initial={editor} viewOnly={editor.viewOnly} defaultScale={defaultScale === "log" ? "log" : "linear"} base={view} showScale={defaultScale !== "time"} onClose={closeEditor}
+        controls={split ? "picture" : "scatter"}
         link={(xe) => chartLinkUrl(window.location.href, anchor ?? exportName, { ...effectiveLinkParams, hidden: visibility.hidden, extra: { ...effectiveLinkParams.extra, xe: encodeEditor(xe) } }, hl ?? undefined).toString()}
         marks={{
           highlighted: hl ? (id) => featuredPoints(pts, hl.items).some((p) => p.r.variant.id === id) : undefined,
@@ -600,7 +607,7 @@ export function ScoreScatter(props: ScatterProps) {
           hide: (id, wholeModel) => { const p = pts.find((q) => q.r.variant.id === id); if (p) visibility.hide(p, wholeModel); },
         }}
         tools={<><StarScope pts={pts} drawn={shown} better={better} xName={xShort ?? xName}><StarMenu label={exportName} /></StarScope><ChartKeyToolbar />{props.settings ?? actions}</>}
-        plot={(v, h, ref, shot) => <ScoreScatter {...props} bare view={v} height={h} chartRef={ref} onGeometry={shot.onGeometry} />} />}
+        plot={(v, h, ref, shot) => <ScoreScatter {...props} bare view={v} height={h} chartRef={ref} shot={shot} onGeometry={shot.onGeometry} />} />}
     </div></ChartKeyProvider>
   );
 }

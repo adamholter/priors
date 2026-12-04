@@ -6,13 +6,15 @@ import { timeSourceOf } from "../data/task-metrics";
 import type { RankedVariant, IndexConfig } from "../engine";
 import { chartVariantMode, filterEfforts } from "../engine";
 import { echarts, themeFor, paletteFor, markColor, DARK_PALETTE, SANS_STATIC, MONO_STATIC, type ChartPalette } from "../components/chart/theme";
-import { leaderLine, scatterOption, DEFAULT_VIEW, frontierOf, guidePoints, type Highlight, type ScatterPoint, type ScatterView } from "../components/chart/scatter-option";
+import { featuredPoints, leaderLine, scatterOption, DEFAULT_VIEW, frontierOf, guidePoints, type Highlight, type ScatterPoint, type ScatterView } from "../components/chart/scatter-option";
 import { EDITOR_MAX, EDITOR_MIN, clampSize, decodeEditor, plotZoom, readViewParam, type EditorView } from "./export-editor";
 import { barsOption, defaultBarModels, filterBarModels, selectBars } from "../components/chart/bars-option";
 import { FRAME_H, FRAME_W, frameSvg, scaleSvg, previewCanvas, type ImagePlace } from "../components/chart/export-frame";
 import { answerHeight, answerOption } from "../components/chart/answer-option";
 import type { AnswerChart } from "./answer-chart";
 import { effectiveBasis } from "../data/subscription";
+import { splitSvg } from "../components/chart/split-svg";
+import { modelLabel } from "./metrics";
 import { withSpeedTiers } from "../data/speed-tiers";
 import { chartKind, chartTitle, costChart, costChartFor, pickPoints, type MetricChart } from "./metrics";
 import { presetOf, themeById, type PagePreset } from "./page-presets";
@@ -215,6 +217,24 @@ export function linkFrame(q: URLSearchParams): LinkFrame | undefined {
   if (!m && !view) return undefined;
   const { w, h } = m ? clampSize(Number(m[1]), Number(m[2])) : { w: LINK_W, h: LINK_H };
   return { w, h, trim: true, ...(view ? { view: { ...view, allModels: q.get("cf") === "all" || undefined } } : {}) };
+}
+
+/** A cost or time per task link copied while split by lab: the same panels the page draws, at the copied shape or the standard card's. */
+export async function renderSplitPng(spec: ChartSpec, labs: Lab[], pal: ChartPalette, frame: LinkFrame = { w: LINK_W, h: LINK_H }): Promise<Buffer> {
+  const over = frame.view ?? {}, outW = Math.min(EDITOR_MAX, Math.max(EDITOR_MIN.w, frame.w)), outH = Math.min(EDITOR_MAX, Math.max(EDITOR_MIN.h, frame.h));
+  const zoom = over.text ? plotZoom(frame.w, frame.h, over.text) : 1, view: ScatterView = { ...DEFAULT_VIEW, labelScale: spec.labelScale, frontier: spec.chart.defaultFrontier ?? DEFAULT_VIEW.frontier };
+  for (const [k, v] of Object.entries(over)) if (v !== undefined) (view as unknown as Record<string, unknown>)[k] = v;
+  const scale = (over.scale ?? spec.chart.scale) === "log" ? "log" : "linear", xName = scale === "linear" ? spec.chart.xName.replace(/, log| \(log\)/g, "") : spec.chart.xName;
+  const shown = view.paretoOnly ? frontierOf(spec.pts, spec.chart.better) : spec.pts, color = (id: string) => markColor(labs.find((l) => l.id === id)?.color, pal, id) ?? pal.grey;
+  const format = (y: number) => (spec.axis?.format(y) ?? String(+y.toFixed(1))).replace(/\.0(?!\d)/, "");
+  let svg = splitSvg(shown.map((p) => ({ id: p.r.variant.id, model: p.r.model.id, name: modelLabel(p.r), lab: p.r.model.labId, x: p.x, score: p.r.score, color: color(p.r.model.labId), tip: "" })), {
+    width: Math.round(outW / zoom), height: Math.round(outH / zoom), better: spec.chart.better, scale, formatX: spec.chart.formatX, formatY: format, xName, yName: spec.axis?.name ?? "Index score", links: view.links, frontier: view.frontier, density: view.density, labelScale: view.labelScale,
+    starred: new Set(featuredPoints(shown, spec.highlight ?? []).map((p) => p.r.variant.id)), labName: (id) => labs.find((l) => l.id === id)?.name ?? id, labColor: color, pal: { bg: pal.bg, ink: pal.ink, ink2: pal.ink2, grey: pal.grey, hair: pal.hair, sans: "Inter, Arial, sans-serif", mono: "JetBrains Mono, Menlo, monospace" },
+  });
+  if (zoom !== 1) svg = scaleSvg(svg, outW, outH);
+  const framed = frameSvg(svg, frame.heading ?? spec.title, undefined, { bg: pal.bg, ink: pal.ink, grey: pal.grey });
+  const { width, height, y } = previewCanvas(outW + FRAME_W, outH + FRAME_H), x = (width - Number(framed.match(/width="([\d.]+)/)?.[1] ?? outW + FRAME_W)) / 2;
+  return rasterize(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="${pal.bg}"/>${framed.replace("<svg", `<svg x="${x}" y="${y}"`)}</svg>`, pal.bg);
 }
 
 /**

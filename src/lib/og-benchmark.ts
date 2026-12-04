@@ -14,8 +14,9 @@ import { costChartFor } from "./metrics";
 import { benchmarkMetrics } from "./benchmark-metrics";
 import { metricChartOf } from "./benchmark-chart";
 import { benchmarkIndex, benchmarkSnapshot, benchmarkView, hasOwnCost } from "./benchmark-page";
-import { cardPalette, linkFrame, metricSpec, rasterize, renderChartPng, renderFramedPng } from "./og-chart";
+import { cardPalette, linkFrame, metricSpec, rasterize, renderChartPng, renderFramedPng, renderSplitPng } from "./og-chart";
 import { formatBenchValue } from "./benchmark-format";
+import { rankingTask, type TaskColumns } from "./ranking-task";
 
 const ACCENT = "#2F4FB0";
 const W = 1200, H = 630;
@@ -142,7 +143,7 @@ export async function renderBenchmarkChart(full: Snapshot, benchmarkId: string, 
   const frame = linkFrame(q);
   // The screenshot editor's theme wins over the page's look it was copied from.
   const pal = cardPalette(frame?.theme ? { preset: frame.theme } : theme ? { preset: theme } : undefined, frame?.theme ? undefined : scheme === "dark" || scheme === "light" ? scheme : undefined);
-  const draw = (spec: ReturnType<typeof metricSpec>) => frame && q.get("cv") !== "bars" ? renderFramedPng(spec, snapshot.labs, pal, frame) : renderChartPng(spec, snapshot.labs, pal, q.get("cv") ?? undefined);
+  const draw = (spec: ReturnType<typeof metricSpec>) => c === "cost" && q.get("sl") === "1" && q.get("cv") !== "bars" && spec.pts.length ? renderSplitPng(spec, snapshot.labs, pal, frame) : frame && q.get("cv") !== "bars" ? renderFramedPng(spec, snapshot.labs, pal, frame) : renderChartPng(spec, snapshot.labs, pal, q.get("cv") ?? undefined);
   const ranked = computeIndex(snapshot, { ...config, variants: "all" }, benchmarkView(snapshot, benchmarkId)).ranked;
   if (!ranked.length) return null;
   const raw = (r: RankedVariant) => r.values[0]?.raw;
@@ -162,18 +163,21 @@ export async function renderBenchmarkChart(full: Snapshot, benchmarkId: string, 
     if (!m) return null;
     return draw(metricSpec(metricChartOf(m, b.name), plotted, config, frame ? m.label : named(m.label), false, opts));
   }
-  return leaderboardPng(b, rankingRows(ranked, config), snapshot.labs, pal, named("Leaderboard"));
+  const timed = config.taskColumns ? rankingTask(snapshot, { time: benchmarkId, timeName: b.shortName ?? b.name, costName: b.shortName ?? b.name, subscription: effectiveBasis(config.costBasis, hasSubscriptionPrices(snapshot)) === "subscription", showEffort: false }) : undefined;
+  return leaderboardPng(b, rankingRows(ranked, config), snapshot.labs, pal, named("Leaderboard"), timed);
 }
 
 /** The page's leaderboard: one bar per row, length from the score across the field, the published value at the end. */
-function leaderboardPng(b: Benchmark, rows: RankedVariant[], labs: Lab[], pal: ChartPalette, title: string): Promise<Buffer> {
+function leaderboardPng(b: Benchmark, rows: RankedVariant[], labs: Lab[], pal: ChartPalette, title: string, task?: TaskColumns): Promise<Buffer> {
   const e = escapeSvg, list = rows.slice(0, 14);
   const max = Math.max(...rows.map((r) => r.score)), min = Math.min(...rows.map((r) => r.score));
-  const pitch = Math.min(38, (CHART_H - 24) / Math.max(list.length, 1)), nameW = 300, valueW = 110, barW = CHART_W - nameW - valueW - 40;
+  const top = task ? 38 : 18, pitch = Math.min(38, (CHART_H - top - 6) / Math.max(list.length, 1)), nameW = 300, valueW = 110, taskW = task ? 220 : 0, barW = CHART_W - nameW - valueW - taskW - 40;
   const color = (r: RankedVariant) => markColor(labs.find((l) => l.id === r.model.labId)?.color, pal, r.model.labId);
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${CHART_W}" height="${CHART_H}">`];
+  if (task) out.push(...task.heads.map((h, k) => `<text x="${CHART_W - valueW - 110 + k * 100}" y="14" text-anchor="end" font-family="JetBrains Mono" font-size="13" fill="${pal.grey}">${e(h)}</text>`));
   list.forEach((r, i) => {
-    const y = 18 + i * pitch, value = r.values[0]?.raw;
+    const y = top + i * pitch, value = r.values[0]?.raw;
+    task?.of(r).forEach((v, k) => out.push(`<text x="${CHART_W - valueW - 110 + k * 100}" y="${y + 6}" text-anchor="end" font-family="JetBrains Mono" font-size="16" fill="${pal.grey}">${e(v)}</text>`));
     // Bars start at zero, like the page's leaderboard (a min-based scale shrank the last rows to stubs).
     const w = Math.max(0.03, min >= 0 && max > 0 ? r.score / max : max > min ? (r.score - min) / (max - min) : 1) * barW;
     const grad = markFillSvg(`bar${i}`, color(r), pal);
@@ -183,7 +187,7 @@ function leaderboardPng(b: Benchmark, rows: RankedVariant[], labs: Lab[], pal: C
     out.push(`<rect x="${nameW}" y="${y - 8}" width="${barW}" height="16" rx="2" fill="${pal.hair}"/><rect x="${nameW}" y="${y - 8}" width="${w.toFixed(1)}" height="16" rx="2" fill="${grad ? `url(#bar${i})` : color(r)}"/>`);
     out.push(`<text x="${CHART_W}" y="${y + 6}" text-anchor="end" font-family="JetBrains Mono" font-weight="500" font-size="18" fill="${pal.ink}">${e(value != null ? formatBenchValue(b, value) : r.score.toFixed(1))}</text>`);
   });
-  if (rows.length > list.length) out.push(`<text x="34" y="${18 + list.length * pitch + 4}" font-family="Inter" font-size="15" fill="${pal.grey}">and ${rows.length - list.length} more</text>`);
+  if (rows.length > list.length) out.push(`<text x="34" y="${top + list.length * pitch + 4}" font-family="Inter" font-size="15" fill="${pal.grey}">and ${rows.length - list.length} more</text>`);
   out.push("</svg>");
   return rasterize(frameSvg(out.join(""), title, undefined, { bg: pal.bg, ink: pal.ink, grey: pal.grey }, { footer: "right" }), pal.bg);
 }
