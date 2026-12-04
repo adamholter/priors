@@ -3,7 +3,9 @@
  * (slophouse, shared with Adam by Theo): one row per UTC day and model over the last 30 whole days, every provider included.
  * It replaced Slopalytics' feed for usage share on 4 December 2026, which was showing little beyond Anthropic and OpenAI
  * models. Only turn counts leave the dashboard; it keeps install ids from accounts outside the team, so figures count turns, not
- * people. One query a day, cached; a day-old answer stands for up to a week, past that the caller falls back.
+ * people, and the users floor the time figures use cannot be applied. In its place a model is listed (with its daily series) only
+ * from MIN_USAGE_TURNS turns in the window, so a few people's sessions are never published as a model's usage; smaller ones count
+ * toward the totals alone. One query a day, cached; a day-old answer stands for up to a week, past that the caller falls back.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -11,6 +13,8 @@ import path from "node:path";
 import { normalizeLabel } from "../../src/data/normalize";
 
 export const T3_USAGE_DAYS = 30;
+/** The least turns in the window behind a listed model. */
+export const MIN_USAGE_TURNS = 1_000;
 const CACHE_HOURS = 20, CACHE_MAX_DAYS = 7;
 export const T3_USAGE_SQL = `SELECT toString(toDate(timestamp, 'UTC')) d, model, groupUniqArray(provider) p, count() n FROM events
  WHERE event = 'provider.turn.sent' AND timestamp >= toStartOfDay(now()) - toIntervalDay({days:UInt32}) AND timestamp < toStartOfDay(now()) AND position(provider, ':') = 0
@@ -28,9 +32,9 @@ export function foldModelId(raw: string): string {
 }
 
 export interface UsageCount { label: string; turns: number; daily: number[]; harnesses: string[] }
-export interface UsageCounts { days: string[]; total: number; dayTotals: number[]; /** By Priors model id. */ models: Map<string, UsageCount>; /** Turns on ids Priors cannot place, unrecorded ones included. */ unplaced: number }
+export interface UsageCounts { days: string[]; total: number; dayTotals: number[]; /** By Priors model id. */ models: Map<string, UsageCount>; /** Turns on ids Priors cannot place, unrecorded ones included. */ unplaced: number; /** Turns on models under the floor. */ small: number }
 
-/** Turns per model and day. Every turn counts toward the totals; only ids Priors knows are listed. */
+/** Turns per model and day. Every turn counts toward the totals; only ids Priors knows, with MIN_USAGE_TURNS or more, are listed. */
 export function countUsage(rows: T3UsageRows): UsageCounts {
   const days = [...new Set(rows.map((r) => r[0]))].sort(), at = new Map(days.map((d, i) => [d, i]));
   const dayTotals = days.map(() => 0), models = new Map<string, UsageCount & { spellings: Map<string, number> }>();
@@ -47,7 +51,8 @@ export function countUsage(rows: T3UsageRows): UsageCounts {
     mine.harnesses = [...new Set([...mine.harnesses, ...providers])].sort();
   }
   // The commonest spelling names the row.
-  return { days, total, dayTotals, unplaced, models: new Map([...models].map(([id, { spellings, ...c }]) => [id, { ...c, label: [...spellings].sort((a, b) => b[1] - a[1])[0][0] }])) };
+  const listed = [...models].filter(([, m]) => m.turns >= MIN_USAGE_TURNS), small = [...models.values()].reduce((a, m) => a + (m.turns < MIN_USAGE_TURNS ? m.turns : 0), 0);
+  return { days, total, dayTotals, unplaced, small, models: new Map(listed.map(([id, { spellings, ...c }]) => [id, { ...c, label: [...spellings].sort((a, b) => b[1] - a[1])[0][0] }])) };
 }
 
 /** The day's rows: cached under a day old, else asked for; an older answer (up to a week) if the dashboard cannot be read. */
