@@ -86,7 +86,7 @@ function Sheet({ onClose, label, id, children }: { onClose: () => void; label: s
         <div className="star-grab hit" onPointerDown={grab} role="separator" aria-label="Resize"><i /></div>
         {children(setDetent)}
       </div>
-    </div>, document.body);
+    </div>, document.querySelector("dialog.xe[open]") ?? document.body);
 }
 
 /* ---------- little pieces ---------- */
@@ -246,7 +246,8 @@ export function StarPanel({ stars, scope, trigger, root, id, close, label }: { s
   useEffect(() => {
     if (phone) return;
     const inside = (t: EventTarget | null) => t instanceof Node && !!root.current?.contains(t);
-    const out = (e: Event) => { if (!inside(e.target)) close(false); };
+    // Inside a dialog, pressing plain text focuses the dialog: focus landing on an ancestor is not the person moving on.
+    const out = (e: Event) => { if (!inside(e.target) && !(e.type === "focusin" && e.target instanceof Node && root.current && e.target.contains(root.current))) close(false); };
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented && (inside(document.activeElement) || !document.activeElement || document.activeElement === document.body)) { e.stopPropagation(); close(true); } };
     document.addEventListener("pointerdown", out); document.addEventListener("focusin", out); document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("pointerdown", out); document.removeEventListener("focusin", out); document.removeEventListener("keydown", esc); };

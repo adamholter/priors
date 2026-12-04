@@ -2,6 +2,12 @@ export function escapeSvg(value: string) {
   return value.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[c]!));
 }
 
+/** From one title line to the next, in title sizes. */
+export const TITLE_PITCH = 1.14;
+/** An SVG drawn at one size, shown at another: the same picture, enlarged or reduced whole. */
+export function scaleSvg(raw: string, width: number, height: number) {
+  return raw.replace(/<svg([^>]*)>/, (_, attrs: string) => { const w = Number(attrs.match(/\swidth="([\d.]+)/)?.[1] ?? width), h = Number(attrs.match(/\sheight="([\d.]+)/)?.[1] ?? height); return `<svg${attrs.replace(/\s(width|height|viewBox)="[^"]*"/g, "")} width="${width}" height="${height}" viewBox="0 0 ${w} ${h}">`; });
+}
 /** What frameSvg adds around a plot: padding on each side, then padding, title band and footer. */
 export const FRAME_W = 64, FRAME_H = 88;
 
@@ -36,8 +42,10 @@ export function frameSvg(raw: string, title: string, date?: string, pal: { bg: s
   const inner = raw.replace(/^<\?xml[^>]*>\s*/, "").replace(/<svg/, `<svg x="${g.plot.x}" y="${g.plot.y}"`);
   const footerX = opts?.footer === "right" ? W - pad : g.foot.x;
   const anchor = opts?.footer === "right" ? ` text-anchor="end"` : "";
+  // A heading wrapped by the editor arrives with its line breaks.
+  const lines = title.split("\n").map((line, i) => `<text x="${g.title.x}" y="${g.title.y + i * g.title.size * TITLE_PITCH}" font-family="Newsreader, Georgia, serif" font-size="${g.title.size}" fill="${pal.ink}">${escapeSvg(line)}</text>`).join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="${pal.bg}"/>`
-    + `<text x="${g.title.x}" y="${g.title.y}" font-family="Newsreader, Georgia, serif" font-size="${g.title.size}" fill="${pal.ink}">${escapeSvg(title)}</text>`
+    + lines
     + inner
     + `<text x="${footerX}" y="${g.foot.y}"${anchor} font-family="JetBrains Mono, Menlo, monospace" font-size="${g.foot.size}" fill="${pal.grey}">mypriors.com${date ? ` · ${escapeSvg(date)}` : ""}</text></svg>`;
 }

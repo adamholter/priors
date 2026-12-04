@@ -93,7 +93,8 @@ function RankingsRows({ ranked, labs, limit = 30, onSelect, selected, href = mod
     }} />)}
     <MethodLabel ranked={ranked} />
     <RankingList ranked={ranked} labs={labs} rows={rows} limit={limit} expanded={expanded} onToggle={toggle} showEffort={showEffort} format={format} fresh={fresh} onSelect={onSelect} selected={selected} href={href} listRef={list} />
-    {editor && <ExportEditor name={imageTitle ?? "Rankings"} initial={editor} controls="rows" showScale={false} base={{ density: 1, frontier: false, links: false }} onClose={() => setEditor(null)}
+    {editor && <ExportEditor name={imageTitle ?? "Rankings"} initial={editor} controls="rows" showScale={false} base={{ density: 1, frontier: false, links: false }} onClose={() => setEditor(null)} tools={actions}
+      board={{ rows: ranked.map((r) => ({ id: r.variant.id, rank: r.rank, name: r.model.name, effort: showEffort && r.variant.effort !== "default" ? r.variant.effort : undefined, value: format ? format(r) : r.score.toFixed(1), share: barShare(r, Math.max(...ranked.map((x) => x.score), 1)), labId: r.model.labId, labColor: labs.find((l) => l.id === r.model.labId)?.color })) }}
       plot={(v, h, _chart, shot) => <RankingsShot ranked={ranked} labs={labs} showEffort={showEffort} format={format} width={shot.width} height={h} scale={labelScale(v.labelScale)} svgRef={shot.svg} />} />}
     </>
   );

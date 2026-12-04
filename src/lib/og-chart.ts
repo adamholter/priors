@@ -7,9 +7,9 @@ import type { RankedVariant, IndexConfig } from "../engine";
 import { chartVariantMode, filterEfforts } from "../engine";
 import { echarts, themeFor, paletteFor, markColor, DARK_PALETTE, SANS_STATIC, MONO_STATIC, type ChartPalette } from "../components/chart/theme";
 import { leaderLine, scatterOption, DEFAULT_VIEW, frontierOf, guidePoints, type Highlight, type ScatterPoint, type ScatterView } from "../components/chart/scatter-option";
-import { EDITOR_MAX, EDITOR_MIN, clampSize, decodeEditor, readViewParam, type EditorView } from "./export-editor";
+import { EDITOR_MAX, EDITOR_MIN, clampSize, decodeEditor, plotZoom, readViewParam, type EditorView } from "./export-editor";
 import { barsOption, defaultBarModels, filterBarModels, selectBars } from "../components/chart/bars-option";
-import { FRAME_H, FRAME_W, frameSvg, previewCanvas, type ImagePlace } from "../components/chart/export-frame";
+import { FRAME_H, FRAME_W, frameSvg, scaleSvg, previewCanvas, type ImagePlace } from "../components/chart/export-frame";
 import { answerHeight, answerOption } from "../components/chart/answer-option";
 import type { AnswerChart } from "./answer-chart";
 import { effectiveBasis } from "../data/subscription";
@@ -223,7 +223,9 @@ export function linkFrame(q: URLSearchParams): LinkFrame | undefined {
  */
 export async function renderFramedPng(spec: ChartSpec, labs: Lab[], pal: ChartPalette, frame: LinkFrame): Promise<Buffer | null> {
   if (!spec.pts.length) return renderChartPng(spec, labs, pal);
-  const w = Math.min(EDITOR_MAX, Math.max(EDITOR_MIN.w, frame.w + (frame.place?.pw ?? 0))), h = Math.min(EDITOR_MAX, Math.max(EDITOR_MIN.h, frame.h + (frame.place?.ph ?? 0))), over = frame.view ?? {};
+  const outW = Math.min(EDITOR_MAX, Math.max(EDITOR_MIN.w, frame.w + (frame.place?.pw ?? 0))), outH = Math.min(EDITOR_MAX, Math.max(EDITOR_MIN.h, frame.h + (frame.place?.ph ?? 0))), over = frame.view ?? {};
+  // A scaled picture from the desktop editor draws the chart small and enlarges it, as the editor does.
+  const zoom = over.text ? plotZoom(frame.w, frame.h, over.text) : 1, w = Math.round(outW / zoom), h = Math.round(outH / zoom);
   // As the page draws it with "Only Pareto-optimal models" on: the frontier of the shown points only.
   if (over.paretoOnly) spec = { ...spec, pts: frontierOf(spec.pts, spec.chart.better) };
   const view: ScatterView = { ...DEFAULT_VIEW, labelScale: spec.labelScale, frontier: spec.chart.defaultFrontier ?? DEFAULT_VIEW.frontier };
@@ -259,6 +261,7 @@ export async function renderFramedPng(spec: ChartSpec, labs: Lab[], pal: ChartPa
     if (right && next < w) svg = svg.replace(/<svg[^>]*>/, (open) => open.replace(/width="[\d.]+"/, `width="${next}"`).replace(/viewBox="[^"]*"/, `viewBox="0 0 ${next} ${h}"`));
   }
   chart.dispose();
+  if (zoom !== 1) svg = scaleSvg(svg, outW, outH);
   const framed = frameSvg(svg, frame.heading ?? spec.title, undefined, { bg: pal.bg, ink: pal.ink, grey: pal.grey }, frame.place ? { place: frame.place } : undefined);
   const { width, height, y } = previewCanvas(frame.w + FRAME_W, frame.h + FRAME_H), x = (width - Number(framed.match(/width="([\d.]+)/)?.[1] ?? frame.w + FRAME_W)) / 2;
   return rasterize(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="${pal.bg}"/>${framed.replace("<svg", `<svg x="${x}" y="${y}"`)}</svg>`, pal.bg);

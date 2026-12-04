@@ -178,6 +178,7 @@ type ScatterProps = {
   height?: number; aria: string; title?: ReactNode; actions?: ReactNode; view: ScatterView; exportName: string;
   extraRows?: (p: ScatterPoint) => ExportRow; tooltipExtra?: (p: ScatterPoint) => string; anchor?: string; linkParams?: ChartLinkParams;
   /** The screenshot editor's own copy: the plot only, no toolbar or link, sized by its container. */ bare?: boolean; chartRef?: { current: ECharts | null };
+  /** The chart's own settings control alone (no chart-type switch), for the screenshot editor's bar; `actions` when not given. */ settings?: ReactNode;
   /** The screenshot editor: told where the dots and names are drawn, after each layout. */ onGeometry?: (g: ChartGeometry) => void; /** Lets the chart change its own view (show every model) without a trip to settings. */ onView?: (view: ScatterView, persist?: boolean) => void;
 };
 
@@ -583,7 +584,8 @@ export function ScoreScatter(props: ScatterProps) {
         {scaleMorph && <ScaleMorphLayer key={scaleMorph.run} {...scaleMorph} onDone={() => setScaleMorph(null)} />}
         {fall && !!fallen?.size && <GravityLayer key={fall.run} dots={fall.dots} width={fall.width} height={fall.height} floor={fall.floor} left={fall.left} right={fall.right} stroke={pal.bg} />}
         <ChartKeyEmpty empty={!pts.length} />
-        <ChartKeyPlot />
+        {/* The editor's copy sits inside the page chart's key: its hover legend stays on the page. */}
+        {!bare && <ChartKeyPlot />}
         <svg ref={pathLayer} aria-hidden="true" className="absolute inset-0 z-[5] pointer-events-none" width="100%" height="100%" />
         {zoom.overlay}
         {focus && !zoom.dragging && <PointCard history={lineageOnCard ? steps : undefined} previous={lineageOnCard && steps.at(-1)?.r.variant.effort === focus.r.variant.effort ? steps.at(-1) : undefined} mark={() => { try { const [x, y] = chart.current?.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [focus.x, focus.r.score]) as number[]; return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : undefined; } catch { return undefined; } }} point={focus} labs={labs} pal={pal} onFrontier={view.frontier && onFrontierIds.has(focus.r.variant.id)} format={formatValue ?? formatX} unit={xUnit} extra={[tooltipExtra?.(focus), focus.r.speedTier ? ` · ${speedTierNote(focus.r)}` : ""].filter(Boolean).join("") || undefined} xLabel={xShort ?? xName} onClose={pinned && !hover ? () => setPinned(null) : undefined} />}
@@ -592,6 +594,12 @@ export function ScoreScatter(props: ScatterProps) {
       {!bare && <ChartContextMenu exportControl={exportControl} state={context.menu} close={context.close} name={exportName} points={pts} visibility={visibility} chart={chart} wrap={wrapRef} expanded={expand.expanded} anchor={anchor} />}
       {editor && <ExportEditor name={exportName} initial={editor} viewOnly={editor.viewOnly} defaultScale={defaultScale === "log" ? "log" : "linear"} base={view} showScale={defaultScale !== "time"} onClose={closeEditor}
         link={(xe) => chartLinkUrl(window.location.href, anchor ?? exportName, { ...effectiveLinkParams, hidden: visibility.hidden, extra: { ...effectiveLinkParams.extra, xe: encodeEditor(xe) } }, hl ?? undefined).toString()}
+        marks={{
+          highlighted: hl ? (id) => featuredPoints(pts, hl.items).some((p) => p.r.variant.id === id) : undefined,
+          highlight: hl ? (id) => { const p = pts.find((q) => q.r.variant.id === id); if (p) toggleStar(hl, pts, p); } : undefined,
+          hide: (id, wholeModel) => { const p = pts.find((q) => q.r.variant.id === id); if (p) visibility.hide(p, wholeModel); },
+        }}
+        tools={<><StarScope pts={pts} drawn={shown} better={better} xName={xShort ?? xName}><StarMenu label={exportName} /></StarScope><ChartKeyToolbar />{props.settings ?? actions}</>}
         plot={(v, h, ref, shot) => <ScoreScatter {...props} bare view={v} height={h} chartRef={ref} onGeometry={shot.onGeometry} />} />}
     </div></ChartKeyProvider>
   );

@@ -55,6 +55,15 @@ describe("benchmark share card", async () => {
     expect(png.equals(plain)).toBe(false);
   });
 
+  it("previews a scaled picture from the desktop editor at its own size", async () => {
+    const id = "frontiercode-1.1-main", i = encodeIndex(benchmarkIndex(benchmarkSnapshot(snap, id), id));
+    const draw = (text?: number) => renderBenchmarkChart(snap, id, new URLSearchParams({ c: "cost", i, xe: encodeEditor({ w: 896, h: 452, ratio: "16:9", view: { text } }) }));
+    const [plain, scaled, larger] = [await draw(), await draw(1), await draw(1.5)];
+    expect(scaled!.equals(plain!)).toBe(false);
+    expect(larger!.equals(scaled!)).toBe(false);
+    expect([scaled!.readUInt32BE(16), scaled!.readUInt32BE(20)]).toEqual([plain!.readUInt32BE(16), plain!.readUInt32BE(20)]);
+  });
+
   it("previews names where they were dragged in the screenshot editor", async () => {
     const id = "frontiercode-1.1-main", i = encodeIndex(benchmarkIndex(benchmarkSnapshot(snap, id), id)), top = benchmarkStanding(snap, id)!.ranked[0].variant.id;
     const draw = (names?: Record<string, { dx?: number; dy?: number; show?: boolean }>) => renderBenchmarkChart(snap, id, new URLSearchParams({ c: "cost", i, xe: encodeEditor({ w: 390, h: 480, view: { density: 1, names } }) }));
