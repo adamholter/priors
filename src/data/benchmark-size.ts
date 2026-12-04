@@ -199,6 +199,7 @@ const RESEARCHED: Record<string, BenchmarkSize> = {
   "yesman": {"tasks":420,"url":"https://github.com/adamholter/yesman-bench"},
   "colleague-bench": {"tasks":100,"runs":2,"url":"https://zavo.ai/colleague-bench"},
   "shellbench": {"tasks":100,"runs":3,"url":"https://arxiv.org/abs/2611.32946"},
+  "qualsbench": {"tasks":80,"runs":5,"url":"https://quadrillion.ai/blog/qualsbench"},
   "misalignmentbench": {"tasks":20,"url":"https://misalignmentbench.ai"},
   "noahbench-v2": {"tasks":28,"url":"https://noahbench.ai/"},
   "noahbench-v1": {"tasks":20,"url":"https://noahbench.ai/"},

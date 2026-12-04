@@ -340,7 +340,7 @@ export function benchmarkQuality(snapshot: Snapshot, cohort: string[] = defaultL
     const summaries: Record<QualityFactorId, string> = {
       saturation: top != null ? `Top models average ${Math.round(top)} of 100` : saturation >= 70 ? "Plenty of room" : saturation >= 40 ? "Some room left" : "Little room left",
       testSet: `${TEST_SET_NAME[testSet]}${facts.refreshed ? ", refreshed" : ""}`,
-      recency: released ? `${ageDays != null && ageDays < 60 ? `${Math.max(0, ageDays)} days old` : ageDays != null && ageDays < 730 ? `${Math.round(ageDays / 30.4)} months old` : `${Math.round((ageDays ?? 0) / 365)} years old`}` : "Release date unknown",
+      recency: released ? `${ageDays != null && ageDays < 60 ? `${Math.max(0, ageDays)} day${ageDays === 1 ? "" : "s"} old` : ageDays != null && ageDays < 730 ? `${Math.round(ageDays / 30.4)} months old` : `${Math.round((ageDays ?? 0) / 365)} years old`}` : "Release date unknown",
       objectivity: OBJECTIVITY[benchmark.id] != null ? (objectivity >= 85 ? "Exact answers or tests" : objectivity >= 70 ? "Mostly checked automatically" : "Partly judged") : facts.grading ? GRADING_SHORT[facts.grading] : "Not researched",
       frontier: added ? `${added.added} of ${added.of} new models${added.medianDays != null ? `, ${added.medianDays === 0 ? "same day" : `~${added.medianDays}d`}` : ""}` : frontier.total ? `${frontier.measured} of ${frontier.total} top models` : `${measured} models`,
       size: !size ? "Size not known" : size.votes ? `${many(size.tasks)} votes` : `${many(size.tasks)} task${size.tasks === 1 ? "" : "s"}${size.runs ? ` × ${size.runs} runs` : ""}`,

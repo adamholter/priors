@@ -163,6 +163,12 @@ describe("efforts", () => {
     s.benchmarks[0].effortBasis = "averaged";
     expect([effortsOf(s).score, effortsOf(s).summary]).toEqual([100, "Averages several efforts"]);
   });
+  it("says one day old, not one days old", () => {
+    const s = snap([["a", "high"]], []);
+    s.benchmarks[0].id = "qualsbench";
+    s.date = "2026-12-04";
+    expect(benchmarkQuality(s)[0].factors.find((f) => f.id === "recency")!.summary).toBe("1 day old");
+  });
   it("does not count a model's unnamed default setting as a second effort, and holds at 50 with too few models", () => {
     const f = effortsOf(snap([["a", "default"], ["a", "high"], ["b", "default"], ["b", "high"]], [["a", "low"], ["b", "low"]]));
     expect([f.score, f.summary]).toEqual([50, "Too few models to tell"]);
