@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../data/types";
 import { metricPanels, pickPoints } from "../lib/metrics";
 import { computeIndex, defaultConfig, filterEfforts, PAGE_VIEW, type IndexResult, type RankedVariant } from "./index";
-import { progressEstimates } from "./progress-estimate";
+import { observationsOf } from "../data/columns";
+import { progressBenchmarkId, progressEstimates } from "./progress-estimate";
 
 const P = "aa-progress-index-v1";
 const model = (id: string) => ({ id, name: id, labId: "lab", kind: "llm" }) as RankedVariant["model"];
@@ -48,9 +49,15 @@ describe("release-date chart on the checked-in snapshot", () => {
   const snap = JSON.parse(gunzipSync(readFileSync("data/snapshots/latest.json.gz")).toString("utf8")) as Snapshot;
   const config = { ...defaultConfig(snap), variants: "all" as const };
   const base = computeIndex(snap, config, PAGE_VIEW);
-  // What the highlight menu offers (IndexPage's picker), less models whose every effort the charts' effort filter hides.
+  // What the highlight menu offers (IndexPage's picker), less models whose every effort the charts' effort filter hides,
+  // and less models nothing can place: the index cannot score them and AA's Progress Index has no value for them
+  // (a model released after AA last published it, such as MiniMax M4 on 2026-12-03, which AA does not list yet).
+  const progressId = progressBenchmarkId(snap);
+  const withProgress = new Set(progressId ? observationsOf(snap, progressId).map((o) => snap.variants.find((v) => v.id === o.variantId)?.modelId) : []);
+  const scored = new Set(base.ranked.map((r) => r.model.id));
   const offered = [...new Set([...base.ranked.map((r) => r.model.id), ...base.candidateModelIds])]
-    .filter((id) => snap.models.find((m) => m.id === id)?.releaseDate && filterEfforts(snap.variants.filter((v) => v.modelId === id).map((variant) => ({ variant })), config.efforts).length);
+    .filter((id) => snap.models.find((m) => m.id === id)?.releaseDate && filterEfforts(snap.variants.filter((v) => v.modelId === id).map((variant) => ({ variant })), config.efforts).length)
+    .filter((id) => scored.has(id) || withProgress.has(id));
 
   it("draws every model the highlight menu offers once it is highlighted, estimated when the index cannot score it", () => {
     const r = computeIndex(snap, { ...config, highlight: offered }, PAGE_VIEW);

@@ -38,7 +38,7 @@ function fixtureHtml(options: { slug?: string; total?: number; rows?: number } =
 
   const metadata = {
     benchmark: scalar("Vibe Code Bench v1.1"),
-    slug: scalar(options.slug ?? "vibe-code"),
+    slug: scalar(options.slug ?? "vibe-code-v1-1"),
     description: scalar("Can models build web applications from scratch?"),
     updated: scalar("2026-09-22"),
     total_models: scalar(options.total ?? ids.length),
@@ -65,7 +65,7 @@ const modelCatalog = `const p={"anthropic/claude-fable-5":{company:"Anthropic",c
 
 function fakeContext(html = fixtureHtml()): ScrapeContext {
   const responses = new Map<string, string>([
-    ["https://www.vals.ai/benchmarks/vibe-code", html],
+    ["https://www.vals.ai/benchmarks/vibe-code-v1-1", html],
     ["https://www.vals.ai/_astro/BenchmarkView.fixture.js", componentJs],
     ["https://www.vals.ai/_astro/constants.fixture-hash.js", modelCatalog],
   ]);
@@ -84,7 +84,7 @@ function fakeContext(html = fixtureHtml()): ScrapeContext {
 
 const source = createValsSource({
   sourceId: "vals-vibe-code-test",
-  slug: "vibe-code",
+  slug: "vibe-code-v1-1",
   benchmarkId: "vals-vibe-code-v1-1",
   name: "Vibe Code Bench v1.1",
   shortName: "Vibe Code",
@@ -98,6 +98,8 @@ describe("Vals benchmark source modules", () => {
     expect(new Set(sources.map((item) => item.id)).size).toBe(6);
     expect(sources.map((item) => item.id)).toContain("vals-terminalbench4");
     expect(valsTerminalbench4.url).toBe("https://www.vals.ai/benchmarks/terminal-bench-4");
+    // Vals archived v1.1 on 2026-12-03; the bare route now redirects to v1.1.1.
+    expect(valsVibeCode.url).toBe("https://www.vals.ai/benchmarks/vibe-code-v1-1");
   });
 
   it("decodes the SSR score table with exact display labels and measured fields", async () => {
@@ -141,7 +143,9 @@ describe("Vals benchmark source modules", () => {
   });
 
   it("rejects payload identity drift rather than consuming another benchmark's rows", () => {
-    expect(() => parseValsBenchmarkView(fixtureHtml({ slug: "code-migration" }), "vibe-code"))
+    expect(() => parseValsBenchmarkView(fixtureHtml({ slug: "vibe-code-v1-1-1" }), "vibe-code-v1-1"))
+      .toThrow(/payload belongs to vibe-code-v1-1-1/);
+    expect(() => parseValsBenchmarkView(fixtureHtml({ slug: "code-migration" }), "vibe-code-v1-1"))
       .toThrow(/payload belongs to code-migration/);
   });
 
