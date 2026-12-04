@@ -165,18 +165,20 @@ function cookieHeader(jar: string): string {
 
 const day = (t: number) => new Date(t).toISOString().slice(0, 10);
 
-/** One aggregate query. The session cookie goes only to the dashboard. */
-async function query(days: number, since: Date, timeoutMs: number): Promise<T3Payload["rows"]> {
+const query = async (days: number, since: Date, timeoutMs: number) => await slophouse(t3Sql(since.toISOString().slice(0, 19).replace("T", " ")), days, timeoutMs) as T3Payload["rows"];
+
+/** One aggregate query on T3's telemetry dashboard. The session cookie goes only to the dashboard. */
+export async function slophouse(sql: string, days: number, timeoutMs: number): Promise<unknown[]> {
   const jar = process.env.PRIORS_SLOPHOUSE_JAR ?? path.join(homedir(), "Projects/overnight-2026-10-20/data/b81/.jar");
   if (!existsSync(jar)) throw new Error("no slophouse session on this machine");
   const res = await fetch(`${DASHBOARD}/api/query`, {
     method: "POST", signal: AbortSignal.timeout(timeoutMs),
     headers: { Cookie: cookieHeader(jar), Origin: DASHBOARD, "Sec-Fetch-Site": "same-origin", "Content-Type": "application/json" },
-    body: JSON.stringify({ sql: t3Sql(since.toISOString().slice(0, 19).replace("T", " ")), days }),
+    body: JSON.stringify({ sql, days }),
   });
   if (res.status === 401 || res.status === 403) throw new Error(`slophouse session expired (${res.status}); sign in again in a browser and save the cookie jar`);
   if (!res.ok) throw new Error(`slophouse ${res.status}`);
-  const json = await res.json() as { rows?: T3Payload["rows"]; error?: string };
+  const json = await res.json() as { rows?: unknown[]; error?: string };
   if (!Array.isArray(json.rows)) throw new Error(`slophouse: ${json.error ?? "no rows"}`);
   return json.rows;
 }

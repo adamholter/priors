@@ -1,6 +1,6 @@
 import type { Snapshot } from "@/data/types";
 
-/** One model's turns per day in T3 Code (from the Slopalytics usage feed), over the feed's window. */
+/** One model's turns per day in T3 Code, over the usage window. */
 export interface UsageModel { id: string; name: string; labId?: string; total: number; daily: number[] }
 export interface UsageData { days: string[]; models: UsageModel[]; /** Turns per day across every model, catch-all buckets included. */ totals: number[]; window?: string }
 

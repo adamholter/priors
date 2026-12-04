@@ -281,6 +281,8 @@ const OVERRIDES: Record<string, BenchmarkSize | null> = {
   ...Object.fromEntries(["informativeness", "transparency", "organization", "warmth", "conviction", "expressiveness"].map((t) => [`aa-personality-${t}`, { tasks: 30, url: "https://artificialanalysis.ai/evaluations/personality" }])),
   "aa-intelligence-index-v5.0": null,
   // Eight tasks, one 10-hour run per model and task (the blog's protocol section).
+  // One task (pretrain a model from scratch), three runs per agent; the 22 benchmarks score the same model.
+  pretrainbench: { tasks: 1, runs: 3, url: "https://pretrainbench.org/" },
   "rsi-infra-bench": { tasks: 8, runs: 1, url: "https://ai4ai-for-anything.github.io/blog/rsi-infra-bench/" },
   // 21 tasks, three trials per agent and task (the leaderboard page).
   weightbench: { tasks: 21, runs: 3, url: "https://www.benchflow.ai/weightbench" },

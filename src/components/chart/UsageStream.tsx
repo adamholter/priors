@@ -19,7 +19,7 @@ export function step(color: string, pal: ChartPalette, t: number) {
 
 /**
  * Each model's share of T3 Code turns, day by day, as stacked areas (or turns, as volume), beside a table of
- * the window's averages. Data is the Slopalytics usage feed (`t3-usage-share` daily series). The biggest model
+ * the window's averages. Data is turns people send in T3 Code (`t3-usage-share` daily series). The biggest model
  * sits at the bottom and everything beyond the top nine is one "Other" band on top.
  */
 export function UsageStream({ snapshot, labs, extra }: { snapshot: Snapshot; labs: Lab[]; extra?: ReactNode }) {
@@ -67,7 +67,7 @@ export function UsageStream({ snapshot, labs, extra }: { snapshot: Snapshot; lab
   return (
     <div className="usage-stream @container">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2 max-sm:px-4">
-        <p className="cap">daily {view === "share" ? "share of turns" : "turns"}{window ? ` · ${window}` : ""} · via Slopalytics</p>
+        <p className="cap">daily {view === "share" ? "share of turns" : "turns"}{window ? ` · ${window}` : ""} · T3 Code&rsquo;s telemetry</p>
         <div className="flex flex-wrap items-center gap-2">
           <div className="seg whitespace-nowrap" role="group" aria-label="Usage view">
             <button type="button" aria-pressed={view === "share"} onClick={() => setView("share")}>Share</button>
