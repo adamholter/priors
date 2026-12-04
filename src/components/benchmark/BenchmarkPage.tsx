@@ -4,7 +4,7 @@ import { planPicker, useAdjustedSnapshot, useSubscriptionPlansPref, withPlansPre
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Snapshot } from "@/data/types";
 import { chartVariantMode, computeIndex, DEFAULT_EFFORTS, EFFORT_CHOICES, filterEfforts, rankingRows as rankingRowsOf, type IndexConfig, type RankedVariant } from "@/engine";
-import { hasSubscriptionPrices } from "@/data/task-metrics";
+import { hasSubscriptionPrices, taskMetricData } from "@/data/task-metrics";
 import { effectiveBasis, planReadingSettings, type CostBasis } from "@/data/subscription";
 import { hiddenIds, toggleVisibility, SHOW_ALL, type Vis } from "@/lib/model-visibility";
 import { formulaInputs } from "@/lib/metrics";
@@ -33,6 +33,7 @@ import { benchmarkMetrics, benchmarkSeries } from "@/lib/benchmark-metrics";
 import { SiteHeader } from "@/components/SiteHeader";
 import { CreatorBlocks, CreatorCover, CreatorPageProvider, type CreatorPage } from "./CreatorBlocks";
 import type { EmbedRow } from "@/lib/benchmark-embed";
+import { rankingTask } from "@/lib/ranking-task";
 
 const fmt = formatBenchValue;
 
@@ -55,6 +56,8 @@ export function BenchmarkPage({ snapshot: base, benchmarkId, models, relatives, 
   const hasCost = hasOwnCost(snapshot, benchmarkId) && result.ranked.some((r) => r.costUsd != null);
   const plans = hasSubscriptionPrices(snapshot);
   const basis = effectiveBasis(config.costBasis, plans);
+  // The leaderboard's cost and time columns are this benchmark's own runs, offered when it publishes either.
+  const timed = useMemo(() => taskMetricData(snapshot, benchmarkId, "time").modelCount > 0, [snapshot, benchmarkId]), hasTask = hasCost || timed;
   const apiObs = useMemo(() => new Map(snapshot.observations.filter((o) => o.benchmarkId === benchmarkId).map((o) => [o.variantId, o])), [snapshot, benchmarkId]);
   const [paretoView, setParetoView] = useScatterView("benchmark-pareto");
   const [highlight, setHighlight] = useState<string[]>(() => initial?.highlight ?? []);
@@ -122,7 +125,8 @@ export function BenchmarkPage({ snapshot: base, benchmarkId, models, relatives, 
           <CreatorBlocks placement="above" />
           <section className="chart-panel">
             <Rankings anchor="rankings" imageTitle={b.name} format={(r) => { const v = published(r); return v != null ? fmt(b, v) : r.score.toFixed(1); }} title={title("Leaderboard")} ranked={rows} labs={snapshot.labs} showEffort={rankingMode === "all" && !b.effortBasis} limit={25}
-              actions={<ChartSettings label="Ranking" efforts={{ value: config.rankingEfforts ?? [...EFFORT_CHOICES], onChange: (rankingEfforts) => patch({ rankingEfforts }), withMode: true }} mode={rankingMode} onChange={(rankingVariants) => patch({ rankingVariants })} {...releaseProps} {...modelPicker} />} />
+              task={hasTask && config.taskColumns ? rankingTask(snapshot, { time: benchmarkId, timeName: b.shortName ?? b.name, costName: b.shortName ?? b.name, subscription: hasCost && basis === "subscription", showEffort: rankingMode === "all" && !b.effortBasis }) : undefined}
+              actions={<ChartSettings label="Ranking" taskColumns={hasTask ? { value: !!config.taskColumns, onChange: (on) => patch({ taskColumns: on || undefined }) } : undefined} efforts={{ value: config.rankingEfforts ?? [...EFFORT_CHOICES], onChange: (rankingEfforts) => patch({ rankingEfforts }), withMode: true }} mode={rankingMode} onChange={(rankingVariants) => patch({ rankingVariants })} {...releaseProps} {...modelPicker} />} />
           </section>
 
           <CreatorBlocks placement="below" />

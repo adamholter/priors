@@ -36,6 +36,8 @@ export interface IndexConfig {
   efforts?: string[];
   /** Efforts the ranking list shows; unset shows them all. */
   rankingEfforts?: string[];
+  /** The ranking list also shows each row's cost per task and time per task. Off unless chosen. */
+  taskColumns?: boolean;
   /** Speed tiers the cost, time and speed charts show (`standard`, `flex`, `fast`, `ultrafast`); unset is standard only. A model without a picked tier stays at standard. */
   speedTiers?: string[];
   costSource?: TaskMetricSource;

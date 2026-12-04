@@ -32,6 +32,7 @@ export const indexConfig = v.object({
   efforts: v.optional(v.array(v.string())),
   speedTiers: v.optional(v.array(v.string())),
   rankingEfforts: v.optional(v.array(v.string())),
+  taskColumns: v.optional(v.boolean()),
   labs: v.optional(v.array(v.string())),
   excludeModels: v.optional(v.array(v.string())),
   onlyModels: v.optional(v.array(v.string())),

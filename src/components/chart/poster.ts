@@ -4,7 +4,7 @@ import { markColor, type ChartPalette } from "./palette";
 
 export type Layout = "auto" | "rows" | "stacked" | "columns";
 
-export interface PosterRow { id: string; rank: number; name: string; effort?: string; value: string; share: number; labId: string; labColor?: string }
+export interface PosterRow { id: string; rank: number; name: string; effort?: string; value: string; share: number; labId: string; labColor?: string; /** Figures beside the value, one per `PosterOptions.heads`: cost and time per task. */ extra?: string[] }
 export type Logos = Record<string, { uri: string; flip: boolean }>;
 export type Measure = (text: string, size: number, family: string, weight?: number) => number;
 
@@ -60,7 +60,12 @@ export function arrange(layout: Layout, W: number, H: number, bodyH: number, n: 
   return { mode: stacked ? "stacked" : "rows", cols };
 }
 
-export interface PosterOptions { W: number; H: number; title: string; /** While the title is being typed over the picture. */ hideTitle?: boolean; text: number; layout: Layout; logos?: Logos; spot: string[]; pal: ChartPalette; measure: Measure }
+export interface PosterOptions { W: number; H: number; title: string; /** While the title is being typed over the picture. */ hideTitle?: boolean; text: number; layout: Layout; logos?: Logos; spot: string[]; /** Names over the rows' extra figures; none draws only the value. */ heads?: string[]; /** Where the extra figures come from, over the footer. */ note?: string; pal: ChartPalette; measure: Measure }
+
+/** Words onto lines of `width`. */
+function wrapNote(text: string, width: number, size: number, family: string, measure: Measure): string[] {
+  return text.split(" ").reduce<string[]>((lines, w) => { const last = lines.at(-1); if (last !== undefined && measure(`${last} ${w}`, size, family) <= width) lines[lines.length - 1] = `${last} ${w}`; else lines.push(w); return lines; }, []);
+}
 
 /**
  * The leaderboard as a picture of exactly `W` by `H`. The same models stay in it whatever the shape: rows, two columns,
@@ -68,7 +73,9 @@ export interface PosterOptions { W: number; H: number; title: string; /** While 
  */
 export function posterSvg(rows: PosterRow[], o: PosterOptions): string {
   const { W, H, pal, measure, text } = o, fr = frameOf(W, H, o.title, text, measure), { sans, mono } = fontsOf(pal), u = fr.u;
-  const track = pal.dark ? "#262624" : "#ECEAE3", n = Math.max(1, rows.length), bodyH = fr.bottom - fr.top, { mode, cols } = arrange(o.layout, W, H, bodyH, n, text);
+  const heads = o.heads ?? [], noteSize = fr.foot.size * 0.92, noteLines = o.note ? wrapNote(o.note, W - fr.pad * 2, noteSize, mono, measure) : [], noteH = noteLines.length ? noteLines.length * noteSize * 1.4 + 6 * u : 0;
+  const bottom = fr.bottom - noteH;
+  const track = pal.dark ? "#262624" : "#ECEAE3", n = Math.max(1, rows.length), bodyH = bottom - fr.top, { mode, cols } = arrange(o.layout, W, H, bodyH, n, text);
   const spot = new Set(o.spot.filter((id) => rows.some((r) => r.id === id)));
   const defs: string[] = [], fills = new Map<string, string>(), used = new Set<string>();
   const fill = (r: PosterRow) => {
@@ -95,39 +102,48 @@ export function posterSvg(rows: PosterRow[], o: PosterOptions): string {
     // Slanted names have more room than level ones.
     const nameSize = level ? flat : clamp(slot * 0.31, 10, 15 * u) * Math.min(text, 1.25);
     const longest = Math.max(...rows.map((r) => measure(r.name, nameSize, sans, 500))), logoS = o.logos ? Math.min(slot * 0.52, 30 * u) : 0;
-    const under = (logoS ? logoS + 8 * u : 0) + (level ? nameSize * 2.35 : Math.min(longest * 0.72 + nameSize, bodyH * 0.34)) + 8 * u;
-    const base = fr.bottom - under, valueSize = clamp(Math.min(slot / 3.1, 19 * u * text), 8, 30), tall = base - fr.top - valueSize - 8 * u;
+    // Cost and time stack under each name, at a size that keeps the longest of them inside its slot.
+    const figures = heads.length ? Math.max(1, ...rows.flatMap((r) => heads.map((_, k) => measure(r.extra?.[k] ?? "–", 10, mono)))) : 0, figSize = figures ? clamp((slot - 3) / figures * 10, 6, nameSize * 0.9) : 0, figH = heads.length * figSize * 1.35 + (heads.length ? 6 * u : 0);
+    const under = (logoS ? logoS + 8 * u : 0) + (level ? nameSize * 2.35 : Math.min(longest * 0.72 + nameSize, bodyH * 0.34)) + 8 * u + figH;
+    const base = bottom - under, valueSize = clamp(Math.min(slot / 3.1, 19 * u * text), 8, 30), tall = base - fr.top - valueSize - 8 * u;
     body = rows.map((r, i) => {
       const cx = x0 + slot * i + slot / 2, h = Math.max(2, r.share * tall), ny = base + 8 * u + (logoS ? logoS + 8 * u : 0);
       const name = level ? wrapped[i].map((l, j) => `<text x="${f(cx)}" y="${f(ny + nameSize * (0.85 + j * 1.15))}" text-anchor="middle" font-family="${sans}" font-size="${f(nameSize)}" font-weight="${weight(r)}" fill="${pal.ink}">${escapeSvg(l)}</text>`).join("")
-        : `<text transform="translate(${f(cx + nameSize * 0.35)} ${f(ny + nameSize * 0.6)}) rotate(-46)" text-anchor="end" font-family="${sans}" font-size="${f(nameSize)}" font-weight="${weight(r)}" fill="${pal.ink}">${escapeSvg(fit(r.name, (under - (logoS ? logoS + 16 * u : 8 * u)) * 1.35, nameSize, sans))}</text>`;
-      return group(r, `<rect x="${f(cx - bw / 2)}" y="${f(base - h)}" width="${f(bw)}" height="${f(h)}" rx="3" fill="${fill(r)}"/><text x="${f(cx)}" y="${f(base - h - 7 * u)}" text-anchor="middle" font-family="${mono}" font-size="${f(valueSize)}" font-weight="${weight(r)}" fill="${pal.ink}">${escapeSvg(r.value)}</text>${logoS ? logo(r, cx - logoS / 2, base + 8 * u + logoS / 2, logoS) : ""}${name}`, [cx - slot / 2, fr.top, slot, fr.bottom - fr.top]);
+        : `<text transform="translate(${f(cx + nameSize * 0.35)} ${f(ny + nameSize * 0.6)}) rotate(-46)" text-anchor="end" font-family="${sans}" font-size="${f(nameSize)}" font-weight="${weight(r)}" fill="${pal.ink}">${escapeSvg(fit(r.name, (under - figH - (logoS ? logoS + 16 * u : 8 * u)) * 1.35, nameSize, sans))}</text>`;
+      return group(r, `<rect x="${f(cx - bw / 2)}" y="${f(base - h)}" width="${f(bw)}" height="${f(h)}" rx="3" fill="${fill(r)}"/><text x="${f(cx)}" y="${f(base - h - 7 * u)}" text-anchor="middle" font-family="${mono}" font-size="${f(valueSize)}" font-weight="${weight(r)}" fill="${pal.ink}">${escapeSvg(r.value)}</text>${logoS ? logo(r, cx - logoS / 2, base + 8 * u + logoS / 2, logoS) : ""}${name}${heads.map((_, k) => `<text x="${f(cx)}" y="${f(bottom - figH + 6 * u + figSize * (0.9 + k * 1.35))}" text-anchor="middle" font-family="${mono}" font-size="${f(figSize)}" fill="${pal.grey}">${escapeSvg(r.extra?.[k] ?? "–")}</text>`).join("")}`, [cx - slot / 2, fr.top, slot, bottom - fr.top]);
     }).join("");
   } else {
     const per = Math.ceil(n / cols), gap = 30 * u, colW = (W - fr.pad * 2 - gap * (cols - 1)) / cols;
-    const pitch = Math.min(bodyH / per, (mode === "stacked" ? 104 : 76) * u * Math.max(1, text)), y0 = fr.top + (bodyH - pitch * per) / 2;
+    const headSize = heads.length ? clamp(11.5 * u * text, 8, 18 * u) : 0, headH = headSize * 1.9, room = bodyH - headH;
+    const pitch = Math.min(room / per, (mode === "stacked" ? 104 : 76) * u * Math.max(1, text)), y0 = fr.top + headH + (room - pitch * per) / 2;
     const widths = (size: number) => {
       const small = size * 0.74, effortW = (r: PosterRow) => (r.effort ? measure(r.effort, small, mono) + size * 0.4 : 0);
-      return { small, effortW, rankW: measure(`${rows.at(-1)?.rank ?? n}`, small, mono) + size * 0.55, logoS: o.logos ? size * 1.15 : 0, logoGap: o.logos ? size * 0.4 : 0, valueW: Math.max(...rows.map((r) => measure(r.value, size, mono, 600)), 0) + 2, longest: Math.max(...rows.map((r) => measure(r.name, size, sans, 700) + effortW(r)), 0) + 2 };
+      const extraW = heads.map((h, k) => Math.max(measure(h, headSize, mono), ...rows.map((r) => measure(r.extra?.[k] ?? "–", small, mono))) + size * 0.8);
+      return { small, effortW, extraW, extras: extraW.reduce((a, b) => a + b, 0), rankW: measure(`${rows.at(-1)?.rank ?? n}`, small, mono) + size * 0.55, logoS: o.logos ? size * 1.15 : 0, logoGap: o.logos ? size * 0.4 : 0, valueW: Math.max(...rows.map((r) => measure(r.value, size, mono, 600)), heads.length ? measure("Score", headSize, mono) : 0, 0) + (heads.length ? size * 0.8 : 2), longest: Math.max(...rows.map((r) => measure(r.name, size, sans, 700) + effortW(r)), 0) + 2 };
     };
     // As large as the row allows, then smaller until every name is whole and, beside a bar, the bar keeps real length.
     let size = mode === "stacked" ? clamp(pitch * 0.33 * text, 9, Math.min(pitch * 0.5, 30 * u * text)) : clamp(pitch * 0.47 * text, 8, Math.min(pitch * 0.74, 23 * u * text));
-    for (; size > 10.5 * u; size -= 0.5) { const w = widths(size), used = w.rankW + w.logoS + w.logoGap + w.longest + w.valueW; if (mode === "stacked" ? used + size * 0.8 <= colW : used + size * 1.4 <= colW * 0.7) break; }
-    const { small, effortW, rankW, logoS, logoGap, valueW, longest } = widths(size), nameW = Math.min(longest, colW * 0.5);
+    for (; size > 10.5 * u; size -= 0.5) { const w = widths(size), used = w.rankW + w.logoS + w.logoGap + w.longest + w.valueW + w.extras; if (mode === "stacked" ? used + size * 0.8 <= colW : used + size * 1.4 <= colW * (heads.length ? 0.85 : 0.7)) break; }
+    const { small, effortW, extraW, extras, rankW, logoS, logoGap, valueW, longest } = widths(size), nameW = Math.min(longest, colW * 0.5);
+    const extraAt = (right: number, k: number) => right - valueW - extraW.slice(k + 1).reduce((a, b) => a + b, 0);
+    const headRow = heads.length ? Array.from({ length: cols }, (_, c) => { const right = fr.pad + c * (colW + gap) + colW; return [...heads.map((h, k) => [extraAt(right, k), h] as const), [right, "Score"] as const].map(([hx, h]) => `<text x="${f(hx)}" y="${f(y0 - headSize * 0.6)}" text-anchor="end" font-family="${mono}" font-size="${f(headSize)}" fill="${pal.grey}">${escapeSvg(h)}</text>`).join(""); }).join("") : "";
     body = rows.map((r, i) => {
       const x = fr.pad + Math.floor(i / per) * (colW + gap), y = y0 + (i % per) * pitch, mid = y + pitch / 2;
       const named = (nx: number, base: number, room: number) => `<text x="${f(nx)}" y="${f(base)}" font-family="${sans}" font-size="${f(size)}" font-weight="${weight(r)}" fill="${pal.ink}">${escapeSvg(fit(r.name, room - effortW(r), size, sans))}${r.effort ? `<tspan dx="${f(size * 0.4)}" font-family="${mono}" font-size="${f(small)}" font-weight="400" fill="${pal.grey}">${escapeSvg(r.effort)}</tspan>` : ""}</text>`;
       const rank = (base: number) => `<text x="${f(x + rankW - size * 0.55)}" y="${f(base)}" text-anchor="end" font-family="${mono}" font-size="${f(small)}" fill="${pal.grey}">${r.rank}</text>`;
       const value = (base: number) => `<text x="${f(x + colW)}" y="${f(base)}" text-anchor="end" font-family="${mono}" font-size="${f(size)}" font-weight="${weight(r)}" fill="${pal.ink}">${escapeSvg(r.value)}</text>`;
+      const figuresAt = (base: number) => extraW.map((_, k) => `<text x="${f(extraAt(x + colW, k))}" y="${f(base)}" text-anchor="end" font-family="${mono}" font-size="${f(small)}" fill="${pal.grey}">${escapeSvg(r.extra?.[k] ?? "–")}</text>`).join("");
       const bar = (bx: number, by: number, bw: number, bh: number) => `<rect x="${f(bx)}" y="${f(by)}" width="${f(bw)}" height="${f(bh)}" rx="${f(Math.min(3, bh / 4))}" fill="${track}"/><rect x="${f(bx)}" y="${f(by)}" width="${f(Math.max(2, r.share * bw))}" height="${f(bh)}" rx="${f(Math.min(3, bh / 4))}" fill="${fill(r)}"/>`;
       if (mode === "stacked") {
         const barH = clamp(pitch * 0.23, 4, 24 * u), space = Math.max(3, pitch * 0.09), block = size + space + barH, top = y + (pitch - block) / 2, base = top + size * 0.82, nx = x + rankW + logoS + logoGap;
-        return group(r, rank(base) + (o.logos ? logo(r, x + rankW, top + size * 0.5, logoS) : "") + named(nx, base, x + colW - valueW - size * 0.6 - nx) + value(base) + bar(x + rankW, top + size + space, colW - rankW, barH), [x, y, colW, pitch]);
+        return group(r, rank(base) + (o.logos ? logo(r, x + rankW, top + size * 0.5, logoS) : "") + named(nx, base, x + colW - valueW - extras - size * 0.6 - nx) + figuresAt(base) + value(base) + bar(x + rankW, top + size + space, colW - rankW, barH), [x, y, colW, pitch]);
       }
       const barH = Math.min(pitch * 0.52, 28 * u), base = mid + size * 0.35, nx = x + rankW + logoS + logoGap, bx = nx + nameW + size * 0.7;
-      return group(r, rank(base) + (o.logos ? logo(r, x + rankW, mid, logoS) : "") + named(nx, base, nameW) + bar(bx, mid - barH / 2, Math.max(16, x + colW - valueW - size * 0.7 - bx), barH) + value(base), [x, y, colW, pitch]);
+      return group(r, rank(base) + (o.logos ? logo(r, x + rankW, mid, logoS) : "") + named(nx, base, nameW) + bar(bx, mid - barH / 2, Math.max(16, x + colW - valueW - extras - size * 0.7 - bx), barH) + figuresAt(base) + value(base), [x, y, colW, pitch]);
     }).join("");
+    body = headRow + body;
   }
+  body += noteLines.map((l, i) => `<text x="${f(fr.pad)}" y="${f(bottom + 6 * u + noteSize * (0.9 + i * 1.4))}" font-family="${mono}" font-size="${f(noteSize)}" fill="${pal.grey}">${escapeSvg(l)}</text>`).join("");
   if (used.has("flip")) defs.push(`<filter id="pf-flip" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0.333 -0.667 -0.667 0 1  -0.667 0.333 -0.667 0 1  -0.667 -0.667 0.333 0 1  0 0 0 1 0"/></filter>`);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${defs.length ? `<defs>${defs.join("")}</defs>` : ""}<rect width="${W}" height="${H}" fill="${pal.bg}"/>${o.hideTitle ? "" : titleSvg(fr, pal)}${body}${footSvg(fr, mono, pal)}</svg>`;
 }

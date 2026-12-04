@@ -102,7 +102,7 @@ export default function DockEditor({ name, initial, base, showScale, onClose, li
   const logos = useLogos(boardData?.rows);
   const rows = useMemo(() => (boardData?.rows ?? []).filter((r) => !doc.board.gone.includes(r.id)).slice(0, doc.board.top), [boardData?.rows, doc.board.gone, doc.board.top]);
   const [editing, setEditing] = useState(false);
-  const poster = boardData ? posterSvg(rows, { W, H, title: raw, hideTitle: editing, text: text ?? 1, layout: doc.board.layout, logos: doc.board.logos ? logos : undefined, spot: doc.board.spot, pal, measure }) : undefined;
+  const poster = boardData ? posterSvg(rows, { W, H, title: raw, hideTitle: editing, text: text ?? 1, layout: doc.board.layout, logos: doc.board.logos ? logos : undefined, spot: doc.board.spot, heads: boardData.heads, note: boardData.note, pal, measure }) : undefined;
 
   // The chart redraws only when something it draws changes.
   const [lifted, setLifted] = useState<string | null>(null);

@@ -36,6 +36,7 @@ export function encodeIndex(c: FromPage, keepPage = false): string {
   if (c.efforts) parts.push(`eff=${c.efforts.join(",")}`);
   if (c.speedTiers?.length) parts.push(`tier=${c.speedTiers.join(",")}`);
   if (c.rankingEfforts) parts.push(`reff=${c.rankingEfforts.join(",")}`);
+  if (c.taskColumns) parts.push("task=1");
   if (c.cutoff !== DEFAULT_CUTOFF) parts.push(`cut=${round(c.cutoff)}`);
   if (!c.estimateMissing) parts.push("est=0");
   if (c.variants !== "all") parts.push(`var=${c.variants}`);
@@ -96,6 +97,7 @@ export function decodeIndex(s: string, id: string): IndexConfig | null {
     else if (k === "eff") c.efforts = v.split(",").filter((e) => (EFFORT_CHOICES as readonly string[]).includes(e));
     else if (k === "tier") { const tiers = v.split(",").filter(isSpeedTierChoice); if (tiers.length) c.speedTiers = tiers; }
     else if (k === "reff") c.rankingEfforts = v.split(",").filter((e) => (EFFORT_CHOICES as readonly string[]).includes(e));
+    else if (k === "task") c.taskColumns = v === "1" || undefined;
     else if (k === "cut") { const n = parseFloat(v); if (Number.isFinite(n)) c.cutoff = n; }
     else if (k === "est") c.estimateMissing = v !== "0";
     else if (k === "var" && (v === "all" || v === "best")) c.variants = v;

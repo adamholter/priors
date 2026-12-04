@@ -21,7 +21,9 @@ import styles from "./ChartSettings.module.css";
 
 const EFFORT_LABELS: Record<string, string> = { none: "none", low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" };
 
-export function ChartSettings({ freeTiers, planReading, speedTiers, label, mode, onChange, efforts, releasedAfter, onChangeReleased, models = [], excluded, onToggleModel, onShowAllModels, onHideAllModels, onShowOnly, view, onView, dataSource, costBasis, planResets, subscriptionPlans, defaultScale, anchor, formula, minUsers }: {
+export function ChartSettings({ freeTiers, planReading, speedTiers, label, mode, onChange, efforts, releasedAfter, onChangeReleased, models = [], excluded, onToggleModel, onShowAllModels, onHideAllModels, onShowOnly, view, onView, dataSource, costBasis, planResets, subscriptionPlans, defaultScale, anchor, formula, minUsers, taskColumns }: {
+  /** The leaderboard: whether its rows also show cost per task and time per task. */
+  taskColumns?: { value: boolean; onChange: (on: boolean) => void };
   /** Data tab: a custom formula for this chart's metric. Omitted where a chart has no formula support. */
   formula?: FormulaSettings;
   /** Subscription pricing: price models free today at nothing, or on their paid plans. Shown in the plans section. */
@@ -153,7 +155,8 @@ export function ChartSettings({ freeTiers, planReading, speedTiers, label, mode,
     {costBasis && <div className={styles.row}><span id={`${id}-basis-label`}>Pricing</span><div className={styles.choice} role="group" aria-labelledby={`${id}-basis-label`}>{COST_BASES.map(b => <button key={b.id} type="button" aria-pressed={costBasis.value === b.id} onClick={() => costBasis.onChange(b.id)}>{b.name}</button>)}</div></div>}
     {efforts && <div className={styles.effortRow}><span id={`${id}-efforts-label`}>Reasoning effort</span><div role="group" aria-labelledby={`${id}-efforts-label`}>{EFFORT_CHOICES.map(e => { const on = efforts.value.includes(e); return <button key={e} type="button" aria-pressed={on} data-effort={e} title={e === "none" ? "Models run with no reasoning" : undefined} onClick={() => efforts.onChange(EFFORT_CHOICES.filter(x => x === e ? !on : efforts.value.includes(x)))}>{EFFORT_LABELS[e]}</button>; })}</div></div>}
     {(!efforts || efforts.withMode) && <div className={styles.row}><label htmlFor={`${id}-effort`}>{efforts ? "Show" : "Reasoning efforts"}</label><select aria-label={`${label} reasoning efforts`} id={`${id}-effort`} value={mode} onChange={e => onChange(e.target.value as "all" | "best")}><option value="all">All efforts</option><option value="best">Best per model</option></select></div>}
-    {scatter && <div className={styles.checks}>{check("Include older models", !!scatter.view.allModels, on => scatter.onView({ ...scatter.view, allModels: on }), "Off: the frontier and each lab's current models only")}{check("Only Pareto-optimal models", !!scatter.view.paretoOnly, on => scatter.onView({ ...scatter.view, paretoOnly: on || undefined }), "Hides every model off the Pareto frontier. The frontier is worked out at the chart's pricing, so switching between API and subscription pricing can change which models stay.")}</div>}
+    {taskColumns && <div className={styles.checks}>{check("Cost and time per task", taskColumns.value, taskColumns.onChange, "Adds each row's cost per task and time per task beside its score")}</div>}
+    {scatter && <div className={styles.checks}>{check("Include older models",!!scatter.view.allModels, on => scatter.onView({ ...scatter.view, allModels: on }), "Off: the frontier and each lab's current models only")}{check("Only Pareto-optimal models", !!scatter.view.paretoOnly, on => scatter.onView({ ...scatter.view, paretoOnly: on || undefined }), "Hides every model off the Pareto frontier. The frontier is worked out at the chart's pricing, so switching between API and subscription pricing can change which models stay.")}</div>}
     {!plans && readingRow}
     {!plans && freeRow}
     {!plans && resetsRow}

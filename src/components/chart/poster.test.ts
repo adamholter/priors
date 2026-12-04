@@ -28,6 +28,27 @@ describe("leaderboard picture", () => {
   });
 });
 
+describe("leaderboard picture with cost and time per task", () => {
+  const withTask = rows.map((r, i) => ({ ...r, extra: [`$0.${10 + i}`, "10m"] }));
+  const drawn = (shape: string, layout: "auto" | "columns") => posterSvg(withTask.slice(0, 10), { W: DESIGN[shape].w, H: DESIGN[shape].h, title: "Artificial Analysis Index", text: 1, layout, spot: [], heads: ["$/task", "Time"], note: "Per task at best-scoring effort · T3 Code", pal: LIGHT_PALETTE, measure });
+  it("shows both figures for every model, names them once and says where they come from, in every shape", () => {
+    for (const shape of Object.keys(DESIGN)) for (const layout of ["auto", "columns"] as const) {
+      const svg = drawn(shape, layout);
+      expect(svg.match(/>\$0\.\d\d</g), `${shape} ${layout}`).toHaveLength(10);
+      expect(svg, shape).toContain("T3 Code");
+      expect(svg.includes(">Time<"), shape).toBe(layout === "auto");
+    }
+  });
+  it("keeps a clear gap between the time and the score", () => {
+    for (const shape of Object.keys(DESIGN)) {
+      const svg = drawn(shape, "auto");
+      const texts = [...svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)" text-anchor="end"[^>]*?font-size="([\d.]+)"[^>]*>([^<]*)</g)].map((m) => ({ x: +m[1], y: m[2], size: +m[3], text: m[4] }));
+      const time = texts.find((t) => t.text === "10m")!, score = texts.find((t) => t.y === time.y && t.text === "65.0")!;
+      expect(score.x - measure(score.text, score.size, "") - time.x, shape).toBeGreaterThan(score.size * 0.5);
+    }
+  });
+});
+
 describe("scaled picture", () => {
   it("gives every shape its ratio, and a link keeps it", () => {
     for (const [id, d] of Object.entries(DESIGN)) {

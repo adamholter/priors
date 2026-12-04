@@ -24,8 +24,8 @@ export function setHighlightParams(url: URL, indexId: string, items: string[]) {
  * the effort mode, release window, cost and time sources. A chart link carries the ones that differ from
  * the saved page (`hv`), written in the index codec's own keys, so it opens looking the way it did when copied.
  */
-const VIEW_KEYS = ["ex", "only", "after", "costsrc", "costbasis", "resets", "plans", "timesrc", "pareto", "bars", "eff", "reff", "tier", "free", "reading", "fresets"] as const;
-const VIEW_FIELD: Record<(typeof VIEW_KEYS)[number], keyof IndexConfig> = { ex: "excludeModels", only: "onlyModels", after: "releasedAfter", costsrc: "costSource", costbasis: "costBasis", resets: "planResets", plans: "subscriptionPlans", timesrc: "timeSource", pareto: "paretoVariants", bars: "rankingVariants", eff: "efforts", reff: "rankingEfforts", tier: "speedTiers", free: "freeTiers", reading: "planReading", fresets: "fableResets" };
+const VIEW_KEYS = ["ex", "only", "after", "costsrc", "costbasis", "resets", "plans", "timesrc", "pareto", "bars", "eff", "reff", "task", "tier", "free", "reading", "fresets"] as const;
+const VIEW_FIELD: Record<(typeof VIEW_KEYS)[number], keyof IndexConfig> = { ex: "excludeModels", only: "onlyModels", after: "releasedAfter", costsrc: "costSource", costbasis: "costBasis", resets: "planResets", plans: "subscriptionPlans", timesrc: "timeSource", pareto: "paretoVariants", bars: "rankingVariants", eff: "efforts", reff: "rankingEfforts", task: "taskColumns", tier: "speedTiers", free: "freeTiers", reading: "planReading", fresets: "fableResets" };
 
 const viewParts = (index?: IndexConfig) => {
   const parts = new Map<string, string>();
@@ -43,8 +43,8 @@ export function viewParam(index: IndexConfig, saved?: IndexConfig): string {
   for (const key of VIEW_KEYS) {
     const a = now.get(key), b = was.get(key);
     if (a === b) continue;
-    // A cleared hide list has to be said; the other settings cannot be unset by a link, so they are left alone.
-    if (a !== undefined) out.push(`${key}=${a}`); else if (key === "ex") out.push("ex=");
+    // A cleared hide list and switched-off task columns have to be said; the other settings cannot be unset by a link, so they are left alone.
+    if (a !== undefined) out.push(`${key}=${a}`); else if (key === "ex") out.push("ex="); else if (key === "task") out.push("task=0");
   }
   return out.join("|");
 }

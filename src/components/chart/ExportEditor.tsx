@@ -23,7 +23,7 @@ export type EditorProps = {
   /** The chart's own scale when the view sets none. */ defaultScale?: "log" | "linear";
   /** Opened from a shared link: show the image as it was made, full screen, with Edit to change it. */ viewOnly?: boolean;
   /** The link that reopens this image. Left out for a chart that has no link of its own: Copy link is then not offered. */ link?: (state: EditorState) => string;
-  /** A leaderboard's rows, which the desktop editor lays out itself to fit each shape. */ board?: { rows: PosterRow[] };
+  /** A leaderboard's rows, which the desktop editor lays out itself to fit each shape; `heads` names the rows' extra figures and `note` says where they come from. */ board?: { rows: PosterRow[]; heads?: string[]; note?: string };
   marks?: MarkActions;
   /** The chart's own controls (star, left out, settings with its model list), shown in the desktop editor's bar. */ tools?: ReactNode;
 };
