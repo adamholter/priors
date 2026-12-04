@@ -1,3 +1,4 @@
+import { attrSafe } from "./export-frame";
 import { formatValue, type RadarAxis } from "./radar-data";
 import { radarLabels, textWidth, wrapText } from "./radar-labels";
 import { radarSvg, type RadarSeries, type RadarSvgPalette } from "./radar-view";
@@ -12,6 +13,8 @@ const sheet = (width: number, height: number, body: string) => `<svg xmlns="http
 const sizeOf = (svg: string) => ({ w: Number(svg.match(/^<svg[^>]*?\swidth="([\d.]+)/)?.[1] ?? 1), h: Number(svg.match(/^<svg[^>]*?\sheight="([\d.]+)/)?.[1] ?? 1) });
 const placed = (svg: string, x: number, y: number, w: number, h: number) => { const s = sizeOf(svg); return svg.replace(/^<svg([^>]*)>/, (_, a: string) => `<svg x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" viewBox="0 0 ${s.w} ${s.h}" preserveAspectRatio="xMidYMid meet"${a.replace(/\s(xmlns|width|height|viewBox)="[^"]*"/g, "")}>`); };
 
+const safeColors = (series: RadarSeries[]) => series.map((s) => ({ ...s, color: attrSafe(s.color) }));
+
 /** Whether two benchmark names around a radar of radius `R` would touch. */
 export function labelsTouch(names: string[], R: number, maxW: number): boolean {
   const boxes = radarLabels(names, { R, px: 12, maxW }).labels.map((l) => ({ x: l.left, y: l.y - 12, w: l.w, h: l.h }));
@@ -23,7 +26,8 @@ export function labelsTouch(names: string[], R: number, maxW: number): boolean {
  * names never touch: the circle starts where they clear each other, and a narrow room shrinks the whole drawing a little rather
  * than the circle a lot, wrapping names shorter when that helps.
  */
-export function fitRadar(draw: Draw, width: number, height: number): string {
+export function fitRadar(given: Draw, width: number, height: number): string {
+  const draw: Draw = { ...given, pal: attrSafe(given.pal), series: safeColors(given.series) };
   const pal: RadarSvgPalette = draw.pal, beside = width / height >= 1.2, items = draw.series.length + (draw.ghost ? 1 : 0), rows = Math.ceil(items / 2);
   const under = beside ? 0 : Math.min(height * 0.34, rows * 34), room = height - under - (beside ? 0 : 12), names = draw.axes.map((a) => a.label);
   const drawn = (R: number, labelW: number) => { const svg = radarSvg({ ...draw, size: R * 2, legend: beside, labelW }), s = sizeOf(svg), k = Math.min(1.15, width / s.w, room / s.h); return { svg, s, k, R, labelW, score: R * k * Math.min(1, k) }; };
@@ -52,7 +56,8 @@ export function fitRadar(draw: Draw, width: number, height: number): string {
 const NAME = 11, VALUE = 10.5, HEAD = 12.5, HEAD_LINE = 15, ROW = 15, GAPX = 20, GAPY = 12, BAR = 44;
 
 /** One block per benchmark, every model's bar named and valued, in as many columns as give the largest text that fits. */
-export function fitBars(axes: RadarAxis[], series: RadarSeries[], pal: Pick<RadarSvgPalette, "ink" | "grey">, width: number, height: number): string {
+export function fitBars(axes: RadarAxis[], given: RadarSeries[], colors: Pick<RadarSvgPalette, "ink" | "grey">, width: number, height: number): string {
+  const series = safeColors(given), pal = attrSafe({ ink: colors.ink, grey: colors.grey });
   const blocks = axes.map((axis, i) => ({ axis, bars: series.flatMap((s) => { const p = s.points[i]; return p?.value == null ? [] : [{ s, p, size: Math.max(0, p.raw ?? p.value), text: formatValue(p, axis).replace(/\.0%$/, "%") }]; }).sort((a, b) => b.p.value! - a.p.value! || a.s.name.localeCompare(b.s.name)) }));
   const nameW = Math.max(0, ...series.map((s) => textWidth(s.name, NAME))) + 8, valueW = Math.max(0, ...blocks.flatMap((b) => b.bars.map((x) => textWidth(x.text, VALUE) * 1.08))) + 6;
   const lay = (k: number, cols: number) => {

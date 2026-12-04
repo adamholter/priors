@@ -62,7 +62,7 @@ function SharedImage({ name, initial, base, onClose, plot, onEdit }: EditorProps
     </div>
     <ChartPaletteContext.Provider value={pal}><div className="xe-viewer-stage" style={{ height: (size.h + FRAME_H) * fit }}>
       <div ref={card} className="xe-card" style={{ position: "relative", overflow: "hidden", flexShrink: 0, padding: 0, width: size.w + FRAME_W, height: size.h + FRAME_H, background: pal.bg, color: pal.ink, transform: `scale(${fit})`, transformOrigin: "top center" }}>
-        <div style={{ position: "absolute", left: geo.plot.x, top: geo.plot.y, width: plotW, height: plotH }} data-testid="xe-box"><ZoomedPlot plot={plot} view={view} width={plotW} height={plotH} zoom={zoom} chartRef={chartRef} svg={provided} /></div>
+        <div style={{ position: "absolute", left: geo.plot.x, top: geo.plot.y, width: plotW, height: plotH }} data-testid="xe-box"><ZoomedPlot plot={plot} view={view} width={plotW} height={plotH} zoom={zoom} chartRef={chartRef} svgRef={provided} /></div>
         <div className="xe-heading" style={{ position: "absolute", whiteSpace: "nowrap", left: geo.title.x, top: geo.title.y - geo.title.size * 5 / 6, fontSize: geo.title.size, lineHeight: `${geo.title.size * TITLE_PITCH}px`, fontFamily: "Newsreader, Georgia, serif" }}>{lines.map((l, i) => <div key={i}>{l}</div>)}</div>
         <div style={{ position: "absolute", whiteSpace: "nowrap", left: geo.foot.x, top: geo.foot.y - geo.foot.size * 8 / 11, fontSize: geo.foot.size, lineHeight: `${geo.foot.size * 14 / 11}px`, fontFamily: "JetBrains Mono, Menlo, monospace", color: pal.grey }}>mypriors.com</div>
       </div>

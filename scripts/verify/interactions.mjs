@@ -1263,22 +1263,59 @@ try {
     assert.ok(bbox.x > box.x + box.width / 2 && bbox.y > box.y + box.height / 2, "the card sits in the lower right, not beside the mark");
   });
 
-  await check("screenshot editor: brush opens it, a shape resizes the image, the title moves, and the link opens the image full screen with Edit reopening the editor", async () => {
-    const group = shareOf(page, "Time per task");
+  // The computer's screenshot editor: the picture on a stage, its controls in a bar under it.
+  const openDock = async (name) => {
+    const group = shareOf(page, name);
     await group.scrollIntoViewIfNeeded();
-    await group.getByRole("button", { name: /Edit .* screenshot/ }).click();
-    const card = page.locator("dialog.xs .xs-card");
-    await page.getByTestId("xe-box").waitFor({ timeout: 10000 });
-    await page.locator(".xs-shapes").getByRole("button", { name: "1:1", exact: true }).click();
-    await page.waitForTimeout(900); // The image springs to its new shape.
-    const b = await card.boundingBox();
+    await group.getByRole("button", { name: /^Edit .* screenshot$/ }).click();
+    const ed = page.locator("dialog.dk[open]");
+    await ed.getByTestId("xe-box").waitFor({ timeout: 20000 });
+    const dock = ed.locator(".dk-dock");
+    const shape = async (r) => { await dock.getByRole("button", { name: "Shape", exact: true }).click(); await dock.locator(".dk-shapes").getByRole("button", { name: r, exact: true }).click(); await page.waitForTimeout(900); };
+    return { ed, dock, shape };
+  };
+  const dockClosed = async () => {
+    for (let i = 0; i < 3 && await page.locator("dialog.dk[open]").count(); i++) { await page.keyboard.press("Escape"); await page.waitForTimeout(300); }
+    assert.equal(await page.locator("dialog.dk").count(), 0, "Escape closes the editor");
+  };
+  const copied = async (click) => {
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.bringToFront();
+    await page.evaluate(() => navigator.clipboard.writeText(""));
+    await click();
+    let link = "";
+    for (let i = 0; i < 60 && !link; i++) { link = await page.evaluate(() => navigator.clipboard.readText()); if (!link) await page.waitForTimeout(150); }
+    // Long links are copied as /s/<slug> short links; the redirect must land on the full state.
+    const full = /\/s\/[A-Za-z0-9]+$/.test(link) ? (await fetch(link, { redirect: "manual" })).headers.get("location") ?? "" : link;
+    return { link, full };
+  };
+
+  await check("screenshot editor: the brush opens the dock, the chart's own controls work inside it, the title is typed and dragged, and the link opens the image with Edit reopening it", async () => {
+    const { ed, dock, shape } = await openDock("Time per task");
+    await shape("1:1");
+    const b = await ed.locator(".dk-card").boundingBox();
     assert.ok(Math.abs(b.width - b.height) < 3, `1:1 makes the image square, got ${b.width}x${b.height}`);
-    // Click the title to select it, type in the bar, then drag it: the move is part of the image and its link.
-    const title = page.locator("dialog.xs .xs-title");
-    const tb = await title.boundingBox();
-    await page.mouse.click(tb.x + tb.width / 2, tb.y + tb.height / 2); // The stage takes the pointer and finds what is under it.
-    await page.locator('.xs-bar input[aria-label="Title"]').fill("Link test");
-    await page.locator('.xs-bar input[aria-label="Title"]').press("Tab");
+    await dock.getByTitle("Split by lab").click();
+    await ed.locator('[data-testid="split-plot"] g[data-panel]').first().waitFor({ timeout: 15000 });
+    assert.ok(await ed.locator('[data-testid="split-plot"] g[data-panel]').count() >= 2, "the split view reaches the picture");
+    await dock.getByTitle("Score vs metric").click();
+    await ed.locator('[data-testid="split-plot"]').waitFor({ state: "detached", timeout: 10000 });
+    // Clicking a label in the settings panel must not close it, and Escape there must not close the editor.
+    await dock.locator('summary[aria-label="Time per task settings"]').click();
+    const menu = ed.locator("details[open] .chart-settings-menu");
+    await menu.getByRole("tab", { name: "Display" }).click();
+    await menu.locator("label", { hasText: "Lines between efforts" }).click();
+    await page.waitForTimeout(400);
+    assert.equal(await menu.count(), 1, "the settings panel stays open while a setting is changed");
+    await menu.locator("label", { hasText: "Lines between efforts" }).click();
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+    assert.equal(await page.locator("dialog.dk[open]").count(), 1, "Escape in the settings panel closes only the panel");
+    await ed.locator(".dk-title").click();
+    await ed.locator(".dk-title-edit").fill("Link test");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(600);
+    const title = ed.locator(".dk-title");
     const t0 = await title.boundingBox();
     await page.mouse.move(t0.x + t0.width / 2, t0.y + t0.height / 2);
     await page.mouse.down();
@@ -1288,12 +1325,7 @@ try {
     await page.waitForTimeout(300);
     const t1 = await title.boundingBox();
     assert.ok(t1.x - t0.x > 20 && t1.y - t0.y > 10, `dragging the title moves it (${t0.x},${t0.y} to ${t1.x},${t1.y})`);
-    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-    await page.locator("dialog.xs .xe-copy").click();
-    let link = "";
-    for (let i = 0; i < 40 && !link; i++) { link = await page.evaluate(() => navigator.clipboard.readText()); if (!link) await page.waitForTimeout(150); }
-    // Long links are copied as /s/<slug> short links; the redirect must land on the full editor state.
-    const full = /\/s\/[A-Za-z0-9]+$/.test(link) ? (await fetch(link, { redirect: "manual" })).headers.get("location") ?? "" : link;
+    const { link, full } = await copied(() => dock.getByRole("button", { name: "Copy link" }).click());
     assert.ok(full.includes("xe=") && full.includes("c=time-per-task"), `the link carries the editor state (${link} -> ${full.slice(0, 80)})`);
     const xe = JSON.parse(Buffer.from(new URL(full, BASE).searchParams.get("xe").replace(/-/g, "+").replace(/_/g, "/"), "base64").toString());
     assert.ok(Array.isArray(xe.pl) && xe.pl[0] > 20 && xe.pl[1] > 10, `the link keeps where the title was moved (${JSON.stringify(xe.pl)})`);
@@ -1305,40 +1337,98 @@ try {
     const oc = await other.locator("dialog.xe-viewer .xe-card").boundingBox();
     assert.ok(Math.abs(oc.width / oc.height - 1) < 0.02, `the shape survives the link (${oc.width}x${oc.height})`);
     await other.getByRole("button", { name: "Edit", exact: true }).click();
-    await other.locator("dialog.xs .xs-title").waitFor();
-    assert.equal(await other.locator("dialog.xs .xs-title").innerText(), "Link test", "Edit opens the editor with the link's title");
+    await other.locator("dialog.dk .dk-title").waitFor({ timeout: 15000 });
+    assert.equal(await other.locator("dialog.dk .dk-title").innerText(), "Link test", "Edit opens the editor with the link's title");
     await other.keyboard.press("Escape");
     await other.waitForTimeout(400);
     assert.ok(!other.url().includes("xe="), "closing drops the editor from the address");
     assert.equal(await other.locator('[role="group"][aria-label="Share Time per task"]').count(), 1, "the page is still there");
     await other.close();
-    await page.keyboard.press("Escape"); // First Escape drops the selection, the second closes.
-    await page.keyboard.press("Escape");
-    await page.locator("dialog.xs").waitFor({ state: "detached", timeout: 5000 });
+    await page.bringToFront();
+    await dockClosed();
   });
 
-  await check("screenshot editor on the leaderboard: the brush opens it with a short rise, and a taller image holds more models", async () => {
-    const group = shareOf(page, "Rankings");
-    await group.scrollIntoViewIfNeeded();
-    await group.getByRole("button", { name: "Edit Rankings screenshot" }).click();
-    const shot = page.getByTestId("rankings-shot");
-    await shot.waitFor({ timeout: 10000 });
-    assert.equal(await page.locator("dialog.xe").evaluate((d) => getComputedStyle(d).animationName), "chart-pop", "the editor rises into place instead of popping up");
-    const rows = () => shot.locator('svg rect[rx="2"]').count().then((n) => n / 2);
-    const shape = (r) => page.locator(".xs-shapes").getByRole("button", { name: r, exact: true }).click().then(() => page.waitForTimeout(1200));
-    await shape("16:9");
-    const few = await rows();
+  await check("screenshot editor on the leaderboard: it rises in, holds the same models in every shape, drops a removed row, follows the page's settings, and exports at 3x", async () => {
+    const { ed, dock, shape } = await openDock("Rankings");
+    const shot = ed.getByTestId("rankings-shot");
+    assert.equal(await page.locator("dialog.dk").evaluate((d) => getComputedStyle(d).animationName), "chart-pop", "the editor rises into place instead of popping up");
+    const ids = () => shot.locator("[data-row]").evaluateAll((rows) => rows.map((r) => r.getAttribute("data-row")));
+    const start = await ids();
+    assert.ok(start.length >= 5, `the image lists models (${start.length})`);
     await shape("9:16");
-    const many = await rows();
-    assert.ok(few >= 1 && many > few, `a taller image shows more models (${few} then ${many})`);
-    const size = await shot.locator("svg").evaluate((el) => [el.getAttribute("width"), el.getAttribute("height")]);
-    assert.ok((await page.locator("dialog.xs .xs-title").innerText()).length > 0, "the image carries the leaderboard's name");
-    const png0 = await downloadPng(page, page.locator("dialog.xs .xs-actions"));
-    const [dl] = await Promise.all([page.waitForEvent("download"), png0.click()]);
-    const png = await (await import("node:fs/promises")).readFile(await dl.path());
-    assert.equal(png.readUInt32BE(16), (Number(size[0]) + 64) * 3, "the PNG is the image plus its frame, at 3x");
+    assert.deepEqual(await ids(), start, "a taller shape keeps the same models");
+    await shape("16:9");
+    assert.deepEqual(await ids(), start, "so does a wide one");
+    await shot.locator("[data-row]").nth(2).click();
+    await ed.locator(".dk-sel-pop").getByRole("button", { name: "Remove" }).click();
+    await page.waitForTimeout(500);
+    assert.ok(!(await ids()).includes(start[2]), "a removed row leaves the image");
+    await dock.locator('summary[aria-label="Ranking settings"]').click();
+    const menu = ed.locator("details[open] .chart-settings-menu");
+    await menu.getByRole("tab", { name: "Data" }).click();
+    await menu.locator("label", { hasText: "Cost and time per task" }).click();
+    await page.waitForTimeout(900);
+    assert.ok((await shot.locator("svg text").allTextContents()).includes("Time"), "a setting changed in the editor reaches the picture");
+    await menu.locator("label", { hasText: "Cost and time per task" }).click();
+    await page.waitForTimeout(600);
     await page.keyboard.press("Escape");
-    await page.locator("dialog.xe").waitFor({ state: "detached", timeout: 5000 });
+    await page.waitForTimeout(300);
+    assert.equal(await page.locator("dialog.dk[open]").count(), 1, "Escape in the settings panel closes only the panel");
+    const width = Number(await shot.locator("svg").first().getAttribute("width"));
+    await dock.getByRole("button", { name: "Download", exact: true }).click();
+    const [dl] = await Promise.all([page.waitForEvent("download"), ed.getByRole("menuitem", { name: "Download PNG" }).click()]);
+    const png = await (await import("node:fs/promises")).readFile(await dl.path());
+    assert.equal(png.readUInt32BE(16), width * 3, "the PNG is the image at 3x");
+    await dockClosed();
+  });
+
+  await check("the leaderboard shows cost and time per task when asked, keeps that in the link and over a reload, and hides it again", async () => {
+    const toggle = async () => { const menu = await openSettings("Ranking settings"); await menu.getByRole("tab", { name: "Data" }).click(); await menu.locator("label", { hasText: "Cost and time per task" }).click(); await close(); await page.waitForTimeout(700); };
+    await toggle();
+    await page.locator(".rl-head").first().waitFor({ timeout: 10000 });
+    assert.match(await page.locator(".rl-head").first().innerText(), /\$\/task\s+Time\s+Score/i);
+    const rows = await page.locator(".rl-list[data-task] .rl-row").count();
+    assert.equal(await page.locator(".rl-list[data-task] .rl-task").count(), rows * 2, "every row has both figures or a dash");
+    assert.ok((await page.locator(".rl-list[data-task] .rl-task").allInnerTexts()).some((t) => /^\$\d/.test(t)), "some row shows a cost");
+    assert.match(page.url(), /task(=|%3D)1/, "the choice is in the link");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.locator(".rl-head").first().waitFor({ timeout: 30000 });
+    await toggle();
+    assert.equal(await page.locator(".rl-head").count(), 0, "it switches off again");
+    assert.doesNotMatch(page.url(), /task(=|%3D)1/);
+  });
+
+  await check("cost per task splits by lab: a panel for each leading lab and one for the rest, every point in color once, and a link and its preview keep it", async () => {
+    const seg = page.getByRole("group", { name: "Cost chart type" }).first();
+    await seg.scrollIntoViewIfNeeded();
+    await seg.getByTitle("Split by lab").click();
+    const plot = page.getByTestId("split-plot").first();
+    await plot.locator("g[data-panel]").first().waitFor({ timeout: 15000 });
+    assert.equal(await plot.locator("g[data-panel]").count(), 3, "two labs and the rest");
+    const asked = (await page.locator('[role="img"][aria-label*="cost per task"]').first().getAttribute("data-points")).split(",").sort();
+    assert.deepEqual((await plot.locator("[data-v]").evaluateAll((els) => els.map((e) => e.getAttribute("data-v")))).sort(), asked, "each point the chart holds is drawn in color in exactly one panel");
+    const { full } = await copied(() => shareOf(page, "Score vs subscription cost per task").getByRole("button", { name: /copy .*link/i }).click());
+    const url = new URL(full, BASE);
+    assert.equal(url.searchParams.get("sl"), "1", `the link keeps the split (${full.slice(0, 120)})`);
+    const card = await fetch(`${BASE}/og${url.search}`);
+    assert.equal(card.headers.get("content-type"), "image/png", "its preview draws");
+    await seg.getByTitle("Score vs cost").click();
+    await plot.waitFor({ state: "detached", timeout: 10000 });
+  });
+
+  await check("the Strengths chart has a screenshot editor, as a radar or as bars", async () => {
+    if (!(await shareOf(page, "Strengths").isVisible().catch(() => false))) await page.locator('.cs-hit[data-row="strengths"]').click({ position: { x: 4, y: 4 } });
+    await shareOf(page, "Strengths").waitFor({ timeout: 15000 });
+    const { ed, dock } = await openDock("Strengths");
+    const picture = ed.getByTestId("svg-shot");
+    await picture.locator("svg path").first().waitFor({ timeout: 10000 });
+    await dock.locator('button[title^="A bar chart"]').click();
+    await page.waitForTimeout(900);
+    assert.ok(await picture.locator("svg rect").count() > 20, "the bar view draws a bar for each model on each benchmark");
+    await dock.locator('button[title="Radar"]').click();
+    await page.waitForTimeout(600);
+    assert.ok(await picture.locator("svg circle").count() > 4, "and the radar comes back");
+    await dockClosed();
   });
 
   await check("PNG export crops blank space off the right", async () => {

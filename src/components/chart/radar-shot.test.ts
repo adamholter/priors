@@ -40,3 +40,11 @@ describe("the strengths chart in the screenshot editor", () => {
     expect(labelsTouch(names, 220, 132)).toBe(false);
   });
 });
+
+describe("the strengths drawing's markup", () => {
+  it("never lets a theme color break out of it", () => {
+    const bad = '"><img src=x onerror=1>', hostile = series.map((s) => ({ ...s, color: bad })), paint = { ...pal, ink: bad, grey: bad };
+    expect(fitRadar({ axes, series: hostile, norm: "field", pal: paint }, 448, 560)).not.toContain("<img");
+    expect(fitBars(axes, hostile, paint, 448, 560)).not.toContain("<img");
+  });
+});

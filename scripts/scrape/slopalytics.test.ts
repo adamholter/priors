@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import source, { tokenMixes } from "./sources/slopalytics";
+import { t3Usage } from "./t3-usage";
+
+// Tests never ask T3's dashboard or touch its cache: unless a test says otherwise, it has nothing and Slopalytics is counted.
+vi.mock("./t3-usage", async (original) => ({ ...(await original<typeof import("./t3-usage")>()), t3Usage: vi.fn(async () => undefined) }));
 
 const payload = {
   schemaVersion: 2, fetchedAt: "2026-10-01T11:10:15Z", start: "2026-09-01", endExclusive: "2026-10-01", project: "T3 Code PROD",
@@ -33,6 +37,11 @@ describe("Slopalytics T3 Code usage", () => {
     const v3 = { ...payload, schemaVersion: 3, sent: [{ day: "2026-09-01", harness: "codex", turns: 70 }], prices: { rates: {} } };
     const r = await source.scrape({ fetchJson: async () => v3 } as unknown as Parameters<typeof source.scrape>[0]);
     expect(r.rows).toHaveLength(2);
+  });
+  it("counts the turns from T3's own dashboard when it answers, every lab included", async () => {
+    vi.mocked(t3Usage).mockResolvedValueOnce([["2026-09-01", "claude-opus-5-5", ["claudeAgent"], 3000], ["2026-09-01", "gemini-4-neon", ["antigravity"], 1000]]);
+    const r = await source.scrape(ctx);
+    expect(r.rows.map((x) => [x.modelLabel, x.value])).toEqual([["claude-opus-5-5", 75], ["gemini-4-neon", 25]]);
   });
   it("rejects an unexpected payload", async () => {
     await expect(source.scrape({ fetchJson: async () => ({ schemaVersion: 9, models: [] }) } as unknown as Parameters<typeof source.scrape>[0])).rejects.toThrow();

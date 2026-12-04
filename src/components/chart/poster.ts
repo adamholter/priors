@@ -1,4 +1,4 @@
-import { escapeSvg } from "./export-frame";
+import { attrSafe, escapeSvg } from "./export-frame";
 import { markFillSvg } from "./theme-tokens";
 import { markColor, type ChartPalette } from "./palette";
 
@@ -72,7 +72,7 @@ function wrapNote(text: string, width: number, size: number, family: string, mea
  * names above their bars or upright columns are picked to fill the space, and the type grows with the room each model gets.
  */
 export function posterSvg(rows: PosterRow[], o: PosterOptions): string {
-  const { W, H, pal, measure, text } = o, fr = frameOf(W, H, o.title, text, measure), { sans, mono } = fontsOf(pal), u = fr.u;
+  const { W, H, measure, text } = o, pal = attrSafe(o.pal), fr = frameOf(W, H, o.title, text, measure), { sans, mono } = fontsOf(pal), u = fr.u;
   const heads = o.heads ?? [], noteSize = fr.foot.size * 0.92, noteLines = o.note ? wrapNote(o.note, W - fr.pad * 2, noteSize, mono, measure) : [], noteH = noteLines.length ? noteLines.length * noteSize * 1.4 + 6 * u : 0;
   const bottom = fr.bottom - noteH;
   const track = pal.dark ? "#262624" : "#ECEAE3", n = Math.max(1, rows.length), bodyH = bottom - fr.top, { mode, cols } = arrange(o.layout, W, H, bodyH, n, text);
@@ -80,12 +80,12 @@ export function posterSvg(rows: PosterRow[], o: PosterOptions): string {
   const defs: string[] = [], fills = new Map<string, string>(), used = new Set<string>();
   const fill = (r: PosterRow) => {
     let v = fills.get(r.labId);
-    if (!v) { const c = markColor(r.labColor, pal, r.labId) ?? "#A3A39B", id = `pf-${W}-${H}-${r.labId.replace(/[^a-z0-9-]/gi, "")}`, grad = markFillSvg(id, c, pal); if (grad) defs.push(grad); v = grad ? `url(#${id})` : c; fills.set(r.labId, v); }
+    if (!v) { const c = attrSafe(markColor(r.labColor, pal, r.labId) ?? "#A3A39B"), id = `pf-${W}-${H}-${r.labId.replace(/[^a-z0-9-]/gi, "")}`, grad = markFillSvg(id, c, pal); if (grad) defs.push(grad); v = grad ? `url(#${id})` : c; fills.set(r.labId, v); }
     return v;
   };
   const logo = (r: PosterRow, x: number, cy: number, s: number) => {
     const l = o.logos?.[r.labId];
-    if (!l) { const c = markColor(r.labColor, pal, r.labId) ?? "#A3A39B"; return o.logos ? `<circle cx="${f(x + s / 2)}" cy="${f(cy)}" r="${f(s * 0.24)}" fill="${c}"/>` : ""; }
+    if (!l) { const c = attrSafe(markColor(r.labColor, pal, r.labId) ?? "#A3A39B"); return o.logos ? `<circle cx="${f(x + s / 2)}" cy="${f(cy)}" r="${f(s * 0.24)}" fill="${c}"/>` : ""; }
     const flip = l.flip && pal.dark; if (flip) used.add("flip");
     return `<image x="${f(x)}" y="${f(cy - s / 2)}" width="${f(s)}" height="${f(s)}" preserveAspectRatio="xMidYMid meet" href="${l.uri}"${flip ? ` filter="url(#pf-flip)"` : ""}/>`;
   };

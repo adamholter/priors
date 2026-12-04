@@ -134,7 +134,7 @@ export default function DockEditor({ name, initial, base, showScale, onClose, li
   const fresh = `${hist.now.w}x${hist.now.h}/${hist.now.view.text}/${hist.now.theme}`;
   const onGeometry = useCallback((g: ChartGeometry) => { geom.current = g; setDrawn((n) => n + 1); }, []);
   // Not memoized: the chart behind may change what it draws (its settings are in the bar), and the plot redraws only when its own inputs do.
-  const picture = boardData ? null : <ZoomedPlot key={fresh} plot={plot} view={view} width={plotW} height={plotH} zoom={zoom} chartRef={chartRef} svg={provided} onGeometry={onGeometry} />;
+  const picture = boardData ? null : <ZoomedPlot key={fresh} plot={plot} view={view} width={plotW} height={plotH} zoom={zoom} chartRef={chartRef} svgRef={provided} onGeometry={onGeometry} />;
 
   // ---- exports ----
   const source = (): ShareSource => boardData ? { name, getSvg: () => poster, trim: false } : { name, title: heading, frame: true, trim: false, place: cleanPlace({ ...PLACE_DEFAULT, ...place }), getSvg: () => provided.current?.() };

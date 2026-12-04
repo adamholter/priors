@@ -73,3 +73,11 @@ describe("scaled picture", () => {
     expect(scaleSvg(`<svg width="400" height="300" xmlns="x" viewBox="0 0 400 300"><g/></svg>`, 800, 600)).toBe(`<svg xmlns="x" width="800" height="600" viewBox="0 0 400 300"><g/></svg>`);
   });
 });
+
+describe("the leaderboard picture's markup", () => {
+  it("never lets a theme color or face break out of it", () => {
+    const bad = '"><img src=x onerror=1>';
+    const pal = { ...LIGHT_PALETTE, ink: bad, bg: bad, grey: bad, fonts: { sans: bad, mono: bad }, labColors: { lab: bad } };
+    for (const layout of ["auto", "columns"] as const) expect(posterSvg(rows.slice(0, 5), { W: 640, H: 800, title: "t", text: 1, layout, spot: [], logos: {}, heads: ["$/task", "Time"], note: "n", pal, measure })).not.toContain("<img");
+  });
+});

@@ -2,6 +2,17 @@ export function escapeSvg(value: string) {
   return value.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[c]!));
 }
 
+/**
+ * Theme colors and faces made safe to put inside a double-quoted attribute of markup that goes into the page. Themes are already
+ * validated where they are read (`custom-theme.ts`); this keeps a drawing safe even if one slips through. Quotes within a font
+ * list stay, so text can still be measured with it.
+ */
+export function attrSafe<T>(value: T): T {
+  if (typeof value === "string") return value.replace(/["<>&]/g, "") as T;
+  if (Array.isArray(value)) return value.map(attrSafe) as T;
+  return value && typeof value === "object" ? (Object.fromEntries(Object.entries(value).map(([k, v]) => [k, attrSafe(v)])) as T) : value;
+}
+
 /** From one title line to the next, in title sizes. */
 export const TITLE_PITCH = 1.14;
 /** An SVG drawn at one size, shown at another: the same picture, enlarged or reduced whole. */
