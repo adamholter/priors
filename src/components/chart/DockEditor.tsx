@@ -97,7 +97,7 @@ export default function DockEditor({ name, initial, base, showScale, onClose, li
   const place: ImagePlace = layout ? { ...layout.place, tx: doc.place.tx, ty: doc.place.ty, fx: doc.place.fx, fy: doc.place.fy } : doc.place;
   const heading = layout?.heading ?? raw, lines = heading.split("\n");
   const plotW = doc.w + (place.pw ?? 0), plotH = doc.h + (place.ph ?? 0), geo = placeGeometry(plotW, plotH, place), W = geo.W, H = geo.H;
-  const zoom = scatter && text != null ? plotZoom(doc.w, doc.h, text) : 1;
+  const zoom = !boardData && text != null ? plotZoom(doc.w, doc.h, text) : 1;
 
   const logos = useLogos(boardData?.rows);
   const rows = useMemo(() => (boardData?.rows ?? []).filter((r) => !doc.board.gone.includes(r.id)).slice(0, doc.board.top), [boardData?.rows, doc.board.gone, doc.board.top]);
@@ -133,8 +133,8 @@ export default function DockEditor({ name, initial, base, showScale, onClose, li
   // A new chart for each settled size, text size and theme: a resized one can leave a name where the last layout put it.
   const fresh = `${hist.now.w}x${hist.now.h}/${hist.now.view.text}/${hist.now.theme}`;
   const onGeometry = useCallback((g: ChartGeometry) => { geom.current = g; setDrawn((n) => n + 1); }, []);
-  const picture = useMemo(() => (boardData ? null : <ZoomedPlot key={fresh} plot={plot} view={view} width={plotW} height={plotH} zoom={zoom} chartRef={chartRef} svg={provided} onGeometry={onGeometry} />),
-    [fresh, view, plotW, plotH, zoom, pal]); // eslint-disable-line react-hooks/exhaustive-deps -- `plot` is a new function on every render of the page behind; the picture changes with what is listed
+  // Not memoized: the chart behind may change what it draws (its settings are in the bar), and the plot redraws only when its own inputs do.
+  const picture = boardData ? null : <ZoomedPlot key={fresh} plot={plot} view={view} width={plotW} height={plotH} zoom={zoom} chartRef={chartRef} svg={provided} onGeometry={onGeometry} />;
 
   // ---- exports ----
   const source = (): ShareSource => boardData ? { name, getSvg: () => poster, trim: false } : { name, title: heading, frame: true, trim: false, place: cleanPlace({ ...PLACE_DEFAULT, ...place }), getSvg: () => provided.current?.() };

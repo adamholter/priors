@@ -19,7 +19,7 @@ export type EditorPlot = (view: ScatterView, height: number, chartRef: { current
 export interface MarkActions { highlighted?: (id: string) => boolean; highlight?: (id: string) => void; hide: (id: string, wholeModel: boolean) => void }
 export type EditorProps = {
   name: string; initial: EditorState; base: ScatterView; showScale: boolean; onClose: () => void; plot: EditorPlot;
-  /** Which chart settings the editor offers: a scatter's, or only what a leaderboard's rows have. */ controls?: "scatter" | "rows";
+  /** Which chart settings the editor offers: a scatter's, a leaderboard's rows', or none beyond the picture (the strengths chart, whose controls are in `tools`). */ controls?: "scatter" | "rows" | "picture";
   /** The chart's own scale when the view sets none. */ defaultScale?: "log" | "linear";
   /** Opened from a shared link: show the image as it was made, full screen, with Edit to change it. */ viewOnly?: boolean;
   /** The link that reopens this image. Left out for a chart that has no link of its own: Copy link is then not offered. */ link?: (state: EditorState) => string;

@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import { BenchBars, benchSheetSvg } from "./BenchBars";
 import { IconAdjustmentsHorizontal, IconX } from "@tabler/icons-react";
 import type { Lab, Snapshot } from "@/data/types";
@@ -9,6 +10,8 @@ import { benchmarkBlurb } from "@/lib/benchmark-blurb";
 import { useLightDismiss } from "@/lib/useLightDismiss";
 import { BenchmarkInfo } from "../BenchmarkInfo";
 import { DARK_PALETTE, LIGHT_PALETTE, markColor, useChartPalette, useLabColor } from "./echarts";
+import { fitBars, fitRadar } from "./radar-shot";
+import { designSize, type EditorState } from "@/lib/export-editor";
 import { ChartShare } from "./ChartShare";
 import { useChartExpand } from "./ChartExpand";
 import { radarHtml } from "./embed";
@@ -18,6 +21,8 @@ import { formatValue, RADAR_MIN_AXES, type RadarModel, type RadarNorm } from "./
 import { BARS_TOP, CATEGORY_SPOKE, DEFAULT_RADAR, effortName, RADAR_ANCHOR, RADAR_NORMS, RADAR_PALETTES, RADAR_TOP, radarEffortRows, radarEfforts, radarModelsFor, radarParams, radarRows, radarSeries, radarSvg, readRadarParams, selectedModels, type RadarColors, type RadarCompare, type RadarEffort, type RadarSeries, type RadarSettings, type RadarSpokes, type RadarView } from "./radar-view";
 import styles from "./ChartSettings.module.css";
 import "./radar.css";
+
+const ExportEditor = dynamic(() => import("./ExportEditor"), { ssr: false });
 
 /** A radar needs three spokes to enclose an area; with fewer the panel is not shown. */
 export const radarReady = (benchmarks: IndexResult["benchmarks"]) => benchmarks.length >= RADAR_MIN_AXES;
@@ -47,6 +52,7 @@ export function StrengthsRadar({ ranked, benchmarks, labs, snapshot, config, anc
   const pal = useChartPalette();
   const labColor = useLabColor();
   const expand = useChartExpand("Strengths");
+  const [editor, setEditor] = useState<EditorState | null>(null);
   const { norm, compare, colors, median: showMedian, view } = settings;
   const sheets = useRef(new Map<string, () => string | undefined>());
   const register = useCallback((id: string, svg: (() => string | undefined) | null) => { if (svg) sheets.current.set(id, svg); else sheets.current.delete(id); }, []);
@@ -108,6 +114,26 @@ export function StrengthsRadar({ ranked, benchmarks, labs, snapshot, config, anc
   const meta = new Map(models.map((m) => [m.id, { rank: m.rank, score: m.score }]));
   const staticSvg = (dark: boolean) => radarSvg({ axes, norm, meta, pal: RADAR_PALETTES[dark ? "dark" : "light"], ghost: showMedian ? median : undefined,
     series: seriesFor(dark, (id) => markColor(labOf.get(id)?.color, dark ? DARK_PALETTE : LIGHT_PALETTE, id)) });
+  /** The picture in the screenshot editor: the radar or the bar sheet, drawn for the editor's room in its theme. */
+  const picture = (width: number, height: number, p: ReturnType<typeof useChartPalette>) => {
+    const colored = seriesFor(p.dark, (id) => markColor(labOf.get(id)?.color, p, id) ?? p.grey);
+    if (view === "bars") return fitBars(axes, colored, p, width, height);
+    return fitRadar({ axes, norm, meta, ghost: showMedian && medianOn ? median : undefined, pal: { bg: p.bg, ink: p.ink, ink2: p.ink2, grey: p.grey, hair: p.hair, ring: p.hair, ghost: p.hair }, series: colored }, width, height);
+  };
+  /** The radar's own controls, in the toolbar and in the editor's bar. */
+  const controls: ReactNode = <>
+    <select className="rl-effort" aria-label="Reasoning effort" title="Which reasoning effort each model is drawn at" value={settings.effort ?? "best"} onChange={(e) => update({ effort: e.target.value as RadarEffort })}>
+      <option value="best">Best effort</option>
+      {view === "radar" && <option value="layers">All efforts, shaded</option>}
+      {efforts.map((e) => <option key={e} value={e}>{effortName(e)[0].toUpperCase() + effortName(e).slice(1)} only</option>)}
+    </select>
+    <div className="seg" role="group" aria-label="Strengths view">
+      <button type="button" aria-pressed={view === "radar"} title="Radar" onClick={() => update({ view: "radar" })}><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" aria-hidden="true"><path d="M8 1.5 14 6l-2.3 7.5H4.3L2 6z" /><path d="M8 5.5 10.6 7.4 9.6 10.5H6.4l-1-3.1z" /></svg></button>
+      <button type="button" aria-pressed={view === "bars"} title={byCategory ? "A bar chart per category" : "A bar chart per benchmark"} onClick={() => update({ view: "bars" })}><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="2" y="3" width="3" height="11" /><rect x="6.5" y="6" width="3" height="8" /><rect x="11" y="9" width="3" height="5" /></svg></button>
+    </div>
+    <RadarSettingsMenu view={view} topN={view === "bars" ? BARS_TOP : RADAR_TOP} models={models} series={series} selected={selected} onToggle={toggle} onTop={() => setAll(undefined)} onNone={() => setAll([])} labColor={colorOfLab}
+      norm={norm} onNorm={(n) => update({ norm: n })} colorMode={colors} onColorMode={(c) => update({ colors: c })} showMedian={showMedian} onShowMedian={(v) => update({ median: v })} compare={compare} onCompare={(c) => update({ compare: c })} spokes={spokes} canGroup={canGroup} onSpokes={(s) => update({ spokes: s })} />
+  </>;
   const exportRows = () => series.flatMap((s) => { const m = byId.get(s.id)!; return axes.map((a, i) => ({ model: s.name, rank: m.rank, index_score: +m.score.toFixed(2), benchmark: a.name, share_pct: +a.share.toFixed(1), value: m.points[i].value == null ? null : +(m.points[i].raw ?? m.points[i].value!).toFixed(3), radius: m.points[i].r == null ? null : +m.points[i].r!.toFixed(3), estimated: m.points[i].estimated })); });
 
   return <div>
@@ -120,18 +146,8 @@ export function StrengthsRadar({ ranked, benchmarks, labs, snapshot, config, anc
         {effort === "layers" && <li className="cap">Outline: best effort. Darker toward the center: lower efforts.</li>}
       </ul>
       <div className="flex items-center gap-1 ml-auto">
-        <select className="rl-effort" aria-label="Reasoning effort" title="Which reasoning effort each model is drawn at" value={settings.effort ?? "best"} onChange={(e) => update({ effort: e.target.value as RadarEffort })}>
-          <option value="best">Best effort</option>
-          {view === "radar" && <option value="layers">All efforts, shaded</option>}
-          {efforts.map((e) => <option key={e} value={e}>{effortName(e)[0].toUpperCase() + effortName(e).slice(1)} only</option>)}
-        </select>
-        <div className="seg" role="group" aria-label="Strengths view">
-          <button type="button" aria-pressed={view === "radar"} title="Radar" onClick={() => update({ view: "radar" })}><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" aria-hidden="true"><path d="M8 1.5 14 6l-2.3 7.5H4.3L2 6z" /><path d="M8 5.5 10.6 7.4 9.6 10.5H6.4l-1-3.1z" /></svg></button>
-          <button type="button" aria-pressed={view === "bars"} title={byCategory ? "A bar chart per category" : "A bar chart per benchmark"} onClick={() => update({ view: "bars" })}><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="2" y="3" width="3" height="11" /><rect x="6.5" y="6" width="3" height="8" /><rect x="11" y="9" width="3" height="5" /></svg></button>
-        </div>
-        <RadarSettingsMenu view={view} topN={view === "bars" ? BARS_TOP : RADAR_TOP} models={models} series={series} selected={selected} onToggle={toggle} onTop={() => setAll(undefined)} onNone={() => setAll([])} labColor={colorOfLab}
-          norm={norm} onNorm={(n) => update({ norm: n })} colorMode={colors} onColorMode={(c) => update({ colors: c })} showMedian={showMedian} onShowMedian={(v) => update({ median: v })} compare={compare} onCompare={(c) => update({ compare: c })} spokes={spokes} canGroup={canGroup} onSpokes={(s) => update({ spokes: s })} />
-        <ChartShare link={{ id: anchor, name: "Strengths", params: { extra: params } }} name="Strengths" frame getSvg={() => view === "bars" ? benchSheetSvg(axes, sheets.current, RADAR_PALETTES[pal.dark ? "dark" : "light"], title) : staticSvg(pal.dark)} getRows={exportRows} getHtml={view === "radar" ? () => radarHtml({ title, date: snapshot.date, light: staticSvg(false), dark: staticSvg(true) }) : undefined} />
+        {controls}
+        <ChartShare link={{ id: anchor, name: "Strengths", params: { extra: params } }} name="Strengths" frame onEdit={series.length ? () => setEditor({ ...designSize("4:5")!, ratio: "4:5", view: {} }) : undefined} getSvg={() => view === "bars" ? benchSheetSvg(axes, sheets.current, RADAR_PALETTES[pal.dark ? "dark" : "light"], title) : staticSvg(pal.dark)} getRows={exportRows} getHtml={view === "radar" ? () => radarHtml({ title, date: snapshot.date, light: staticSvg(false), dark: staticSvg(true) }) : undefined} />
         {expand.button}
       </div>
     </div>
@@ -172,7 +188,16 @@ export function StrengthsRadar({ ranked, benchmarks, labs, snapshot, config, anc
     </div>
     {open && <RadarModal key={open.id} onClose={() => setExpanded(null)} onStep={step} series={open} all={series} axes={axes} norm={norm} model={byId.get(open.id)!} leader={leader} median={median} onAxisClick={setInfo} />}
     <BenchmarkInfo snapshot={snapshot} benchmarkId={info} inMix onClose={() => openInfo(null)} />
+    {editor && <ExportEditor name={title} initial={editor} controls="picture" showScale={false} base={{ density: 0, frontier: false, links: false }} onClose={() => setEditor(null)} tools={controls}
+      plot={(_v, height, _chart, shot) => <RadarPlot draw={(p) => picture(shot.width, height, p)} svgRef={shot.svg} />} />}
   </div>;
+}
+
+/** The editor's picture in the editor's own theme, handing it the SVG to frame and export. */
+function RadarPlot({ draw, svgRef }: { draw: (pal: ReturnType<typeof useChartPalette>) => string; svgRef: { current: (() => string | undefined) | null } }) {
+  const svg = draw(useChartPalette());
+  useEffect(() => { svgRef.current = () => svg; }, [svgRef, svg]);
+  return <div data-testid="svg-shot" style={{ lineHeight: 0 }} dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
 function RadarSettingsMenu({ view, topN, models, series, selected, onToggle, onTop, onNone, labColor, norm, onNorm, colorMode, onColorMode, showMedian, onShowMedian, compare, onCompare, spokes, canGroup, onSpokes }: {

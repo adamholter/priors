@@ -359,7 +359,7 @@ export default function PhoneEditor({ name, initial, base, showScale, onClose, l
       <nav className="pe-tools" aria-label="Image settings">
         {tool("shape", "Shape", <IconAspectRatio size={22} aria-hidden="true" />)}
         {tool("look", "Theme", <IconPalette size={22} aria-hidden="true" />)}
-        {tool("names", scatter ? "Names" : "Text", <IconTags size={22} aria-hidden="true" />)}
+        {controls !== "picture" && tool("names", scatter ? "Names" : "Text", <IconTags size={22} aria-hidden="true" />)}
         {scatter && tool("chart", "Chart", <IconChartDots size={22} aria-hidden="true" />)}
         {tool("title", "Title", <IconTypography size={22} aria-hidden="true" />)}
       </nav>

@@ -215,12 +215,12 @@ const spokeAngle = (i: number, n: number) => (i / n) * Math.PI * 2 - Math.PI / 2
  * name's title also says what it measures. Names wrap in full, and the canvas and the legend are
  * placed from the labels' measured extent, so a long name can neither clip nor run under the legend.
  */
-export function radarSvg({ axes, series, ghost, norm, pal, size = 400, meta, legend = true }: {
+export function radarSvg({ axes, series, ghost, norm, pal, size = 400, meta, legend = true, labelW = 132 }: {
   axes: RadarAxis[]; series: RadarSeries[]; ghost?: RadarPoint[]; norm: RadarNorm; pal: RadarSvgPalette; size?: number;
-  meta?: Map<string, { rank: number; score: number }>; legend?: boolean;
+  meta?: Map<string, { rank: number; score: number }>; legend?: boolean; /** Widest line of a benchmark's name before it wraps. */ labelW?: number;
 }): string {
   const R = size / 2, n = axes.length, edge = 12;
-  const lay = radarLabels(axes.map((a) => a.label), { R, px: 12, maxW: 132 });
+  const lay = radarLabels(axes.map((a) => a.label), { R, px: 12, maxW: labelW });
   const legendRows = legend ? series.length + (ghost ? 1 : 0) : 0;
   const legendW = legendRows ? Math.ceil(32 + Math.max(ghost ? textWidth("Field median", 13) : 0, ...series.map((s) => Math.max(textWidth(trim(s.name, 22), 14), meta?.has(s.id) ? 90 : 0)))) : 0;
   const cx = Math.ceil(-lay.minX) + edge, lx = Math.ceil(cx + lay.maxX) + 28;
