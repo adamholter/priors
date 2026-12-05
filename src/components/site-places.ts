@@ -1,4 +1,4 @@
-import { IconArrowsLeftRight, IconArrowsSort, IconBox, IconChartBar, IconCoin, IconCompass, IconCube, IconListCheck, IconLock, IconMathFunction, IconMessageReport, IconScale, IconSearch, IconSitemap, IconTool, IconTrophy, IconUserCheck } from "@tabler/icons-react";
+import { IconArrowsLeftRight, IconArrowsSort, IconBox, IconChartBar, IconCoin, IconCompass, IconCube, IconListCheck, IconLock, IconMathFunction, IconMessageReport, IconScale, IconSitemap, IconTool, IconTrophy, IconUserCheck } from "@tabler/icons-react";
 
 export type SiteId = "builder" | "models" | "benchmarks" | "explore" | "rank";
 type Href = "/builder" | "/models" | "/benchmarks" | "/explore" | "/rank";
@@ -18,7 +18,7 @@ const place = (id: SiteId): FootLink => SITE_PLACES.find((p) => p.id === id)!;
 /** The footer's four groups, which the sitemap page lists too. "support" is the one link in color. */
 export const FOOT_GROUPS: { title: string; links: (FootLink | "support")[] }[] = [
   { title: "Browse", links: [place("models"), place("benchmarks"), place("explore"), { href: "/subsidies", label: "Plan subsidies", icon: IconCoin }, { href: "/sitemap", label: "Sitemap", icon: IconSitemap }] },
-  { title: "Community", links: [{ href: "/compare", label: "Compare rankings", icon: IconArrowsLeftRight }, { href: "/model-finder", label: "Model finder", icon: IconSearch }, { href: "/priorsbench", label: "PriorsBench", icon: IconTrophy }] },
+  { title: "Community", links: [{ href: "/compare", label: "Compare rankings", icon: IconArrowsLeftRight }, { href: "/priorsbench", label: "PriorsBench", icon: IconTrophy }] },
   // Tools is the one door to the agent skill, the MCP server, the CLI, import and export.
   { title: "Build on Priors", links: [{ href: "/tools", label: "Tools (MCP)", icon: IconTool }, { href: "/benchmarks/claim", label: "Claim a benchmark", icon: IconUserCheck }, { href: "/3d", label: "3D view", icon: IconBox }] },
   { title: "About", links: [{ href: "/methods/scoring", label: "How scores work", icon: IconMathFunction }, { href: "/benchmarks/methodology", label: "Benchmark quality", icon: IconScale }, "support", { href: "/request", label: "Report or request", icon: IconMessageReport }, { href: "/privacy", label: "Privacy", icon: IconLock }] },

@@ -1,21 +1,16 @@
 import Link from "next/link";
-import { SiteHeader } from "@/components/SiteHeader";
+import { IconArrowsSort, IconChartBar, IconCompass } from "@tabler/icons-react";
+import { BigSearch } from "@/components/BigSearch";
+import { Stage } from "@/components/Stage";
 
 export const metadata = { title: "Page not found", robots: { index: false } };
 
+const DOORS = [{ href: "/explore", label: "Explore rankings", icon: IconCompass }, { href: "/rank", label: "Rank models · 1 min", icon: IconArrowsSort }, { href: "/builder", label: "Open the builder", icon: IconChartBar }] as const;
+
 /** Any address that leads nowhere: a mistyped handle, a model that left the data, a broken link. */
 export default function NotFound() {
-  return <main className="min-h-dvh">
-    <SiteHeader account={false} />
-    <div className="max-w-[640px] mx-auto px-4 sm:px-8 py-16 sm:py-24 grid gap-4">
-      <p className="cap">404</p>
-      <h1 className="text-[32px] sm:text-[36px] leading-tight">Nothing at this address</h1>
-      <p className="text-ink-2 text-[15px] max-w-[52ch]">The page may have been renamed or removed, or the link may be incomplete. Published rankings are listed on Explore.</p>
-      <div className="flex flex-wrap gap-2 mt-2">
-        <Link href="/explore" className="btn">Explore rankings</Link>
-        <Link href="/rank" className="btn-quiet">Rank models · 1 min</Link>
-        <Link href="/builder" className="btn-quiet">Open the builder</Link>
-      </div>
-    </div>
-  </main>;
+  return <Stage title="Nothing at this address" lead="The page may have been renamed or removed, or the link may be incomplete. Published rankings are listed on Explore." account={false}>
+    <BigSearch label="Search models, benchmarks, pages" />
+    <div className="stg-doors">{DOORS.map((d) => <Link key={d.href} href={d.href}><d.icon size={26} stroke={1.5} aria-hidden="true" /><span>{d.label}</span></Link>)}</div>
+  </Stage>;
 }

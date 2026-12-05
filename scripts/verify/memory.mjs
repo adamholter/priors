@@ -11,7 +11,7 @@ import { chromium } from "playwright";
 
 const BASE = process.env.BASE ?? "http://localhost:48798";
 const arg = (name) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : undefined; };
-const ROUTES = (process.env.ROUTES?.split(",")) ?? ["/", "/builder", "/explore", "/benchmarks", "/benchmarks/frontiercode-2.0-main", "/models/claude-opus-5.5", "/compare?a=preset:aa&b=preset:general", "/rank", "/model-finder", "/history", "/adamholter"];
+const ROUTES = (process.env.ROUTES?.split(",")) ?? ["/", "/builder", "/explore", "/benchmarks", "/benchmarks/frontiercode-2.0-main", "/models/claude-opus-5.5", "/compare?a=preset:aa&b=preset:general", "/rank", "/history", "/adamholter"];
 const MB = (b) => +(b / 1048576).toFixed(2);
 const rss = (pid) => { try { return +execFileSync("ps", ["-o", "rss=", "-p", String(pid)]).toString().trim() * 1024; } catch { return 0; } };
 

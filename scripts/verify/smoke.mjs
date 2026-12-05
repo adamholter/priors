@@ -21,7 +21,6 @@ try {
   const routes = [
     ["/builder", () => page.locator(".ranking-list [data-k]").first()],
     ["/explore", () => page.getByRole("heading").first()],
-    ["/model-finder", () => page.getByRole("heading").first()],
     ["/skill", () => page.getByRole("heading").first()],
     ["/import", () => page.getByRole("heading").first()],
     ["/cli", () => page.getByRole("heading", { name: "CLI and MCP" })],

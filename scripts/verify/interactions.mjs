@@ -43,7 +43,7 @@ try {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const mobile = await context.newPage();
     try {
-      for (const route of ["/explore", "/compare?a=preset:aa&b=preset:general", "/models/claude-opus-5.5", "/model-finder", "/builder", "/privacy", "/skill", "/import", "/cli", "/tools", "/request", "/sitemap"]) {
+      for (const route of ["/explore", "/compare?a=preset:aa&b=preset:general", "/models/claude-opus-5.5", "/builder", "/privacy", "/skill", "/import", "/cli", "/tools", "/request", "/sitemap"]) {
         await mobile.goto(`${BASE}${route}`, { waitUntil: "domcontentloaded" });
         await mobile.waitForTimeout(800);
         const widths = await mobile.evaluate(() => ({ inner: innerWidth, scroll: document.documentElement.scrollWidth }));
@@ -72,6 +72,17 @@ try {
       const main = p.locator("main");
       for (const id of ["skill", "mcp", "cli", "import", "export"]) assert.equal(await main.locator(`section#${id} h2`).count(), 1, `/tools has a ${id} section`);
       for (const href of ["/skill", "/cli#mcp", "/cli#cli", "/import", "/request?kind=benchmark"]) assert.ok(await main.locator(`section a[href="${href}"]`).count(), `/tools links to ${href}`);
+      assert.equal(await main.locator('[role="tabpanel"]:visible').count(), 1, "one tool at a time");
+      await (await hydrated(main.getByRole("tab", { name: "CLI", exact: true }))).click();
+      await main.locator("section#cli").waitFor();
+      assert.match(p.url(), /#cli$/, "the address names the open tool");
+      await p.keyboard.press("ArrowRight");
+      await main.locator("section#import").waitFor();
+      await p.goto(`${BASE}/tools#export`, { waitUntil: "load" });
+      await main.locator("section#export").waitFor();
+      // The model finder is gone; its address lands on Explore.
+      await p.goto(`${BASE}/model-finder`, { waitUntil: "domcontentloaded" });
+      assert.equal(new URL(p.url()).pathname, "/explore");
       // The pages the old footer linked to still load and lead back here.
       for (const route of ["/skill", "/cli", "/import"]) {
         const res = await p.goto(`${BASE}${route}`, { waitUntil: "domcontentloaded" });
@@ -2218,8 +2229,13 @@ try {
       await c.waitForTimeout(1500);
       await c.getByRole("link", { name: "Support Priors" }).first().click();
       await c.waitForURL(/\/support$/, { timeout: 30000 });
+      const yours = () => c.locator(".spr-yours").getAttribute("stroke-dasharray").then((d) => parseFloat(d));
+      const five = await yours();
       await c.getByRole("radio", { name: /\$25/ }).click();
       await c.getByRole("link", { name: "Support Priors for $25 a month" }).waitFor({ timeout: 10000 });
+      assert.ok(Math.abs((await yours()) / five - 5) < 0.01, "the outer arc is the amount, at the bill's scale");
+      await c.getByRole("button", { name: /Hosting \(Vercel\)/ }).click();
+      assert.equal(await c.locator(".spr-seg[data-dim]").count(), (await c.locator(".spr-seg").count()) - 1, "a cost line lights its share of the ring");
     } finally { await c.context().close(); }
   });
 
@@ -2797,6 +2813,7 @@ try {
       const linked = await p.locator("#today a", { hasText: "IRT ability" }).getAttribute("href");
       assert.match(linked, /score=irt/, "the explanation page links a mix scored by IRT ability");
       assert.equal(await p.locator("#today tbody tr").count(), 10, "it shows the top 10 under each method");
+      for (const fold of await p.locator("#scales details > summary").all()) await fold.click();
       // Its figures are drawn from the day's fits: the average's parts, the step sizes, both sets of curves with real scores, one model worked through, and the two scales.
       assert.equal(await p.locator("figure.mfig").count(), 6, "six figures");
       assert.ok(await p.locator("#irt figure.mfig svg:visible circle.dot").count() > 60, "the IRT curves carry the models' scores");
@@ -2862,6 +2879,63 @@ try {
       await p.waitForFunction(() => !document.querySelector("[data-scoring]") && !location.search.includes("score="), null, { timeout: 5000 });
       assert.deepEqual(await rows(p), average, "the weighted average is back, unchanged");
     } finally { await ctx.close(); }
+  });
+
+  await check("methodology: the two pages switch to each other, and the recommended formula is the one the directory sorts by", async () => {
+    const c = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+    c.on("pageerror", (e) => errors.push(`${c.url()}: ${e.message}`));
+    try {
+      await c.goto(`${BASE}/methods/scoring`, { waitUntil: "load" });
+      await c.getByRole("navigation", { name: "Methodology pages" }).getByRole("link", { name: "Benchmark scores" }).click();
+      await c.getByRole("heading", { name: "How benchmark scores work" }).waitFor({ timeout: 30000 });
+      assert.match(await c.locator("#recommended .mth-formula").innerText(), /quality \+ 12 × log2\(1 \+ pages using it\) \+ 6 × log2\(1 \+ stars\)/);
+      assert.equal(await c.locator(".mth-part").count(), 8, "the eight parts");
+      await c.locator(".mth-part > summary").first().click();
+      assert.equal(await c.locator(".mth-part[open] .mth-rule").first().isVisible(), true, "a part opens on its rule");
+      await c.setViewportSize({ width: 390, height: 844 });
+      assert.ok(await c.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "no sideways scroll on a phone");
+    } finally { await c.context().close(); }
+  });
+
+  await check("compare before two are chosen: cards with their top five, and picking a second opens the comparison", async () => {
+    const c = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+    c.on("pageerror", (e) => errors.push(`${c.url()}: ${e.message}`));
+    try {
+      await c.goto(`${BASE}/compare`, { waitUntil: "domcontentloaded" });
+      const cards = c.locator(".cmp-cards button");
+      await cards.first().waitFor({ timeout: 30000 });
+      assert.ok(await cards.count() >= 3, "several starting points");
+      const tops = await cards.evaluateAll((els) => els.map((el) => [...el.querySelectorAll("ol li span:not(.lab-logo)")].map((x) => x.textContent).join()));
+      assert.equal(new Set(tops).size, tops.length, "no two starting points rank the same top five");
+      assert.equal(await c.getByRole("button", { name: "Choose 2 more" }).isDisabled(), true);
+      await cards.nth(0).click();
+      await cards.nth(1).click();
+      await c.getByRole("button", { name: "Compare", exact: true }).click();
+      await c.locator(".cmp-wide .cmp-list-b .cmp-row").first().waitFor({ timeout: 30000 });
+      assert.match(c.url(), /a=.+&b=/, "the link carries both sides");
+      // A link naming one side opens the chooser with it already taken.
+      await c.goto(`${BASE}/compare?a=preset:coding`, { waitUntil: "domcontentloaded" });
+      await c.getByRole("button", { name: "Choose 1 more" }).waitFor({ timeout: 30000 });
+      assert.match(await c.locator('.cmp-cards button[aria-pressed="true"] h2').innerText(), /Coding/);
+    } finally { await c.context().close(); }
+  });
+
+  await check("import: a dropped file is read, matched and kept in this browser", async () => {
+    const c = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+    c.on("pageerror", (e) => errors.push(`${c.url()}: ${e.message}`));
+    try {
+      await c.goto(`${BASE}/import`, { waitUntil: "load" });
+      const payload = { benchmark: { id: "my-bench", name: "My bench", url: "https://example.com", description: "A check of the importer.", unit: "percent", higherIsBetter: true, category: "coding" }, rows: [{ modelLabel: "Opus 5.5", value: 50, sourceUrl: "https://example.com" }, { modelLabel: "Nobody 9000", value: 10, sourceUrl: "https://example.com" }] };
+      await c.locator('input[type="file"]').setInputFiles({ name: "mine.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(payload)) });
+      await c.getByRole("heading", { name: "My bench" }).waitFor({ timeout: 10000 });
+      assert.match(await c.locator(".imp-warn").innerText(), /Nobody 9000/);
+      await c.getByRole("button", { name: "Use in this browser only" }).click();
+      assert.match(await c.evaluate(() => localStorage.getItem("priors:imports")), /my-bench/);
+      await c.getByRole("button", { name: "Start over" }).click();
+      await c.getByRole("button", { name: "Paste JSON instead" }).click();
+      await c.getByLabel("JSON", { exact: true }).fill("{ nope");
+      await c.getByText(/Not valid JSON/).waitFor();
+    } finally { await c.context().close(); }
   });
 
   await check("calculation settings: four tabs, the settings fit one screen, and strictness changes how many are left out", async () => {

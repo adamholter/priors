@@ -143,3 +143,22 @@
   .cmp-table td.cmp-gap { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) { .cmp-line, .cmp-row { transition: none; } }
+
+/* before two are chosen */
+.stg-wrap.is-wide.cmp-choose { max-width: 1200px; }
+.cmp-start { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; justify-items: center; }
+.cmp-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; width: 100%; }
+@media (min-width: 560px) { .cmp-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .cmp-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.cmp-cards > li { display: grid; min-width: 0; }
+.cmp-cards button { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; align-content: start; min-width: 0; padding: 22px 18px; border: 1px solid var(--hair); border-radius: 18px; background: var(--white); text-align: left; color: var(--ink); }
+.cmp-cards button:hover { border-color: var(--ink); }
+.cmp-cards button[aria-pressed="true"] { border-color: var(--indigo); box-shadow: inset 0 0 0 2px var(--indigo); }
+.cmp-cards h2 { font-size: 24px; line-height: 1.2; overflow-wrap: anywhere; }
+.cmp-cards small { color: var(--grey); font-size: 12.5px; overflow-wrap: anywhere; }
+.cmp-cards ol { display: grid; grid-template-columns: minmax(0, 1fr); padding-top: 10px; }
+.cmp-cards ol li { display: grid; grid-template-columns: 14px 16px minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: 38px; padding-block: 4px; border-top: 1px solid var(--hair); font-size: 14px; line-height: 1.3; }
+.cmp-cards ol i { font: normal 12px var(--font-mono); color: var(--grey); }
+.cmp-cards ol span:not(.lab-logo) { overflow-wrap: anywhere; }
+.cmp-cards ol b { font: 500 13px var(--font-mono); }
+.cmp-other { width: min(100%, 360px); }

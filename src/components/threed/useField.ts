@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { effectiveBasis } from "@/data/subscription";
 import { hasSubscriptionPrices } from "@/data/task-metrics";
 import { mergeImports } from "@/lib/import-merge";
-import { PRESET_IDS, threeDUrl } from "@/lib/compare-ref";
+import { PICKER_PRESETS, threeDUrl } from "@/lib/compare-ref";
 import { formulaInputs } from "@/lib/metrics";
 import { buildField, measureOf, metaFor, type Field, type Tri } from "@/lib/three-d";
 import { useCoreSnapshot } from "../use-core-snapshot";
@@ -28,7 +28,7 @@ export function useField({ initial, wantMine, axes: fromLink, efforts, published
   const mineReady = wantMine && handle !== undefined && builderReady && (!handle || page !== undefined);
   const mine = useMemo(() => (page ? choiceFromPage(page, undefined, true) : builder[0] ? choiceFromIndex(builder[0], { title: "You", short: "you", mine: true }) : undefined), [page, builder]);
   const choice = picked ?? (mineReady ? mine ?? (snapshot ? choiceFromPreset(snapshot, "aa") : undefined) : undefined);
-  const sources = useMemo<Sources>(() => ({ page: page ?? undefined, builder, published, loadPage, presets: snapshot ? PRESET_IDS.map((id) => choiceFromPreset(snapshot, id)).filter((c): c is Choice => !!c) : [] }), [page, builder, published, snapshot]);
+  const sources = useMemo<Sources>(() => ({ page: page ?? undefined, builder, published, loadPage, presets: snapshot ? PICKER_PRESETS.map((id) => choiceFromPreset(snapshot, id)).filter((c): c is Choice => !!c) : [] }), [page, builder, published, snapshot]);
 
   const [wanted, setWanted] = useState<Tri<string>>(() => { const p = fromLink?.split(".") ?? []; return p.length === 3 ? [p[0], p[1], p[2]] : DEFAULT_AXES; });
   const [allEfforts, setAllEfforts] = useState(!!efforts);

@@ -1,12 +1,12 @@
-/* The claim page: one search, then one card. */
-.claim-search{display:flex;align-items:center;gap:12px;padding:0 16px;min-height:58px;border:1px solid var(--hair-3);border-radius:10px;background:var(--white);color:var(--grey);transition:border-color .15s,box-shadow .15s}
+/* The claim page: one large search, results as cards, then one card. */
+.claim-search{display:flex;align-items:center;gap:12px;padding:0 20px;min-height:68px;border:1px solid var(--hair-3);border-radius:16px;background:var(--white);color:var(--grey);transition:border-color .15s,box-shadow .15s}
 .claim-search:focus-within{border-color:var(--indigo);box-shadow:0 0 0 3px var(--indigo-soft)}
-.claim-search input{flex:1;min-width:0;height:56px;border:0;background:none;outline:none;font-size:18px;color:var(--ink)}
+.claim-search input{flex:1;min-width:0;height:66px;border:0;background:none;outline:none;font-size:20px;color:var(--ink)}
 .claim-search input::placeholder{color:var(--grey)}
 .claim-search input::-webkit-search-cancel-button{display:none}
-.claim-list{display:grid;margin-top:8px}
-.claim-row{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr) auto 20px;gap:12px;align-items:center;min-height:52px;padding:8px 14px 8px 16px;border-radius:8px;cursor:pointer;transition:background .12s}
-.claim-row[aria-selected="true"]{background:var(--hair-2)}
+.claim-list{display:grid;gap:8px;margin-top:14px}
+.claim-row{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr) auto 20px;gap:12px;align-items:center;min-height:66px;padding:8px 14px 8px 18px;border:1px solid var(--hair);border-radius:12px;background:var(--white);cursor:pointer;transition:background .12s,border-color .12s}
+.claim-row[aria-selected="true"]{border-color:var(--indigo);background:var(--indigo-soft)}
 .claim-row-name{font-size:16px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .claim-row-host{font-size:13px;color:var(--grey);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .claim-labs{display:inline-flex;gap:6px;align-items:center}

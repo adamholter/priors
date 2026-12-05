@@ -1,0 +1,23 @@
+/* The small pages: one centered question, then one large surface. Colors are the site tokens. */
+.stg-wrap { max-width: 760px; margin: 0 auto; padding: 36px 16px 72px; display: grid; gap: 28px; grid-template-columns: minmax(0, 1fr); }
+.stg-wrap.is-wide { max-width: 1040px; }
+@media (min-width: 640px) { .stg-wrap { padding: 64px 32px 96px; gap: 36px; } }
+.stg-head { display: grid; justify-items: center; gap: 12px; text-align: center; }
+.stg-head h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.08; letter-spacing: -.015em; text-wrap: balance; }
+.stg-head p { font-size: 15.5px; line-height: 1.65; color: var(--ink-2); max-width: 60ch; text-wrap: pretty; }
+.stg-head p a, .stg-links a, .stg-note a { color: var(--indigo); }
+.stg-head p a:hover, .stg-links a:hover, .stg-note a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.stg-back { display: inline-flex; align-items: center; min-height: 32px; font-size: 13.5px; color: var(--grey); }
+.stg-back:hover { color: var(--ink); }
+.stg-note { font-size: 13.5px; line-height: 1.6; color: var(--grey); text-align: center; }
+.stg-links { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 14px; }
+.stg-primary { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 34px; border-radius: 10px; border: 0; background: var(--indigo-fill); color: var(--on-accent); font-size: 16px; font-weight: 600; }
+.stg-primary:disabled { background: var(--hair-2); color: var(--grey); cursor: default; }
+.stg-textlink { justify-self: center; min-height: 44px; color: var(--indigo); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; }
+/* The big search on the 404 page and the claim page. */
+.stg-bigsearch { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 62px; padding: 0 20px; border: 1px solid var(--hair-3); border-radius: 14px; background: var(--white); color: var(--grey); font-size: 17px; }
+.stg-bigsearch:hover { border-color: var(--ink); color: var(--ink); }
+@media (max-width: 399px) { .stg-bigsearch { gap: 8px; padding: 0 12px; font-size: 14.5px; } }
+.stg-doors { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.stg-doors a { display: grid; justify-items: center; gap: 12px; padding: 28px 16px; border: 1px solid var(--hair); border-radius: 16px; background: var(--white); color: var(--ink); font-size: 15px; text-align: center; }
+.stg-doors a:hover { border-color: var(--indigo); color: var(--indigo); }

@@ -26,7 +26,7 @@ const PAGES: { href: string; label: string; icon: Icon; aka?: string }[] = [
   { href: "/builder", label: "Data", icon: IconChartBar, aka: "rankings charts" }, { href: "/models", label: "Models", icon: IconCube }, { href: "/labs", label: "Labs", icon: IconBuilding, aka: "companies makers" }, { href: "/benchmarks", label: "Benchmarks", icon: IconListCheck },
   { href: "/explore", label: "Explore", icon: IconCompass, aka: "published rankings" }, { href: "/rank", label: "Rank models", icon: IconArrowsSort, aka: "new mix priors" },
   { href: "/subsidies", label: "Plan subsidies", icon: IconCoin, aka: "subscription price" }, { href: "/sitemap", label: "Sitemap", icon: IconSitemap, aka: "all pages" },
-  { href: "/compare", label: "Compare rankings", icon: IconArrowsLeftRight }, { href: "/model-finder", label: "Model finder", icon: IconSearch }, { href: "/priorsbench", label: "PriorsBench", icon: IconTrophy },
+  { href: "/compare", label: "Compare rankings", icon: IconArrowsLeftRight }, { href: "/priorsbench", label: "PriorsBench", icon: IconTrophy },
   { href: "/tools", label: "Tools (MCP)", icon: IconTool, aka: "cli agent skill import export api" }, { href: "/3d", label: "3D view", icon: IconBox }, { href: "/methods/scoring", label: "How scores work", icon: IconMathFunction, aka: "methodology" },
   { href: "/benchmarks/methodology", label: "Benchmark quality", icon: IconScale }, { href: "/request", label: "Report or request", icon: IconMessageReport, aka: "bug feedback" }, { href: "/privacy", label: "Privacy", icon: IconLock },
 ];

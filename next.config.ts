@@ -21,8 +21,8 @@ const nextConfig: NextConfig = {
     return { beforeFiles: [{ source: "/intro/:file([a-z0-9-]+\\.png)", destination: "https://raw.githubusercontent.com/adamholter/priors/data-live/public/intro/:file" }], afterFiles: [], fallback: [] };
   },
   async redirects() {
-    // The ranking played back through time was a page until December 2026.
-    return [{ source: "/history", destination: "/builder", permanent: false }];
+    // The ranking played back through time and the model finder were pages until December 2026.
+    return [{ source: "/history", destination: "/builder", permanent: false }, { source: "/model-finder", destination: "/explore", permanent: false }];
   },
   async headers() {
     // The same for every visitor, so the CDN keeps them: a copy up to an hour old is served at once while the next is made, and a data publish drops
