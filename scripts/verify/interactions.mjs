@@ -928,9 +928,9 @@ try {
       await c.goto(`${BASE}/rank`, { waitUntil: "load" });
       await c.getByRole("region", { name: "Head-to-head matchups" }).waitFor({ timeout: 30000 });
       await hydrated(c.getByRole("button", { name: "How it works" }));
-      const left = c.locator(".duel-card.left");
+      const left = c.locator('.ob-half[data-side="left"]');
       for (let calls = 0; calls < 20 && await left.isVisible(); calls++) { await left.click(); await c.waitForTimeout(650); }
-      await c.getByRole("button", { name: "Choose models" }).click();
+      await c.getByRole("button", { name: /^Choose models/ }).click();
       const rows = await c.locator("[data-pick]").evaluateAll((els) => els.map((e) => ({ id: e.getAttribute("data-pick"), on: e.querySelector("input").checked })));
       const firstOff = rows.findIndex((r) => !r.on);
       assert.ok(firstOff >= 3 && rows.slice(firstOff).every((r) => !r.on), "the chosen models list first");
@@ -939,6 +939,13 @@ try {
         assert.deepEqual(at, [...at].sort((a, b) => a - b), `the ${name} are in rank order`);
       }
       assert.equal(rows[firstOff].id, ranked.find((id) => !rows.slice(0, firstOff).some((r) => r.id === id)), "the best model not chosen leads the rest");
+      // About the evidence describes quality as the directory works it out, and points there.
+      await c.keyboard.press("Escape");
+      await c.getByRole("button", { name: "About the evidence" }).first().click();
+      const about = c.locator(".evidence-dialog[open]");
+      await about.waitFor();
+      assert.equal(await about.locator('a[href="/benchmarks/methodology#quality"]').count(), 1);
+      assert.doesNotMatch(await about.innerText(), /\d+% (coverage|recency|headroom|objectivity)/);
     } finally { await c.context().close(); }
   });
 

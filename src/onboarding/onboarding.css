@@ -329,6 +329,8 @@ body:has(.ob-modal[open]),body:has(.evidence-dialog[open]){overflow:hidden}
 .quality-explainer p{font-size:11px;color:var(--ink-2);line-height:1.7}
 .quality-explainer strong{display:block;color:var(--ink);font-size:12px;margin-bottom:6px;font-weight:500}
 .quality-caveat{font-size:10px;color:var(--grey);line-height:1.7;margin:22px 0;padding:12px 14px;background:var(--hair-2)}
+.quality-caveat a{color:var(--indigo)}
+.quality-caveat a:hover{text-decoration:underline}
 .quality-table-head,.quality-table-row{display:grid;grid-template-columns:minmax(0,1fr) repeat(4,62px);gap:8px;align-items:center}
 .quality-table-head{font:9px var(--font-mono);color:var(--grey);padding-bottom:12px;border-bottom:1px solid var(--hair)}
 .quality-table-head>span:not(:first-child){text-align:right}
