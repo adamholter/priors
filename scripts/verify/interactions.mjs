@@ -2172,6 +2172,21 @@ try {
     } finally { await short.context().close(); }
   });
 
+  await check("rank: How it works shows each of its pictures whole on a small phone", async () => {
+    const r = await rankPage({ viewport: { width: 320, height: 640 } });
+    try {
+      await r.goto(`${BASE}/rank`, { waitUntil: "domcontentloaded" });
+      await (await hydrated(r.getByRole("button", { name: "How it works" }))).click();
+      const how = r.locator("dialog.ob-intro[open]");
+      for (const step of [/Pick the better model/, /We find the evidence/, /Share your leaderboard/]) {
+        await how.getByRole("button", { name: step }).click();
+        await r.waitForTimeout(1800);
+        const past = await r.evaluate(() => { const stage = document.querySelector(".ob-intro-stage").getBoundingClientRect(); return [...document.querySelectorAll(".ob-intro-stage .ob-demo *")].map((e) => e.getBoundingClientRect()).filter((b) => b.height && (b.bottom > stage.bottom + 1 || b.top < stage.top - 1)).length; });
+        assert.equal(past, 0, `${step}: ${past} parts of the picture are cut off`);
+      }
+    } finally { await r.context().close(); }
+  });
+
   await check("rank: Choose models fits a 320px phone, long names and all", async () => {
     const r = await rankPage({ viewport: { width: 320, height: 640 } });
     try {
@@ -2183,6 +2198,8 @@ try {
         return { list: list.scrollWidth - list.clientWidth, past: [...list.querySelectorAll("label")].filter((l) => l.getBoundingClientRect().right > edge + .5).length, clipped: [...list.querySelectorAll("label span")].filter((s) => s.scrollWidth > s.clientWidth + 1).map((s) => s.textContent).slice(0, 3) };
       });
       assert.deepEqual(bad, { list: 0, past: 0, clipped: [] });
+      const dialog = await r.locator(".evidence-dialog").boundingBox(), done = await r.getByRole("button", { name: "Use this lineup" }).boundingBox();
+      assert.ok(done.y + done.height <= dialog.y + dialog.height, "Use this lineup is on screen as the list opens");
     } finally { await r.context().close(); }
   });
 

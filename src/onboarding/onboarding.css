@@ -191,7 +191,7 @@
 .ob-wanted{font-size:11px;text-align:center;color:var(--danger)}
 .ob-wanted[data-matched]{color:var(--good)}
 .ob-slope-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px;padding-top:10px;border-top:1px solid var(--hair);font-size:12px;color:var(--grey)}
-.onboarding .ob-slope-foot .text-control{min-height:40px}
+.onboarding .ob-slope-foot .text-control{min-height:40px;white-space:nowrap}
 .ob-side{display:grid;gap:22px;align-content:start}
 .ob-monitor{display:grid;gap:14px}
 .ob-status{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;color:var(--grey)}
@@ -440,7 +440,8 @@ body:has(.ob-modal[open]),body:has(.evidence-dialog[open]){overflow:hidden}
   .ob-finish-body h2{font-size:32px}
 
   .ob-intro-grid{display:flex;flex-direction:column}
-  .ob-intro-stage{order:-2;flex:1 0 220px;max-height:40dvh;border-bottom:1px solid var(--hair)}
+  /* The picture's own height wins over the cap, so a small phone scrolls the dialog before it cuts the picture. */
+  .ob-intro-stage{order:-2;flex:1 0 220px;min-height:max-content;max-height:40dvh;border-bottom:1px solid var(--hair)}
   .ob-demo-cap{font-size:21px}
   .ob-demo-duel .ob-demo-cap{padding:18px 56px 14px 20px;text-align:left}
   .ob-demo-duel>div>div{gap:10px;padding:10px 8px;font-size:20px}
@@ -466,7 +467,8 @@ body:has(.ob-modal[open]),body:has(.evidence-dialog[open]){overflow:hidden}
   .quality-table-row{font-size:9px}
   .quality-table-row>span:not(:first-child),.quality-table-row>strong{font-size:10px}
   .quality-entry p{font-size:9px}
-  .model-options{grid-template-columns:minmax(0,1fr);max-height:40dvh}
+  /* The list gives up height on a short phone, so the dialog opens with Use this lineup on screen. */
+  .model-options{grid-template-columns:minmax(0,1fr);max-height:max(132px,min(40dvh,86dvh - 350px))}
 }
 
 @media(max-width:639.98px){
@@ -546,6 +548,13 @@ body:has(.ob-modal[open]),body:has(.evidence-dialog[open]){overflow:hidden}
   .ob-finish-hero ul{font-size:12.5px;line-height:1.45}
   .ob-finish-body{gap:10px;padding-top:12px}
   .ob-finish-body h2{font-size:26px}
+  .ob-demo-cap{font-size:18px}
+  .ob-demo-fit{margin-top:40px}
+  .ob-demo-fit>div{padding:3px 0}
+  .ob-demo-cards{width:min(240px,calc(100% - 40px))}
+  .ob-intro-copy{gap:8px;padding-top:12px}
+  .ob-intro-copy h2{font-size:24px}
+  .onboarding .ob-intro-steps button{padding:6px 0}
 }
 
 @media(prefers-reduced-motion:reduce){
