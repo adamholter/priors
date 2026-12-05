@@ -2098,6 +2098,12 @@ try {
       await r.getByRole("region", { name: "Head-to-head matchups" }).waitFor({ timeout: 10000 });
       await r.getByRole("button", { name: "Rank a list instead" }).click();
       await r.getByRole("button", { name: /^Compare more pairs/ }).waitFor({ timeout: 10000 });
+      // An index saved in this browser reopens the list in its order, from the matchups too.
+      await r.context().clearCookies();
+      await r.evaluate((i) => { localStorage.clear(); localStorage.setItem("priors:indices", JSON.stringify([i])); }, mix);
+      await r.reload({ waitUntil: "domcontentloaded" });
+      await r.getByRole("heading", { name: /What are your priors/ }).waitFor({ timeout: 30000 });
+      assert.ok(await r.locator(".ob-row").count() >= 3, "the saved index's lineup is listed");
     } finally { await r.context().close(); }
   });
 

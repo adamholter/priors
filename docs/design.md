@@ -23,7 +23,7 @@ Defined in `src/app/globals.css`.
 
 Plus warm grey, hairlines, and `--brand-i` for the wordmark's i.
 
-`src/onboarding/onboarding.css` keeps its literals in generated `--ob-*` variables (light is the original literal, dark is the mapped value).
+`src/onboarding/onboarding.css` uses the same tokens; it defines only the primary button's hover and depth shades (`--indigo-fill-hover` and the two `--indigo-depth-*`).
 
 ## Type
 
@@ -37,7 +37,7 @@ The builder grows with the screen (`src/components/builder.css`, `builder-size.t
 
 `src/components/Theme.tsx`. System default; the light/dark button in every header (and the Mode control on `/settings`, which also offers System) pins `localStorage["priors:theme"]` (mirrored in the `priors_theme` cookie). No flash of white for a dark system: the root `viewport` declares `colorScheme: "light dark"`, and an inline `<style>` (`THEME_CRITICAL_CSS` in `src/lib/theme-critical.ts`) paints the dark page color while `<html>` has no `data-theme`, so the first paint is dark even before the stylesheet or the head script run. The head script then sets the real scheme.
 
-**Site theme.** `/settings` (`SiteSettingsPanel` in `SiteSettings.tsx`; an advanced page no menu links to, see docs/pages-and-sharing.md): any page theme (`THEME_CHOICES`) can be the visitor's theme for the builder, Explore, model pages and onboarding. `src/lib/site-theme.ts` turns a preset into site tokens (`presetStyle` plus the wordmark i and onboarding's surface tokens) and sets them inline on `<html>`; Priors sets nothing. `localStorage["priors:site-theme"]` holds the id and both modes' tokens so the no-flash script paints them before React. Single-mode themes force the scheme (Midnight is always dark). The root `ChartPaletteContext` uses `paletteFor(preset)`, so lab colors and chart style follow. `.page-root` sets its owner's tokens on top, so published pages are unchanged; family stylesheets (layout details) apply only on pages.
+**Site theme.** `/settings` (`SiteSettingsPanel` in `SiteSettings.tsx`; an advanced page no menu links to, see docs/pages-and-sharing.md): any page theme (`THEME_CHOICES`) can be the visitor's theme for the builder, Explore, model pages and onboarding. `src/lib/site-theme.ts` turns a preset into site tokens (`presetStyle` plus the wordmark i and the primary button's hover and depth shades) and sets them inline on `<html>`; Priors sets nothing. `localStorage["priors:site-theme"]` holds the id and both modes' tokens so the no-flash script paints them before React. Single-mode themes force the scheme (Midnight is always dark). The root `ChartPaletteContext` uses `paletteFor(preset)`, so lab colors and chart style follow. `.page-root` sets its owner's tokens on top, so published pages are unchanged; family stylesheets (layout details) apply only on pages.
 
 The picker also has "Explore themes", a library of extra looks (see `docs/pages-and-sharing.md`); a library theme is a site theme the same way.
 
