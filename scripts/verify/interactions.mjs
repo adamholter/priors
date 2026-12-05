@@ -915,6 +915,29 @@ try {
     } finally { await c.context().close(); }
   });
 
+  await check("rank: Choose models lists the chosen first, then the rest, each best score first as on /models", async () => {
+    const c = await (await browser.newContext({ viewport: { width: 1440, height: 1000 } })).newPage();
+    try {
+      await c.goto(`${BASE}/models`, { waitUntil: "domcontentloaded" });
+      await c.locator("a[data-model]").first().waitFor({ timeout: 30000 });
+      const ranked = await c.locator("a[data-model]").evaluateAll((els) => els.map((e) => e.getAttribute("data-model")));
+      await c.goto(`${BASE}/rank`, { waitUntil: "load" });
+      await c.getByRole("region", { name: "Head-to-head matchups" }).waitFor({ timeout: 30000 });
+      await hydrated(c.getByRole("button", { name: "How it works" }));
+      const left = c.locator(".duel-card.left");
+      for (let calls = 0; calls < 20 && await left.isVisible(); calls++) { await left.click(); await c.waitForTimeout(650); }
+      await c.getByRole("button", { name: "Choose models" }).click();
+      const rows = await c.locator("[data-pick]").evaluateAll((els) => els.map((e) => ({ id: e.getAttribute("data-pick"), on: e.querySelector("input").checked })));
+      const firstOff = rows.findIndex((r) => !r.on);
+      assert.ok(firstOff >= 3 && rows.slice(firstOff).every((r) => !r.on), "the chosen models list first");
+      for (const [name, group] of [["chosen", rows.slice(0, firstOff)], ["others", rows.slice(firstOff, firstOff + 30)]]) {
+        const at = group.map((r) => ranked.indexOf(r.id)).filter((i) => i >= 0);
+        assert.deepEqual(at, [...at].sort((a, b) => a - b), `the ${name} are in rank order`);
+      }
+      assert.equal(rows[firstOff].id, ranked.find((id) => !rows.slice(0, firstOff).some((r) => r.id === id)), "the best model not chosen leads the rest");
+    } finally { await c.context().close(); }
+  });
+
   await check("a custom theme uploads, applies, and the mode control works inside Explore themes", async () => {
     const c = await (await browser.newContext({ viewport: { width: 1440, height: 1000 } })).newPage();
     try {

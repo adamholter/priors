@@ -14,6 +14,8 @@ import { aaIndexMix, defaultLineup, PRIORS_MIX_COOKIE, savedMix } from "@/onboar
 import { benchmarkQuality } from "@/onboarding/quality";
 import { defaultConfig } from "@/engine";
 import { pageMeta, RANK_DESCRIPTION } from "@/lib/site-meta";
+import { modelDirectory } from "@/lib/model-directory";
+import { idsByScore } from "@/lib/model-list";
 export const dynamic = "force-dynamic";
 export const metadata = pageMeta({ title: "What are your priors?", description: RANK_DESCRIPTION, path: "/rank" });
 
@@ -45,7 +47,8 @@ export default async function Rank() {
   const variantModels = new Map(snapshot.variants.map((v) => [v.id, v.modelId]));
   // Skipping the ranking opens the data on Artificial Analysis' index, the default.
   const skipHref = `/builder?${prettyQuery(encodeIndices([aaIndexMix(snapshot)]))}`;
-  const observedModelIds = [...new Set(snapshot.observations.map((o) => variantModels.get(o.variantId)).filter((id): id is string => !!id))];
+  // Best first, as /models lists them: the order "Choose models" offers them in.
+  const observedModelIds = idsByScore([...new Set(snapshot.observations.map((o) => variantModels.get(o.variantId)).filter((id): id is string => !!id))], modelDirectory(snapshot).items);
   const introWeights = Object.entries(defaultConfig(snapshot).weights).sort((a, b) => b[1] - a[1]).slice(0, 4);
   const introTotal = introWeights.reduce((sum, [, v]) => sum + v, 0);
   const introMix = introWeights.map(([id, v]) => { const b = snapshot.benchmarks.find((x) => x.id === id); return { name: b?.shortName ?? b?.name ?? id, share: v / introTotal }; });

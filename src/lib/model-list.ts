@@ -61,6 +61,13 @@ export function sortModels(items: ModelItem[], sort: ModelSort, dir: SortDir): M
   });
 }
 
+/** `ids` in the directory's default order, best first, as `/models` lists them. An id the directory folds into another takes that one's place; one it does not list goes last. */
+export function idsByScore(ids: string[], items: ModelItem[]): string[] {
+  const place = new Map<string, number>();
+  sortModels(items, "rank", "asc").forEach((x, i) => { place.set(x.id, i); for (const a of x.aliases) if (!place.has(a)) place.set(a, i); });
+  return [...ids].sort((a, b) => (place.get(a) ?? Number.MAX_SAFE_INTEGER) - (place.get(b) ?? Number.MAX_SAFE_INTEGER) || a.localeCompare(b));
+}
+
 export const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9.]+/g, " ").trim();
 
 /** Every word typed must start a word of the name, lab or an alias ("opus 5", "gemini neon", "deepseek"); best matches first: name, then lab, then alias. */

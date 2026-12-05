@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { age, dateText, effortsText, labsOf, lowerEfforts, modelView, nextOrder, NO_FILTERS, paramsHint, reasonText, reasonWord, RANK_ORDER, searchModels, sortModels, usd, type Filters, type ModelItem } from "./model-list";
+import { age, dateText, effortsText, idsByScore, labsOf, lowerEfforts, modelView, nextOrder, NO_FILTERS, paramsHint, reasonText, reasonWord, RANK_ORDER, searchModels, sortModels, usd, type Filters, type ModelItem } from "./model-list";
 
 const item = (id: string, extra: Partial<ModelItem> = {}): ModelItem => ({ id, name: id, labId: "lab", labName: "Lab", labColor: "#000", reasoning: false, benchmarks: 1, aliases: [], ...extra });
 const NOW = Date.parse("2026-11-28");
@@ -15,6 +15,10 @@ describe("sorting", () => {
   it("puts older versions after the ranked by score, then the rest by how much is measured", () => {
     const xs = [item("thin", { benchmarks: 2 }), item("old-lo", { score: 30, superseded: true }), item("r1", { rank: 1, score: 50 }), item("old-hi", { score: 40, superseded: true }), item("wide", { benchmarks: 9 })];
     expect(sortModels(xs, "rank", "asc").map((x) => x.id)).toEqual(["r1", "old-hi", "old-lo", "wide", "thin"]);
+  });
+  it("puts bare ids in the best-first order, by score rather than name", () => {
+    const xs = [item("alpha", { rank: 3, score: 20 }), item("zulu", { rank: 1, score: 60, aliases: ["zulu-twin"] }), item("mike", { rank: 2, score: 40 }), item("old", { score: 50, superseded: true })];
+    expect(idsByScore(["unlisted", "alpha", "old", "mike", "zulu-twin"], xs)).toEqual(["zulu-twin", "mike", "alpha", "old", "unlisted"]);
   });
   it("sorts by cost per task, cheapest first, models with none last", () => {
     const xs = [item("a", { costUsd: 2 }), item("b"), item("c", { costUsd: 0.5 })];
