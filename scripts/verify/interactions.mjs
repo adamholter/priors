@@ -2146,17 +2146,24 @@ try {
         assert.ok(await r.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}px: no sideways scroll`);
       } finally { await r.context().close(); }
     }
-    // A matchup between the two longest names, put in place of the top two on a short phone.
-    const probe = await rankPage({ viewport: { width: 320, height: 640 } });
+    // A matchup of nothing but the longest names, in a window short enough to hold the halves at their least height: a lineup of the three longest, then more pairs.
+    const short = await rankPage({ viewport: { width: 320, height: 420 } });
     try {
-      await probe.goto(`${BASE}/rank`, { waitUntil: "domcontentloaded" });
-      const pair = await probe.locator(".ob-name").allInnerTexts();
-      await probe.context().route("**/rank", async (route) => { const res = await route.fetch(); const long = ["HyperNova 60B 2605 (High, Based on gpt-oss-120b)", "NVIDIA Nemotron 3 Nano 30B A3B (Non-reasoning)"]; let body = await res.text(); pair.forEach((name, i) => { body = body.replaceAll(name, long[i]); }); await route.fulfill({ response: res, body }); });
-      await probe.reload({ waitUntil: "domcontentloaded" });
-      await probe.locator(".ob-name", { hasText: "HyperNova" }).waitFor({ timeout: 30000 });
-      await probe.waitForTimeout(2600);
-      assert.deepEqual(await cutOff(probe, ".ob-half", ".ob-in"), [], "320px: both long names sit inside their halves");
-    } finally { await probe.context().close(); }
+      await toReview(short);
+      await short.getByRole("button", { name: /^Choose models/ }).click();
+      const box = (name) => short.locator(".model-options label", { hasText: name }).first().locator("input");
+      const chosen = await short.locator(".model-options label").evaluateAll((labels) => labels.filter((l) => l.querySelector("input").checked).map((l) => l.querySelector("span").textContent));
+      const long = await short.locator(".model-options label").evaluateAll((labels) => labels.filter((l) => !l.querySelector("input").checked).map((l) => l.querySelector("span").textContent).sort((a, b) => b.length - a.length).slice(0, 3));
+      for (const name of chosen.slice(3)) await box(name).uncheck();
+      for (const name of long) await box(name).check();
+      for (const name of chosen.slice(0, 3)) await box(name).uncheck();
+      await short.getByRole("button", { name: "Use this lineup" }).click();
+      await short.getByRole("button", { name: /^Compare more pairs/ }).click();
+      await short.locator(".ob-name").first().waitFor({ timeout: 10000 });
+      await short.waitForTimeout(2600);
+      assert.ok((await short.locator(".ob-name").allInnerTexts()).every((n) => long.includes(n)), "both halves hold one of the longest names");
+      assert.deepEqual(await cutOff(short, ".ob-half", ".ob-in"), [], "320px: both long names sit inside their halves");
+    } finally { await short.context().close(); }
   });
 
   await check("rank: Choose models fits a 320px phone, long names and all", async () => {
