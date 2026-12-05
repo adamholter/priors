@@ -1,0 +1,72 @@
+"use client";
+/** `/3d`'s data: the ranking picked, the three measures, all efforts, and the address that keeps them. */
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { effectiveBasis } from "@/data/subscription";
+import { hasSubscriptionPrices } from "@/data/task-metrics";
+import { mergeImports } from "@/lib/import-merge";
+import { PRESET_IDS, threeDUrl } from "@/lib/compare-ref";
+import { formulaInputs } from "@/lib/metrics";
+import { buildField, measureOf, metaFor, type Field, type Tri } from "@/lib/three-d";
+import { useCoreSnapshot } from "../use-core-snapshot";
+import { markColor, useChartPalette } from "../chart/echarts";
+import { choiceFromIndex, choiceFromPage, choiceFromPreset, rankSide, type Choice, type Published } from "../compare/choice";
+import { loadPage } from "../compare/load-page";
+import type { Sources } from "../compare/SidePicker";
+import { useMyRankings } from "../my-rankings";
+
+export interface ThreeProps { initial?: Choice; wantMine: boolean; axes?: string; efforts?: boolean; published: Published[] }
+export interface Option { name: string; label: string }
+
+const MIN_ROWS = 8;
+/** Cost across, score up, time back, which reads like the site's own score and cost charts. */
+const DEFAULT_AXES: Tri<string> = ["cost", "score", "time"];
+
+export function useField({ initial, wantMine, axes: fromLink, efforts, published }: ThreeProps) {
+  const { snapshot, error, retry } = useCoreSnapshot();
+  const { probe, handle, page, builder, builderReady } = useMyRankings();
+  const [picked, setPicked] = useState(initial);
+  const mineReady = wantMine && handle !== undefined && builderReady && (!handle || page !== undefined);
+  const mine = useMemo(() => (page ? choiceFromPage(page, undefined, true) : builder[0] ? choiceFromIndex(builder[0], { title: "You", short: "you", mine: true }) : undefined), [page, builder]);
+  const choice = picked ?? (mineReady ? mine ?? (snapshot ? choiceFromPreset(snapshot, "aa") : undefined) : undefined);
+  const sources = useMemo<Sources>(() => ({ page: page ?? undefined, builder, published, loadPage, presets: snapshot ? PRESET_IDS.map((id) => choiceFromPreset(snapshot, id)).filter((c): c is Choice => !!c) : [] }), [page, builder, published, snapshot]);
+
+  const [wanted, setWanted] = useState<Tri<string>>(() => { const p = fromLink?.split(".") ?? []; return p.length === 3 ? [p[0], p[1], p[2]] : DEFAULT_AXES; });
+  const [allEfforts, setAllEfforts] = useState(!!efforts);
+
+  const side = useMemo(() => (snapshot && choice ? rankSide(snapshot, choice) : undefined), [snapshot, choice]);
+  const snap = useMemo(() => (snapshot && choice?.imports?.length ? mergeImports(snapshot, choice.imports).snapshot : snapshot), [snapshot, choice]);
+  const inputs = useMemo(() => (snap && side ? formulaInputs(snap, side.result.ranked, side.result.config.timeSource) : undefined), [snap, side]);
+  const subscription = !!snapshot && effectiveBasis(side?.result.config.costBasis, hasSubscriptionPrices(snapshot)) === "subscription";
+  const options = useMemo<Option[]>(() => {
+    if (!inputs || !side) return [];
+    const { variables, of } = inputs.get();
+    return variables.filter((v) => metaFor(v.name) && side.result.ranked.filter((r) => of(r)[v.name] != null).length >= MIN_ROWS).map((v) => ({ name: v.name, label: v.name === "cost" && subscription ? "Subscription cost per task ($)" : v.label }));
+  }, [inputs, side, subscription]);
+  // Axes the data cannot fill fall back to the first measures it can, so the page always opens on something.
+  const axes = useMemo(() => {
+    const names = options.map((o) => o.name), want = wanted.map((a, i) => (names.includes(a) && wanted.indexOf(a) === i ? a : undefined));
+    const spare = ["score", "cost", "time", "speed", "tokens", "latency", "age"].filter((n) => names.includes(n) && !want.includes(n));
+    return want.map((a) => a ?? spare.shift() ?? names[0]) as Tri<string>;
+  }, [options, wanted]);
+
+  const pal = useChartPalette();
+  const field = useMemo(() => {
+    if (!inputs || !side || options.length < 3) return undefined;
+    const labs = new Map((snap?.labs ?? []).map((l) => [l.id, l]));
+    const measures = axes.map((a) => measureOf(a, options.find((o) => o.name === a)?.label ?? a)) as Field["measures"];
+    const built = buildField(side.result.ranked, inputs, measures, allEfforts, (id) => markColor(labs.get(id)?.color, pal, id), (id) => labs.get(id)?.name ?? id);
+    return built.points.length >= 3 ? built : undefined;
+  }, [inputs, side, options, axes, allEfforts, pal, snap]);
+
+  useEffect(() => {
+    // Until the measures are known the address stays as it was opened.
+    if (!choice || options.length < 3) return;
+    const url = new URL(threeDUrl(choice.ref), location.origin);
+    if (axes.join(".") !== DEFAULT_AXES.join(".")) url.searchParams.set("ax", axes.join("."));
+    if (allEfforts) url.searchParams.set("e", "all");
+    history.replaceState(null, "", url.pathname + url.search.replace(/%40/g, "@").replace(/%7E/gi, "~"));
+  }, [choice, axes, allEfforts, options.length]);
+
+  const setAxis = useCallback((i: number, name: string) => { const next = [...axes] as Tri<string>, j = next.indexOf(name); if (j >= 0) next[j] = next[i]; next[i] = name; setWanted(next); }, [axes]);
+  return { probe, loading: !snapshot || (wantMine && !picked && !mineReady), error, retry, choice, pick: setPicked, sources, options, axes, setAxis, allEfforts, setAllEfforts, field };
+}

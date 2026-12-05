@@ -1,6 +1,6 @@
+/** One ranking read on three measures, for `/3d`: which models are plotted, their scales, and who beats whom. Pure; tested. */
 import type { RankedVariant } from "@/engine";
-import type { FormulaInputs } from "./metrics";
-import { money } from "./metrics";
+import { chartLabel, money, type FormulaInputs } from "./metrics";
 
 /** What each plottable measure means: which end is better, whether a log axis suits it, and how its values read. */
 export interface AxisMeta { better: "higher" | "lower"; log: boolean; format: (v: number) => string }
@@ -21,25 +21,11 @@ export const AXIS_META: Record<string, AxisMeta> = {
 };
 export const metaFor = (name: string): AxisMeta => AXIS_META[name] ?? { better: "higher", log: false, format: (v) => v.toPrecision(3) };
 
-export interface Point3 {
-  id: string;
-  modelId: string;
-  r: RankedVariant;
-  /** Raw values on the three axes, in the order chosen. */
-  raw: [number, number, number];
-  /** Place in the unit cube, 1 = the better end of that axis, so the best corner is always (1, 1, 1). */
-  pos: [number, number, number];
-  frontier: boolean;
-  /** Distance from the best corner in the unit cube; smaller is better. */
-  gap: number;
-  /** Better than the median model on all three axes: inside the best-corner zone. */
-  inZone: boolean;
-}
-
 export interface Axis { name: string; min: number; max: number; meta: AxisMeta }
+const axisIsLog = (axis: Axis) => axis.meta.log && axis.min > 0;
 
-/** Points with a value on all three axes, one per model (its best-scoring row) unless `all`; placed in the unit cube. */
-export function placePoints(ranked: RankedVariant[], inputs: FormulaInputs, axes: [string, string, string], all = false): { points: Point3[]; axes: [Axis, Axis, Axis]; zone: [number, number, number] } {
+/** Rows with a value on all three measures, one per model (its best-scoring row) unless `all`. */
+export function plotRows(ranked: RankedVariant[], inputs: FormulaInputs, axes: [string, string, string], all = false) {
   const { of } = inputs.get();
   const rows: { r: RankedVariant; raw: [number, number, number] }[] = [];
   for (const r of ranked) {
@@ -47,38 +33,11 @@ export function placePoints(ranked: RankedVariant[], inputs: FormulaInputs, axes
     const raw = axes.map((a) => v[a]) as (number | undefined)[];
     if (raw.every((x): x is number => x != null && Number.isFinite(x) && x >= 0)) rows.push({ r, raw: raw as [number, number, number] });
   }
-  const kept = all ? rows : [...rows.reduce((m, x) => { const b = m.get(x.r.model.id); if (!b || x.r.score > b.r.score) m.set(x.r.model.id, x); return m; }, new Map<string, (typeof rows)[number]>()).values()];
-  const dims = axes.map((name, i) => {
-    const meta = metaFor(name);
-    const vals = kept.map((k) => k.raw[i]);
-    const log = meta.log && vals.every((v) => v > 0);
-    const t = (v: number) => (log ? Math.log10(v) : v);
-    const lo = Math.min(...vals.map(t)), hi = Math.max(...vals.map(t));
-    return { name, meta, log, t, lo, span: hi - lo || 1, min: Math.min(...vals), max: Math.max(...vals) };
-  });
-  const unit = (d: (typeof dims)[number], v: number) => { const u = (d.t(v) - d.lo) / d.span; return d.meta.better === "higher" ? u : 1 - u; };
-  const points = kept.map((k): Point3 => {
-    const pos = k.raw.map((v, i) => unit(dims[i], v)) as [number, number, number];
-    return { id: k.r.variant.id, modelId: k.r.model.id, r: k.r, raw: k.raw, pos, frontier: false, gap: Math.hypot(1 - pos[0], 1 - pos[1], 1 - pos[2]), inZone: false };
-  });
-  // The best-corner zone runs from the median model on each axis to the better end, like the shaded quadrant on a 2D chart.
-  const median = (i: number) => { const v = points.map((p) => p.pos[i]).sort((a, b) => a - b); return v.length ? (v[(v.length - 1) >> 1] + v[v.length >> 1]) / 2 : 0.5; };
-  const zone: [number, number, number] = [median(0), median(1), median(2)];
-  for (const p of points) p.inZone = p.pos.every((u, i) => u >= zone[i]);
-  // On the frontier when no other point is at least as good on every axis and better on one.
-  for (const p of points) p.frontier = !points.some((q) => q !== p && q.pos.every((u, i) => u >= p.pos[i]) && q.pos.some((u, i) => u > p.pos[i]));
-  return { points, zone, axes: dims.map(({ name, meta, min, max }) => ({ name, meta, min, max })) as [Axis, Axis, Axis] };
+  return all ? rows : [...rows.reduce((m, x) => { const b = m.get(x.r.model.id); if (!b || x.r.score > b.r.score) m.set(x.r.model.id, x); return m; }, new Map<string, (typeof rows)[number]>()).values()];
 }
-
-/** The axis value at fraction `u` of the way from the worse end to the better end, for tick labels. */
-export function valueAt(axis: Axis, u: number, log: boolean): number {
-  const lo = axis.meta.better === "higher" ? axis.min : axis.max, hi = axis.meta.better === "higher" ? axis.max : axis.min;
-  return log && axis.min > 0 ? 10 ** (Math.log10(lo) + (Math.log10(hi) - Math.log10(lo)) * u) : lo + (hi - lo) * u;
-}
-export const axisIsLog = (axis: Axis) => axis.meta.log && axis.min > 0;
 
 /** Where a raw value sits on an axis: 0 at the worse end, 1 at the better end. */
-export function unitOf(axis: Axis, v: number, log: boolean): number {
+function unitOf(axis: Axis, v: number, log: boolean): number {
   const lo = axis.meta.better === "higher" ? axis.min : axis.max, hi = axis.meta.better === "higher" ? axis.max : axis.min;
   if (log && axis.min > 0) { const a = Math.log10(lo), b = Math.log10(hi); return a === b ? 0.5 : (Math.log10(v) - a) / (b - a); }
   return lo === hi ? 0.5 : (v - lo) / (hi - lo);
@@ -104,43 +63,111 @@ export function axisTicks(axis: Axis, count = 5): { value: number; u: number; la
   return values.map((value) => ({ value, u: unitOf(axis, value, log), label: axis.meta.format(value) }));
 }
 
-/** A face of the frontier surface: four corners in unit-cube coordinates (1 = the better end), and the axis it faces along. */
-export interface Face { corners: [[number, number, number], [number, number, number], [number, number, number], [number, number, number]]; axis: 0 | 1 | 2 }
-
 /**
- * The Pareto frontier as a surface: the outer boundary of everything the frontier models beat. Each frontier model claims the box from
- * the worst corner to its own point; the union of those boxes is a staircase whose outer corners are the frontier models, and any model
- * under it is beaten on all three axes by one of them. Built on the grid of the frontier's own coordinates, keeping each cell wall that
- * separates a beaten cell from an open one (or from the cube's better wall). `edges` is the staircase's outline: wall edges that are not
- * shared by two walls in the same plane, so the drawing shows steps, not the grid.
+ * Coordinates the page shares: `good[i]` is 0 at the worse end of axis i and 1 at the better end, so (1, 1, 1) is best. There is a
+ * margin past the worst value so differences are visible, and time per task is on a linear axis (the wait as felt).
  */
-export function frontierSurface(points: Pick<Point3, "pos" | "frontier">[]): { faces: Face[]; edges: [[number, number, number], [number, number, number]][] } {
-  const front = points.filter((p) => p.frontier).map((p) => p.pos);
-  if (front.length < 2) return { faces: [], edges: [] };
-  const cuts = [0, 1, 2].map((i) => [...new Set([0, ...front.map((p) => p[i])])].sort((a, b) => a - b));
-  const n = cuts.map((c) => c.length - 1);
-  // A cell is beaten when one frontier model is at least as good as the cell's best corner on every axis.
-  const beaten = (i: number, j: number, k: number) => i < n[0] && j < n[1] && k < n[2] && front.some((p) => p[0] >= cuts[0][i + 1] && p[1] >= cuts[1][j + 1] && p[2] >= cuts[2][k + 1]);
-  const faces: Face[] = [];
-  for (let i = 0; i < n[0]; i++) for (let j = 0; j < n[1]; j++) for (let k = 0; k < n[2]; k++) {
-    if (!beaten(i, j, k)) continue;
-    const lo = [cuts[0][i], cuts[1][j], cuts[2][k]], hi = [cuts[0][i + 1], cuts[1][j + 1], cuts[2][k + 1]], idx = [i, j, k];
-    for (const axis of [0, 1, 2] as const) {
-      const next = [...idx]; next[axis]++;
-      if (beaten(next[0], next[1], next[2])) continue;
-      const [a, b] = [0, 1, 2].filter((x) => x !== axis) as [0 | 1 | 2, 0 | 1 | 2];
-      const corner = (ua: number, ub: number) => { const v = [0, 0, 0] as [number, number, number]; v[axis] = hi[axis]; v[a] = ua; v[b] = ub; return v; };
-      faces.push({ axis, corners: [corner(lo[a], lo[b]), corner(hi[a], lo[b]), corner(hi[a], hi[b]), corner(lo[a], hi[b])] });
-    }
-  }
-  const key = (p: number[]) => p.map((x) => x.toFixed(6)).join(",");
-  const seen = new Map<string, { count: number; ends: [[number, number, number], [number, number, number]] }>();
-  for (const f of faces) for (let e = 0; e < 4; e++) {
-    const a = f.corners[e], b = f.corners[(e + 1) % 4], [p, q] = key(a) < key(b) ? [a, b] : [b, a];
-    const id = `${f.axis}|${f.corners[0][f.axis].toFixed(6)}|${key(p)}|${key(q)}`;
-    const s = seen.get(id); if (s) s.count++; else seen.set(id, { count: 1, ends: [p, q] });
-  }
-  const outline = new Map<string, [[number, number, number], [number, number, number]]>();
-  for (const s of seen.values()) if (s.count === 1) outline.set(`${key(s.ends[0])}|${key(s.ends[1])}`, s.ends);
-  return { faces, edges: [...outline.values()] };
+export type Tri<T> = [T, T, T];
+export const ACROSS = 0, UP = 1, DEPTH = 2;
+export type AxisIndex = 0 | 1 | 2;
+/** Reading order for a model's numbers: the score first, then what it costs. */
+export const READ: AxisIndex[] = [UP, ACROSS, DEPTH];
+
+export interface Measure { name: string; label: string; short: string; better: "higher" | "lower"; log: boolean; format: (v: number) => string }
+
+const SHORT: Record<string, string> = { score: "Score", cost: "Cost", time: "Time", speed: "Speed", latency: "Latency", tokens: "Tokens", uptime: "Uptime", usage: "Usage", age: "Age" };
+export const plain = (label = "") => label.replace(/\s*\([^()]*\)\s*$/, "");
+
+export function measureOf(name: string, label: string): Measure {
+  const meta = metaFor(name);
+  return { name, label: plain(label), short: SHORT[name] ?? plain(label), better: meta.better, log: meta.log && name !== "time", format: meta.format };
+}
+
+export interface Tick { value: number; good: number; label: string }
+export interface Scale { m: Measure; log: boolean; good: (v: number) => number; value: (g: number) => number; ticks: (count?: number) => Tick[] }
+
+export function makeScale(m: Measure, values: number[], padWorst: number, padBest: number): Scale {
+  const log = m.log && values.every((v) => v > 0);
+  const t = log ? Math.log10 : (v: number) => v, inv = log ? (x: number) => 10 ** x : (x: number) => x;
+  let lo = Math.min(...values.map(t)), hi = Math.max(...values.map(t));
+  if (!(hi - lo > 1e-9)) { lo -= 0.5; hi += 0.5; }
+  const worst = m.better === "higher" ? lo : hi, best = m.better === "higher" ? hi : lo, span = best - worst;
+  let w = worst - span * padWorst, b = best + span * padBest;
+  // A plain axis never runs below zero.
+  if (!log && lo >= 0) { w = Math.max(0, w); b = Math.max(0, b); }
+  const good = (v: number) => (t(v) - w) / (b - w), value = (g: number) => inv(w + g * (b - w));
+  return {
+    m, log, good, value,
+    ticks: (count = 5) => {
+      const a = value(0), c = value(1);
+      return axisTicks({ name: m.name, min: Math.min(a, c), max: Math.max(a, c), meta: { better: m.better, log, format: m.format } }, count)
+        .map((k) => ({ value: k.value, good: good(k.value), label: m.name === "score" ? String(k.value) : k.label }));
+    },
+  };
+}
+
+export interface Datum {
+  id: string;
+  modelId: string;
+  name: string;
+  labId: string;
+  labName: string;
+  /** The lab's mark color under the current palette. */
+  color: string;
+  r: RankedVariant;
+  raw: Tri<number>;
+  good: Tri<number>;
+  /** Nothing is at least as good on all three and better on one. */
+  frontier: boolean;
+  /** Better than the median model on all three. */
+  inZone: boolean;
+  /** Distance from the best corner; smaller is better. */
+  gap: number;
+}
+
+export interface Field {
+  points: Datum[];
+  byId: Map<string, Datum>;
+  measures: Tri<Measure>;
+  scales: Tri<Scale>;
+  /** The median model on each axis, as goodness: above all three is "good on all three". */
+  median: Tri<number>;
+}
+
+const mid = (v: number[]) => { const s = [...v].sort((a, b) => a - b); return s.length ? (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 : 0.5; };
+/** Room kept past the worst and best values, per axis: more below the up axis so the lowest model still has height. */
+const PADS: Tri<[number, number]> = [[0.07, 0.09], [0.16, 0.05], [0.07, 0.09]];
+
+export function buildField(ranked: RankedVariant[], inputs: FormulaInputs, measures: Tri<Measure>, allEfforts: boolean, colorOf: (labId: string) => string, labName: (labId: string) => string): Field {
+  const placed = plotRows(ranked, inputs, measures.map((m) => m.name) as Tri<string>, allEfforts);
+  const scales = measures.map((m, i) => makeScale(m, placed.map((p) => p.raw[i]), PADS[i][0], PADS[i][1])) as Tri<Scale>;
+  const points: Datum[] = placed.map((p) => {
+    const good = p.raw.map((v, i) => scales[i].good(v)) as Tri<number>;
+    return {
+      id: p.r.variant.id, modelId: p.r.model.id, name: chartLabel(p.r), labId: p.r.model.labId, labName: labName(p.r.model.labId), color: colorOf(p.r.model.labId),
+      r: p.r, raw: p.raw, good, frontier: false, inZone: false, gap: Math.hypot(1 - good[0], 1 - good[1], 1 - good[2]),
+    };
+  });
+  const median = [0, 1, 2].map((i) => mid(points.map((p) => p.good[i]))) as Tri<number>;
+  for (const p of points) { p.inZone = p.good.every((g, i) => g >= median[i] - 1e-9); p.frontier = !points.some((q) => dominates(q, p)); }
+  return { points, byId: new Map(points.map((p) => [p.id, p])), measures, scales, median };
+}
+
+/** A value for a narrow column whose heading already names the measure: units that only repeat it are left off. */
+export const brief = (m: Measure, v: number) => m.format(v).replace(/ tok(\/s)?$/, "");
+
+export const dominates = (a: Datum, b: Datum) => a !== b && a.good.every((g, i) => g >= b.good[i]) && a.good.some((g, i) => g > b.good[i]);
+/** The nearest-to-best model that is at least as good on all three, if any. */
+export const dominatorOf = (field: Field, p: Datum) => field.points.filter((q) => dominates(q, p)).sort((a, b) => a.gap - b.gap)[0];
+/** 1 = best of all on this axis. */
+export const rankOn = (field: Field, p: Datum, i: AxisIndex) => 1 + field.points.filter((q) => q.good[i] > p.good[i]).length;
+export const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
+export const byUp = (a: Datum, b: Datum) => b.good[UP] - a.good[UP] || a.gap - b.gap;
+/** The highest model whose floor measures are both within the budget (`a`, `c`: 0 at the better end). */
+export const bestWithin = (field: Field, a: number, c: number) => field.points.filter((p) => 1 - p.good[ACROSS] <= a + 1e-5 && 1 - p.good[DEPTH] <= c + 1e-5).sort(byUp)[0] as Datum | undefined;
+
+/** The order names are placed in: what is picked, then good on all three, then the frontier from the highest up. */
+export function labelOrder(points: Datum[], hot: (string | null)[]): Datum[] {
+  const rank = (p: Datum) => (hot.includes(p.id) ? 0 : p.inZone && p.frontier ? 1 : p.frontier ? 2 : p.inZone ? 3 : 4);
+  return [...points].sort((a, b) => rank(a) - rank(b) || byUp(a, b));
 }

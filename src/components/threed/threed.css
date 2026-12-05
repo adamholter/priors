@@ -1,54 +1,204 @@
-.t3d-host { position: relative; width: 100%; height: 100%; }
-.t3d-overlay { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.t3d-label { position: absolute; left: 0; top: 0; white-space: nowrap; font: 500 12px/1.25 var(--font-sans); color: var(--ink); will-change: transform; paint-order: stroke fill; -webkit-text-stroke: 3.5px var(--white); text-shadow: 0 0 3px var(--white); }
-.t3d-name { padding: 1px 0; }
-.t3d-name.t3d-hot { font-weight: 650; z-index: 3; }
-.t3d-tick { font: 400 11px var(--font-mono); color: var(--grey); }
-.t3d-title { display: grid; justify-items: center; gap: 1px; text-align: center; }
-.t3d-title b { font: 650 12.5px var(--font-sans); color: var(--ink); }
-.t3d-title i { font: 400 11px var(--font-sans); font-style: normal; color: var(--grey); }
-.t3d-chip { z-index: 2; padding: 2px 6px; border-radius: 4px; background: var(--ink); color: var(--bone); font: 500 11px var(--font-mono); -webkit-text-stroke: 0; }
-.t3d-corner { font: 650 12px var(--font-sans); }
+/* /3d: layout, controls, card, rows, the surface and its chart type. Tokens only. */
+.t3d { display: flex; flex-direction: column; }
+.t3d-main { display: flex; flex-direction: column; min-width: 0; }
 
-/* the controls sit in bars above and below the canvas, never over it */
-.t3d-stage { display: flex; flex-direction: column; border: 1px solid var(--hair); border-radius: 10px; background: var(--white); height: min(82dvh, 840px); min-height: 520px; }
-.t3d-canvas { position: relative; flex: 1; min-height: 360px; overflow: hidden; }
-.t3d-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; padding: 8px 10px; }
-.t3d-bar-top { border-bottom: 1px solid var(--hair-2); }
-.t3d-bar-bottom { border-top: 1px solid var(--hair-2); justify-content: flex-end; padding-block: 6px; }
-.t3d-axes { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; }
-.t3d-axis { position: relative; }
-.t3d-axis > button { display: grid; grid-template-columns: 22px minmax(0, 1fr) 16px; align-items: center; column-gap: 10px; min-width: 196px; text-align: left; padding: 6px 8px; border-radius: 6px; color: var(--ink); }
-.t3d-axis > button:hover, .t3d-axis > button[aria-expanded="true"] { background: var(--hair-2); }
-.t3d-axis-name { display: grid; min-width: 0; }
-.t3d-axis-name small { font: 500 10.5px var(--font-mono); color: var(--grey); letter-spacing: .04em; text-transform: uppercase; }
-.t3d-axis-name span { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.t3d-glyph { color: var(--indigo); display: grid; place-items: center; }
-.t3d-menu { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; width: 290px; padding: 6px; border: 1px solid var(--hair); border-radius: 8px; background: var(--white); box-shadow: 0 14px 36px var(--shadow); display: grid; gap: 1px; }
-.t3d-opt { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; column-gap: 10px; padding: 7px 8px; border-radius: 6px; text-align: left; font-size: 13.5px; color: var(--ink); }
-.t3d-opt:hover:not(:disabled) { background: var(--hair-2); }
-.t3d-opt[aria-current="true"] { background: var(--indigo-soft); }
+/* one row of controls */
+.t3d-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding: 8px 32px; border-bottom: 1px solid var(--hair); position: relative; z-index: 20; }
+.t3d-bar h1 { font-size: 28px; line-height: 1; margin-right: 6px; }
+.t3d-rank { width: 252px; }
+.t3d-rank .cmp-card { padding: 4px 10px; gap: 10px; height: 44px; border-left-width: 1px; border-left-color: var(--hair); }
+.t3d-rank .cmp-card:hover, .t3d-rank .cmp-card[aria-expanded="true"] { border-left-color: var(--ink); }
+.t3d-rank .cmp-card .cmp-avatar { width: 28px !important; height: 28px !important; }
+.t3d-rank .cmp-card-title { font-size: 15px; }
+.t3d-rank .cmp-card-sub { font-size: 10.5px; line-height: 1.25; }
+.t3d-axes { display: flex; gap: 6px; min-width: 0; }
+.t3d-axis { position: relative; min-width: 0; }
+.t3d-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 12px; border: 1px solid var(--hair); border-radius: 6px; background: var(--white); color: var(--ink); font-size: 13.5px; white-space: nowrap; }
+.t3d-btn[aria-expanded="true"] { border-color: var(--ink); }
+@media (hover: hover) { .t3d-btn:hover { border-color: var(--ink); } }
+.t3d-btn[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bone); }
+.t3d-glyph { display: grid; place-items: center; color: var(--ink-2); flex: none; }
+.t3d-axis-text { display: inline-flex; align-items: baseline; gap: 7px; min-width: 0; }
+.t3d-role { color: var(--grey); font-size: 12.5px; }
+.t3d-value { overflow: hidden; text-overflow: ellipsis; }
+.t3d-short { display: none; }
+.t3d-chev { color: var(--grey); display: grid; }
+.t3d-menu { position: absolute; z-index: 40; top: calc(100% + 6px); left: 0; width: 296px; max-height: min(420px, 62dvh); overflow-y: auto; padding: 6px; display: grid; gap: 1px; border: 1px solid var(--hair); border-radius: 8px; background: var(--white); box-shadow: 0 14px 36px var(--shadow); }
+.t3d-axis:last-child .t3d-menu { left: auto; right: 0; }
+.t3d-opt { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; column-gap: 10px; min-height: 40px; padding: 4px 8px; border-radius: 6px; text-align: left; font-size: 13.5px; color: var(--ink); }
+.t3d-opt:hover { background: var(--hair-2); }
+.t3d-opt[aria-selected="true"] { background: var(--indigo-soft); }
 .t3d-opt small { font-size: 11.5px; color: var(--grey); }
-.t3d-tools { display: flex; gap: 2px; }
-.t3d-tool { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 6px; color: var(--ink-2); position: relative; }
-.t3d-tool:hover { background: var(--hair-2); color: var(--ink); }
-.t3d-tool[aria-pressed="true"] { background: var(--indigo-soft); color: var(--indigo); }
-.t3d-tool[data-tip]::after { content: attr(data-tip); position: absolute; right: 0; top: calc(100% + 6px); padding: 4px 8px; border-radius: 4px; background: var(--ink); color: var(--bone); font: 500 12px var(--font-sans); white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .12s; z-index: 30; }
-.t3d-tools-bottom .t3d-tool[data-tip]::after { top: auto; bottom: calc(100% + 6px); }
-.t3d-tool[data-tip]:hover::after, .t3d-tool[data-tip]:focus-visible::after { opacity: 1; }
-.t3d-hint { margin-right: auto; }
-.t3d-tip { position: fixed; z-index: 50; pointer-events: none; border: 1px solid var(--hair); border-radius: 6px; padding: 8px 12px; font-size: 12.5px; background: var(--white); box-shadow: 0 8px 24px var(--shadow); }
-@media (max-width: 700px) {
-  .t3d-stage { height: auto; min-height: 0; }
-  .t3d-canvas { flex: none; height: 62dvh; min-height: 380px; }
-  .t3d-axes { width: 100%; }
-  .t3d-axis { flex: 1 1 100%; }
-  .t3d-axis > button { min-width: 0; width: 100%; }
-  .t3d-menu { width: min(290px, 86vw); }
-  .t3d-hint { display: none; }
-  .t3d-bar-top .t3d-tools { margin-left: auto; }
+.t3d-tools { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.t3d-seg { display: inline-flex; height: 44px; border: 1px solid var(--hair); border-radius: 6px; overflow: hidden; background: var(--white); }
+.t3d-seg > button { min-width: 52px; padding: 0 12px; font-size: 13.5px; color: var(--ink-2); white-space: nowrap; }
+.t3d-seg > button + button { border-left: 1px solid var(--hair); }
+@media (hover: hover) { .t3d-seg > button:hover { color: var(--ink); background: var(--hair-2); } .t3d-seg > button[aria-pressed="true"]:hover { background: var(--ink); color: var(--bone); } }
+.t3d-seg > button[aria-pressed="true"] { background: var(--ink); color: var(--bone); }
+
+.t3d-wait { display: grid; gap: 10px; padding: 24px 32px; height: calc(100dvh - 118px); min-height: 420px; grid-template-rows: minmax(0, 1fr) auto; }
+.t3d-wait-bar { width: 100%; height: 100%; }
+.t3d-empty { min-height: 50dvh; padding: 32px; font-size: 14px; color: var(--ink-2); }
+
+/* the model card */
+.t3d-card { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--hair); border-radius: 8px; background: var(--white); box-shadow: 0 12px 32px -14px var(--shadow); font-size: 13px; }
+.t3d-card header { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.t3d-card h2 { font-size: 20px; line-height: 1.2; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t3d-x { display: grid; place-items: center; width: 32px; height: 32px; margin: -6px -8px -6px 0; border-radius: 6px; color: var(--grey); flex: none; }
+.t3d-x:hover { background: var(--hair-2); color: var(--ink); }
+.t3d-card dl { display: grid; gap: 9px; margin: 0; }
+.t3d-metric { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 3px; align-items: baseline; }
+.t3d-metric dt { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t3d-metric dd { margin: 0; text-align: right; font-size: 13.5px; }
+.t3d-strip { position: relative; height: 12px; align-self: center; margin: 0 5px; }
+.t3d-strip::before { content: ""; position: absolute; left: -5px; right: -5px; top: 5.5px; height: 1px; background: var(--hair); }
+.t3d-strip i { position: absolute; top: 3px; width: 1px; height: 6px; background: var(--hair-3); }
+.t3d-strip s { position: absolute; top: 0; width: 1px; height: 12px; background: var(--good); }
+.t3d-strip b { position: absolute; top: 1px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; box-shadow: 0 0 0 2px var(--white); }
+.t3d-rankno { font-size: 11px; color: var(--grey); text-align: right; min-width: 30px; }
+.t3d-card p { margin: 0; color: var(--ink-2); line-height: 1.45; }
+.t3d-inline { color: var(--indigo); text-decoration: underline; text-underline-offset: 2px; }
+.t3d-link { display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 28px; color: var(--indigo); font-size: 13px; }
+.t3d-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* rows beside a stage */
+.t3d-row { display: grid; grid-template-columns: 18px minmax(0, 1fr); column-gap: 10px; row-gap: 1px; align-items: center; width: 100%; min-height: 44px; padding: 5px 8px; border-radius: 6px; text-align: left; color: var(--ink); }
+@media (hover: hover) { .t3d-row:hover { background: var(--hair-2); } }
+.t3d-row[aria-pressed="true"] { background: var(--indigo-soft); }
+.t3d-row .lab-logo { grid-row: span 2; }
+.t3d-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 500; }
+.t3d-row-values { display: grid; grid-template-columns: 5ch 8ch 1fr; gap: 8px; font-size: 11.5px; color: var(--ink-2); }
+.t3d-row-values > * { white-space: nowrap; }
+.t3d-row-values > :first-child { color: var(--ink); }
+
+/* a stage with its answers beside it; the card sits in the bottom right corner */
+.t3d-split { display: grid; grid-template-columns: minmax(0, 1fr) 312px; }
+@media (min-width: 1280px) { .t3d-split { grid-template-columns: minmax(0, 1fr) 366px; } .t3d-aside .t3d-row-name { font-size: 13px; } }
+.t3d-aside { display: flex; flex-direction: column; gap: 12px; padding: 10px 12px 12px; border-left: 1px solid var(--hair); min-width: 0; }
+.t3d-key { display: grid; grid-template-columns: 5ch 8ch 1fr; gap: 8px; padding-left: 36px; margin-bottom: -6px; font-size: 11.5px; color: var(--grey); }
+.t3d-aside > section > h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; padding: 0 8px; font-size: 18px; }
+.t3d-aside > section:not(.t3d-card) > p { padding: 0 8px; font-size: 13px; color: var(--ink-2); }
+.t3d-zonekey { width: 12px; height: 12px; border: 2px solid var(--good); background: color-mix(in srgb, var(--good) 18%, transparent); border-radius: 2px; flex: none; }
+.t3d-aside ul { display: grid; gap: 1px; }
+.t3d-more { min-height: 44px; padding: 0 8px; font-size: 13px; color: var(--indigo); text-align: left; }
+.t3d-dock { position: sticky; bottom: 12px; margin-top: auto; z-index: 5; }
+
+/* one line a model on wide screens, so the list and the card both fit beside the stage */
+@media (min-width: 1280px) {
+  .t3d-key { grid-template-columns: 4ch 6ch 6ch; justify-content: end; text-align: right; padding: 0 8px 0 0; }
+  .t3d-aside .t3d-row { grid-template-columns: 18px minmax(0, 1fr) auto; min-height: 36px; column-gap: 9px; }
+  .t3d-aside .t3d-row .lab-logo { grid-row: auto; }
+  .t3d-aside .t3d-row-values { grid-template-columns: 4ch 6ch 6ch; gap: 8px; text-align: right; }
 }
-/* Models under the frontier: their names step back, unless hovered or picked. */
-.t3d-under:not(.t3d-hot) { color: var(--grey); font-weight: 400; }
-.t3d-looks > button { padding: 5px 11px; font-size: 13px; }
-.t3d-note { padding: 8px 14px; border-top: 1px solid var(--hair-2); }
+@media (max-width: 1023px) {
+  .t3d-split { grid-template-columns: minmax(0, 1fr); }
+  .t3d-aside { border-left: 0; border-top: 1px solid var(--hair); display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 14px 8px 20px; }
+  .t3d-dock { position: fixed; left: 8px; right: 8px; bottom: calc(8px + var(--tabs-h, 0px)); z-index: 45; max-width: 480px; margin: 0 auto; }
+  .t3d-dock:not(.is-picked) { display: none; }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .t3d-aside { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; padding-inline: 16px; }
+  .t3d-key { display: none; }
+}
+@media (max-width: 639px) {
+  /* a card pinned over a phone stage keeps to the essentials, so the chart stays in view above it */
+  .t3d-card.t3d-dock { gap: 6px; padding: 10px 12px 4px; }
+  .t3d-card.t3d-dock h2 { font-size: 18px; }
+  .t3d-dock dl { gap: 3px; }
+  .t3d-dock .t3d-metric { grid-template-columns: minmax(0, 1.25fr) minmax(60px, 1fr) auto; align-items: center; }
+  .t3d-dock .t3d-metric dt { grid-column: 1; grid-row: 1; }
+  .t3d-metric .t3d-long { display: none; }
+  .t3d-metric .t3d-short { display: inline; }
+  .t3d-dock .t3d-strip { grid-column: 2; grid-row: 1; }
+  .t3d-dock .t3d-metric dd { grid-column: 3; grid-row: 1; min-width: 6ch; }
+  .t3d-dock .t3d-rankno, .t3d-dock[aria-label] > p { display: none; }
+}
+
+.t3d-limit { display: flex; justify-content: space-between; gap: 12px; }
+.t3d-limit dt { color: var(--ink-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t3d-limit dd { margin: 0; white-space: nowrap; }
+.t3d-answer { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 2px; align-items: center; min-height: 48px; padding: 8px 10px; border: 1px solid var(--hair); border-radius: 6px; text-align: left; color: var(--ink); }
+@media (hover: hover) { .t3d-answer:hover { border-color: var(--ink); } }
+.t3d-answer span:not(.lab-logo) { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t3d-answer b { font-weight: 500; font-size: 15px; }
+.t3d-answer small { grid-column: 2 / -1; font-size: 11.5px; color: var(--ink-2); }
+
+/* chart type, in SVG */
+.t3d-svg { display: block; overflow: hidden; font-family: var(--font-sans); user-select: none; -webkit-user-select: none; }
+.t3d-svg text { fill: var(--ink); }
+.t3d-svg .t3d-tick { font: 400 11px var(--font-mono); fill: var(--grey); }
+.t3d-svg .t3d-axname { font-size: 12.5px; font-weight: 600; }
+.t3d-svg .t3d-hint { font-size: 11.5px; fill: var(--grey); }
+.t3d-svg .t3d-name { font-size: 12px; font-weight: 500; paint-order: stroke; stroke: var(--bone); stroke-width: 3.5px; stroke-linejoin: round; }
+.t3d-svg .t3d-name.is-hot { font-weight: 700; }
+.t3d-svg .t3d-name tspan.t3d-num { font: 400 11px var(--font-mono); fill: var(--ink-2); }
+.t3d-svg .t3d-leader { stroke: var(--ink-2); stroke-width: 1; opacity: .55; fill: none; }
+.t3d-mark-disc { fill: var(--white); stroke-width: 2; }
+.t3d-mark-zone { fill: none; stroke: var(--good); stroke-width: 2; }
+.t3d-mark.is-muted { opacity: .5; }
+.t3d-mark.is-muted .t3d-mark-disc { stroke-width: 1.25; }
+.t3d-mark.is-hot { opacity: 1; }
+.t3d-mark.is-hot .t3d-mark-disc { stroke-width: 3; }
+.t3d-svg .t3d-mark-letter { font-weight: 600; }
+.t3d-chip rect { fill: var(--ink); }
+.t3d-svg .t3d-chip text { fill: var(--bone); font: 500 11px var(--font-mono); }
+
+@media (max-width: 1279px) {
+  .t3d-role { display: none; }
+  .t3d-rank { width: 220px; }
+}
+@media (max-width: 1023px) {
+  .t3d-bar { padding: 8px 16px; }
+  .t3d-wait { padding: 16px; }
+}
+@media (max-width: 899px) {
+  .t3d-bar h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .t3d-rank { width: auto; flex: 1 1 200px; min-width: 0; }
+  .t3d-axes { order: 3; width: 100%; }
+  .t3d-axis { flex: 1 1 0; }
+  .t3d-axis > .t3d-btn { width: 100%; padding: 0 8px; gap: 6px; }
+}
+@media (max-width: 639px) {
+  .t3d-bar { gap: 8px; padding: 8px 12px; }
+  .t3d-rank { flex: 1 1 100%; }
+  .t3d-chev { display: none; }
+  .t3d-axis-text .t3d-value { font-size: 13px; }
+  .t3d-axis-text .t3d-long, .t3d-wide { display: none; }
+  .t3d-axis-text .t3d-short { display: inline; }
+  .t3d-tools { order: 4; width: 100%; margin: 0; justify-content: space-between; }
+  .t3d-btn { padding: 0 10px; }
+  .t3d-seg { height: 46px; }
+  .t3d-seg > button { min-width: 44px; padding: 0 10px; font-size: 13px; }
+  .t3d-menu { position: fixed; top: auto; left: 8px !important; right: 8px !important; bottom: calc(8px + var(--tabs-h, 0px)); width: auto; max-height: 60dvh; z-index: 60; }
+  .t3d-opt { min-height: 46px; }
+  .t3d-x { width: 44px; height: 44px; margin: -12px -14px -12px 0; }
+  .t3d-link { min-height: 44px; }
+}
+@media (max-width: 379px) {
+  .t3d-tools { gap: 4px; }
+  .t3d-btn { padding: 0 7px; font-size: 12.5px; }
+  .t3d-seg > button { min-width: 44px; padding: 0 7px; font-size: 12.5px; }
+}
+
+/* the surface fills the window beside the list and card */
+.t3d-stage { position: relative; height: calc(100dvh - 118px); min-height: 560px; overflow: hidden; }
+.t3d-gl { position: absolute; inset: 0; }
+.t3d-surface { position: absolute; inset: 0; touch-action: pan-y; cursor: grab; }
+.t3d-surface:active { cursor: grabbing; }
+.t3d-surface.is-over { cursor: pointer; }
+.t3d-fail { position: absolute; inset: auto 16px 16px; font-size: 13px; color: var(--ink-2); }
+.t3d-cross path { fill: none; stroke: var(--ink); stroke-width: 1.1; stroke-dasharray: 3 3; }
+.t3d-cross circle { fill: var(--ink); stroke: var(--bone); stroke-width: 2; }
+.t3d-cross path.t3d-outline { stroke-width: 2; stroke-dasharray: none; stroke-linecap: square; }
+.t3d-plate { fill: var(--bone); fill-opacity: .9; }
+.t3d-surface .t3d-name { stroke: none; }
+.t3d-gap { fill: none; stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 2 3; opacity: .7; }
+
+@media (max-width: 1023px) {
+  .t3d-stage { height: calc(100dvh - 57px - 110px - var(--tabs-h, 0px)); min-height: 420px; max-height: 760px; }
+}
+@media (max-width: 639px) {
+  .t3d-stage { height: calc(100dvh - 57px - 170px - var(--tabs-h, 0px)); min-height: 380px; transition: height .2s ease; }
+  /* with a card open the surface makes room above it instead of hiding under it */
+  .t3d-body.has-card .t3d-stage { height: calc(100dvh - 57px - 170px - var(--tabs-h, 0px) - 196px); min-height: 250px; }
+}

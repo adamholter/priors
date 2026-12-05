@@ -1953,30 +1953,50 @@ try {
     } finally { await m.context().close(); }
   });
 
-  await check("3d: a ranking charted on three measures, with the best corner listed", async () => {
+  await check("3d: a ranking drawn as a landscape: lists, a model card, the budget under a tap, measures and efforts kept in the link", async () => {
     const c = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
     c.on("pageerror", (e) => errors.push(`${c.url()}: ${e.message}`));
     try {
       await c.goto(`${BASE}/3d?a=preset:aa`, { waitUntil: "domcontentloaded" });
-      const list = c.getByRole("region", { name: "Closest to the best corner" }).locator("li");
+      const list = c.locator(".t3d-aside .t3d-row");
       await list.first().waitFor({ timeout: 30000 });
-      assert.equal(await list.count(), 6, "six models listed");
-      // It opens on the Stems style, with no camera or display toolbars; Everything brings them back.
-      const style = c.getByRole("group", { name: "Chart style" });
-      assert.equal(await style.getByRole("button", { name: "Stems" }).getAttribute("aria-pressed"), "true", "Stems is the default style");
-      assert.equal(await c.getByRole("button", { name: "Pareto frontier" }).count(), 0, "the simple styles have no display toolbar");
-      await style.getByRole("button", { name: "Flat" }).click();
-      await style.getByRole("button", { name: "Everything" }).click();
-      // The frontier surface is on in the full view and its count is in the side panel.
-      assert.match(await c.getByRole("region", { name: "Closest to the best corner" }).innerText(), /\d+ on the frontier/);
-      assert.equal(await c.getByRole("button", { name: "Pareto frontier" }).getAttribute("aria-pressed"), "true");
-      await c.getByRole("button", { name: /^Across axis: Time per task/ }).waitFor();
-      await c.getByRole("button", { name: /^Up axis/ }).click();
-      await c.getByRole("option", { name: /Subscription cost per task|Cost per task/ }).click();
-      assert.match(c.url(), /ax=/, "the link carries the axes");
-      await c.getByRole("button", { name: "Side" }).click();
+      await c.getByRole("heading", { name: "Good on all three" }).waitFor();
+      const surface = c.locator("svg.t3d-surface");
+      await c.locator(".t3d-gl canvas").waitFor({ timeout: 30000 });
+      assert.ok(await surface.locator(".t3d-mark").count() >= 3, "frontier models stand on the surface");
+      await c.getByRole("button", { name: /^Across: Cost per task|^Across: Subscription cost/ }).waitFor();
+      // A row picks its model; the card closes again.
+      const name = await list.first().locator(".t3d-row-name").innerText();
       await list.first().click();
-      assert.ok(await c.getByRole("region", { name: "Selected model" }).isVisible(), "picking a model shows its details");
+      const card = c.getByRole("region", { name, exact: true });
+      await card.waitFor();
+      await card.getByRole("button", { name: "Close" }).click();
+      await card.waitFor({ state: "detached" });
+      // The flat map; off the floor a tap asks nothing, on it the tap reads that budget.
+      await c.getByRole("group", { name: "View" }).getByRole("button", { name: "Map" }).click();
+      await c.waitForFunction(() => document.querySelector('[aria-label="View"] [aria-pressed="true"]')?.textContent === "Map");
+      await c.waitForTimeout(1100);
+      const box = await surface.boundingBox();
+      await surface.click({ position: { x: 4, y: 4 } });
+      await c.mouse.move(0, 0);
+      assert.equal(await c.getByText("Best in this budget").count(), 0, "a tap off the floor opens no budget");
+      await surface.click({ position: { x: box.width * 0.62, y: box.height * 0.42 } });
+      await c.getByText("Best in this budget").waitFor();
+      await c.getByRole("button", { name: /^Height: Index score/ }).click();
+      await c.getByRole("option", { name: /^Output speed/ }).click();
+      await c.waitForFunction(() => /ax=/.test(location.search));
+      await c.getByRole("button", { name: "All efforts" }).click();
+      await c.waitForFunction(() => /e=all/.test(location.search));
+      const kept = c.url();
+      await c.goto(kept, { waitUntil: "domcontentloaded" });
+      await list.first().waitFor({ timeout: 30000 });
+      assert.equal(await c.getByRole("button", { name: "All efforts" }).getAttribute("aria-pressed"), "true", "the link restores all efforts");
+      await c.getByRole("button", { name: /^Height: Output speed/ }).waitFor();
+      await c.getByRole("button", { name: "Beaten models" }).click();
+      assert.ok(await surface.locator(".t3d-mark.is-muted").count() > 0, "beaten models appear");
+      await c.setViewportSize({ width: 390, height: 844 });
+      await c.waitForTimeout(600);
+      assert.ok(await c.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "no sideways scroll on a phone");
     } finally { await c.context().close(); }
   });
 
