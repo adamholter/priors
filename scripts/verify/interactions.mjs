@@ -472,7 +472,7 @@ try {
       await p.goto(`${BASE}/builder`, { waitUntil: "domcontentloaded" });
       await p.locator(".ranking-list [data-k]").first().waitFor({ timeout: 30000 });
       const ranked = Number((await p.getByText(/^Show all \d+ models$/).first().innerText()).match(/\d+/)[0]);
-      await p.locator(".star-trigger").first().click();
+      await (await hydrated(p.locator(".star-trigger").first())).click();
       const panel = p.locator(".star-panel");
       await panel.waitFor({ timeout: 10000 });
       assert.equal(Number(await panel.locator(".star-lh > span > span").last().innerText()), ranked, "the picker counts the models the ranking shows, not older versions");
@@ -491,7 +491,7 @@ try {
       const phone = await phoneContext.newPage();
       await phone.goto(`${BASE}/builder`, { waitUntil: "domcontentloaded" });
       await phone.locator(".ranking-list [data-k]").first().waitFor({ timeout: 30000 });
-      await phone.locator(".star-trigger").first().evaluate((el) => el.click());
+      await (await hydrated(phone.locator(".star-trigger").first())).evaluate((el) => el.click());
       const sheet = phone.locator(".star-sheet");
       await sheet.waitFor({ timeout: 10000 });
       const box = await sheet.boundingBox();
