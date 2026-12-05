@@ -899,6 +899,22 @@ try {
     } finally { await c.context().close(); }
   });
 
+  await check("header: the Data page's signed-out row never scrolls sideways, with a saved handle and a mix to publish", async () => {
+    const c = await (await browser.newContext({ viewport: { width: 1440, height: 800 } })).newPage();
+    try {
+      await c.goto(`${BASE}/builder?i=General*aa-gpqa-diamond:50|aa-mmlu-pro:50`, { waitUntil: "load" });
+      await c.locator(".ranking-list [data-k]").first().waitFor({ timeout: 30000 });
+      // A local build has no sign-in, so its one disabled button is swapped for what HeaderAuth draws for a returning signed-out visitor.
+      await c.locator('header.builder-header [title="Sign-in not configured yet"]').evaluate((el) => { el.outerHTML = '<div class="flex items-center gap-2"><a class="btn-quiet own-page" href="/a-fairly-long-handle">@a-fairly-long-handle</a><a class="btn-quiet max-sm:hidden" href="/sign-in">Sign in</a><a class="btn" href="/sign-in">Publish<span class="publish-more"> to Explore</span></a></div>'; });
+      for (const width of [390, 768, 900, 1024, 1060, 1100, 1280, 1366, 1440, 1536]) {
+        await c.setViewportSize({ width, height: 800 });
+        await c.waitForTimeout(150);
+        assert.equal(await c.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `no sideways scroll at ${width}`);
+      }
+      assert.equal(await c.locator("header .own-page").isVisible(), true, "the link to your own page shows where there is room");
+    } finally { await c.context().close(); }
+  });
+
   await check("a custom theme uploads, applies, and the mode control works inside Explore themes", async () => {
     const c = await (await browser.newContext({ viewport: { width: 1440, height: 1000 } })).newPage();
     try {

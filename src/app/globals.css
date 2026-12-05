@@ -432,6 +432,11 @@ select:not([multiple], .rl-m-compare select) { appearance: none; text-overflow: 
 @media (min-width: 640px) and (max-width: 767.98px) { .site-header { padding-inline: 20px; } .site-header .icon-btn { width: 32px; } .site-header .support-link { padding: 0 5px; } .site-header .rank-btn { padding: 0 10px; } .site-header .rank-more { display: none; } }
 @media (min-width: 768px) and (max-width: 899.98px) { .builder-header { padding-inline: 20px; } .builder-header .icon-btn { width: 32px; } .builder-header .rank-btn { padding: 0 10px; } .builder-header .support-link { padding: 0 5px; } }
 @media (max-width: 429.98px), (min-width: 1024px) and (max-width: 1099.98px) { .page-header .rank-more { display: none; } }
+/* The Data page's signed-out row: where it is full, "Publish" drops "to Explore", and the link to your own page waits for room. */
+.builder-header .own-page { display: inline-block; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 899.98px), (min-width: 1024px) and (max-width: 1099.98px) { .publish-more { display: none; } }
+@media (min-width: 1024px) and (max-width: 1099.98px) { .builder-header .support-label { display: none; } }
+@media (max-width: 899.98px), (min-width: 1024px) and (max-width: 1439.98px) { .builder-header .own-page { display: none; } }
 @media (max-width: 411.98px) { .builder-header .support-link { display: none; } }
 @media (max-width: 389.98px) { .rank-more { display: none; } }
 @media (max-width: 359.98px) { .page-header .remix-word { display: none; } }
