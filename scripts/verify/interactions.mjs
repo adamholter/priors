@@ -905,7 +905,7 @@ try {
       await c.goto(`${BASE}/builder`, { waitUntil: "domcontentloaded" });
       await c.locator(".ranking-list [data-k]").first().waitFor({ timeout: 30000 });
       await c.goto(`${BASE}/settings`, { waitUntil: "domcontentloaded" });
-      await c.locator(".settings-panel").getByRole("button", { name: "Explore themes" }).click();
+      await (await hydrated(c.locator(".settings-panel").getByRole("button", { name: "Explore themes" }))).click();
       const library = c.getByRole("dialog", { name: "Explore themes" });
       await library.waitFor();
       await library.locator("[data-theme-library-mode]").getByRole("button", { name: "Dark", exact: true }).click();
