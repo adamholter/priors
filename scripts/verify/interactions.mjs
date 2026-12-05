@@ -1913,7 +1913,7 @@ try {
       const row = h.locator(".ranking-list [data-k]").first();
       await row.waitFor({ timeout: 30000 });
       assert.match(await h.getByRole("heading", { level: 1 }).innerText(), /^Artificial Analysis Index v\d/);
-      assert.equal(await h.locator(".duel-card").count(), 0, "no ranking game first");
+      assert.equal(await h.locator(".ob-half").count(), 0, "no ranking game first");
       assert.equal(await h.locator("#mix input[aria-label$=weight]").count(), 0, "the mix starts closed");
       assert.equal(await h.getByRole("link", { name: "Publish to Explore" }).count(), 0, "nothing to publish yet");
       assert.equal(await h.getByText("Compare with").count(), 0, "not offered the index you are on");
@@ -1959,7 +1959,7 @@ try {
         const link = r.getByRole("link", { name: "See the data" });
         await link.waitFor({ timeout: 30000 });
         assert.equal(await link.count(), 1, `${viewport.width}px: one data entry`);
-        const box = await link.boundingBox(), duel = await r.locator(".duel-card").first().boundingBox();
+        const box = await link.boundingBox(), duel = await r.locator(".ob-half").first().boundingBox();
         assert.ok(box.y + box.height <= viewport.height, `${viewport.width}px: See the data sits above the fold`);
         assert.ok(box.y > duel.y + duel.height, `${viewport.width}px: the matchup comes first`);
         assert.match(await link.getAttribute("href"), /^\/builder\?i=/, `${viewport.width}px: links to the builder on the default index`);
@@ -1970,24 +1970,236 @@ try {
     }
   });
 
-  await check("rank: tapping a card makes the call, Undo appears only after one, and the list keeps the calls", async () => {
-    const r = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+  // The ranking page in its own browser context, and the way from it to the review list.
+  const rankPage = async (options, prepare) => {
+    const context = await browser.newContext(options);
+    if (prepare) await prepare(context);
+    const r = await context.newPage();
     r.on("pageerror", (e) => errors.push(`${r.url()}: ${e.message}`));
+    return r;
+  };
+  const toReview = async (r) => {
+    await r.goto(`${BASE}/rank`, { waitUntil: "domcontentloaded" });
+    await (await hydrated(r.getByRole("button", { name: "Rank a list instead" }))).click();
+    await r.getByRole("heading", { name: /Does this look right/ }).waitFor({ timeout: 15000 });
+  };
+  /** The review list's models, best first. */
+  const listed = (r) => r.locator(".ob-row").evaluateAll((rows) => rows.map((e) => [e.dataset.model, Number(e.getAttribute("aria-posinset"))]).sort((a, b) => a[1] - b[1]).map((x) => x[0]));
+  const addLongest = async (r, many) => {
+    await r.getByRole("button", { name: /^Choose models/ }).click();
+    const names = await r.locator(".model-options label").evaluateAll((labels, n) => labels.filter((l) => !l.querySelector("input").checked).map((l) => l.querySelector("span").textContent).sort((a, b) => b.length - a.length).slice(0, n), many);
+    for (const name of names) await r.locator(".model-options label", { hasText: name }).first().locator("input").check();
+    await r.getByRole("button", { name: "Use this lineup" }).click();
+    return names;
+  };
+  /** Elements that must show their whole text: inside their own row, not clipped, on screen. */
+  const cutOff = (r, rows, name) => r.evaluate(([rows, name]) => [...document.querySelectorAll(rows)].flatMap((row) => {
+    const el = row.querySelector(name), a = el?.getBoundingClientRect(), b = row.getBoundingClientRect();
+    const bad = !el || !a.width || !a.height || el.scrollWidth > el.clientWidth + 1 || a.top < b.top - 1 || a.bottom > b.bottom + 1 || a.left < -.5 || a.right > Math.min(innerWidth, b.right) + 1;
+    return bad ? [`${el?.textContent ?? row.textContent} (${el ? `${Math.round(a.width)}x${Math.round(a.height)} in ${Math.round(b.width)}x${Math.round(b.height)}` : "no name"})`] : [];
+  }), [rows, name]);
+
+  await check("rank: tapping a model makes the call, Undo appears only after one, and the list keeps the calls", async () => {
+    const r = await rankPage({ viewport: { width: 1280, height: 800 } });
     try {
       await r.goto(`${BASE}/rank`, { waitUntil: "domcontentloaded" });
-      const undo = r.getByRole("button", { name: "Undo", exact: true }), count = r.locator(".bracket-meta > span");
+      const undo = r.getByRole("button", { name: "Undo", exact: true }), count = r.locator(".ob-progress > span"), left = r.locator('.ob-half[data-side="left"]');
       await count.waitFor({ timeout: 30000 });
       assert.match(await count.innerText(), /^1 of /, "starts on the first call");
       assert.equal(await undo.isVisible(), false, "nothing to undo yet");
-      for (let tries = 0; tries < 10 && (await count.innerText()).startsWith("1 "); tries++) { await r.locator(".duel-card.left").click(); await r.waitForTimeout(800); }
-      assert.match(await count.innerText(), /^2 of /, "the card click counted");
+      for (let tries = 0; tries < 10 && (await count.innerText()).startsWith("1 "); tries++) { await left.click(); await r.waitForTimeout(800); }
+      assert.match(await count.innerText(), /^2 of /, "the click counted");
       assert.equal(await undo.isVisible(), true, "Undo appears after a call");
       await undo.click();
-      await r.waitForFunction(() => document.querySelector(".bracket-meta > span")?.textContent?.startsWith("1 "));
-      await r.locator(".duel-card.left").click(); await r.waitForTimeout(800);
+      await r.waitForFunction(() => document.querySelector(".ob-progress > span")?.textContent?.startsWith("1 "));
+      // Keys choose too, and Backspace takes the call back.
+      await r.keyboard.press("ArrowRight"); await r.waitForTimeout(800);
+      assert.match(await count.innerText(), /^2 of /, "an arrow key counted");
+      await r.keyboard.press("Backspace");
+      await r.waitForFunction(() => document.querySelector(".ob-progress > span")?.textContent?.startsWith("1 "));
+      await left.click(); await r.waitForTimeout(800);
+      // The calls survive a reload.
+      await r.reload({ waitUntil: "domcontentloaded" });
+      await r.waitForFunction(() => document.querySelector(".ob-progress > span")?.textContent?.startsWith("2 "), null, { timeout: 20000 });
       await r.getByRole("button", { name: "Rank a list instead" }).click();
       await r.getByRole("heading", { name: /Does this look right/ }).waitFor({ timeout: 10000 });
-      assert.match(await r.locator(".onboard-intro > p").innerText(), /your 1 call/, "the call is kept");
+      assert.match(await r.locator(".ob-head > p").innerText(), /your 1 call/, "the call is kept");
+      await r.getByRole("button", { name: /^Compare more pairs/ }).click();
+      await r.getByText("Up to 6 more calls. Your earlier calls are kept.").waitFor({ timeout: 10000 });
+      assert.equal(await r.getByRole("link", { name: "See the data" }).count(), 0, "no way out to the data from the extra calls");
+      await r.getByRole("button", { name: "Done, back to my ranking" }).click();
+      await r.getByRole("heading", { name: /Does this look right/ }).waitFor({ timeout: 10000 });
+    } finally { await r.context().close(); }
+  });
+
+  await check("rank: dragging a matchup toward a model chooses it, and letting go early does not", async () => {
+    const r = await rankPage({ viewport: { width: 1280, height: 800 } });
+    try {
+      await r.goto(`${BASE}/rank`, { waitUntil: "domcontentloaded" });
+      const count = r.locator(".ob-progress > span"), left = await hydrated(r.locator('.ob-half[data-side="left"]'));
+      const box = await left.boundingBox(), x = box.x + box.width * .8, y = box.y + box.height / 2;
+      await r.mouse.move(x, y); await r.mouse.down(); await r.mouse.move(x - 40, y, { steps: 5 });
+      assert.equal(await left.getAttribute("data-state"), "lean", "the half leans");
+      await r.mouse.up(); await r.waitForTimeout(800);
+      assert.match(await count.innerText(), /^1 of /, "letting go early cancels");
+      await r.mouse.move(x, y); await r.mouse.down(); await r.mouse.move(x - 140, y, { steps: 8 });
+      assert.equal(await left.getAttribute("data-state"), "armed", "past the threshold it locks");
+      await r.mouse.up();
+      await r.waitForFunction(() => document.querySelector(".ob-progress > span")?.textContent?.startsWith("2 "), null, { timeout: 5000 });
+    } finally { await r.context().close(); }
+  });
+
+  await check("rank: the review list moves by drag, arrows and keys, Escape puts a dragged model back, and the order is kept", async () => {
+    const r = await rankPage({ viewport: { width: 1280, height: 900 } });
+    try {
+      await toReview(r);
+      const before = await listed(r), row = (id) => r.locator(`.ob-row[data-model="${id}"]`);
+      // Two columns: the right arrow moves a whole column, up and down one place.
+      await row(before[0]).locator(".ob-grab").focus();
+      await r.keyboard.press("ArrowRight");
+      assert.equal((await listed(r)).indexOf(before[0]), Math.ceil(before.length / 2), "a column over");
+      await r.keyboard.press("ArrowLeft");
+      await row(before[1]).locator(".ob-grab").focus(); await r.keyboard.press("ArrowUp");
+      assert.deepEqual((await listed(r)).slice(0, 2), [before[1], before[0]], "one place up");
+      await row(before[1]).hover(); await row(before[1]).getByRole("button", { name: / down$/ }).click();
+      assert.deepEqual(await listed(r), before, "the button moves it back");
+      await r.waitForTimeout(600);
+      const drag = async (finish) => {
+        const box = await row(before[0]).locator(".ob-row-name").boundingBox(), x = box.x + 10, y = box.y + box.height / 2;
+        await r.mouse.move(x, y); await r.mouse.down(); await r.mouse.move(x, y + 3 * 54, { steps: 10 });
+        await finish(); await r.waitForTimeout(600);
+      };
+      await drag(async () => { await r.keyboard.press("Escape"); await r.mouse.up(); });
+      assert.deepEqual(await listed(r), before, "Escape cancels the drag");
+      await drag(() => r.mouse.up());
+      const after = await listed(r);
+      assert.equal(after.indexOf(before[0]), 3, "dropped three places down");
+      assert.deepEqual(await r.evaluate(() => JSON.parse(localStorage.getItem("priors:lineup")).lineup), after, "the order is kept");
+    } finally { await r.context().close(); }
+  });
+
+  await check("rank: a returning visitor starts at the list, with Rank in pairs; How it works opens, steps and closes", async () => {
+    const r = await rankPage({ viewport: { width: 1280, height: 900 } });
+    try {
+      // A saved mix, as a finished search leaves one: today's AA index, from the link past the ranking.
+      await r.goto(`${BASE}/rank`, { waitUntil: "domcontentloaded" });
+      const mix = new URL(await r.getByRole("link", { name: "See the data" }).getAttribute("href"), BASE).searchParams.get("i");
+      await r.context().addCookies([{ name: "priors:mix", value: encodeURIComponent(mix), domain: new URL(BASE).hostname, path: "/" }]);
+      await r.reload({ waitUntil: "domcontentloaded" });
+      await r.getByRole("heading", { name: /What are your priors/ }).waitFor({ timeout: 30000 });
+      await (await hydrated(r.getByRole("button", { name: "How it works" }))).click();
+      const how = r.locator("dialog.ob-intro[open]");
+      await how.waitFor();
+      await how.getByRole("button", { name: /Share your leaderboard/ }).click();
+      assert.equal(await how.locator(".ob-demo-cards img").count(), 3, "the third step shows the cards");
+      await how.getByRole("button", { name: /Start choosing/ }).click();
+      await how.waitFor({ state: "hidden" });
+      await r.getByRole("button", { name: /^Rank in pairs/ }).click();
+      await r.getByRole("region", { name: "Head-to-head matchups" }).waitFor({ timeout: 10000 });
+      await r.getByRole("button", { name: "Rank a list instead" }).click();
+      await r.getByRole("button", { name: /^Compare more pairs/ }).waitFor({ timeout: 10000 });
+    } finally { await r.context().close(); }
+  });
+
+  await check("rank: the search ends on the finish; closing it leaves the result, and a visitor from a published page sees how alike they are", async () => {
+    const r = await rankPage({ viewport: { width: 1280, height: 900 } }, (c) => c.addInitScript(() => { try { localStorage.setItem("priors:via", JSON.stringify({ handle: "someone", name: "Someone", top: [], ids: ["gpt-6-astra", "claude-opus-5.5", "claude-fable-5.2"] })); } catch { /* about:blank */ } }));
+    try {
+      await toReview(r);
+      await r.getByRole("radio", { name: "Knowledge" }).click();
+      await r.getByRole("button", { name: /find my index/ }).click();
+      const finish = r.locator("dialog.ob-finish[open]");
+      await finish.waitFor({ timeout: 90000 });
+      assert.match(await finish.locator(".finish-comparison").innerText(), /% similarity to @someone/);
+      await finish.getByRole("button", { name: "Close result" }).click();
+      await finish.waitFor({ state: "hidden" });
+      await r.waitForTimeout(1500);
+      assert.equal(await finish.count(), 0, "it stays closed");
+      assert.match(await r.locator(".ob-mix-head h2").innerText(), /^Knowledge fit · \d+ benchmarks$/);
+      const explore = r.locator(".ob-result").getByRole("link", { name: /^Explore/ }).first();
+      assert.match(await explore.getAttribute("href"), /^\/builder\?.*focus=knowledge/);
+      await r.locator(".ob-result").getByText("How this fit was calculated").click();
+      await r.getByRole("button", { name: "Change my order" }).click();
+      await r.getByRole("heading", { name: /Does this look right/ }).waitFor({ timeout: 10000 });
+      assert.equal(await r.getByRole("radio", { name: "Knowledge" }).getAttribute("aria-checked"), "true", "the focus is kept");
+    } finally { await r.context().close(); }
+  });
+
+  await check("rank: on phones both sides of the search, the review list and a matchup name every model in full, the longest names too", async () => {
+    for (const width of [320, 390]) {
+      const r = await rankPage({ viewport: { width, height: 844 }, hasTouch: true, isMobile: true });
+      try {
+        await toReview(r);
+        const long = await addLongest(r, 2);
+        await r.waitForTimeout(600);
+        assert.deepEqual(await cutOff(r, ".ob-row", ".ob-row-name"), [], `${width}px: the review list`);
+        // A tapped row shows its arrows, which leave the name less room.
+        await r.locator(".ob-row", { hasText: long[0] }).locator(".ob-grab").tap();
+        await r.waitForTimeout(600);
+        assert.deepEqual(await cutOff(r, ".ob-row", ".ob-row-name"), [], `${width}px: a tapped row`);
+        await r.getByRole("button", { name: /find my index/ }).click();
+        await r.locator('.ob-slope-body path:not([data-state="idle"])').first().waitFor({ state: "attached", timeout: 45000 });
+        await r.waitForTimeout(700);
+        assert.equal(await r.locator(".ob-left li").count(), await r.locator(".ob-right > div").count());
+        assert.deepEqual(await cutOff(r, ".ob-left li", ".ob-l-name"), [], `${width}px: your order`);
+        assert.deepEqual(await cutOff(r, ".ob-right > div", ".ob-r-name"), [], `${width}px: the fit`);
+        for (const name of long) assert.equal(await r.locator(".ob-l-name", { hasText: name }).isVisible(), true, `${width}px: ${name} is named on your side`);
+        assert.ok(await r.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}px: no sideways scroll`);
+      } finally { await r.context().close(); }
+    }
+    // A matchup between the two longest names, put in place of the top two on a short phone.
+    const probe = await rankPage({ viewport: { width: 320, height: 640 } });
+    try {
+      await probe.goto(`${BASE}/rank`, { waitUntil: "domcontentloaded" });
+      const pair = await probe.locator(".ob-name").allInnerTexts();
+      await probe.context().route("**/rank", async (route) => { const res = await route.fetch(); const long = ["HyperNova 60B 2605 (High, Based on gpt-oss-120b)", "NVIDIA Nemotron 3 Nano 30B A3B (Non-reasoning)"]; let body = await res.text(); pair.forEach((name, i) => { body = body.replaceAll(name, long[i]); }); await route.fulfill({ response: res, body }); });
+      await probe.reload({ waitUntil: "domcontentloaded" });
+      await probe.locator(".ob-name", { hasText: "HyperNova" }).waitFor({ timeout: 30000 });
+      await probe.waitForTimeout(2600);
+      assert.deepEqual(await cutOff(probe, ".ob-half", ".ob-in"), [], "320px: both long names sit inside their halves");
+    } finally { await probe.context().close(); }
+  });
+
+  await check("rank: Choose models fits a 320px phone, long names and all", async () => {
+    const r = await rankPage({ viewport: { width: 320, height: 640 } });
+    try {
+      await toReview(r);
+      await r.getByRole("button", { name: /^Choose models/ }).click();
+      await r.locator(".model-options label").first().waitFor();
+      const bad = await r.evaluate(() => {
+        const list = document.querySelector(".model-options"), edge = list.getBoundingClientRect().right;
+        return { list: list.scrollWidth - list.clientWidth, past: [...list.querySelectorAll("label")].filter((l) => l.getBoundingClientRect().right > edge + .5).length, clipped: [...list.querySelectorAll("label span")].filter((s) => s.scrollWidth > s.clientWidth + 1).map((s) => s.textContent).slice(0, 3) };
+      });
+      assert.deepEqual(bad, { list: 0, past: 0, clipped: [] });
+    } finally { await r.context().close(); }
+  });
+
+  await check("rank: a line to a model out of place is its lab color, thin and faded, with the place you gave it beside it, not a red dashed line", async () => {
+    const r = await rankPage({ viewport: { width: 1280, height: 900 } });
+    try {
+      await toReview(r);
+      // The last model moved to the top: the first mixes the search tries cannot place it.
+      const order = await listed(r);
+      await r.locator(`.ob-row[data-model="${order.at(-1)}"] .ob-grab`).focus();
+      for (let i = 1; i < order.length; i++) await r.keyboard.press("ArrowUp");
+      await r.getByRole("button", { name: /find my index/ }).click();
+      await r.locator('.ob-slope-body path[data-state="off"]').first().waitFor({ timeout: 45000 });
+      const seen = await r.evaluate(() => {
+        document.getAnimations().forEach((a) => { try { a.finish(); } catch { /* endless */ } });
+        const paths = [...document.querySelectorAll(".ob-slope-body path")].map((p) => { const s = getComputedStyle(p); return { state: p.dataset.state, dash: s.strokeDasharray, color: s.stroke, width: parseFloat(s.strokeWidth), opacity: Number(s.opacity) }; });
+        const probe = document.body.appendChild(Object.assign(document.createElement("i"), { style: "color:var(--danger)" })), danger = getComputedStyle(probe).color; probe.remove();
+        return { paths, danger, marked: [...document.querySelectorAll(".ob-wanted")].filter((m) => m.textContent.startsWith("#")).length, placed: Number(document.querySelector(".ob-numbers [data-placed]").dataset.placed) };
+      });
+      const off = seen.paths.filter((p) => p.state === "off"), level = seen.paths.filter((p) => p.state === "matched");
+      assert.ok(off.length > 0, "some models are out of place");
+      assert.ok(off.every((p) => p.dash === "none" && p.color !== seen.danger), `no red dashed lines: ${JSON.stringify(off[0])}`);
+      assert.ok(off.every((p) => p.opacity < .7 && p.width < 2), `thin and faded: ${JSON.stringify(off[0])}`);
+      assert.ok(level.every((p) => p.opacity === 1 && p.width >= 2.5), "settled lines stand out");
+      // Nothing is hidden: every line is drawn, and each one out of place says where you put the model.
+      assert.equal(seen.paths.length, order.length);
+      assert.equal(seen.marked, off.length);
+      assert.equal(seen.placed, level.length);
+      await r.getByRole("button", { name: "Stop & reorder" }).click();
+      await r.getByRole("heading", { name: /Does this look right/ }).waitFor({ timeout: 10000 });
     } finally { await r.context().close(); }
   });
 

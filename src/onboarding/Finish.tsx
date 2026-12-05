@@ -1,48 +1,60 @@
 "use client";
-import { useState } from "react";
+/** The end of a ranking: the screen goes to your number one, beside the share card and what comes next. */
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { IconArrowRight, IconX } from "@tabler/icons-react";
 import type { FitUpdate } from "@/onboarding/optimizer";
-import type { OnboardingModel as Model } from "@/data/client-snapshot";
 import { rankingSimilarity } from "@/onboarding/ranking-metric";
 import { ShareMenu } from "@/components/ShareMenu";
 import "@/components/share-menu.css";
-import { authEnabled, convexEnabled } from "@/app/providers";
 import { track } from "@/lib/analytics";
 import { clearIntent } from "@/lib/publish-intent";
 import type { IndexConfig } from "@/engine";
+import { Arrow, CloseButton, Mark, labStyle, type Describe } from "./parts";
 import { PublishStep } from "./PublishStep";
 import { takeOn } from "./take";
 
-export function Finish({ update, models, cardUrl, resultUrl, publicUrl, reference, referenceLabel = "this page", baseline, baselineLabel = "the benchmark consensus", index, onClose }: { update: FitUpdate; models: Map<string, Model>; cardUrl: string; resultUrl: string; publicUrl: string; reference?: string[]; referenceLabel?: string; baseline?: string[]; baselineLabel?: string; /** The fitted index, to publish. */ index: IndexConfig; onClose: () => void }) {
- const [loaded, setLoaded] = useState(false), [failed, setFailed] = useState(false), [message, setMessage] = useState("");
- const mine = update.ranking.map(r => r.modelId), top = mine.slice(0, 5).map(id => models.get(id)?.name ?? id);
- const similarity = reference ? rankingSimilarity(mine, reference) : null;
- // Without accounts there is nothing to publish to: exploring is the next step.
- const publishes = authEnabled && convexEnabled;
- const take = baseline ? takeOn(mine, baseline, (id) => models.get(id)?.name ?? id, baselineLabel) : { lines: [], hook: "" };
- return <div className="done-body finish">
-  <button type="button" className="finish-close" onClick={onClose} aria-label="Close result"><IconX size={18} /></button>
-  <p className="done-cap">{update.exactMatch ? "Order matched" : `Closest fit, ${Math.round(update.fitScore)}%`} · {update.benchmarkCount} benchmarks</p>
-  <h2 id="done-heading">Your index <em>is ready.</em></h2>
-  {take.lines.length > 0 && <ul className="finish-take">{take.lines.map((l) => <li key={l}>{l}</li>)}</ul>}
-  <div className="finish-card" aria-busy={!loaded && !failed}>
-   {!loaded && !failed && <div className="finish-placeholder"><span>My priors</span><ol>{top.slice(0, 3).map(n => <li key={n}>{n}</li>)}</ol></div>}
-   {/* eslint-disable-next-line @next/next/no-img-element */}
-   <img key={cardUrl} src={cardUrl} alt={`Your ranking: ${top.join(", ")}`} width={1200} height={630} onLoad={() => { setLoaded(true); setFailed(false); }} onError={() => setFailed(true)} style={{ opacity: loaded ? 1 : 0 }} />
-   {failed && <p role="alert" className="finish-placeholder">The image could not load. <button type="button" onClick={() => { setFailed(false); setLoaded(false); const img = document.querySelector<HTMLImageElement>(".finish-card img"); if (img) img.src = `${cardUrl}&retry=${Date.now()}`; }}>Retry</button></p>}
-  </div>
-  {similarity !== null && reference && <p className="finish-comparison"><strong>{Math.round(similarity)}% similarity</strong> to {referenceLabel}.{mine[0] !== reference[0] && <> Different #1: {models.get(reference[0])?.name}.</>}</p>}
-  {message && <p className="share-status" role="status">{message}</p>}
-  {publishes ? <>
-   <PublishStep index={index} />
-   <div className="finish-more">
-    <ShareMenu imageUrl={cardUrl} link={publicUrl} top={top} note={take.hook} label="Share image" from="onboarding" onMessage={setMessage} />
-    <Link className="finish-private" href={resultUrl as "/builder"} onClick={() => { clearIntent(); track("publish_declined", { from: "onboarding" }); }}>Explore privately <IconArrowRight size={16} aria-hidden="true" /></Link>
-   </div>
-  </> : <div className="finish-actions">
-   <ShareMenu imageUrl={cardUrl} link={publicUrl} top={top} note={take.hook} label="Share your ranking" from="onboarding" onMessage={setMessage} />
-   <Link className="primary-action finish-cta" href={resultUrl as "/builder"}>Explore your index <IconArrowRight size={18} /></Link>
-  </div>}
- </div>;
+/** The share card, with the top three standing in until it arrives. */
+function Card({ url, top }: { url: string; top: string[] }) {
+  const [state, setState] = useState({ url: "", loaded: false, failed: false, retry: 0 });
+  const mine = state.url === url ? state : { url, loaded: false, failed: false, retry: 0 };
+  const img = useRef<HTMLImageElement>(null);
+  // A card that finished loading before React attached its handler would otherwise never appear.
+  useEffect(() => { const el = img.current; if (el?.complete && el.naturalWidth) { const id = requestAnimationFrame(() => setState((s) => ({ ...s, url, loaded: true, failed: false }))); return () => cancelAnimationFrame(id); } }, [url, mine.retry]);
+  return <div className="ob-card" aria-busy={!mine.loaded && !mine.failed}>
+    {!mine.loaded && !mine.failed && <div className="ob-card-wait"><span>My priors</span><ol>{top.slice(0, 3).map((n) => <li key={n}>{n}</li>)}</ol></div>}
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img ref={img} key={`${url}${mine.retry}`} src={mine.retry ? `${url}&retry=${mine.retry}` : url} alt={`Your ranking: ${top.join(", ")}`} width={1200} height={630} onLoad={() => setState({ ...mine, loaded: true, failed: false })} onError={() => setState({ ...mine, loaded: false, failed: true })} style={{ opacity: mine.loaded ? 1 : 0 }} />
+    {mine.failed && <p role="alert" className="ob-card-wait">The image could not load. <button type="button" onClick={() => setState({ ...mine, failed: false, retry: mine.retry + 1 })}>Retry</button></p>}
+  </div>;
+}
+
+export function Finish({ update, info, cardUrl, resultUrl, publicUrl, publishes, reference, referenceLabel = "this page", baseline, baselineLabel, index, onClose }: { update: FitUpdate; info: Describe; cardUrl: string; resultUrl: string; publicUrl: string; /** Whether there is anything to publish to: accounts are set up. */ publishes: boolean; reference?: string[]; referenceLabel?: string; baseline: string[]; baselineLabel: string; /** The fitted index, to publish. */ index: IndexConfig; onClose: () => void }) {
+  const [message, setMessage] = useState("");
+  const mine = update.ranking.map((r) => r.modelId), name = (id: string) => info(id).name, top = mine.slice(0, 5).map(name);
+  const similarity = reference ? rankingSimilarity(mine, reference) : null;
+  const take = takeOn(mine, baseline, name, baselineLabel);
+  const first = info(mine[0]);
+  return <div className="ob-finish-grid">
+    <div className="ob-finish-hero" style={labStyle(first)}>
+      <div className="ob-champ"><Mark m={first} size={132} /><p><span>#1</span>{first.name}</p></div>
+      {take.lines.length > 0 && <ul>{take.lines.map((l) => <li key={l}>{l}</li>)}</ul>}
+    </div>
+    <div className="ob-finish-body">
+      <div><p className="ob-finish-cap num">{update.exactMatch ? "Order matched" : `Closest fit, ${Math.round(update.fitScore)}%`} · {update.benchmarkCount} benchmarks</p><h2 id="done-heading">Your index <em>is ready.</em></h2></div>
+      <Card url={cardUrl} top={top} />
+      {similarity !== null && reference && <p className="finish-comparison"><strong>{Math.round(similarity)}% similarity</strong> to {referenceLabel}.{mine[0] !== reference[0] && <> Different #1: {info(reference[0]).name}.</>}</p>}
+      {message && <p className="share-status" role="status">{message}</p>}
+      {publishes ? <>
+        <PublishStep index={index} />
+        <div className="finish-more">
+          <ShareMenu imageUrl={cardUrl} link={publicUrl} top={top} note={take.hook} label="Share image" from="onboarding" onMessage={setMessage} />
+          <Link className="finish-private" href={resultUrl as "/builder"} onClick={() => { clearIntent(); track("publish_declined", { from: "onboarding" }); }}>Explore privately <Arrow /></Link>
+        </div>
+      </> : <div className="finish-actions">
+        <ShareMenu imageUrl={cardUrl} link={publicUrl} top={top} note={take.hook} label="Share your ranking" from="onboarding" onMessage={setMessage} />
+        <Link className="primary-action finish-cta" href={resultUrl as "/builder"}>Explore your index <Arrow /></Link>
+      </div>}
+    </div>
+    <CloseButton onClose={onClose} label="Close result" />
+  </div>;
 }

@@ -27,13 +27,12 @@ export function resolveSiteTheme(id: string, wantDark: boolean): { preset?: Page
   return { preset, dark: preset.dark };
 }
 
-/** Site tokens for a theme: the page tokens, plus the brand mark and onboarding's surfaces. */
+/** Site tokens for a theme: the page tokens, plus the brand mark and the primary button's hover and depth. */
 export function siteThemeVars(p: PagePreset): Record<string, string> {
   const vars = Object.fromEntries(Object.entries(presetStyle(p)).filter(([k]) => k.startsWith("--")));
   const fill = vars["--indigo-fill"], toward = p.dark ? "#FFFFFF" : "#000000";
   return {
     ...vars, "--brand-i": vars["--indigo"],
-    "--ob-fbfbf9": p.bg, "--ob-ffffff": vars["--white"], "--ob-1a1a1a": p.ink, "--ob-f1f0eb": p.hair2, "--ob-dddbd4": p.hair, "--ob-d9dbd0": p.hair,
     "--indigo-fill-hover": `color-mix(in srgb, ${fill} 86%, ${toward})`, "--indigo-depth-243e8d": `color-mix(in srgb, ${fill} 78%, #000000)`, "--indigo-depth-203778": `color-mix(in srgb, ${fill} 70%, #000000)`,
   };
 }

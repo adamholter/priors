@@ -56,34 +56,48 @@ try {
   assert.equal(card.status(), 200, "/og status");
   assert.match(card.headers()["content-type"], /image\/png/, "/og is a PNG");
 
-  // Onboarding: matchups, review list, search, result, builder.
+  // Onboarding: how it works, matchups, review list, search, finish, builder.
   const fresh = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const rank = await fresh.newPage();
   watch(rank);
   await rank.goto(`${BASE}/rank`, { waitUntil: "domcontentloaded" });
   await rank.getByRole("region", { name: "Head-to-head matchups" }).waitFor();
   // The page is server-rendered: a click before hydration does nothing, so retry until the dialog opens.
-  for (let tries = 0; tries < 10 && !await rank.locator(".intro-dialog[open]").isVisible(); tries++) { await rank.getByRole("button", { name: "How it works" }).click(); await rank.waitForTimeout(800); }
-  await rank.locator(".intro-dialog[open]").waitFor();
+  const how = rank.locator("dialog.ob-intro[open]");
+  for (let tries = 0; tries < 10 && !await how.isVisible(); tries++) { await rank.getByRole("button", { name: "How it works" }).click(); await rank.waitForTimeout(800); }
+  await how.waitFor();
   await rank.keyboard.press("Escape");
-  const left = rank.locator(".duel-card.left");
+  await how.waitFor({ state: "hidden" });
+  const left = rank.locator('.ob-half[data-side="left"]');
   for (let calls = 0; calls < 20 && await left.isVisible(); calls++) { await left.click(); await rank.waitForTimeout(650); }
   await rank.getByRole("heading", { name: /Does this look right/ }).waitFor({ timeout: 10000 });
-  const wanted = await rank.locator(".tactile-row").count();
+  const wanted = await rank.locator(".ob-row").count();
   assert.ok(wanted >= 3, "review list has the lineup");
   await rank.getByRole("button", { name: /Looks right, find my index/ }).click();
   await rank.getByRole("region", { name: "Optimization monitor" }).waitFor();
-  assert.equal(await rank.locator(".ladder-rows i").count(), wanted, "search panel shows one slot per model");
+  assert.equal(await rank.locator(".ob-left li").count(), wanted, "the search shows your order");
+  assert.equal(await rank.locator(".ob-right [data-model]").count(), wanted, "and the fit, one line each");
+  assert.equal(await rank.locator(".ob-slope-body path").count(), wanted);
   await rank.getByRole("status", { name: "Search complete", exact: true }).waitFor({ timeout: 90000 });
-  await rank.locator(".done-dialog[open]").waitFor({ timeout: 5000 });
+  const finish = rank.locator("dialog.ob-finish[open]");
+  await finish.waitFor({ timeout: 5000 });
+  await finish.locator(".ob-card[aria-busy=false] img").waitFor({ timeout: 30000 });
   // Publishing is what finishing leads to, where accounts are set up; the other way on is a choice beside it.
-  const step = rank.locator("[data-publish-step]");
+  const step = finish.locator("[data-publish-step]");
   if (await step.count()) {
     assert.ok(await step.getByRole("button", { name: /^Publish/ }).isVisible(), "Publish is the main action on the result");
-    await rank.getByRole("link", { name: "Explore privately" }).click();
-  } else await rank.getByRole("link", { name: /Explore your index/ }).click();
+    await finish.getByRole("link", { name: "Explore privately" }).click();
+  } else await finish.getByRole("link", { name: /Explore your index/ }).click();
   await rank.waitForURL(/\/builder\?/);
   await rank.locator(".ranking-list [data-k]").first().waitFor({ timeout: 30000 });
+
+  // Just want the data: past the ranking from the first screen.
+  const skipping = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  watch(skipping);
+  await skipping.goto(`${BASE}/rank`, { waitUntil: "networkidle" });
+  await skipping.getByRole("link", { name: "See the data" }).click();
+  await skipping.waitForURL(/\/builder\?/, { timeout: 30000 });
+  await skipping.locator(".ranking-list [data-k]").first().waitFor({ timeout: 30000 });
 
   assert.deepEqual(errors, [], "no page errors");
   console.log(`PASS smoke: ${routes.length + 2} routes, onboarding end to end (${wanted} models), no page errors`);

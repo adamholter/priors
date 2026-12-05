@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { FitUpdate } from "./optimizer";
+import { placedCount, testsOf } from "./view";
 
 type Log = { id: number; text: string };
 type Props = {
@@ -39,38 +40,18 @@ function useTicker(latest: Log | undefined, phase: FitUpdate["phase"] | undefine
   }, [running]);
   return lines;
 }
-function Ticker({ lines }: { lines: { cur: Log; prev?: Log } }) {
-  return <p className="ticker" aria-hidden="true">{lines.prev && <span key={lines.prev.id} className="tick-out">{lines.prev.text}</span>}<span key={lines.cur.id} className="tick-in">{lines.cur.text}</span></p>;
-}
 
-/** The lineup as the mix currently ranks it: one slot per rank, solid once that slot holds the model you put there. */
-function slotsOf(update: FitUpdate | null, wanted: string[]) {
-  const scores = new Map(update?.ranking.map(r => [r.modelId, r.score]) ?? []);
-  const live = update ? [...update.ranking.map(r => r.modelId).filter(id => wanted.includes(id)), ...wanted.filter(id => !scores.has(id))] : wanted;
-  const max = Math.max(1, ...live.map(id => scores.get(id) ?? 0));
-  return live.map((id, i) => ({ id, placed: !!update && wanted[i] === id, size: update ? Math.max(.12, (scores.get(id) ?? 0) / max) : 1 }));
-}
-/** Every test the search can use for this lineup: lit when it is in the mix, stronger with more weight, ringed while the search tries it. */
-function testsOf(update: FitUpdate | null, benchmarks: Props["benchmarks"]) {
-  const weights = update?.weights ?? {}, total = Object.values(weights).reduce((n, w) => n + Math.max(0, w), 0) || 1;
-  const max = Math.max(.0001, ...Object.values(weights)) / total;
-  const trying = benchmarks.find(b => update?.log.endsWith(` ${b.id}`))?.id;
-  return benchmarks.map(b => { const share = Math.max(0, weights[b.id] ?? 0) / total; return { ...b, lit: share > 0, level: share / max, trying: trying === b.id }; });
-}
-
-/** The search-in-progress panel: a mini leaderboard of the lineup beside the candidate tests, one status line at a time. */
+/** The search-in-progress panel: the fit so far, how many models sit where you put them, one status line at a time, and every candidate test. */
 export function SearchMonitor({ update, wanted, logs, elapsed, running, complete, error, benchmarks }: Props) {
   const lines = useTicker(logs.at(-1), update?.phase, running);
-  const slots = slotsOf(update, wanted), tests = testsOf(update, benchmarks);
-  const placed = slots.filter(s => s.placed).length;
-  return <div className="solver-monitor monitor-ladder" role="region" aria-label="Optimization monitor">
-    <span className="sr-only" role="status" aria-label={error ? "Search error" : complete ? "Search complete" : "Search running"}>{error ? "Search stopped" : complete ? "Search complete" : "Searching benchmark combinations"}</span>
-    <div className="monitor-top"><span><i className={running ? "pulse" : ""} />{error ? "SEARCH STOPPED" : complete ? "SEARCH COMPLETE" : "SEARCH IN PROGRESS"}</span><span>{elapsed.toFixed(1)}s</span></div>
-    <Ticker lines={lines} />
-    <div className="ladder" role="img" aria-label={`${placed} of ${wanted.length} models in place, ${update?.benchmarkCount ?? 0} of ${tests.length} tests in the mix`}>
-      <div><span className="mini-cap">Your order</span><div className="ladder-rows">{slots.map((s, i) => <i key={i} className={s.placed ? "placed" : ""} style={{ width: `${s.size * 100}%` }} />)}</div></div>
-      <div><span className="mini-cap">The tests</span><div className="test-dots">{tests.map(t => <i key={t.id} title={t.name} className={`${t.lit ? "on" : ""} ${t.trying ? "trying" : ""}`} style={{ "--level": t.level } as CSSProperties} />)}</div></div>
+  const tests = testsOf(update, benchmarks), placed = placedCount(update, wanted);
+  return <section className="ob-monitor" role="region" aria-label="Optimization monitor">
+    <div className="ob-status">
+      <span className="sr-only" role="status" aria-label={error ? "Search error" : complete ? "Search complete" : "Search running"}>{error ? "Search stopped" : complete ? "Search complete" : "Searching benchmark combinations"}</span>
+      <span>{error ? "Search stopped" : complete ? "Search complete" : "Search in progress"}</span><span className="num">{elapsed.toFixed(1)}s</span>
     </div>
-    <div className="monitor-metrics"><span>{Math.round(update?.fitScore ?? 0)}% <small>fit</small></span><span>{placed}/{wanted.length} <small>in place</small></span><span>{update?.benchmarkCount ?? "—"} <small>of {tests.length || "—"} tests</small></span></div>
-  </div>;
+    <div className="ob-numbers"><p><strong>{Math.round(update?.fitScore ?? 0)}%</strong> <span>fit</span></p><p className="num"><span data-placed={placed}>{placed}/{wanted.length} <small>in place</small></span><span>{update?.benchmarkCount ?? "–"} <small>of {tests.length || "–"} tests</small></span></p></div>
+    <p className="ticker" aria-hidden="true">{lines.prev && <span key={lines.prev.id} className="tick-out">{lines.prev.text}</span>}<span key={lines.cur.id} className="tick-in">{lines.cur.text}</span></p>
+    <div className="ob-tests"><span>The tests</span><div className="test-dots" role="img" aria-label={`${update?.benchmarkCount ?? 0} of ${tests.length} tests in the mix`}>{tests.map((t) => <i key={t.id} title={t.name} className={`${t.lit ? "on" : ""} ${t.trying ? "trying" : ""}`} style={{ "--level": t.level } as CSSProperties} />)}</div></div>
+  </section>;
 }
