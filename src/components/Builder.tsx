@@ -27,7 +27,7 @@ import "./builder.css";
 import { useScatterView } from "./chart/ScoreScatter";
 import { Wordmark } from "./Wordmark";
 import { SiteFooter } from "./SiteFooter";
-import { SiteNav } from "./SiteNav";
+import { PhoneTabs, SiteNav } from "./SiteNav";
 import { MixMenu } from "./MixMenu";
 import { usePageMixes } from "./use-page-mixes";
 import { openCopyOf, openedFromPage, tabPageKey } from "@/lib/page-mixes";
@@ -57,7 +57,7 @@ import { leaving } from "./nav-progress";
 import { VersionNotices, type BuilderNotices } from "./VersionNotices";
 import { ownSavedIndices, upgradeIndex } from "@/lib/version-notices";
 import { SiteSearchButton } from "./SiteSearch";
-import { RankFloat } from "./RankFloat";
+import { RankButton } from "./RankButton";
 import { indexTask } from "@/lib/ranking-task";
 
 /** In the builder, version notices also cover the signed-in user's own page. */
@@ -238,15 +238,15 @@ export function Builder({ snapshot: base, initialIndices }: { snapshot: Snapshot
   return (
     <ChartPaletteContext.Provider value={palette}>
     <div className="builder min-h-dvh">
-      <header className="builder-header grid grid-cols-[auto_minmax(0,1fr)_auto] lg:flex items-center gap-x-4 gap-y-2 px-4 sm:px-8 py-2 lg:py-0 lg:h-14 border-b hairline lg:sticky top-0 bg-bone z-40">
+      <header className="top-bar builder-header grid grid-cols-[auto_minmax(0,1fr)_auto] lg:flex items-center gap-x-2 sm:gap-x-4 gap-y-2 px-4 sm:px-8 py-2 lg:py-0 min-h-14 lg:h-14 border-b hairline lg:sticky top-0 bg-bone z-40">
         <div className="shrink-0 flex items-center gap-5"><Wordmark transitionTypes={["nav-back"]} /><span className="max-sm:hidden"><SiteNav current="builder" /></span><span className="max-xl:hidden w-[220px]"><SiteSearchButton wide /></span><span className="max-sm:hidden xl:hidden"><SiteSearchButton /></span></div>
-        {/* Share and sign-in sit in the header's one row from 880px (the index tabs that once shared a second row are the mix menu now); between phone and that they take a second row; on phones the five-icon site nav is just under the header. */}
-        <div className="col-span-3 row-start-2 max-sm:col-span-1 max-sm:col-start-2 max-sm:row-start-1 max-sm:justify-self-end min-[880px]:col-span-1 min-[880px]:col-start-2 min-[880px]:row-start-1 min-[880px]:justify-self-end lg:w-auto lg:ml-auto flex flex-wrap items-center gap-2 shrink-0">
-          <span className="ml-auto flex items-center gap-2"><ShareCards indices={indices} active={active} top={topNames} hint={shareHint} onOpen={() => setShareHint(false)} /><HeaderAuth indices={indices} canPublish={!pristine} /></span>
+        {/* Rank models, share and sign-in sit in the header's one row from 768px and on phones, whose places are the bar at the bottom; between those they take a second row. */}
+        <div className="col-span-3 row-start-2 max-sm:col-span-1 max-sm:col-start-2 max-sm:row-start-1 max-sm:justify-self-end md:col-span-1 md:col-start-2 md:row-start-1 md:justify-self-end lg:w-auto lg:ml-auto flex flex-wrap items-center gap-2 shrink-0">
+          <span className="ml-auto flex items-center gap-1 sm:gap-2"><RankButton /><ShareCards indices={indices} active={active} top={topNames} hint={shareHint} onOpen={() => setShareHint(false)} /><HeaderAuth indices={indices} canPublish={!pristine} /></span>
         </div>
         <div className="col-start-3 row-start-1 shrink-0"><SettingsButton /></div>
-      <RankFloat /></header>
-      <div className="sm:hidden px-4 border-b hairline"><SiteNav current="builder" mobile /></div>
+      </header>
+      <PhoneTabs current="builder" />
 
       <HighlightContext.Provider value={highlightState}><ScoreAxisContext.Provider value={scoreAxis}>
       <main className={`builder-main grid grid-cols-1 ${mixOpen ? "lg:grid-cols-[360px_minmax(0,1fr)]" : "mix-closed"} gap-10 px-4 sm:px-8 pt-5 lg:pt-8 pb-8 max-w-[1500px] items-start`}>

@@ -24,7 +24,6 @@ import { contendersOf, metricSummary, strengthsSummary, type Summary } from "@/l
 import { MetricSheet, type MetricRow } from "./MetricSheet";
 
 import { linkedLabelScale } from "../chart/label-size";
-import { SplitIcon } from "../chart/SplitIcon";
 
 type SharedSettings = Omit<React.ComponentProps<typeof ChartSettings>, "label" | "mode" | "onChange" | "view" | "onView" | "defaultScale" | "anchor">;
 
@@ -118,8 +117,8 @@ export function GalleryChart({ id, anchor, title, chart, speed, ranked: indexRan
   const formula = useFormulaChart(base, savedView, inputs, ranked), metric = formula.metric, view = formula.view;
   const setMode = (m: "all" | "best") => { if (onOwner) onOwner({ ...owner, mode: m }); else setModeState(m); };
   const bars = view.kind === "bars" && metric?.scale !== "time";
-  // Time per task can also be read one lab at a time.
-  const splittable = id === "tpt" && !formula.custom, split = splittable && !bars && !!view.split;
+  // Time per task can also be read one lab at a time, in a tall screenshot.
+  const splittable = id === "tpt" && !formula.custom;
   // Real-use points (T3 Code) carry how many users stand behind them; Advanced can hide thin samples.
   const minUsers = view.minUsers;
   const keepUsers = useCallback(<P extends { users?: number }>(list: P[]) => minUsers ? list.filter((p) => p.users == null || p.users >= minUsers) : list, [minUsers]);
@@ -129,10 +128,10 @@ export function GalleryChart({ id, anchor, title, chart, speed, ranked: indexRan
   // Deep links carry the chart view (`cv=bars`, `cm=best|all`). Captured once per mount —
   // mirror effects may rewrite the URL before init effects run (and StrictMode mounts twice).
   const linked = useMemo(() => {
-    if (typeof window === "undefined") return { linked: false } as { linked: boolean; sl?: string | null; cv?: string | null; cm?: string | null; cs?: string | null; labelScale?: number; formula?: ReturnType<typeof linkedFormula> };
+    if (typeof window === "undefined") return { linked: false } as { linked: boolean; cv?: string | null; cm?: string | null; cs?: string | null; labelScale?: number; formula?: ReturnType<typeof linkedFormula> };
     const url = new URL(window.location.href);
     return decodeURIComponent(url.hash.slice(1)) === anchor || url.searchParams.get("c") === anchor
-      ? { linked: true, sl: url.searchParams.get("sl"), cv: url.searchParams.get("cv"), cm: url.searchParams.get("cm"), cs: url.searchParams.get("cs"), labelScale: linkedLabelScale(url.searchParams), formula: linkedFormula(url.searchParams) }
+      ? { linked: true, cv: url.searchParams.get("cv"), cm: url.searchParams.get("cm"), cs: url.searchParams.get("cs"), labelScale: linkedLabelScale(url.searchParams), formula: linkedFormula(url.searchParams) }
       : { linked: false };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -140,7 +139,7 @@ export function GalleryChart({ id, anchor, title, chart, speed, ranked: indexRan
   useEffect(() => {
     if (!linked.linked) return;
     const kind = linked.cv === "bars" || linked.cv === "scatter" ? linked.cv : defaultKind;
-    setView({ ...savedView, ...linked.formula, split: linked.sl === "1" || undefined, ...(linked.labelScale != null ? { labelScale: linked.labelScale } : {}), kind: kind === "bars" && (linked.formula || base?.scale !== "time") ? "bars" : "scatter", kindChosen: true, ...((linked.formula || base?.scale === "log" || base?.logOk) && (linked.cs === "log" || linked.cs === "linear") ? { scale: linked.cs } : {}) }, false);
+    setView({ ...savedView, ...linked.formula, ...(linked.labelScale != null ? { labelScale: linked.labelScale } : {}), kind: kind === "bars" && (linked.formula || base?.scale !== "time") ? "bars" : "scatter", kindChosen: true, ...((linked.formula || base?.scale === "log" || base?.logOk) && (linked.cs === "log" || linked.cs === "linear") ? { scale: linked.cs } : {}) }, false);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- URL deep-link init
     if (linked.cm === "best" || linked.cm === "all") setMode(linked.cm);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -151,24 +150,22 @@ export function GalleryChart({ id, anchor, title, chart, speed, ranked: indexRan
     if (decodeURIComponent(url.hash.slice(1)) !== anchor && url.searchParams.get("c") !== anchor) return;
     const kind = bars ? "bars" : "scatter";
     if (kind !== defaultKind) url.searchParams.set("cv", kind); else url.searchParams.delete("cv");
-    if (split) url.searchParams.set("sl", "1"); else url.searchParams.delete("sl");
     if (mode !== defaultMode) url.searchParams.set("cm", mode); else url.searchParams.delete("cm");
     if (!bars && formula.defaultScale && view.scale) url.searchParams.set("cs", view.scale);
     else if (bars || !formula.defaultScale) url.searchParams.delete("cs");
     for (const [key, value] of Object.entries(formula.link)) { if (value) url.searchParams.set(key, value); else url.searchParams.delete(key); }
     window.history.replaceState(null, "", url.toString());
-  }, [bars, split, mode, anchor, defaultMode, defaultKind, formula.defaultScale, view.scale, formula.link.cf, formula.link.cb]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [bars, mode, anchor, defaultMode, defaultKind, formula.defaultScale, view.scale, formula.link.cf, formula.link.cb]); // eslint-disable-line react-hooks/exhaustive-deps
   const kind = bars ? ("bars" as const) : ("scatter" as const);
   const linkParams = { cv: kind !== defaultKind ? kind : undefined, cm: mode !== defaultMode ? mode : undefined, cs: !bars && formula.defaultScale ? view.scale : undefined, extra: formula.link };
   const pts = useMemo(() => (metric ? keepUsers(pickPoints(metric, ranked, mode)) : []), [metric, ranked, mode, keepUsers]);
   const barVisibility = useBarModelVisibility({ metricPoints: allMetricPoints, points: pts, better: metric?.better ?? "higher", ranked, modelOptions: settings?.models });
   const chartModelSettings = bars ? barVisibility.picker : {};
   const toggle = <div className="seg" role="group" aria-label={`${title} chart type`}>
-    <button type="button" aria-pressed={!bars && !split} title="Score vs metric" onClick={() => setView({ ...savedView, kind: "scatter", split: undefined })}><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="4" cy="11" r="1.6" /><circle cx="8" cy="6" r="1.6" /><circle cx="12.5" cy="4" r="1.6" /><circle cx="10" cy="10" r="1.6" /></svg></button>
-    <button type="button" aria-pressed={bars} title="Bar chart" onClick={() => setView({ ...savedView, kind: "bars", split: undefined })}><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="2" y="3" width="3" height="11" /><rect x="6.5" y="6" width="3" height="8" /><rect x="11" y="9" width="3" height="5" /></svg></button>
-    {splittable && <button type="button" aria-pressed={split} title="Split by lab" onClick={() => setView({ ...savedView, kind: "scatter", split: true })}><SplitIcon /></button>}
+    <button type="button" aria-pressed={!bars} title="Score vs metric" onClick={() => setView({ ...savedView, kind: "scatter" })}><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="4" cy="11" r="1.6" /><circle cx="8" cy="6" r="1.6" /><circle cx="12.5" cy="4" r="1.6" /><circle cx="10" cy="10" r="1.6" /></svg></button>
+    <button type="button" aria-pressed={bars} title="Bar chart" onClick={() => setView({ ...savedView, kind: "bars" })}><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="2" y="3" width="3" height="11" /><rect x="6.5" y="6" width="3" height="8" /><rect x="11" y="9" width="3" height="5" /></svg></button>
   </div>;
-  const actions = <>{metric?.scale !== "time" && toggle}<ChartSettings anchor={anchor} splittable={splittable} defaultScale={formula.defaultScale} formula={formula.settings} dataSource={dataSource} minUsers={hasUsers ? { value: minUsers, floor: T3_MIN_USERS, onChange: (v) => setView({ ...savedView, minUsers: v }) } : undefined} label={title} mode={mode} onChange={setMode} view={savedView} onView={setView} {...settings} speedTiers={speedTiers} {...chartModelSettings} /></>;
+  const actions = <>{metric?.scale !== "time" && toggle}<ChartSettings anchor={anchor} defaultScale={formula.defaultScale} formula={formula.settings} dataSource={dataSource} minUsers={hasUsers ? { value: minUsers, floor: T3_MIN_USERS, onChange: (v) => setView({ ...savedView, minUsers: v }) } : undefined} label={title} mode={mode} onChange={setMode} view={savedView} onView={setView} {...settings} speedTiers={speedTiers} {...chartModelSettings} /></>;
   if (!metric) return null;
   const caption = formula.custom && <p className="cap max-sm:px-4">{formula.caption}: <span className="mono text-ink-2">{formula.custom.source}</span></p>;
   if (formula.custom) {

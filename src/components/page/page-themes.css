@@ -1,6 +1,6 @@
 /* ───────────── Edit mode chrome ───────────── */
 .edit-bar { position: sticky; top: 56px; z-index: 9; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 9px 16px; margin: 0; border-bottom: 1px solid var(--hair); background: color-mix(in srgb, var(--indigo) 7%, var(--bone)); font-size: 12.5px; }
-@media (max-width: 639px) { .edit-bar { top: 0; } }
+@media (max-width: 1023px) { .edit-bar { top: 0; } }
 .edit-bar-title { font-weight: 500; color: var(--ink); }
 .edit-bar-status { color: var(--grey); margin-right: auto; }
 /* Section frames: a toolbar row above the live section. Edit chrome always takes its own space (no

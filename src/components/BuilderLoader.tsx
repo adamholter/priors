@@ -1,7 +1,8 @@
 "use client";
 import type { IndexConfig } from "@/engine";
 import { SettingsButton } from "./SiteSettings";
-import { SiteNav } from "./SiteNav";
+import { PhoneTabs, SiteNav } from "./SiteNav";
+import { RankButton } from "./RankButton";
 import { Wordmark } from "./Wordmark";
 import { Builder } from "./Builder";
 import { useEffect } from "react";
@@ -33,14 +34,16 @@ export function BuilderLoader({ initialIndices, preview }: { initialIndices: Ind
   useEffect(() => { void loadECharts(); }, []);
   if (snapshot) return <Builder snapshot={snapshot} initialIndices={initialIndices} />;
   if (preview && !error) return <div className="builder min-h-screen">
-    <header className="builder-header flex items-center gap-5 px-4 sm:px-8 h-14 border-b hairline"><Wordmark /><span className="max-sm:hidden"><SiteNav current="builder" /></span><span className="ml-auto"><SettingsButton /></span></header>
+    <header className="top-bar builder-header flex items-center gap-5 px-4 sm:px-8 h-14 border-b hairline"><Wordmark /><span className="max-sm:hidden"><SiteNav current="builder" /></span><span className="ml-auto flex items-center gap-1 sm:gap-2"><RankButton /><SettingsButton /></span></header>
+    <PhoneTabs current="builder" />
     <main className="builder-main mix-closed grid grid-cols-1 gap-10 px-4 sm:px-8 pt-5 lg:pt-8 pb-8 max-w-[1500px] items-start" aria-busy="true">
       <div className="builder-charts grid gap-10 min-w-0 content-start"><Preview {...preview} /><ChartSkeleton /></div>
     </main>
     <div role="status" className="sr-only">Loading benchmark data…</div>
   </div>;
   return <div className="builder min-h-screen">
-    <header className="builder-header flex items-center px-4 sm:px-8 h-14 border-b hairline"><Wordmark /><span className="ml-auto"><SettingsButton /></span></header>
+    <header className="top-bar builder-header flex items-center px-4 sm:px-8 h-14 border-b hairline"><Wordmark /><span className="ml-auto flex items-center gap-1 sm:gap-2"><RankButton /><SettingsButton /></span></header>
+    <PhoneTabs current="builder" />
     <main className="builder-main grid grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)] gap-10 px-4 sm:px-8 py-8 max-w-[1500px]" aria-busy={!error}>
       <aside className="grid content-start gap-4"><div className="load-bar w-32 h-8" /><div className="load-bar w-full h-4" /><div className="load-bar w-4/5 h-4" /><div className="load-bar w-3/5 h-4" /></aside>
       <section className="grid content-start gap-6"><div className="load-bar w-44 h-8" /><div className="load-bar w-full h-64" /><div className="load-bar w-full h-48" /></section>

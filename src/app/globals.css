@@ -248,11 +248,11 @@ header:has(.account-menu > [aria-expanded="true"]) { z-index: 60; }
 .version-notice-error { margin-top: 6px; color: var(--ink); font-size: 12px; }
 .version-notice :focus-visible { outline: 2px solid var(--indigo); outline-offset: 2px; }
 @keyframes version-notice-in { from { opacity: 0; transform: translateY(6px); } }
-@media (max-width: 640px) { .version-notice { left: 12px; right: 74px; bottom: 14px; width: auto; } }
+@media (max-width: 640px) { .version-notice { left: 12px; right: 74px; bottom: calc(14px + var(--tabs-h, 0px)); width: auto; } .assistant-toast { bottom: calc(24px + var(--tabs-h, 0px)) !important; } }
 @media (prefers-reduced-motion: reduce) { .version-notice { animation: none; } }
 .assistant-icon:disabled { opacity: .4; }
 .assistant-chart figcaption .assistant-chart-expand { width: 22px; height: 22px; margin: -3px -4px -3px 0; }
-@media (max-width: 640px) { .assistant-fab { right: 14px; bottom: 14px; } .assistant-panel, .assistant-panel.is-sized { right: 8px; left: 8px; bottom: 8px; width: auto; height: auto; max-height: min(78dvh, 620px); } .assistant-edge { display: none; } }
+@media (max-width: 640px) { .assistant-fab { right: 14px; bottom: calc(14px + var(--tabs-h, 0px)); } .assistant-panel, .assistant-panel.is-sized { right: 8px; left: 8px; bottom: calc(8px + var(--tabs-h, 0px)); width: auto; height: auto; max-height: min(620px, calc(100dvh - var(--tabs-h, 0px) - 80px)); } .assistant-edge { display: none; } }
 .assistant-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .assistant-icon { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 4px; color: var(--grey); background: none; border: 0; }
 .assistant-icon:hover { color: var(--ink); background: var(--hair-2); }
@@ -414,9 +414,38 @@ select:not([multiple], .rl-m-compare select) { appearance: none; text-overflow: 
 .lab-logo-flip.is-dark{filter:invert(1) hue-rotate(180deg) brightness(.94)}
 .lab-logo-dim.is-dark{filter:brightness(.86)}
 
-/* Rank models: a floating button bottom right (RankFloat). Beside the assistant's round button when the page has one; hidden while its panel is open. */
-.rank-float { position: fixed; right: 20px; bottom: 20px; z-index: 44; display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 18px 0 16px; border-radius: 999px; background: var(--ink); color: var(--white); font-size: 14px; font-weight: 500; text-decoration: none; box-shadow: 0 10px 28px -10px var(--shadow, rgba(0,0,0,.35)); }
-.rank-float:hover { filter: brightness(1.15); }
-body:has(.assistant-fab) .rank-float { right: 80px; }
-body:has(.assistant-panel) .rank-float { display: none; }
-@media print { .rank-float { display: none !important; } }
+/* Rank models: the header's blue button (RankButton). */
+.rank-btn { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 6px; background: var(--indigo-fill); color: var(--on-accent); font-size: 13px; font-weight: 600; white-space: nowrap; text-decoration: none; }
+.rank-btn:hover { filter: brightness(1.12); }
+.rank-btn:focus-visible { outline: 2px solid var(--indigo); outline-offset: 2px; }
+@media print { .rank-btn { display: none; } }
+/* Every header stays one row as the window narrows: tighter controls, then shorter words. On the narrowest phones the Data page's
+   header gives up its heart (the footer keeps Support). */
+@media (max-width: 639.98px) {
+  .rank-btn { gap: 5px; height: 34px; padding: 0 10px; }
+  .top-bar .icon-btn { width: 32px; }
+  .top-bar .support-link { padding: 0 6px; }
+  .top-bar .btn, .top-bar .btn-quiet { padding-inline: 8px; }
+}
+.top-bar .btn, .top-bar .btn-quiet { white-space: nowrap; }
+@media (min-width: 640px) and (max-width: 899.98px) { .top-bar .support-label { display: none; } }
+@media (min-width: 640px) and (max-width: 767.98px) { .site-header { padding-inline: 20px; } .site-header .icon-btn { width: 32px; } .site-header .support-link { padding: 0 5px; } .site-header .rank-btn { padding: 0 10px; } .site-header .rank-more { display: none; } }
+@media (min-width: 768px) and (max-width: 899.98px) { .builder-header { padding-inline: 20px; } .builder-header .icon-btn { width: 32px; } .builder-header .rank-btn { padding: 0 10px; } .builder-header .support-link { padding: 0 5px; } }
+@media (max-width: 429.98px), (min-width: 1024px) and (max-width: 1099.98px) { .page-header .rank-more { display: none; } }
+@media (max-width: 411.98px) { .builder-header .support-link { display: none; } }
+@media (max-width: 389.98px) { .rank-more { display: none; } }
+@media (max-width: 359.98px) { .page-header .remix-word { display: none; } }
+@media (max-width: 339.98px) { .builder-header { padding-inline: 12px; } }
+/* The phone's bottom bar (PhoneTabs): the four places and Search. Whatever else sits at the bottom of the window moves up by its height. */
+.site-tabs { display: none; }
+@media (max-width: 639.98px) {
+  :root:has(.site-tabs) { --tabs-h: calc(56px + env(safe-area-inset-bottom)); }
+  body:has(.site-tabs) { padding-bottom: var(--tabs-h); }
+  .site-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: fixed; inset: auto 0 0; z-index: 35; height: var(--tabs-h); padding-bottom: env(safe-area-inset-bottom); background: var(--bone); border-top: 1px solid var(--hair); view-transition-name: site-tabs; transition: transform .2s ease; }
+  .site-tabs > * { display: grid; place-content: center; justify-items: center; gap: 3px; font-size: 11px; line-height: 1.2; color: var(--ink-2); text-decoration: none; }
+  .site-tabs > [aria-current] { color: var(--ink); font-weight: 600; }
+  /* Out of the way while you read down the page, and while a keyboard is up. */
+  .site-tabs[data-away], body:has(textarea:focus, input:not([type=checkbox], [type=radio], [type=range]):focus) .site-tabs { transform: translateY(100%); }
+}
+@media (prefers-reduced-motion: reduce) { .site-tabs { transition: none; } }
+@media print { .site-tabs { display: none !important; } body { padding-bottom: 0 !important; } }

@@ -26,8 +26,8 @@ for (const [pname, profile] of Object.entries(PROFILES)) for (const scheme of ["
   await p.goto(`${BASE}/builder`, { waitUntil: "domcontentloaded" });
   await p.locator(".chart-toolbar").first().waitFor({ timeout: 60000 });
   await p.waitForTimeout(2500);
-  // The phone site nav pins to the top while you scroll up and hides while you scroll down. A reader who scrolled down to a chart has it
-  // hidden, so end each placement with a small scroll down (net zero) before tapping near the top of the screen.
+  // The phone's bottom bar hides while you scroll down and returns on the way up. A reader who scrolled down to a chart has it hidden,
+  // so end each placement with a small scroll down (net zero) before tapping.
   const hideNav = async () => { await p.evaluate(() => window.scrollBy(0, -16)); await p.waitForTimeout(80); await p.evaluate(() => window.scrollBy(0, 16)); await p.waitForTimeout(260); };
   const tag = `${pname}-${scheme}`;
   const shot = (name) => p.screenshot({ path: `${SHOTS}/${tag}-${name}.png` });

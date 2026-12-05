@@ -55,7 +55,7 @@ import { VIA_KEY } from "@/lib/share";
 import { useNewModels } from "@/lib/seen-models";
 import { avatarSrc } from "@/lib/avatar";
 import { SiteSearchButton } from "../SiteSearch";
-import { RankFloat } from "../RankFloat";
+import { RankButton } from "../RankButton";
 import { indexTask } from "@/lib/ranking-task";
 
 /** Stored shapes come from the Convex validators, so the page and the database can't disagree. */
@@ -255,7 +255,7 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
             const onToggleModel = barModels?.onToggleModel ?? toggleModel;
             const onShowAllModels = barModels?.onShowAllModels ?? (() => updateIndex(SHOW_ALL));
             const onHideAllModels = barModels?.onHideAllModels ?? (() => updateIndex({ excludeModels: pickerIds, onlyModels: undefined }));
-            return <ChartSettings freeTiers={freeTierSettings(snapshot, idx.freeTiers, (freeTiers) => updateIndex({ freeTiers }))} planReading={planReadingSettings(snapshot, idx.planReading, (planReading) => updateIndex({ planReading }))} speedTiers={speedTiers} anchor={anchorOf(title)} defaultScale={barModels ? barModels.defaultScale : "log"} formula={barModels?.formula} splittable={barModels?.splittable} dataSource={{ value: costSourceOf(snapshot, idx.costSource), options: taskMetricOptions(snapshot, "cost"), onChange: (costSource) => updateIndex({ costSource }) }} costBasis={hasSubscriptionPrices(snapshot) ? { value: effectiveBasis(idx.costBasis), onChange: (basis) => updateIndex({ costBasis: basis === "subscription" ? undefined : basis }) } : undefined} subscriptionPlans={planPicker(snapshot, idx, plansPref, (subscriptionPlans) => updateIndex({ subscriptionPlans }))} planResets={planResetsProps(snapshot, idx, resetsOn, updateIndex)} label="Pareto" mode={paretoMode} onChange={(v) => updateIndex({ paretoVariants: v })} {...effortProps} view={paretoView} onView={setParetoView} releasedAfter={idx.releasedAfter} onChangeReleased={(v) => updateIndex({ releasedAfter: v })} models={models} excluded={excluded} onToggleModel={onToggleModel} onShowAllModels={onShowAllModels} onHideAllModels={onHideAllModels} />;
+            return <ChartSettings freeTiers={freeTierSettings(snapshot, idx.freeTiers, (freeTiers) => updateIndex({ freeTiers }))} planReading={planReadingSettings(snapshot, idx.planReading, (planReading) => updateIndex({ planReading }))} speedTiers={speedTiers} anchor={anchorOf(title)} defaultScale={barModels ? barModels.defaultScale : "log"} formula={barModels?.formula} dataSource={{ value: costSourceOf(snapshot, idx.costSource), options: taskMetricOptions(snapshot, "cost"), onChange: (costSource) => updateIndex({ costSource }) }} costBasis={hasSubscriptionPrices(snapshot) ? { value: effectiveBasis(idx.costBasis), onChange: (basis) => updateIndex({ costBasis: basis === "subscription" ? undefined : basis }) } : undefined} subscriptionPlans={planPicker(snapshot, idx, plansPref, (subscriptionPlans) => updateIndex({ subscriptionPlans }))} planResets={planResetsProps(snapshot, idx, resetsOn, updateIndex)} label="Pareto" mode={paretoMode} onChange={(v) => updateIndex({ paretoVariants: v })} {...effortProps} view={paretoView} onView={setParetoView} releasedAfter={idx.releasedAfter} onChangeReleased={(v) => updateIndex({ releasedAfter: v })} models={models} excluded={excluded} onToggleModel={onToggleModel} onShowAllModels={onShowAllModels} onHideAllModels={onHideAllModels} />;
           }} />}</WithView></section>);
           if (s.kind === "speed") return wrap(<section key={s.id} className="chart-panel"><WithView id={`speed-${s.id}`} owner={s.view} onOwner={editing ? (view) => patchSection(s.id, { view }) : undefined}>{(speedView, setSpeedView) => <SpeedChart onView={setSpeedView} anchor={anchorOf(title)} pts={pickPoints(speedChart, speedRanked, paretoMode)} labs={snapshot.labs} view={speedView} title={<div className="flex items-center gap-1.5 min-w-0">{heading(s, title, "text-[21px] sm:text-[24px]")}{speedTierLegend(speedRanked, "speed") && <ChartMethod name="output speed"><span>{speedTierLegend(speedRanked, "speed")}</span></ChartMethod>}</div>} actions={<ChartSettings speedTiers={speedTiers} anchor={anchorOf(title)} label="Speed" {...effortProps} mode={paretoMode} onChange={(v) => updateIndex({ paretoVariants: v })} view={speedView} onView={setSpeedView} releasedAfter={idx.releasedAfter} onChangeReleased={(v) => updateIndex({ releasedAfter: v })} {...modelPicker} />} />}</WithView></section>);
           return null;
@@ -264,12 +264,13 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
     <ChartPaletteContext.Provider value={palette}>
     <div className={`page-root min-h-screen ${editing ? "is-editing" : ""}`} data-dark={preset.dark || undefined} data-family={preset.family ?? "priors"} style={presetStyle(preset, accent) as React.CSSProperties}>
       {customCss && <style>{customCss}</style>}
-      {/* Phones: one short row that scrolls away — logo, share, and a menu for the rest. */}
-      <header className="flex items-center gap-x-6 gap-y-2 px-4 sm:px-8 h-12 sm:h-auto sm:min-h-14 sm:py-2 border-b hairline relative sm:sticky top-0 z-10" style={{ background: surface + "E6", backdropFilter: "blur(8px)" }}>
+      {/* Phones: one short row that scrolls away: logo, Rank models, share, and a menu for the rest. Below 1024px the actions are a second row. */}
+      <header className="top-bar page-header flex sm:flex-wrap items-center gap-x-2 sm:gap-x-3 xl:gap-x-6 gap-y-2 px-4 sm:px-8 h-14 sm:h-auto sm:min-h-14 sm:py-2 border-b hairline relative lg:sticky top-0 z-10" style={{ background: surface + "E6", backdropFilter: "blur(8px)" }}>
         <Wordmark />
-        <span className="text-grey text-[13px] max-sm:hidden">/ {p.handle}</span>
-        <span className="max-sm:hidden"><SiteNav /></span><span className="max-lg:hidden w-[240px]"><SiteSearchButton wide /></span><span className="max-sm:hidden lg:hidden"><SiteSearchButton /></span>
-        <div className="ml-auto hidden sm:flex flex-wrap items-center justify-end gap-3">
+        <span className="text-grey text-[13px] max-xl:hidden">/ {p.handle}</span>
+        <span className="max-sm:hidden"><SiteNav /></span><span className="max-xl:hidden flex-1 min-w-[100px] max-w-[240px]"><SiteSearchButton wide /></span><span className="max-sm:hidden xl:hidden"><SiteSearchButton /></span>
+        <div className="ml-auto hidden sm:flex items-center justify-end gap-2 xl:gap-3 max-lg:w-full">
+          <RankButton />
           <span className="flex items-center">
             {active && <ShareCards compact indices={p.indices} active={active} profile={p} pageUrl={pageUrl.toString()} defaultDesign={p.theme?.cardDesign} top={topNames} pageTheme={p.theme?.preset} />}
             <Link href={compareHref as "/compare"} onClick={() => track("compare_opened", { from: "profile", handle: p.handle })} className="icon-btn" aria-label="Compare" data-tip={isOwner ? "Compare with someone" : `Compare with @${p.handle}`}><CompareIcon /></Link>
@@ -284,19 +285,19 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
           <SettingsButton support={false} pageNote={settingsNote} />
         </div>
         <div className="ml-auto flex sm:hidden items-center gap-1">
+          <RankButton />
           {active && <ShareCards compact indices={p.indices} active={active} profile={p} pageUrl={pageUrl.toString()} defaultDesign={p.theme?.cardDesign} top={topNames} pageTheme={p.theme?.preset} />}
-          <Link href={compareHref as "/compare"} onClick={() => track("compare_opened", { from: "profile", handle: p.handle })} className="icon-btn" aria-label="Compare"><CompareIcon /></Link>
-          {!isOwner && <Link href={builderHref as "/"} onClick={() => track("remix_clicked", { from: "profile", handle: p.handle })} className="btn !px-3 !py-1.5 inline-flex items-center gap-1.5 text-[12.5px]"><RemixIcon size={13} />Remix</Link>}
+          {!isOwner && <Link href={builderHref as "/"} onClick={() => track("remix_clicked", { from: "profile", handle: p.handle })} className="btn !px-3 !py-1.5 inline-flex items-center gap-1.5 text-[12.5px]" aria-label="Remix"><RemixIcon size={13} /><span className="remix-word">Remix</span></Link>}
           <SettingsButton support={false} pageNote={settingsNote} />
           <MobileMenu>
             {isOwner && <Link href={builderHref as "/"} onClick={keepPageKey} className="btn-quiet text-center">Open in builder</Link>}
             <Link href="/explore" className="btn-quiet text-center">Explore rankings</Link>
-            <Link href="/rank" className="btn-quiet text-center">Rank models</Link>
+            <Link href={compareHref as "/compare"} onClick={() => track("compare_opened", { from: "profile", handle: p.handle })} className="btn-quiet text-center">{isOwner ? "Compare with someone" : "Compare"}</Link>
             {isOwner && <button type="button" className="btn text-center" onClick={toggleEditing}>{editing ? "Done editing" : "Edit page"}</button>}
             {isOwner && <button type="button" className="btn-quiet text-center" onClick={openSettings}>Page settings</button>}
           </MobileMenu>
         </div>
-      </header><RankFloat />
+      </header>
       {authEnabled && <OwnerProbe handle={p.handle} onOwner={onOwner} />}
       {editing && <Autosave profile={p} onState={setSaveState} />}
       {editing && <div className="edit-bar" role="region" aria-label="Editing your page">

@@ -21,9 +21,7 @@ import styles from "./ChartSettings.module.css";
 
 const EFFORT_LABELS: Record<string, string> = { none: "none", low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" };
 
-export function ChartSettings({ freeTiers, planReading, speedTiers, label, mode, onChange, efforts, releasedAfter, onChangeReleased, models = [], excluded, onToggleModel, onShowAllModels, onHideAllModels, onShowOnly, view, onView, dataSource, costBasis, planResets, subscriptionPlans, defaultScale, anchor, formula, minUsers, taskColumns, splittable }: {
-  /** Cost and time per task: offer one panel per leading lab and one for the rest. */
-  splittable?: boolean;
+export function ChartSettings({ freeTiers, planReading, speedTiers, label, mode, onChange, efforts, releasedAfter, onChangeReleased, models = [], excluded, onToggleModel, onShowAllModels, onHideAllModels, onShowOnly, view, onView, dataSource, costBasis, planResets, subscriptionPlans, defaultScale, anchor, formula, minUsers, taskColumns }: {
   /** The leaderboard: whether its rows also show cost per task and time per task. */
   taskColumns?: { value: boolean; onChange: (on: boolean) => void };
   /** Data tab: a custom formula for this chart's metric. Omitted where a chart has no formula support. */
@@ -167,7 +165,6 @@ export function ChartSettings({ freeTiers, planReading, speedTiers, label, mode,
   const displayPanel = view && onView && <>
     {defaultScale && scatter && <div className={styles.row}><span id={`${id}-scale-label`}>Scale</span><div className={styles.choice} role="group" aria-labelledby={`${id}-scale-label`}>{(["log", "linear"] as const).map(value => <button key={value} type="button" aria-pressed={(scatter.view.scale ?? defaultScale) === value} onClick={() => scatter.onView({ ...scatter.view, scale: value })}>{value === "log" ? "Log" : "Linear"}</button>)}</div></div>}
     <div className={styles.checks}>
-      {scatter && splittable && check("Split by lab", !!scatter.view.split, on => scatter.onView({ ...scatter.view, split: on || undefined }), "The two labs with the best models each get their own panel, every other lab shares one")}
       {scatter && check("Pareto frontier", scatter.view.frontier, on => scatter.onView({ ...scatter.view, frontier: on, frontierChosen: true }))}
       {scatter && check("Lines between efforts", scatter.view.links, on => scatter.onView({ ...scatter.view, links: on }))}
       {scatter && !!hl?.items.length && check("Highlight guides", scatter.view.guides !== false, on => scatter.onView({ ...scatter.view, guides: on }))}

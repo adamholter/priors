@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EDITOR_MAX, EDITOR_MIN, decodeEditor, encodeEditor, clampSize, ratioOf, readViewParam, sizeForRatio, viewParam } from "./export-editor";
+import { EDITOR_MAX, EDITOR_MIN, decodeEditor, designSize, encodeEditor, clampSize, ratioOf, readViewParam, sizeForRatio, splitShown, viewParam } from "./export-editor";
 import { FRAME_H, FRAME_W, previewCanvas } from "../components/chart/export-frame";
 
 describe("plain link view", () => {
@@ -82,5 +82,24 @@ describe("names arranged by hand", () => {
     expect(Object.keys(decodeEditor(link(Array.from({ length: 100 }, (_, i) => [`m${i}`, 1, 1, null, 0])))!.view!.names!)).toHaveLength(60);
     decodeEditor(link([["__proto__", 1, 1, null, 1]]));
     expect(({} as { dx?: number }).dx).toBeUndefined();
+  });
+});
+
+describe("split by lab", () => {
+  const at = (ratio: string, more: Partial<Parameters<typeof splitShown>[0]> = {}) => splitShown({ splittable: true, ...designSize(ratio)!, ...more });
+  it("is how a tall picture starts, and is offered in no other shape or chart", () => {
+    expect(["4:5", "9:16"].map((r) => at(r))).toEqual([true, true]);
+    expect(["16:9", "3:2", "4:3", "1:1"].map((r) => at(r, { picked: true }))).toEqual([false, false, false, false]);
+    expect(at("4:5", { picked: false })).toBe(false);
+    expect(at("4:5", { splittable: false, picked: true })).toBe(false);
+  });
+  it("leaves a reopened link as it was made until its shape changes", () => {
+    const linked = designSize("4:5")!;
+    expect(at("4:5", { linked })).toBe(false);
+    expect(at("9:16", { linked })).toBe(true);
+    expect(at("4:5", { linked, picked: true })).toBe(true);
+  });
+  it("travels in the link, on and off", () => {
+    for (const split of [true, false, undefined]) expect(decodeEditor(encodeEditor({ ...designSize("4:5")!, ratio: "4:5", view: { split } }))?.view?.split).toBe(split);
   });
 });

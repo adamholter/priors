@@ -7,7 +7,7 @@ import {
   IconRestore, IconTags, IconTrash, IconTypography, IconWand, IconX, IconZoomOut,
 } from "@tabler/icons-react";
 import { LIBRARY_CHOICES, PAGE_PRESETS, THEME_CHOICES, themeById } from "@/lib/page-presets";
-import { EDITOR_RATIOS, ratioOf, sizeForRatio, type EditorState, type EditorView } from "@/lib/export-editor";
+import { EDITOR_RATIOS, isTall, ratioOf, sizeForRatio, splitShown, type EditorState, type EditorView } from "@/lib/export-editor";
 import { PLACE_DEFAULT, cleanPlace } from "@/lib/canvas-editor";
 import { copyLink } from "@/lib/short-link";
 import { ChartPaletteContext, paletteFor, useChartPalette } from "./echarts";
@@ -50,9 +50,12 @@ const SLOP = 5, TITLE_RISE = 5 / 6, TITLE_LINE = 13 / 12, FOOT_RISE = 8 / 11, FO
  * The screenshot editor for fingers: everything in the image is dragged where it should go. A name drags freely (or onto the bin),
  * a tap picks it, two fingers zoom, a long press moves the chart. It reads and writes the same state and link as `CanvasEditor`.
  */
-export default function PhoneEditor({ name, initial, base, showScale, onClose, link, plot, defaultScale = "linear", controls = "scatter", report }: EditorProps & { report: (state: EditorState) => void }) {
+export default function PhoneEditor({ name, initial, base, showScale, onClose, link, plot, defaultScale = "linear", controls = "scatter", splittable, report }: EditorProps & { report: (state: EditorState) => void }) {
   const scatter = controls === "scatter";
-  const [start] = useState<Doc>(() => ({ w: initial.w, h: initial.h, ratio: initial.ratio ?? "free", theme: initial.theme ?? "site", title: initial.title ?? "", place: { ...PLACE_DEFAULT, ...initial.place }, view: initial.view ?? {} }));
+  const [start] = useState<Doc>(() => ({
+    // Opened from the page, a chart that can split by lab starts tall, where that is its default; any other keeps the page's shape.
+    ...(splittable && initial.heading === undefined ? { ratio: "4:5", ...sizeForRatio(initial.w, 4 / 5) } : { w: initial.w, h: initial.h, ratio: initial.ratio ?? "free" }),
+    theme: initial.theme ?? "site", title: initial.title ?? "", place: { ...PLACE_DEFAULT, ...initial.place }, view: initial.view ?? {} }));
   const [hist, setHist] = useState<History>({ past: [], now: start, future: [] }), doc = hist.now, merged = useRef({ key: "", at: 0 });
   /** One undo step per gesture; a run of the same kind of change (a slider, typing) stays one step. */
   const commit = useCallback((next: Doc, merge?: string) => {
@@ -71,7 +74,8 @@ export default function PhoneEditor({ name, initial, base, showScale, onClose, l
 
   // The chart redraws only when something it draws changes: moving a finger must not lay it out again.
   const names = lifted ? { ...doc.view.names, [lifted]: { hidden: true } } : doc.view.names;
-  const viewKey = JSON.stringify({ ...doc.view, names });
+  const canSplit = !!splittable && isTall(doc.w, doc.h), split = splitShown({ splittable, picked: doc.view.split, w: doc.w, h: doc.h, linked: initial.heading === undefined ? undefined : start });
+  const viewKey = JSON.stringify({ ...doc.view, names, split });
   const view = useMemo(() => {
     const out: ScatterView = { ...base, still: true };
     for (const [k, v] of Object.entries(JSON.parse(viewKey) as EditorView)) if (v !== undefined) (out as unknown as Record<string, unknown>)[k] = v;
@@ -87,7 +91,7 @@ export default function PhoneEditor({ name, initial, base, showScale, onClose, l
   const getSvg = () => provided.current?.() ?? chartRef.current?.renderToSVGString();
 
   const state = (): EditorState => ({ w: doc.w, h: doc.h, ratio: doc.ratio, theme: doc.theme === "site" ? undefined : doc.theme, title: doc.title.trim() || undefined, heading, place: cleanPlace(doc.place),
-    view: { scale: showScale ? view.scale : undefined, frontier: !!view.frontier, links: !!view.links, guides: view.guides !== false, density: view.density, labelScale: view.labelScale, allModels: view.allModels || undefined, paretoOnly: view.paretoOnly || undefined, names: doc.view.names } });
+    view: { scale: showScale ? view.scale : undefined, frontier: !!view.frontier, links: !!view.links, guides: view.guides !== false, density: view.density, labelScale: view.labelScale, allModels: view.allModels || undefined, paretoOnly: view.paretoOnly || undefined, split: splittable ? split : undefined, names: doc.view.names } });
   useEffect(() => { report(state()); });
   useEffect(() => { const d = dialog.current; if (d && !d.open) d.showModal(); }, []);
 
@@ -309,11 +313,12 @@ export default function PhoneEditor({ name, initial, base, showScale, onClose, l
       <label className="pe-slider">How many<input type="range" aria-label="Names shown" min={0} max={1} step={0.05} value={view.density} onChange={(e) => set({ density: Number(e.target.value) }, "density")} /></label>
       {nameSize}
       <ul className="pe-scroll pe-models">{modelRows().map(({ dot, on }) => <li key={dot.id}><button type="button" aria-pressed={on} onClick={() => on ? nameEdit(dot.id, { hidden: true }) : showName(dot.id)}><i style={{ background: dot.color }} /><b>{dot.name}</b>{on ? <IconEye size={20} aria-hidden="true" /> : <IconEyeOff size={20} aria-hidden="true" />}</button></li>)}</ul>
-      {doc.view.names && <button type="button" className="pe-wide" onClick={() => set({ names: undefined })}><IconWand size={18} aria-hidden="true" />Place all automatically</button>}
+      {!split && doc.view.names && <button type="button" className="pe-wide" onClick={() => set({ names: undefined })}><IconWand size={18} aria-hidden="true" />Place all automatically</button>}
     </>,
     chart: () => <>
       {showScale && <div className="pe-seg" role="group" aria-label="Scale">{(["log", "linear"] as const).map((s) => <button key={s} type="button" aria-pressed={(view.scale ?? defaultScale) === s} onClick={() => set({ scale: s })}>{s === "log" ? "Log" : "Linear"}</button>)}</div>}
-      {toggle("Pareto frontier", !!view.frontier, (v) => ({ frontier: v }))}{toggle("Effort lines", !!view.links, (v) => ({ links: v }))}{toggle("Guide lines", view.guides !== false, (v) => ({ guides: v }))}
+      {canSplit && toggle("Split by lab", split, (v) => ({ split: v }))}
+      {toggle("Pareto frontier", !!view.frontier, (v) => ({ frontier: v }))}{toggle("Effort lines", !!view.links, (v) => ({ links: v }))}{!split && toggle("Guide lines", view.guides !== false, (v) => ({ guides: v }))}
     </>,
     title: () => <>
       <input className="pe-text" aria-label="Title" value={doc.title} placeholder={name} maxLength={120} enterKeyHint="done" onChange={(e) => edit({ title: e.target.value }, "title")} onKeyDown={(e) => { if (e.key === "Enter") { e.currentTarget.blur(); setSheet(null); } }} />

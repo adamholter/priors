@@ -26,6 +26,7 @@ export type EditorProps = {
   /** The link that reopens this image. Left out for a chart that has no link of its own: Copy link is then not offered. */ link?: (state: EditorState) => string;
   /** A leaderboard's rows, which the desktop editor lays out itself to fit each shape; `heads` names the rows' extra figures and `note` says where they come from. */ board?: { rows: PosterRow[]; heads?: string[]; note?: string };
   marks?: MarkActions;
+  /** A cost or time per task scatter: a tall picture of it splits by lab unless that is switched off. */ splittable?: boolean;
   /** The chart's own controls (star, left out, settings with its model list), shown in the desktop editor's bar. */ tools?: ReactNode;
 };
 
@@ -49,6 +50,7 @@ function SharedImage({ name, initial, base, onClose, plot, onEdit }: EditorProps
   const site = useChartPalette(), preset = initial.theme ? themeById(initial.theme) : undefined, pal = preset ? paletteFor(preset) : site;
   const view: ScatterView = { ...base };
   for (const [k, v] of Object.entries(initial.view ?? ({} as EditorView))) if (v !== undefined) (view as unknown as Record<string, unknown>)[k] = v;
+  view.split = initial.view?.split;
   const heading = initial.heading ?? initial.title ?? name, lines = heading.split("\n"), plain = lines.join(" ");
   const place = initial.place, plotW = size.w + (place?.pw ?? 0), plotH = size.h + (place?.ph ?? 0), geo = placeGeometry(plotW, plotH, place);
   const zoom = initial.view?.text ? plotZoom(size.w, size.h, initial.view.text) : 1;

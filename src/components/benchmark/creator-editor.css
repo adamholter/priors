@@ -62,8 +62,6 @@
   .creator-link-row .inp,.creator-media>.inp{min-height:44px}
 }
 @media (prefers-reduced-motion:reduce){.creator-drop{transition:none}}
-/* the corner button would cover controls */
-body:has([data-creator-bar]) .rank-float{display:none}
 .creator-height .seg>button{padding:6px 10px;font-size:12.5px}
 .creator-report{position:relative}
 .creator-report-pop{position:absolute;right:0;top:calc(100% + 8px);z-index:40;display:grid;gap:10px;justify-items:start;width:min(360px,calc(100vw - 32px));padding:14px;border:1px solid var(--hair);border-radius:8px;background:var(--white);box-shadow:0 18px 50px -24px var(--shadow);font-size:14px}

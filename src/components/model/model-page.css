@@ -10,7 +10,7 @@
 .mp-link:hover { color: var(--indigo); text-decoration: underline; text-underline-offset: 3px; }
 
 /* Tabs */
-.mp-tabbar { position: sticky; top: var(--site-nav-inset, 0px); z-index: 30; background: var(--bone); border-bottom: 1px solid var(--hair); transition: top .2s ease; }
+.mp-tabbar { position: sticky; top: 0; z-index: 30; background: var(--bone); border-bottom: 1px solid var(--hair); }
 .mp-tabbar-in { display: flex; align-items: center; gap: 22px; }
 .mp-tabbar [role="tablist"] { display: flex; gap: 24px; }
 .mp-tabbar [role="tab"] { display: inline-flex; align-items: center; min-height: 46px; margin-bottom: -1px; border-bottom: 2px solid transparent; font-size: 14px; color: var(--ink-2); text-decoration: none; white-space: nowrap; }

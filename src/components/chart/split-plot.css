@@ -1,7 +1,6 @@
-/* The Pareto split by lab (SplitPlot.tsx). The SVG names its fonts for exports; on the page it draws with the loaded faces. */
+/* The Pareto split by lab (SplitPlot.tsx). The SVG names its fonts for exports; in the editor it draws with the loaded faces. */
 .split-plot { line-height: 0; overflow: hidden; }
 .split-plot text[font-family^="Inter"] { font-family: var(--font-inter), Inter, sans-serif; }
 .split-plot text[font-family^="JetBrains"] { font-family: var(--font-jetbrains), "JetBrains Mono", monospace; }
-.split-plot [data-v] { cursor: pointer; }
 .split-plot circle.hot { opacity: 1; stroke: var(--ink); stroke-width: 1.5; }
 .split-plot path.hot { opacity: 1; stroke-width: 2.4; }

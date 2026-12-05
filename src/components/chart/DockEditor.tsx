@@ -7,7 +7,7 @@ import {
   IconLayoutRows, IconLink, IconListNumbers, IconMinus, IconPlus, IconRestore, IconStar, IconStarOff, IconTags, IconTrash, IconWand, IconX,
 } from "@tabler/icons-react";
 import { LIBRARY_CHOICES, PAGE_PRESETS, THEME_CHOICES, themeById } from "@/lib/page-presets";
-import { DESIGN, EDITOR_MAX, EDITOR_RATIOS, TEXT_RANGE, designSize, plotZoom, type EditorState, type EditorView } from "@/lib/export-editor";
+import { DESIGN, EDITOR_MAX, EDITOR_RATIOS, TEXT_RANGE, designSize, isTall, plotZoom, splitShown, type EditorState, type EditorView } from "@/lib/export-editor";
 import { PLACE_DEFAULT, cleanPlace } from "@/lib/canvas-editor";
 import { labLogo } from "@/data/lab-logos";
 import { copyLink } from "@/lib/short-link";
@@ -82,7 +82,7 @@ const keepOnScreen = (el: HTMLElement | null) => {
   if (shift) el.style.marginLeft = `${Math.ceil(shift)}px`;
 };
 
-export default function DockEditor({ name, initial, base, showScale, onClose, link, plot, defaultScale = "linear", controls = "scatter", board: boardData, marks, tools, report }: EditorProps & { report: (state: EditorState) => void }) {
+export default function DockEditor({ name, initial, base, showScale, onClose, link, plot, defaultScale = "linear", controls = "scatter", board: boardData, marks, tools, splittable, report }: EditorProps & { report: (state: EditorState) => void }) {
   const scatter = controls === "scatter";
   const [start] = useState<Doc>(() => {
     // Opened from the page (no heading yet), the picture starts in a shape made for posting; a link keeps its own.
@@ -107,6 +107,7 @@ export default function DockEditor({ name, initial, base, showScale, onClose, li
   const heading = layout?.heading ?? raw, lines = heading.split("\n");
   const plotW = doc.w + (place.pw ?? 0), plotH = doc.h + (place.ph ?? 0), geo = placeGeometry(plotW, plotH, place), W = geo.W, H = geo.H;
   const zoom = !boardData && text != null ? plotZoom(doc.w, doc.h, text) : 1;
+  const canSplit = !!splittable && isTall(doc.w, doc.h), split = splitShown({ splittable, picked: doc.view.split, w: doc.w, h: doc.h, linked: initial.heading === undefined ? undefined : start });
 
   const logos = useLogos(boardData?.rows);
   const rows = useMemo(() => (boardData?.rows ?? []).filter((r) => !doc.board.gone.includes(r.id)).slice(0, doc.board.top), [boardData?.rows, doc.board.gone, doc.board.top]);
@@ -116,7 +117,7 @@ export default function DockEditor({ name, initial, base, showScale, onClose, li
   // The chart redraws only when something it draws changes.
   const [lifted, setLifted] = useState<string | null>(null);
   const names = lifted ? { ...doc.view.names, [lifted]: { ...doc.view.names?.[lifted], hidden: true } } : doc.view.names;
-  const viewKey = JSON.stringify({ ...doc.view, names });
+  const viewKey = JSON.stringify({ ...doc.view, names, split });
   const view = useMemo(() => {
     const out: ScatterView = { ...base, still: true };
     for (const [k, v] of Object.entries(JSON.parse(viewKey) as EditorView)) if (v !== undefined) (out as unknown as Record<string, unknown>)[k] = v;
@@ -124,7 +125,7 @@ export default function DockEditor({ name, initial, base, showScale, onClose, li
   }, [base, viewKey]);
 
   const state = (): EditorState => ({ w: doc.w, h: doc.h, ratio: doc.ratio, theme: doc.theme === "site" ? undefined : doc.theme, title: doc.title.trim() || undefined, heading, place: cleanPlace({ ...PLACE_DEFAULT, ...place }),
-    view: { scale: showScale ? view.scale : undefined, frontier: !!view.frontier, links: !!view.links, guides: view.guides !== false, density: view.density, labelScale: view.labelScale, allModels: view.allModels || undefined, paretoOnly: view.paretoOnly || undefined, names: doc.view.names, text } });
+    view: { scale: showScale ? view.scale : undefined, frontier: !!view.frontier, links: !!view.links, guides: view.guides !== false, density: view.density, labelScale: view.labelScale, allModels: view.allModels || undefined, paretoOnly: view.paretoOnly || undefined, split: splittable ? split : undefined, names: doc.view.names, text } });
   useEffect(() => { if (!draft) report(state()); });
 
   const dialog = useRef<HTMLDialogElement>(null), box = useRef<HTMLDivElement>(null), card = useRef<HTMLDivElement>(null), ghost = useRef<HTMLDivElement>(null);
@@ -140,7 +141,7 @@ export default function DockEditor({ name, initial, base, showScale, onClose, li
   const left = PAD.l + (room.w - PAD.l - PAD.r - W * s) / 2, top = PAD.t + (room.h - PAD.t - PAD.b - H * s) / 2;
 
   // A new chart for each settled size, text size and theme: a resized one can leave a name where the last layout put it.
-  const fresh = `${hist.now.w}x${hist.now.h}/${hist.now.view.text}/${hist.now.theme}`;
+  const fresh = `${hist.now.w}x${hist.now.h}/${hist.now.view.text}/${hist.now.theme}/${split}`;
   const onGeometry = useCallback((g: ChartGeometry) => { geom.current = g; setDrawn((n) => n + 1); }, []);
   // Not memoized: the chart behind may change what it draws (its settings are in the bar), and the plot redraws only when its own inputs do.
   const picture = boardData ? null : <ZoomedPlot key={fresh} plot={plot} view={view} width={plotW} height={plotH} zoom={zoom} chartRef={chartRef} svgRef={provided} onGeometry={onGeometry} />;
@@ -338,11 +339,11 @@ export default function DockEditor({ name, initial, base, showScale, onClose, li
           {Menu("names", <IconTags size={18} aria-hidden="true" />, "Names", "Names", <>
             {range("Names shown", view.density, 0, 1, 0.05, (density) => set({ density }, "density"))}
             {range("Name size", labelScale(view.labelScale), 0.75, 1.75, 0.05, (ls) => set({ labelScale: ls }, "scale"))}
-            {doc.view.names && <button type="button" className="dk-link" onClick={() => set({ names: undefined })}>Place all names automatically</button>}
+            {!split && doc.view.names && <button type="button" className="dk-link" onClick={() => set({ names: undefined })}>Place all names automatically</button>}
           </>)}
           {Menu("chart", <IconAdjustmentsHorizontal size={18} aria-hidden="true" />, "Chart", "Chart", <>
             {showScale && <div className="dk-seg" role="group" aria-label="Scale">{(["log", "linear"] as const).map((sc) => <button key={sc} type="button" aria-pressed={(view.scale ?? defaultScale) === sc} onClick={() => set({ scale: sc })}>{sc === "log" ? "Log" : "Linear"}</button>)}</div>}
-            <div className="dk-checks">{check("Frontier", !!view.frontier, (frontier) => set({ frontier }))}{check("Effort lines", !!view.links, (links) => set({ links }))}{check("Guide lines", view.guides !== false, (guides) => set({ guides }))}</div>
+            <div className="dk-checks">{canSplit && check("Split by lab", split, (on) => set({ split: on }))}{check("Frontier", !!view.frontier, (frontier) => set({ frontier }))}{check("Effort lines", !!view.links, (links) => set({ links }))}{!split && check("Guide lines", view.guides !== false, (guides) => set({ guides }))}</div>
           </>)}
         </>}
         {Menu("theme", <i className="dk-theme-dot" style={{ background: pal.bg, borderColor: pal.ink }} />, "Theme", MAIN.concat(MORE).find((x) => x.id === doc.theme)?.name.replace(/^Priors /, "") ?? "Page", <div className="dk-themes-wrap"><div className="dk-themes" role="group" aria-label="Theme">{[...MAIN, ...(moreThemes ? MORE : [])].map(swatch)}</div><button type="button" className="dk-link" onClick={() => setMoreThemes(!moreThemes)}>{moreThemes ? "Fewer themes" : "More themes"}</button></div>, true)}

@@ -143,7 +143,7 @@ export async function renderBenchmarkChart(full: Snapshot, benchmarkId: string, 
   const frame = linkFrame(q);
   // The screenshot editor's theme wins over the page's look it was copied from.
   const pal = cardPalette(frame?.theme ? { preset: frame.theme } : theme ? { preset: theme } : undefined, frame?.theme ? undefined : scheme === "dark" || scheme === "light" ? scheme : undefined);
-  const draw = (spec: ReturnType<typeof metricSpec>) => c === "cost" && q.get("sl") === "1" && q.get("cv") !== "bars" && spec.pts.length ? renderSplitPng(spec, snapshot.labs, pal, frame) : frame && q.get("cv") !== "bars" ? renderFramedPng(spec, snapshot.labs, pal, frame) : renderChartPng(spec, snapshot.labs, pal, q.get("cv") ?? undefined);
+  const draw = (spec: ReturnType<typeof metricSpec>) => c === "cost" && frame?.view?.split && q.get("cv") !== "bars" && spec.pts.length ? renderSplitPng(spec, snapshot.labs, pal, frame) : frame && q.get("cv") !== "bars" ? renderFramedPng(spec, snapshot.labs, pal, frame) : renderChartPng(spec, snapshot.labs, pal, q.get("cv") ?? undefined);
   const ranked = computeIndex(snapshot, { ...config, variants: "all" }, benchmarkView(snapshot, benchmarkId)).ranked;
   if (!ranked.length) return null;
   const raw = (r: RankedVariant) => r.values[0]?.raw;

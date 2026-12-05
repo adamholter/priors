@@ -219,7 +219,7 @@ export function linkFrame(q: URLSearchParams): LinkFrame | undefined {
   return { w, h, trim: true, ...(view ? { view: { ...view, allModels: q.get("cf") === "all" || undefined } } : {}) };
 }
 
-/** A cost or time per task link copied while split by lab: the same panels the page draws, at the copied shape or the standard card's. */
+/** A cost or time per task screenshot link split by lab (`xe`): the same panels the editor draws, at the copied shape. */
 export async function renderSplitPng(spec: ChartSpec, labs: Lab[], pal: ChartPalette, frame: LinkFrame = { w: LINK_W, h: LINK_H }): Promise<Buffer> {
   const over = frame.view ?? {}, outW = Math.min(EDITOR_MAX, Math.max(EDITOR_MIN.w, frame.w)), outH = Math.min(EDITOR_MAX, Math.max(EDITOR_MIN.h, frame.h));
   const zoom = over.text ? plotZoom(frame.w, frame.h, over.text) : 1, view: ScatterView = { ...DEFAULT_VIEW, labelScale: spec.labelScale, frontier: spec.chart.defaultFrontier ?? DEFAULT_VIEW.frontier };

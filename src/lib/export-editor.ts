@@ -2,7 +2,7 @@ import { FRAME_H, FRAME_W, type ImagePlace } from "../components/chart/export-fr
 import type { LabelPlace } from "../components/chart/scatter-option";
 
 /** What a screenshot link remembers: crop size, theme, title and the chart settings it overrides. Carried in `xe`. */
-export interface EditorView { scale?: "log" | "linear"; frontier?: boolean; links?: boolean; guides?: boolean; density?: number; labelScale?: number; allModels?: boolean; grid?: boolean; paretoOnly?: boolean; /** Model names arranged by hand, by variant id. */ names?: Record<string, LabelPlace>; /** Set by the desktop editor: the text size picked (1 is standard). The chart is then drawn small and enlarged to match the picture (`plotZoom`). */ text?: number }
+export interface EditorView { scale?: "log" | "linear"; frontier?: boolean; links?: boolean; guides?: boolean; density?: number; labelScale?: number; allModels?: boolean; grid?: boolean; paretoOnly?: boolean; /** Model names arranged by hand, by variant id. */ names?: Record<string, LabelPlace>; /** Cost or time per task in a tall picture: one Pareto each for the two leading labs and one for the rest. Left out in the editor means a tall picture splits (`splitShown`). */ split?: boolean; /** Set by the desktop editor: the text size picked (1 is standard). The chart is then drawn small and enlarged to match the picture (`plotZoom`). */ text?: number }
 /** `heading` is the title as drawn (custom title, else the chart name), so a link preview prints exactly what the image did. */
 export interface EditorState { w: number; h: number; ratio?: string; theme?: string; title?: string; heading?: string; view?: EditorView; /** Parts of the image that were moved or resized. */ place?: ImagePlace }
 const PLACE_KEYS = ["tx", "ty", "ts", "px", "py", "pw", "ph", "fx", "fy", "fs"] as const;
@@ -23,6 +23,13 @@ export function plotZoom(w: number, h: number, text: number) {
   return Math.round(Math.max(0.8, Math.min(1.3 * u * text, w / 330, h / (350 / Math.max(1, text)))) * 1000) / 1000;
 }
 export const EDITOR_MIN = { w: 320, h: 220 }, EDITOR_MAX = 2400;
+/** A picture clearly taller than wide, with its title and footer: the shapes a Pareto can split by lab in. */
+export const isTall = (w: number, h: number) => (h + FRAME_H) / (w + FRAME_W) >= 1.2;
+/** Whether the editor's picture is split: only a tall one, where it is the default. A reopened link keeps what it showed until its shape changes. */
+export function splitShown(o: { splittable?: boolean; picked?: boolean; w: number; h: number; /** The size a link opened at. */ linked?: { w: number; h: number } }) {
+  if (!o.splittable || !isTall(o.w, o.h)) return false;
+  return o.picked ?? !(o.linked && o.linked.w === o.w && o.linked.h === o.h);
+}
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(n)));
 /** A link carries this many arranged names at most. */
 const NAMES_MAX = 60;
@@ -51,7 +58,7 @@ export function sizeForRatio(width: number, r: number) {
 export function encodeEditor(s: EditorState): string {
   const v = s.view ?? {};
   const out: Record<string, unknown> = { w: s.w, h: s.h, r: s.ratio && s.ratio !== "free" ? s.ratio : undefined, t: s.theme, ti: s.title || undefined, hd: s.heading && s.heading !== s.title ? s.heading : undefined, am: v.allModels ? 1 : undefined, po: v.paretoOnly ? 1 : undefined,
-    nm: packNames(v.names), tx: v.text, sc: v.scale, fr: v.frontier == null ? undefined : +v.frontier, ln: v.links == null ? undefined : +v.links, gd: v.guides == null ? undefined : +v.guides, de: v.density, ls: v.labelScale };
+    nm: packNames(v.names), sp: v.split == null ? undefined : +v.split, tx: v.text, sc: v.scale, fr: v.frontier == null ? undefined : +v.frontier, ln: v.links == null ? undefined : +v.links, gd: v.guides == null ? undefined : +v.guides, de: v.density, ls: v.labelScale };
   if (s.place && PLACE_KEYS.some((k) => s.place![k] != null)) out.pl = PLACE_KEYS.map((k) => s.place![k] == null ? null : Math.round(s.place![k]! * 10) / 10);
   for (const k of Object.keys(out)) if (out[k] === undefined) delete out[k];
   return btoa(unescape(encodeURIComponent(JSON.stringify(out)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -72,6 +79,7 @@ export function decodeEditor(raw: string | null | undefined): EditorState | null
     if (o.gd != null) view.guides = !!o.gd;
     if (o.am) view.allModels = true;
     if (o.po) view.paretoOnly = true;
+    if (o.sp != null) view.split = !!o.sp;
     if (Array.isArray(o.nm)) {
       const names = (o.nm as unknown[]).slice(0, NAMES_MAX).flatMap((row): [string, LabelPlace][] => {
         if (!Array.isArray(row) || typeof row[0] !== "string" || !row[0] || row[0].length > 160) return [];

@@ -240,6 +240,12 @@ try {
       await group.getByRole("button", { name: /^Edit .* screenshot$/ }).tap();
       const editor = phone.locator("dialog.pe[open]");
       await editor.waitFor({ timeout: 20000 });
+      // The cost chart opens in a tall picture, split by lab; names are dragged on the single chart.
+      await editor.locator('[data-testid="split-plot"] g[data-panel]').first().waitFor({ timeout: 15000 });
+      await editor.locator(".pe-tools button", { hasText: "Chart" }).tap();
+      await editor.locator(".pe-sheet label", { hasText: "Split by lab" }).locator("input").tap();
+      await editor.getByRole("button", { name: "Done" }).tap();
+      await editor.locator('[data-testid="split-plot"]').waitFor({ state: "detached", timeout: 10000 });
       const cdp = await context.newCDPSession(phone);
       const touch = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1 }] });
       const drag = async (from, x, y) => {
@@ -260,9 +266,12 @@ try {
       const stage = await editor.locator(".pe-stage").boundingBox(), other = (await names()).find((n) => n.t === second.t);
       await drag(other, stage.x + stage.width / 2, stage.y + stage.height - 40);
       assert.ok(!(await names()).some((n) => n.t === second.t), `${second.t} is hidden by the bin`);
+      await phone.evaluate(() => navigator.clipboard.writeText(""));
       await editor.getByRole("button", { name: "Copy link", exact: true }).tap();
-      await phone.waitForFunction(() => navigator.clipboard.readText().then((s) => s.includes("xe=")), null, { timeout: 15000 });
-      const link = await phone.evaluate(() => navigator.clipboard.readText());
+      // A long link is shortened over the network before it lands on the clipboard.
+      let link = "";
+      for (let i = 0; i < 100 && !link; i++) { await phone.waitForTimeout(150); link = await phone.evaluate(() => navigator.clipboard.readText()); }
+      assert.match(link, /xe=|\/s\/[A-Za-z0-9]+$/, "the editor's link is copied");
       const again = await context.newPage();
       await again.goto(link, { waitUntil: "domcontentloaded" });
       await again.locator("dialog.xe-viewer[open]").waitFor({ timeout: 20000 });
@@ -289,7 +298,7 @@ try {
       assert.equal(await phone.locator(".ranking-list [data-k]").count(), 10, "a phone shows the top 10 until asked for more");
       await phone.getByRole("button", { name: /^Show all/ }).first().click();
       assert.ok(await phone.locator(".ranking-list [data-k]").count() > 10, "Show all expands the ranking");
-      assert.ok((await phone.locator(".builder-header").evaluate((el) => el.getBoundingClientRect().height)) < 125, "the header stays short"); // two rows: wordmark with share and sign-in, then the five-icon site nav
+      assert.ok((await phone.locator(".builder-header").evaluate((el) => el.getBoundingClientRect().height)) < 70, "the header is one row"); // the places are the bar at the bottom
       assert.equal(await phone.getByText(/^Data as of/).isVisible(), false, "the date moved out of the header");
       const widths = await phone.evaluate(() => [innerWidth, document.documentElement.scrollWidth]);
       assert.ok(widths[1] <= widths[0], `no sideways scroll, ${widths}`);
@@ -760,19 +769,62 @@ try {
     } finally { await c.context().close(); }
   });
 
-  await check("Rank models: a floating button bottom right, not in the header, and not on /rank itself", async () => {
-    const c = await (await browser.newContext({ viewport: { width: 1440, height: 1000 } })).newPage();
+  await check("Rank models is the header's blue button, and not on /rank itself; every header stays one row down to a 320px phone", async () => {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } }), phones = await browser.newContext({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });
+    const desk = await context.newPage(), phone = await phones.newPage();
     try {
+      let c = desk;
       await c.goto(`${BASE}/models`, { waitUntil: "domcontentloaded" });
-      assert.equal(await c.locator(".site-header nav[aria-label=Site] a[href='/rank']").count(), 0, "no header link");
-      const float = c.locator(".rank-float");
-      assert.equal(await float.isVisible(), true, "floating button shown");
-      assert.equal(await float.getAttribute("href"), "/rank");
-      const box = await float.boundingBox();
-      assert.ok(box.x + box.width > 1440 - 40 && box.y + box.height > 1000 - 40, `bottom right: ${JSON.stringify(box)}`);
-      await c.goto(`${BASE}/rank`, { waitUntil: "domcontentloaded" });
-      assert.equal(await c.locator(".rank-float").count(), 0, "not on /rank");
-    } finally { await c.context().close(); }
+      const button = c.locator(".site-header .rank-btn");
+      assert.equal(await button.getAttribute("href"), "/rank");
+      assert.equal(await c.locator(".rank-float").count(), 0, "no floating button");
+      const box = await button.boundingBox();
+      assert.ok(box.y < 56 && box.x > 1440 / 2, `top right: ${JSON.stringify(box)}`);
+      for (const [path, widths] of [["/models", [1024, 768, 640, 390, 320]], ["/benchmarks", [1024, 390]], ["/builder", [1024, 768, 390, 320]]]) {
+        for (const width of widths) {
+          c = width < 640 ? phone : desk;
+          await c.setViewportSize({ width, height: 800 });
+          await c.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded" });
+          await c.locator("header .rank-btn").first().waitFor();
+          if (path === "/builder") await c.locator(".ranking-list [data-k]").first().waitFor({ timeout: 30000 });
+          const m = await c.evaluate(() => {
+            const header = document.querySelector("header"), parts = [...header.querySelectorAll("a,button")].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
+            const clash = parts.some((r, i) => parts.some((o, j) => j > i && r.left < o.right - 1 && o.left < r.right - 1 && r.top < o.bottom - 1 && o.top < r.bottom - 1));
+            return { height: header.getBoundingClientRect().height, outside: parts.some((r) => r.left < -0.5 || r.right > innerWidth + 0.5), clash, sideways: document.documentElement.scrollWidth - innerWidth };
+          });
+          assert.ok(m.height <= 60 && !m.outside && !m.clash && m.sideways <= 0, `${path} at ${width}: ${JSON.stringify(m)}`);
+        }
+      }
+      await desk.goto(`${BASE}/rank`, { waitUntil: "domcontentloaded" });
+      assert.equal(await desk.locator(".rank-btn").count(), 0, "not on /rank");
+    } finally { await context.close(); await phones.close(); }
+  });
+
+  await check("phones: the places are a bar at the bottom, which slides away reading down and returns on the way up, with nothing hidden behind it", async () => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), c = await context.newPage();
+    try {
+      await c.goto(`${BASE}/models`, { waitUntil: "networkidle" });
+      const bar = c.getByRole("navigation", { name: "Site" }).filter({ visible: true });
+      assert.equal(await bar.count(), 1, "one site nav on a phone");
+      assert.deepEqual((await bar.locator("a,button").allInnerTexts()).map((t) => t.trim()), ["Data", "Models", "Benchmarks", "Explore", "Search"]);
+      const top = () => bar.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+      const rest = await top();
+      assert.ok(rest > 844 - 80 && rest < 844 - 40, `at the bottom of the window: ${rest}`);
+      assert.equal(await bar.locator("[aria-current=page]").innerText(), "Models");
+      const scroll = async (dy) => { for (let i = 0; i < 5; i++) { await c.evaluate((d) => window.scrollBy(0, d), dy / 5); await c.waitForTimeout(60); } await c.waitForTimeout(350); };
+      await scroll(900);
+      assert.ok(await top() >= 843, "away while reading down");
+      await scroll(-50);
+      assert.equal(await top(), rest, "back on the way up");
+      await c.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await c.waitForTimeout(700);
+      assert.equal(await top(), rest, "shown at the end of the page");
+      const last = await c.locator("footer").getByRole("link", { name: "Privacy", exact: true }).first().boundingBox();
+      assert.ok(last.y + last.height <= rest, `the last link clears the bar: ${Math.round(last.y + last.height)} vs ${rest}`);
+      await c.evaluate(() => window.scrollTo(0, 0));
+      await bar.getByRole("button", { name: "Search" }).tap();
+      await c.getByRole("dialog", { name: "Search Priors" }).waitFor();
+    } finally { await context.close(); }
   });
 
   await check("model directory: linked from the site nav and every model page, a ranked leaderboard by default, searchable with counts that follow, filtered by lab, rows open the model", async () => {
@@ -1292,14 +1344,11 @@ try {
 
   await check("screenshot editor: the brush opens the dock, the chart's own controls work inside it, the title is typed and dragged, and the link opens the image with Edit reopening it", async () => {
     const { ed, dock, shape } = await openDock("Time per task");
+    await ed.locator('[data-testid="split-plot"] g[data-panel]').first().waitFor({ timeout: 15000 });
     await shape("1:1");
     const b = await ed.locator(".dk-card").boundingBox();
     assert.ok(Math.abs(b.width - b.height) < 3, `1:1 makes the image square, got ${b.width}x${b.height}`);
-    await dock.getByTitle("Split by lab").click();
-    await ed.locator('[data-testid="split-plot"] g[data-panel]').first().waitFor({ timeout: 15000 });
-    assert.ok(await ed.locator('[data-testid="split-plot"] g[data-panel]').count() >= 2, "the split view reaches the picture");
-    await dock.getByTitle("Score vs metric").click();
-    await ed.locator('[data-testid="split-plot"]').waitFor({ state: "detached", timeout: 10000 });
+    assert.equal(await ed.locator('[data-testid="split-plot"]').count(), 0, "a square picture is one chart");
     // Clicking a label in the settings panel must not close it, and Escape there must not close the editor.
     await dock.locator('summary[aria-label="Time per task settings"]').click();
     const menu = ed.locator("details[open] .chart-settings-menu");
@@ -1398,22 +1447,50 @@ try {
     assert.doesNotMatch(page.url(), /task(=|%3D)1/);
   });
 
-  await check("cost per task splits by lab: a panel for each leading lab and one for the rest, every point in color once, and a link and its preview keep it", async () => {
-    const seg = page.getByRole("group", { name: "Cost chart type" }).first();
-    await seg.scrollIntoViewIfNeeded();
-    await seg.getByTitle("Split by lab").click();
-    const plot = page.getByTestId("split-plot").first();
+  await check("split by lab lives only in the screenshot editor: a tall picture starts split, other shapes never are, and the link and its preview keep it either way", async () => {
+    assert.equal(await page.locator('[title="Split by lab"]').count(), 0, "no chart type for it on the page");
+    const settings = await openSettings("Pareto settings");
+    await settings.getByRole("tab", { name: "Display" }).click();
+    assert.equal(await settings.getByText("Split by lab").count(), 0, "nor a setting");
+    await close();
+    const name = "Score vs subscription cost per task", { ed, dock, shape } = await openDock(name);
+    const plot = ed.getByTestId("split-plot");
     await plot.locator("g[data-panel]").first().waitFor({ timeout: 15000 });
-    assert.equal(await plot.locator("g[data-panel]").count(), 3, "two labs and the rest");
-    const asked = (await page.locator('[role="img"][aria-label*="cost per task"]').first().getAttribute("data-points")).split(",").sort();
+    assert.equal(await plot.locator("g[data-panel]").count(), 3, "two labs and the rest, in the 4:5 picture it opens in");
+    const asked = (await ed.locator('[role="img"][aria-label*="cost per task"]').first().getAttribute("data-points")).split(",").sort();
     assert.deepEqual((await plot.locator("[data-v]").evaluateAll((els) => els.map((e) => e.getAttribute("data-v")))).sort(), asked, "each point the chart holds is drawn in color in exactly one panel");
-    const { full } = await copied(() => shareOf(page, "Score vs subscription cost per task").getByRole("button", { name: /copy .*link/i }).click());
-    const url = new URL(full, BASE);
-    assert.equal(url.searchParams.get("sl"), "1", `the link keeps the split (${full.slice(0, 120)})`);
-    const card = await fetch(`${BASE}/og${url.search}`);
-    assert.equal(card.headers.get("content-type"), "image/png", "its preview draws");
-    await seg.getByTitle("Score vs cost").click();
+    const chartMenu = async () => { await dock.getByRole("button", { name: "Chart", exact: true }).click(); return dock.locator(".dk-menu-pop"); };
+    for (const r of ["16:9", "1:1"]) {
+      await shape(r);
+      assert.equal(await plot.count(), 0, `${r} is one chart`);
+      assert.equal(await (await chartMenu()).getByText("Split by lab").count(), 0, `${r} does not offer the split`);
+      await dock.getByRole("button", { name: "Chart", exact: true }).click();
+    }
+    await shape("9:16");
+    await plot.locator("g[data-panel]").first().waitFor({ timeout: 15000 });
+    const linked = async () => {
+      const { full } = await copied(() => dock.getByRole("button", { name: "Copy link", exact: true }).click());
+      const url = new URL(full, BASE), card = await fetch(`${BASE}/og${url.search}`);
+      assert.equal(card.headers.get("content-type"), "image/png", "its preview draws");
+      return { url, card: Buffer.from(await card.arrayBuffer()) };
+    };
+    const on = await linked();
+    await (await chartMenu()).locator("label", { hasText: "Split by lab" }).click();
     await plot.waitFor({ state: "detached", timeout: 10000 });
+    await dock.getByRole("button", { name: "Chart", exact: true }).click();
+    const off = await linked();
+    assert.ok(!on.card.equals(off.card), "the two previews differ");
+    for (const [link, panels] of [[on, 3], [off, 0]]) {
+      const other = await page.context().newPage();
+      await other.goto(`${BASE}${link.url.pathname}${link.url.search}${link.url.hash}`, { waitUntil: "domcontentloaded" });
+      await other.locator("dialog.xe-viewer[open]").waitFor({ timeout: 30000 });
+      await other.waitForFunction(() => document.querySelector("dialog.xe-viewer .xe-card svg"), null, { timeout: 20000 });
+      await other.waitForTimeout(1500);
+      assert.equal(await other.locator('dialog.xe-viewer [data-testid="split-plot"] g[data-panel]').count(), panels, `the link reopens as it was made (${panels} panels)`);
+      await other.close();
+    }
+    await page.bringToFront();
+    await dockClosed();
   });
 
   // A panel the bar opens must be wholly on screen: one that opens off the bottom cannot be used.

@@ -1,23 +1,21 @@
 "use client";
 import Link from "next/link";
 import { WarmLink } from "./WarmLink";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { SITE_PLACES, type SiteId as Id } from "./site-places";
 import { openSiteSearch } from "./SiteSearch";
 import { IconSearch } from "@tabler/icons-react";
 
 /**
- * Site-level links beside the wordmark: the data, the model and benchmark directories, and published pages.
- * Each has an icon (from 1024px; narrower desktop headers have no room) and the page you are on is filled. `mobile` is the phone row under the header: four places and Search, icons with short labels, which slides
- * away while you scroll down and comes back as soon as you scroll up, without going back to the top (`useHeadroom`).
- * Rank models is not here: it is the floating corner button (`RankFloat`), and stays in the footer.
+ * Site-level links: the data, the model and benchmark directories, and published pages. `SiteNav` is the row beside the wordmark; each
+ * has an icon (from 1024px; narrower headers have no room) and the page you are on is filled. `PhoneTabs` is the phone's bar at the
+ * bottom of the window: the same four places and Search. Rank models is not here: it is the header's blue button (`RankButton`).
  */
 const NAV_PLACES = SITE_PLACES.filter((p) => p.id !== "rank");
 /** The two places whose whole page comes down with the click: fetched while the pointer is on its way. */
 const linkFor = (id: Id) => (id === "models" || id === "explore" ? WarmLink : Link);
-export function SiteNav({ current, mobile = false }: { current?: Id; mobile?: boolean }) {
-  if (mobile) return <PhoneNav current={current} />;
+export function SiteNav({ current }: { current?: Id }) {
   return <nav aria-label="Site" className="flex items-center gap-0.5">
     {NAV_PLACES.map((p) => { const L = linkFor(p.id); return <L key={p.id} href={p.href} title={p.title} aria-current={current === p.id ? "page" : undefined}
       className={`inline-flex items-center gap-1.5 px-1.5 lg:px-2.5 py-1.5 rounded-md text-[13px] whitespace-nowrap no-underline ${current === p.id ? "text-ink bg-hair-2" : "text-ink-2 hover:text-ink hover:bg-hair-2/60"}`}>
@@ -25,48 +23,29 @@ export function SiteNav({ current, mobile = false }: { current?: Id; mobile?: bo
   </nav>;
 }
 
-type Mode = "flow" | "shown" | "hidden";
-/**
- * Headroom: the element sits in the page until it scrolls out of view; past that, it is pinned to the top of the window while you scroll up
- * and slides away while you scroll down. A spacer keeps its place in the page so nothing jumps.
- */
-function useHeadroom() {
-  const spot = useRef<HTMLDivElement>(null), bar = useRef<HTMLElement>(null);
-  const [mode, setMode] = useState<Mode>("flow"), [height, setHeight] = useState(0);
-  useLayoutEffect(() => { if (bar.current) setHeight(bar.current.offsetHeight); }, []);
+/** Headroom: the bar slides away while you scroll down and comes back as soon as you scroll up. It also shows at the page's top and end. */
+function useScrolledAway() {
+  const [away, setAway] = useState(false);
   useEffect(() => {
     let lastY = window.scrollY;
     const onScroll = () => {
-      const el = spot.current;
-      if (!el || !el.offsetParent) return; // hidden (wider than a phone)
-      const y = window.scrollY, top = el.getBoundingClientRect().top + y, dy = y - lastY;
+      const y = window.scrollY, dy = y - lastY;
       lastY = y;
-      if (y <= top) { setMode("flow"); return; }
-      if (dy > 3) setMode((m) => (m === "flow" && y < top + el.offsetHeight ? m : "hidden"));
-      else if (dy < -3) setMode("shown");
+      if (y <= 48 || y + window.innerHeight >= document.documentElement.scrollHeight - 4) setAway(false);
+      else if (Math.abs(dy) > 3) setAway(dy > 0);
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
-  return { spot, bar, mode, height };
+  return away;
 }
 
-function PhoneNav({ current }: { current?: Id }) {
-  const { spot, bar, mode, height } = useHeadroom();
-  const pinned = mode !== "flow";
-  // Sticky rows on a page sit under the bar while it is shown (`top: var(--site-nav-inset)`).
-  useEffect(() => {
-    const root = document.documentElement;
-    root.style.setProperty("--site-nav-inset", mode === "shown" && bar.current ? `${bar.current.offsetHeight}px` : "0px");
-    return () => { root.style.removeProperty("--site-nav-inset"); };
-  }, [mode, bar]);
-  return <div ref={spot} className="sm:hidden" style={pinned && height ? { height } : undefined}>
-    <nav ref={bar} aria-label="Site"
-      className={`flex [&>*]:flex-1 ${pinned ? `fixed top-0 inset-x-0 z-40 px-4 bg-bone/95 backdrop-blur border-b hairline transition-transform duration-200 motion-reduce:transition-none ${mode === "hidden" ? "-translate-y-full" : "translate-y-0"}` : "-mx-1"}`}>
-      {NAV_PLACES.map((p) => { const L = linkFor(p.id); return <L key={p.id} href={p.href} aria-current={current === p.id ? "page" : undefined}
-        className={`grid justify-items-center gap-0.5 py-1.5 text-[11px] no-underline ${current === p.id ? "text-ink" : "text-ink-2"}`}>
-        <p.icon size={19} stroke={current === p.id ? 2 : 1.6} aria-hidden="true" />{p.short}</L>; })}
-      <button type="button" onClick={openSiteSearch} className="grid justify-items-center gap-0.5 py-1.5 text-[11px] text-ink-2"><IconSearch size={19} stroke={1.6} aria-hidden="true" />Search</button>
-    </nav>
-  </div>;
+/** The phone's bottom bar (`.site-tabs` in globals.css, which also moves anything else at the bottom of the window above it). */
+export function PhoneTabs({ current }: { current?: Id }) {
+  const away = useScrolledAway();
+  return <nav aria-label="Site" className="site-tabs" data-away={away || undefined}>
+    {NAV_PLACES.map((p) => { const L = linkFor(p.id); return <L key={p.id} href={p.href} aria-current={current === p.id ? "page" : undefined}>
+      <p.icon size={21} stroke={current === p.id ? 2.1 : 1.6} aria-hidden="true" />{p.short}</L>; })}
+    <button type="button" onClick={openSiteSearch}><IconSearch size={21} stroke={1.6} aria-hidden="true" />Search</button>
+  </nav>;
 }

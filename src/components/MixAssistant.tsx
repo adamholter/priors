@@ -112,14 +112,22 @@ function Inner({ config, onApply, date, handle }: { config: IndexConfig; onApply
   const latest = useRef(config);
   useEffect(() => { latest.current = config; }, [config]);
   useEffect(() => { if (open) input.current?.focus(); }, [open]);
-  // On one-column screens the round button would sit on top of the mix's sliders, so it steps aside while they pass under it.
+  // On one-column screens the round button would sit on top of the mix's sliders, so it steps aside while they pass under it. The panel
+  // is watched by its id, which it keeps while closed; the band at the bottom of the window includes the phone's bottom bar.
   const [overControls, setOverControls] = useState(false);
   useEffect(() => {
-    const controls = document.querySelector(".builder-aside");
+    const controls = document.getElementById("mix");
     if (!controls || !window.matchMedia("(max-width: 1023.98px)").matches) return;
-    const watch = new IntersectionObserver(([e]) => setOverControls(e.isIntersecting), { rootMargin: `-${Math.max(0, window.innerHeight - 80)}px 0px 0px 0px` });
-    watch.observe(controls);
-    return () => watch.disconnect();
+    let watch: IntersectionObserver | undefined;
+    const start = () => {
+      watch?.disconnect();
+      const band = 80 + (document.querySelector<HTMLElement>(".site-tabs")?.offsetHeight ?? 0);
+      watch = new IntersectionObserver(([e]) => setOverControls(e.isIntersecting), { rootMargin: `-${Math.max(0, window.innerHeight - band)}px 0px 0px 0px` });
+      watch.observe(controls);
+    };
+    start();
+    window.addEventListener("resize", start);
+    return () => { window.removeEventListener("resize", start); watch?.disconnect(); };
   }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
