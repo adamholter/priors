@@ -180,3 +180,12 @@ describe("scrape health", () => {
     expect(summarizeLog(log, Date.parse("2026-12-06T00:00:00-05:00"))).toEqual({ runs: 2, quiet: 1, builds: 1, published: 1, wallSec: 49, quietSec: [4] });
   });
 });
+
+describe("scrape health: failure start", () => {
+  it("takes when a streak began from the published snapshot, which predates the cache", async () => {
+    const { snapshotFailingSince } = await import("../ops/scrape-health");
+    const m = snapshotFailingSince({ sources: [{ sourceId: "chessbench", status: "failed", failingSince: "2026-11-22" }, { sourceId: "aa", status: "ok" }] });
+    expect([...m.keys()]).toEqual(["chessbench"]);
+    expect(m.get("chessbench")).toBe(Date.parse("2026-11-22"));
+  });
+});

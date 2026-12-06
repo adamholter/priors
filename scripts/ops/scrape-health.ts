@@ -5,12 +5,18 @@
  *   npm run scrape:health [-- --json]
  */
 import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import os from "node:os";
 import path from "node:path";
 import { loadState } from "../scrape/source-cache";
 
 const HOUR = 3_600_000;
 const ago = (ms: number) => ms < HOUR ? `${Math.round(ms / 60_000)} min` : ms < 48 * HOUR ? `${(ms / HOUR).toFixed(1)} h` : `${(ms / 24 / HOUR).toFixed(1)} days`;
+
+/** When each failing source's streak began, from the published snapshot (`failingSince`, older than the cache can know). */
+export function snapshotFailingSince(snapshot: { sources: { sourceId: string; status: string; failingSince?: string }[] }): Map<string, number> {
+  return new Map(snapshot.sources.filter((r) => r.status === "failed" && r.failingSince).map((r) => [r.sourceId, Date.parse(r.failingSince!)]));
+}
 
 export interface JobDay { runs: number; quiet: number; builds: number; published: number; wallSec: number; quietSec: number[] }
 /** Totals over the log's runs that started after `since`. A run starts at "== <time> scrape" and ends at "== done". */
@@ -38,8 +44,11 @@ if (process.argv[1]?.endsWith("scrape-health.ts")) {
   const now = Date.now();
   const state = loadState();
   const sources = Object.values(state.sources);
-  const failing = sources.filter((s) => !s.ok).sort((a, b) => (a.failingSince ?? a.at) - (b.failingSince ?? b.at))
-    .map((s) => ({ id: s.id, file: s.file, since: new Date(s.failingSince ?? s.at).toISOString(), for: ago(now - (s.failingSince ?? s.at)), tries: s.fails ?? 1, error: (s.error ?? "").slice(0, 160) }));
+  let published = new Map<string, number>();
+  try { published = snapshotFailingSince(JSON.parse(gunzipSync(readFileSync("data/snapshots/latest.json.gz")).toString("utf8"))); } catch { /* not in a checkout */ }
+  const since = (s: (typeof sources)[number]) => Math.min(s.failingSince ?? s.at, published.get(s.id) ?? Infinity);
+  const failing = sources.filter((s) => !s.ok).sort((a, b) => since(a) - since(b))
+    .map((s) => ({ id: s.id, file: s.file, since: new Date(since(s)).toISOString(), for: ago(now - since(s)), tries: s.fails ?? 1, error: (s.error ?? "").slice(0, 160) }));
   const stale = sources.filter((s) => s.ok && now - s.at > 24 * HOUR).map((s) => ({ id: s.id, lastOk: ago(now - s.at) }));
   let job: JobDay | undefined;
   try { job = summarizeLog(readFileSync(path.join(os.homedir(), "priors/logs/scrape.log"), "utf8").slice(-8_000_000), now - 24 * HOUR); } catch { /* no log on this machine */ }
