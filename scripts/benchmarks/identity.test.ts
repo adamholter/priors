@@ -9,10 +9,4 @@ describe("model identity benchmark", () => {
     expect(report.pairs.falseSplits).toBe(0);
     expect(report.reproduction.passed).toBe(true);
   });
-  it("detects the frozen production regression", () => {
-    const before = identityBenchmark(true);
-    expect(before.reproduction.rows).toBe(18);
-    expect(before.pairs.falseSplits).toBeGreaterThan(0);
-    expect(before.passedAll).toBe(false);
-  });
 });

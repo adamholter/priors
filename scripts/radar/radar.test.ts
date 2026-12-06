@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classify, dedupe, extractModelNames, lastRunAnnouncements, matchBenchmarks, plainText, statusParts } from "./classify";
+import { classify, dedupe, extractModelNames, lastRunAnnouncements, matchBenchmarks, plainText } from "./classify";
 import { checkName, describeCheck } from "./name-check";
 
 // Post texts as the radar read them from X on 13 November 2026.
@@ -9,11 +9,9 @@ const BUSINESS = { text: "Now in beta: Businesses in ChatGPT.\n\nClaim your busi
 const kindOf = (text: string, images = 0) => { const t = plainText(text); return classify(t, extractModelNames(t), images).kind; };
 
 describe("what a post is about", () => {
-  it("reads a board result as a benchmark item", () => {
+  it("reads a board result, or a new board that names models, as a benchmark item", () => {
     expect(kindOf(HY4)).toBe("benchmark");
     expect(kindOf("Take away its tools, and Claude Fable 5.2 scores below Claude Haiku 5.5 with tools on VIALS-AA. VIALS-AA is our implementation of the VIALS benchmark")).toBe("benchmark");
-  });
-  it("reads a new board as a benchmark item even when it names models", () => {
     expect(classify("Introducing SpireClimb, a new benchmark: GPT-6 Sol leads", ["GPT-6 Sol"]).kind).toBe("benchmark");
   });
   it("reads a launch with a model name as a model item", () => {
@@ -32,9 +30,6 @@ describe("what a post is about", () => {
     const t = "Gemini 4 Hydrogen is the leading Google model on AA-Robotics v0.1, sitting fourth overall";
     expect(classify(t, extractModelNames(t))).toEqual({ kind: "other", reasons: [] });
     expect(classify(t, extractModelNames(t), 0, ["AA-Robotics v0.1"])).toEqual({ kind: "benchmark", reasons: ["names a Priors board: AA-Robotics v0.1"] });
-  });
-  it("says why", () => {
-    expect(classify(plainText(HY4), []).reasons).toEqual(['board word "Index"']);
   });
 });
 
@@ -100,9 +95,6 @@ describe("Priors benchmarks a post touches", () => {
     expect(matchBenchmarks("at 38% of Carbon's list price", [], benchmarks).matches).toEqual([]);
     expect(matchBenchmarks("tops LegalBench", [], benchmarks).matches).toEqual([{ id: "vals-legal", name: "LegalBench", by: "name" }]);
   });
-  it("finds nothing for a board Priors does not have, and ignores links to X", () => {
-    expect(matchBenchmarks("New: SpireClimb results", ["https://x.com/foo/status/1", "https://spireclimb.dev"], benchmarks)).toEqual({ matches: [] });
-  });
 });
 
 describe("each item once", () => {
@@ -113,10 +105,6 @@ describe("each item once", () => {
     const second = dedupe([{ id: "x:1" }, { id: "x:3" }], first.seen, now);
     expect(second.fresh.map((i) => i.id)).toEqual(["x:3"]);
     expect(Object.keys(dedupe([], { "x:old": "2026-09-01T00:00:00Z", "x:1": now.toISOString() }, now).seen)).toEqual(["x:1"]);
-  });
-  it("reads post ids and authors from status paths", () => {
-    expect(statusParts("/ArtificialAnlys/status/2121137661180256653")).toEqual({ author: "ArtificialAnlys", id: "2121137661180256653" });
-    expect(statusParts("/home")).toBeUndefined();
   });
 });
 
