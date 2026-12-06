@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { avatarSrc, fitWithin } from "./avatar";
+import { avatarSrc, fitWithin, serverAvatar } from "./avatar";
 
 describe("avatarSrc", () => {
   it("asks Clerk's image host for twice the shown size", () => {
@@ -23,5 +23,17 @@ describe("fitWithin", () => {
   });
   it("never enlarges", () => {
     expect(fitWithin(100, 80, 512)).toEqual({ width: 100, height: 80 });
+  });
+});
+
+describe("serverAvatar", () => {
+  it("keeps https photos on the known photo hosts", () => {
+    expect(serverAvatar("https://img.clerk.com/abc")).toBe("https://img.clerk.com/abc");
+    expect(serverAvatar("https://small-eel-326.convex.cloud/api/storage/1")).toBe("https://small-eel-326.convex.cloud/api/storage/1");
+    expect(serverAvatar("https://lh3.googleusercontent.com/a/x")).toBe("https://lh3.googleusercontent.com/a/x");
+  });
+  it("drops any other address, so a share card never fetches one a page owner chose", () => {
+    for (const url of ["http://img.clerk.com/abc", "https://169.254.169.254/latest", "http://localhost:3000/x", "https://img.clerk.com.evil.com/a", "https://x.convex.cloud:8443/a", "https://u:p@img.clerk.com/a", "file:///etc/passwd", "not a url", undefined])
+      expect(serverAvatar(url)).toBeUndefined();
   });
 });
