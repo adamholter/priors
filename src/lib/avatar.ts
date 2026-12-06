@@ -15,6 +15,21 @@ export function avatarSrc(url: string, shownPx: number): string {
   } catch { return url; }
 }
 
+/** Hosts a page photo comes from: Clerk sign-in photos, Google account photos and uploads in Convex storage. */
+const AVATAR_HOSTS = [/^img\.clerk\.com$/, /^images\.clerk\.dev$/, /^lh\d\.googleusercontent\.com$/, /^[a-z0-9-]+\.convex\.cloud$/];
+
+/**
+ * A page's photo when the server is to fetch it (share cards draw it with next/og, which downloads the image): https on a known photo
+ * host, else nothing. A page owner can set any string as their photo, so without this a card would fetch any address they name.
+ */
+export function serverAvatar(url: string | undefined): string | undefined {
+  if (!url) return undefined;
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && !u.username && !u.password && !u.port && AVATAR_HOSTS.some((h) => h.test(u.hostname)) ? u.toString() : undefined;
+  } catch { return undefined; }
+}
+
 /** The size to shrink a photo to: it fits inside `max` and keeps its shape, and a smaller photo stays as it is. */
 export function fitWithin(width: number, height: number, max: number): { width: number; height: number } {
   const scale = Math.min(1, max / Math.max(width, height));
