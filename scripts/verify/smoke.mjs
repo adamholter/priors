@@ -19,6 +19,7 @@ try {
 
   // Routes: each loads and shows its landmark.
   const routes = [
+    ["/", () => page.locator(".ranking-list [data-k]").first()],
     ["/builder", () => page.locator(".ranking-list [data-k]").first()],
     ["/explore", () => page.getByRole("heading").first()],
     ["/skill", () => page.getByRole("heading").first()],
@@ -35,6 +36,12 @@ try {
     ["/priorsbench", () => page.getByRole("heading", { name: "Leaderboard", exact: true })],
     ["/privacy", () => page.getByRole("heading").first()],
     ["/settings", () => page.getByRole("heading", { name: "Settings", exact: true })],
+    ["/models", () => page.getByRole("heading").first()],
+    ["/labs/anthropic", () => page.getByRole("heading").first()],
+    ["/compare", () => page.getByRole("heading").first()],
+    ["/3d?a=preset:aa", () => page.locator(".t3d-gl canvas")],
+    ["/support", () => page.getByRole("heading").first()],
+    ["/sitemap", () => page.getByRole("heading").first()],
   ];
   for (const [path, landmark] of routes) {
     const res = await page.goto(BASE + path, { waitUntil: "domcontentloaded" });
