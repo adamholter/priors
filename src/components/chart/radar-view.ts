@@ -6,6 +6,7 @@
 import { EFFORT_ORDER, type Effort, type Lab, type Snapshot } from "../../data/types";
 import { computeIndex, selectVariants, type IndexConfig, type IndexResult, type RankedVariant } from "../../engine";
 import { benchmarkBlurb } from "../../lib/benchmark-blurb";
+import { escapeSvg as esc } from "./export-frame";
 import { categoryName, categoryOrder, normalizeCategory } from "../../data/categories";
 import { radarLabels, textWidth } from "./radar-labels";
 import { fillFromSiblings, formatValue, medianPoints, radarAxes, radarModels, ringLabels, zoomAxes, type RadarAxis, type RadarLayer, type RadarModel, type RadarNorm, type RadarPoint } from "./radar-data";
@@ -204,7 +205,6 @@ export function selectedModels(models: { id: string }[], picked?: string[]) {
 
 export interface RadarSvgPalette { bg: string; ink: string; ink2: string; grey: string; hair: string; ring: string; ghost: string }
 export const SANS = "Inter, system-ui, sans-serif", MONO = "'JetBrains Mono', Menlo, monospace";
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[c]!));
 const r1 = (n: number) => +n.toFixed(1);
 const trim = (s: string, n: number) => s.length > n ? `${s.slice(0, n - 1)}…` : s;
 const spokeAngle = (i: number, n: number) => (i / n) * Math.PI * 2 - Math.PI / 2;

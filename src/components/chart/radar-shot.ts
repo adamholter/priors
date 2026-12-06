@@ -1,4 +1,4 @@
-import { attrSafe } from "./export-frame";
+import { attrSafe, escapeSvg as esc } from "./export-frame";
 import { formatValue, type RadarAxis } from "./radar-data";
 import { radarLabels, textWidth, wrapText } from "./radar-labels";
 import { radarSvg, type RadarSeries, type RadarSvgPalette } from "./radar-view";
@@ -7,7 +7,6 @@ import { radarSvg, type RadarSeries, type RadarSvgPalette } from "./radar-view";
 
 type Draw = Omit<Parameters<typeof radarSvg>[0], "size" | "legend" | "labelW">;
 const SANS = "Inter, system-ui, sans-serif", MONO = "'JetBrains Mono', monospace";
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[c]!));
 const f = (n: number) => +n.toFixed(1);
 const sheet = (width: number, height: number, body: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${body}</svg>`;
 const sizeOf = (svg: string) => ({ w: Number(svg.match(/^<svg[^>]*?\swidth="([\d.]+)/)?.[1] ?? 1), h: Number(svg.match(/^<svg[^>]*?\sheight="([\d.]+)/)?.[1] ?? 1) });

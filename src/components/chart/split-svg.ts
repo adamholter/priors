@@ -1,3 +1,4 @@
+import { escapeSvg as esc } from "./export-frame";
 import { textWidth } from "./radar-labels";
 
 /**
@@ -15,7 +16,6 @@ export interface SplitOptions {
   /** Highlighted effort ids: drawn larger and always named. */ starred?: Set<string>; labName: (lab: string) => string; labColor: (lab: string) => string; pal: SplitPalette;
 }
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[c]!));
 const f = (n: number) => +n.toFixed(1);
 export const OTHERS = "others";
 
