@@ -31,8 +31,9 @@ describe("plans of a model", () => {
   });
 });
 
-describe("on today's snapshot", async () => {
-  const snapshot = (await loadSnapshot())!, config = defaultConfig(snapshot);
+// A finished day, not `latest`: this block went red in CI when a day's data moved.
+describe("on a finished day's snapshot", async () => {
+  const snapshot = (await loadSnapshot("2026-12-05"))!, config = defaultConfig(snapshot);
   const ranked = computeIndex(snapshot, { ...config, variants: "all" }).ranked, ids = [...new Set(ranked.map((r) => r.model.id))];
 
   it("subsidies are positive, sorted by median and name real models", () => {

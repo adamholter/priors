@@ -45,8 +45,9 @@ describe("progressEstimates", () => {
   });
 });
 
-describe("release-date chart on the checked-in snapshot", () => {
-  const snap = JSON.parse(gunzipSync(readFileSync("data/snapshots/latest.json.gz")).toString("utf8")) as Snapshot;
+// A finished day (the one the engine goldens use), not `latest`: this block went red in CI when a day's data moved.
+describe("release-date chart on a finished day's snapshot", () => {
+  const snap = JSON.parse(gunzipSync(readFileSync("data/snapshots/2026-10-31.json.gz")).toString("utf8")) as Snapshot;
   const config = { ...defaultConfig(snap), variants: "all" as const };
   const base = computeIndex(snap, config, PAGE_VIEW);
   // What the highlight menu offers (IndexPage's picker), less models whose every effort the charts' effort filter hides,
