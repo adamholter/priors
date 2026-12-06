@@ -2,6 +2,9 @@ import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
 
+/** New rankings per hour, all visitors together. The busiest day so far had about 260. */
+const NEW_PER_HOUR = 300;
+
 /** Record a completed lineup fit. Anonymous and best-effort — the UI never blocks on it. */
 export const record = mutation({
   args: {
@@ -16,6 +19,11 @@ export const record = mutation({
   handler: async (ctx, args) => {
     const lineup = args.lineup.filter((id) => typeof id === "string" && id.length > 0);
     if (lineup.length < 2 || lineup.length > 40) throw new Error("Lineup must have 2–40 model ids.");
+    // Anyone may call this, so the stored row is kept small and new rows are capped per hour, everyone together (like shortLinks).
+    if (args.focus.length > 40 || args.snapshotDate.length > 10 || lineup.some((id) => id.length > 120)) throw new Error("Invalid lineup.");
+    if (!args.weights || typeof args.weights !== "object" || Array.isArray(args.weights) || JSON.stringify(args.weights).length > 20_000) throw new Error("Invalid weights.");
+    const hourAgo = Date.now() - 3_600_000;
+    if ((await ctx.db.query("lineups").order("desc").take(NEW_PER_HOUR)).filter((r) => r._creationTime > hourAgo).length >= NEW_PER_HOUR) throw new Error("Too many rankings right now. Try again later.");
     return ctx.db.insert("lineups", {
       focus: args.focus,
       lineup,
