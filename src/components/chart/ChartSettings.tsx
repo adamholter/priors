@@ -176,7 +176,7 @@ export function ChartSettings({ freeTiers, planReading, speedTiers, label, mode,
       onView({ ...view, labelScale: ls / 100 });
       if (anchor) {
         const url = chartLinkUrl(window.location.href, anchor, { cv: view.kind, cm: mode, cs: view.kind !== "bars" ? view.scale ?? defaultScale : undefined, ls }, hl ?? undefined);
-        window.history.replaceState(window.history.state, "", url.toString());
+        window.history.replaceState(null, "", url.toString()); // null: Next.js records the address (see persistVisibility)
       }
     }} /></div>
     {scatter && ([["dotScale", "Dot size", `${label} dot size`], ["lineScale", "Line width", `${label} line width`]] as const).map(([key, name, aria]) => { const v = Math.round((scatter.view[key] ?? 1) * 100); return <div key={key} className={styles.labels}><div><label htmlFor={`${id}-${key}`}>{name}</label><span>{v}%</span></div><input aria-label={aria} id={`${id}-${key}`} type="range" min={50} max={fullscreen ? 300 : 200} step={10} value={v} onChange={e => scatter.onView({ ...scatter.view, [key]: +e.target.value / 100 })} /></div>; })}

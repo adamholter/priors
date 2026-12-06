@@ -28,7 +28,9 @@ function subscribeVisibility(change: () => void) {
 }
 function persistVisibility(anchor: string, hidden: ChartHidden, target?: ChartLinkParams) {
   const url = target ? chartLinkUrl(window.location.href, anchor, target) : new URL(window.location.href);
-  window.history.replaceState(window.history.state, "", setChartHidden(url, anchor, hidden));
+  // `null`, not history.state: Next.js copies its own state over and records the new address. Handed its own state, it skips
+  // that, and its next render wrote the old address back (a link's hidden model returned half a second after Show).
+  window.history.replaceState(null, "", setChartHidden(url, anchor, hidden));
   window.dispatchEvent(new Event(VISIBILITY_EVENT));
 }
 

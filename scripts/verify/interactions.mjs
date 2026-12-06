@@ -2808,6 +2808,9 @@ try {
       await toast.getByText(/^This link hides Fable 5\.2\.$/).waitFor({ timeout: 15000 });
       await toast.getByRole("button", { name: "Show", exact: true }).click();
       await p.waitForFunction(() => !new URL(location.href).searchParams.has("ch"), null, { timeout: 15000 });
+      // And it stays shown: the router used to write the old address back half a second later, hiding the model again.
+      await p.waitForTimeout(1500);
+      assert.ok(!new URL(p.url()).searchParams.has("ch"), "the link's hidden model stays shown");
       // The notice goes once it is answered. The address changes first, and GitHub's runners can draw the page a moment later.
       await p.locator(".assistant-toast").waitFor({ state: "detached", timeout: 15000 });
     } finally { await context.close(); }
