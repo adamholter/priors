@@ -6,7 +6,8 @@ import { computeIndex, defaultConfig, PAGE_VIEW } from "@/engine/index";
 import { subscriptionPlanOptions, subscriptionPrices } from "./subscription";
 import type { Snapshot } from "./types";
 
-const snapshot = JSON.parse(gunzipSync(readFileSync("data/snapshots/latest.json.gz")).toString()) as Snapshot;
+// A finished day (the one the engine goldens use), not `latest`: offers end, and Google's runs out on 2026-12-31.
+const snapshot = JSON.parse(gunzipSync(readFileSync("data/snapshots/2026-10-31.json.gz")).toString()) as Snapshot;
 
 describe("student offers", () => {
   it("hides an offer after its deadline and keeps open-ended ones", () => {
