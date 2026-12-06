@@ -112,6 +112,16 @@ describe("fitPriors", () => {
     expect(result.priorityMatched).toBe(0);
     expect(result.log).toMatch(/No matching configuration found/);
   });
+
+  it("keeps an unlisted model out of the top places, even when letting it in would match the order", async () => {
+    // b over a is only reachable by leaning on reverse, which puts c first: the fit must give up the order, not the top.
+    const s = snapshot(), value: Record<string, Record<string, number>> = { "deepswe-1.1": { a: 90, b: 80, c: 60, d: 1 }, reverse: { a: 50, b: 60, c: 95, d: 1 } };
+    for (const o of s.observations) { const v = value[o.benchmarkId]?.[o.variantId.split("@")[0]]; if (v != null) o.value = v; }
+    const result = await fitPriors(s, ["b", "a"], () => {});
+    expect(result.intruders ?? []).toEqual([]);
+    expect(computeIndex(s, result.config).ranked.slice(0, 2).map((r) => r.model.id).sort()).toEqual(["a", "b"]);
+    expect(result.exactMatch).toBe(false);
+  });
 });
 
 describe("fitScore", () => {
