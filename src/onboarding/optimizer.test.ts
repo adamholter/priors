@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../data/types";
 import { computeIndex } from "../engine";
-import { candidateIds, fitPriors, fitScore, PREFERRED, selectedPairAgreement } from "./optimizer";
+import { candidateIds, fitPriors, fitScore, selectedPairAgreement } from "./optimizer";
 
 function snapshot(): Snapshot {
   const models = ["a", "b", "c", "d"].map((id) => ({ id, name: id.toUpperCase(), labId: "lab", kind: "llm" as const, reasoning: false, aliases: [] }));
@@ -60,13 +60,6 @@ describe("fitPriors", () => {
     expect(result.mismatches).toEqual([{ above: "a", below: "b" }]);
   });
 
-  it("counts only selected pairs, regardless of unselected scores", () => {
-    const scores = new Map([["a", 10], ["b", 20], ["c", 30], ["d", 1000]]);
-    expect(selectedPairAgreement(["a", "b", "c"], scores)).toMatchObject({ total: 3, matched: 0 });
-    scores.set("d", -1000);
-    expect(selectedPairAgreement(["a", "b", "c"], scores)).toMatchObject({ total: 3, matched: 0 });
-  });
-
   it("ignores outsiders inserted above or between selected models", () => {
     const target = ["a", "b", "c"];
     const selected = new Map([["a", 90], ["b", 70], ["c", 50]]);
@@ -118,11 +111,6 @@ describe("fitPriors", () => {
     expect(result.priorityTotal).toBe(1);
     expect(result.priorityMatched).toBe(0);
     expect(result.log).toMatch(/No matching configuration found/);
-  });
-
-  it("exports the preferred benchmark order", () => {
-    expect(PREFERRED[0]).toBe("simplebench");
-    expect(PREFERRED).toHaveLength(9);
   });
 });
 

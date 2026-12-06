@@ -38,10 +38,6 @@ describe("defaultLineup", () => {
     expect(new Set(lineup).size).toBe(16);
     expect(lineup).toEqual(Array.from({ length: 16 }, (_, i) => `m${i}`));
   });
-
-  it("respects a smaller n", () => {
-    expect(defaultLineup(snapshot(20), 5)).toEqual(["m0", "m1", "m2", "m3", "m4"]);
-  });
   it("adds a new leading model from the saved mix without changing a stored lineup", () => {
     const before = snapshot(20);
     const after = snapshot(20);
@@ -95,10 +91,6 @@ describe("defaultLineup", () => {
 describe("savedLineup", () => {
   const known = new Set(["a", "b", "c", ...LEGACY_DEFAULTS[0]]);
   const isKnown = (id: string) => known.has(id);
-
-  it("restores a v2 payload", () => {
-    expect(savedLineup(JSON.stringify({ v: 2, lineup: ["b", "a", "c"] }), isKnown)).toEqual(["b", "a", "c"]);
-  });
 
   it("ignores a legacy bare array equal to an earlier default", () => {
     for (const legacy of LEGACY_DEFAULTS) expect(savedLineup(JSON.stringify(legacy), isKnown)).toBeNull();

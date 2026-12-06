@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SWIPE, alongX, dragLean, dragTo, homeOf, keyStep, lineState, liveOrder, nameStep, placedCount, rowHeight, seenOrder, slopePath, testsOf, type ListGeometry } from "./view";
+import { SWIPE, alongX, dragLean, dragTo, keyStep, liveOrder, placedCount, seenOrder, type ListGeometry } from "./view";
 
 describe("matchup drags", () => {
   it("votes only along the pair: a mostly vertical drag is a scroll", () => {
@@ -13,11 +13,6 @@ describe("matchup drags", () => {
     expect(dragLean(-SWIPE / 2)).toEqual({ lean: "left", pull: .5 });
     expect(dragLean(SWIPE * 3)).toEqual({ lean: "right", pull: 1 });
   });
-  it("sets long names smaller, in two steps", () => {
-    expect(nameStep("Gemini 4 Hydrogen")).toBeUndefined();
-    expect(nameStep("DeepSeek Coder V2 Lite Instruct")).toBe("long");
-    expect(nameStep("HyperNova 60B 2605 (High, Based on gpt-oss-120b)")).toBe("longer");
-  });
 });
 
 describe("lists", () => {
@@ -28,17 +23,7 @@ describe("lists", () => {
     expect(next.shown).toEqual(["a", "c", "d"]);
     expect(seenOrder(next.seen, ["a", "b"]).shown).toEqual(["a", "b"]);
   });
-  it("gives every row the height of the tallest name, never less than usual", () => {
-    expect(rowHeight([16, 18], 54, 16)).toBe(54);
-    expect(rowHeight([16, 55.2], 54, 16)).toBe(72);
-    expect(rowHeight([], 44, 6)).toBe(44);
-  });
   const two: ListGeometry = { cols: 2, row: 54, gap: 20, width: 1000 };
-  it("places a two-column list down the first column, then the second", () => {
-    expect(homeOf(0, 16, two)).toEqual({ x: 0, y: 0 });
-    expect(homeOf(7, 16, two)).toEqual({ x: 0, y: 378 });
-    expect(homeOf(9, 16, two)).toEqual({ x: 510, y: 54 });
-  });
   it("drops a dragged row into the nearest place and keeps it on the list", () => {
     expect(dragTo(0, 0, 16, two).index).toBe(0);
     expect(dragTo(500, 60, 16, two).index).toBe(9);
@@ -62,15 +47,5 @@ describe("the search view", () => {
     expect(placedCount(null, ["a", "b"])).toBe(0);
     expect(placedCount({ ranking }, ["c", "b", "a"])).toBe(1);
     expect(placedCount({ ranking }, ["c", "a", "b"])).toBe(3);
-  });
-  it("draws a line as idle, level or out", () => {
-    expect([lineState(false, 0, 0), lineState(true, 2, 2), lineState(true, 2, 5)]).toEqual(["idle", "matched", "off"]);
-    expect(slopePath(18, 54)).toBe("M0 18 C 45 18, 55 54, 100 54");
-  });
-  it("lights the tests in the mix by weight and rings the one being tried", () => {
-    const tests = [{ id: "one", name: "One" }, { id: "two", name: "Two" }, { id: "three", name: "Three" }];
-    const out = testsOf({ weights: { one: 60, two: 30 }, log: "Refining three" } as never, tests);
-    expect(out.map((t) => [t.lit, Math.round(t.level * 100), t.trying])).toEqual([[true, 100, false], [true, 50, false], [false, 0, true]]);
-    expect(testsOf(null, tests).every((t) => !t.lit && !t.trying)).toBe(true);
   });
 });

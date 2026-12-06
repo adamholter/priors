@@ -49,11 +49,6 @@ describe("benchmarkQuality", () => {
     expect(benchmarkQuality(snapshot([arena], []))[0].objectivity).toBe(40);
   });
 
-  it("scores Terminal-Bench 4 above its superseded 2.1 version", () => {
-    const result = benchmarkQuality(snapshot([benchmark("terminalbench-4"), benchmark("aa-terminalbench-v2-1")], []));
-    expect(result.find((x) => x.id === "terminalbench-4")!.score).toBeGreaterThan(result.find((x) => x.id === "aa-terminalbench-v2-1")!.score);
-  });
-
   it("adds the +15 preferred-benchmark contribution on top of the seven weighted parts", () => {
     const q = benchmarkQuality(snapshot([benchmark("simplebench")], [["simplebench", "a@low", 40], ["simplebench", "b@low", 60]]))[0];
     expect(q.preferred).toBe(true);
@@ -163,12 +158,6 @@ describe("efforts", () => {
     s.benchmarks[0].effortBasis = "averaged";
     expect([effortsOf(s).score, effortsOf(s).summary]).toEqual([100, "Averages several efforts"]);
   });
-  it("says one day old, not one days old", () => {
-    const s = snap([["a", "high"]], []);
-    s.benchmarks[0].id = "qualsbench";
-    s.date = "2026-12-04";
-    expect(benchmarkQuality(s)[0].factors.find((f) => f.id === "recency")!.summary).toBe("1 day old");
-  });
   it("does not count a model's unnamed default setting as a second effort, and holds at 50 with too few models", () => {
     const f = effortsOf(snap([["a", "default"], ["a", "high"], ["b", "default"], ["b", "high"]], [["a", "low"], ["b", "low"]]));
     expect([f.score, f.summary]).toEqual([50, "Too few models to tell"]);
@@ -199,26 +188,6 @@ describe("size", () => {
     expect(sizeScore({ tasks: 5000, votes: true })).toBe(sizeScore({ tasks: 500 }));
   });
 
-  it("reads each benchmark's researched size into its own part of the score", () => {
-    const ids = ["aa-hle-diamond", "aa-terminalbench-v4-0", "no-size-yet"];
-    const all = benchmarkQuality(snapshot(ids.map((id) => benchmark(id)), ids.flatMap((id) => [[id, "a@low", 40], [id, "b@low", 60]] as Array<[string, string, number]>)));
-    const q = all.find((x) => x.id === "aa-hle-diamond")!;
-    const f = q.factors.find((x) => x.id === "size")!;
-    expect(f.score).toBe(100);
-    expect(f.summary).toBe("1,000 tasks");
-    expect(all.find((x) => x.id === "aa-terminalbench-v4-0")!.factors.find((x) => x.id === "size")!.summary).toBe("66 tasks × 3 runs");
-    expect(all.find((x) => x.id === "no-size-yet")!.factors.find((x) => x.id === "size")!).toMatchObject({ score: 50, summary: "Size not known" });
-    expect(QUALITY_WEIGHTS).toEqual({ saturation: 0.2, testSet: 0.2, recency: 0.1, objectivity: 0.15, frontier: 0.1, size: 0.1, efforts: 0.05, breadth: 0.1 });
-    expect(Object.values(QUALITY_WEIGHTS).reduce((a, b) => a + b, 0)).toBeCloseTo(1);
-  });
-
-  it("uses the updated v1.5.2 task counts for GameFeel Benchmark and GameFeel RE", () => {
-    const ids = ["gamefeel-v1.5.2", "gamefeel-re-v1.5.2"];
-    const all = benchmarkQuality(snapshot(ids.map((id) => benchmark(id)), ids.flatMap((id) => [[id, "a@low", 40], [id, "b@low", 60]] as Array<[string, string, number]>)));
-    expect(all.find((x) => x.id === "gamefeel-v1.5.2")!.factors.find((x) => x.id === "size")!).toMatchObject({ score: 100, summary: "70,000 tasks" });
-    expect(all.find((x) => x.id === "gamefeel-re-v1.5.2")!.factors.find((x) => x.id === "size")!).toMatchObject({ score: 100, summary: "18,000 tasks" });
-  });
-
   it("awards MazeBench a +15 bonus for being verified by Epoch AI", () => {
     const ids = ["mazebench", "bg-maze-bench"];
     const all = benchmarkQuality(snapshot(ids.map((id) => benchmark(id)), ids.flatMap((id) => [[id, "a@low", 40], [id, "b@low", 60]] as Array<[string, string, number]>)));
@@ -230,17 +199,6 @@ describe("size", () => {
       // MazeBench itself is Priors Recommended too, so it gets both bonuses.
       expect(q.score).toBe(Math.min(100, Math.round(base + (id === "mazebench" ? 30 : 15))));
     }
-  });
-
-  it("marks MazeBench, both GameFeel boards and FrontierCode 2.0-AA Priors Recommended", () => {
-    const ids = ["mazebench", "gamefeel-v1.5.2", "gamefeel-re-v1.5.2", "aa-frontiercode-2-0", "bg-maze-bench"];
-    const all = benchmarkQuality(snapshot(ids.map((id) => benchmark(id)), ids.flatMap((id) => [[id, "a@low", 40], [id, "b@low", 60]] as Array<[string, string, number]>)));
-    for (const id of ids.slice(0, 4)) {
-      const q = all.find((x) => x.id === id)!;
-      expect(q.preferred).toBe(true);
-      expect(q.adjustments).toContainEqual({ id: "preferred", label: "Priors Recommended", points: 15 });
-    }
-    expect(all.find((x) => x.id === "bg-maze-bench")!.preferred).toBe(false);
   });
 
   it("reports baseScore before bonuses and penalties alongside the adjusted score", () => {

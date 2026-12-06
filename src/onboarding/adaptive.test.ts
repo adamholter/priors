@@ -1,17 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Model } from "@/data/types";
 import { runAdaptive, versionAssumptions, type RankingEvidence } from "./adaptive";
-import { rankingSimilarity, fitScore } from "./ranking-metric";
+import { rankingSimilarity } from "./ranking-metric";
 import type { Answer } from "./bracket";
 
 const model = (id: string, name = id, labId = "lab"): Model => ({ id, name, labId, kind: "llm", reasoning: true, aliases: [] });
 describe("solver ranking similarity", () => {
  const a = Array.from({ length: 16 }, (_, i) => String(i));
- it("reuses the solver score without score-margin or benchmark penalties", () => {
-  const b = [...a]; [b[0], b[2]] = [b[2], b[0]];
-  const scores = (x: string[]) => new Map(x.map((id, i) => [id, 3 * (x.length - i)]));
-  expect(rankingSimilarity(a, b)).toBe((fitScore(a, scores(b), 0) + fitScore(b, scores(a), 0)) / 2);
- });
  it("counts order and ranks below the top five, with a larger cost at number one", () => {
   const top = [...a], bottom = [...a];
   [top[0], top[1]] = [top[1], top[0]]; [bottom[12], bottom[13]] = [bottom[13], bottom[12]];

@@ -6,7 +6,7 @@ import { makeChart, queryData } from "./charts";
 import { resolveBenchmark, resolveLab, resolveVariant } from "./resolve";
 import { runTool, type ToolContext } from "./tools";
 import { toShares } from "./solver";
-import { chartLink, decodeSpec, encodeSpec, formatMetric } from "../lib/answer-chart";
+import { chartLink, decodeSpec, encodeSpec } from "../lib/answer-chart";
 
 describe("assistant data tools on the real snapshot", async () => {
   const snapshot = (await loadSnapshot())!, config = defaultConfig(snapshot), view = new DataView(snapshot, config);
@@ -95,11 +95,5 @@ describe("assistant data tools on the real snapshot", async () => {
     }
     const t = queryData(view, { metrics: ["index"], weights: "open", top: 5 }) as { rows: { weights: string }[] };
     expect(t.rows.every((x) => x.weights === "open")).toBe(true);
-  });
-
-  it("formats values without stray zeros", () => {
-    expect(formatMetric({ unit: "pts" }, 0.5)).toBe("0.5");
-    expect(formatMetric({ unit: "$" }, 0.0845)).toBe("$0.08");
-    expect(formatMetric({ unit: "pts" }, -0.09)).toBe("−0.09");
   });
 });

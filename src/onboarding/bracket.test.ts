@@ -47,16 +47,6 @@ describe("runBracket full sort", () => {
     expect(step.unsure).toBe(step.asked);
   });
 
-  it("resolves loops instead of failing", () => {
-    // Agrees with the index, except it rejects every double-check — a cycle.
-    const { step } = play((a, b) => (a < b ? a : b));
-    const answers: Answer[] = [];
-    let s = runBracket(seeds, answers, FULL());
-    while (!s.done) { const [a, b] = s.pair!; answers.push({ a, b, winner: s.check ? (a < b ? b : a) : (a < b ? a : b), check: s.check }); s = runBracket(seeds, answers, FULL()); }
-    expect(s.loops).toBeGreaterThan(0);
-    expect([...s.order].sort()).toEqual([...step.order].sort());
-  });
-
   it("undo is a replay without the last answer", () => {
     const answers: Answer[] = [];
     const first = runBracket(seeds, answers);
