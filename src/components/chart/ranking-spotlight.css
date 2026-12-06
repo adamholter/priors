@@ -1,0 +1,4 @@
+@media (prefers-reduced-motion: no-preference) {
+  .ranking-spotlight { animation: ranking-spotlight-in 120ms ease-out; }
+  @keyframes ranking-spotlight-in { from { opacity: 0; } to { opacity: 1; } }
+}

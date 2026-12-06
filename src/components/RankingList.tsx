@@ -1,4 +1,5 @@
 "use client";
+import { useRankingSpotlight } from "./chart/ranking-spotlight";
 import Link from "next/link";
 import { memo, useCallback, useEffect, useMemo, useRef, type CSSProperties, type RefObject } from "react";
 import type { Lab } from "@/data/types";
@@ -22,7 +23,7 @@ const Row = memo(function Row({ r, index, showEffort, tie, labName, labColor, fi
   const note = scoringNote(r);
   const title = `${base} · ${labName}${note ? ` · ${note}` : ""}${tie ? ` · Tied at ${tie.text}` : ""}`;
   const label = `${base}, ${labName}${fresh ? ", new" : ""}, ${text}${cost !== undefined ? `, cost per task ${cost}, time per task ${time}` : ""}${tie ? `, tied for rank ${tie.first}` : ""}`;
-  const attrs = { className: "rl-row", title, "aria-label": label, "data-k": r.variant.id, "data-mixed": r.mixedEfforts || undefined, "data-selected": selected || undefined, style: { "--i": index } as CSSProperties };
+  const attrs = { className: "rl-row", title, "aria-label": label, "data-k": r.variant.id, "data-spotlight-model": r.model.id, "data-mixed": r.mixedEfforts || undefined, "data-selected": selected || undefined, style: { "--i": index } as CSSProperties };
   const body = <>
       <span className="cap rl-rk">{tieLabel(tie, r.rank)}</span>
       <LabLogo lab={r.model.labId} name={labName} color={labColor} size={logo} />
@@ -46,6 +47,7 @@ export function RankingList({ ranked, labs, rows, limit, expanded, onToggle, sho
   ranked: RankedVariant[]; labs: Lab[]; rows: RankedVariant[]; limit: number; expanded: boolean; onToggle: () => void; showEffort: boolean;
   format?: (r: RankedVariant) => string; task?: TaskColumns; fresh?: Set<string>; onSelect?: (r: RankedVariant | null) => void; selected?: string | null; href?: (r: RankedVariant) => string; listRef: RefObject<HTMLDivElement | null>;
 }) {
+  useRankingSpotlight(listRef);
   const pal = useChartPalette();
   const logo = Math.round(16 * (pal.size?.row ?? 1));
   const labById = useMemo(() => new Map(labs.map((l) => [l.id, l])), [labs]);

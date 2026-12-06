@@ -1,4 +1,5 @@
 "use client";
+import { RankingSpotlight } from "./RankingSpotlight";
 import { INDEX_SCORE_AXIS, useScoreAxis } from "./score-axis";
 import { scoreRange } from "./score-scale";
 import { ChartShare, type ExportRow, type ChartShareHandle } from "./ChartShare";
@@ -585,6 +586,7 @@ export function ScoreScatter(props: ScatterProps) {
       </div></StarScope>}
       <div className={`relative ${expand.expanded ? "flex-1 min-h-0" : ""}`} style={zoom.surface}>
         <div ref={ref} role="img" aria-label={aria} data-points={shown.map((p) => p.r.variant.id).sort().join(",")} data-zoomed={zoom.enabled ? String(zoom.zoomed) : undefined} tabIndex={0} onContextMenu={onContextMenu} onKeyDown={context.onKeyDown} style={{ width: "100%", height: expand.expanded ? "100%" : bare ? height : Math.round(height * (pal.size?.height ?? 1)), overflow: "hidden", position: "relative", isolation: "isolate", visibility: split ? "hidden" : undefined }} />
+        {!bare && !fallen?.size && <RankingSpotlight chart={chart} points={shown} labs={labs} pal={pal} links={view.links} dotScale={view.dotScale} />}
         {split && props.shot && <div className="absolute inset-0"><SplitPlot pts={shown} labs={labs} better={better} scale={scale === "log" ? "log" : "linear"} view={view} formatX={formatX} formatValue={formatValue} xName={xName} starred={hlItems} width={props.shot.width} height={height} svgRef={props.shot.svg} /></div>}
         {scaleMorph && <ScaleMorphLayer key={scaleMorph.run} {...scaleMorph} onDone={() => setScaleMorph(null)} />}
         {fall && !!fallen?.size && <GravityLayer key={fall.run} dots={fall.dots} width={fall.width} height={fall.height} floor={fall.floor} left={fall.left} right={fall.right} stroke={pal.bg} />}

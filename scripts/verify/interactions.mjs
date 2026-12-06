@@ -39,6 +39,38 @@ try {
   await page.goto(`${BASE}/builder`, { waitUntil: "domcontentloaded" });
   await page.locator(".ranking-list [data-k]").first().waitFor({ timeout: 30000 });
 
+  await check("ranking spotlight fades the cost chart and stays out of its link", async () => {
+    const c = await browser.newContext({ viewport: { width: 1440, height: 1000 }, permissions: ["clipboard-read", "clipboard-write"] });
+    try {
+      const p = await c.newPage(); await p.goto(`${BASE}/builder`, { waitUntil: "domcontentloaded" });
+      const chart = p.locator('[data-points][aria-label*="cost per task"]').first();
+      await chart.locator("svg path").first().waitFor({ state: "attached" });
+      const key = await (await p.waitForFunction(() => {
+        const ids = new Set(document.querySelector('[data-points][aria-label*="cost per task"]')?.getAttribute("data-points")?.split(",").map((k) => k.split("@")[0]));
+        return [...document.querySelectorAll(".ranking-list [data-k]")].find((r) => ids.has(r.dataset.k.split("@")[0]))?.dataset.k;
+      })).jsonValue();
+      const row = p.locator(`.ranking-list [data-k="${key}"]`).first(), id = key.split("@")[0];
+      await hydrated(row);
+      const wrap = chart.locator("../.."), copy = wrap.getByRole("button", { name: /^Copy link to / });
+      await hydrated(copy);
+      const link = async () => {
+        await p.evaluate(() => navigator.clipboard.writeText(""));
+        await copy.evaluate((b) => b.click());
+        return (await p.waitForFunction(async () => (await navigator.clipboard.readText()) || false)).jsonValue();
+      };
+      const before = await link(), url = p.url();
+      await row.hover();
+      const lit = wrap.locator(`[role="img"][data-spotlight="${id}"][data-faded]:not([data-faded="0"])`);
+      await lit.waitFor();
+      assert.equal(await link(), before); assert.equal(p.url(), url);
+      await p.mouse.move(0, 0); await lit.waitFor({ state: "detached" });
+      await row.focus(); await lit.waitFor();
+      await p.keyboard.press("Escape"); await lit.waitFor({ state: "detached" });
+      await row.hover(); await lit.waitFor();
+      await p.mouse.wheel(0, 400); await lit.waitFor({ state: "detached" });
+    } finally { await c.close(); }
+  });
+
   await check("mobile pages fit the viewport", async () => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const mobile = await context.newPage();
