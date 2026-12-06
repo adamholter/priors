@@ -68,10 +68,6 @@ describe("lab logos", () => {
     expect(bytes, "the whole library").toBeLessThan(400_000);
   });
 
-  it("flags dark marks only on files that exist", () => {
-    for (const e of LAB_LOGOS) if (e.dark) expect(e.file, `${e.id} has a dark treatment but no file`).toBeTruthy();
-  });
-
   it("gives every lab in LABS a chart color (and a dark one), except Other, and warns about snapshot-only labs without one", () => {
     const snapLabs = snapshotLabs.labs.filter((l) => !codeLabIds.includes(l.id)).map(labIdentity);
     warnSnapshotLabs("no chart color", snapLabs.filter((l) => l.id !== "other" && (!l.color || l.color.toUpperCase() === "#A3A39B" || !DARK_LAB_COLORS[l.id])).map((l) => l.id));

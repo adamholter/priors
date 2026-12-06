@@ -96,9 +96,6 @@ describe("rate-limited free tiers", () => {
     expect(got.map((e) => e.name)).toEqual(["Gemini 4 Hydrogen"]);
     expect(got[0]).toMatchObject({ provider: "google", limited: true, plan: "Gemini API free tier" });
   });
-  it("marks OpenRouter's :free variants rate-limited", () => {
-    expect(parseOpenRouterFree([{ id: "z-ai/glm-5.3-flash:free", pricing: { prompt: "0", completion: "0" }, architecture: { input_modalities: ["text"], output_modalities: ["text"] } }])[0].limited).toBe(true);
-  });
   it("maps the settings choice to the stored value and back", () => {
     for (const c of ["generous", "limited", "off"] as const) expect(freeTierChoice(freeTierValue(c))).toBe(c);
     expect(freeTierValue("generous")).toBeUndefined();

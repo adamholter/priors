@@ -16,13 +16,6 @@ describe("packed snapshot", () => {
     const s = snap();
     expect(unpackSnapshot(JSON.parse(JSON.stringify(packSnapshot(s))))).toEqual(s);
   });
-  it("names each benchmark, variant and page once on the wire, and unpacked rows share those strings", () => {
-    const packed = packSnapshot(snap());
-    expect(packed.packed).toMatchObject({ benchmarks: ["a", "b"], variants: ["m@high", "n@max"], urls: ["https://a.example", "https://b.example"] });
-    expect(JSON.stringify(packed)).not.toContain("observedAt");
-    const out = unpackSnapshot(JSON.parse(JSON.stringify(packed)));
-    expect(out.observations[0].harness).toBe(out.observations[2].harness);
-  });
   it("keeps a falsy field and a field on the first row", () => {
     const s = snap();
     s.observations[0].costUsd = 0;

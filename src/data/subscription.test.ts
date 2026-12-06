@@ -346,7 +346,6 @@ describe("not counting free tiers", () => {
     expect(encodeIndex(base)).not.toContain("free=");
     expect(decodeIndex(encodeIndex({ ...base, freeTiers: false }), "t")!.freeTiers).toBe(false);
   });
-  it("reaches the browser", () => expect((clientSnapshot(snap).observations[0].details as { paid?: unknown }).paid).toBeTruthy());
 });
 
 

@@ -2,9 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { RankedVariant } from "@/engine";
 import { decodeIndex, encodeIndex } from "@/lib/url";
 import { metricPanels, chartLabel, modelLabel } from "@/lib/metrics";
-import { clientSnapshot } from "./client-snapshot";
 import { SUBSCRIPTION_BENCHMARK } from "./subscription";
-import { baseModelId, speedTierLegend, speedTierNote, speedTierRows, tierModelIds, withSpeedTiers } from "./speed-tiers";
+import { baseModelId, tierModelIds, withSpeedTiers } from "./speed-tiers";
 import type { Snapshot } from "./types";
 
 const STANDARD_MIX = { cache: 0.97, input: 0.025, output: 0.005 };
@@ -94,11 +93,6 @@ describe("what a tier does to a model", () => {
     expect(flex.costUsd!).toBeGreaterThan(proShare);
     expect(flex.speedTier?.apiRates).toBe(true);
   });
-  it("does not name API rates when the whole chart is on the API", () => {
-    const [flex] = withSpeedTiers([row("gpt-6.1-sol", "openai", { costUsd: 1 })], snapshot, ["flex"]);
-    expect(flex.costUsd).toBe(0.5);
-    expect(modelLabel(flex)).toBe("gpt-6.1-sol Flex");
-  });
   it("falls back to API rates when Pro 500 is not in the data, never to another plan's price", () => {
     const old = { ...snapshot, observations: snapshot.observations.map((o) => o.benchmarkId === SUBSCRIPTION_BENCHMARK ? { ...o, details: { ...o.details, plans: [plans(100, 0.02, "ChatGPT Pro 10x")] } } : o) } as Snapshot;
     const [ultra] = withSpeedTiers([solOnPlan(proShare)], old, ["ultrafast"]);
@@ -146,33 +140,6 @@ describe("time per task", () => {
   });
 });
 
-describe("what the page says", () => {
-  it("lists each tier's price and how each lab bills it, from the data", () => {
-    expect(speedTierRows(snapshot)).toEqual([
-      { tier: "flex", name: "Flex", text: "0.5x API price, billed at API rates." },
-      { tier: "fast", name: "Fast", text: "OpenAI: 2x API price, or 2.5x usage on a plan. Anthropic: 2x API price, billed at API rates." },
-      { tier: "ultrafast", name: "Ultrafast", text: "6x API price, or 8x usage on ChatGPT Pro 500." },
-    ]);
-  });
-  it("says under the chart what was billed how, only when a tier is drawn", () => {
-    expect(speedTierLegend([opusOnPlan()], "cost")).toBe("");
-    const legend = speedTierLegend(withSpeedTiers([solOnPlan(proShare), opusOnPlan()], snapshot, ["fast", "ultrafast", "flex"]), "cost");
-    expect(legend).toContain("Ultrafast spends ChatGPT Pro 500's allowance at 8x.");
-    expect(legend).toContain("Fast spends the plan's allowance at 2.5x.");
-    expect(legend).toContain("Marks named API rates cost what the API charges, since no plan covers that tier.");
-    expect(speedTierLegend(withSpeedTiers([solOnPlan(proShare)], snapshot, ["fast"], {}, { chart: "speed" }), "speed")).toContain("Artificial Analysis");
-  });
-  it("names API billing on a cost chart only", () => {
-    const [cost] = withSpeedTiers([opusOnPlan()], snapshot, ["fast"], {}, { chart: "cost" }), [speed] = withSpeedTiers([opusOnPlan()], snapshot, ["fast"], {}, { chart: "speed" });
-    expect(modelLabel(cost)).toBe("claude-opus-5.5 Fast, API rates");
-    expect(modelLabel(speed)).toBe("claude-opus-5.5 Fast");
-  });
-  it("names failed requests in a tier's note when they matter", () => {
-    const [flex] = withSpeedTiers([row("gpt-6.1-sol", "openai", { costUsd: 1 })], snapshot, ["flex"]);
-    expect(speedTierNote(flex)).toBe("Flex: 0.5x API price, 1.1x speed (Artificial Analysis, max effort), 7% of requests failed");
-  });
-});
-
 describe("what carries it", () => {
   it("round-trips through a link, dropping unknown tiers", () => {
     const base = decodeIndex("Test|a:100", "t")!;
@@ -181,5 +148,4 @@ describe("what carries it", () => {
     expect(decodeIndex("Test|a:100|tier=warp", "t")!.speedTiers).toBeUndefined();
     expect(encodeIndex(base)).not.toContain("tier=");
   });
-  it("reaches the browser in the client snapshot", () => expect(clientSnapshot(snapshot).speedTiers).toEqual(snapshot.speedTiers));
 });

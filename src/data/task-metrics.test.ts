@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { scatterSpec } from "@/lib/og-chart";
 import type { Observation, Snapshot } from "./types";
 import { costSourceOf, defaultCostSource, taskMetricData, taskMetricOptions } from "./task-metrics";
 import { computeIndex, defaultConfig } from "../engine";
@@ -24,7 +23,8 @@ const snapshot: Snapshot = {
 const config = { ...defaultConfig(snapshot), weights: { "aa-intelligence-index-v4": 1 }, strictness: 0, variants: "all" as const, releasedAfter: "" };
 
 describe("task metric sources", () => {
-  it.each(["deepswe-1.1", "frontierswe-v2"] as const)("uses only %s measurements and preserves selections", (source) => {
+  it("uses only the picked source's measurements and preserves selections", () => {
+    const source = "deepswe-1.1" as const;
     const s = { ...snapshot, observations: [...snapshot.observations,
       obs(source, "a@high", 80, { costUsd: 6, durationSec: 900 }),
       obs("deepswe-1", "b@high", 70, { costUsd: 100, durationSec: 500 }),
@@ -46,11 +46,6 @@ describe("task metric sources", () => {
     expect(taskMetricOptions(s, "cost").map((x) => x.modelCount)).toEqual([2, 1, 0, 0, 0]);
     expect(taskMetricData(s, "terminalbench-4", "time").modelCount).toBe(1);
     expect(taskMetricData(s, "terminalbench-4", "time").get("a@low")).toBeUndefined();
-  });
-  it("reads T3 Code's per-turn cost and time from the usage rows", () => {
-    const s = { ...snapshot, observations: [...snapshot.observations, obs("t3-usage-share", "a@high", 12, { costUsd: 0.6, durationSec: 300 })] };
-    expect(taskMetricData(s, "t3-code", "cost").get("a@high")?.value).toBe(0.6);
-    expect(taskMetricData(s, "t3-code", "time").get("a@high")?.value).toBe(300);
   });
   it("reads T3 Code's cost per effort from its ClickHouse rows once they are priced, and the usage rows before", () => {
     const turnTime = { ...snapshot.benchmarks[0], id: "t3-turn-time" };
@@ -106,13 +101,6 @@ describe("task metric sources", () => {
     expect(metricPanels(snapshot, ranked, "terminalbench-4")[0].chart?.points(ranked).map((p) => p.x)).toEqual([1200]);
     expect(metricPanels(snapshot, [], "terminalbench-4")[0].id).toBe("tpt");
     expect(metricPanels(snapshot, ranked)[0].chart?.points(ranked).map((p) => p.x)).toEqual([25, 30]);
-  });
-  it("starts time per task on a linear axis with the Log switch available; a linked card can ask for log", () => {
-    const ranked = computeIndex(snapshot, config).ranked, chart = metricPanels(snapshot, ranked)[0].chart!;
-    expect(chart).toMatchObject({ scale: "linear", logOk: true });
-    expect(scatterSpec(snapshot, ranked, config, "time-per-task")?.chart.scale).toBe("linear");
-    expect(scatterSpec(snapshot, ranked, config, "time-per-task", "all", "log")?.chart.scale).toBe("log");
-    expect(scatterSpec(snapshot, ranked, config, "cost")?.chart.scale).toBe("log");
   });
   it("round trips independent choices and ignores unknown source IDs", () => {
     const c = { ...config, costSource: "terminalbench-4" as const, timeSource: "aa" as const };

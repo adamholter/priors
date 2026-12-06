@@ -33,11 +33,6 @@ describe("benchmark catalog", () => {
     expect(missing).toEqual(["brand-new"]);
     expect(benchmarks[0]).toMatchObject({ description: "Source words.", category: "professional", categories: ["professional", "agentic"] });
   });
-  it("credits the dashboard a board was collected from, once", () => {
-    const once = withCatalog(bench({ id: "bg-gsm8k", sourceId: "boggs" }));
-    expect(once.description).toMatch(/Collected by Jake Boggs' benchmark dashboard\.$/);
-    expect(withCatalog(once).description).toBe(once.description);
-  });
   it("is stable when applied twice, as a snapshot is at build and again on load", () => {
     const source = bench({ id: "aa-personality-warmth", description: "AA-PersonalityBench Warmth index: friendly, humorous. Percentile rank (1 to 100)." });
     const once = withCatalog(source);

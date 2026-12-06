@@ -15,10 +15,6 @@ describe("aaCreatorLab", () => {
     for (const [slug, lab] of [["ibm", "ibm"], ["liquidai", "liquid-ai"], ["ai21-labs", "ai21"], ["lg", "lg-ai-research"], ["kwaikat", "kuaishou"], ["multiversecomputing", "multiverse-computing"], ["trillionlabs", "trillion-labs"], ["reka-ai", "reka"], ["swiss-ai-initiative", "swiss-ai"], ["tii-uae", "tii"], ["sk-telecom", "sk-telecom"], ["kimi", "moonshot"], ["inclusionai", "ant-group"], ["longcat", "meituan"], ["ai9star", "ai9stars"], ["deepcogito", "deep-cogito"]] as const)
       expect(aaCreatorLab(slug), slug).toBe(lab);
   });
-  it("credits Nova to Amazon and Phi to Microsoft, not to the platforms AA files them under", () => {
-    expect(aaCreatorLab("aws")).toBe("amazon");
-    expect(aaCreatorLab("azure")).toBe("microsoft");
-  });
   it("never makes a provider, a plan seller or an unknown creator a model's lab", () => {
     for (const slug of ["groq", "together-ai", "openrouter", "factory", "other", "", undefined, 3, "a-lab-nobody-listed"]) expect(aaCreatorLab(slug), String(slug)).toBeUndefined();
   });

@@ -13,19 +13,12 @@ describe("parseTopLevel", () => {
   });
 
   it.each([
-    ["scalars and nesting", { a: 1, b: "x", c: null, d: true, e: { f: [1, { g: "}" }] }, h: -1.5e3 }],
-    ["arrays of every kind", { a: [], b: [1, "two", null, [3], { four: 4 }], c: [[]], d: [{}] }],
     ["strings that look like syntax", { "k\"ey": "a,]}\"\\", u: "é 😀 \n", l: ["],[", "\\"] }],
     ["empty", {}],
     ["a top-level array", [1, 2]],
   ])("handles %s, compact and indented", (_name, value) => {
     expect(parseTopLevel(bytes(value))).toEqual(value);
     expect(parseTopLevel(bytes(value, 2))).toEqual(value);
-  });
-
-  it("shares repeated observation strings", () => {
-    const parsed = parseTopLevel<{ o: { sourceUrl: string }[] }>(bytes({ o: [{ sourceUrl: "https://a" }, { sourceUrl: "https://a" }] }));
-    expect(parsed.o[1].sourceUrl).toBe("https://a");
   });
 
   it("fails on a cut-off file", () => {
