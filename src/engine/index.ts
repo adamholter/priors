@@ -8,7 +8,7 @@ import { columnsOf, DEFAULT_RANK, effortLocked, ROW_FLAGS, type Columns, type Es
 import { AA_V5_WEIGHTS, aaComponentWeights } from "../data/aa-index";
 import { methodScorer, type MethodScore, type ScoringFit, type ScoringMethod } from "./scoring";
 
-export { barShare, EPOCH_ECI, isScoringMethod, scoreBarBase, SCORING_LABELS, SCORING_METHODS, scoringLabel, scoringNote, type MethodScore, type ScoringFit, type ScoringMethod } from "./scoring";
+export { barShare, EPOCH_ECI, isScoringMethod, scoreBarBase, scoringLabel, scoringNote, type MethodScore, type ScoringFit, type ScoringMethod } from "./scoring";
 
 /* ------------------------------------------------------------------ */
 /* Config                                                              */

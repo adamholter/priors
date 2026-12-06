@@ -18,7 +18,6 @@ import { fitIrt, irtExpected, IRT_FLOORS, type IrtFit } from "./irt";
  * Required gates, so every method ranks the same models.
  */
 export type ScoringMethod = "irt" | "eci";
-export const SCORING_METHODS: readonly ScoringMethod[] = ["irt", "eci"];
 export const isScoringMethod = (v: unknown): v is ScoringMethod => v === "irt" || v === "eci";
 /** The short label shown beside a score that is not the default average. */
 export const SCORING_LABELS: Record<ScoringMethod, string> = { irt: "IRT ability", eci: "ECI-style" };

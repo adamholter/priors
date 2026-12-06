@@ -2,7 +2,7 @@
 export const SANS = "var(--font-inter), Inter, system-ui, sans-serif";
 export const MONO = "var(--font-jetbrains), 'JetBrains Mono', Menlo, monospace";
 export * from "./palette";
-import { DARK_PALETTE, LIGHT_PALETTE, textSize, type ChartPalette } from "./palette";
+import { textSize, type ChartPalette } from "./palette";
 
 /**
  * Axis labels (rotated bar categories, long tick text) are laid out against fixed grid margins, so a

@@ -80,12 +80,3 @@ export function mixLead(rows: MixRow[], names: { a: string; b: string }): string
 export function mixOverlap(rows: MixRow[]): number {
   return Math.round(rows.reduce((s, r) => s + Math.min(r.a, r.b), 0));
 }
-
-/** The two things worth saying first: how much the top lists agree, and where they split. Names are what the page calls each side. */
-export function verdict(a: Placed[], b: Placed[], pairs: Pair[], names: { a: string; b: string }, n = 10): { headline: string; gaps: string[] } {
-  const { shared, n: m } = topOverlap(a, b, n);
-  const { rho } = rankCorrelation(a, b);
-  const headline = m === 0 ? "Nothing to compare yet." : shared.length === m ? `Same top ${m}, in ${rho != null && rho > 0.95 ? "nearly the same order" : "a different order"}.` : shared.length === 0 ? `No model in both top ${m} lists.` : `${shared.length} of the top ${m} are the same on both lists.`;
-  const gaps = biggestGaps(pairs, 2, 3, n).map((p) => `${p.name} is #${p.a!.rank} for ${names.a} and #${p.b!.rank} for ${names.b}`);
-  return { headline, gaps };
-}

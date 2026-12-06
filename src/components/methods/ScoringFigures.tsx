@@ -3,7 +3,7 @@
  * except `StepsFigure`, which is the logistic curve itself. Each is drawn twice, wide and narrow, so text stays readable on a phone.
  */
 import type { ReactNode } from "react";
-import { curveAt, frame, pickThree, ticks, type FigCurve, type FigPoint, type Frame } from "./figure-math";
+import { curveAt, frame, ticks, type FigCurve, type FigPoint, type Frame } from "./figure-math";
 import "./scoring-figures.css";
 
 const WIDE = 680, NARROW = 350;
@@ -150,5 +150,3 @@ export function CurveKey({ curves, picked, fmt, others }: { curves: FigCurve[]; 
     {others > 0 && <span><i className="kf" />the mix&rsquo;s other {others}</span>}
   </div>;
 }
-
-export { pickThree };

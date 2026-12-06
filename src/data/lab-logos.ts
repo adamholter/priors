@@ -199,5 +199,3 @@ export function labLogo(labId: string | undefined): LabLogoEntry | undefined {
   const key = labKey(labId);
   return byKey.get(key) ?? byKey.get(key.replace(/-(ai|labs?|inc|research|team|group)$/, ""));
 }
-/** The URL of a lab's logo file, when it has one. */
-export const labLogoSrc = (labId: string | undefined) => { const e = labLogo(labId); return e?.file ? `/logos/${e.file}` : undefined; };

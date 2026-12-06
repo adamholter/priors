@@ -13,7 +13,7 @@ import { FORMAT_ROWS } from "./share-rows";
 import { Check, Chev, Label, Pop, Ring, Swap, usePop, useNames, type Say } from "./share-ui";
 import "./chart-share.css";
 
-export type { ChartExportFormat, ChartShareHandle, ExportRow };
+export type { ChartShareHandle, ExportRow };
 export type ChartShareProps = Omit<ShareSource, "getSvg"> & {
   /** The chart as an SVG string. Without it only the link is offered (an empty leaderboard has nothing to draw). */
   getSvg?: () => string | undefined;

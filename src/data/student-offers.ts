@@ -50,9 +50,6 @@ export const STUDENT_OFFERS: StudentOffer[] = [
 /** The offers still open on `today` (`YYYY-MM-DD`). */
 export const activeStudentOffers = (today: string, offers: readonly StudentOffer[] = STUDENT_OFFERS) => offers.filter((o) => !o.deadline || o.deadline >= today);
 
-const usd = (n: number) => `$${n % 1 ? n.toFixed(2) : n}`;
-/** "free for 12 months" or "$5.99/mo for 12 months". */
-export const studentPriceText = (o: StudentOffer) => `${o.studentFeeUsd === 0 ? "free" : `${usd(o.studentFeeUsd)}/mo`} for ${o.months} months`;
 /** What the student keeps over the offer. */
 export const studentSavingUsd = (o: StudentOffer) => +((o.regularFeeUsd - o.studentFeeUsd) * o.months).toFixed(2);
 /** How many times the plan's API value per dollar a student gets; absent when free. */

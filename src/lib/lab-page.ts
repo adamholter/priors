@@ -133,5 +133,3 @@ export function labPage(snapshot: Snapshot, labId: string): LabPageData | null {
   if (!lab) return null;
   return { lab, items: items.get(labId) ?? [], indexName, standings: standings.get(labId) ?? [], peers: summaries.filter((s) => s.ranked > 0) };
 }
-
-export { labPath } from "./lab-path";

@@ -3,7 +3,6 @@
  * that follow them, and the plain words for dates, costs and why a model has no rank. Pure, so it is safe to import from client code
  * (`model-directory.ts`, which reads the snapshot, is not).
  */
-import { effortIdx } from "./model-efforts";
 
 /** Why a model has no rank, when it is not simply an older version (that is `superseded`). */
 export type NotRanked = "estimated" | "coverage" | "window" | "thin";
@@ -189,8 +188,3 @@ export function reasonText(x: ModelItem): string {
     default: return `Not ranked: measured on ${x.benchmarks} benchmark${x.benchmarks === 1 ? "" : "s"}`;
   }
 }
-
-/** "max 64.7, high 62.1": every effort's score, highest effort first. */
-export const effortsText = (efforts: Effort[]) => [...efforts].sort((a, b) => effortIdx(b.effort) - effortIdx(a.effort)).map((e) => `${e.effort} ${e.score.toFixed(1)}`).join(", ");
-/** The efforts that sit below the best one, to mark as gaps in a score bar. */
-export const lowerEfforts = (efforts: Effort[] | undefined, score: number) => (efforts ?? []).filter((e) => e.score < score - 0.05);

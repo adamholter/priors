@@ -81,4 +81,3 @@ export function keyData(i: KeyDataInput) {
   const labRows: LabRow[] = [...byLab.values()].sort((a, b) => (a.neutral ? 1 : 0) - (b.neutral ? 1 : 0) || b.best - a.best).map((r) => ({ id: r.id, name: r.name, color: r.color, neutral: r.neutral, labIds: r.labIds }));
   return { on, trimmedModels, removed, labRows, defaultOut };
 }
-export type KeyData = ReturnType<typeof keyData>;
