@@ -5,7 +5,7 @@ const taskMetricSource = v.union(v.literal("aa"), v.literal("terminalbench-4"), 
 
 /**
  * The stored shape of an index. It must describe exactly the engine's `IndexConfig`: the assertion
- * below fails `npm run typecheck` (and therefore the Vercel build) the moment either side gains,
+ * below fails `npm run check:types` (and therefore the Vercel build) the moment either side gains,
  * loses or changes a field, so a config the app can produce is always one the database accepts.
  */
 export const indexConfig = v.object({
