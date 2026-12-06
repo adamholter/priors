@@ -168,3 +168,15 @@ describe("tick", () => {
     expect(Object.keys(loadState().sources).length).toBe(Object.keys(st.sources).length);
   });
 });
+
+describe("scrape health", () => {
+  it("sums the last day's runs from the job log: quiet ones, builds, publishes and time", async () => {
+    const { summarizeLog } = await import("../ops/scrape-health");
+    const log = [
+      "== 2026-12-05T10:00:00-05:00 scrape 2026-12-05", "TICK build in 7.0s", "TIMING published 40s", "== done 2026-12-05T10:00:50-05:00",
+      "== 2026-12-06T10:00:00-05:00 scrape 2026-12-06", "TICK quiet in 3.0s", "== done 2026-12-06T10:00:04-05:00 (nothing new, 4s)",
+      "== 2026-12-06T10:15:00-05:00 scrape 2026-12-06", "TICK build in 6.0s", "TIMING published 38s", "== done 2026-12-06T10:15:45-05:00",
+    ].join("\n");
+    expect(summarizeLog(log, Date.parse("2026-12-06T00:00:00-05:00"))).toEqual({ runs: 2, quiet: 1, builds: 1, published: 1, wallSec: 49, quietSec: [4] });
+  });
+});

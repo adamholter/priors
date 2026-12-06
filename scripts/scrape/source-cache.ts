@@ -30,8 +30,9 @@ export interface SourceState {
   /** Whether each of the last scrapes changed the result, newest last. */
   history: boolean[];
   ms: number;
-  /** Consecutive failed scrapes. */
+  /** Consecutive failed scrapes, and when the streak began (ms). */
   fails?: number;
+  failingSince?: number;
 }
 export interface CacheState { version: 1; sources: Record<string, SourceState>; lastBuildAt?: number; lastBuildDate?: string; lastTouchAt?: number; lastWarmAt?: number; pendingNoise?: boolean }
 
@@ -98,7 +99,7 @@ export function recordScrape(state: CacheState, id: string, file: string, run: {
   }
   if (!run.inputs.length && !unprobeable.length) unprobeable.push("read nothing over plain HTTP");
   if (run.error || !run.result) {
-    state.sources[id] = { ...(prev ?? { id, file, history: [], inputs: [], unprobeable: [] }), id, file, at: run.at, ok: false, error: run.error, ms: run.ms, fails: (prev?.ok === false ? prev.fails ?? 1 : 0) + 1 };
+    state.sources[id] = { ...(prev ?? { id, file, history: [], inputs: [], unprobeable: [] }), id, file, at: run.at, ok: false, error: run.error, ms: run.ms, fails: (prev?.ok === false ? prev.fails ?? 1 : 0) + 1, failingSince: prev?.ok === false ? prev.failingSince ?? run.at : run.at };
     return { changed: !!prev?.ok, statusChanged: prev?.ok !== false, fresh: [] };
   }
   const hash = stableResultHash(run.result);

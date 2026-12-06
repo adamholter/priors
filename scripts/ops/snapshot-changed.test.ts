@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
@@ -118,7 +118,7 @@ describe("scheduled snapshot change gate", () => {
       // Stub only network scrapers/renderers and the push. Run the real scheduled
       // shell, real change CLI and real Git staging/commit in an isolated repo.
       const command = `
-        npx() { if [[ "$*" == "tsx scripts/ops/snapshot-changed.ts" ]]; then "$GATE_NODE" --import "$GATE_LOADER" "$GATE_CLI"; fi; }
+        npx() { if [[ "$*" == "tsx scripts/ops/snapshot-changed.ts" ]]; then "$GATE_NODE" --import "$GATE_LOADER" "$GATE_CLI"; elif [[ "$*" == "tsx scripts/scrape/tick.ts"* ]]; then echo "TICK stub"; return "$TICK_EXIT"; fi; }
         npm() { return 0; }
         git() { if [[ "$1" == "push" ]]; then echo push >> "$PUSH_LOG"; command git ls-files >> "$PUSHED_FILES"; else command git "$@"; fi; }
         osascript() { return 0; }
@@ -126,8 +126,8 @@ describe("scheduled snapshot change gate", () => {
         bash scripts/ops/daily-scrape.sh $SCRAPE_ARGS
       `;
       // --synced is the scrape itself; the step before it resets the checkout to origin/main.
-      const run = (args = "--synced") => spawnSync("bash", ["-c", command], { cwd, encoding: "utf8", env: {
-        SCRAPE_ARGS: args,
+      const run = (args = "--synced", tick = "10") => spawnSync("bash", ["-c", command], { cwd, encoding: "utf8", env: {
+        SCRAPE_ARGS: args, TICK_EXIT: tick, PRIORS_SOURCE_CACHE: path.join(cwd, "cache"),
         ...process.env, GATE_NODE: process.execPath, GATE_LOADER: path.resolve("node_modules/tsx/dist/loader.mjs"),
         GATE_CLI: path.resolve("scripts/ops/snapshot-changed.ts"), PUSH_LOG: path.join(cwd, "push.log"), PUSHED_FILES: path.join(cwd, "pushed.log"),
       } });
@@ -140,6 +140,12 @@ describe("scheduled snapshot change gate", () => {
       expect(noop.status, noop.stderr).toBe(0);
       expect(git("rev-parse", "HEAD")).toBe(initial);
       next.observations[0].value++;
+      writeFileSync(file, gzipSync(JSON.stringify(next)));
+      // The check found nothing new: no build, no publish, even with a changed file on disk.
+      const quiet = run("--synced", "0");
+      expect(quiet.status, quiet.stderr).toBe(0);
+      expect(quiet.stdout).toContain("nothing new");
+      expect(existsSync(path.join(cwd, "push.log"))).toBe(false);
       writeFileSync(file, gzipSync(JSON.stringify(next)));
       writeFileSync(path.join(cwd, "data/snapshots/history.bin.gz"), "archive");
       const update = run();
