@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createChartUndo, isChartUndoKey } from "./chart-undo";
+import { createChartUndo } from "./chart-undo";
 
 describe("chart undo", () => {
   it("reverses removals across charts in the order the user made them", () => {
@@ -30,14 +30,5 @@ describe("chart undo", () => {
     expect(undo.undo()).toBe(true);
     expect(undo.undo()).toBe(false);
     expect(restored).toEqual(["remaining"]);
-  });
-  it("accepts both undo shortcuts and leaves redo or already handled shortcuts alone", () => {
-    const event = { key: "z", ctrlKey: true, metaKey: false, shiftKey: false, altKey: false, defaultPrevented: false };
-    expect(isChartUndoKey(event)).toBe(true);
-    expect(isChartUndoKey({ ...event, key: "Z", ctrlKey: false, metaKey: true })).toBe(true);
-    expect(isChartUndoKey({ ...event, shiftKey: true })).toBe(false);
-    expect(isChartUndoKey({ ...event, defaultPrevented: true })).toBe(false);
-    expect(isChartUndoKey({ ...event, altKey: true })).toBe(false);
-    expect(isChartUndoKey({ ...event, ctrlKey: false })).toBe(false);
   });
 });

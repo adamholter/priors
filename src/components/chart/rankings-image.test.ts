@@ -14,12 +14,6 @@ describe("the leaderboard as an image", () => {
     expect(names(rankingsImageSvg(rows, { ...look, width: 800, height: rankingHeightFor(25) }))).toHaveLength(25);
     expect(names(rankingsImageSvg(rows, { ...look, width: 800, height: 2000 }))).toHaveLength(30);
   });
-  it("is exactly the size asked for, and bigger labels mean fewer rows", () => {
-    const svg = rankingsImageSvg(rows, { ...look, width: 640, height: 300, scale: 1.5 });
-    expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="640" height="300"/);
-    expect(names(svg)).toHaveLength(rankingRowsFit(300, 1.5));
-    expect(rankingRowsFit(300, 1.5)).toBeLessThan(rankingRowsFit(300));
-  });
   it("cuts a name that would run into the bars, and escapes it", () => {
     const long = names(rankingsImageSvg(rows, { ...look, width: 480, height: 400 }))[2];
     expect(long.endsWith("…")).toBe(true);

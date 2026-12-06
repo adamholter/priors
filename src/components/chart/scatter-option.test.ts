@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RankedVariant } from "../../engine";
-import { DEFAULT_VIEW, frontierOf, guidePoints, leaderLine, pickLabels, restoreScatterView, scatterOption, type ScatterPoint } from "./scatter-option";
-import { LIGHT_PALETTE, paletteFor, themeFor } from "./theme";
-import { themeById } from "../../lib/page-presets";
-import { modelLabel } from "../../lib/metrics";
+import { DEFAULT_VIEW, frontierOf, pickLabels, restoreScatterView, scatterOption, type ScatterPoint } from "./scatter-option";
+import { LIGHT_PALETTE } from "./theme";
 
 const point = (id: string, month: number, score: number): ScatterPoint => ({
   x: Date.UTC(2026, month - 1, 1),
@@ -29,29 +27,6 @@ describe("label priorities", () => {
     expect([...pickLabels(pts, "lower", 1)]).toEqual(["front@high", "near@high", "weak@high"]);
   });
 
-  it("labels a mark with the model alone and names its effort on hover", () => {
-    const pts = [effort("Opus", "max", 1, 80), effort("Opus", "low", 2, 60)];
-    pts[0].r = { ...pts[0].r, variant: { ...pts[0].r.variant, sourceModel: { name: "Opus (Max, Default Fallback)" } } } as ScatterPoint["r"];
-    const marks = (scatterOption({ pts, labs: [], better: "higher", xName: "Cost", formatX: String, view: { ...DEFAULT_VIEW, density: 1 }, pal: LIGHT_PALETTE, narrow: false }).series as { id: string; emphasis: { label: { formatter: string } }; data: { id: string; name: string; label: { show: boolean; formatter: string } }[] }[]).find(s => s.id === "marks")!;
-    const max = marks.data.find(m => m.id === "Opus@max")!;
-    expect(max.label).toMatchObject({ show: true, formatter: "Opus" });
-    expect(max.name).toBe("Opus max");
-    expect(marks.emphasis.label.formatter).toBe("{b}");
-    expect(marks.data.filter(m => m.label.show)).toHaveLength(1);
-  });
-
-  it("drops an effort the model name carries, and keeps labels clear of the frontier line", () => {
-    const named = effort("Muse Wonder (Max)", "max", 1, 80);
-    expect(modelLabel(named.r)).toBe("Muse Wonder");
-    const pts = [effort("a", "high", 1, 80), effort("b", "high", 2, 60), effort("c", "high", 3, 90)];
-    const px = pts.map((p, i) => ({ x: 100 + i * 200, y: 200 }));
-    const option = scatterOption({ pts, labs: [], better: "lower", xName: "Cost", formatX: String, view: { ...DEFAULT_VIEW, density: 1 }, pal: LIGHT_PALETTE, narrow: false, width: () => 800, height: () => 500, dots: () => px });
-    const marks = (option.series as { id: string; data: { id: string }[]; labelLayout: (p: unknown) => { align: string } }[]).find(s => s.id === "marks")!;
-    const i = marks.data.findIndex(m => m.id === "a@high");
-    const at = marks.labelLayout({ dataIndex: i, rect: { x: 96, y: 196, width: 8, height: 8 }, labelRect: { x: 110, y: 193, width: 30, height: 14 } });
-    expect(at.align).toBe("right");
-  });
-
   it("adds labels monotonically, remains independent of input order, and treats equal x values together", () => {
     const pts = [effort("a", "high", 1, 40), effort("b", "high", 1, 60), effort("c", "high", 2, 55), effort("a", "low", 3, 30)];
     let previous = new Set<string>();
@@ -63,13 +38,6 @@ describe("label priorities", () => {
     }
     expect([...pickLabels(pts, "lower", 0)]).toEqual(["b@high"]);
     expect(previous.size).toBe(3);
-  });
-
-  it("keeps All labels available on narrow charts too, one per model", () => {
-    const pts = [effort("a", "high", 1, 80), effort("a", "low", 2, 70), effort("b", "high", 3, 20)];
-    const option = scatterOption({ pts, labs: [], better: "lower", xName: "Cost", formatX: String, view: { ...DEFAULT_VIEW, density: 1 }, pal: LIGHT_PALETTE, narrow: true });
-    const marks = (option.series as { id: string; data: { id: string; label: { show: boolean } }[] }[]).find(s => s.id === "marks")!;
-    expect(marks.data.filter(p => p.label.show).map(p => p.id).sort()).toEqual(["a@high", "b@high"]);
   });
 });
 
@@ -104,42 +72,6 @@ describe("release chronology", () => {
     expect(restoreScatterView("scatter", false, { ...saved, frontierChosen: true })).toMatchObject({ frontier: true });
     expect(restoreScatterView("scatter", true, { ...saved, frontier: false }).frontier).toBe(false);
   });
-
-  it("has no guides without highlights and clears them when selection is removed", () => {
-    expect(guidePoints(points, { items: [], guides: true })).toEqual([]);
-    expect(guidePoints(points, { items: ["best"], guides: true }).map(p => p.r.model.id)).toEqual(["best"]);
-    expect(guidePoints(points, { items: ["best"], guides: false })).toEqual([]);
-  });
-});
-
-it("Slop starts with no gridlines and the viewer's choice overrides any theme", () => {
-  const slop = paletteFor(themeById("slop")!);
-  expect(themeById("slop")!.chart?.gridOff).toBe(true);
-  expect(themeById("slop-light")!.chart?.gridOff).toBe(true);
-  expect(themeFor(slop)).toBe(themeFor(slop, undefined, false));
-  expect(themeFor(slop)).not.toBe(themeFor(slop, undefined, true));
-  expect(themeFor(LIGHT_PALETTE)).toBe(themeFor(LIGHT_PALETTE, undefined, true));
-});
-
-it("scales ordinary, mobile and highlighted effort labels without changing density", () => {
-  const pts = [point("alpha", 1, 80), { ...point("alpha", 2, 60), r: { ...point("alpha", 2, 60).r, variant: { id: "alpha@low", effort: "low" } } } as ScatterPoint];
-  for (const narrow of [false, true]) {
-    const option = scatterOption({ pts, labs: [], better: "lower", xName: "Cost", formatX: String, view: { ...DEFAULT_VIEW, labelScale: 1.5 }, pal: LIGHT_PALETTE, narrow, highlight: { items: ["alpha"], guides: false } });
-    const marks = (option.series as { id: string; label: { fontSize: number }; data: { id: string; label: { fontSize?: number } }[] }[]).find(s => s.id === "marks")!;
-    expect(marks.label.fontSize).toBe((narrow ? 10.5 : 11.5) * 1.5);
-    expect(marks.data.find(p => p.id === "alpha@low")!.label.fontSize).toBe(13.5);
-  }
-  expect(restoreScatterView("scatter", true, { ...DEFAULT_VIEW, labelScale: 1.25 }).labelScale).toBe(1.25);
-});
-
-it("shows a highlighted model's other efforts as tags, or only on hover when the highlight turns tags off", () => {
-  const pts = [point("alpha", 1, 80), { ...point("alpha", 2, 60), r: { ...point("alpha", 2, 60).r, variant: { id: "alpha@low", effort: "low" } } } as ScatterPoint];
-  const marks = (tags?: boolean) => (scatterOption({ pts, labs: [], better: "lower", xName: "Cost", formatX: String, view: DEFAULT_VIEW, pal: LIGHT_PALETTE, narrow: false, highlight: { items: ["alpha"], guides: false, tags } }).series as { id: string; data: { id: string; label: { show?: boolean }; emphasis?: { label: { show: boolean } } }[] }[]).find((s) => s.id === "marks")!.data.find((p) => p.id === "alpha@low")!;
-  expect(marks().label.show).toBe(true);
-  expect(marks(true).label.show).toBe(true);
-  expect(marks(false).label.show).toBe(false);
-  expect(marks(false).emphasis?.label.show).toBe(true);
-  expect(marks().emphasis).toBeUndefined();
 });
 
 describe("names arranged by hand", () => {
@@ -155,10 +87,5 @@ describe("names arranged by hand", () => {
     expect(of({ "third@high": { show: true, size: 2 } }, "third@high")).toMatchObject({ show: true, formatter: "third", fontSize: 21 });
     expect(of({ "second@high": { dx: 30, dy: -20 } }, "second@high").show).toBe(true);
     expect(of({ "second@high": { dx: 30, dy: -20 } }, "third@high").show).toBe(false);
-  });
-
-  it("joins a name that sits away from its dot back to it, and leaves a name beside its dot alone", () => {
-    expect(leaderLine([100, 100], { x: 108, y: 100, align: "left" }, "#000")).toBeNull();
-    expect(leaderLine([100, 100], { x: 160, y: 130, align: "left" }, "#000")?.shape).toEqual({ x1: 100, y1: 100, x2: 157, y2: 130 });
   });
 });

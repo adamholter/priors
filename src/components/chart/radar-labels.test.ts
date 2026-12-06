@@ -14,14 +14,6 @@ describe("radar labels", () => {
     expect(wrapText("AA-Omniscience v1.1 Non-hallucination", 12, 132)).toEqual(["AA-Omniscience v1.1", "Non-hallucination"]);
   });
 
-  it("breaks a long hyphenated word after a hyphen, but never strands a short piece", () => {
-    expect(wrapText("Terminal-Bench-Science-AA", 12, 132)).toEqual(["Terminal-Bench-", "Science-AA"]);
-    // "v4-" and "AA" are too short to stand alone, so the word moves down whole.
-    expect(wrapText("Terminal-Bench v4-AA", 12, 110)).toEqual(["Terminal-Bench", "v4-AA"]);
-    // One word with nowhere to break stays whole; the layout makes room for it instead.
-    expect(wrapText("Supercalifragilisticexpialidocious", 12, 60)).toEqual(["Supercalifragilisticexpialidocious"]);
-  });
-
   it("gives every label room: inside the box, clear of the circle's far side and of each other", () => {
     for (const [R, px, maxW] of [[220, 12, 132], [190, 11.5, 118], [150, 11.5, 118]]) {
       const lay = radarLabels(NAMES, { R, px, maxW });

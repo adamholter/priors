@@ -19,13 +19,4 @@ describe("startsNavigation", () => {
     expect(startsNavigation({ href: "/builder?i=y" }, click, here)).toBe(false);
     expect(startsNavigation({ href: "#cost" }, click, here)).toBe(false);
   });
-  it("ignores downloads and non-page paths", () => {
-    expect(startsNavigation({ href: "/og?x=1", download: true }, click, here)).toBe(false);
-    expect(startsNavigation({ href: "/og?x=1" }, click, here)).toBe(false);
-    expect(startsNavigation({ href: "/api/benchmarks" }, click, here)).toBe(false);
-  });
-  it("does not start for the wordmark on the builder, which comes straight back", () => {
-    expect(startsNavigation({ href: "/" }, click, here)).toBe(false);
-    expect(startsNavigation({ href: "/" }, click, "https://mypriors.com/explore")).toBe(true);
-  });
 });

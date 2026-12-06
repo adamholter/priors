@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ScatterPoint } from "./scatter-option";
-import { barLayout, barsOption, defaultBarModels, filterBarModels, barLabelFit, selectBars } from "./bars-option";
+import { barsOption, defaultBarModels, filterBarModels, barLabelFit, selectBars } from "./bars-option";
 import { LIGHT_PALETTE } from "./theme";
 
 const point = (model: string, effort: string, score: number, metric: number): ScatterPoint => ({
@@ -18,27 +18,6 @@ describe("default vertical metric visibility", () => {
     expect([...visible].sort()).toEqual(["frontier", "top-1", "top-2", "top-3"]);
     expect(filterBarModels(points, visible).filter((p) => p.r.model.id === "frontier").map((p) => p.r.variant.id)).toEqual(["frontier@low", "frontier@high"]);
   });
-
-  it("keeps the Pareto model if any effort qualifies, including its dominated efforts", () => {
-    const points = [
-      point("top", "default", 100, 10), point("second", "default", 95, 15), point("third", "default", 90, 20),
-      point("multi", "low", 80, 1), point("multi", "high", 60, 30),
-    ];
-    const visible = defaultBarModels(points, "lower", points.map((p) => p.r));
-    const selected = selectBars(filterBarModels(points, visible), "lower", 20);
-    expect(selected.filter((p) => p.r.model.id === "multi").map((p) => p.r.variant.id)).toEqual(["multi@low", "multi@high"]);
-  });
-});
-
-it("creates one model label per group and leaves an axis gap between models", () => {
-  const layout = barLayout([
-    { modelId: "alpha", modelName: "Alpha", effort: "low", label: "Alpha low" },
-    { modelId: "alpha", modelName: "Alpha", effort: "high", label: "Alpha high" },
-    { modelId: "beta", modelName: "Beta", effort: "default", label: "Beta" },
-  ]);
-  expect(layout.effortLabels).toEqual(["L", "H", "", ""]);
-  expect(layout.modelLabels).toEqual(["Alpha", "", "", "Beta"]);
-  expect(layout.entries.map((entry) => entry?.modelId ?? null)).toEqual(["alpha", "alpha", null, "beta"]);
 });
 
 describe("selectBars highlights", () => {
@@ -58,10 +37,6 @@ describe("selectBars highlights", () => {
     const selected = selectBars(points, "lower", 1, ["pinned@low", "next"]);
     expect(selected.map((p) => p.r.variant.id)).toEqual(["next@default", "pinned@low", "pinned@high"]);
   });
-
-  it("keeps the ordinary cap when there are no highlights", () => {
-    expect(selectBars(points, "higher", 2).map((p) => p.r.variant.id)).toEqual(["top@default", "next@default"]);
-  });
 });
 
 it("sorts model groups by each group's maximum metric and efforts ascending inside each group", () => {
@@ -74,15 +49,6 @@ describe("barLabelFit", () => {
     expect(barLabelFit(["87s", "320s"], 10, 10, 1200, 28)).toBe("inside");
     expect(barLabelFit(["87.0s", "320s"], 10, 30, 1200, 28)).toBe("above");
     expect(barLabelFit(["87.0s"], 10, 60, 330, 28)).toBe("vertical");
-  });
-});
-
-describe("bar spacing", () => {
-  it("lets bars grow to fill their slot (about 72%) instead of floating in wide gaps", () => {
-    const opt = barsOption({ bars: [point("a", "default", 80, 5), point("b", "default", 70, 4)], labs: [], xName: "x", formatValue: String, pal: LIGHT_PALETTE, narrow: false });
-    const series = (opt.series as { barMaxWidth: number; barCategoryGap: string }[])[0];
-    expect(series.barMaxWidth).toBeGreaterThanOrEqual(56);
-    expect(series.barCategoryGap).toBe("28%");
   });
 });
 

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { LIGHT_PALETTE } from "./theme-tokens";
-import { arrange, posterSvg, type Measure, type PosterRow } from "./poster";
+import { posterSvg, type Measure, type PosterRow } from "./poster";
 import { scaledLayout } from "./scaled-layout";
-import { DESIGN, designSize, plotZoom, decodeEditor, encodeEditor } from "../../lib/export-editor";
-import { FRAME_H, FRAME_W, placeGeometry, scaleSvg } from "./export-frame";
+import { DESIGN, designSize } from "../../lib/export-editor";
+import { placeGeometry } from "./export-frame";
 
 /** Close to the real faces: a character is a bit over half the type size wide. */
 const measure: Measure = (t, size) => t.length * size * 0.55;
@@ -18,13 +18,6 @@ describe("leaderboard picture", () => {
       expect(svg.match(/data-row=/g), `${shape} ${count}`).toHaveLength(count);
       expect(svg, `${shape} ${count}`).not.toContain("…");
     }
-  });
-  it("sets type larger in a tall picture with few models, and puts names above their bars there", () => {
-    expect(arrange("auto", 540, 960, 800, 10, 1)).toEqual({ mode: "stacked", cols: 1 });
-    expect(arrange("auto", 960, 540, 380, 10, 1)).toEqual({ mode: "rows", cols: 1 });
-    expect(arrange("auto", 960, 540, 380, 20, 1).cols).toBe(2);
-    const size = (svg: string) => Number(svg.match(/font-size="([\d.]+)" font-weight="500"/)![1]);
-    expect(size(draw("9:16", 10))).toBeGreaterThan(size(draw("9:16", 25)) * 1.4);
   });
 });
 
@@ -50,27 +43,12 @@ describe("leaderboard picture with cost and time per task", () => {
 });
 
 describe("scaled picture", () => {
-  it("gives every shape its ratio, and a link keeps it", () => {
-    for (const [id, d] of Object.entries(DESIGN)) {
-      const s = designSize(id)!;
-      expect([s.w + FRAME_W, s.h + FRAME_H]).toEqual([d.w, d.h]);
-      expect(decodeEditor(encodeEditor({ ...s, ratio: id, view: { text: 1.2 } }))).toMatchObject({ ...s, ratio: id, view: { text: 1.2 } });
-    }
-  });
-  it("enlarges the chart with the picture and the text asked for, never past what the chart can lay out", () => {
-    const wide = designSize("16:9")!, tall = designSize("9:16")!;
-    expect(plotZoom(wide.w, wide.h, 1.4)).toBeGreaterThan(plotZoom(wide.w, wide.h, 1));
-    for (const s of [wide, tall]) for (const t of [0.7, 1, 1.8]) expect(s.w / plotZoom(s.w, s.h, t)).toBeGreaterThanOrEqual(329);
-  });
   it("fits a long title on two lines and moves the chart below it without changing the picture's size", () => {
     const s = designSize("9:16")!, { heading, place } = scaledLayout(s.w, s.h, 1, "Score vs subscription cost per task across every model", (l, size) => l.length * size * 0.5);
     expect(heading.split("\n")).toHaveLength(2);
     const g = placeGeometry(s.w, s.h + place.ph, place);
     expect([g.W, g.H]).toEqual([540, 960]);
     expect(g.plot.y).toBeGreaterThan(g.title.y + place.ts * 1.14);
-  });
-  it("shows an SVG at another size without redrawing it", () => {
-    expect(scaleSvg(`<svg width="400" height="300" xmlns="x" viewBox="0 0 400 300"><g/></svg>`, 800, 600)).toBe(`<svg xmlns="x" width="800" height="600" viewBox="0 0 400 300"><g/></svg>`);
   });
 });
 

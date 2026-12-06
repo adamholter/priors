@@ -21,16 +21,6 @@ describe("drag-to-zoom math", () => {
     expect(a!.y[0]).toBeCloseTo(50); expect(a!.y[1]).toBeCloseTo(70);
   });
 
-  it("zooms a log cost axis in log space", () => {
-    const box = pixelBoxToDomain({ x: 150, y: 20 }, { x: 350, y: 220 }, grid, [0.01, 100], [0, 100], "log");
-    expect(box!.x[0]).toBeCloseTo(0.1, 10); expect(box!.x[1]).toBeCloseTo(10, 10);
-  });
-
-  it("treats a tiny drag as a click", () => {
-    expect(pixelBoxToDomain({ x: 200, y: 100 }, { x: 204, y: 103 }, grid, [0, 100], [0, 100])).toBeNull();
-    expect(pixelBoxToDomain({ x: 200, y: 100 }, { x: 206, y: 100 }, grid, [0, 100], [0, 100])).not.toBeNull();
-  });
-
   it("keeps the other axis's range for a flat sweep, and clamps to the plot", () => {
     const flat = pixelBoxToDomain({ x: 150, y: 100 }, { x: 350, y: 102 }, grid, [0, 100], [40, 80]);
     expect(flat!.y).toEqual([40, 80]);

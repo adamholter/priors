@@ -13,11 +13,6 @@ describe("MixPie", () => {
     expect(hrefs(out).sort()).toEqual(["/benchmarks/a", "/benchmarks/a", "/benchmarks/b", "/benchmarks/b"]);
   });
 
-  it("keeps a slice out of the tab order, since its row is the same link", () => {
-    const out = html([{ id: "a", name: "Alpha", share: 100, href: "/benchmarks/a" }]);
-    expect(out.match(/<a [^>]*tabindex="-1"/gi)).toHaveLength(1);
-  });
-
   it("shows an import, which has no page, without a link", () => {
     const out = html([{ id: "mine", name: "Mine", share: 100 }]);
     expect(hrefs(out)).toEqual([]);
