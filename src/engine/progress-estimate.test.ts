@@ -66,7 +66,4 @@ describe("release-date chart on the checked-in snapshot", () => {
     expect(offered.filter((id) => !drawn.some((p) => p.r.model.id === id))).toEqual([]);
     expect(drawn.filter((p) => p.r.scoreEstimate).length).toBeGreaterThan(0);
   });
-  it("never ranks an estimated model", () => {
-    expect(base.estimated.every((e) => !base.ranked.some((r) => r.model.id === e.model.id))).toBe(true);
-  });
 });

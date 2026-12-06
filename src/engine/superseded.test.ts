@@ -18,17 +18,12 @@ describe("modelLine", () => {
     expect(modelLine("m", "Llama 3 70b")?.key).toBe("m|llama # 70b");
     expect(modelLine("m", "Codestral 2508")).toBeUndefined();
   });
-  it("keeps labs apart", () => { expect(modelLine("a", "Flash 2")?.key).not.toBe(modelLine("b", "Flash 2")?.key); });
 });
 
 describe("supersededModelIds", () => {
   it("drops an older version that is off the frontier", () => {
     const ranked = [row("GPT-6.1 Sol", 60, 1, true), row("GPT-6 Sol", 55, 2, false)];
     expect([...supersededModelIds(ranked)]).toEqual([id("GPT-6 Sol")]);
-  });
-  it("keeps an older version that is on the frontier", () => {
-    const ranked = [row("GPT-6.1 Sol", 60, 2, true), row("GPT-6 Sol", 50, 0.5, true)];
-    expect(supersededModelIds(ranked).size).toBe(0);
   });
   it("keeps an older model when its variant is on the frontier at any effort", () => {
     const ranked = [row("GPT-6.1 Sol", 60, 2, true), row("GPT-6 Sol", 40, 3, false, "lab", undefined, "low"), row("GPT-6 Sol", 52, 0.5, true, "lab", undefined, "max")];

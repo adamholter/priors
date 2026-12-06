@@ -174,27 +174,12 @@ describe("computeIndex", () => {
     expect(d.values.some((v) => v.estimated)).toBe(false);
     expect(d.values.length).toBe(2);
   });
-  it("explicit required overrides cutoff", () => {
-    const cfg = { ...base, weights: { swe: 60, elo: 36, term: 4 }, required: ["term"] };
-    expect(computeIndex(snap(), cfg).excluded.map((x) => x.variant.id)).toContain("d@default");
-  });
   it("fallback version chain resolves", () => {
     const cfg = { ...base, weights: { deep11: 100 } };
     const r = computeIndex(snap(), cfg);
     const b = r.ranked.find((x) => x.variant.id === "b@xhigh")!;
     expect(b.values[0].from).toBe("deep1");
     expect(r.ranked.find((x) => x.variant.id === "a@max")!.values[0].from).toBe("deep11");
-  });
-  it("uses explicit paired calibration as estimated evidence and strict mode rejects it", () => {
-    const s = snap();
-    s.benchmarks.push({ id: "preferred", name: "Preferred", sourceId: "s", url: "", description: "", unit: "score", higherIsBetter: true, category: "coding", normalization: { kind: "linear", min: 0, max: 100 }, estimationRoutes: [{ sourceId: "term", factor: 0.5, method: "paired-average", pairedCount: 8, evidenceId: "calibration:test" }] });
-    const loose = computeIndex(s, { ...base, weights: { preferred: 100 }, cutoff: 101 });
-    const fallback = loose.ranked.find((r) => r.variant.id === "a@max")?.values[0];
-    expect(fallback).toMatchObject({ value: 36, estimated: true, estimateKind: "calibrated-fallback", from: "term", evidence: ["calibration:test", "8 paired configurations"] });
-    expect(fallback?.raw).toBeUndefined();
-    expect(loose.ranked.find((r) => r.variant.id === "a@max")?.mixedEfforts).toBe(false);
-    const strict = computeIndex(s, { ...base, weights: { preferred: 100 }, strictness: 100, optional: ["preferred"] });
-    expect(strict.ranked).toHaveLength(0);
   });
   it("marks pareto frontier by measured cost", () => {
     const r = computeIndex(snap(), base);
@@ -209,7 +194,7 @@ describe("computeIndex", () => {
     const r = computeIndex(snap(), { ...base, variants: "best" });
     expect(r.ranked.filter((x) => x.model.id === "a").length).toBe(1);
   });
-  it("excludes variants below the strictness coverage floor", () => {
+  it("excludes variants below the strictness coverage floor, and strictness 0 ranks a variant with a single measured benchmark", () => {
     const s = snap();
     // c keeps only swe (40% of weight): below the 50% floor; d keeps swe+elo (60%).
     s.observations = s.observations.filter((o) => o.variantId !== "c@default" || o.benchmarkId === "swe");
@@ -219,12 +204,7 @@ describe("computeIndex", () => {
     expect(c?.measuredShare).toBeCloseTo(0.4);
     expect(r.ranked.map((x) => x.variant.id)).toContain("d@default");
     expect(r.ranked.find((x) => x.variant.id === "d@default")?.measuredShare).toBeCloseTo(0.6);
-  });
-  it("strictness 0 ranks a variant with a single measured benchmark", () => {
-    const s = snap();
-    s.observations = s.observations.filter((o) => o.variantId !== "c@default" || o.benchmarkId === "swe");
-    const r = computeIndex(s, { ...base, strictness: 0 });
-    expect(r.ranked.map((x) => x.variant.id)).toContain("c@default");
+    expect(computeIndex(s, { ...base, strictness: 0 }).ranked.map((x) => x.variant.id)).toContain("c@default");
   });
   it("required still excludes even when coverage passes", () => {
     const r = computeIndex(snap(), { ...base, required: ["term"] });

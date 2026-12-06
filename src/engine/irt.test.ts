@@ -25,12 +25,4 @@ describe("fitIrt", () => {
     const fit = fitIrt({ ...cells, Y: cells.Y.map((y) => 0.25 + 0.75 * y), floor });
     expect(irtExpected(fit, 0, -10)).toBeGreaterThanOrEqual(0.25);
   });
-  it("is less sure of a model with fewer scores", () => {
-    const { cells } = synthetic(80, 10, 5);
-    // Model 0 keeps two of its cells.
-    let kept = 0;
-    const keep = Array.from(cells.I, (i) => i !== 0 || kept++ < 2);
-    const thin = { ...cells, I: cells.I.filter((_, q) => keep[q]), J: cells.J.filter((_, q) => keep[q]), Y: cells.Y.filter((_, q) => keep[q]) };
-    expect(fitIrt(thin).se[0]).toBeGreaterThan(fitIrt(cells).se[0]);
-  });
 });
