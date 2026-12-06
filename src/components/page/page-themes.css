@@ -154,6 +154,4 @@ textarea.inline-edit { display: block; border: 1px dashed color-mix(in srgb, var
 .page-root[data-family="sketch"] a:not(.btn) { text-decoration: underline wavy color-mix(in srgb, var(--indigo) 70%, transparent); text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
 .page-root[data-family="sketch"] footer { border-top: 2px dashed var(--hair); font-size: 15px; }
 .page-root[data-family="sketch"] ::selection { background: var(--indigo-soft); }
-/* Optional: wobble a whole bitmap chart or screenshot slightly (SVG filter lives in the page, see notes). */
-.page-root[data-family="sketch"] .sketchy { filter: url(#sketch-wobble); }
 @media (prefers-reduced-motion: reduce) { .page-root[data-family="sketch"] .btn { transition: none; } }

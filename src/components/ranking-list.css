@@ -20,7 +20,6 @@ a.rl-row { color: inherit; text-decoration: none; }
 .rl-row > .lab-logo { justify-self: start; }
 .rl-name { display: flex; align-items: baseline; min-width: 0; }
 .rl-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rl-list .rl-eff { margin-left: 6px; }
 .rl-list .rl-new { margin-left: 6px; flex: none; color: var(--indigo); }
 .rl-effcol { text-align: right; white-space: nowrap; }
 .rl-track { display: block; height: calc(12px * var(--u) * var(--u)); border-radius: 2px; background: var(--hair-2); overflow: hidden; transition: background-color 120ms ease; }

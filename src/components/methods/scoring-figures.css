@@ -27,8 +27,7 @@
 .mfig-key span { display: inline-flex; align-items: baseline; gap: 7px; }
 .mfig-key i { flex: none; width: 14px; height: 3px; border-radius: 2px; transform: translateY(-3px); }
 .mfig-key .k0 { background: var(--indigo); } .mfig-key .k1 { background: var(--warn); } .mfig-key .k2 { background: var(--good); }
-.mfig-key .kf { background: color-mix(in srgb, var(--grey) 50%, transparent); } .mfig-key .kink { background: var(--ink); }
-.mfig-key .kring { width: 9px; height: 9px; border-radius: 50%; border: 1.4px solid var(--grey); transform: translateY(1px); }
+.mfig-key .kf { background: color-mix(in srgb, var(--grey) 50%, transparent); }
 .mfig-key em { font-style: normal; color: var(--grey); font-family: var(--font-mono); font-size: 11.5px; }
 
 /* The weighted average, benchmark by benchmark: a track as long as the weight, filled to the score. */

@@ -42,13 +42,8 @@
 
 /* what to say first */
 .cmp-summary { display: grid; gap: 10px; }
-.cmp-lead { font: 500 clamp(24px, 3.4vw, 32px)/1.2 var(--font-serif); letter-spacing: -.01em; max-width: 30ch; }
 .cmp-gaps-line { font-size: 15px; color: var(--ink-2); max-width: 62ch; }
 .cmp-gaps-line b { color: var(--ink); font-weight: 600; }
-.cmp-stats { display: flex; flex-wrap: wrap; gap: 8px 36px; margin: 6px 0 0; }
-.cmp-stats dt { margin-bottom: 2px; }
-.cmp-stats dd { margin: 0; font-size: 18px; }
-.cmp-stats dd .cap { font-family: var(--font-sans); font-size: 12.5px; }
 
 .cmp-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
 .cmp-seg { display: inline-flex; border: 1px solid var(--hair); border-radius: 4px; overflow: hidden; }
@@ -65,7 +60,7 @@
 .cmp-gut { position: relative; }
 .cmp-col-head { display: flex; align-items: center; gap: 8px; font: 600 13px var(--font-sans); color: var(--ink); padding: 0 4px 6px; border-bottom: 1px solid var(--hair-2); }
 .cmp-col-head.cmp-a { justify-content: flex-end; }
-.cmp-col-head i, .cmp-mix-head i { width: 9px; height: 9px; border-radius: 2px; background: var(--tone); flex: none; }
+.cmp-col-head i { width: 9px; height: 9px; border-radius: 2px; background: var(--tone); flex: none; }
 .cmp-list { list-style: none; margin: 0; padding: 0; }
 .cmp-row { height: 38px; display: flex; align-items: center; gap: 10px; padding: 0 4px; font-size: 14px; border-radius: 4px; cursor: default; min-width: 0; }
 .cmp-list-a .cmp-row { justify-content: flex-end; }
@@ -128,9 +123,6 @@
   .cmp-wide { display: none; }
   .cmp-narrow { display: block; }
   .cmp-view { padding: 12px; }
-  .cmp-grow, .cmp-prow { grid-template-columns: minmax(0, 1fr); }
-  .cmp-pull-axis { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .cmp-pull-axis .cmp-a, .cmp-pull-axis .cmp-b { grid-column: auto; }
   .cmp-table { table-layout: fixed; }
   .cmp-th-full { display: none; }
   .cmp-th-init { display: inline; font-size: 13px; }
