@@ -106,12 +106,10 @@ export const callModel: CallModel = async (route, { messages, tools, maxTokens, 
 };
 
 const KEY_ENV: Record<Provider, string> = { anthropic: "ANTHROPIC_API_KEY", openai: "OPENAI_API_KEY", openrouter: "OPENROUTER_API_KEY" };
-let keys: Keys = {};
-/** The server's keys, read once from the environment (trimmed: a pasted key can carry a newline). Tests and the eval pass their own. */
-export function setKeys(next: Keys) { keys = next; }
+/** The server's keys, read from the environment (trimmed: a pasted key can carry a newline). */
 export const envKeys = (env: Record<string, string | undefined> = process.env): Keys =>
   Object.fromEntries((Object.keys(KEY_ENV) as Provider[]).flatMap((p) => { const v = env[KEY_ENV[p]]?.trim(); return v ? [[p, v]] : []; }));
-const keyOf = (route: Route) => { const k = keys[route.provider] ?? envKeys()[route.provider]; if (!k) throw new ModelError(`No key for ${route.provider}`); return k; };
+const keyOf = (route: Route) => { const k = envKeys()[route.provider]; if (!k) throw new ModelError(`No key for ${route.provider}`); return k; };
 
 async function callAnthropic(route: Route, messages: Msg[], tools: readonly ToolSpec[], maxTokens: number, signal?: AbortSignal): Promise<ModelReply> {
   // No SDK retries: one reservation covers one call. A failure moves the request to the next route instead.
