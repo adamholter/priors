@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useState, type RefObject } from "react";
 import type { ECharts } from "echarts";
+import { chartLabel, modelLabel } from "@/lib/metrics";
 import type { Lab } from "@/data/types";
-import { spotlightLines, spotlights } from "./spotlight-marks";
+import { marginLabel, spotlightLines, spotlights } from "./spotlight-marks";
 import { gridRect, pxOf, textWidth } from "./chart-key-geometry";
 import { markColor, markSize, type ChartPalette } from "./theme-tokens";
 import type { ScatterPoint } from "./scatter-option";
@@ -31,6 +32,7 @@ export function RankingSpotlight({ chart, points, labs, pal, links, bars, dotSca
   const name = best.r.model.name, size = 12 * (pal.size?.text ?? 1), w = textWidth(name, size);
   let x = 0, y = 0, leader: { x1: number; y1: number; x2: number; y2: number } | undefined;
   const left = Math.max(0, g.x - 6), top = Math.max(0, g.y - 10), bottom = Math.min(H, g.y + g.height + 8);
+  const outside: { x: number; y: number; width: number; height: number }[] = [];
   let wash = `M${left},${top}H${W}V${bottom}H${left}Z`;
   if (bars) {
     const slot = g.width / bars.length;
@@ -44,7 +46,16 @@ export function RankingSpotlight({ chart, points, labs, pal, links, bars, dotSca
     if (!at) return null;
     // Keep the visible name where ECharts put it, even when it belongs to another effort.
     const host = c.getDom().getBoundingClientRect();
-    const existing = [...c.getDom().querySelectorAll("svg text")].find((t) => t.textContent === name)?.getBoundingClientRect();
+    const names = new Set(points.flatMap(({ r }) => [modelLabel(r), chartLabel(r), r.variant.effort.toUpperCase()]));
+    let existing: DOMRect | undefined;
+    for (const text of c.getDom().querySelectorAll("svg text")) {
+      if (!names.has(text.textContent ?? "")) continue;
+      const b = text.getBoundingClientRect();
+      if (text.textContent === name) existing = b;
+      // ECharts allows names into the margins. Fade the whole name, including its halo.
+      const box = marginLabel(b.left - host.left, b.top - host.top, b.width, b.height, left, top, bottom);
+      if (box) outside.push(box);
+    }
     if (existing && existing.width && existing.left >= host.left && existing.right <= host.right) {
       x = existing.left + existing.width / 2 - host.left; y = existing.top + existing.height / 2 - host.top + size / 3;
       const endX = Math.max(x - existing.width / 2, Math.min(x + existing.width / 2, at.x)), endY = y - size / 3;
@@ -60,7 +71,7 @@ export function RankingSpotlight({ chart, points, labs, pal, links, bars, dotSca
     const host = c.getDom(); host.dataset.spotlight = id; host.dataset.faded = String(points.length - selected.length);
     return () => { delete host.dataset.spotlight; delete host.dataset.faded; };
   }} aria-hidden="true" className="ranking-spotlight absolute inset-0 pointer-events-none z-[3]" width="100%" height="100%">
-    <path d={wash} fill={pal.bg} fillOpacity={0.84} fillRule="evenodd" />
+    <g fill={pal.bg} opacity={0.84}><path d={wash} fillRule="evenodd" />{outside.map((box, i) => <rect key={i} {...box} />)}</g>
     {links && spotlightLines(dots).map((group) => <polyline key={group[0].p.r.model.id} points={group.map((d) => `${d.x},${d.y}`).join(" ")} stroke={color} strokeWidth={1.8} fill="none" />)}
     {leader && <line {...leader} stroke={color} strokeWidth={1} />}
     {dots.map(({ x, y, p }) => <circle key={p.r.variant.id} cx={x} cy={y} r={5 * markSize(pal) * dotScale} fill={p.r.scoreEstimate ? pal.bg : color} stroke={p.r.scoreEstimate ? color : pal.ink} strokeWidth={1.5} />)}
