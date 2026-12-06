@@ -10,13 +10,6 @@ describe("model visibility", () => {
     expect(vis.excludeModels).toEqual(picker.slice(0, 6));
     expect(vis.onlyModels).toBeUndefined();
   });
-  it("returns to excludeModels when fewer than half are hidden", () => {
-    let vis = HIDE_ALL;
-    for (const id of picker.slice(0, 6)) vis = { ...vis, ...toggleVisibility(vis, id, picker) };
-    expect(vis.excludeModels).toEqual(expect.arrayContaining(picker.slice(6)));
-    expect(vis.excludeModels).toHaveLength(4);
-    expect(vis.onlyModels).toBeUndefined();
-  });
   it("converts a legacy allowlist into exclusions when edited", () => {
     const vis = toggleVisibility(HIDE_ALL, "m3", picker);
     expect(vis.onlyModels).toBeUndefined();

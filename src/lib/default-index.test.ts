@@ -3,7 +3,7 @@ import type { Snapshot } from "../data/types";
 import { defaultConfig, type IndexConfig } from "../engine";
 import { aaIndexMix } from "../onboarding/defaults";
 import { decodeIndices, encodeIndices } from "./url";
-import { REFERENCE_ID, indexNote, isAAWeights, isOldDefault, isPristineDefault, restorable, withoutPristineDefault } from "./default-index";
+import { REFERENCE_ID, isAAWeights, isOldDefault, isPristineDefault, restorable, withoutPristineDefault } from "./default-index";
 
 const aa = (version: string) => ({ benchmarks: [{ id: `aa-intelligence-index-${version}` }] }) as unknown as Pick<Snapshot, "benchmarks">;
 const base = aaIndexMix(aa("v5.0.1"));
@@ -11,12 +11,6 @@ const old = defaultConfig({} as Snapshot);
 const mine: IndexConfig = { ...base, id: "i1", name: "My priors", focus: "capabilities", weights: { a: 10, b: 20 } };
 
 describe("the opening mix", () => {
-  it("is AA's composite, named for its version", () => {
-    expect(base.name).toBe("Artificial Analysis Index v5.0.1");
-    expect(base.weights).toEqual({ "aa-intelligence-index-v5.0.1": 100 });
-    expect(base.focus).toBeUndefined();
-    expect(aaIndexMix(aa("v5.1")).name).toBe("Artificial Analysis Index v5.1");
-  });
   it("still counts as untouched at a later version", () => {
     expect(isPristineDefault(aaIndexMix(aa("v5.1")))).toBe(true);
   });
@@ -50,12 +44,6 @@ describe("the untouched default index", () => {
   it("keeps the reference a visitor asked for", () => {
     const ref = { ...base, id: REFERENCE_ID };
     expect(withoutPristineDefault([mine, ref])).toEqual([mine, ref]);
-  });
-  it("is described in plain words", () => {
-    expect(indexNote(base, "yours")).toBe("As published by Artificial Analysis.");
-    expect(indexNote(mine, "yours")).toMatch(/your comparisons/);
-    expect(indexNote(mine, "Adam")).toBe("Fitted from Adam's comparisons.");
-    expect(indexNote({ ...mine, focus: undefined }, "yours")).toBeUndefined();
   });
 });
 

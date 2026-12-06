@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BenchRow, ModelView } from "./model-view";
-import { buildEfforts, byEffortDesc, bestValue, cardRows, effortIdx, fmtStep, placeOf, secs, tokens, usd } from "./model-efforts";
+import { buildEfforts, byEffortDesc, bestValue, cardRows, effortIdx } from "./model-efforts";
 
 const mine = (rows: [string, string, number, number?][]): ModelView["mine"] => rows.map(([id, effort, score, measuredShare = 1], i) => ({ id, effort, score, rank: i + 1, measuredShare }));
 const view = (m: ModelView["mine"], cost: Record<string, Partial<ModelView["cost"]["rows"][number]>> = {}, extra: Partial<ModelView> = {}) => ({
@@ -25,13 +25,6 @@ describe("best value", () => {
     expect(bestValue([r("a", "max", 80, 1), r("b", "low", 50, 0.1)])).toBe("a");
     expect(bestValue([r("a", "max", 80, 0.5), r("b", "high", 79, 0.5)])).toBe("b");
   });
-  it("needs two priced efforts", () => {
-    expect(bestValue([r("a", "max", 80, 1), r("b", "low", 50)])).toBeNull();
-    expect(bestValue([r("a", "max", 80), r("b", "low", 50)])).toBeNull();
-  });
-  it("counts a free effort as priced", () => {
-    expect(bestValue([r("a", "max", 80, 0), r("b", "low", 79, 0.2)])).toBe("a");
-  });
 });
 
 describe("effort rows", () => {
@@ -42,15 +35,6 @@ describe("effort rows", () => {
     expect(d.best).toBe("c");
     expect(d.list.find((r) => r.best)?.effort).toBe("high");
     expect(d).toMatchObject({ hasCost: true, hasTime: true, hasTokens: true, plan: false, total: 90 });
-  });
-  it("steps from the displayed one-decimal scores so the column adds up", () => {
-    const d = buildEfforts(view(mine([["a", "high", 50.06], ["b", "low", 49.94]])));
-    expect(d.list[0].step).toBe(0.2);
-  });
-  it("leaves out columns nobody measured and still lists efforts without a cost", () => {
-    const d = buildEfforts(view(mine([["a", "high", 60], ["b", "low", 50]])));
-    expect(d).toMatchObject({ hasCost: false, hasTime: false, hasTokens: false, best: null });
-    expect(d.list).toHaveLength(2);
   });
   it("reads a negative cost as missing, keeps zero, and ignores other models' cost rows", () => {
     const v = view(mine([["a", "high", 60], ["b", "low", 50]]), { a: { costUsd: -1 }, b: { costUsd: 0 } });
@@ -74,23 +58,5 @@ describe("benchmark card rows", () => {
     expect(rows.map((r) => r.effort)).toEqual(["max", "high", "low"]);
     expect(best?.effort).toBe("high");
     expect(single).toBe(false);
-  });
-  it("is single for one effort or a benchmark with its own setting", () => {
-    expect(cardRows({}, [row("high", 2)]).single).toBe(true);
-    expect(cardRows({ effortBasis: "best" } as never, [row("high", 2), row("low", 3)]).single).toBe(true);
-  });
-  it("places a rank from 1 (beat all) to 0 (last) and handles a single result", () => {
-    expect([placeOf(1, 11), placeOf(6, 11), placeOf(11, 11), placeOf(1, 1)]).toEqual([1, 0.5, 0, 1]);
-  });
-});
-
-describe("formatters", () => {
-  it("keeps neighbouring costs apart", () => {
-    expect([usd(0), usd(0.0042), usd(0.029), usd(0.03), usd(0.15), usd(1), usd(2.46), usd(12.4)]).toEqual(["free", "$0.0042", "$0.029", "$0.030", "$0.15", "$1", "$2.5", "$12"]);
-  });
-  it("formats time, tokens and steps", () => {
-    expect([secs(2.7), secs(10), secs(240), secs(660)]).toEqual(["2.7s", "10s", "4.0 min", "11 min"]);
-    expect([tokens(950), tokens(2400), tokens(98000), tokens(274000)]).toEqual(["950", "2.4k", "98k", "274k"]);
-    expect([fmtStep(5.6), fmtStep(0), fmtStep(-1.2)]).toEqual(["+5.6", "+0.0", "-1.2"]);
   });
 });

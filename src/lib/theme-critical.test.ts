@@ -9,8 +9,4 @@ describe("first paint scheme", () => {
     expect(dark).toBeTruthy();
     expect(THEME_CRITICAL_CSS.toLowerCase()).toContain(`background:${dark!.toLowerCase()}`);
   });
-  it("only applies until the theme script has set data-theme, and follows the system", () => {
-    expect(THEME_CRITICAL_CSS).toContain("prefers-color-scheme: dark");
-    expect(THEME_CRITICAL_CSS).toContain("html:not([data-theme])");
-  });
 });

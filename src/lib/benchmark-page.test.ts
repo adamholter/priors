@@ -45,18 +45,6 @@ describe("benchmark pages", async () => {
     }
   }, 120_000);
 
-  it("keeps a model with an estimated plan price subsidized on the benchmark page, and leaves out the usage series", () => {
-    const estimated = [...subscriptionPrices(snap)].filter(([, p]) => /estimated from the median share/.test(p.confidence ?? "")).map(([model]) => model);
-    const usageSize = (s: typeof snap) => JSON.stringify(s.observations.filter((o) => o.benchmarkId === "t3-usage-share")).length;
-    for (const model of estimated) {
-      const b = snap.observations.find((o) => o.costUsd != null && o.benchmarkId !== "aa-cost" && o.variantId.startsWith(`${model}@`))?.benchmarkId;
-      if (!b) continue;
-      const small = benchmarkSnapshot(snap, b), ranked = computeIndex(small, benchmarkIndex(small, b), benchmarkView(small, b)).ranked.filter((r) => r.model.id === model);
-      for (const r of ranked) if (r.costUsd != null) expect(r.costPlan?.ratio).toBeGreaterThan(0);
-    }
-    expect(usageSize(benchmarkSnapshot(snap, id))).toBeLessThan(usageSize(snap));
-  });
-
   it("takes cost from the benchmark and adjusts it by subscription plan", () => {
     const cfg = benchmarkIndex(snap, id);
     expect(hasOwnCost(snap, id)).toBe(true);

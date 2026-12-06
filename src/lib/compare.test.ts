@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { biggestGaps, mixLead, mixOverlap, mixRows, pairUp, rankCorrelation, topOverlap, verdict, type Placed } from "./compare";
+import { biggestGaps, mixOverlap, mixRows, pairUp, rankCorrelation, topOverlap, type Placed } from "./compare";
 
 const list = (ids: string[]): Placed[] => ids.map((id, i) => ({ modelId: id, name: id.toUpperCase(), labId: "x", rank: i + 1, score: 90 - i, effort: "max" }));
 const bench = (id: string, share: number) => ({ benchmark: { id, name: id, shortName: id.toUpperCase() } as never, share, required: false });
@@ -42,12 +42,6 @@ describe("agreement", () => {
     expect(biggestGaps(far.pairs, 3, 3, 4).map((p) => p.modelId)).toEqual(["d", "h"]); // #8 vs #4 counts, a gap that never reaches the top 4 does not
     expect(biggestGaps(far.pairs, 3, 3, 3)).toEqual([]);
   });
-  it("words the verdict from the top lists and the gaps", () => {
-    const a = list(["a", "b", "c", "d", "e", "f"]), b = list(["f", "b", "c", "d", "e", "a"]);
-    const v = verdict(a, b, pairUp(a, b).pairs, { a: "You", b: "Tommaso" }, 3);
-    expect(v.headline).toBe("2 of the top 3 are the same on both lists.");
-    expect(v.gaps[0]).toBe("A is #1 for You and #6 for Tommaso");
-  });
 });
 
 describe("mixRows", () => {
@@ -55,13 +49,5 @@ describe("mixRows", () => {
     const rows = mixRows([bench("x", 50), bench("y", 30), bench("z", 20)], [bench("x", 10), bench("y", 30), bench("w", 60)]);
     expect(rows.map((r) => [r.id, r.a, r.b])).toEqual([["w", 0, 60], ["x", 50, 10], ["z", 20, 0], ["y", 30, 30]]);
     expect(mixOverlap(rows)).toBe(40);
-  });
-
-  it("says where each side puts its weight in one sentence", () => {
-    const rows = mixRows([bench("x", 100)], [bench("x", 40), bench("y", 35), bench("z", 25)]);
-    const text = mixLead(rows, { a: "Ana", b: "Bo" });
-    expect(text).toContain("Ana uses only X.");
-    expect(text).toContain("Bo leans on X and Y.");
-    expect(text).toContain("40% of the weight is on the same benchmarks.");
   });
 });

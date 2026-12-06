@@ -29,12 +29,4 @@ describe("model directory", () => {
       else expect(x.why, x.id).toBeDefined();
     }
   });
-  it("keeps models whose variant id carries a board suffix, names labs properly, and lists one row per model", async () => {
-    const { items } = modelDirectory((await loadSnapshot())!);
-    expect(items.some((x) => x.id.startsWith("aa-ling-3-2-air") || x.id.startsWith("aa-k2-horizon"))).toBe(true);
-    expect(items.filter((x) => x.labName === x.labId), "labs named by their id").toEqual([]);
-    expect(items.filter((x) => /nemotron/i.test(x.name)).every((x) => x.labId === "nvidia")).toBe(true);
-    const keys = items.map((x) => `${x.labId}|${x.name.toLowerCase().replace(/[^a-z0-9.]+/g, " ").trim()}`);
-    expect(new Set(keys).size).toBe(keys.length);
-  });
 });

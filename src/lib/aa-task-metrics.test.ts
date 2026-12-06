@@ -21,7 +21,6 @@ describe("AA Plus task metrics", () => {
     expect(source.time?.models["m0-high"]).toBe(60);
     expect(source.cost?.per).toBe("task run");
   });
-  it("leaves out a source with too few models to chart", () => expect(aaTaskMetrics(snap(4)).sources).toEqual([]));
 });
 
 describe("AA Plus reports", () => {

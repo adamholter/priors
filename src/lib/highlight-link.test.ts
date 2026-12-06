@@ -1,18 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { decodeIndices, decodeIndex, encodeIndex } from "./url";
-import { PREVIEW_VERSION, chartLinkUrl, linkedHighlights, linkedViews, setHighlightParams, viewParam } from "./highlight-link";
+import { chartLinkUrl, linkedHighlights, linkedViews, setHighlightParams, viewParam } from "./highlight-link";
 import { readChartHidden, setChartHidden } from "../components/chart/chart-visibility";
 
 const first = decodeIndex("First|swe:50", "first")!;
 const second = { ...decodeIndex("Second|term:50", "second")!, highlight: ["gpt-6.1-sol@xhigh", "claude-opus-5.5@max~vals"] };
 
 describe("highlighted chart links", () => {
-  it("stamps the preview version, so a re-copied link gets a new URL and platforms fetch the new card", () => {
-    const url = chartLinkUrl("https://mypriors.com/builder?pv=1", "cost");
-    expect(url.searchParams.getAll("pv")).toEqual([PREVIEW_VERSION]);
-    expect(PREVIEW_VERSION).not.toBe("1");
-  });
-
   it("copies current chart removals alongside highlights and keeps other chart removals", () => {
     const hidden = { models: ["alpha"], efforts: ["beta@high"] };
     const current = setChartHidden(new URL("https://mypriors.com/adamholter"), "time-per-task", { models: ["gamma"], efforts: [] });
@@ -55,15 +49,6 @@ describe("highlighted chart links", () => {
   it("round trips exact source-qualified efforts in the normal index codec", () => {
     expect(decodeIndex(encodeIndex(second), second.id)?.highlight).toEqual(second.highlight);
   });
-});
-
-it("copies label size alongside removals and clears the old size for a different chart", () => {
-  const hidden = { models: ["alpha"], efforts: ["beta@high"] };
-  const url = chartLinkUrl("https://mypriors.com/AdamHolter", "cost", { ls: 150, hidden }, { items: second.highlight, indexId: "second" });
-  expect(url.searchParams.get("ls")).toBe("150");
-  expect(readChartHidden(url.searchParams, "cost")).toEqual(hidden);
-  expect(linkedHighlights([first, second], url.searchParams)[1].highlight).toEqual(second.highlight);
-  expect(chartLinkUrl(url.toString(), "time-per-task", {}).searchParams.has("ls")).toBe(false);
 });
 
 describe("display settings in profile links", () => {

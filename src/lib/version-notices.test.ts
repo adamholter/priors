@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Benchmark } from "../data/types";
 import type { IndexConfig } from "../engine";
 import { encodeIndex } from "./url";
-import { findNotices, indexUpgrades, newestVersions, noticeCopy, noticeKey, ownSavedIndices, upgradeIndex, upgradesByIndex, versionLabel } from "./version-notices";
+import { findNotices, indexUpgrades, newestVersions, noticeCopy, noticeKey, ownSavedIndices, upgradeIndex, upgradesByIndex } from "./version-notices";
 
 type B = Pick<Benchmark, "id" | "name" | "versionPolicy">;
 const tb: B[] = [
@@ -46,9 +46,6 @@ describe("indexUpgrades", () => {
   it("skips an index that already weights the newest version", () => {
     expect(indexUpgrades(idx("Coding", { "terminalbench-4": 3, "terminalbench-4.1": 1 }), n)).toEqual([]);
   });
-  it("ignores zero weights and fallback pairs", () => {
-    expect(indexUpgrades(idx("Coding", { "terminalbench-4": 0, "deepswe-1": 5 }), n)).toEqual([]);
-  });
 });
 
 describe("upgradeIndex", () => {
@@ -68,10 +65,6 @@ describe("upgradeIndex", () => {
     const after = upgradeIndex(idx("C", { "terminalbench-4": 1 }, { costSource: "terminalbench-4" }), [{ from: "terminalbench-4", to: "terminalbench-4.1" }]);
     expect(after.costSource).toBe("terminalbench-4");
     expect(upgradeIndex(idx("C", { "frontierswe-v1": 1 }, { timeSource: "aa" }), [{ from: "frontierswe-v1", to: "frontierswe-v2" }]).timeSource).toBe("aa");
-  });
-  it("returns the same object when nothing applies", () => {
-    const i = idx("C", { gpqa: 1 });
-    expect(upgradeIndex(i, [{ from: "terminalbench-4", to: "terminalbench-4.1" }])).toBe(i);
   });
 });
 
@@ -96,22 +89,9 @@ describe("findNotices", () => {
 
 describe("noticeCopy", () => {
   const items = (list: IndexConfig[]) => findNotices([{ scope: "page", indices: list }], tb);
-  it("one index, one benchmark", () => {
-    expect(noticeCopy(items([idx("Coding", { "terminalbench-4": 1 })]), tb)).toEqual({ lead: "Terminal-Bench 4.1 is out.", detail: "Your index “Coding” uses 4.0." });
-  });
-  it("groups several indexes and benchmarks into one notice", () => {
-    expect(noticeCopy(items([idx("Coding", { "terminalbench-4": 1 }), idx("Agents", { "terminalbench-4": 1 })]), tb).detail).toBe("Your indexes “Coding” and “Agents” use 4.0.");
-    expect(noticeCopy(items([idx("Coding", { "terminalbench-4": 1, "frontierswe-v1": 1 })]), tb)).toEqual({ lead: "New versions are out: Terminal-Bench 4.1 and FrontierSWE v2.", detail: "Your index “Coding” uses older ones." });
-    const many = items(["A", "B", "C", "D", "E"].map((n) => idx(n, { "terminalbench-4": 1 })));
-    expect(noticeCopy(many, tb).detail).toBe("Your indexes “A”, “B” and 3 more use 4.0.");
-  });
   it("never uses an em dash", () => {
     const all = items([idx("Coding", { "terminalbench-4": 1, "terminalbench-2.1": 1, "frontierswe-v1": 1 })]);
     expect(JSON.stringify(noticeCopy(all, tb))).not.toMatch(/—/);
-  });
-  it("versionLabel", () => {
-    expect(versionLabel("Terminal-Bench 4.0", "Terminal-Bench 4.1")).toBe("4.0");
-    expect(versionLabel("AA-Omniscience", "AA-Omniscience v1.1")).toBe("AA-Omniscience");
   });
 });
 

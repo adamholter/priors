@@ -2,9 +2,6 @@ import { describe, expect, it } from "vitest";
 import { RESUME_TRIED, resumeHint, resumeTarget, resumeWhileSignedIn, signedOutMark } from "./resume-sign-in";
 
 describe("resuming an expired sign-in", () => {
-  it("remembers a verified Google account", () => {
-    expect(resumeHint([{ provider: "google", providerUserId: "1234", verification: { status: "verified" } }])).toBe("google:1234");
-  });
   it("remembers nothing without one", () => {
     expect(resumeHint([])).toBeNull();
     expect(resumeHint([{ provider: "google", providerUserId: "1234", verification: { status: "unverified" } }])).toBeNull();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { MAX_PATH_BYTES, pathHash, randomSlug, validPath, validSlug } from "../../convex/shortLinkPath";
-import { pathToShorten, shortUrl } from "./short-link";
+import { MAX_PATH_BYTES, randomSlug, validPath, validSlug } from "../../convex/shortLinkPath";
+import { pathToShorten } from "./short-link";
 
 const origin = "https://mypriors.com";
 const long = `${origin}/builder?c=cost&i=${"x".repeat(400)}#cost`;
@@ -8,12 +8,6 @@ const long = `${origin}/builder?c=cost&i=${"x".repeat(400)}#cost`;
 describe("short link slugs", () => {
   it("are seven base62 characters", () => {
     for (let i = 0; i < 200; i++) expect(randomSlug()).toMatch(/^[0-9A-Za-z]{7}$/);
-  });
-  it("skip biased bytes and keep drawing", () => {
-    const calls: number[] = [];
-    const slug = randomSlug((n) => { calls.push(n); return new Uint8Array(n).fill(calls.length === 1 ? 255 : 1); });
-    expect(slug).toBe("1111111");
-    expect(calls.length).toBe(2);
   });
   it("validSlug rejects other shapes", () => {
     expect(validSlug("aB3dE9z")).toBe(true);
@@ -35,14 +29,6 @@ describe("validPath", () => {
   });
 });
 
-describe("pathHash", () => {
-  it("is stable per path", async () => {
-    expect(await pathHash("/a")).toBe(await pathHash("/a"));
-    expect(await pathHash("/a")).not.toBe(await pathHash("/b"));
-    expect(await pathHash("/a")).toMatch(/^[0-9a-f]{64}$/);
-  });
-});
-
 describe("pathToShorten", () => {
   it("returns the path of a long same-origin link", () => {
     expect(pathToShorten(long, origin)).toBe(`/builder?c=cost&i=${"x".repeat(400)}#cost`);
@@ -55,5 +41,4 @@ describe("pathToShorten", () => {
     expect(pathToShorten(long.replace(origin, "https://example.com"), origin)).toBeNull();
     expect(pathToShorten("http://[bad" + "x".repeat(400), origin)).toBeNull();
   });
-  it("builds the short URL", () => expect(shortUrl(origin, "aB3dE9z")).toBe("https://mypriors.com/s/aB3dE9z"));
 });

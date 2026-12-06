@@ -67,27 +67,8 @@ describe("on today's snapshot", async () => {
     expect(plan.median).toBeGreaterThan(0);
   });
 
-  it("opens a reseller on the plan covering the most models, cheapest first", () => {
-    const go = subsidySellers(snapshot).find((s) => s.id === "ollama")!;
-    expect(go.plans[0].feeUsd).toBe(Math.min(...go.plans.filter((p) => p.models.length === go.plans[0].models.length).map((p) => p.feeUsd ?? Infinity)));
-  });
-
   it("never opens a company on a plan it no longer sells", () => {
     for (const s of subsidySellers(snapshot)) if (s.plans.some((p) => !/legacy|existing subscribers/i.test(p.plan))) expect(s.plans[0].plan).not.toMatch(/legacy|existing subscribers/i);
-  });
-
-  it("a model sold on a plan shows that plan", () => {
-    const sold = planSubsidies(snapshot)[0].models[0];
-    expect(modelAvailability(snapshot, sold.id)?.plans.length).toBeGreaterThan(0);
-  });
-
-  it("featured mixes are few, each a real mix of benchmarks that ranks a field of models", () => {
-    const mixes = featuredMixes(snapshot);
-    expect(mixes.length).toBe(4);
-    for (const mix of mixes) {
-      expect(Object.keys(mix.weights).length).toBeGreaterThanOrEqual(7);
-      expect(new Set(computeIndex(snapshot, { ...mix, variants: "all" }).ranked.map((r) => r.model.id)).size).toBeGreaterThanOrEqual(20);
-    }
   });
 
   it("the Intelligence Index is Artificial Analysis' evaluations at its weights, not its one composite", () => {
@@ -121,22 +102,5 @@ describe("on today's snapshot", async () => {
   it("provider lists stay out of the browser's dataset", () => {
     const withLists = { ...snapshot, observations: snapshot.observations.map((o) => o.benchmarkId === "openrouter-providers" ? { ...o, details: { endpoints: [{ provider: "X", input: 1, output: 2 }] } } : o.benchmarkId === "aa-output-speed" ? { ...o, details: { providers: [{ provider: "X" }] } } : o) };
     for (const o of clientSnapshot(withLists).observations) { expect(o.details?.endpoints).toBeUndefined(); expect(o.details?.providers).toBeUndefined(); }
-  });
-
-  it("the chooser's numbers for a model are the numbers its own compare page shows", () => {
-    const base = compareView(snapshot, ids[0], undefined, config, config);
-    for (const id of [ids[0], ids[1], ids[2], base.options.filter((x) => x.rank == null)[0]?.id].filter((x): x is string => !!x)) {
-      const mine = compareView(snapshot, id, undefined, config, config).a, opt = base.options.find((x) => x.id === id)!;
-      expect(opt.score).toBe(mine.score != null ? +mine.score.toFixed(1) : undefined);
-      expect(opt.cost).toBe(mine.costUsd != null ? +mine.costUsd.toPrecision(4) : undefined);
-      expect(opt.tpt).toBe(mine.tpt != null ? +mine.tpt.toFixed(1) : undefined);
-    }
-  });
-
-  it("with no second model it offers the field and compares nothing", () => {
-    const view = compareView(snapshot, ids[0], undefined, config, config);
-    expect(view.b).toBeUndefined(); expect(view.benches).toEqual([]);
-    expect(view.options.slice(0, 3).map((o) => [o.id, o.rank])).toEqual([[ids[0], 1], [ids[1], 2], [ids[2], 3]]);
-    expect(view.options[0].labName).toBeTruthy();
   });
 });

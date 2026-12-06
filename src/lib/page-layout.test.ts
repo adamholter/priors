@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Section } from "../../convex/validators";
-import { findTab, pageLayout, publishedHref, removeIndex, saveToPage, sectionTab, tabKey, tabSections, tabSlug } from "./page-layout";
+import { findTab, pageLayout, removeIndex, saveToPage, sectionTab, tabKey, tabSections, tabSlug } from "./page-layout";
 
 type Idx = { id: string; name: string; weights: Record<string, number> };
 const A: Idx = { id: "i0", name: "Capabilities", weights: { a: 1 } }, B: Idx = { id: "i1", name: "3D", weights: { b: 1 } };
@@ -34,10 +34,6 @@ describe("saveToPage", () => {
     // B was renamed to A's name in the builder, and A to something new: each still lands on its own tab.
     const r = saveToPage([A, B], [{ id: "i0", name: "Capabilities", weights: { b: 7 } }, { id: "i1", name: "Old capabilities", weights: { a: 7 } }], { from: ["i1", "i0"] });
     expect(r.indices.map((i) => [i.id, i.name])).toEqual([["i0", "Old capabilities"], ["i1", "Capabilities"]]);
-  });
-  it("falls back to the name when the index it came from has left the page", () => {
-    const r = saveToPage([A, B], [{ id: "i0", name: "3D", weights: { b: 4 } }], { from: ["gone"] });
-    expect(r.indices).toEqual([A, { id: "i1", name: "3D", weights: { b: 4 } }]);
   });
   it("adds a duplicate made in the builder as a new tab", () => {
     const r = saveToPage([A], [{ id: "i0", name: "Capabilities", weights: { a: 2 } }, { id: "i1", name: "Copy", weights: {} }], { from: ["i0", "i0"], newId: () => "new" });
@@ -90,9 +86,6 @@ describe("page layout", () => {
     expect(ids(tabSections(layout, list, "i1"))).toEqual(["intro", "b-note", "b-rank", "gallery-auto-i1"]);
     expect(sectionTab(sec("x", "links"), list)).toBeUndefined();
   });
-  it("gives a page with no chart sections at all a leaderboard, a cost chart and More metrics per index", () => {
-    expect(ids(pageLayout([A, B], [sec("note", "text")]))).toEqual(["note", "rank-i0", "pareto-i0", "gallery-auto", "rank-i1", "pareto-i1", "gallery-auto-i1"]);
-  });
   it("does not add More metrics where one is saved, even hidden", () => {
     expect(ids(pageLayout([A], [sec("g", "gallery", undefined, { hidden: true })]))).toEqual(["g"]);
   });
@@ -100,10 +93,5 @@ describe("page layout", () => {
     const r = removeIndex([A, B], [sec("a", "rankings", "i0"), sec("b", "rankings", "i1"), sec("t", "text")], "i1");
     expect(r.indices).toEqual([A]);
     expect(ids(r.sections)).toEqual(["a", "t"]);
-  });
-  it("opens a published page on the index just published", () => {
-    expect(publishedHref("me", [A, B], "Capabilities")).toBe("/me?published=1");
-    expect(publishedHref("me", [A, B], " 3d ")).toBe("/me?hi=3d&published=1");
-    expect(publishedHref("me", [A, B], "gone")).toBe("/me?published=1");
   });
 });

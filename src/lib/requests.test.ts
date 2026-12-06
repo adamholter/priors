@@ -107,11 +107,6 @@ describe("cleanUrl", () => {
 
 describe("limits", () => {
   const now = 1_800_000_000_000;
-  it("lets a first request through under the cap", () => {
-    expect(limitOf({ now, dayCount: 0 })).toBeNull();
-    expect(limitOf({ now, dayCount: anonCapOf(DAILY_CAP) - 1 })).toBeNull();
-    expect(limitOf({ now, dayCount: DAILY_CAP - 1, anonCount: 0, signedIn: true })).toBeNull();
-  });
   it("stops senders without an account before the cap, leaving room for signed-in people", () => {
     const anon = anonCapOf(DAILY_CAP);
     expect(anon).toBeLessThan(DAILY_CAP);

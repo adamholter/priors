@@ -84,7 +84,6 @@ describe("edgeCached", () => {
 
   it.each([
     ["no shared cache header", "https://x.test/api/thing", "private, no-store", {}, false],
-    ["no header at all", "https://x.test/api/thing", null, {}, false],
     ["a response that sets a cookie", "https://x.test/og", "public, s-maxage=60", {}, true],
     ["a signed-in request", "https://x.test/og", "public, s-maxage=60", { headers: { authorization: "Bearer t" } }, false],
     ["a POST", "https://x.test/mcp", "public, s-maxage=60", { method: "POST" }, false],

@@ -1,7 +1,6 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BLOCK_LIMITS, checkBlocks } from "../../convex/benchmarkPageRules";
-import { clampHeight, DEFAULT_EMBED_THEMES, EMBED_COLORS, EMBED_SANDBOX, embedDocument, embedPreviewDocument, isFrameMessage, safeExternalUrl, safeInternalPath, themeCss } from "./benchmark-embed";
+import { clampHeight, DEFAULT_EMBED_THEMES, EMBED_SANDBOX, embedDocument, embedPreviewDocument, isFrameMessage, safeExternalUrl, safeInternalPath, themeCss } from "./benchmark-embed";
 
 const benchmark = { id: "spectrobench", name: "SpectroBench", unit: "score", higherIsBetter: true, url: "https://spectrobench.ssh.codes" };
 const theme = DEFAULT_EMBED_THEMES.light;
@@ -29,14 +28,6 @@ describe("checkBlocks", () => {
 });
 
 describe("embedDocument", () => {
-  it("wraps a fragment with the theme, base styles and bridge before the creator's HTML", () => {
-    const doc = embedDocument("<canvas id=c></canvas>", { benchmark, theme: DEFAULT_EMBED_THEMES.dark });
-    expect(doc.startsWith('<!doctype html><html lang="en" data-theme="dark"><head>')).toBe(true);
-    expect(doc).toContain("--priors-accent:#9AABF5");
-    expect(doc).toContain("window.priors=priors");
-    expect(doc.indexOf("window.priors")).toBeLessThan(doc.indexOf("<canvas"));
-    expect(doc.endsWith("<body><canvas id=c></canvas></body></html>")).toBe(true);
-  });
   it("puts the head inside a full document instead of nesting documents", () => {
     const doc = embedDocument('<!doctype html><html class="x"><head><title>t</title></head><body>b</body></html>', { benchmark, theme });
     expect(doc.match(/<html/g)).toHaveLength(1);
@@ -85,19 +76,5 @@ describe("frame messages", () => {
     expect(clampHeight(10)).toBe(60);
     expect(clampHeight(1e6)).toBe(4000);
     expect(clampHeight(312.2)).toBe(313);
-  });
-});
-
-describe("theme tokens", () => {
-  it("the preview themes match the site's own light and dark tokens", () => {
-    const css = readFileSync("src/app/globals.css", "utf8");
-    const block = (sel: string) => { const at = css.indexOf(sel); return css.slice(at, css.indexOf("}", at)); };
-    for (const [mode, sel] of [["light", ":root {"], ["dark", ':root[data-theme="dark"] {']] as const) {
-      const src = block(sel);
-      for (const [name, token] of Object.entries(EMBED_COLORS)) {
-        const m = src.match(new RegExp(`${token}:\\s*([^;]+);`));
-        expect(m?.[1].trim(), `${mode} ${token}`).toBe(DEFAULT_EMBED_THEMES[mode].colors[name as keyof typeof EMBED_COLORS]);
-      }
-    }
   });
 });

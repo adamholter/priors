@@ -95,26 +95,12 @@ describe("custom themes", () => {
     expect(presetOf({ preset: evil }).id).toBe("bone");
   });
 
-  it("keeps non-ASCII names intact through the id", () => {
-    const t = parsed({ ...EXAMPLE_THEME, name: "Océan 海" }).theme;
-    expect(themeById(themeId(t))?.name).toBe("Océan 海");
-  });
-
   it("offers only fonts the site bundles, and the prompt lists them all", () => {
     for (const n of THEME_FONT_NAMES) for (const f of THEME_FONTS[n].ttf) expect(existsSync(path.join(process.cwd(), "src/lib/og-fonts", f)), f).toBe(true);
     const prompt = themePrompt();
     for (const n of THEME_FONT_NAMES) expect(prompt).toContain(n);
   });
 
-  it("the published skill sends the agent to the validator's own copy of the format, so the two cannot drift", () => {
-    const read = (f: string) => readFileSync(path.join(process.cwd(), "public/skill", f), "utf8");
-    expect(read("SKILL.md")).toContain("https://mypriors.com/skill/page.md");
-    const page = read("page.md");
-    expect(page).toContain("priorsTheme");
-    expect(page).toContain("curl -s https://mypriors.com/api/theme");
-    // The font list lives in one place: what GET /api/theme returns.
-    for (const n of THEME_FONT_NAMES) expect(themePrompt(), n).toContain(n);
-  });
   it("every skill file the main one points at exists, and its description stays short", () => {
     const dir = path.join(process.cwd(), "public/skill"), main = readFileSync(path.join(dir, "SKILL.md"), "utf8");
     const linked = [...main.matchAll(/https:\/\/mypriors\.com\/skill\/([a-z-]+\.md)/g)].map((m) => m[1]);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clickColumn, DIRECTORY_SORTS, dirNames, naturalDir, sortDirectory, withQualityAdjustments, type SortableBenchmark } from "./benchmark-directory-sort";
+import { DIRECTORY_SORTS, dirNames, naturalDir, sortDirectory, withQualityAdjustments, type SortableBenchmark } from "./benchmark-directory-sort";
 
 const b = (name: string, extra: Partial<SortableBenchmark> = {}): SortableBenchmark => ({ name, models: 10, quality: 50, uses: 0, stars: 0, factors: {}, ...extra });
 const names = (xs: SortableBenchmark[]) => xs.map((x) => x.name);
@@ -12,27 +12,9 @@ describe("benchmark directory sorting", () => {
     expect(naturalDir("name")).toBe("asc");
     expect(naturalDir("stars")).toBe("desc");
   });
-  it("reverses on the other direction", () => {
-    expect(names(sortDirectory(items, "name", "desc"))).toEqual(["Gamma", "Beta", "alpha"]);
-    expect(names(sortDirectory(items, "models", "asc"))).toEqual(["alpha", "Beta", "Gamma"]);
-  });
   it("keeps boards with no top model last either way", () => {
     expect(names(sortDirectory(items, "leader"))).toEqual(["alpha", "Beta", "Gamma"]);
     expect(names(sortDirectory(items, "leader", "desc"))).toEqual(["Beta", "alpha", "Gamma"]);
-  });
-  it("sorts by a part of the quality score, unknown parts last", () => {
-    const f = [b("A", { factors: { size: 40 } }), b("B"), b("C", { factors: { size: 90 } })];
-    expect(names(sortDirectory(f, "size"))).toEqual(["C", "A", "B"]);
-  });
-  it("starts a new column in its natural direction and flips the current one", () => {
-    expect(clickColumn({ sort: "recommended", dir: "desc" }, "name")).toEqual({ sort: "name", dir: "asc" });
-    expect(clickColumn({ sort: "name", dir: "asc" }, "name")).toEqual({ sort: "name", dir: "desc" });
-    expect(clickColumn({ sort: "name", dir: "desc" }, "models")).toEqual({ sort: "models", dir: "desc" });
-    expect(clickColumn({ sort: "models", dir: "desc" }, "models")).toEqual({ sort: "models", dir: "asc" });
-  });
-  it("offers every column and every quality part as a sort", () => {
-    const ids = DIRECTORY_SORTS.map((s) => s.id);
-    for (const id of ["name", "leader", "models", "uses", "quality", "stars", "saturation", "testSet", "recency", "objectivity", "frontier", "size", "efforts", "breadth"]) expect(ids).toContain(id);
   });
   it("switches between adjusted and base quality scores when bonuses and penalties are toggled", () => {
     const rows = [

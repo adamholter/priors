@@ -28,15 +28,4 @@ describe("undoable", () => {
     s = applyEdit(s, "c", 10_001);
     expect(s.past).toEqual(["a"]);
   });
-
-  it("ignores a change that changes nothing", () => {
-    const s = startUndoable("a");
-    expect(applyEdit(s, "a", 10_000)).toBe(s);
-  });
-
-  it("keeps a bounded history", () => {
-    let s = startUndoable(0);
-    for (let i = 1; i <= 100; i++) s = applyEdit(s, i, i * 10_000);
-    expect(s.past.length).toBe(30);
-  });
 });

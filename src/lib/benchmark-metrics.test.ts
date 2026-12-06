@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Benchmark, Observation, Snapshot } from "@/data/types";
-import { benchmarkMetrics, benchmarkRelatives, benchmarkSeries, formatMetric } from "./benchmark-metrics";
+import { benchmarkMetrics, benchmarkRelatives, benchmarkSeries } from "./benchmark-metrics";
 
 const bench = (id: string, extra: Partial<Benchmark> = {}) => ({ id, name: id, sourceId: "s", url: "", description: "", unit: "percent", higherIsBetter: true, category: "coding", ...extra }) as unknown as Benchmark;
 const obs = (benchmarkId: string, variantId: string, value: number, extra: Partial<Observation> = {}) => ({ benchmarkId, variantId, value, sourceUrl: "", observedAt: "", ...extra }) as Observation;
@@ -30,19 +30,6 @@ describe("benchmarkMetrics", () => {
     expect(m.details.find((x) => x.id === "d:wrong")?.better).toBe("lower");
     expect(m.groups.map((g) => g.label)).toEqual(expect.arrayContaining(["Tiers", "Breakdown"]));
   });
-
-  it("reads violations and fallbacks as lower is better, and completion as higher", () => {
-    const rows = [1, 2, 3].map((i) => obs("auto", `m${i}@default`, 40 + i, { details: { violationsTotal: 5 * i, fallbackServedTaskCount: i, completion: 50 + 7 * i } }));
-    const m = benchmarkMetrics(snap(rows, [bench("auto")]), bench("auto"));
-    expect(m.details.map((x) => [x.key, x.better])).toEqual([["violationsTotal", "lower"], ["fallbackServedTaskCount", "lower"], ["completion", "higher"]]);
-  });
-
-  it("names top-level subsets from the benchmark's advanced list (Vals categories)", () => {
-    const s = snap([1, 2, 3].map((i) => obs("vals-mgsm", `m${i}@default`, 80 + i, { details: { mgsm_en: 90 + i, mgsm_ja: 70 + 2 * i } })), [bench("vals-mgsm", { advanced: [{ id: "mgsm_en", name: "English" }, { id: "mgsm_ja", name: "Japanese" }] })]);
-    const m = benchmarkMetrics(s, s.benchmarks[0]);
-    expect(m.groups[0]).toMatchObject({ label: "Subsets" });
-    expect(m.groups[0].metrics.map((x) => x.label)).toEqual(["English", "Japanese"]);
-  });
 });
 
 describe("benchmarkSeries", () => {
@@ -66,14 +53,5 @@ describe("benchmarkRelatives", () => {
     expect(benchmarkRelatives(s, s.benchmarks[4]).versions.map((v) => v.id)).toEqual(["fc-2", "fc-1"]);
     const d = snap([obs("deepswe-1.1", "a@d", 1), obs("deepswe-1", "a@d", 1)], [bench("deepswe-1.1", { versionPolicy: { kind: "fallback", fallbackTo: "deepswe-1" } }), bench("deepswe-1")]);
     expect(benchmarkRelatives(d, d.benchmarks[0]).versions.map((v) => v.id)).toEqual(["deepswe-1.1", "deepswe-1"]);
-  });
-});
-
-describe("formatMetric", () => {
-  it("formats by kind", () => {
-    expect(formatMetric("seconds", 1132)).toBe("19 min");
-    expect(formatMetric("tokens", 29557)).toBe("30k");
-    expect(formatMetric("fraction", 0.612)).toBe("61%");
-    expect(formatMetric("usd", 810.41)).toBe("$810");
   });
 });

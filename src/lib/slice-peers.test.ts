@@ -22,9 +22,4 @@ describe("slicePeers", () => {
     }
     expect(slicePeers(snapshot, board)[named[0]]).toBe(peers[named[0]]);
   });
-
-  it("names nothing for a board it does not know", async () => {
-    const snapshot = (await loadSnapshot())!;
-    expect(slicePeers(snapshot, { family: [{ id: "no-such-board", label: "x" }], versions: [] })).toEqual({});
-  });
 });

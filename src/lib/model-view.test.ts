@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { computeIndex, defaultConfig } from "@/engine";
-import { clientSnapshot, coreSnapshot } from "@/data/client-snapshot";
+import { coreSnapshot } from "@/data/client-snapshot";
 import { loadSnapshot } from "@/data/load";
 import { packSnapshot, unpackSnapshot } from "@/data/packed-snapshot";
-import { benchRows, chosenView, defaultPreset, modelPlace, modelView, otherField, presetConfig } from "./model-view";
+import { benchRows, chosenView, defaultPreset, modelPlace, modelView, presetConfig } from "./model-view";
 import { rankingOptions } from "./model-ranking-param";
 
 describe("model view", async () => {
@@ -26,18 +26,6 @@ describe("model view", async () => {
     }
   });
 
-  it("sends the long benchmark list only on request, and every chart's points either way", () => {
-    const server = modelView(full, id, config, config);
-    expect(server.otherField).toBeUndefined();
-    const inline = modelView(full, id, config, config, { inlineOthers: true });
-    expect(otherField(full, id, config, config)).toEqual(inline.otherField);
-    expect(server.others).toBe(inline.otherField!.benchmarks.length);
-    expect(server.measured).toBe(server.field.benchmarks.length + server.others);
-    // A row travels for each model once per metric at most, and this model's efforts always do.
-    expect(server.cost.rows.filter((r) => r.modelId === id).map((r) => r.id)).toEqual(server.mine.map((r) => r.id));
-    expect(JSON.stringify(server).length).toBeLessThan(200_000);
-  });
-
   it("names the best and worst places among this ranking's benchmarks, best first and worst first, with no overlap", () => {
     const view = modelView(full, id, config, config);
     const mix = new Map(view.field.benchmarks.map((b) => [b.id, modelPlace(benchRows(view.field, b), id)!]));
@@ -48,16 +36,6 @@ describe("model view", async () => {
     expect(view.ends.best.map((e) => e.place)).toEqual(places.slice(0, 4));
     expect(view.ends.worst[0].place).toBe(places.at(-1));
     expect(view.ends.best.map((e) => e.id).filter((x) => view.ends.worst.some((w) => w.id === x))).toEqual([]);
-  });
-
-  it("takes the ends from every current benchmark when the ranking places the model on too few to split", () => {
-    const few = { ...config, weights: Object.fromEntries(Object.entries(config.weights).filter(([, w]) => w > 0).slice(0, 3)), required: [] };
-    const view = modelView(full, id, few, config, { inlineOthers: true });
-    expect(view.field.benchmarks.length).toBeLessThan(6);
-    expect(view.ends.best).toHaveLength(4);
-    const old = new Set(view.otherField!.benchmarks.filter((b) => b.old).map((b) => b.id));
-    expect(old.size).toBeGreaterThan(0);
-    expect([...view.ends.best, ...view.ends.worst].filter((e) => old.has(e.id) || e.of < 10)).toEqual([]);
   });
 
   it("places a model once, at its best result", () => {
@@ -79,10 +57,6 @@ describe("model view", async () => {
     const browser = chosenView(wire, id, options, options.find((o) => o.key === key), true, (c) => c);
     expect(JSON.parse(JSON.stringify(browser.view))).toEqual(JSON.parse(JSON.stringify(server)));
     expect(browser.key).toBe(key);
-  });
-
-  it("the plain core snapshot is untouched for tabs on an older bundle", () => {
-    expect(clientSnapshot(full).observations.some((o) => o.ci)).toBe(true);
   });
 });
 

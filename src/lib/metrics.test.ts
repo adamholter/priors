@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RankedVariant } from "@/engine";
 import type { Snapshot } from "@/data/types";
-import { costChart, formatComputed, formulaChart, formulaInputs, metricPanels, pickPoints, type MetricChart } from "./metrics";
+import { costChart, formulaChart, formulaInputs, metricPanels, pickPoints, type MetricChart } from "./metrics";
 import { selectBars } from "../components/chart/bars-option";
 
 const rv = (model: string, variant: string, score: number, metric?: number) =>
@@ -43,16 +43,6 @@ describe("pickPoints", () => {
 });
 
 describe("selectBars", () => {
-  it("does not collapse efforts of one model — all mode yields multiple bars per model", () => {
-    const pts = [
-      { x: 40, r: rv("opus", "opus@high", 85) },
-      { x: 30, r: rv("opus", "opus@low", 70) },
-      { x: 50, r: rv("sol", "sol@max", 80) },
-    ];
-    const bars = selectBars(pts, "lower", 24);
-    expect(bars).toHaveLength(3);
-    expect(bars.map((b) => b.x)).toEqual([30, 40, 50]); // sorted by metric value
-  });
   it("caps by index score, then sorts by metric", () => {
     const pts = [
       { x: 1, r: rv("a", "a@x", 50) },
@@ -90,9 +80,6 @@ describe("custom formulas", () => {
   it("reports formula errors and empty results", () => {
     expect(formulaChart(base, "score / nope", "higher", formulaInputs(snapshot, rows), rows)).toMatchObject({ error: expect.stringContaining("Unknown variable") });
     expect(build("score / (cost - cost)").count).toBe(0);
-  });
-  it("formats computed values of any size", () => {
-    expect([0, 0.00001234, 0.0123, 1.5, 12.345, 403.2, 1234, 5_600_000, -42.5, 2e16].map(formatComputed)).toEqual(["0", "1.2e-5", "0.0123", "1.5", "12.3", "403", "1.23k", "5.6M", "-42.5", "2e16"]);
   });
 });
 

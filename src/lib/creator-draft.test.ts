@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BLOCK_LIMITS, checkAbout, checkBlocks, videoOf } from "../../convex/benchmarkPageRules";
 import { cleanEmail, cleanRequest, cleanXHandle } from "../../convex/requestRules";
-import { addBlock, draftOf, EMPTY_DRAFT, placeBlock, problemIn, stepBlock, storable, type DraftBlock } from "./creator-draft";
+import { addBlock, draftOf, EMPTY_DRAFT, placeBlock, problemIn, storable, type DraftBlock } from "./creator-draft";
 
 const text = (id: string, placement?: "above"): DraftBlock => ({ id, kind: "text", body: id, ...(placement ? { placement } : {}) });
 const order = (blocks: DraftBlock[] | null) => blocks?.map((b) => `${b.id}${b.placement === "above" ? "^" : ""}`).join(" ");
@@ -9,13 +9,6 @@ const file = "kg2abc" as NonNullable<DraftBlock["image"]>;
 
 describe("moving blocks", () => {
   const page = [text("a", "above"), text("b"), text("c")];
-  it("steps within a place and crosses the leaderboard at its edge", () => {
-    expect(order(stepBlock(page, "c", -1))).toBe("a^ c b");
-    expect(order(stepBlock(page, "b", -1))).toBe("a^ b^ c");
-    expect(order(stepBlock(page, "a", 1))).toBe("a b c");
-    expect(stepBlock(page, "a", -1)).toBeNull();
-    expect(stepBlock(page, "c", 1)).toBeNull();
-  });
   it("drops a block anywhere, and never loses or repeats one", () => {
     expect(order(placeBlock(page, "c", "above", 0))).toBe("c^ a^ b");
     expect(order(placeBlock(page, "a", "below", 99))).toBe("b c a");

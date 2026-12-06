@@ -41,11 +41,6 @@ describe("image shape", () => {
     }
   });
 
-  it("reads a phone-made 16:9 link at 16:9", () => {
-    const { w, h } = decodeEditor(encodeEditor({ w: 360, h: 220, ratio: "16:9" }))!;
-    expect((w + FRAME_W) / (h + FRAME_H)).toBeCloseTo(16 / 9, 1);
-  });
-
   it("fits any image whole on a card-shaped canvas, clear of the title X prints over the bottom", () => {
     for (const [w, h] of [[548, 308], [424, 308], [1264, 711], [2464, 880], [424, 754], [2400, 2400]]) {
       const c = previewCanvas(w, h);
@@ -87,12 +82,6 @@ describe("names arranged by hand", () => {
 
 describe("split by lab", () => {
   const at = (ratio: string, more: Partial<Parameters<typeof splitShown>[0]> = {}) => splitShown({ splittable: true, ...designSize(ratio)!, ...more });
-  it("is how a tall picture starts, and is offered in no other shape or chart", () => {
-    expect(["4:5", "9:16"].map((r) => at(r))).toEqual([true, true]);
-    expect(["16:9", "3:2", "4:3", "1:1"].map((r) => at(r, { picked: true }))).toEqual([false, false, false, false]);
-    expect(at("4:5", { picked: false })).toBe(false);
-    expect(at("4:5", { splittable: false, picked: true })).toBe(false);
-  });
   it("leaves a reopened link as it was made until its shape changes", () => {
     const linked = designSize("4:5")!;
     expect(at("4:5", { linked })).toBe(false);

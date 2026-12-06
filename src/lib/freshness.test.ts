@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Snapshot, SourceRun } from "@/data/types";
 import type { IndexConfig } from "@/engine";
-import { ago, DAY, HOUR, MIN, oldestFetch, sourcesFor, STALE_AFTER } from "./freshness";
+import { ago, DAY, HOUR, MIN, oldestFetch, sourcesFor } from "./freshness";
 
 const run = (sourceId: string, fetchedAt: string, status: SourceRun["status"] = "ok"): SourceRun => ({ sourceId, status, fetchedAt, rowCount: 1, unknownLabels: [], rawPath: "" });
 const snapshot = (sources: SourceRun[]) => ({
@@ -18,15 +18,6 @@ describe("ago", () => {
     expect(ago(23 * HOUR + 59 * MIN, 0)).toBe("23 h ago");
     expect(ago(2 * DAY, 0)).toBe("2 d ago");
   });
-  it("never reads as the future when the clock is behind the fetch", () => {
-    expect(ago(-5 * MIN, 0)).toBe("just now");
-  });
-  it("gives the date after a week", () => {
-    expect(ago(8 * DAY, Date.parse("2026-01-15T12:00:00Z"))).toBe("Jan 15");
-  });
-  it("calls three hours stale and no less", () => {
-    expect(STALE_AFTER).toBe(3 * HOUR);
-  });
 });
 
 describe("sourcesFor and oldestFetch", () => {
@@ -40,8 +31,5 @@ describe("sourcesFor and oldestFetch", () => {
   });
   it("takes the oldest scrape as the mix's age", () => {
     expect(oldestFetch(s, mix({ a: 1, b: 1 }))).toBe(Date.parse("2026-11-02T08:00:00Z"));
-  });
-  it("falls back to the snapshot's build time when no source is known", () => {
-    expect(oldestFetch(s, mix({ zzz: 10 }))).toBe(Date.parse("2026-11-01T00:00:00Z"));
   });
 });

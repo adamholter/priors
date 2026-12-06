@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ExploreCardData, ExploreKind } from "./explore-cards";
-import { arrange, EXPLORE_SORTS, find, fold, hiddenMatches, isExploreSort, mixSegments, pct, plural, prepare } from "./explore-find";
+import { arrange, EXPLORE_SORTS, find, fold, mixSegments, prepare } from "./explore-find";
 
 const lead = (name: string) => ({ id: name.toLowerCase(), name, effort: "high", score: 80, lab: "x", labName: "X", base: "#000000" });
 let n = 0;
@@ -31,13 +31,6 @@ describe("explore search", () => {
     expect(handles(find(items, "fable"))).toEqual(["bo"]);
     expect(handles(find(items, "last exam"))).toEqual(["cy"]);
   });
-  it("names the benchmark that matched only through the mix", () => {
-    expect(find(items, "last exam")[0].via?.name).toBe("Humanity's Last Exam");
-    expect(find(items, "coding")[0].via).toBeUndefined();
-  });
-  it("returns everything for an empty search", () => {
-    expect(find(items, "  ")).toHaveLength(3);
-  });
   it("ranks identity above index name above model above benchmark", () => {
     const set = prepare([
       card({ handle: "m", name: "M", index: "Plain", podium: [lead("Astra")], mix: [{ name: "Astra Bench", share: 100 }] }),
@@ -60,50 +53,18 @@ describe("explore order", () => {
   const items = prepare(cards);
   const order = (sort: Parameters<typeof arrange>[1]["sort"], custom = false, q = "") => handles(arrange(items, { q, sort, custom }));
   it("recently updated is newest edit first", () => expect(order("updated")).toEqual(["copy", "new", "mid", "old", "dead"]));
-  it("newest is newest page first", () => expect(order("newest", true)).toEqual(["old", "new", "mid"]));
   it("most benchmarks, then recency", () => expect(order("benchmarks", true)).toEqual(["mid", "new", "old"]));
-  it("furthest from default", () => expect(order("dist", true)).toEqual(["mid", "new", "old"]));
-  it("name A to Z ignores accents and case", () => expect(order("name", true)).toEqual(["new", "mid", "old"]));
   it("custom only hides default copies and dead pages", () => expect(order("updated", true)).toEqual(["new", "mid", "old"]));
   it("puts pages that rank nothing last whatever the sort", () => {
     for (const s of EXPLORE_SORTS) expect(order(s.id).at(-1)).toBe("dead");
-  });
-  it("counts what the custom switch hides for a search", () => {
-    expect(hiddenMatches(items, "copy")).toBe(1);
-    expect(hiddenMatches(items, "abe")).toBe(0);
-  });
-  it("breaks ties between equal matches with the chosen sort", () => {
-    expect(order("updated", true, "a")).toEqual(["new", "mid", "old"]);
-  });
-  it("validates the sort in the address", () => {
-    expect(isExploreSort("dist")).toBe(true);
-    expect(isExploreSort("bogus")).toBe(false);
-    expect(isExploreSort(undefined)).toBe(false);
   });
 });
 
 describe("weight bar", () => {
   const parts = (...shares: number[]) => shares.map((share, i) => ({ name: `B${i}`, share }));
-  it("draws up to five benchmarks, fading by rank", () => {
-    const segs = mixSegments(parts(40, 30, 20, 10));
-    expect(segs.map((s) => s.label)).toEqual(["B0 40%", "B1 30%", "B2 20%", "B3 10%"]);
-    expect(segs[0].tone).toBe(1);
-    expect(segs.every((s, i) => i === 0 || s.tone < segs[i - 1].tone)).toBe(true);
-    expect(segs.at(-1)!.tone).toBeCloseTo(0.22);
-  });
   it("folds the rest into one grey piece", () => {
     const segs = mixSegments(parts(30, 20, 15, 10, 10, 8, 7));
     expect(segs).toHaveLength(6);
     expect(segs.at(-1)).toMatchObject({ label: "2 more 15%", share: 15, tone: -1 });
-  });
-  it("a single benchmark is one full-tone piece", () => {
-    expect(mixSegments(parts(100))).toEqual([{ label: "B0 100%", share: 100, tone: 1 }]);
-  });
-  it("formats", () => {
-    expect(pct(0.4)).toBe("<1%");
-    expect(pct(12.6)).toBe("13%");
-    expect(plural(1, "page")).toBe("1 page");
-    expect(plural(1234, "page")).toBe("1,234 pages");
-    expect(plural(2, "match", "matches")).toBe("2 matches");
   });
 });

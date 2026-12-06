@@ -9,8 +9,6 @@ describe("profile chart links", () => {
     expect(resolveProfileChart({ indices: [a, b], sections: [] }, "webdev-index-vs-cost-per-task")).toBe("cost");
     expect(resolveProfileChart({ indices: [a, b], sections: undefined }, "my-priors-vs-cost-per-task")).toBe("cost");
     expect(resolveProfileChart({ indices: [a, b], sections: [] }, "webdev-index")).toBe("rankings");
-  });
-  it("also finds it under the subscription title the page uses when the index prices by subscription", () => {
     expect(resolveProfileChart({ indices: [a, b], sections: [] }, "webdev-index-vs-subscription-cost-per-task")).toBe("cost");
     expect(resolveProfileChart({ indices: [a], sections: undefined }, "my-priors-vs-subscription-cost-per-task")).toBe("cost");
   });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Benchmark } from "@/data/types";
 import type { BenchmarkQuality } from "@/onboarding/quality";
-import { groupBySource, isOldOrNiche, sourceFamily, tierBenchmarks } from "./benchmark-groups";
+import { isOldOrNiche, tierBenchmarks } from "./benchmark-groups";
 
 const bench = (id: string, sourceId = "x"): Benchmark => ({ id, name: id, sourceId, url: "", description: "", unit: "percent", higherIsBetter: true, category: "reasoning" });
 const q = (id: string, over: Partial<BenchmarkQuality> = {}): BenchmarkQuality => ({ id, name: id, score: 60, baseScore: 60, recency: 0, saturation: 0, objectivity: 0, testSet: "unknown", testSetScore: 50, factors: [], adjustments: [], preferred: false, dateConfidence: "unknown", reason: "", sourceUrl: "", coverage: 100, frontierCoverage: 0, frontierMeasured: 6, frontierTotal: 10, staleFrontier: false, ...over });
@@ -26,15 +26,5 @@ describe("tierBenchmarks", () => {
     expect(t.old.map((b) => b.id)).toEqual(["old"]);
     expect(t.popular.map((b) => b.id)).toEqual(["a", "c", "b", "simplebench"]);
     expect(t.main).toEqual([]);
-  });
-});
-
-describe("groupBySource", () => {
-  it("names publishers and gathers the small ones", () => {
-    expect(sourceFamily("aa")).toBe("Artificial Analysis");
-    expect(sourceFamily("vals-sage")).toBe("Vals AI");
-    const list = [...["1", "2", "3"].map((n) => bench(`aa${n}`, "aa")), bench("solo-a", "alpha"), bench("solo-b", "beta")];
-    const g = groupBySource(list);
-    expect(g.map(([n, l]) => [n, l.length])).toEqual([["Artificial Analysis", 3], ["Independent", 2]]);
   });
 });

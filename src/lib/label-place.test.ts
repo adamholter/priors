@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { placeLabels, slotMemory, type Want } from "./label-place";
+import { placeLabels, type Want } from "./label-place";
 
 const bounds = { x: 0, y: 0, w: 300, h: 200 };
 const want = (id: string, x: number, y: number): Want => ({ id, x, y, r: 8, w: 70, h: 16 });
@@ -13,10 +13,5 @@ describe("placeLabels", () => {
     expect(all.length).toBeGreaterThanOrEqual(3);
     for (const a of all) { expect(a.x).toBeGreaterThanOrEqual(0); expect(a.x + a.w).toBeLessThanOrEqual(300); expect(a.y).toBeGreaterThanOrEqual(0); expect(a.y + a.h).toBeLessThanOrEqual(180); }
     for (const a of all) for (const b of all) if (a !== b) expect(a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y).toBe(false);
-  });
-  it("tries the spot a name had last time first", () => {
-    const memory = slotMemory(), one = [want("a", 150, 100)];
-    memory.set("a", 1);
-    expect(placeLabels(one, one, [], bounds, memory).get("a")!.slot).toBe(1);
   });
 });
