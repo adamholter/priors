@@ -6,6 +6,7 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type, mcp-protocol-version, mcp-session-id", "access-control-allow-methods": "POST, GET, OPTIONS" };
+const HEAVY = new Set(["fit_ranking", "solve_edit"]);
 const tokenOf = (req: Request) => req.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim() || undefined;
 
 /**
@@ -17,7 +18,12 @@ export async function POST(req: Request) {
   try { body = await req.json(); } catch { return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, { status: 400, headers: CORS }); }
   const env = { token: tokenOf(req), origin: new URL(req.url).origin };
   if (Array.isArray(body)) {
-    const replies = (await Promise.all(body.slice(0, 20).map((m) => handle(m, env)))).filter(Boolean);
+    // The optimizers take seconds of CPU each (fit_ranking about 10 to 20 s), so one batch runs at most one of them; the rest are refused.
+    let heavy = 0;
+    const one = (m: { id?: string | number | null; method?: string; params?: { name?: unknown } } | null) => m?.method === "tools/call" && HEAVY.has(String(m.params?.name)) && heavy++ > 0
+      ? Promise.resolve({ jsonrpc: "2.0" as const, id: m.id ?? null, error: { code: -32000, message: "Only one fit_ranking or solve_edit call per batch. Send it on its own." } })
+      : handle(m as never, env);
+    const replies = (await Promise.all(body.slice(0, 20).map(one))).filter(Boolean);
     return replies.length ? Response.json(replies, { headers: CORS }) : new Response(null, { status: 202, headers: CORS });
   }
   const reply = await handle(body as never, env);
