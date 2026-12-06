@@ -87,6 +87,7 @@
     "@node-minify/core": {
       "glob": "^10.5.0"
     },
-    "dompurify": "^3.4.17"
+    "dompurify": "3.5.0",
+    "ws": "8.23.0"
   }
 }
