@@ -1,16 +1,20 @@
 /**
  * Runs every source in ./sources, normalizes labels, resolves variants, and writes
  *   data/snapshots/YYYY-MM-DD.json  (+ latest.json)
- * Usage: npx tsx scripts/scrape/build.ts [--only aa,deepswe] [--date YYYY-MM-DD]
+ * Usage: npx tsx scripts/scrape/build.ts [--only aa,deepswe] [--date YYYY-MM-DD] [--cache [--refresh all|aa,deepswe]]
+ *   --cache    sources come from the source cache (source-cache.ts) as the scheduled job's check (tick.ts) left them; a source
+ *              with nothing cached, or named in --refresh, is scraped now. Without it every source is scraped, as before.
  */
 import { applyCatalog } from "../../src/data/catalog";
-import { mkdir, readdir, writeFile, readFile, rename } from "node:fs/promises";
+import { mkdir, writeFile, readFile, rename } from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { gzipSync, gunzipSync } from "node:zlib";
 import type { Benchmark, Effort, Model, Observation, PlanResets, RawRow, RawSeries, Series, Snapshot, Source, SourceRun, ScrapeResult, Variant } from "../../src/data/types";
 import { EFFORT_WORDS, LABS, normalizeLabel, variantId } from "../../src/data/normalize";
 import { closeBrowser, makeContext, saveRaw, sleep } from "./harness";
+import { loadResult, loadState, saveState } from "./source-cache";
+import { loadSources, scrapeOne } from "./source-run";
 import { buildLibrary } from "./library";
 import { writeHistoryArchive } from "./history-archive";
 import { canonicalizeSnapshot } from "../../src/data/canonical-snapshot";
@@ -33,29 +37,23 @@ import { applyDateHint, fillReleaseDates, openRouterDates, type OpenRouterCreate
 
 const args = process.argv.slice(2);
 const opt = (k: string) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : undefined; };
-const only = opt("only")?.split(",").map((s) => s.trim());
+const useCache = args.includes("--cache");
+const refreshArg = opt("refresh");
+const refresh = refreshArg === "all" ? "all" : new Set(refreshArg?.split(",").map((s) => s.trim()).filter(Boolean) ?? []);
+// With the cache, every source is in the build (the rest come from the cache), so --only means "scrape these now".
+const only = useCache ? undefined : opt("only")?.split(",").map((s) => s.trim());
+if (useCache && opt("only") && refresh !== "all") opt("only")!.split(",").forEach((id) => refresh.add(id.trim()));
 const date = opt("date") ?? new Date().toISOString().slice(0, 10);
 const SNAP_DIR = path.resolve("data/snapshots");
 
-async function loadSources(): Promise<Source[]> {
-  const dir = path.resolve(__dirname, "sources");
-  const files = (await readdir(dir)).filter((f) => /\.ts$/.test(f) && !f.startsWith("_") && !f.endsWith(".test.ts"));
-  const out: Source[] = [];
-  for (const f of files) {
-    const mod = await import(path.join(dir, f));
-    const src: Source = mod.default ?? mod.source;
-    if (!src?.id) { console.warn(`skip ${f}: no default Source export`); continue; }
-    // A file may export `sources`, one Source per board it reads (`sources/boards.ts`): those run instead of the default,
-    // each under its own id, and `--only <default id>` selects them all.
-    const list: Source[] = Array.isArray(mod.sources) ? mod.sources : [src];
-    for (const s of list) if (!only || only.includes(s.id) || only.includes(src.id)) out.push(s);
-  }
-  return out;
-}
-
 async function main() {
-  const sources = await loadSources();
-  if (!sources.length) throw new Error("no sources");
+  const loaded = await loadSources(only);
+  if (!loaded.length) throw new Error("no sources");
+  const sources = loaded.map((x) => x.src);
+  const fileOf = new Map(loaded.map((x) => [x.src.id, x.file]));
+  const cache = loadState();
+  let cachedCount = 0;
+  const collected = new Map<string, ScrapeResult>();
   const runs: SourceRun[] = [];
   const timings = new Map<string, number>();
   const scrapeStart = Date.now();
@@ -105,46 +103,54 @@ async function main() {
   await writeFile(TIMINGS, JSON.stringify(Object.fromEntries(timings))).catch(() => {});
 
   async function runSource(src: Source) {
-    {
-      const ctx = makeContext(src.id);
-      const started = new Date().toISOString(), t0 = Date.now();
-      let rawPath = "";
+    const cached = cache.sources[src.id];
+    const fromCache = useCache && cached && refresh !== "all" && !refresh.has(src.id) && !refresh.has(cached.file);
+    let r: ScrapeResult | undefined, error: string | undefined, rawPath = "", started: string, ms = 0;
+    const log = makeContext(src.id).log;
+    if (fromCache) {
+      started = new Date(cached.at).toISOString();
+      if (cached.ok) { r = loadResult(src.id); if (!r) error = "cached result missing"; } else error = cached.error ?? "failed";
+      if (r || cached.ok === false) cachedCount++;
+    }
+    if (!fromCache || (cached.ok && !r)) {
+      const out = await scrapeOne(src, fileOf.get(src.id)!, date, cache, log);
+      ({ result: r, error, rawPath, started, ms } = out);
+      timings.set(src.id, ms);
+    }
+    if (r && !error) {
       try {
-        const r = await src.scrape(ctx);
-        rawPath = await saveRaw(src.id, date, r.raw);
-        const ids = new Set(r.benchmarks.map((b) => b.id));
-        if (!ids.size || !r.rows.length) throw new Error("source returned no benchmarks or rows");
-        for (const b of r.benchmarks) {
-          if (!r.rows.some((row) => row.benchmarkId === b.id)) throw new Error(`benchmark ${b.id} returned no rows`);
-        }
-        for (const row of r.rows) {
-          if (!ids.has(row.benchmarkId) || !Number.isFinite(row.value)) throw new Error(`invalid row for ${row.benchmarkId}`);
-        }
         const split = applyVersionSplits(src.id, r, frozenVersions, lastSnap, date);
         for (const f of split.created) {
           await saveFrozen(f);
           console.log(`NEW_BENCHMARK ${src.id}: new version of ${f.benchmark.name}, v${f.version} -> v${r.benchmarks.find((b) => b.versionPolicy?.kind === "fresh" && b.versionPolicy.supersedes === f.id)?.version ?? "?"}; old scores frozen in data/frozen-versions/${f.id}.json (commit it to scripts/scrape/sources/frozen/versions)`);
         }
-        for (const m of split.moved) ctx.log(`VERSION ${m}`);
-        r.benchmarks.forEach((b) => benchmarks.set(b.id, { ...b, sourceId: src.id }));
-        r.rows.forEach((row) => rows.push({ ...row, sourceId: src.id }));
-        r.series?.forEach((s) => rawSeries.push({ ...s, sourceId: src.id }));
-        r.modelMeta?.forEach((m) => meta.set(m.modelLabel.toLowerCase(), m));
-        r.modelFlags?.forEach((f) => weightFlags.push(f));
-        runs.push({ sourceId: src.id, status: "ok", fetchedAt: started, rowCount: r.rows.length, unknownLabels: [], rawPath });
-        timings.set(src.id, Date.now() - t0);
-        ctx.log(`${r.rows.length} rows, ${r.benchmarks.length} benchmarks in ${((Date.now() - t0) / 1000).toFixed(1)}s${r.notes?.length ? " — " + r.notes.join("; ") : ""}`);
-        // One line per item; scripts/ops/daily-scrape.sh notifies once for each it has not announced before.
-        for (const d of r.discoveries ?? []) console.log(`NEW_BENCHMARK ${src.id}: ${d}`);
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
-        runs.push({ sourceId: src.id, status: "failed", fetchedAt: started, rowCount: 0, unknownLabels: [], rawPath, error: msg });
-        timings.set(src.id, Date.now() - t0);
-        ctx.log(`FAILED after ${((Date.now() - t0) / 1000).toFixed(1)}s: ${msg}`);
-      }
+        for (const m of split.moved) log(`VERSION ${m}`);
+      } catch (e) { error = e instanceof Error ? e.message : String(e); }
+    }
+    if (r && !error) {
+      const res = r;
+      collected.set(src.id, res);
+      runs.push({ sourceId: src.id, status: "ok", fetchedAt: started!, rowCount: res.rows.length, unknownLabels: [], rawPath });
+      if (!fromCache) log(`${res.rows.length} rows, ${res.benchmarks.length} benchmarks in ${(ms / 1000).toFixed(1)}s${res.notes?.length ? " — " + res.notes.join("; ") : ""}`);
+      // One line per item; scripts/ops/daily-scrape.sh notifies once for each it has not announced before.
+      for (const d of res.discoveries ?? []) console.log(`NEW_BENCHMARK ${src.id}: ${d}`);
+    } else {
+      runs.push({ sourceId: src.id, status: "failed", fetchedAt: started!, rowCount: 0, unknownLabels: [], rawPath, error });
+      if (!fromCache) log(`FAILED after ${(ms / 1000).toFixed(1)}s: ${error}`);
     }
   }
 
+  // Merged in a fixed order, not in the order sources finished: which row comes first decides release dates, aliases and
+  // metadata, so finishing order made two runs on the same data disagree.
+  runs.sort((a, b) => a.sourceId.localeCompare(b.sourceId));
+  for (const [id, res] of [...collected].sort(([a], [b]) => a.localeCompare(b))) {
+    res.benchmarks.forEach((b) => benchmarks.set(b.id, { ...b, sourceId: id }));
+    res.rows.forEach((row) => rows.push({ ...row, sourceId: id }));
+    res.series?.forEach((x) => rawSeries.push({ ...x, sourceId: id }));
+    res.modelMeta?.forEach((m) => meta.set(m.modelLabel.toLowerCase(), m));
+    res.modelFlags?.forEach((f) => weightFlags.push(f));
+  }
+  if (useCache) { saveState(cache); console.log(`CACHE ${cachedCount} of ${sources.length} sources from the cache, ${sources.length - cachedCount} scraped now`); }
   console.log(`TIMING sources ${((Date.now() - scrapeStart) / 1000).toFixed(0)}s wall: ${[...timings].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([id, ms]) => `${id} ${(ms / 1000).toFixed(0)}s`).join(", ")}`);
   // ---- normalize
   const models = new Map<string, Model>();
@@ -437,6 +443,13 @@ async function main() {
 
   // What /api/history reads. It only saves time: a failure here leaves the site reading the dated snapshots.
   try { await writeHistoryArchive(); } catch (e) { console.log(`HISTORY_ARCHIVE failed: ${e instanceof Error ? e.message : String(e)}`); }
+
+  if (useCache) {
+    let head: string | undefined;
+    try { head = (await import("node:child_process")).execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { /* not a checkout */ }
+    Object.assign(cache, { lastBuildAt: Date.now(), lastBuildDate: date, pendingNoise: false, ...(head ? { code: head } : {}) });
+    saveState(cache);
+  }
 
   // The scheduled job builds the library once, after it knows the data changed (--no-library here).
   if (!args.includes("--no-library")) await buildLibrary(date);

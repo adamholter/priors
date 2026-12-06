@@ -2,6 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { inflateRawSync } from "node:zlib";
 import type { ScrapeContext } from "../../src/data/types";
+import { markUnprobeable } from "./fetch-record";
 
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36";
 
@@ -41,6 +42,7 @@ export function makeContext(sourceId: string, log = (m: string) => console.log(`
     fetchJson: async (url, init) => (await fetchWithRetry(url, init)).json(),
     // One Chromium for the whole run, a fresh context per page: launching a browser per page cost ~1-2s each.
     withPage: async (url, fn, opts) => {
+      markUnprobeable("reads a browser page");
       const browser = await sharedBrowser();
       const context = await browser.newContext({ userAgent: UA, viewport: { width: 1440, height: 1200 } });
       try {

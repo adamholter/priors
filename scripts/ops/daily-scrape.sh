@@ -1,5 +1,5 @@
 #!/bin/bash
-# Every 15 min: scrape all sources -> data/snapshots/<date>.json.gz + mix library. A changed snapshot goes to the single-commit
+# Every 15 min: check every source for news (tick.ts), scrape what changed -> data/snapshots/<date>.json.gz + mix library. A changed snapshot goes to the single-commit
 # live branch (the site reads it; no deploy, no history growth). Finished days are archived to main once, by the first run of the next day.
 # Runs in its own checkout (~/priors-scrape, marked by .scrape-checkout) that holds nothing but origin/main,
 # so app work in other checkouts can never block the push. See docs/operations.md.
@@ -147,9 +147,30 @@ export PRIORS_UNKNOWN_FILE; PRIORS_UNKNOWN_FILE=$(mktemp "${TMPDIR:-/tmp}/priors
 # Library fits run in worker processes here and on this ssh host when it answers (scripts/scrape/library-fits.ts); empty = local only.
 export PRIORS_FIT_REMOTE=${PRIORS_FIT_REMOTE-adams-linux}
 SECONDS=0
+# Each source's last result and what it read live in the source cache (scripts/scrape/source-cache.ts), outside this checkout.
+# The check (scripts/scrape/tick.ts) asks each publisher whether anything changed and scrapes only what did; with nothing
+# new the run ends here, in seconds. PRIORS_SCRAPE_ONLY (scrape-now.sh with source ids) scrapes just those now.
+POINTER_AT="${PRIORS_SOURCE_CACHE:-$HOME/priors/scrape-cache}/pointer-touched-at"
+if [ -n "${PRIORS_SCRAPE_ONLY:-}" ]; then
+  MODE=(--cache --refresh "$PRIORS_SCRAPE_ONLY")
+else
+  npx tsx scripts/scrape/tick.ts --date "$DATE" 2>&1
+  TICK=$?
+  case "$TICK" in
+    0) # Nothing new. The site trusts the pointer for 50 minutes after it was last confirmed (src/data/load.ts): confirm it every 30.
+       if [ -n "$HAVE_LIVE" ] && [ $(( $(date +%s) - $(cat "$POINTER_AT" 2>/dev/null || echo 0) )) -ge 1800 ]; then
+         node scripts/ops/data-pointer.mjs touch "$(git rev-parse "origin/$LIVE")" 2>&1 && date +%s > "$POINTER_AT"
+       fi
+       warm_pages
+       rm -f "$LOG" "$PRIORS_UNKNOWN_FILE"
+       echo "== done $(date -Iseconds) (nothing new, ${SECONDS}s)"; exit 0 ;;
+    10) MODE=(--cache) ;;
+    11) MODE=(--cache --refresh all) ;;
+    *) echo "The check failed; scraping every source."; MODE=(--cache --refresh all) ;;
+  esac
+fi
 # --no-library: the library (the slow part) is built below, once, and only if the data changed.
-# PRIORS_SCRAPE_ONLY (scrape-now.sh with source ids) scrapes just those sources; the build carries the rest from the live snapshot.
-if ! npx tsx scripts/scrape/build.ts --date "$DATE" --no-library ${PRIORS_SCRAPE_ONLY:+--only "$PRIORS_SCRAPE_ONLY"} 2>&1 | tee "$LOG"; then
+if ! npx tsx scripts/scrape/build.ts --date "$DATE" --no-library "${MODE[@]}" 2>&1 | tee "$LOG"; then
   notify "Priors scrape failed for $DATE — see logs/scrape.log"
   exit 1
 fi
@@ -213,7 +234,7 @@ echo "TIMING build ${SECONDS}s"
 SNAPSHOT_BASELINE_REF=${HAVE_LIVE:+origin/$LIVE} npx tsx scripts/ops/snapshot-changed.ts
 CHANGE_STATUS=$?
 case "$CHANGE_STATUS" in
-  0) [ -n "$HAVE_LIVE" ] && { node scripts/ops/data-pointer.mjs touch "$(git rev-parse "origin/$LIVE")" 2>&1 || true; }
+  0) [ -n "$HAVE_LIVE" ] && { node scripts/ops/data-pointer.mjs touch "$(git rev-parse "origin/$LIVE")" 2>&1 && date +%s > "$POINTER_AT"; }
      warm_pages
      echo "== done $(date -Iseconds)"; exit 0 ;;
   10) ;; # Meaningful data (or default ranking membership) changed.
@@ -246,7 +267,7 @@ if ! publish_live; then
   notify "Priors live data $DATE was not published — see logs/scrape.log"
   exit 1
 fi
-[ -n "${LIVE_SHA:-}" ] && point_site set "$LIVE_SHA"
+[ -n "${LIVE_SHA:-}" ] && point_site set "$LIVE_SHA" && date +%s > "$POINTER_AT"
 warm_pages
 echo "TIMING published ${SECONDS}s"
 echo "== done $(date -Iseconds)"

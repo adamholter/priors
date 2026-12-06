@@ -69,6 +69,8 @@ const source: Source = {
   id: "openrouter",
   name: "OpenRouter",
   url: "https://openrouter.ai",
+  // Its stats change on every run, so the job scrapes it hourly; a model new to the list gets it scraped at once.
+  async canary(ctx) { return (await ctx.fetchJson<{ data: ORModel[] }>(LIST)).data.map((m) => m.id); },
   async scrape(ctx): Promise<ScrapeResult> {
     const raw: Record<string, string> = {};
     const list = await ctx.fetchJson<{ data: ORModel[] }>(LIST);

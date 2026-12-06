@@ -292,4 +292,7 @@ export interface Source {
   url: string;
   /** Must discover new models automatically; never hardcode result rows. */
   scrape(ctx: ScrapeContext): Promise<ScrapeResult>;
+  /** Optional cheap check for a source whose results change on most runs (live stats): the keys of what it lists (model
+   *  ids). The scheduled job runs it every time and scrapes the source at once when a key it has not seen appears. */
+  canary?(ctx: ScrapeContext): Promise<string[]>;
 }

@@ -9,6 +9,7 @@ import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import type { RawRow, ScrapeResult, Snapshot, Source } from "../../../src/data/types";
 import { fetchRankings, HALF_LIFE_DAYS, MIN_RANKINGS, PRIORSBENCH_ID, PRIORSBENCH_URL, rate, type Ranking } from "../../../src/lib/priorsbench";
+import { markUnprobeable } from "../fetch-record";
 
 export function parsePriorsBench(rankings: Ranking[], models: { id: string; name: string }[], now: number): Pick<ScrapeResult, "benchmarks" | "rows" | "notes"> {
   const names = new Map(models.map((m) => [m.id, m.name]));
@@ -32,6 +33,7 @@ export function parsePriorsBench(rankings: Ranking[], models: { id: string; name
 const source: Source = {
   id: PRIORSBENCH_ID, name: "PriorsBench", url: PRIORSBENCH_URL,
   async scrape(ctx): Promise<ScrapeResult> {
+    markUnprobeable("reads the published snapshot");
     const rankings = await fetchRankings(undefined, (url, init) => ctx.fetchJson(url, init));
     const snapshot = JSON.parse(gunzipSync(readFileSync(path.resolve("data/snapshots/latest.json.gz"))).toString("utf8")) as Snapshot;
     return { ...parsePriorsBench(rankings, snapshot.models, Date.parse(ctx.now) || Date.now()), raw: { "rankings.json": JSON.stringify(rankings) } };
