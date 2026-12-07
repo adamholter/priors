@@ -1,0 +1,369 @@
+{
+ "meta": {
+  "api_version": "v1",
+  "generated_at": "2026-12-07T11:21:36.474Z",
+  "count": 30
+ },
+ "data": [
+  {
+   "id": "2129336314948681895",
+   "kind": "reset",
+   "reset_type": "full",
+   "scope": "all",
+   "announced_at": "2026-12-05T22:05:13.000Z",
+   "source": {
+    "type": "x_post",
+    "author": "_mohansolo",
+    "url": "https://x.com/_mohansolo/status/2129336314948681895"
+   }
+  },
+  {
+   "id": "2127648858826223888",
+   "kind": "reset",
+   "reset_type": "full",
+   "scope": "all",
+   "announced_at": "2026-12-01T06:19:52.000Z",
+   "source": {
+    "type": "x_post",
+    "author": "_mohansolo",
+    "url": "https://x.com/_mohansolo/status/2127648858826223888"
+   }
+  },
+  {
+   "id": "2125851902009311306",
+   "kind": "reset",
+   "reset_type": "full",
+   "scope": "all",
+   "announced_at": "2026-11-26T07:19:24.000Z",
+   "source": {
+    "type": "x_post",
+    "author": "_mohansolo",
+    "url": "https://x.com/_mohansolo/status/2125851902009311306"
+   }
+  },
+  {
+   "id": "2124960419429458207",
+   "kind": "reset",
+   "reset_type": "full",
+   "scope": "everyone",
+   "announced_at": "2026-11-23T20:16:58.000Z",
+   "source": {
+    "type": "x_post",
+    "author": "_mohansolo",
+    "url": "https://x.com/_mohansolo/status/2124960419429458207"
+   }
+  },
+  {
+   "id": "2124070033534161407",
+   "kind": "reset",
+   "reset_type": "full",
+   "scope": "everyone",
+   "announced_at": "2026-11-21T09:18:53.000Z",
+   "source": {
+    "type": "x_post",
+    "author": "_mohansolo",
+    "url": "https://x.com/_mohansolo/status/2124070033534161407"
+   }
+  },
+  {
+   "id": "2123848516581892181",
+   "kind": "policy",
+   "reset_type": null,
+   "scope": "paid plans",
+   "announced_at": "2026-11-20T18:38:40.000Z",
+   "source": {
+    "type": "x_post",
+    "author": "_mohansolo",
+    "url": "https://x.com/_mohansolo/status/2123848516581892181"
+   }
+  },
+  {
+   "id": "2122836883877347836",
+   "kind": "reset",
+   "reset_type": "full",
+   "scope": "everyone",
+   "announced_at": "2026-11-17T23:38:48.000Z",
+   "source": {
+    "type": "x_post",
+    "author": "_mohansolo",
+    "url": "https://x.com/_mohansolo/status/2122836883877347836"
+   }
+  },
+  {
+   "id": "2121380918355234957",
+   "kind": "reset",
+   "reset_type": "full",
+   "scope": "everyone",
+   "announced_at": "2026-11-13T23:13:18.000Z",
+   "source": {
+    "type": "x_post",
+    "author": "_mohansolo",
+    "url": "https://x.com/_mohansolo/status/2121380918355234957"
+   }
+  },
+  {
+   "id": "2118855362518675720",
+   "kind": "reset",
+   "reset_type": "full",
+   "scope": "everyone",
+   "announced_at": "2026-11-06T23:57:39.000Z",
+   "source": {
+    "type": "x_post",
+    "author": "_mohansolo",
+    "url": "https://x.com/_mohansolo/status/2118855362518675720"
+   }
+  },
+  {
+   "id": "2111220356178751860",
+   "kind": "reset",
+   "reset_type": "full",
+   "scope": "everyone",
+   "announced_at": "2026-10-16T22:18:52.000Z",
+   "source": {
+    "type": "x_post",
+    "author": "_mohansolo",
+    "url": "https://x.com/_mohansolo/status/2111220356178751860"
+   }
+  },
+  {
+   "id": "2100088051934601229",
+   "kind": "reset",
+   "reset_type": "full",
+   "scope": "everyone",
+   "announced_at": "2026-09-16T05:03:03.000Z",
+   "source": {
+    "type": "x_post",
+    "author": "_mohansolo",
+    "url": "https://x.com/_mohansolo/status/2100088051934601229"
+   }
+  },
+  {
+   "id": "2095568203799806235",
+   "kind": "reset",
+   "reset_type": "full",
+   "scope": "everyone",
+   "announced_at": "2026-09-03T17:42:48.000Z",
+   "source": {
+    "type": "x_post",
+    "author": "_mohansolo",
+    "url": "https://x.com/_mohansolo/status/2095568203799806235"
+   }
+  },
+  {
+   "id": "2079636156589994347",
+   "kind": "reset",
+   "reset_type": "full",
+   "scope": "everyone",
+   "announced_at": "2026-07-21T18:34:32.000Z",
+   "source": {
+    "type": "x_post",
+    "author": "_mohansolo",
+    "url": "https://x.com/_mohansolo/status/2079636156589994347"
+   }
+  },
+  {
+   "id": "2068054113104069058",
+   "kind": "reset",
+   "reset_type": "full",
+   "scope": "everyone",
+   "announced_at": "2026-06-19T19:31:37.000Z",
+   "source": {
+    "type": "x_post",
+    "author": "_mohansolo",
+    "url": "https://x.com/_mohansolo/status/2068054113104069058"
+   }
+  },
+  {
+   "id": "2065159034869830019",
+   "kind": "reset",
+   "reset_type": "full",
+   "scope": "everyone",
+   "announced_at": "2026-06-11T19:47:37.000Z",
+   "source": {
+    "type": "x_post",
+    "author": "_anshulr",
+    "url": "https://x.com/_anshulr/status/2065159034869830019"
+   }
+  },
+  {
+   "id": "2061960989143441735",
+   "kind": "reset",
+   "reset_type": "full",
+   "scope": "everyone",
+   "announced_at": "2026-06-02T23:59:43.000Z",
+   "source": {
+    "type": "x_post",
+    "author": "_mohansolo",
+    "url": "https://x.com/_mohansolo/status/2061960989143441735"
+   }
+  },
+  {
+   "id": "2058740603563966758",
+   "kind": "reset",
+   "reset_type": "full",
+   "scope": "all plans, paid and free",
+   "announced_at": "2026-05-25T02:43:04.000Z",
+   "source": {
+    "type": "x_post",
+    "author": "_mohansolo",
+    "url": "https://x.com/_mohansolo/status/2058740603563966758"
+   }
+  },
+  {
+   "id": "2057910616153882949",
+   "kind": "reset",
+   "reset_type": "full",
+   "scope": "everyone",
+   "announced_at": "2026-05-22T19:44:59.000Z",
+   "source": {
+    "type": "x_post",
+    "author": "_mohansolo",
+    "url": "https://x.com/_mohansolo/status/2057910616153882949"
+   }
+  },
+  {
+   "id": "2057680511217393899",
+   "kind": "policy",
+   "reset_type": null,
+   "scope": "all paid tiers",
+   "announced_at": "2026-05-22T04:30:38.000Z",
+   "source": {
+    "type": "x_post",
+    "author": "googleaidevs",
+    "url": "https://x.com/googleaidevs/status/2057680511217393899"
+   }
+  },
+  {
+   "id": "2057656550286885284",
+   "kind": "reset",
+   "reset_type": "full",
+   "scope": "all paid plans",
+   "announced_at": "2026-05-22T02:55:25.000Z",
+   "source": {
+    "type": "x_post",
+    "author": "_mohansolo",
+    "url": "https://x.com/_mohansolo/status/2057656550286885284"
+   }
+  },
+  {
+   "id": "2057576093775978755",
+   "kind": "policy",
+   "reset_type": null,
+   "scope": "all paid tiers",
+   "announced_at": "2026-05-21T21:35:43.000Z",
+   "source": {
+    "type": "x_post",
+    "author": "googleaidevs",
+    "url": "https://x.com/googleaidevs/status/2057576093775978755"
+   }
+  },
+  {
+   "id": "2057331857755422922",
+   "kind": "reset",
+   "reset_type": "full",
+   "scope": "all paid tiers",
+   "announced_at": "2026-05-21T05:25:12.000Z",
+   "source": {
+    "type": "x_post",
+    "author": "_mohansolo",
+    "url": "https://x.com/_mohansolo/status/2057331857755422922"
+   }
+  },
+  {
+   "id": "1970881553803972914",
+   "kind": "policy",
+   "reset_type": null,
+   "scope": "paid plans",
+   "announced_at": "2025-09-24T16:02:34.000Z",
+   "source": {
+    "type": "x_post",
+    "author": "googleaidevs",
+    "url": "https://x.com/googleaidevs/status/1970881553803972914"
+   }
+  },
+  {
+   "id": "1959411289622770125",
+   "kind": "policy",
+   "reset_type": null,
+   "scope": "paid plans",
+   "announced_at": "2025-08-24T00:23:50.000Z",
+   "source": {
+    "type": "x_post",
+    "author": "joshwoodward",
+    "url": "https://x.com/joshwoodward/status/1959411289622770125"
+   }
+  },
+  {
+   "id": "1955821580237594847",
+   "kind": "policy",
+   "reset_type": null,
+   "scope": "paid plans",
+   "announced_at": "2025-08-14T02:39:36.000Z",
+   "source": {
+    "type": "x_post",
+    "author": "OfficialLoganK",
+    "url": "https://x.com/OfficialLoganK/status/1955821580237594847"
+   }
+  },
+  {
+   "id": "1955804081437696046",
+   "kind": "policy",
+   "reset_type": null,
+   "scope": "paid plans",
+   "announced_at": "2025-08-14T01:30:04.000Z",
+   "source": {
+    "type": "x_post",
+    "author": "joshwoodward",
+    "url": "https://x.com/joshwoodward/status/1955804081437696046"
+   }
+  },
+  {
+   "id": "1930324630738456640",
+   "kind": "policy",
+   "reset_type": null,
+   "scope": "paid plans",
+   "announced_at": "2025-06-04T18:03:50.000Z",
+   "source": {
+    "type": "x_post",
+    "author": "joshwoodward",
+    "url": "https://x.com/joshwoodward/status/1930324630738456640"
+   }
+  },
+  {
+   "id": "1920151503349711061",
+   "kind": "policy",
+   "reset_type": null,
+   "scope": "paid plans",
+   "announced_at": "2025-05-07T16:19:27.000Z",
+   "source": {
+    "type": "x_post",
+    "author": "OfficialLoganK",
+    "url": "https://x.com/OfficialLoganK/status/1920151503349711061"
+   }
+  },
+  {
+   "id": "1920148473707450772",
+   "kind": "policy",
+   "reset_type": null,
+   "scope": "paid plans",
+   "announced_at": "2025-05-07T16:07:25.000Z",
+   "source": {
+    "type": "x_post",
+    "author": "googleaidevs",
+    "url": "https://x.com/googleaidevs/status/1920148473707450772"
+   }
+  },
+  {
+   "id": "1908174324088951115",
+   "kind": "policy",
+   "reset_type": null,
+   "scope": "paid plans",
+   "announced_at": "2025-04-04T15:06:25.000Z",
+   "source": {
+    "type": "x_post",
+    "author": "googleaidevs",
+    "url": "https://x.com/googleaidevs/status/1908174324088951115"
+   }
+  }
+ ]
+}

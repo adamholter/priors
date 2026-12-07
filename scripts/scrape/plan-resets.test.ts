@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fetchPlanResets, GEMINI_RESETS, parseClaudeResets, parseCodexResets } from "./plan-resets";
+import { fetchPlanResets, parseClaudeResets, parseCodexResets, parseGeminiResets } from "./plan-resets";
 import { planResetBoosts } from "../../src/data/plan-resets";
 import type { ScrapeContext, Snapshot } from "../../src/data/types";
 
@@ -36,22 +36,26 @@ describe("plan reset sources", () => {
     expect(events.slice(-2).map((e) => [e.kind, e.refills])).toEqual([["banked", "fable"], ["banked", undefined]]);
   });
 
-  it("keeps Antigravity's Thanksgiving Gemini reset (one reset, though two posts announced it)", () => {
-    expect(GEMINI_RESETS).toEqual([{ at: "2026-11-26T07:17:00.000Z", kind: "reset", scope: "all", url: "https://x.com/_mohansolo/status/2125851902009311306" }]);
-    const boost = planResetBoosts({ date: "2026-11-27", generatedAt: "2026-11-27T12:00:00Z", planResets: [{ labId: "google", plan: "Google AI (Antigravity)", source: "x", url: "x", events: GEMINI_RESETS }] } as unknown as Snapshot).get("google")!;
-    expect(boost).toMatchObject({ resets: 1, banked: 0, clock: "rolling", weeks: 0.5 });
-    expect(boost.boost).toBeCloseTo(1 + 0.5 / (30 / 7), 9);
+  it("reads gemini-resets.com: every full reset, not its limit changes, at the announcing post's time", () => {
+    const events = parseGeminiResets(JSON.parse(fixture("gemini-resets.json")));
+    expect(events).toHaveLength(19);
+    expect(events[0]).toEqual({ at: "2026-05-21T05:25:12.000Z", kind: "reset", scope: "all paid tiers", url: "https://x.com/_mohansolo/status/2057331857755422922" });
+    expect(events.find((e) => e.at.startsWith("2026-11-26"))?.at).toBe("2026-11-26T07:19:24.000Z");
+    const boost = planResetBoosts({ date: "2026-12-07", generatedAt: "2026-12-07T12:00:00Z", planResets: [{ labId: "google", plan: "Google AI (Antigravity)", source: "x", url: "x", events }] } as unknown as Snapshot).get("google")!;
+    expect(boost.resets).toBeGreaterThan(1);
   });
   it("refuses a page or file that no longer has the data, instead of reading it as 'no resets'", () => {
     expect(() => parseCodexResets("<html>new design</html>")).toThrow(/page changed/);
     expect(() => parseClaudeResets({ providers: {} })).toThrow(/unexpected/);
     expect(() => parseClaudeResets({ providers: { claude: { events: [] } } })).toThrow(/file changed/);
+    expect(() => parseGeminiResets({})).toThrow(/unexpected/);
+    expect(() => parseGeminiResets({ data: [] })).toThrow(/file changed/);
   });
 
   it("keeps the labs that worked and names the one that failed", async () => {
-    const ctx = { now: "", log: () => {}, fetchText: async (url: string) => { if (url.includes("claude")) throw new Error("down"); return fixture("opentherank-codex-reset.html"); } } as unknown as ScrapeContext;
+    const ctx = { now: "", log: () => {}, fetchText: async (url: string) => { if (url.includes("claude")) throw new Error("down"); return fixture(url.includes("gemini") ? "gemini-resets.json" : "opentherank-codex-reset.html"); } } as unknown as ScrapeContext;
     const r = await fetchPlanResets(ctx);
-    expect(r.resets.map((x) => x.labId)).toEqual(["google", "openai"]); // Google's list is kept in the code, so it never fails.
+    expect(r.resets.map((x) => x.labId)).toEqual(["google", "openai"]);
     expect(r.failed).toEqual(["anthropic"]);
     await expect(fetchPlanResets({ ...ctx, fetchText: async () => { throw new Error("down"); } } as unknown as ScrapeContext)).rejects.toThrow(/no reset history/);
   });
