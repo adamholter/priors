@@ -248,12 +248,14 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
           const pickerIds = pickerModels.map((m) => m.id), rankedCount = new Set(r.ranked.map((v) => v.model.id)).size;
           const excludedIds = hiddenIds(idx, pickerIds, r.autoHidden);
           const toggleModel = (id: string) => updateIndex(toggleVisibility(idx, id, pickerIds, r.autoHidden));
+          // A chart's "Hide model" and its Undo set this list, as the model picker does.
+          const setModelHidden = (id: string, hide: boolean) => { if (excludedIds.has(id) !== hide) toggleModel(id); };
           const modelPicker = { models: pickerModels, excluded: excludedIds, onToggleModel: toggleModel, onShowAllModels: () => updateIndex(SHOW_ALL), onHideAllModels: () => updateIndex({ excludeModels: pickerIds, onlyModels: undefined }), onShowOnly: (ids: string[]) => updateIndex({ excludeModels: pickerIds.filter((id) => !ids.includes(id)), onlyModels: undefined }) };
           const wrap = (inner: React.ReactNode) => { const el = idx.scoring ? <ScoreAxisContext.Provider value={methodScoreAxis(idx.scoring)}>{inner}</ScoreAxisContext.Provider> : inner; return <HighlightContext.Provider key={s.id} value={{ items: idx.highlight ?? [], indexId: tabKey(p.indices, idx), view: viewParam(idx, savedViews.get(idx.id)), set: (h) => {
             h = h.slice(0, STAR_CAP);
             updateIndex({ highlight: h.length ? h : undefined });
             window.history.replaceState(null, "", setHighlightParams(new URL(window.location.href), tabKey(p.indices, idx), h).toString());
-          }, models: pickerModels, ranked: rankedCount, curated: idx.excludeModels !== undefined || idx.onlyModels !== undefined }}>{el}</HighlightContext.Provider>; };
+          }, models: pickerModels, ranked: rankedCount, curated: idx.excludeModels !== undefined || idx.onlyModels !== undefined, setModelHidden }}>{el}</HighlightContext.Provider>; };
           if (charts) {
             const cost = charts.find((x) => x.kind === "pareto"), gallery = charts.find((x) => x.kind === "gallery");
             const model: Omit<ChartsModel, "paretoView" | "setParetoView"> = { snapshot, active: idx, update: (c) => updateIndex(c), result: r, versions: versions.get(idx.id)!, metricRanked, metricEstimated: filterEfforts(r.estimated, idx.efforts), costRanked: withSpeedTiers(metricRanked, snapshot, idx.speedTiers, tierPlans, { chart: "cost" }), speedRanked, paretoMode, strengths: undefined, speedTiers, releaseProps: { releasedAfter: idx.releasedAfter, onChangeReleased: (v: string) => updateIndex({ releasedAfter: v }) }, effortProps, modelPicker, plansPref, resetsOn };

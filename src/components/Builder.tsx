@@ -149,6 +149,8 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
     if (i.id !== shownId) return i;
     return { ...i, ...toggleVisibility(i, id, pickerIds, result.autoHidden) };
   })), [shownId, setIndices, pickerIds, result.autoHidden]);
+  // A chart's "Hide model" (and its Undo) sets the same list the model picker does.
+  const setModelHidden = useCallback((id: string, hide: boolean) => setIndices((list) => list.map((i) => i.id !== shownId || hiddenIds(i, pickerIds, result.autoHidden).has(id) === hide ? i : { ...i, ...toggleVisibility(i, id, pickerIds, result.autoHidden) })), [shownId, setIndices, pickerIds, result.autoHidden]);
   // Legacy allowlists are converted when the user changes model visibility.
   // Back to the default view (models near the cost frontier) after "Show all"; any other choice of models stays the visitor's.
   const defaultModels = active.excludeModels?.length === 0 && active.onlyModels === undefined ? () => setVisibility({ excludeModels: undefined, onlyModels: undefined }) : undefined;
@@ -216,7 +218,7 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   const phone = usePhone(), fresh = useNewModels(snapshot.models);
   const scoreAxis = useMemo(() => methodScoreAxis(active.scoring), [active.scoring]);
   const mixEmpty = !Object.values(active.weights).some((w) => w > 0);
-  const highlightState = useMemo(() => ({ items: active.highlight ?? [], set: (h: string[]) => update({ ...active, highlight: h.length ? h.slice(0, STAR_CAP) : undefined }), models: pickerModels, ranked: rankedCount, linkIndices: [active, ...indices.filter((i) => i.id !== active.id)], curated: active.excludeModels !== undefined || active.onlyModels !== undefined }), [active, indices, update, pickerModels, rankedCount]);
+  const highlightState = useMemo(() => ({ items: active.highlight ?? [], set: (h: string[]) => update({ ...active, highlight: h.length ? h.slice(0, STAR_CAP) : undefined }), models: pickerModels, ranked: rankedCount, linkIndices: [active, ...indices.filter((i) => i.id !== active.id)], curated: active.excludeModels !== undefined || active.onlyModels !== undefined, setModelHidden }), [active, indices, update, pickerModels, rankedCount, setModelHidden]);
   // New mix copies the index you are viewing (weights, filters, highlights), so a variation never starts from a blank mix. It is named for what it holds.
   const add = () => {
     const id = `i${Date.now().toString(36)}`;

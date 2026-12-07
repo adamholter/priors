@@ -372,6 +372,32 @@ try {
     assert.ok(bbox.x > box.x + box.width / 2 && bbox.y > box.y + box.height / 2, "the card sits in the lower right, not beside the mark");
   });
 
+  await check("a chart's right-click Hide model unticks the model in the shared model list, and Undo ticks it again", async () => {
+    // The names of the ticked rows: a row is a [class*=model] element whose own child is the checkbox's label.
+    const ticked = async () => { const menu = await openSettings("Pareto settings"); const names = await menu.evaluate((el) => [...el.querySelectorAll("[class*=model] > label")].filter((l) => l.querySelector("input:checked")).map((l) => l.textContent.trim())); await close(); return names; };
+    const before = await ticked();
+    const chart = page.locator('[role="img"][aria-label*="subscription cost"], [role="img"][aria-label*="cost per task"]').first();
+    await chart.scrollIntoViewIfNeeded();
+    const box = await chart.boundingBox(), card = page.getByRole("status", { name: "Selected model" });
+    let at = null;
+    for (let y = box.y + 60; y < box.y + box.height - 60 && !at; y += 14) for (let x = box.x + 80; x < box.x + box.width - 60 && !at; x += 14) { await page.mouse.move(x, y); if (await card.isVisible()) at = { x, y }; }
+    assert.ok(at, "found a mark to right-click");
+    await page.mouse.click(at.x, at.y, { button: "right" });
+    const menu = page.getByRole("menu", { name: /chart actions/ });
+    const label = (await menu.locator(".chart-context-title").innerText()).trim();
+    await menu.getByRole("menuitem", { name: "Hide model" }).click();
+    await page.waitForTimeout(400);
+    assert.ok(!/[?&]ch=/.test(page.url()), "the chart keeps no hidden list of its own");
+    const after = await ticked(), gone = before.filter((n) => !after.includes(n));
+    assert.equal(gone.length, 1, `exactly one model left the shared list (${gone.join(", ")}; right-clicked ${label})`);
+    assert.ok(label.startsWith(gone[0]), `the model unticked (${gone[0]}) is the one right-clicked (${label})`);
+    await chart.scrollIntoViewIfNeeded();
+    await page.mouse.click(box.x + 20, box.y + 20, { button: "right" });
+    await page.getByRole("menu", { name: /chart actions/ }).getByRole("menuitem", { name: /^Undo hide/ }).click();
+    await page.waitForTimeout(400);
+    assert.deepEqual((await ticked()).sort(), [...before].sort(), "Undo puts the model back in the list");
+  });
+
   // The computer's screenshot editor: the picture on a stage, its controls in a bar under it.
   const openDock = async (name) => {
     const group = shareOf(page, name);

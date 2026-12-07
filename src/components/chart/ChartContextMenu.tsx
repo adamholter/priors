@@ -47,9 +47,21 @@ export function useChartVisibility(allPoints: ScatterPoint[], anchor: string, pa
     return () => { chartUndo.forget(id); stop(); };
   }, [anchor]);
   const points = useMemo(() => visiblePoints(allPoints, hidden), [allPoints, hidden]);
+  // A page with a list of shown models (the data page, profile pages) hides a whole model there, so the list and every chart agree.
+  const setModelHidden = useHighlight()?.setModelHidden;
+  // Undo runs after the hide has redrawn the page, so it asks the page's setter as it is then, which knows the model is hidden.
+  const modelSetter = useRef(setModelHidden);
+  useEffect(() => { modelSetter.current = setModelHidden; });
   return {
     points, hidden, hiddenCount: allPoints.length - points.length, canUndo: undoCount > 0 || hidden.models.length > 0 || hidden.efforts.length > 0,
     hide: (p: ScatterPoint, wholeModel = false) => {
+      if (wholeModel && setModelHidden) {
+        const id = p.r.model.id;
+        chartUndo.record(owner.current, () => { modelSetter.current?.(id, false); setUndoCount(n => Math.max(0, n - 1)); });
+        setModelHidden(id, true);
+        setUndoCount(n => n + 1);
+        return;
+      }
       chartUndo.record(owner.current, () => { persistVisibility(anchor, hidden); setUndoCount(n => Math.max(0, n - 1)); });
       persistVisibility(anchor, hideChartPoint(hidden, p, wholeModel), params);
       setUndoCount(n => n + 1);
