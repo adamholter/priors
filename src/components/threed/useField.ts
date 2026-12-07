@@ -14,14 +14,14 @@ import { loadPage } from "../compare/load-page";
 import type { Sources } from "../compare/SidePicker";
 import { useMyRankings } from "../my-rankings";
 
-export interface ThreeProps { initial?: Choice; wantMine: boolean; axes?: string; efforts?: boolean; published: Published[] }
+export interface ThreeProps { initial?: Choice; wantMine: boolean; axes?: string; efforts?: boolean; radar?: boolean; published: Published[] }
 export interface Option { name: string; label: string }
 
 const MIN_ROWS = 8;
 /** Cost across, score up, time back, which reads like the site's own score and cost charts. */
 const DEFAULT_AXES: Tri<string> = ["cost", "score", "time"];
 
-export function useField({ initial, wantMine, axes: fromLink, efforts, published }: ThreeProps) {
+export function useField({ initial, wantMine, axes: fromLink, efforts, radar: radarLink, published }: ThreeProps) {
   const { snapshot, error, retry } = useCoreSnapshot();
   const { probe, handle, page, builder, builderReady } = useMyRankings();
   const [picked, setPicked] = useState(initial);
@@ -32,6 +32,8 @@ export function useField({ initial, wantMine, axes: fromLink, efforts, published
 
   const [wanted, setWanted] = useState<Tri<string>>(() => { const p = fromLink?.split(".") ?? []; return p.length === 3 ? [p[0], p[1], p[2]] : DEFAULT_AXES; });
   const [allEfforts, setAllEfforts] = useState(!!efforts);
+  // The radar view, kept in the address (`v=radar`) like the axes and efforts.
+  const [radar, setRadar] = useState(!!radarLink);
 
   const side = useMemo(() => (snapshot && choice ? rankSide(snapshot, choice) : undefined), [snapshot, choice]);
   const snap = useMemo(() => (snapshot && choice?.imports?.length ? mergeImports(snapshot, choice.imports).snapshot : snapshot), [snapshot, choice]);
@@ -64,9 +66,10 @@ export function useField({ initial, wantMine, axes: fromLink, efforts, published
     const url = new URL(threeDUrl(choice.ref), location.origin);
     if (axes.join(".") !== DEFAULT_AXES.join(".")) url.searchParams.set("ax", axes.join("."));
     if (allEfforts) url.searchParams.set("e", "all");
+    if (radar) url.searchParams.set("v", "radar");
     history.replaceState(null, "", url.pathname + url.search.replace(/%40/g, "@").replace(/%7E/gi, "~"));
-  }, [choice, axes, allEfforts, options.length]);
+  }, [choice, axes, allEfforts, radar, options.length]);
 
   const setAxis = useCallback((i: number, name: string) => { const next = [...axes] as Tri<string>, j = next.indexOf(name); if (j >= 0) next[j] = next[i]; next[i] = name; setWanted(next); }, [axes]);
-  return { probe, loading: !snapshot || (wantMine && !picked && !mineReady), error, retry, choice, pick: setPicked, sources, options, axes, setAxis, allEfforts, setAllEfforts, field };
+  return { probe, loading: !snapshot || (wantMine && !picked && !mineReady), error, retry, choice, pick: setPicked, sources, options, axes, setAxis, allEfforts, setAllEfforts, radar, setRadar, field };
 }

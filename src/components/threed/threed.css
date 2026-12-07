@@ -202,3 +202,32 @@
   /* with a card open the surface makes room above it instead of hiding under it */
   .t3d-body.has-card .t3d-stage { height: calc(100dvh - 57px - 170px - var(--tabs-h, 0px) - 196px); min-height: 250px; }
 }
+
+/* the radar view: a legend row, then the plot filling the stage */
+.t3d-radar { display: flex; flex-direction: column; overflow: visible; }
+.t3d-radar-plot { position: relative; flex: 1; min-height: 0; }
+.t3d-legend { display: flex; flex-wrap: wrap; gap: 4px 6px; padding: 12px 24px 0; }
+.t3d-legend li { display: inline-flex; align-items: center; border: 1px solid var(--hair); border-radius: 6px; background: var(--white); transition: opacity .15s ease; }
+.t3d-legend li.is-faded { opacity: .45; }
+.t3d-legend-name { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 4px 0 10px; font-size: 13px; color: var(--ink); white-space: nowrap; }
+.t3d-legend-name[aria-pressed="true"] { font-weight: 600; }
+.t3d-legend-x { display: grid; place-items: center; width: 32px; height: 36px; color: var(--grey); border-radius: 0 6px 6px 0; }
+@media (hover: hover) { .t3d-legend-x:hover { color: var(--ink); background: var(--hair-2); } }
+.t3d-legend-empty { padding: 8px 10px; font-size: 13px; color: var(--ink-2); border: 0 !important; background: none !important; }
+.t3d-svg .t3d-radar-frame { fill: var(--hair-2); stroke: var(--hair-3); stroke-width: 1; }
+.t3d-svg .t3d-radar-ring { fill: none; stroke: var(--hair); stroke-width: 1; }
+.t3d-svg .t3d-radar-spoke { stroke: var(--hair); stroke-width: 1; }
+.t3d-radar-model { cursor: pointer; transition: opacity .15s ease; }
+.t3d-radar-model.is-faded { opacity: .14; }
+@media (max-width: 767px) {
+  .t3d-legend { padding: 10px 16px 0; }
+  .t3d-legend-name, .t3d-legend-x { min-height: 44px; height: 44px; }
+}
+/* Ticks sit over the triangles, with a halo of page color so they read over any of them. */
+.t3d-radar-plot .t3d-tick { paint-order: stroke; stroke: var(--bone); stroke-width: 3px; stroke-linejoin: round; }
+/* A phone: the plot first at the width it has, the legend under it, and the page scrolls instead of the stage. */
+@media (max-width: 767px) {
+  .t3d-body .t3d-stage.t3d-radar { height: auto; min-height: 0; max-height: none; }
+  .t3d-radar-plot { flex: none; height: min(calc(58.5vw + 80px), 440px); order: 1; }
+  .t3d-legend { order: 2; padding-bottom: 12px; }
+}

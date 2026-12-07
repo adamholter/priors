@@ -10,6 +10,7 @@ import { SidePicker } from "../compare/SidePicker";
 import { ICONS, MeasureIcon } from "./icons";
 import { useGlide } from "./hooks";
 import { Terrain, homeEl, type Probe } from "./Terrain";
+import { Radar } from "./Radar";
 import { useField, type ThreeProps } from "./useField";
 import "../compare/compare.css";
 import "./threed.css";
@@ -34,14 +35,16 @@ export function ThreeDApp(props: ThreeProps) {
           <button type="button" className="t3d-btn" aria-pressed={state.allEfforts} onClick={() => state.setAllEfforts(!state.allEfforts)}>All efforts</button>
           <button type="button" className="t3d-btn" aria-pressed={beaten} aria-label="Beaten models" onClick={() => setBeaten((v) => !v)}><span>Beaten<span className="t3d-wide"> models</span></span></button>
           <div className="t3d-seg" role="group" aria-label="View">
-            <button type="button" aria-pressed={!flat} onClick={() => view(HOME)}>3D</button>
-            <button type="button" aria-pressed={flat} onClick={() => view(MAP)}>Map</button>
+            <button type="button" aria-pressed={!state.radar && !flat} onClick={() => { state.setRadar(false); view(HOME); }}>3D</button>
+            <button type="button" aria-pressed={!state.radar && flat} onClick={() => { state.setRadar(false); view(MAP); }}>Map</button>
+            <button type="button" aria-pressed={state.radar} onClick={() => state.setRadar(true)}>Radar</button>
           </div>
         </div>
       </div>
       {loading ? <div role="status" aria-busy={!error} className="t3d-wait"><div className="load-bar t3d-wait-bar" />
         <p className="cap">{error ? <>{error} <button type="button" className="underline" onClick={retry}>Retry</button></> : "Loading benchmark data…"}</p></div>
         : !field ? <p className="t3d-empty">This ranking does not have three measures with enough models to chart. Choose another ranking above.</p>
+        : state.radar ? <Radar field={field} selected={selected && field.byId.has(selected) ? selected : null} setSelected={setSelected} />
         : <Terrain field={field} cam={cam} selected={selected && field.byId.has(selected) ? selected : null} setSelected={setSelected} probe={probe} setProbe={setProbe} beaten={beaten} />}
     </main>
     <SiteFooter />
