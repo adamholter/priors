@@ -1,0 +1,34 @@
+/* Limit resets, under the /subsidies list: a closed disclosure that opens to one strip per lab. */
+/* Limit resets: name, days across, count. From a laptop up the columns are the list's own, so strips line up with its dot rows. */
+.prs{--n:var(--n-wide);--bar:clamp(3px,calc(100cqw / var(--n) - 2px),7px)}
+.prs-row{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;align-items:center;padding-top:6px}
+.prs-row>:nth-child(2){grid-column:1/-1;grid-row:2}
+.prs-head{padding-top:0}
+.prs-head>span{display:none}
+.prs-axis{position:relative;height:16px;container-type:inline-size}
+.prs-axis>span{position:absolute;left:calc((1 - (var(--d) + 1) / var(--n)) * 100%);white-space:nowrap}
+.prs-strip{position:relative;height:44px;container-type:inline-size}
+.prs-line{position:absolute;left:0;right:0;top:50%;height:1px;background:var(--hair)}
+.prs-week{position:absolute;top:calc(50% - 3px);left:calc((1 - (var(--d) + 1) / var(--n)) * 100%);width:1px;height:7px;background:var(--hair)}
+.prs-day{position:absolute;top:50%;left:calc((1 - (var(--d) + .5) / var(--n)) * 100%);transform:translate(-50%,-50%);display:grid;gap:2px;padding:0;border:0;background:none;color:inherit;pointer-events:none}
+.prs-day[aria-expanded=true]{outline:1px solid var(--ink);outline-offset:2px}
+.prs-day:focus-visible{outline:2px solid var(--indigo);outline-offset:3px}
+.prs-m{display:block;width:var(--bar,5px);height:14px;background:currentColor}
+.prs-m[data-kind=banked]{background:var(--bone);box-shadow:inset 0 0 0 1.5px currentColor}
+.cap .prs-m{width:5px;height:11px;color:var(--ink-2)}
+.prs-card{position:absolute;z-index:20;bottom:calc(100% - 5px);left:clamp(0px,calc((1 - (var(--d) + .5) / var(--n)) * 100% - 115px),calc(100% - 230px));width:230px;display:grid;gap:3px;padding:8px 10px;border:1px solid var(--hair);border-radius:4px;background:var(--white);color:var(--ink)}
+.prs-short{display:none}
+@media (min-width:1024px){
+  .prs-row{grid-template-columns:minmax(0,330px) minmax(0,1fr) 52px;padding-top:0}
+  .prs-row>:nth-child(2){grid-column:2;grid-row:1}
+  .prs-head>span{display:block}
+  .prs-name{padding-left:22px}
+}
+@media (max-width:639.98px){
+  .prs{--n:var(--n-short)}
+  .prs [data-old],.prs-wide{display:none}
+  .prs-short{display:inline}
+}
+.prs{margin-top:40px;min-width:0}
+.prs>summary{padding:10px 0;border-top:1px solid var(--hair)}
+.prs[open]>summary{margin-bottom:8px}

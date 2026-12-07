@@ -62,6 +62,14 @@
 .chart-tabs > button:hover { color: var(--ink); }
 .chart-tabs > button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
 @media (pointer: coarse) { .chart-tabs > button { min-height: 44px; } }
+/* From a laptop up, the chosen chart's tools (the group holding its share buttons) sit at the right end of the tab row, so the chart
+   starts with its title (Adam, 2026-12-07). The row keeps their room and wraps before it; an expanded chart keeps its tools. */
+@media (min-width: 1024px) {
+  .dp-charts { position: relative; }
+  .dp-charts:not(:has(.chart-expanded)) .chart-tabs { padding-right: var(--tools-w, 310px); }
+  .dp-charts:not(:has(.chart-expanded)) #chart-panel .chart-toolbar { position: static !important; }
+  .dp-charts:not(:has(.chart-expanded)) #chart-panel div:has(> .chart-share) { position: absolute; top: 0; right: 0; z-index: 30; min-height: 41px; }
+}
 
 
 /* The server's preview of the columns (BuilderLoader), drawn before the data arrives. */

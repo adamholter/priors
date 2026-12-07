@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { CostChart, type BuilderModel } from "./Builder";
 import { ChartMethod } from "./chart/ChartMethod";
 import { radarReady, StrengthsRadar } from "./chart/StrengthsRadar";
@@ -68,6 +68,20 @@ export function ChartTabs({ b, height }: { b: BuilderModel; height: number }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `ids` stands for the entries
   }, [ids]);
   const value = entries.some((e) => e.id === chosen) ? chosen : "cost";
+  // From a laptop up the chosen chart's tools sit at the right end of this row (builder.css): the row keeps their width free.
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const list = row.current, panel = list?.parentElement?.querySelector("#chart-panel");
+    if (!list || !panel) return;
+    const sized = new ResizeObserver(() => fit());
+    let tools: HTMLElement | null = null;
+    const fit = () => { list.style.setProperty("--tools-w", `${tools ? Math.ceil(tools.getBoundingClientRect().width) + 24 : 0}px`); };
+    const find = () => { const next = panel.querySelector<HTMLElement>("div:has(> .chart-share)"); if (next !== tools) { if (tools) sized.unobserve(tools); tools = next; if (tools) sized.observe(tools); } fit(); };
+    const changed = new MutationObserver(find);
+    changed.observe(panel, { childList: true, subtree: true });
+    find();
+    return () => { changed.disconnect(); sized.disconnect(); };
+  }, []);
   const keys = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
     const n = entries.length, to = e.key === "ArrowRight" ? (i + 1) % n : e.key === "ArrowLeft" ? (i + n - 1) % n : e.key === "Home" ? 0 : e.key === "End" ? n - 1 : -1;
     if (to < 0) return;
@@ -76,7 +90,7 @@ export function ChartTabs({ b, height }: { b: BuilderModel; height: number }) {
     e.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="tab"]')[to]?.focus();
   };
   return <section className="dp-charts">
-    <div role="tablist" aria-label="Charts" className="chart-tabs">
+    <div ref={row} role="tablist" aria-label="Charts" className="chart-tabs">
       {entries.map((e, i) => <button key={e.id} type="button" role="tab" id={`chart-tab-${e.id}`} aria-selected={e.id === value} aria-controls="chart-panel" tabIndex={e.id === value ? 0 : -1} onClick={() => setChosen(e.id)} onKeyDown={(k) => keys(k, i)}>{e.title}</button>)}
     </div>
     <div id="chart-panel" role="tabpanel" aria-labelledby={`chart-tab-${value}`}><Chart key={value} b={b} charts={charts} entry={entries.find((e) => e.id === value)!} height={height} /></div>
