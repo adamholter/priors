@@ -100,6 +100,8 @@ export function qualsBenchmarks(updated?: string): Benchmark[] {
 
 const source: Source = {
   id: "qualsbench", name: "QualsBench", url: QUALS_URL,
+  // The post is on Vercel, which stamps each deployment's id into the page; it redeploys without new results.
+  strip: String.raw`dpl_[A-Za-z0-9]{20,}`,
   async scrape(ctx): Promise<ScrapeResult> {
     const [json, html] = await Promise.all([ctx.fetchJson<{ rows?: KaggleQualsRow[] }>(API), ctx.fetchText(QUALS_POST)]);
     const { rows, updated } = parseQuals(json, parseQualsPost(html));

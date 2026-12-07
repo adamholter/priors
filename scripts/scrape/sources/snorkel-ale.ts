@@ -28,6 +28,8 @@ export function parseAle(html: string): RawRow[] {
 
 const source: Source = {
   id: "snorkel-ale", name: "Snorkel Agents' Last Exam", url: PAGE,
+  // WordPress asset versions (LiteSpeed's CSS hashes, a script stamped with the render time) and LiteSpeed's timestamp comments.
+  strip: String.raw`[?&]ver=[0-9a-f]+(?=['"&])|<!-- Page [a-z]+ by LiteSpeed Cache[^>]*-->`,
   async scrape(ctx) {
     const html = await ctx.fetchText(PAGE);
     const rows = parseAle(html);

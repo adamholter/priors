@@ -39,6 +39,8 @@ export function parsePenaltyBench(html: string): Pick<ScrapeResult, "benchmarks"
 
 const source: Source = {
   id: PENALTY_ID, name: "Penalty Bench", url: SITE,
+  // The page gains a blank line at the same place every few hours, its content the same.
+  strip: String.raw`\n{2,}`,
   async scrape(ctx): Promise<ScrapeResult> {
     const html = await ctx.fetchText(SITE);
     return { ...parsePenaltyBench(html), raw: { "penalty-bench.html": html } };
