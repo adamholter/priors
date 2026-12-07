@@ -79,14 +79,16 @@ const replacedCache = new WeakMap<Snapshot, Map<string, string>>();
 function replaced(snapshot: Snapshot) {
   let out = replacedCache.get(snapshot);
   if (out) return out;
-  const newest = new Map<string, { version: number; id: string }>();
-  for (const m of snapshot.models) { const l = modelLine(m.labId, m.name); if (l && (newest.get(l.key)?.version ?? -Infinity) < l.version) newest.set(l.key, { version: l.version, id: m.id }); }
+  // The newest of a line is the latest released, the version number deciding only between undated models: Grok 4.20 (March) is older than Grok 4.7.
+  const newest = new Map<string, { version: number; id: string; releaseDate?: string }>();
+  const later = (a: { version: number; releaseDate?: string }, b?: { version: number; releaseDate?: string }) => !b || (a.releaseDate && b.releaseDate ? a.releaseDate > b.releaseDate : a.version > b.version);
+  for (const m of snapshot.models) { const l = modelLine(m.labId, m.name), me = l && { version: l.version, id: m.id, releaseDate: m.releaseDate }; if (l && me && later(me, newest.get(l.key))) newest.set(l.key, me); }
   const byId = new Map(snapshot.models.map((m) => [m.id, m]));
   const index = computeIndex(snapshot, defaultConfig(snapshot), PAGE_VIEW), ranked = new Set(index.ranked.map((r) => r.model.id));
   const old = [...index.autoHidden, ...snapshot.models.filter((m) => !ranked.has(m.id)).map((m) => m.id)];
   out = new Map(old.flatMap((id) => {
     const m = byId.get(id), l = m && modelLine(m.labId, m.name), n = l && newest.get(l.key);
-    return n && n.id !== id && n.version > l.version ? [[id, n.id] as const] : [];
+    return n && m && n.id !== id && later(n, { version: l.version, releaseDate: m.releaseDate }) ? [[id, n.id] as const] : [];
   }));
   replacedCache.set(snapshot, out);
   return out;

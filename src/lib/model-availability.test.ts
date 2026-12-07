@@ -49,10 +49,16 @@ describe("on a finished day's snapshot", async () => {
     const api = new Map(selectVariants(computeIndex(snapshot, { ...config, variants: "all", costBasis: "api" }).ranked, "best").flatMap((r) => (r.costUsd != null ? [[r.model.id, { score: r.score, cost: r.costUsd }] as const] : [])));
     const beats = (a?: { score: number; cost: number }, b?: { score: number; cost: number }) => !!a && !!b && a.score >= b.score && a.cost <= b.cost && (a.score > b.score || a.cost < b.cost);
     let left = 0;
+    const released = new Map(snapshot.models.flatMap((m) => (m.releaseDate ? [[m.name, m.releaseDate] as const] : [])));
     for (const p of planSubsidies(snapshot)) {
       const byName = new Map(p.models.map((m) => [m.name, m]));
       for (const m of p.models) {
-        if (m.beatenBy?.why === "replaces it") { left++; expect(older.has(m.id), `${p.plan}: ${m.name}`).toBe(true); }
+        if (m.beatenBy?.why === "replaces it") {
+          left++; expect(older.has(m.id), `${p.plan}: ${m.name}`).toBe(true);
+          // The replacement came out later: Grok 4.20 (March) never replaces Grok 4.7 (September) for having the larger number.
+          const was = released.get(m.name), by = released.get(m.beatenBy.name);
+          if (was && by) expect(by > was, `${p.plan}: ${m.beatenBy.name} replaces ${m.name}`).toBe(true);
+        }
         else if (m.beatenBy) { left++; expect(beats(api.get(byName.get(m.beatenBy.name)?.id ?? ""), api.get(m.id)), `${p.plan}: ${m.name}`).toBe(true); }
         else if (m.multiple != null) expect(p.models.some((o) => !older.has(o.id) && beats(api.get(o.id), api.get(m.id))), `${p.plan}: ${m.name}`).toBe(false);
       }
