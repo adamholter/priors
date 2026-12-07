@@ -2,9 +2,10 @@ import { columnsOf, observationsOf } from "@/data/columns";
 import { modelProviders, type ModelProviders } from "@/data/providers";
 import { peakKind, studentBase, type PlanCaveat } from "@/data/subscription";
 import type { Snapshot } from "@/data/types";
-import { computeIndex, defaultConfig, selectVariants } from "@/engine";
+import { computeIndex, defaultConfig, PAGE_VIEW, selectVariants } from "@/engine";
+import { modelLine } from "@/engine/superseded";
 import { planPrices, soldAs, type PlanPriceModel, type PlanPrices } from "./plan-prices";
-import { isClosedPlan as closed } from "./plan-subsidies";
+import { beatenOnPlan, counted, isClosedPlan as closed, type Beaten, type Standing } from "./plan-subsidies";
 
 const PLAN_LISTINGS_ID = "plan-listed-models";
 
@@ -13,8 +14,11 @@ export interface PlanOffer { plan: string; feeUsd?: number; ratio?: number; free
 export interface ModelAvailability extends ModelProviders { plans: PlanOffer[] }
 /** A company selling plans. `plans[0]` is its default: a current plan selling its best-ranked models, then the one most models are priced on. */
 export interface SubsidySeller { id: string; name: string; plans: PlanSubsidy[] }
-/** `multiple` is absent for a model the plan sells but no one has measured. */
-export interface PlanSubsidy { plan: string; feeUsd?: number; median: number; models: { id: string; name: string; lab: string; multiple?: number; assumed?: true; preliminary?: PlanCaveat }[] }
+/**
+ * `multiple` is absent for a model the plan sells but no one has measured. `beatenBy`: a newer version replaces it, or another model on the plan
+ * scores at least as high for no more per task (`beatenOnPlan`), so this one is listed but left out of `median`, the median over the plan's other measured models.
+ */
+export interface PlanSubsidy { plan: string; feeUsd?: number; median: number; models: { id: string; name: string; lab: string; multiple?: number; assumed?: true; preliminary?: PlanCaveat; beatenBy?: Omit<Beaten, "by"> & { name: string } }[] }
 
 const median = (xs: number[]) => { if (!xs.length) return 0; const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 /** Peak-hour and blended rows repeat a plan at other rates, and a student price repeats it at another fee. */
@@ -54,16 +58,56 @@ export function modelAvailability(snapshot: Snapshot, modelId: string): ModelAva
   return plans.length || providers.providers.length ? { ...providers, plans } : undefined;
 }
 
+const standingsCache = new WeakMap<Snapshot, Map<string, { place: number; score: number; cost?: number }>>();
+/** Each model's best effort on the default index: its place, its score and its cost per task at API prices (absent when unmeasured). Every model counts, old ones too. */
+function standings(snapshot: Snapshot) {
+  let out = standingsCache.get(snapshot);
+  if (out) return out;
+  const best = selectVariants(computeIndex(snapshot, { ...defaultConfig(snapshot), variants: "all", costBasis: "api" }).ranked, "best");
+  standingsCache.set(snapshot, out = new Map(best.map((r, place) => [r.model.id, { place, score: r.score, cost: r.costUsd }])));
+  return out;
+}
+
+const replacedCache = new WeakMap<Snapshot, Map<string, string>>();
+/**
+ * Older versions the site's default views leave out (`supersededModelIds`), and older versions the default index cannot rank at all, each with the
+ * newest version of its line. Old models a plan still sells cheaply would otherwise lift its figure with multiples nobody picks.
+ */
+function replaced(snapshot: Snapshot) {
+  let out = replacedCache.get(snapshot);
+  if (out) return out;
+  const newest = new Map<string, { version: number; id: string }>();
+  for (const m of snapshot.models) { const l = modelLine(m.labId, m.name); if (l && (newest.get(l.key)?.version ?? -Infinity) < l.version) newest.set(l.key, { version: l.version, id: m.id }); }
+  const byId = new Map(snapshot.models.map((m) => [m.id, m]));
+  const index = computeIndex(snapshot, defaultConfig(snapshot), PAGE_VIEW), ranked = new Set(index.ranked.map((r) => r.model.id));
+  const old = [...index.autoHidden, ...snapshot.models.filter((m) => !ranked.has(m.id)).map((m) => m.id)];
+  out = new Map(old.flatMap((id) => {
+    const m = byId.get(id), l = m && modelLine(m.labId, m.name), n = l && newest.get(l.key);
+    return n && n.id !== id && n.version > l.version ? [[id, n.id] as const] : [];
+  }));
+  replacedCache.set(snapshot, out);
+  return out;
+}
+
 /** Every paid plan with what each of its models gives per dollar at API prices, most generous plan first. Unmeasured models come last. */
 export function planSubsidies(snapshot: Snapshot): PlanSubsidy[] {
-  const plans = new Map<string, Omit<PlanSubsidy, "median">>(), models = new Map(snapshot.models.map((m) => [m.id, m]));
+  const plans = new Map<string, Omit<PlanSubsidy, "median">>(), models = new Map(snapshot.models.map((m) => [m.id, m])), ranks = standings(snapshot), older = replaced(snapshot);
+  const standing = (id: string): Standing | undefined => { const s = ranks.get(id); return s?.cost != null ? { score: s.score, cost: s.cost } : undefined; };
   for (const [id, offers] of plansData(snapshot).offers) for (const p of offers) {
     const m = models.get(id);
     if (p.free || !m) continue;
     const row = plans.get(p.plan) ?? plans.set(p.plan, { plan: p.plan, feeUsd: p.feeUsd, models: [] }).get(p.plan)!;
     row.models.push({ id, name: m.name, lab: m.labId, ...(p.ratio ? { multiple: 1 / p.ratio } : {}), ...(p.assumed ? { assumed: true as const } : {}), ...(p.preliminary ? { preliminary: p.preliminary } : {}) });
   }
-  return [...plans.values()].map((p) => ({ ...p, median: median(p.models.flatMap((m) => m.multiple ?? [])), models: p.models.sort((a, b) => (b.multiple ?? -1) - (a.multiple ?? -1) || a.name.localeCompare(b.name)) })).sort((a, b) => b.median - a.median || a.plan.localeCompare(b.plan));
+  for (const p of plans.values()) {
+    // An older version a newer one replaces goes first (old models a plan still sells cheaply would lift its figure with multiples nobody picks),
+    // then a model another on the plan beats on score and cost.
+    const beaten = new Map<string, Beaten>(p.models.flatMap((m) => { const by = older.get(m.id); return by ? [[m.id, { by, why: "replaces it" as const }]] : []; }));
+    for (const [id, b] of beatenOnPlan(p.models.map((m) => m.id).filter((id) => !beaten.has(id)), standing)) beaten.set(id, b);
+    // A plan whose every measured model is beaten (by ones it sells unmeasured) keeps them all rather than reading as unmeasured.
+    if (p.models.some((m) => m.multiple != null && !beaten.has(m.id))) for (const m of p.models) { const b = beaten.get(m.id); if (b) m.beatenBy = { name: models.get(b.by)!.name, why: b.why }; }
+  }
+  return [...plans.values()].map((p) => ({ ...p, median: median(counted(p.models).map((m) => m.multiple)), models: p.models.sort((a, b) => (b.multiple ?? -1) - (a.multiple ?? -1) || a.name.localeCompare(b.name)) })).sort((a, b) => b.median - a.median || a.plan.localeCompare(b.plan));
 }
 
 /** Who sells a plan, read from its name, and whose models count as the seller's own. Logos are listed in `data/lab-logos.ts` under the seller id (or a lab id it is an alias of). */
@@ -83,7 +127,7 @@ export function subsidySellers(snapshot: Snapshot): SubsidySeller[] {
   if (hit) return hit;
   const defaults = new Map<string, number>();
   for (const m of plansData(snapshot).prices.models) { const own = m.free ? m.paid : m, plan = own && soldAs(own.plan); if (plan) defaults.set(plan, (defaults.get(plan) ?? 0) + 1); }
-  const place = new Map(selectVariants(computeIndex(snapshot, { ...defaultConfig(snapshot), variants: "all" }).ranked, "best").map((r, i) => [r.model.id, i]));
+  const place = new Map([...standings(snapshot)].map(([id, s]) => [id, s.place]));
   const groups = new Map<string, { seller: SubsidySeller; lab?: string }>();
   for (const plan of planSubsidies(snapshot)) {
     const known = SELLERS.find((s) => s.plans.test(plan.plan)), id = known?.id ?? plan.plan;

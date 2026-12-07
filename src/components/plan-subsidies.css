@@ -21,3 +21,13 @@
   .sub-collapse{transition:none!important}
   .sub-collapse *{animation:none!important}
 }
+
+/* A model another on its plan beats on score and cost per task: still listed, greyed, left out of the median. */
+.sub-models>li[data-beaten]{color:var(--grey)}
+
+/* The market chart above the list. A point opens its row, which answers with the wash a starred benchmark gets. */
+.sub-market{min-width:0;margin-bottom:8px}
+.sub-seller{scroll-margin-top:16px}
+.sub-seller[data-found]{animation:bench-flash 1.2s ease-out}
+/* One focus stop per point, laid over its dot, so the focus ring lands on it. The pointer goes to the plot, which finds the nearest point. */
+.sub-mark{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;padding:0;border:0;border-radius:50%;background:transparent;pointer-events:none}

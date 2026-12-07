@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeIndex, defaultConfig } from "@/engine";
+import { computeIndex, defaultConfig, PAGE_VIEW, selectVariants } from "@/engine";
 import { aaComponentWeights } from "@/data/aa-index";
 import { clientSnapshot } from "@/data/client-snapshot";
 import { loadSnapshot } from "@/data/load";
@@ -42,6 +42,24 @@ describe("on a finished day's snapshot", async () => {
     expect(plans.map((p) => p.median)).toEqual([...plans.map((p) => p.median)].sort((a, b) => b - a));
     const known = new Set(snapshot.models.map((m) => m.id));
     for (const p of plans) for (const m of p.models) { if (m.multiple != null) expect(m.multiple).toBeGreaterThan(0); expect(known.has(m.id)).toBe(true); }
+  });
+
+  it("leaves out of a plan's median older versions and the models another on the plan beats at API prices, and still lists them", () => {
+    const shown = computeIndex(snapshot, config, PAGE_VIEW), older = new Set([...shown.autoHidden, ...snapshot.models.map((m) => m.id).filter((id) => !shown.ranked.some((r) => r.model.id === id))]);
+    const api = new Map(selectVariants(computeIndex(snapshot, { ...config, variants: "all", costBasis: "api" }).ranked, "best").flatMap((r) => (r.costUsd != null ? [[r.model.id, { score: r.score, cost: r.costUsd }] as const] : [])));
+    const beats = (a?: { score: number; cost: number }, b?: { score: number; cost: number }) => !!a && !!b && a.score >= b.score && a.cost <= b.cost && (a.score > b.score || a.cost < b.cost);
+    let left = 0;
+    for (const p of planSubsidies(snapshot)) {
+      const byName = new Map(p.models.map((m) => [m.name, m]));
+      for (const m of p.models) {
+        if (m.beatenBy?.why === "replaces it") { left++; expect(older.has(m.id), `${p.plan}: ${m.name}`).toBe(true); }
+        else if (m.beatenBy) { left++; expect(beats(api.get(byName.get(m.beatenBy.name)?.id ?? ""), api.get(m.id)), `${p.plan}: ${m.name}`).toBe(true); }
+        else if (m.multiple != null) expect(p.models.some((o) => !older.has(o.id) && beats(api.get(o.id), api.get(m.id))), `${p.plan}: ${m.name}`).toBe(false);
+      }
+      const kept = p.models.flatMap((m) => (m.beatenBy ? [] : m.multiple ?? [])).sort((a, b) => a - b), k = kept.length >> 1;
+      expect(p.median).toBeCloseTo(kept.length ? (kept.length % 2 ? kept[k] : (kept[k - 1] + kept[k]) / 2) : 0);
+    }
+    expect(left).toBeGreaterThan(0);
   });
 
   it("groups every plan under its seller, with the plan most models use first and a logo for each", () => {
