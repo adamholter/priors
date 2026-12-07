@@ -63,4 +63,5 @@ export async function withVirtualClock<T>(run: () => Promise<T>): Promise<T> {
 }
 
 /** Output as text for hashing, at 9 significant digits: the last bits of a double differ between x86 and arm. */
-export const goldenJson = (value: unknown) => JSON.stringify(value, (_k, v) => typeof v === "number" ? +v.toPrecision(9) : v);
+/** A result's resolved `costSource` and `timeSource` (added 2026-12-07) are left out: they postdate the goldens, and the rows they price are compared in full. */
+export const goldenJson = (value: unknown) => JSON.stringify(value, function (this: Record<string, unknown>, k, v) { if ((k === "costSource" || k === "timeSource") && this && "candidateModelIds" in this) return undefined; return typeof v === "number" ? +v.toPrecision(9) : v; });

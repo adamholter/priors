@@ -130,5 +130,15 @@ describe("task metric sources", () => {
     expect(computeIndex(t3, { ...cfg, costSource: "aa" }).ranked.find((r) => r.variant.id === "a@high")?.costUsd).toBe(0.1);
     // An explicit AA pick survives a link, so it is not swapped for the new default.
     expect(decodeIndex(encodeIndex({ ...cfg, costSource: "aa" }), "test")?.costSource).toBe("aa");
+    // A lineup T3 Code barely covers reads AA when no source was chosen: T3's only row for f is effort-unstated (`f@default`), which never
+    // matches the f@high the view ranks, so T3 alone would draw an empty cost and time chart (request k57fd774).
+    const f = { ...t3, models: [...models, { ...snapshot.models[0], id: "f", name: "f" }], variants: [...variants, { ...snapshot.variants[0], id: "f@high", modelId: "f" }, { ...snapshot.variants[0], id: "f@default", modelId: "f", effort: "default" as const }],
+      observations: [...t3.observations, obs("aa-intelligence-index-v4", "f@high", 60, { details: { estimatedDecodeSecondsPerTask: 40 } }), obs("aa-cost-per-task-index", "f@high", 0.3), obs("t3-turn-time", "f@default", 2, { durationSec: 90, costUsd: 9 })] };
+    const onlyF = computeIndex(f, { ...cfg, onlyModels: ["f"] });
+    expect([onlyF.costSource, onlyF.timeSource, onlyF.ranked.map((r) => [r.variant.id, r.costUsd])]).toEqual(["aa", "aa", [["f@high", 0.3]]]);
+    const pickedT3 = computeIndex(f, { ...cfg, onlyModels: ["f"], costSource: "t3-code", timeSource: "t3-code" });
+    expect([pickedT3.costSource, pickedT3.timeSource, pickedT3.ranked[0].costUsd]).toEqual(["t3-code", "t3-code", undefined]);
+    // A view T3 covers as well as AA keeps T3 (here AA has costs for a and b only).
+    expect(computeIndex(f, cfg).costSource).toBe("t3-code");
   });
 });

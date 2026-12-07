@@ -31,7 +31,7 @@ export const LAB_LOGOS: LabLogoEntry[] = [
   { id: "minimax", name: "MiniMax", file: "minimax.svg", aliases: ["minimax-ai", "hailuo"] },
   { id: "xiaomi", name: "Xiaomi", file: "xiaomi.svg", aliases: ["mimo", "xiaomi-mimo", "xiaomimimo"] },
   { id: "cognition", name: "Cognition", file: "cognition.svg", aliases: ["devin", "cognition-labs", "cognition-ai", "swe-1"] },
-  { id: "thinking-machines", name: "Thinking Machines", letter: "the brand is a wordmark only (THINKING MACHINES): unreadable at 16px, so a lab-colour initial tile is used", aliases: ["thinking-machines-lab", "thinkingmachines", "tinker"] },
+  { id: "thinking-machines", name: "Thinking Machines", file: "thinking-machines.svg", dark: "flip", aliases: ["thinking-machines-lab", "thinkingmachines", "tinker"] },
   { id: "tencent", name: "Tencent", file: "tencent.svg", aliases: ["hunyuan", "tencent-hy", "hy", "tencent-hunyuan", "tencent-cloud"] },
   { id: "cursor", name: "Cursor", file: "cursor.svg", dark: "flip", aliases: ["anysphere", "cursor-ai"] },
   { id: "ant-group", name: "Ant Group", file: "ant-group.svg", aliases: ["ant", "ling", "ant-ling", "inclusionai", "inclusion-ai", "antgroup", "ant-research"] },

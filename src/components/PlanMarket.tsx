@@ -70,9 +70,12 @@ function ticks(lo: number, hi: number, dense: boolean) {
  * the pointer). A point opens its row in the list; the list's search recedes the points it does not match. The plot is one tab stop:
  * arrow keys move between plans, Enter opens one.
  */
-export function PlanMarket({ sellers, labColors, hits, onPick }: { sellers: SubsidySeller[]; labColors: Record<string, string | undefined>; hits: Hit[] | null; onPick: (seller: string, plan: string) => void }) {
+export function PlanMarket({ sellers, labColors, scores, hits, onPick }: { sellers: SubsidySeller[]; labColors: Record<string, string | undefined>; scores: Record<string, number>; hits: Hit[] | null; onPick: (seller: string, plan: string) => void }) {
   const pal = useChartPalette();
-  const points = useMemo(() => marketPoints(sellers, new Set(Object.keys(labColors))), [sellers, labColors]);
+  // Intelligence (the default): each plan at its best model's score on the site's default index. Price: at its monthly fee.
+  const [byScore, setByScore] = useState(true);
+  const all = useMemo(() => marketPoints(sellers, new Set(Object.keys(labColors)), scores), [sellers, labColors, scores]);
+  const points = useMemo(() => all.flatMap((p) => { const x = byScore ? p.score : p.fee; return x != null ? [{ ...p, x }] : []; }), [all, byScore]);
   const names = useMemo(() => new Map(sellers.map((s) => [s.id, s.name])), [sellers]), byId = useMemo(() => new Map(points.map((p) => [p.id, p])), [points]);
   const lines = useMemo(() => marketLines(points), [points]);
   const bright = useMemo(() => (hits ? new Set(hits.flatMap((h) => h.plans.map((p) => pointId(h.s.id, p.plan)))) : null), [hits]);
@@ -90,12 +93,14 @@ export function PlanMarket({ sellers, labColors, hits, onPick }: { sellers: Subs
   // Receded points first so they draw underneath, then each company's row plan, then its other tiers, the most generous first.
   const ordered = useMemo(() => [...points].sort((a, b) => Number(lit(a.id)) - Number(lit(b.id)) || Number(b.first) - Number(a.first) || b.multiple - a.multiple), [points, lit]);
   const ext = useMemo(() => {
-    const span = (v: number[]) => [Math.min(...v) / 1.4, Math.max(...v) * 1.4] as const, [xLo, xHi] = span(points.map((p) => p.fee)), [yLo, yHi] = span(points.map((p) => p.multiple));
+    const span = (v: number[]) => [Math.min(...v) / 1.4, Math.max(...v) * 1.4] as const, [yLo, yHi] = span(points.map((p) => p.multiple)), xs = points.map((p) => p.x);
+    // Scores sit on a linear scale, padded to whole fives.
+    const [xLo, xHi] = byScore ? [Math.max(0, Math.floor((Math.min(...xs) - 2) / 5) * 5), Math.min(100, Math.ceil((Math.max(...xs) + 2) / 5) * 5)] : span(xs);
     return { xLo, xHi, yLo, yHi };
-  }, [points]);
+  }, [points, byScore]);
   const font = narrow ? 10.5 : 11.5;
   const px = useCallback((c: ECharts, x: number, y: number) => { const [a, b] = c.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [x, y]) as number[]; return { x: a, y: b }; }, []);
-  const dots = useCallback(() => { const c = handle.current; if (!c) return undefined; try { return ordered.map((p) => px(c, p.fee, p.multiple)); } catch { return undefined; } }, [ordered, px]);
+  const dots = useCallback(() => { const c = handle.current; if (!c) return undefined; try { return ordered.map((p) => px(c, p.x, p.multiple)); } catch { return undefined; } }, [ordered, px]);
   const plot = useCallback((): Plot | undefined => {
     const c = handle.current; if (!c) return undefined;
     try {
@@ -114,19 +119,21 @@ export function PlanMarket({ sellers, labColors, hits, onPick }: { sellers: Subs
     const colorOf = (lab: string | null) => markColor(lab ? labColors[lab] : undefined, pal, lab ?? undefined);
     const data = ordered.map((p, i) => {
       const c = colorOf(p.lab), on = lit(p.id);
-      return { id: p.id, name: p.plan, value: [p.fee, p.multiple], symbolSize: on ? 9 : 6, label: { show: named[i] },
+      return { id: p.id, name: p.plan, value: [p.x, p.multiple], symbolSize: on ? 9 : 6, label: { show: named[i] },
         itemStyle: on ? { color: c, borderColor: pal.bg, borderWidth: 1.5, opacity: 1 } : { color: dimColor(c, pal), borderColor: pal.bg, borderWidth: 1, opacity: pal.dark ? 0.55 : 0.6 } };
     });
     const { xLo, xHi, yLo, yHi } = ext, yTicks = ticks(yLo, yHi, true), xTicks = ticks(xLo, xHi, !narrow), at = new Map(points.map((p) => [p.id, p]));
     const name = { color: pal.grey, fontSize: 11 };
     return {
       grid: { left: narrow ? 40 : 52, right: narrow ? 14 : 96, top: 30, bottom: narrow ? 40 : 44, ...CONTAIN_AXIS_LABELS },
-      xAxis: { type: "log", name: "Monthly price", nameLocation: "end", nameGap: 8, nameTextStyle: { ...name, align: "right", verticalAlign: "top", padding: [26, 0, 0, 0] }, min: xLo, max: xHi,
-        axisLabel: { formatter: (v: number) => `$${v}`, customValues: xTicks, hideOverlap: true }, axisTick: { customValues: xTicks } } as EChartsOption["xAxis"],
+      xAxis: (byScore
+        ? { type: "value", name: "Best model's index score", nameLocation: "end", nameGap: 8, nameTextStyle: { ...name, align: "right", verticalAlign: "top", padding: [26, 0, 0, 0] }, min: xLo, max: xHi, interval: xHi - xLo > 30 ? 10 : 5, axisLabel: { hideOverlap: true } }
+        : { type: "log", name: "Monthly price", nameLocation: "end", nameGap: 8, nameTextStyle: { ...name, align: "right", verticalAlign: "top", padding: [26, 0, 0, 0] }, min: xLo, max: xHi,
+          axisLabel: { formatter: (v: number) => `$${v}`, customValues: xTicks, hideOverlap: true }, axisTick: { customValues: xTicks } }) as EChartsOption["xAxis"],
       yAxis: { type: "log", name: "API value per dollar", nameTextStyle: { ...name, align: "left", padding: [0, 0, 0, narrow ? -30 : -42] }, min: yLo, max: yHi, axisLabel: { formatter: (v: number) => `${v}x`, customValues: yTicks }, axisTick: { customValues: yTicks } } as EChartsOption["yAxis"],
       tooltip: { show: false },
       series: [
-        ...lines.map((l) => { const on = l.marks.some(lit), c = colorOf(l.lab); return { type: "line" as const, id: `line-${l.id}`, data: l.marks.flatMap((id) => { const p = at.get(id); return p ? [[p.fee, p.multiple]] : []; }), showSymbol: false, silent: true, z: 1, animationDuration: 500,
+        ...lines.map((l) => { const on = l.marks.some(lit), c = colorOf(l.lab); return { type: "line" as const, id: `line-${l.id}`, data: l.marks.flatMap((id) => { const p = at.get(id); return p ? [[p.x, p.multiple]] : []; }), showSymbol: false, silent: true, z: 1, animationDuration: 500,
           lineStyle: { color: on ? c : dimColor(c, pal), width: 1, opacity: !on ? 0.3 : pal.dark ? 0.5 : 0.4 } }; }),
         { type: "scatter", id: "marks", z: 5, silent: true, data, clip: true, universalTransition: { enabled: false },
           label: { ...markLabel(pal), fontSize: font },
@@ -137,7 +144,7 @@ export function PlanMarket({ sellers, labColors, hits, onPick }: { sellers: Subs
           animationDurationUpdate: 350, animationEasingUpdate: "cubicOut" },
       ],
     };
-  }, [points, ordered, named, layout, font, lines, labColors, pal, narrow, lit, ext]);
+  }, [points, ordered, named, layout, font, lines, labColors, pal, narrow, lit, ext, byScore]);
   const { ref } = useEChart(option, [option], (c) => { handle.current = c; setReady((n) => n + 1); });
 
   // Where each point landed, for the pointer and the keyboard, and a thin leader from each name that sits away from its dot.
@@ -147,7 +154,7 @@ export function PlanMarket({ sellers, labColors, hits, onPick }: { sellers: Subs
     let frame = 0, last = "";
     const draw = () => {
       const at = new Map<string, At>();
-      for (const p of points) { try { const q = px(c, p.fee, p.multiple); if (Number.isFinite(q.x) && Number.isFinite(q.y)) at.set(p.id, { x: Math.round(q.x), y: Math.round(q.y) }); } catch { /* not laid out yet */ } }
+      for (const p of points) { try { const q = px(c, p.x, p.multiple); if (Number.isFinite(q.x) && Number.isFinite(q.y)) at.set(p.id, { x: Math.round(q.x), y: Math.round(q.y) }); } catch { /* not laid out yet */ } }
       const leaders = [...labelAt.current].flatMap(([id, to]) => { const p = at.get(id), line = p && leaderLine([p.x, p.y], to, pal.grey); return line ? [line] : []; });
       const key = JSON.stringify([[...at], leaders]);
       if (key === last) return;
@@ -161,7 +168,7 @@ export function PlanMarket({ sellers, labColors, hits, onPick }: { sellers: Subs
     return () => { cancelAnimationFrame(frame); c.off("finished", schedule); };
   }, [ready, points, pal, option, px]);
 
-  const pickable = useMemo(() => points.filter((p) => lit(p.id)).sort((a, b) => a.fee - b.fee || b.multiple - a.multiple).map((p) => p.id), [points, lit]);
+  const pickable = useMemo(() => points.filter((p) => lit(p.id)).sort((a, b) => a.x - b.x || b.multiple - a.multiple).map((p) => p.id), [points, lit]);
   const active = [hover, focus, pinned].find((id) => id && pickable.includes(id)) ?? null;
   useEffect(() => {
     const c = handle.current; if (!c) return;
@@ -200,14 +207,15 @@ export function PlanMarket({ sellers, labColors, hits, onPick }: { sellers: Subs
   // The card rests top left unless its own point sits there.
   const inCorner = !!spot && spot.x < Math.min(CARD.w + 72, width - 12) && spot.y < CARD.h + 44;
   return <section className="sub-market">
+    <div className="flex justify-end mb-1"><div className="seg" role="group" aria-label="Chart plans against">{([["Intelligence", true], ["Price", false]] as const).map(([label, on]) => <button key={label} type="button" className="!px-3 min-h-[36px] max-sm:min-h-[44px] text-[13px]" aria-pressed={byScore === on} onClick={() => { setByScore(on); setPinned(null); }}>{label}</button>)}</div></div>
     <div ref={wrap} className="relative max-sm:-mx-4" role="group" style={{ height: HEIGHT, cursor: hover ? "pointer" : undefined }} onPointerDown={(e) => { touch.current = e.pointerType === "touch"; }} onPointerMove={move} onPointerLeave={() => setHover(null)} onClick={click} onKeyDown={(e) => { if (e.key === "Escape") setPinned(null); }}
-      aria-label={`${points.length} plans on sale from ${new Set(points.map((p) => p.seller)).size} companies, by monthly price and API value per dollar, both on log scales. A plan's figure is its median in the list. Arrow keys move between plans, Enter opens a plan in the list.`}>
+      aria-label={`${points.length} plans on sale from ${new Set(points.map((p) => p.seller)).size} companies, by ${byScore ? "their best model's score on the default index" : "monthly price"} and API value per dollar${byScore ? ", on a log scale" : ", both on log scales"}. A plan's figure is its median in the list. Arrow keys move between plans, Enter opens a plan in the list.`}>
       <div ref={ref} aria-hidden="true" style={{ width: "100%", height: "100%", overflow: "hidden", position: "relative" }} />
       {pickable.map((id) => { const p = pos.get(id); return p && <button key={id} type="button" data-mark={id} className="sub-mark" tabIndex={id === tab ? 0 : -1} aria-label={describe(id)} style={{ left: p.x, top: p.y }} onFocus={() => { setFocus(id); setRover(id); }} onBlur={() => setFocus(null)} onKeyDown={keys} onClick={(e) => { e.stopPropagation(); pick(id); }} />; })}
       {card && <div aria-hidden="true" className={`absolute z-10 w-[min(300px,calc(100%-24px))] rounded-[4px] border text-[12px] leading-[1.45] pointer-events-none ${inCorner ? "right-3 bottom-12" : "left-[60px] top-9 max-sm:left-3"}`} style={{ background: pal.tipBg, borderColor: pal.tipBorder, color: pal.ink }}>
         <div className="px-3 pt-2.5 pb-2"><span className="font-semibold">{card.plan}</span> <span style={{ color: pal.grey }}>{names.get(card.seller)}</span></div>
         <div className="grid grid-cols-3 border-t" style={{ borderColor: pal.hair }}>
-          {([[fee(card.fee), "a month"], [times(card.multiple), "median"], [String(card.models), card.models === 1 ? "model" : "models"]] as const).map(([big, small], i) => <div key={small} className="px-3 py-1.5" style={i ? { borderLeft: `1px solid ${pal.hair}` } : undefined}><div className="font-mono text-[14px] leading-tight whitespace-nowrap">{big}</div><div className="truncate" style={{ color: pal.grey, fontSize: 10.5 }}>{small}</div></div>)}
+          {([[fee(card.fee), "a month"], [times(card.multiple), "median"], byScore && card.score != null ? [card.score.toFixed(1), "best score"] as const : [String(card.models), card.models === 1 ? "model" : "models"] as const]).map(([big, small], i) => <div key={small} className="px-3 py-1.5" style={i ? { borderLeft: `1px solid ${pal.hair}` } : undefined}><div className="font-mono text-[14px] leading-tight whitespace-nowrap">{big}</div><div className="truncate" style={{ color: pal.grey, fontSize: 10.5 }}>{small}</div></div>)}
         </div>
       </div>}
     </div>

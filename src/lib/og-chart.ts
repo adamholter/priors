@@ -48,10 +48,10 @@ export function scatterSpec(snapshot: Snapshot, ranked: RankedVariant[], index: 
   // A scoring method other than the average names the score axis, and ECI-style fits it to the data (no 0 to 100 frame).
   const from = (chart: MetricChart, title: string, hasTitle: boolean, rows = ranked) => metricSpec(chart, rows, index, title, hasTitle, { cm, cs, hidden, labelScale, allModels, ...(index.scoring ? { axis: methodScoreAxis(index.scoring) } : {}) });
   if (c === "cost") return from(costChartFor(effectiveBasis(index.costBasis)), effectiveBasis(index.costBasis) === "subscription" ? "Score vs subscription cost per task" : "Score vs cost per task", true, withSpeedTiers(ranked, snapshot, index.speedTiers, index.subscriptionPlans, { chart: "cost" }));
-  const ck = chartKind(snapshot, ranked, c, timeSourceOf(snapshot, index.timeSource), filterEfforts(estimated, index.efforts));
+  const ck = chartKind(snapshot, ranked, c, timeSourceOf(snapshot, index.timeSource, ranked), filterEfforts(estimated, index.efforts));
   if (ck?.kind !== "metric") return null;
   // The same two charts the page gives speed tiers: output speed, and Artificial Analysis' time per task.
-  const tiered = c === "output-speed" || (c === "time-per-task" && timeSourceOf(snapshot, index.timeSource) === "aa");
+  const tiered = c === "output-speed" || (c === "time-per-task" && timeSourceOf(snapshot, index.timeSource, ranked) === "aa");
   return from(ck.chart, chartTitle(c) ?? ck.chart.xName, false, tiered ? withSpeedTiers(ranked, snapshot, index.speedTiers, index.subscriptionPlans, { chart: "speed" }) : ranked);
 }
 

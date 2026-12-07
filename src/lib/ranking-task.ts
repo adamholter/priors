@@ -26,8 +26,8 @@ export function rankingTask(snapshot: Snapshot, o: { time: string; timeName: str
 }
 
 /** The columns an index asks for: its own cost and time sources, as its cost and time charts read them. */
-export function indexTask(snapshot: Snapshot, config: IndexConfig, showEffort: boolean): TaskColumns | undefined {
+export function indexTask(snapshot: Snapshot, config: IndexConfig, showEffort: boolean, rows?: readonly RankedVariant[]): TaskColumns | undefined {
   if (!config.taskColumns) return undefined;
-  const time = timeSourceOf(snapshot, config.timeSource);
-  return rankingTask(snapshot, { time, timeName: taskSourceName(time), costName: taskSourceName(costSourceOf(snapshot, config.costSource)), subscription: effectiveBasis(config.costBasis, hasSubscriptionPrices(snapshot)) === "subscription", showEffort });
+  const time = timeSourceOf(snapshot, config.timeSource, rows);
+  return rankingTask(snapshot, { time, timeName: taskSourceName(time), costName: taskSourceName(costSourceOf(snapshot, config.costSource, rows)), subscription: effectiveBasis(config.costBasis, hasSubscriptionPrices(snapshot)) === "subscription", showEffort });
 }

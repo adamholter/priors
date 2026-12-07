@@ -35,7 +35,7 @@ export function useField({ initial, wantMine, axes: fromLink, efforts, published
 
   const side = useMemo(() => (snapshot && choice ? rankSide(snapshot, choice) : undefined), [snapshot, choice]);
   const snap = useMemo(() => (snapshot && choice?.imports?.length ? mergeImports(snapshot, choice.imports).snapshot : snapshot), [snapshot, choice]);
-  const inputs = useMemo(() => (snap && side ? formulaInputs(snap, side.result.ranked, side.result.config.timeSource) : undefined), [snap, side]);
+  const inputs = useMemo(() => (snap && side ? formulaInputs(snap, side.result.ranked, side.result.timeSource) : undefined), [snap, side]);
   const subscription = !!snapshot && effectiveBasis(side?.result.config.costBasis, hasSubscriptionPrices(snapshot)) === "subscription";
   const options = useMemo<Option[]>(() => {
     if (!inputs || !side) return [];

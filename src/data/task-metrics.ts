@@ -95,7 +95,20 @@ export function defaultTimeSource(snapshot: Snapshot): TaskMetricSource {
   if (!s) defaultTime.set(snapshot, s = taskMetricData(snapshot, "t3-code", "time").modelCount >= 5 ? "t3-code" : "aa");
   return s;
 }
-export const timeSourceOf = (snapshot: Snapshot, chosen?: TaskMetricSource): TaskMetricSource => chosen ?? defaultTimeSource(snapshot);
+export const timeSourceOf = (snapshot: Snapshot, chosen?: TaskMetricSource, rows?: readonly ViewRow[]): TaskMetricSource => chosen ?? viewDefault(snapshot, "time", defaultTimeSource(snapshot), rows);
+
+/** A ranked row: what `rows` passes to the source resolvers. */
+type ViewRow = { variant: { id: string } };
+/**
+ * With no source chosen, a view the snapshot-wide default barely covers (fewer than half as many of its rows as Artificial Analysis) reads AA.
+ * T3 Code files a row with no recorded effort under `@default`, which never matches an effort the view ranks, so a lineup of such models
+ * would otherwise draw nothing. The home page keeps T3 Code. An explicit pick always stands.
+ */
+function viewDefault(snapshot: Snapshot, metric: TaskMetric, fallback: TaskMetricSource, rows?: readonly ViewRow[]): TaskMetricSource {
+  if (!rows?.length || fallback === "aa") return fallback;
+  const covered = (source: TaskMetricSource) => { const d = taskMetricData(snapshot, source, metric); return rows.reduce((n, r) => n + (d.get(r.variant.id) ? 1 : 0), 0); };
+  return covered(fallback) * 2 < covered("aa") ? "aa" : fallback;
+}
 
 /**
  * Cost per task defaults to T3 Code's real use too, once its per-effort costs are in the snapshot (T3's ClickHouse rows, priced at
@@ -108,7 +121,7 @@ export function defaultCostSource(snapshot: Snapshot): TaskMetricSource {
   if (!s) defaultCost.set(snapshot, s = snapshot.observations.some((o) => o.benchmarkId === "t3-turn-time" && o.costUsd != null) && taskMetricData(snapshot, "t3-code", "cost").modelCount >= 5 ? "t3-code" : "aa");
   return s;
 }
-export const costSourceOf = (snapshot: Snapshot, chosen?: TaskMetricSource): TaskMetricSource => chosen ?? defaultCostSource(snapshot);
+export const costSourceOf = (snapshot: Snapshot, chosen?: TaskMetricSource, rows?: readonly ViewRow[]): TaskMetricSource => chosen ?? viewDefault(snapshot, "cost", defaultCostSource(snapshot), rows);
 
 export function taskMetricOptions(snapshot: Snapshot, metric: TaskMetric) {
   return TASK_METRIC_SOURCES.map((source) => ({ ...source, modelCount: taskMetricData(snapshot, source.id, metric).modelCount }));

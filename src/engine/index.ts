@@ -2,7 +2,7 @@ import { planResetBoosts, resetBoostFor } from "../data/plan-resets";
 import { effectiveBasis, subscriptionPrices, type CostBasis, type SubscriptionPrice } from "../data/subscription";
 import { outclassedModelIds, supersededModelIds } from "./superseded";
 import { progressEstimates, type ScoreEstimate } from "./progress-estimate";
-import { costSourceOf, taskMetricData, taskMetricDescription, type TaskMetricSource } from "../data/task-metrics";
+import { costSourceOf, taskMetricData, taskMetricDescription, timeSourceOf, type TaskMetricSource } from "../data/task-metrics";
 import type { Benchmark, FocusId, Model, Observation, Snapshot, SpeedTierId, Variant } from "../data/types";
 import { columnsOf, DEFAULT_RANK, effortLocked, ROW_FLAGS, type Columns, type EstimationRoute } from "../data/columns";
 import { AA_V5_WEIGHTS, aaComponentWeights } from "../data/aa-index";
@@ -218,6 +218,9 @@ export interface IndexResult {
   autoHidden: string[];
   /** Models left out for coverage, with a score estimated from AA's Progress Index: the release-date chart draws them, nothing ranks them. A default view drops superseded ones as it does for `ranked`. */
   estimated: RankedVariant[];
+  /** The cost and time sources this view reads: the chosen ones, else the defaults fitted to these rows (`costSourceOf`, `timeSourceOf`). */
+  costSource: TaskMetricSource;
+  timeSource: TaskMetricSource;
   /** The curves behind the scores, when the index uses a scoring method other than the weighted average. */
   fit?: ScoringFit;
 }
@@ -355,16 +358,20 @@ export const DATA_PAGE_VIEW: ViewOptions = { defaultView: true, nearFrontier: tr
 export function computeIndex(snapshot: Snapshot, config: IndexConfig, view: ViewOptions = {}): IndexResult {
   const c = columnsOf(snapshot);
   const shares = sharesOf(c, config);
-  if (!shares.length) return { config, benchmarks: [], ranked: [], excluded: [], candidateModelIds: [], autoHidden: [], estimated: [] };
+  if (!shares.length) return { config, benchmarks: [], ranked: [], excluded: [], candidateModelIds: [], autoHidden: [], estimated: [], costSource: costSourceOf(snapshot, config.costSource), timeSource: timeSourceOf(snapshot, config.timeSource) };
   const regular = effectiveBasis(config.costBasis) === "subscription" ? subscriptionPrices(snapshot, config.subscriptionPlans, { free: config.freeTiers === false ? false : config.freeTiers === "limited" ? "limited" : true, reading: config.planReading }) : undefined;
   const plans = regular;
-  const costSource = costSourceOf(snapshot, config.costSource);
-  const detail: Detail = {
+  const detailFor = (costSource: TaskMetricSource): Detail => ({
     costData: taskMetricData(snapshot, view.costBenchmark ?? costSource, "cost"), costSource, plans,
     resetBoosts: plans && config.planResets === true ? planResetBoosts(snapshot, { fableResets: config.fableResets }) : undefined,
     excluded: [], candidateModelIds: [],
-  };
-  const ranked = rankVariants(c, config, shares, view, detail), excluded = detail.excluded;
+  });
+  let costSource = costSourceOf(snapshot, config.costSource), detail = detailFor(costSource);
+  let ranked = rankVariants(c, config, shares, view, detail);
+  // An unchosen source that barely covers this view's rows gives way to Artificial Analysis (`costSourceOf`), priced again from it.
+  const fitted = view.costBenchmark ? costSource : costSourceOf(snapshot, config.costSource, ranked);
+  if (fitted !== costSource) { costSource = fitted; detail = detailFor(fitted); ranked = rankVariants(c, config, shares, view, detail); }
+  const excluded = detail.excluded;
   let out = ordered(ranked, config);
   markFrontier(out);
   // A view nobody has curated leaves out superseded, off-frontier versions. Scores are unchanged: the models still shaped the normalization.
@@ -379,7 +386,7 @@ export function computeIndex(snapshot: Snapshot, config: IndexConfig, view: View
   // Estimates never change which ranked models a view drops; they only go when a newer version replaces them.
   if (!curated && estimated.length) { const gone = supersededModelIds([...out, ...estimated], keep); estimated = estimated.filter((r) => !gone.has(r.model.id)); }
   if (!curated && superseded.size) { out = out.filter((r) => !superseded.has(r.model.id)); out.forEach((r, i) => (r.rank = i + 1)); }
-  return { config, benchmarks: shares, ranked: out, excluded, candidateModelIds: detail.candidateModelIds, autoHidden: curated ? [] : [...superseded], estimated, ...(detail.fit ? { fit: detail.fit } : {}) };
+  return { config, benchmarks: shares, ranked: out, excluded, costSource, timeSource: timeSourceOf(snapshot, config.timeSource, ranked), candidateModelIds: detail.candidateModelIds, autoHidden: curated ? [] : [...superseded], estimated, ...(detail.fit ? { fit: detail.fit } : {}) };
 }
 
 /** Scores alone, for a walk over many dates: rows carry no per-benchmark values, costs or exclusions. The same arithmetic as `computeIndex`. */

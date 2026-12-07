@@ -6,8 +6,8 @@
  * several plans. Common: the lab's own current consumer plans (no legacy, existing-subscriber, peak or mixed, team, student or
  * China-only rows where a global one exists) plus resellers people use (OpenCode Go, Ollama, Cursor). Each lab gets one default,
  * the common plan with the biggest subsidy for its flagship (newest model with plan data, the priciest on a tie); a model takes it
- * when it is within 10% of its own best common plan, else that plan, then any plan but Command Code. A model sold only on
- * Command Code has no default and is priced at the API. Adam, 2026-11-19.
+ * when it is within 10% of its own best common plan, else that plan, then any plan but Command Code. Adam, 2026-11-19. Command Code
+ * is the default only when no other plan beats the API price and a Command Code plan does. Adam, 2026-12-07.
  *
  * Adjustments (`adjustSnapshot`, in the browser): a plan's allowance or a model's cost scaled by a factor, which the chart
  * settings agent writes when a visitor says they get more than the data knows (bonus credits, a discount).
@@ -89,7 +89,9 @@ export function withCommonDefaults(snapshot: Snapshot): { snapshot: Snapshot; mo
   const defaults = commonLabDefaults(snapshot), changed = new Map<Observation, Observation | null>(), dropped: string[] = [];
   for (const r of rowsOf(snapshot)) {
     const own = bestOf(commonOf(r.labId, r.d.plans)), labDefault = defaults.get(r.labId), lab = r.d.plans.find((p) => positive(p.usdPerMtok) && planDisplayName(p.plan) === labDefault);
-    const pick = (lab && (!own || lab.usdPerMtok <= own.usdPerMtok / LAB_DEFAULT_SLACK) ? lab : own) ?? bestOf(r.d.plans.filter((p) => !UNPOPULAR.test(p.plan)));
+    let pick = (lab && (!own || lab.usdPerMtok <= own.usdPerMtok / LAB_DEFAULT_SLACK) ? lab : own) ?? bestOf(r.d.plans.filter((p) => !UNPOPULAR.test(p.plan)));
+    // No other plan beats the API price: a Command Code plan that does is shown rather than none.
+    if (!pick || pick.usdPerMtok >= r.api) pick = bestOf(r.d.plans.filter((p) => UNPOPULAR.test(p.plan) && p.usdPerMtok < r.api)) ?? pick;
     if (!pick) { changed.set(r.o, null); dropped.push(r.modelId); continue; }
     if (pick.plan === r.d.plan) continue;
     changed.set(r.o, rewrite(r, r.d.plans, pick, `${pick.plan}${pick.feeUsd ? `, $${pick.feeUsd}/month` : ""}; ${pick.confidence} confidence; best common plan${pick.plan === lab?.plan ? ", its lab's default" : ""}`));

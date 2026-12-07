@@ -57,7 +57,7 @@ Each file's origin. `lobehub` is `https://cdn.jsdelivr.net/npm/@lobehub/icons-st
 | minimax | MiniMax | minimax.svg | lobehub minimax-color.svg |
 | xiaomi | Xiaomi | xiaomi.svg | aa xiaomi.svg |
 | cognition | Cognition | cognition.svg | lobehub devin-color.svg |
-| thinking-machines | Thinking Machines | letter only | the brand is a wordmark only (THINKING MACHINES): unreadable at 16px, so a lab-colour initial tile is used |
+| thinking-machines | Thinking Machines | thinking-machines.svg | aa thinking-machines.svg (the stacked THINKING MACHINES wordmark the lab uses as its icon on GitHub; background removed) |
 | tencent | Tencent | tencent.svg | lobehub tencent-color.svg |
 | cursor | Cursor | cursor.svg | lobehub cursor.svg |
 | ant-group | Ant Group | ant-group.svg | lobehub antgroup-color.svg |

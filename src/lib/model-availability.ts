@@ -60,6 +60,9 @@ export function modelAvailability(snapshot: Snapshot, modelId: string): ModelAva
 
 const standingsCache = new WeakMap<Snapshot, Map<string, { place: number; score: number; cost?: number }>>();
 /** Each model's best effort on the default index: its place, its score and its cost per task at API prices (absent when unmeasured). Every model counts, old ones too. */
+/** Each model's best score on the default index, for the /subsidies chart's Intelligence axis. */
+export function modelScores(snapshot: Snapshot): Record<string, number> { return Object.fromEntries([...standings(snapshot)].map(([id, s]) => [id, Math.round(s.score * 10) / 10])); }
+
 function standings(snapshot: Snapshot) {
   let out = standingsCache.get(snapshot);
   if (out) return out;

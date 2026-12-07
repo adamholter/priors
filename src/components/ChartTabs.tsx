@@ -5,7 +5,7 @@ import type { OwnerView } from "./chart/ScoreScatter";
 import { ChartMethod } from "./chart/ChartMethod";
 import { radarReady, StrengthsRadar } from "./chart/StrengthsRadar";
 import { GalleryChart, tierable, UsageGallery } from "./page/MetricGallery";
-import { hasSubscriptionPrices, taskMetricOptions, timeSourceOf } from "@/data/task-metrics";
+import { hasSubscriptionPrices, taskMetricOptions } from "@/data/task-metrics";
 import { speedTierLegend } from "@/data/speed-tiers";
 import { effectiveBasis } from "@/data/subscription";
 import { anchorOf, costChartFor, formulaInputs, metricPanels, type MetricPanel } from "@/lib/metrics";
@@ -17,7 +17,7 @@ export interface Entry { id: string; title: string; desc: string; anchor: string
 /** Every chart of the data page, cost first: a chart with nothing to summarize has nothing to draw, so it is left out. */
 function useCharts(b: ChartsModel, pick?: (entries: Entry[]) => Entry[]) {
   const { snapshot, active, metricRanked, metricEstimated, costRanked, speedRanked, paretoMode, result, strengths } = b;
-  const timeSource = timeSourceOf(snapshot, active.timeSource);
+  const timeSource = result.timeSource;
   const basis = effectiveBasis(active.costBasis, hasSubscriptionPrices(snapshot));
   const panels = useMemo(() => metricPanels(snapshot, metricRanked, timeSource, metricEstimated), [snapshot, metricRanked, timeSource, metricEstimated]);
   const radar = useMemo(() => strengths ?? { ranked: metricRanked, benchmarks: result.benchmarks, config: active }, [strengths, metricRanked, result.benchmarks, active]);

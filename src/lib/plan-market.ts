@@ -2,7 +2,8 @@ import type { SubsidySeller } from "./model-availability";
 import { counted, isClosedPlan } from "./plan-subsidies";
 
 /** One plan on sale: its fee and the figure its row shows on /subsidies. `first` is the plan the company's row stands for; `lab` colors it (none: neutral). */
-export interface MarketPoint { id: string; seller: string; plan: string; fee: number; multiple: number; models: number; lab: string | null; first: boolean }
+/** `score`: the best default-index score among the models counted in its figure (absent when none is ranked). */
+export interface MarketPoint { id: string; seller: string; plan: string; fee: number; multiple: number; models: number; lab: string | null; first: boolean; score?: number }
 export const pointId = (seller: string, plan: string) => `${seller}|${plan}`;
 
 /** The lab whose plans these are: the seller itself when it is a lab, else the one lab all its models come from. A reseller of several labs has none. */
@@ -12,11 +13,12 @@ function ownLab(s: SubsidySeller, labIds: Set<string>): string | null {
   return labs.size === 1 ? [...labs][0] : null;
 }
 
+const best = (v: number[]) => (v.length ? { score: Math.max(...v) } : {});
 /** Every plan a new subscriber can buy that has a fee and a figure, in the page's order. */
-export function marketPoints(sellers: SubsidySeller[], labIds: Set<string>): MarketPoint[] {
+export function marketPoints(sellers: SubsidySeller[], labIds: Set<string>, scores: Record<string, number> = {}): MarketPoint[] {
   return sellers.flatMap((s) => {
     const lab = ownLab(s, labIds), row = s.plans.find((p) => p.median > 0);
-    return s.plans.filter((p) => p.median > 0 && p.feeUsd != null && !isClosedPlan(p.plan)).map((p) => ({ id: pointId(s.id, p.plan), seller: s.id, plan: p.plan, fee: p.feeUsd!, multiple: p.median, models: counted(p.models).length, lab, first: p === row }));
+    return s.plans.filter((p) => p.median > 0 && p.feeUsd != null && !isClosedPlan(p.plan)).map((p) => ({ id: pointId(s.id, p.plan), seller: s.id, plan: p.plan, fee: p.feeUsd!, multiple: p.median, models: counted(p.models).length, lab, first: p === row, ...best(counted(p.models).flatMap((m) => scores[m.id] ?? [])) }));
   });
 }
 

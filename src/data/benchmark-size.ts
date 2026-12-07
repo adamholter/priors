@@ -210,6 +210,7 @@ const RESEARCHED: Record<string, BenchmarkSize> = {
   "julius-deepfinance": {"tasks":21,"runs":10,"url":"https://arxiv.org/html/2611.10926"},
   "kernelbench-com-hard": {"tasks":6,"url":"https://kernelbench.com/#hard"},
   "lisanbench": {"tasks":50,"runs":3,"url":"https://github.com/voice-from-the-outer-world/lisan-bench"},
+  "cambridge-union": {"tasks":292,"runs":4,"url":"https://samuelfitoussi.com/cambridge-union-benchmark/"},
   "longtail-swe": {"tasks":202,"runs":3,"url":"https://longtail-swe.com/"},
   "matharena-apex": {"tasks":12,"runs":4,"url":"https://huggingface.co/datasets/MathArena/apex_2025"},
   "matharena-arxivlean-2026-09": {"tasks":53,"runs":4,"url":"https://matharena.ai/competitions"},

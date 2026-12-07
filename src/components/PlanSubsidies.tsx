@@ -17,6 +17,8 @@ type Scale = { pct: (m: number) => string; share: (m: number) => number; color: 
 const fee = (v?: number) => (v == null ? "" : `$${Number.isInteger(v) ? v : v.toFixed(2)}/mo`);
 const dollars = (v: number) => `$${v >= 100 ? Math.round(v).toLocaleString() : v.toFixed(v >= 10 ? 0 : 2)}`;
 const medianText = (p: PlanSubsidy) => (p.median ? times(p.median) : "");
+/** A plan's monthly fee for the Price order; a plan with none goes last. */
+const feeOf = (p: PlanSubsidy) => p.feeUsd ?? Infinity;
 const TICKS = [1, 3, 10, 30, 100];
 /** How close the pointer must be to a dot, and how close dots must be to share one card. */
 const REACH_PX = 16, SAME_SPOT_PX = 7;
@@ -69,13 +71,16 @@ function Logo({ seller }: { seller: SubsidySeller }) {
 }
 
 /** Plans by the company selling them. A row shows the company's default plan on one log scale of API value per dollar; opening it shows every plan it sells. */
-export function PlanSubsidies({ sellers, labColors }: { sellers: SubsidySeller[]; labColors: Record<string, string | undefined> }) {
+export function PlanSubsidies({ sellers, labColors, scores = {} }: { sellers: SubsidySeller[]; labColors: Record<string, string | undefined>; scores?: Record<string, number> }) {
   const pal = useChartPalette();
   const [query, setQuery] = useState(""), [open, setOpen] = useState<Record<string, boolean>>({}), [picked, setPicked] = useState<Record<string, string>>({});
+  // Value (the subsidy, the default) or Price: companies by their default plan's monthly fee, and each company's plans cheapest first.
+  const [byPrice, setByPrice] = useState(false);
   const root = useRef<HTMLDivElement>(null), typed = useDeferredValue(query);
   const high = Math.max(100, ...sellers.flatMap((s) => s.plans.flatMap((p) => measured(p.models).map((m) => m.multiple))));
   const scale: Scale = useMemo(() => { const share = (m: number) => Math.log(Math.max(m, 1)) / Math.log(high); return { share, pct: (m) => `${(share(m) * 100).toFixed(2)}%`, color: (lab) => markColor(labColors[lab], pal, lab) }; }, [high, labColors, pal]);
-  const searching = !!query.trim(), shown = useMemo(() => searchSellers(sellers, query), [sellers, query]);
+  const searching = !!query.trim(), found = useMemo(() => searchSellers(sellers, query), [sellers, query]);
+  const shown = useMemo(() => (byPrice ? [...found].sort((a, b) => feeOf(a.deep ? a.plans[0] : a.s.plans[0]) - feeOf(b.deep ? b.plans[0] : b.s.plans[0])) : found), [found, byPrice]);
   // The chart follows the search a beat behind the typing, so the list stays quick.
   const hits = useMemo(() => (typed.trim() ? searchSellers(sellers, typed) : null), [sellers, typed]);
   /** A point on the chart opens its company's row on that plan, scrolls to it and hands it the focus. */
@@ -92,14 +97,15 @@ export function PlanSubsidies({ sellers, labColors }: { sellers: SubsidySeller[]
     });
   }, []);
   return <div ref={root} className="sub-root grid gap-5" data-searching={searching ? "" : undefined}>
-    <PlanMarket sellers={sellers} labColors={labColors} hits={hits} onPick={pick} />
-    <label className="relative block max-w-[420px]"><IconSearch size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-grey" aria-hidden="true" /><input className="inp !pl-9 h-[44px] !text-[14px]" value={query} placeholder="Search companies, plans or models" aria-label="Search companies, plans or models" onChange={(e) => setQuery(e.target.value)} /></label>
+    <PlanMarket sellers={sellers} labColors={labColors} scores={scores} hits={hits} onPick={pick} />
+    <div className="flex flex-wrap items-center justify-between gap-3"><label className="relative block w-full max-w-[420px]"><IconSearch size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-grey" aria-hidden="true" /><input className="inp !pl-9 h-[44px] !text-[14px]" value={query} placeholder="Search companies, plans or models" aria-label="Search companies, plans or models" onChange={(e) => setQuery(e.target.value)} /></label><div className="seg" role="group" aria-label="Sort plans by">{([["Value", false], ["Price", true]] as const).map(([name, on]) => <button key={name} type="button" className="!px-3 min-h-[36px] max-sm:min-h-[44px] text-[13px]" aria-pressed={byPrice === on} onClick={() => setByPrice(on)}>{name}</button>)}</div></div>
     <div>
       <div className={`${GRID} max-sm:hidden pb-1 border-b hairline`}><span /><div className="relative h-4">{TICKS.filter((t) => t <= high).map((t, i) => <span key={t} className={`cap absolute ${i === 0 ? "" : "-translate-x-1/2"}`} style={{ left: scale.pct(t) }}>{t}x</span>)}</div><span className="cap text-right">median</span></div>
       {!shown.length && <p className="cap py-10 text-center">Nothing matches.</p>}
       {shown.map((hit) => {
         const s = hit.s;
         const main = hit.deep ? hit.plans[0] : s.plans[0], expanded = open[s.id] ?? hit.deep, choice = hit.plans.find((p) => p.plan === picked[s.id]) ?? main;
+        const plans = byPrice ? [...hit.plans].sort((a, b) => feeOf(a) - feeOf(b)) : hit.plans;
         const modelsOf = (p: PlanSubsidy) => hit.models ? p.models.filter((m) => hit.models!.has(m.id)) : p.models;
         return <section key={s.id} className="sub-seller border-b hairline" data-seller={s.id} data-expanded={expanded}>
           <button type="button" aria-expanded={expanded} onClick={() => setOpen((v) => ({ ...v, [s.id]: !expanded }))} className={`${GRID} -mx-2 w-[calc(100%+16px)] px-2 text-left items-center gap-y-1 py-2 min-h-[48px] rounded-[3px] transition-colors duration-150 [@media(hover:hover)]:hover:bg-hair-2`}>
@@ -107,7 +113,7 @@ export function PlanSubsidies({ sellers, labColors }: { sellers: SubsidySeller[]
             <PlanStrip plan={main} scale={scale} />
             <span className="num text-[13px] text-right max-sm:hidden">{medianText(main)}</span>
           </button>
-          <Collapse open={expanded}>{hit.plans.length === 1 ? <ModelBars models={modelsOf(choice)} scale={scale} /> : <div className="sub-plans pb-2">{hit.plans.map((p, i) => { const on = p.plan === choice.plan; return <div key={p.plan} style={order(i)}>
+          <Collapse open={expanded}>{hit.plans.length === 1 ? <ModelBars models={modelsOf(choice)} scale={scale} /> : <div className="sub-plans pb-2">{plans.map((p, i) => { const on = p.plan === choice.plan; return <div key={p.plan} style={order(i)}>
             <button type="button" aria-pressed={on} data-plan={p.plan} onClick={() => setPicked((v) => ({ ...v, [s.id]: p.plan }))} className={`${GRID} -mx-2 w-[calc(100%+16px)] px-2 text-left items-center gap-y-1 py-1.5 min-h-[40px] max-sm:min-h-[48px] rounded-[3px] transition-colors duration-150 [@media(hover:hover)]:hover:bg-hair-2 ${on ? "bg-hair-2" : ""}`}>
               <span className="min-w-0 flex items-baseline gap-2 pl-[42px] text-[13px]"><span className={`truncate transition-colors duration-150 ${on ? "text-indigo" : ""}`} title={p.plan}>{p.plan}</span><span className="cap shrink-0">{fee(p.feeUsd)}</span>{p === s.plans[0] && <span className="cap shrink-0">default</span>}<span className="num ml-auto sm:hidden">{medianText(p)}</span></span>
               <PlanStrip plan={p} scale={scale} />

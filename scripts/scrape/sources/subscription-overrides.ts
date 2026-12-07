@@ -324,7 +324,7 @@ export const PLAN_CHANGES: PlanChange[] = [
  * customers, so they stay priced but say so, and they leave the median while the lab sells something else. Cursor's replacements publish no token allowance
  * (cursor.com/docs/models-and-pricing, read 2026-11-04). Moonshot: "Andante, Moderato, Allegretto, and Allegro are legacy plans" (kimi.com/en/help/membership/membership-pricing, read 2026-11-05).
  */
-// SuperGrok (Lite, $30, Plus, Heavy) gave way to the X Subscription on 2026-10-12 for new customers (PLAN_MULTIPLES below). "supergrok::" so the prefix does not match the other SuperGrok ids.
+// SuperGrok (Lite, $30, Plus, Heavy) gave way to the X Subscription on 2026-10-12 for new customers (BUDGET_PLANS below). "supergrok::" so the prefix does not match the other SuperGrok ids.
 export const LEGACY_PLANS = ["cursor_", "kimi_andante", "kimi_moderato", "kimi_allegretto", "kimi_allegro", "supergrok::", "supergrok_lite", "supergrok_plus", "supergrok_heavy"];
 
 /**
@@ -365,13 +365,6 @@ export const PLAN_MULTIPLES: PlanMultiple[] = [
   // Launched 29 September 2026 at 25 times Plus; OpenAI doubled Pro 100 and Pro 500 on 29 October ("twice their previous Work and Codex allowance"), so 50 times. OpenAI states neither the launch figure nor 50 on the current page: 50 is that arithmetic.
   // The only self-serve plan with Ultrafast, which is why it is listed. Left out of the median so adding it moves no model's default price.
   { base: "chatgpt_plus", planId: "chatgpt_pro_500", plan: "ChatGPT Pro 500", feeUsd: 500, multiple: 50, listOnly: true, source: "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers", checked: "2026-11-05" },
-  // The X Subscription (2026-10-12) replaced SuperGrok: one weekly pool for Grok, Cursor and X, sold as Plus $8, Premium $30 (4x Plus), Super $100
-  // (15x Plus) and Ultra $200 (50x Plus), from X's plans table (reported by @mattyp, November 23; the same prices are on Cursor's pricing page).
-  // No one has measured it. Premium is "the benefits of SuperGrok, Cursor Pro, and X Premium+" at SuperGrok's $30, so it is assumed to give
-  // SuperGrok's measured Grok allowance, and the others scale from it by X's multiples. Model-specific: only the Grok models SuperGrok was measured on.
-  ...([["plus", "X Plus", 8, 1 / 4], ["premium", "X Premium", 30, 1], ["super", "X Super", 100, 15 / 4], ["ultra", "X Ultra", 200, 50 / 4]] as const).map(([id, plan, feeUsd, multiple]): PlanMultiple => ({
-    base: "supergrok", planId: `xai_x_${id}`, plan, feeUsd, multiple, source: "https://cursor.com/docs/models-and-pricing", checked: "2026-11-23",
-  })),
 ];
 
 /**
@@ -436,7 +429,34 @@ const tencentTokenPlan = (tier: string, feeUsd: number, credits: number): Budget
 /** GPT-6.2 on ChatGPT plans: API dollars per percent of Pro 10x's weekly limit, measured 27 November 2026 (chatgptGpt62 below). */
 export const G62_PER_PERCENT = { astra: (95.5 + 95.9) / 2 / 25, sol: 121.4 / 25 };
 
+/**
+ * The X Subscription (2026-10-12) replaced SuperGrok: one weekly pool for Grok, Cursor and X, sold as Plus $8, Premium $30, Super $100 and Ultra $200
+ * (X's plans table, reported by @mattyp on 23 November; the same prices are on Cursor's pricing page). xAI publishes the pool only as multiples of Plus
+ * (1x, 4x, 15x, 50x) and meters it at each model's API price (docs.grok.com/build/agents-window/models-and-pricing; a Cursor moderator: "counted by each
+ * model's cost, not by the number of tokens", forum.cursor.com/t/174065/7), so a pool is a dollar budget at Grok's list rates. The budgets are what
+ * subscribers measured from their usage exports on forum.cursor.com, priced at Grok 4.6/4.7 list with the 90 to 98% cache reads they posted.
+ * Premium: one subscriber's full weekly pool over four weeks (forum.cursor.com/t/174450/436 and /696), 285M and 274M tokens in weeks 3 and 4, $679 to $885 a month.
+ * Super: 62.2M tokens for 10% of the week (forum.cursor.com/t/176909/266), $1,508 to $1,966. Ultra: 43.5M tokens for 3% (forum.cursor.com/t/175736/15),
+ * about $3,460, $2,600 to $5,200 with the meter's whole percents. Plus is a quarter of Premium by xAI's multiples; no one has measured it. Super and Ultra
+ * come out well under Premium times 15/4 and 50/4; each is one subscriber's reading, so they are low confidence. These replaced SuperGrok-scaled guesses on 2026-12-07.
+ */
+const GROK_LIST = { input: 2, cached: 0.5, output: 6 };
+const xSubscription = (tier: string, feeUsd: number, budgetUsd: number, confidence: BudgetPlan["confidence"], how: string): BudgetPlan => ({
+  planId: `xai_x_${tier.toLowerCase()}`, plan: `X ${tier}`, channel: "SpaceXAI", feeUsd, budgetUsd, confidence, source: "https://docs.grok.com/build/agents-window/models-and-pricing", checked: "2026-12-07",
+  note: `About $${Math.round(budgetUsd).toLocaleString("en-US")} a month of Grok at xAI's API rates: ${how} xAI publishes only the tiers' multiples of Plus and meters the pool at each model's API price.`,
+  models: [
+    { model: "grok-4.7", display: "Grok 4.7", vendor: "SpaceXAI", ...GROK_LIST },
+    { model: "grok-4.6", display: "Grok 4.6", vendor: "SpaceXAI", ...GROK_LIST },
+    { model: "grok-4.5", display: "Grok 4.5", vendor: "SpaceXAI", ...GROK_LIST, cached: 0.3 },
+  ],
+});
+const X_PREMIUM_BUDGET = (679 + 885) / 2;
+
 export const BUDGET_PLANS: BudgetPlan[] = [
+  xSubscription("Plus", 8, X_PREMIUM_BUDGET / 4, "low", "a quarter of Premium's measured pool, by xAI's 1x and 4x multiples."),
+  xSubscription("Premium", 30, X_PREMIUM_BUDGET, "medium", "one subscriber's full weekly pool over four weeks, from usage exports (forum.cursor.com/t/174450/696)."),
+  xSubscription("Super", 100, (1508 + 1966) / 2, "low", "one subscriber's 62.2M tokens for 10% of the week (forum.cursor.com/t/176909/266)."),
+  xSubscription("Ultra", 200, 3460, "low", "one subscriber's 43.5M tokens for 3% of the week (forum.cursor.com/t/175736/15)."),
   tencentTokenPlan("Lite", 7, 1000), tencentTokenPlan("Standard", 17, 2600), tencentTokenPlan("Pro", 51, 7900), tencentTokenPlan("Max", 103, 15900),
   {
     planId: "mistral_vibe_pro", plan: "Mistral Vibe Pro", channel: "Mistral", feeUsd: 14.99, budgetUsd: 300 + 15, confidence: "medium", source: "https://mistral.ai/pricing", checked: "2026-11-04",

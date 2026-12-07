@@ -143,7 +143,7 @@ describe("Real API Pricing subscriptions", () => {
   });
   const computed = rows.filter((r) => !(r.details as { source?: string; sameAs?: string }).source && !(r.details as { sameAs?: string }).sameAs && r.sourceUrl !== VIBE);
   it("keeps one row per model, with no metered APIs or unmetered promos", () => {
-    expect(computed.filter((r) => !(r.details as unknown as SubscriptionDetails).listOnly).map((r) => r.modelLabel)).toEqual(["GPT 5.6 Sol", "Claude Opus 5.5", "Claude Fable 5", "GLM 5.3 FlashX", "Gemini 4 Argon", "Hy4", "Hy4 preview", "GPT 6.2 Astra", "GPT 6.2 Sol", "Qwen3.7 Max"]);
+    expect(computed.filter((r) => !(r.details as unknown as SubscriptionDetails).listOnly).map((r) => r.modelLabel)).toEqual(["GPT 5.6 Sol", "Claude Opus 5.5", "Claude Fable 5", "GLM 5.3 FlashX", "Gemini 4 Argon", "Grok 4.7", "Grok 4.6", "Grok 4.5", "Hy4", "Hy4 preview", "GPT 6.2 Astra", "GPT 6.2 Sol", "Qwen3.7 Max"]);
     expect(row("GPT 5.6 Sol").details).toMatchObject({ plans: [{ plan: "Cursor Ultra, legacy" }, { plan: "ChatGPT Pro 20x" }, { plan: "ChatGPT Pro 500" }, { plan: "ChatGPT Pro 10x" }, { plan: "ChatGPT Plus" }] });
   });
   it("marks Cursor's old plans as legacy, lists them on other labs' models, and never prices those models on them", () => {
@@ -350,7 +350,7 @@ describe("Real API Pricing subscriptions", () => {
     const ctx = { fetchText: async (url: string) => JSON.stringify(files[url.split("/").pop()!]) } as unknown as Parameters<typeof source.scrape>[0];
     const r = await source.scrape(ctx);
     expect(r.benchmarks[0]).toMatchObject({ id: SUBSCRIPTION_BENCHMARK, unit: "usd", proxy: true, defaultWeight: 0, eligibleForDefault: false, lastUpdated: "2026-10-08" });
-    expect(r.rows.filter((x) => !(x.details as unknown as SubscriptionDetails | undefined)?.listOnly)).toHaveLength(8 + 7 + 2 + 1 + 3 + 2); // + Gemini 4 Neon and the Qwen plan usage rows, added even before a plan row exists. // Carbon is absent without a Flash Ultra measurement. + Mistral Vibe Pro's rows (four Mistral models, GLM 5.2, GLM 5.3 Flash, DeepSeek V4.1 Flash 1017), Tencent Token Plan's Hy4 and Hy4 preview, Fable 5.2's measured share, GPT-6.2 Astra and Sol on ChatGPT plans (measured for Priors). Hydrogen is absent without a Flash shared-pool measurement
+    expect(r.rows.filter((x) => !(x.details as unknown as SubscriptionDetails | undefined)?.listOnly)).toHaveLength(8 + 7 + 2 + 1 + 3 + 2 + 3); // + Grok 4.7, 4.6 and 4.5 on the X Subscription budgets. + Gemini 4 Neon and the Qwen plan usage rows, added even before a plan row exists. // Carbon is absent without a Flash Ultra measurement. + Mistral Vibe Pro's rows (four Mistral models, GLM 5.2, GLM 5.3 Flash, DeepSeek V4.1 Flash 1017), Tencent Token Plan's Hy4 and Hy4 preview, Fable 5.2's measured share, GPT-6.2 Astra and Sol on ChatGPT plans (measured for Priors). Hydrogen is absent without a Flash shared-pool measurement
     expect(Object.keys(r.raw)).toEqual(["points.json", "conventions.json", "channel-colors.json"]);
   });
 });
@@ -420,13 +420,14 @@ describe("The X Subscription", () => {
   const points = [...payload.points, grok("supergrok", "SuperGrok", 0.0524, 30), grok("supergrok_plus", "SuperGrok Plus", 0.0437, 100), grok("supergrok_heavy", "SuperGrok Heavy", 0.0524, 300)];
   const row = parseSubscriptions({ ...payload, points }, conventions, channels).find((r) => r.modelLabel === "Grok 4.7")!;
   const plans = (row.details as unknown as SubscriptionDetails).plans, at = (plan: string) => plans.find((p) => p.plan === plan)!;
-  it("lists Plus, Premium, Super and Ultra at X's multiples of Plus, Premium taking SuperGrok's measured allowance", () => {
-    // Premium is SuperGrok's $30 allowance; Plus a quarter of it for $8, Super 15/4 for $100, Ultra 50/4 for $200.
-    expect(at("X Premium").usdPerMtok).toBeCloseTo(0.0524, 9);
-    expect(at("X Plus").usdPerMtok).toBeCloseTo(0.0524 * (8 / 30) * 4, 9);
-    expect(at("X Super").usdPerMtok).toBeCloseTo(0.0524 * (100 / 30) / 3.75, 9);
-    expect(at("X Ultra").usdPerMtok).toBeCloseTo(0.0524 * (200 / 30) / 12.5, 9);
-    expect(at("X Ultra").confidence).toBe("low");
+  it("prices Plus, Premium, Super and Ultra as the dollar budgets subscribers measured, at Grok's list rates", () => {
+    // The pool is metered at API price, so a plan's share of API price is its fee over the measured monthly budget, whatever the workload.
+    const share = (plan: string) => at(plan).usdPerMtok / blendedApiPrice({ input: 2, cached: 0.5, output: 6 }, conventions.standardTokenMix);
+    expect(share("X Premium")).toBeCloseTo(30 / 782, 9);
+    expect(share("X Plus")).toBeCloseTo(8 / (782 / 4), 9);
+    expect(share("X Super")).toBeCloseTo(100 / 1737, 9);
+    expect(share("X Ultra")).toBeCloseTo(200 / 3460, 9);
+    expect([at("X Premium").confidence, at("X Ultra").confidence]).toEqual(["medium", "low"]);
   });
   it("marks the SuperGrok plans legacy and prices Grok on an X plan", () => {
     expect(plans.map((p) => p.plan)).toEqual(expect.arrayContaining(["SuperGrok, legacy", "SuperGrok Plus, legacy", "SuperGrok Heavy, legacy"]));

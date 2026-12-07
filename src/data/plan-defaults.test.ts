@@ -60,11 +60,22 @@ describe("common plans", () => {
     expect(planOf(out, "k1")).toBe("OpenCode Go");
   });
 
-  it("leaves a model sold only on Command Code without a default, so it is priced at the API", () => {
-    const s = snapshot([{ id: "q", lab: "alibaba", released: "2026-11-01", plans: [["Command Code GOAT", 4, 10]] }]);
+  it("shows Command Code only when no other plan beats the API price and a Command Code plan does", () => {
+    const s = snapshot([
+      { id: "q", lab: "alibaba", released: "2026-11-01", plans: [["Command Code GOAT", 4, 10]] },
+      // Its only other plan costs more than the API (multiple under 1): Command Code is the subscription worth showing.
+      { id: "m", lab: "mistral", released: "2026-11-01", plans: [["Mistral Vibe Pro", 0.8, 15], ["Command Code GOAT", 3, 10]] },
+      // A plan of its own beats the API, so Command Code stays out even though it gives more.
+      { id: "g", lab: "openai", released: "2026-11-01", plans: [["ChatGPT Plus", 2, 20], ["Command Code GOAT", 40, 10]] },
+      // Command Code no better than the API: nothing to show, priced at the API.
+      { id: "z", lab: "zhipu", released: "2026-11-01", plans: [["Command Code GOAT", 0.9, 10]] },
+    ]);
     const { snapshot: out, dropped } = withCommonDefaults(s);
-    expect(dropped).toEqual(["q"]);
-    expect(subscriptionPrices(out).has("q")).toBe(false);
+    expect(planOf(out, "q")).toBe("Command Code GOAT");
+    expect(planOf(out, "m")).toBe("Command Code GOAT");
+    expect(planOf(out, "g")).toBe("ChatGPT Plus");
+    expect(dropped).toEqual(["z"]);
+    expect(withCommonDefaults(out).moved).toBe(0);
   });
 
   it("gives each lab's plans their median subsidy over the lab's models", () => {
