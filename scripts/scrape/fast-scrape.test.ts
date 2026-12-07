@@ -192,24 +192,29 @@ describe("an address that refused the source", () => {
 describe("the deadline", () => {
   it("drops a request nobody has answered, and reads to the end a body that had started arriving", async () => {
     const http = await import("node:http");
-    // /slow-body answers at once and sends its body 150 ms later; /silent answers after 400 ms.
+    // /slow-body answers at once and holds the rest of its body until told; /silent never answers. No step here depends on
+    // how fast the machine is: the deadline falls well after the answer began, and the body ends well after the deadline.
+    let began!: () => void, finish!: () => void;
+    const hasBegun = new Promise<void>((r) => { began = r; }), mayFinish = new Promise<void>((r) => { finish = r; });
     const server = http.createServer((req, res) => {
-      if (req.url === "/slow-body") { res.writeHead(200, { "content-type": "text/plain" }); res.write("new "); setTimeout(() => res.end("page"), 150); }
-      else setTimeout(() => res.end("late"), 400);
+      if (req.url === "/slow-body") { res.writeHead(200, { "content-type": "text/plain" }); res.write("new ", () => began()); void mayFinish.then(() => res.end("page")); }
     });
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
     const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+    const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
     try {
       const p = new Prober();
       const changed: Input = { url: `${base}/slow-body`, hash: sha("old page"), bytes: 8, etag: '"old"' }, silent: Input = { url: `${base}/silent`, hash: sha("late"), bytes: 4 };
       const asking = Promise.all([p.probe(changed), p.probe(silent)]);
-      setTimeout(() => p.deadline(), 60);
+      await hasBegun; await pause(400);
+      p.deadline();
+      await pause(100); finish();
       const [a, b] = await asking;
       expect(a.verdict).toBe("changed");
       expect(a.body!.toString()).toBe("new page");
       expect(b.verdict).toBe("unknown");
       p.close();
-    } finally { server.close(); }
+    } finally { finish(); server.closeAllConnections(); server.close(); }
   });
 });
 
@@ -597,8 +602,16 @@ describe("schedule", () => {
     unchanged(page, now + 13 * HOUR); expect(noisy(page)).toBe(false);
   });
   it("a source whose pages take 0.4 s to answer (Artificial Analysis) is quick enough for the fast lane", async () => {
-    const p = new Prober(undefined, async () => { await new Promise((r) => setTimeout(r, 400)); return { status: 304, headers: {}, body: Buffer.alloc(0) }; });
-    const v = await p.source([{ url: "https://aa.test/models", hash: "h", bytes: 9, etag: '"e"' }, { url: "https://aa.test/trends", hash: "h", bytes: 9, etag: '"e"' }], { quickMs: FAST_OK });
+    // The clock is the test's own, so the 0.4 s is exact on any machine.
+    vi.useFakeTimers({ toFake: ["setTimeout", "performance"] });
+    let v;
+    try {
+      const p = new Prober(undefined, async () => { await new Promise((r) => setTimeout(r, 400)); return { status: 304, headers: {}, body: Buffer.alloc(0) }; });
+      const asking = p.source([{ url: "https://aa.test/models", hash: "h", bytes: 9, etag: '"e"' }, { url: "https://aa.test/trends", hash: "h", bytes: 9, etag: '"e"' }], { quickMs: FAST_OK });
+      await vi.advanceTimersByTimeAsync(400);
+      v = await asking;
+    } finally { vi.useRealTimers(); }
+    expect(v.ms).toBe(400);
     expect(v.quick).toBe(1);
     const aa = src({ checkMs: 400 });
     tried(aa, v.quick, now); tried(aa, v.quick, now);
