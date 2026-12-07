@@ -29,7 +29,46 @@ export interface Input {
   mime?: string;
 }
 /** A body's hash as probes compare it. */
-export const bodyHash = (body: Buffer, strip?: string) => (strip ? sha(body.toString("utf8").replace(new RegExp(strip, "g"), "")) : sha(body));
+export function bodyHash(body: Buffer, strip?: string): string {
+  const next = body.includes(FLIGHT_MARK);
+  if (!strip && !next) return sha(body);
+  let text = body.toString("utf8");
+  if (strip) text = text.replace(new RegExp(strip, "g"), "");
+  return sha((next ? flightRows(text) : undefined) ?? text);
+}
+const FLIGHT_MARK = "self.__next_f.push(";
+/**
+ * What a Next.js page says, whatever order it was sent in. Such a page carries its whole content as a stream of rows
+ * (`self.__next_f.push([1,"..."])`): each row has a number, rows name each other by number (`"$L1a"`), and a module is
+ * named by its number in the build (`I[479520,`). A page rendered again from the same data sends the same rows with
+ * other numbers in another order, and two servers behind one address can run two builds. Compared byte for byte that
+ * is a changed page every time (Artificial Analysis, Scale's leaderboards). So the rows are compared without their
+ * numbers, as a set: any change to what a row holds still changes the hash. Undefined for a page without such a stream.
+ */
+export function flightRows(text: string): string | undefined {
+  let stream = "";
+  const rows: string[] = [];
+  try {
+    for (const m of text.matchAll(/self\.__next_f\.push\(\[(\d+)(?:,("(?:[^"\\]|\\.)*"))?[^\]]*\]\)/g)) { if (m[1] === "1" && m[2]) stream += JSON.parse(m[2]) as string; else rows.push(m[0]); }
+  } catch { return undefined; } // not the stream this expects: the page is compared as it is
+  if (!stream) return undefined;
+  // A row is `<number>:<what it holds>` up to a line feed, except a text row, `<number>:T<length in hex>,<that many bytes>`,
+  // which the next row follows at once.
+  const buf = Buffer.from(stream, "utf8");
+  const hold = (row: string) => row.replace(/^I\[\d+,/, "I[").replace(/"\$[L@FQSKWh]?[0-9a-f]+"/g, '"$"');
+  for (let at = 0; at < buf.length;) {
+    const colon = buf.indexOf(0x3a, at), numbered = colon > at && colon - at <= 8 && /^[0-9a-f]+$/.test(buf.toString("latin1", at, colon));
+    if (numbered && buf[colon + 1] === 0x54) {
+      const comma = buf.indexOf(0x2c, colon), length = comma > 0 && comma - colon <= 10 ? parseInt(buf.toString("latin1", colon + 2, comma), 16) : NaN;
+      if (Number.isFinite(length)) { rows.push(`T${buf.toString("utf8", comma + 1, comma + 1 + length)}`); at = comma + 1 + length; continue; }
+    }
+    let end = buf.indexOf(0x0a, at);
+    if (end < 0) end = buf.length;
+    rows.push(hold(buf.toString("utf8", numbered ? colon + 1 : at, end)));
+    at = end + 1;
+  }
+  return rows.sort().join("\n");
+}
 /** An answer already in hand for a request a source is about to make. `stored` says its body is already in the kept bodies. */
 export interface Replayed { status: number; body: Buffer; etag?: string; lastModified?: string; mime?: string; stored?: boolean }
 export interface Recording {

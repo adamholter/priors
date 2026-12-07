@@ -374,6 +374,38 @@ describe("what a scrape leaves in the cache", () => {
   });
 });
 
+describe("a Next.js page rendered again", () => {
+  // The page's content as Next sends it: rows in a quoted string, each with a number, naming each other by number.
+  const page = (rows: string[], head = "") => Buffer.from(`<html><head>${head}<title>Board</title></head><body><div>markup</div>` + rows.map((r) => `<script>self.__next_f.push([1,${JSON.stringify(r + "\n")}])</script>`).join("") + "<script>self.__next_f.push([0])</script></body></html>");
+  const first = page(['1:I[479520,["/_next/static/chunks/a.js"],"default"]', '2:["$","div",null,{"children":"$L3"}]', '3:{"rows":[{"model":"A","score":71.2},{"model":"B","score":68.4}],"price":"$$5"}']);
+  it("is the same page when only the order, the rows' numbers and the build's module numbers differ", () => {
+    const again = page(['9:{"rows":[{"model":"A","score":71.2},{"model":"B","score":68.4}],"price":"$$5"}', 'a:I[901484,["/_next/static/chunks/a.js"],"default"]', 'b:["$","div",null,{"children":"$L9"}]'], '<meta name="next-size-adjust" content=""/>');
+    expect(again.equals(first)).toBe(false);
+    expect(bodyHash(again)).toBe(bodyHash(first));
+  });
+  it("is another page when anything a row holds changed: a score, two scores swapped, a price, a row added", () => {
+    const h = bodyHash(first), other = (row3: string, more: string[] = []) => bodyHash(page(['1:I[479520,["/_next/static/chunks/a.js"],"default"]', '2:["$","div",null,{"children":"$L3"}]', row3, ...more]));
+    expect(other('3:{"rows":[{"model":"A","score":71.3},{"model":"B","score":68.4}],"price":"$$5"}')).not.toBe(h);
+    expect(other('3:{"rows":[{"model":"A","score":68.4},{"model":"B","score":71.2}],"price":"$$5"}')).not.toBe(h);
+    expect(other('3:{"rows":[{"model":"A","score":71.2},{"model":"B","score":68.4}],"price":"$$6"}')).not.toBe(h);
+    expect(other('3:{"rows":[{"model":"A","score":71.2},{"model":"B","score":68.4}],"price":"$$5"}', ['4:{"model":"C","score":90}'])).not.toBe(h);
+    expect(other('3:{"rows":[{"model":"A","score":71.2},{"model":"B","score":68.4}],"price":"$$5"}')).toBe(h);
+  });
+  it("reads a text row by its length: the row after it follows at once, under whatever number", () => {
+    const text = "made available under a CC.";
+    const withText = (a: string, b: string, words = text) => Buffer.from(`<script>self.__next_f.push([1,${JSON.stringify(`${a}:T${Buffer.byteLength(words).toString(16)},${words}${b}:["$","p",null,{"children":"$${a}"}]\n7:{"score":7}\n`)}])</script>`);
+    expect(bodyHash(withText("18", "19"))).toBe(bodyHash(withText("11", "12")));
+    expect(bodyHash(withText("18", "19"))).not.toBe(bodyHash(withText("18", "19", "made available under a GPL")));
+  });
+  it("leaves every other body compared byte for byte, and a source's own noise still left out", () => {
+    expect(bodyHash(Buffer.from("plain"))).toBe(sha(Buffer.from("plain")));
+    expect(bodyHash(Buffer.from('{"t":1,"v":7}'), '"t":\\d+')).toBe(bodyHash(Buffer.from('{"t":2,"v":7}'), '"t":\\d+'));
+    const stamped = (t: number) => page([`1:{"renderedAt":${t},"score":7}`]);
+    expect(bodyHash(stamped(1), '\\\\"renderedAt\\\\":\\d+')).toBe(bodyHash(stamped(2), '\\\\"renderedAt\\\\":\\d+'));
+    expect(bodyHash(stamped(1))).not.toBe(bodyHash(stamped(2)));
+  });
+});
+
 describe("side data", () => {
   it("a refresh keeps every answer; a build from the cache replays them and sends nothing", async () => {
     let calls = 0;
