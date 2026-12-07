@@ -9,11 +9,12 @@ import { applyCatalog } from "../../src/data/catalog";
 import { mkdir, writeFile, readFile, rename } from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { gzipSync, gunzipSync } from "node:zlib";
+import { gunzipSync } from "node:zlib";
 import type { Benchmark, Effort, Model, Observation, PlanResets, RawRow, RawSeries, Series, Snapshot, Source, SourceRun, ScrapeResult, Variant } from "../../src/data/types";
 import { EFFORT_WORDS, LABS, normalizeLabel, variantId } from "../../src/data/normalize";
 import { closeBrowser, makeContext, saveRaw, sleep } from "./harness";
 import { loadResult, loadState, saveState, type CacheState } from "./source-cache";
+import { gzipChunks } from "./chunked-gzip";
 import { inSide } from "./side-data";
 import { loadSources, scrapeOne } from "./source-run";
 import { buildLibrary } from "./library";
@@ -478,8 +479,9 @@ export async function buildSnapshot(o: BuildOptions): Promise<BuildResult> {
     console.log(`NEW_MODELS measured on ${stats.size} of ${snap.benchmarks.length} benchmarks`);
   } catch (e) { console.log(`NEW_MODELS skipped: ${e instanceof Error ? e.message : String(e)}`); }
   const json = JSON.stringify(snap);
-  // gz only: ~130 KB/day committed to the repo is the backup and the time-travel archive.
-  const gz = gzipSync(json);
+  // gz only: ~130 KB/day committed to the repo is the backup and the time-travel archive. Compressed in pieces
+  // (chunked-gzip.ts), so a publish uploads the pieces that changed (a few hundred KB) and not the whole 2.3 MB.
+  const gz = gzipChunks(json);
   for (const name of [`${date}.json.gz`, "latest.json.gz"]) {
     const temp = path.join(SNAP_DIR, `${name}.${process.pid}.tmp`);
     await writeFile(temp, gz);
