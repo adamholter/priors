@@ -76,6 +76,10 @@ const source: Source = {
   id: "terminalbench",
   name: "Terminal-Bench",
   url: SITE,
+  // The main board's page decides. The replaced versions on Harbor Hub are rendered in a browser and stream their parts in a
+  // different order every load, so they cannot be asked whether they changed; they are read again whenever the main page
+  // moves, and by the job's regular unasked scrape.
+  watchUrls: /^https:\/\/www\.tbench\.ai\/$/,
   async scrape(ctx): Promise<ScrapeResult> {
     const rows: RawRow[] = [];
     const raw: Record<string, string> = {};

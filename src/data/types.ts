@@ -292,7 +292,20 @@ export interface Source {
   url: string;
   /** Must discover new models automatically; never hardcode result rows. */
   scrape(ctx: ScrapeContext): Promise<ScrapeResult>;
-  /** Optional cheap check for a source whose results change on most runs (live stats): the keys of what it lists (model
-   *  ids). The scheduled job runs it every time and scrapes the source at once when a key it has not seen appears. */
-  canary?(ctx: ScrapeContext): Promise<string[]>;
+  /**
+   * How the scheduled job decides whether to scrape this source again (scripts/scrape/job.ts). By default it asks every
+   * address the source read last time whether it changed. These narrow or replace that:
+   *   watch      ask these addresses instead: a cheap signal for a source that is costly to read (a count, a feed, a
+   *              repository's last commit). `strip` is a regular expression removed from the body before it is compared.
+   *              `lag` says the signal moves before the source does (a repository its site is deployed from): the
+   *              source is then read with the next sweep, not at once.
+   *   watchUrls  of the addresses it read, only those matching decide (a browser page loads much that does not matter).
+   *   live       its results move on every scrape (live stats, votes): it is scraped with each routine batch instead.
+   *   strip      a regular expression for parts of its pages that differ on every load and carry no score (a token made
+   *              for each visit, the moment the page was rendered): its pages are compared without them.
+   */
+  watch?: { url: string; strip?: string; lag?: boolean }[];
+  watchUrls?: RegExp;
+  live?: boolean;
+  strip?: string;
 }

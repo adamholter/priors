@@ -39,5 +39,7 @@ export const BOARDS: BoardConfig[] = [
     unit: "elo", higherIsBetter: true, category: "creative", categories: ["creative", "vision"], minRows: 5,
     description: "Each model turns the same drawing into a printable 3D figure; visitors pick the figure that matches the drawing better in blind pairs. Bradley-Terry rating on an Elo-like scale.",
     note: "community blind votes between figures made from the same drawing",
+    // Every visit gets a ballot of its own: a 64-character token, also in the paths of the two figures to vote on.
+    strip: "[0-9a-f]{64}",
   },
 ];

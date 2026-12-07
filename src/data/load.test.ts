@@ -110,11 +110,19 @@ describe("data-live pointer", () => {
   });
 
   it("falls back to the branch when the pointer has not been confirmed for a long time", async () => {
-    const fetchMock = fetcher(() => ({ sha: SHA_A, checked: new Date(Date.now() - 3 * 3_600_000).toISOString() }));
+    const fetchMock = fetcher(() => ({ sha: SHA_A, checked: new Date(Date.now() - 14 * 3_600_000).toISOString() }));
     vi.stubGlobal("fetch", fetchMock);
     const { loadSnapshot } = await fresh();
     await loadSnapshot();
     expect(fetchMock.mock.calls.map((c) => c[0])).toContain("https://raw.githubusercontent.com/adamholter/priors/data-live/data/snapshots/latest.json.gz");
+  });
+
+  it("trusts a pointer confirmed a few hours ago: the job confirms it with each publish and every six hours, not every run", async () => {
+    const fetchMock = fetcher(() => ({ sha: SHA_A, checked: new Date(Date.now() - 7 * 3_600_000).toISOString() }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { loadSnapshot } = await fresh();
+    await loadSnapshot();
+    expect(fetchMock.mock.calls.map((c) => c[0])).toContain(`https://raw.githubusercontent.com/adamholter/priors/${SHA_A}/data/snapshots/latest.json.gz`);
   });
 
   it("falls back to the branch when the pointer cannot be read", async () => {

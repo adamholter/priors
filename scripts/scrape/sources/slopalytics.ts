@@ -61,6 +61,8 @@ export function tokenMixes(metrics: MetricRow[], days: string[]): Map<string, Me
 
 const source: Source = {
   id: "slopalytics",
+  // Usage counts that move all day, behind a sign-in: read with each routine batch.
+  live: true,
   name: "Slopalytics (T3 Code usage)",
   url: SITE,
   async scrape(ctx): Promise<ScrapeResult> {

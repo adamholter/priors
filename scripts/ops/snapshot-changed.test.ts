@@ -100,62 +100,92 @@ describe("scheduled snapshot change gate", () => {
       expect(run("live")).toBe(0); // against what is live it is not
     } finally { rmSync(cwd, { recursive: true, force: true }); }
   });
-  it("scheduled shell skips timestamp-only refreshes and publishes meaningful data to the live branch without touching main or staged app edits", () => {
-    const cwd = mkdtempSync(path.join(tmpdir(), "priors-schedule-"));
-    const git = (...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" });
+  it("the scheduled shell starts the bundled job and nothing else; on its slow path it updates the marked checkout, bundles and runs it", () => {
+    const root = mkdtempSync(path.join(tmpdir(), "priors-schedule-")), origin = path.join(root, "origin.git"), cwd = path.join(root, "checkout"), cache = path.join(root, "cache");
+    const git = (dir: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], { cwd: dir, encoding: "utf8" });
     try {
-      git("init", "-q"); git("config", "user.name", "Test"); git("config", "user.email", "test@example.com");
-      for (const dir of ["scripts/ops", "data/snapshots", "public/intro"]) mkdirSync(path.join(cwd, dir), { recursive: true });
-      const file = path.join(cwd, "data/snapshots/latest.json.gz");
-      writeFileSync(file, gzipSync(JSON.stringify(fixture())));
-      writeFileSync(path.join(cwd, "public/intro/test.png"), "fixture");
+      mkdirSync(path.join(cwd, "scripts/ops"), { recursive: true }); mkdirSync(path.join(cwd, "src"), { recursive: true }); mkdirSync(path.join(cwd, "node_modules"), { recursive: true });
       writeFileSync(path.join(cwd, "scripts/ops/daily-scrape.sh"), readFileSync("scripts/ops/daily-scrape.sh"));
-      git("add", "."); git("commit", "-qm", "initial");
-      git("remote", "add", "origin", path.join(cwd, "no-such-origin.git"));
-      writeFileSync(path.join(cwd, "app-edit.txt"), "user edit"); git("add", "app-edit.txt");
-      const next = fixture(); next.generatedAt = "refresh";
-      writeFileSync(file, gzipSync(JSON.stringify(next)));
-      // Stub only network scrapers/renderers and the push. Run the real scheduled
-      // shell, real change CLI and real Git staging/commit in an isolated repo.
+      writeFileSync(path.join(cwd, "src/x.ts"), "export {};\n"); writeFileSync(path.join(cwd, "package-lock.json"), "{}\n"); writeFileSync(path.join(cwd, ".gitignore"), "node_modules\n.scrape-bundle\n.scrape-checkout\n");
+      git(cwd, "init", "-q", "-b", "main"); git(cwd, "add", "."); git(cwd, "commit", "-qm", "initial");
+      execFileSync("git", ["clone", "-q", "--bare", cwd, origin]); git(cwd, "remote", "add", "origin", origin);
+      writeFileSync(path.join(cwd, "node_modules/.scrape-lock"), execFileSync("shasum", [path.join(cwd, "package-lock.json")], { encoding: "utf8" }).split(" ")[0] + "\n");
+      writeFileSync(path.join(cwd, "app-edit.txt"), "user edit"); git(cwd, "add", "app-edit.txt");
+      // Stub only what leaves the machine or is slow: node (the bundler and the job) and notifications. Git is real.
       const command = `
-        npx() { if [[ "$*" == "tsx scripts/ops/snapshot-changed.ts" ]]; then "$GATE_NODE" --import "$GATE_LOADER" "$GATE_CLI"; elif [[ "$*" == "tsx scripts/scrape/tick.ts"* ]]; then echo "TICK stub"; return "$TICK_EXIT"; fi; }
-        npm() { return 0; }
-        git() { if [[ "$1" == "push" ]]; then echo push >> "$PUSH_LOG"; command git ls-files >> "$PUSHED_FILES"; else command git "$@"; fi; }
+        node() {
+          echo "node $*" >> "$NODE_LOG"
+          case "$1" in
+            scripts/scrape/bundle.mjs) mkdir -p "$2" && : > "$2/job.mjs" ;;
+            *job.mjs) case " $* " in
+              *" --after-shell "*) echo "job sees synced=\${PRIORS_SYNCED:-} t0=\${PRIORS_RUN_T0:-}" >> "$NODE_LOG"; return 0 ;;
+              *) [ "$JOB_EXIT" != 75 ] || { mkdir -p "$PRIORS_SOURCE_CACHE" && echo 1700000000000 > "$PRIORS_SOURCE_CACHE/run-t0"; }; return "$JOB_EXIT" ;;
+            esac ;;
+          esac
+        }
         osascript() { return 0; }
-        export -f npx npm git osascript
-        bash scripts/ops/daily-scrape.sh $SCRAPE_ARGS
+        export -f node osascript
+        bash scripts/ops/daily-scrape.sh
       `;
-      // --synced is the scrape itself; the step before it resets the checkout to origin/main.
-      const run = (args = "--synced", tick = "10") => spawnSync("bash", ["-c", command], { cwd, encoding: "utf8", env: {
-        SCRAPE_ARGS: args, TICK_EXIT: tick, PRIORS_SOURCE_CACHE: path.join(cwd, "cache"),
-        ...process.env, GATE_NODE: process.execPath, GATE_LOADER: path.resolve("node_modules/tsx/dist/loader.mjs"),
-        GATE_CLI: path.resolve("scripts/ops/snapshot-changed.ts"), PUSH_LOG: path.join(cwd, "push.log"), PUSHED_FILES: path.join(cwd, "pushed.log"),
-      } });
-      const initial = git("rev-parse", "HEAD");
+      const log = path.join(root, "node.log");
+      const run = (jobExit = "0", date = "2026-12-06") => spawnSync("bash", ["-c", command], { cwd, encoding: "utf8", env: { ...process.env, NODE_LOG: log, JOB_EXIT: jobExit, PRIORS_SOURCE_CACHE: cache, TMPDIR: root, PRIORS_NOTIFY: "off", PRIORS_DATE: date } });
+      const calls = () => { const t = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : []; rmSync(log, { force: true }); return t; };
+      const initial = git(cwd, "rev-parse", "HEAD");
       // Outside the marked scrape checkout the job refuses before touching anything.
-      expect(run("").status).toBe(1);
-      expect(git("rev-parse", "HEAD")).toBe(initial);
-      expect(git("diff", "--cached", "--name-only")).toBe("app-edit.txt\n");
-      const noop = run();
-      expect(noop.status, noop.stderr).toBe(0);
-      expect(git("rev-parse", "HEAD")).toBe(initial);
-      next.observations[0].value++;
-      writeFileSync(file, gzipSync(JSON.stringify(next)));
-      // The check found nothing new: no build, no publish, even with a changed file on disk.
-      const quiet = run("--synced", "0");
-      expect(quiet.status, quiet.stderr).toBe(0);
-      expect(quiet.stdout).toContain("nothing new");
-      expect(existsSync(path.join(cwd, "push.log"))).toBe(false);
-      writeFileSync(file, gzipSync(JSON.stringify(next)));
-      writeFileSync(path.join(cwd, "data/snapshots/history.bin.gz"), "archive");
-      const update = run();
-      expect(update.status, update.stderr).toBe(0);
-      // One forced push of the live branch; main gets no commit, and the staged edit is untouched.
-      expect(readFileSync(path.join(cwd, "push.log"), "utf8")).toBe("push\n");
-      // The site reads the history archive from the live branch: it goes with the snapshot.
-      expect(readFileSync(path.join(cwd, "pushed.log"), "utf8").split("\n")).toEqual(expect.arrayContaining(["data/snapshots/latest.json.gz", "data/snapshots/history.bin.gz"]));
-      expect(git("rev-parse", "HEAD")).toBe(initial);
-      expect(git("diff", "--cached", "--name-only")).toBe("app-edit.txt\n");
-    } finally { rmSync(cwd, { recursive: true, force: true }); }
+      const refused = run();
+      expect(refused.status).toBe(1);
+      expect(refused.stdout).toContain("Not the scrape checkout");
+      expect(git(cwd, "diff", "--cached", "--name-only")).toBe("app-edit.txt\n");
+      expect(calls()).toEqual([]);
+      // Marked, with no bundle yet: the slow path. It moves to origin/main (throwing the local edit away, as the marker allows),
+      // bundles the job for this code and runs it, having noted the day.
+      writeFileSync(path.join(cwd, ".scrape-checkout"), "");
+      const first = run();
+      expect(first.status, first.stderr + first.stdout).toBe(0);
+      expect(git(cwd, "rev-parse", "HEAD")).toBe(initial);
+      expect(git(cwd, "diff", "--cached", "--name-only")).toBe("");
+      const made = calls();
+      expect(made[0]).toMatch(/^node scripts\/scrape\/bundle\.mjs \.scrape-bundle\/[0-9a-f]{16}$/);
+      expect(made[1]).toBe("node .scrape-bundle/current/job.mjs --scheduled --after-shell");
+      expect(made[2]).toBe("job sees synced= t0="); // the same commit as before: nothing was deployed
+      expect(readFileSync(path.join(cache, "day"), "utf8").trim()).toBe("2026-12-06");
+      expect(existsSync(path.join(root, "priors-scrape.lock"))).toBe(false);
+      // An ordinary run: one process, no git, no shell work.
+      const quick = run();
+      expect(quick.status).toBe(0);
+      expect(quick.stdout).toBe("");
+      expect(calls()).toEqual(["node .scrape-bundle/current/job.mjs --scheduled"]);
+      // The job hands back (exit 75) because main moved (it, a push or `scrape:now` left the marker): the shell updates the
+      // checkout to the new commit, bundles it and runs the job again, telling it that this run deployed code and when it began.
+      const other = path.join(root, "other");
+      execFileSync("git", ["clone", "-q", origin, other]);
+      writeFileSync(path.join(other, "src/x.ts"), "export const changed = 1;\n"); git(other, "commit", "-qam", "code change"); git(other, "push", "-q", "origin", "main");
+      writeFileSync(path.join(cache, "sync-code"), "");
+      const handed = run("75");
+      expect(handed.status, handed.stderr + handed.stdout).toBe(0);
+      expect(git(cwd, "rev-parse", "HEAD")).toBe(git(other, "rev-parse", "HEAD"));
+      expect(existsSync(path.join(cache, "sync-code"))).toBe(false);
+      const again = calls();
+      expect(again[0]).toBe("node .scrape-bundle/current/job.mjs --scheduled");
+      expect(again[1]).toMatch(/^node scripts\/scrape\/bundle\.mjs /); // the code changed, so a new bundle
+      expect(again[2]).toBe("node .scrape-bundle/current/job.mjs --scheduled --after-shell");
+      expect(again[3]).toBe("job sees synced=1 t0=1700000000000");
+      // It hands back for a new day alone: no update of the checkout (main moving is not this run's business), the day is noted, the job runs.
+      writeFileSync(path.join(other, "src/x.ts"), "export const changed = 2;\n"); git(other, "commit", "-qam", "more code"); git(other, "push", "-q", "origin", "main");
+      const before = git(cwd, "rev-parse", "HEAD");
+      const newDay = run("75", "2026-12-07");
+      expect(newDay.status, newDay.stderr + newDay.stdout).toBe(0);
+      expect(git(cwd, "rev-parse", "HEAD")).toBe(before);
+      expect(calls()).toEqual(["node .scrape-bundle/current/job.mjs --scheduled", "node .scrape-bundle/current/job.mjs --scheduled --after-shell", "job sees synced= t0=1700000000000"]);
+      expect(readFileSync(path.join(cache, "day"), "utf8").trim()).toBe("2026-12-07");
+      expect(existsSync(path.join(cache, "run-t0"))).toBe(false);
+      // A failing job's exit code is the script's. A job that died (a signal) is said so in the log: it could not say it itself.
+      const failed = run("1");
+      expect(failed.status).toBe(1);
+      expect(failed.stdout).not.toContain("died");
+      const crashed = run("134");
+      expect(crashed.status).toBe(134);
+      expect(crashed.stdout).toContain("The scrape process died (exit 134).");
+    } finally { rmSync(root, { recursive: true, force: true }); }
   });
 });

@@ -292,6 +292,8 @@ const source: Source = {
   id: "realapipricing",
   name: "Real API Pricing (subscription token prices)",
   url: SITE,
+  // OpenCode's model list gives every model a "created" time of the moment it was asked.
+  strip: String.raw`"created":\d+`,
   async scrape(ctx): Promise<ScrapeResult> {
     const [points, conventions, channels] = await Promise.all([
       ctx.fetchText(`${RAW}/derived/points.json`), ctx.fetchText(`${RAW}/data/conventions.json`), ctx.fetchText(`${RAW}/config/channel-colors.json`),

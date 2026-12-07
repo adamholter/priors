@@ -116,6 +116,8 @@ const source: Source = {
   id: "prinzbench",
   name: "PrinzBench",
   url: SITE,
+  // The page only carries the challenge; the scores are this one answer.
+  watchUrls: /\/api\/models$|README\.md$|\/commits/,
   async scrape(ctx): Promise<ScrapeResult> {
     const outOf = LEGAL_OUT_OF + SEARCH_OUT_OF;
     let rows: RawRow[], raw: Record<string, string>, note: string, updated: string | undefined;

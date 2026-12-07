@@ -43,7 +43,7 @@ interface RegistryEntry {
   scoring: { metric?: string; unit?: string; range?: [number | null, number | null]; higher_better?: boolean };
 }
 interface Obs { benchmark_id: string; value: number; unit: string; basis: string; subject: { name: string; model_id?: string; variant?: string | null; harness?: string | null }; source?: { url?: string }; protocol?: string }
-interface Dataset { benchmark_results: { observations: Obs[] }; models?: { family_name: string; org?: string; open_weights?: boolean | null; release_date?: string | null }[] }
+interface Dataset { benchmark_results: { observations: Obs[]; registry?: RegistryEntry[] }; models?: { family_name: string; org?: string; open_weights?: boolean | null; release_date?: string | null }[] }
 
 /**
  * A stable Priors id. Benchmark Heaven versions undated leaderboards as `family::snapshot-<date>`; the date
@@ -105,20 +105,21 @@ export function buildBenchmarkHeaven(registry: RegistryEntry[], data: Dataset): 
   return { benchmarks, rows, modelFlags, notes: [`${benchmarks.length} benchmarks, ${rows.length} rows, ${modelFlags.length} model weight flags`] };
 }
 
+/** The dataset the site is built from, in the publisher's repository (API.md there): the same content as the site's /api/dataset, which takes most of a minute to send it. */
+export const DATASET = "https://raw.githubusercontent.com/fstandhartinger/model-market-comparison/main/data/dataset.json";
+
 const source: Source = {
   id: "benchmarkheaven", name: "Independent leaderboards · via Benchmark Heaven", url: ORIGIN,
   async scrape(ctx): Promise<ScrapeResult> {
-    const [registry, data] = await Promise.all([
-      ctx.fetchText(`${ORIGIN}/api/benchmarks`), ctx.fetchText(`${ORIGIN}/api/dataset`),
-    ]);
-    const reg = (JSON.parse(registry) as { benchmarks?: RegistryEntry[] }).benchmarks;
+    const dataset = JSON.parse(await ctx.fetchText(DATASET)) as Dataset;
+    // The registry of benchmarks is part of the dataset (the site's /api/benchmarks is this list with coverage counts added).
+    const reg = dataset.benchmark_results?.registry;
     if (!Array.isArray(reg) || !reg.length) throw new Error("Benchmark Heaven registry is empty");
-    const dataset = JSON.parse(data) as Dataset;
     if (!Array.isArray(dataset.benchmark_results?.observations)) throw new Error("Benchmark Heaven dataset has no observations");
     const result = buildBenchmarkHeaven(reg, dataset);
     if (!result.rows.length) throw new Error("Benchmark Heaven had no benchmarks to read");
-    // The raw dataset is 36 MB; keep the part this source used.
-    return { ...result, raw: { "benchmarks.json": registry, "read.json": JSON.stringify({ benchmarks: result.benchmarks.map((b) => b.id), rows: result.rows.length }) } };
+    // The raw dataset is 56 MB; keep the part this source used.
+    return { ...result, raw: { "benchmarks.json": JSON.stringify({ benchmarks: reg }), "read.json": JSON.stringify({ benchmarks: result.benchmarks.map((b) => b.id), rows: result.rows.length }) } };
   },
 };
 export default source;

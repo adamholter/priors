@@ -67,14 +67,19 @@ const source: Source = {
     const raw: Record<string, string> = { "article.html": html };
     let lastError: unknown = new Error("no page chunks found on the AA-Robotics article");
     const text = html.replace(/<[^>]+>/g, " ").replace(/\\"/g, '"');
-    for (const chunk of chunks) {
-      const js = await ctx.fetchText(`${ORIGIN}/_next/${chunk}`);
-      if (!js.includes("creatorName") || !js.includes("instruction:")) continue;
-      try {
-        const result = parseRobotics(js, text);
-        raw["bundle.js"] = js;
-        return { ...result, raw };
-      } catch (e) { lastError = e; }
+    // Eight at a time, taken in the page's order: the first chunk that holds the results is the one used.
+    for (let at = 0; at < chunks.length; at += 8) {
+      const batch = await Promise.allSettled(chunks.slice(at, at + 8).map((chunk) => ctx.fetchText(`${ORIGIN}/_next/${chunk}`)));
+      for (const got of batch) {
+        if (got.status === "rejected") throw got.reason;
+        const js = got.value;
+        if (!js.includes("creatorName") || !js.includes("instruction:")) continue;
+        try {
+          const result = parseRobotics(js, text);
+          raw["bundle.js"] = js;
+          return { ...result, raw };
+        } catch (e) { lastError = e; }
+      }
     }
     throw lastError;
   },

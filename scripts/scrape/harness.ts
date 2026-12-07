@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { inflateRawSync } from "node:zlib";
 import type { ScrapeContext } from "../../src/data/types";
-import { markUnprobeable } from "./fetch-record";
+import { currentRecording, recordPageResponse } from "./fetch-record";
 
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36";
 
@@ -29,6 +29,8 @@ export function makeContext(sourceId: string, log = (m: string) => console.log(`
       try {
         const res = await fetch(url, { ...init, cache: "no-store", signal: init?.signal ?? AbortSignal.timeout(60_000), headers: { "user-agent": UA, accept: "*/*", "cache-control": "no-cache", ...(init?.headers ?? {}) } });
         if (res.ok) return res;
+        // An answer the job already had (fetch-record.ts `replay`) would be the same on every try.
+        if (res.headers.has("x-priors-replayed")) { last = new Error(`${res.status} ${url}`); break; }
         if (res.status === 429 || res.status >= 500) { last = new Error(`${res.status} ${url}`); await sleep(800 * (i + 1)); continue; }
         throw new Error(`${res.status} ${url}`);
       } catch (e) { last = e; await sleep(600 * (i + 1)); }
@@ -42,13 +44,24 @@ export function makeContext(sourceId: string, log = (m: string) => console.log(`
     fetchJson: async (url, init) => (await fetchWithRetry(url, init)).json(),
     // One Chromium for the whole run, a fresh context per page: launching a browser per page cost ~1-2s each.
     withPage: async (url, fn, opts) => {
-      markUnprobeable("reads a browser page");
       const browser = await sharedBrowser();
       const context = await browser.newContext({ userAgent: UA, viewport: { width: 1440, height: 1200 } });
+      // What the page loads is recorded like a fetch (fetch-record.ts), so a later run can ask those addresses again instead of opening a browser.
+      const rec = currentRecording(), seen: Promise<void>[] = [];
+      if (rec) {
+        context.on("response", (res) => {
+          const req = res.request();
+          seen.push(Promise.all([req.allHeaders(), res.allHeaders()]).then(([requestHeaders, responseHeaders]) =>
+            recordPageResponse(rec, { url: res.url(), method: req.method(), type: req.resourceType(), status: res.status(), requestHeaders, responseHeaders, body: () => res.body() }, url)).catch(() => {}));
+        });
+      }
       try {
         const page = await context.newPage();
+        if (rec) page.on("websocket", (ws) => { try { rec.unprobeable.add(`page stream from ${new URL(ws.url()).host}`); } catch { /* not a URL */ } });
         await page.goto(url, { waitUntil: opts?.waitUntil ?? "networkidle", timeout: 90_000 });
-        return await fn(page);
+        const out = await fn(page);
+        await Promise.all(seen);
+        return out;
       } finally { await context.close(); }
     },
   };

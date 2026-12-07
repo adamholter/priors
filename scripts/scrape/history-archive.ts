@@ -9,7 +9,7 @@
  * Usage: npx tsx scripts/scrape/history-archive.ts
  */
 import { createHash } from "node:crypto";
-import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { parseSnapshot } from "../../src/data/load";
@@ -28,10 +28,21 @@ async function codeKey(): Promise<string> {
   return h.digest("hex");
 }
 
-export async function writeHistoryArchive(): Promise<void> {
+/**
+ * `today` names the day still being written: the site reads that day from the live snapshot, never from this file, so with it
+ * the archive is written again only when a finished day was added or changed (or the digest code did). `always` writes regardless.
+ */
+export async function writeHistoryArchive(opts: { today?: string; always?: boolean } = {}): Promise<boolean> {
   const dates = (await readdir(SNAP_DIR).catch(() => [] as string[])).map((f) => f.match(/^(\d{4}-\d{2}-\d{2})\.json\.gz$/)?.[1]).filter((d): d is string => !!d).sort();
   const code = await codeKey();
   await mkdir(CACHE_DIR, { recursive: true }).catch(() => {});
+  // The finished days as they are on disk now (name, size, time written), with the code that reads them.
+  const finished = await Promise.all(dates.filter((d) => !opts.today || d < opts.today).map(async (d) => { const st = await stat(path.join(SNAP_DIR, `${d}.json.gz`)); return `${d}:${st.size}:${Math.round(st.mtimeMs)}`; }));
+  const signature = createHash("sha1").update(code).update(finished.join("\n")).digest("hex"), marker = path.join(CACHE_DIR, "finished-days");
+  if (opts.today && !opts.always) {
+    const [last, have] = await Promise.all([readFile(marker, "utf8").catch(() => ""), stat(path.join(SNAP_DIR, HISTORY_ARCHIVE)).then(() => true, () => false)]);
+    if (have && last === signature) return false;
+  }
   let parsed = 0;
   const read = async (date: string): Promise<HistoryDigest | null> => {
     let bytes: Buffer;
@@ -51,7 +62,9 @@ export async function writeHistoryArchive(): Promise<void> {
   const temp = path.join(SNAP_DIR, `${HISTORY_ARCHIVE}.${process.pid}.tmp`);
   await writeFile(temp, file);
   await rename(temp, path.join(SNAP_DIR, HISTORY_ARCHIVE));
+  await writeFile(marker, signature).catch(() => {});
   console.log(`history archive: ${dates.length} dates (${parsed} parsed, ${dates.length - parsed} cached), ${(file.length / 1024).toFixed(0)} KB`);
+  return true;
 }
 
-if (process.argv[1]?.endsWith("history-archive.ts")) writeHistoryArchive().catch((e) => { console.error(e); process.exit(1); });
+if (process.argv[1]?.endsWith("history-archive.ts")) writeHistoryArchive().then(() => {}).catch((e) => { console.error(e); process.exit(1); });

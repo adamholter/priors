@@ -17,6 +17,8 @@ import { normalizeLabel } from "../../../src/data/normalize";
 export const KINGBENCH_ID = "kingbench-4";
 const CHANNEL = "https://www.youtube.com/@AICodeKing";
 const SEARCH = `${CHANNEL}/search?query=KingBench%204`;
+/** The channel's feed of its newest videos (AICodeKing). */
+const FEED = "https://www.youtube.com/feeds/videos.xml?channel_id=UC0m81bQuthaQZmFbXEY9QSw";
 const HEADERS = { "accept-language": "en-US,en;q=0.9", "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36" };
 
 export type Video = { id: string; title: string; date: string; description: string };
@@ -135,6 +137,10 @@ export function watchDetails(html: string): Omit<Video, "id"> | null {
 
 const source: Source = {
   id: "kingbench", name: "KingBench 4", url: SEARCH,
+  // Reading it means 40 watch pages (45 MB) that differ on every load, so the channel's feed is asked instead. Of the feed only
+  // the videos that mention KingBench are compared (the channel posts daily; a new or edited KingBench video changes it), without
+  // their view and like counts.
+  watch: [{ url: FEED, strip: "<media:(statistics|starRating)[^>]*/>|<entry>(?:(?!KingBench)[\\s\\S])*?</entry>" }],
   async scrape(ctx): Promise<ScrapeResult> {
     const search = await ctx.fetchText(SEARCH, { headers: HEADERS });
     const found = searchResults(search);
@@ -142,13 +148,16 @@ const source: Source = {
     const raw: Record<string, string> = { "search.html": search };
     const videos: Video[] = [];
     // Titles alone do not say which videos are KingBench 4 runs, so every result's description is read; old ones drop out there.
-    for (const v of found.slice(0, 40)) {
-      const html = await ctx.fetchText(`https://www.youtube.com/watch?v=${v.id}`, { headers: HEADERS });
-      const d = watchDetails(html);
-      if (!d) continue;
+    // Eight pages at a time, kept in the search's order: one after another took 25 seconds.
+    const list = found.slice(0, 40), pages: (string | undefined)[] = [];
+    let next = 0;
+    await Promise.all(Array.from({ length: 8 }, async () => { while (next < list.length) { const i = next++; pages[i] = await ctx.fetchText(`https://www.youtube.com/watch?v=${list[i].id}`, { headers: HEADERS }); } }));
+    list.forEach((v, i) => {
+      const d = watchDetails(pages[i] ?? "");
+      if (!d) return;
       videos.push({ id: v.id, ...d });
       if (/KingBench 4/i.test(`${d.title}\n${d.description}`)) raw[`${v.id}.txt`] = `${d.date} ${d.title}\n\n${d.description}`;
-    }
+    });
     return { ...parseKingBench(videos), raw };
   },
 };

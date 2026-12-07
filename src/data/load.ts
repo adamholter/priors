@@ -16,7 +16,7 @@ import { decodeHistoryArchive, HISTORY_ARCHIVE, type HistoryArchive } from "../l
  * `SNAPSHOT_BASE_URL` points anywhere else (empty turns it off).
  *
  * Freshness: after each publish the job writes the new data-live commit to Edge Config (`dataLive`, see
- * scripts/ops/data-pointer.mjs). Each instance reads that pointer at most every POINTER_TTL_MS and fetches files at that
+ * scripts/scrape/publish.ts). Each instance reads that pointer at most every POINTER_TTL_MS and fetches files at that
  * commit (`raw.githubusercontent.com/<owner>/<repo>/<sha>/...`): those addresses never change, so neither GitHub's
  * 5-minute CDN cache nor ours can serve an old copy, and new data shows within seconds. Without a usable pointer
  * (no EDGE_CONFIG, a read error, or a pointer the job has not confirmed for POINTER_STALE_MS) it reads the branch and
@@ -26,10 +26,14 @@ const REPO_RAW = "https://raw.githubusercontent.com/adamholter/priors";
 const REMOTE_DEFAULT = `${REPO_RAW}/data-live/data/snapshots`;
 export const remoteBase = () => (process.env.SNAPSHOT_BASE_URL ?? ((process.env.VERCEL || process.env.PRIORS_CLOUDFLARE === "1") ? REMOTE_DEFAULT : "")).replace(/\/$/, "");
 const REMOTE_TTL_MS = 60_000;
-/** Short, because a publish waits one of these before it clears the CDN (daily-scrape.sh point_site). */
+/** Short, because a publish someone is waiting on waits one of these before it clears the CDN (scripts/scrape/job.ts). */
 const POINTER_TTL_MS = 8_000;
-/** The job confirms the pointer every run (15 minutes); one unconfirmed for this long is not trusted. */
-const POINTER_STALE_MS = 50 * 60_000;
+/**
+ * The job confirms the pointer with every publish and at least every six hours (CONFIRM_MS in scripts/scrape/housekeeping.ts);
+ * one unconfirmed for this long is not trusted. It was 50 minutes while the job wrote the pointer every 15: that was 96
+ * writes a day to say nothing had changed.
+ */
+const POINTER_STALE_MS = 13 * 60 * 60_000;
 
 interface DataPointer { sha: string; published?: string; checked?: string }
 let pointer: { at: number; sha: string | null; pending?: Promise<string | null> } = { at: 0, sha: null };

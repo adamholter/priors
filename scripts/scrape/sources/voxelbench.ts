@@ -27,6 +27,8 @@ const source: Source = {
   id: "voxelbench",
   name: "VoxelBench",
   url: SITE,
+  // The API stamps every answer with the moment it was sent.
+  strip: String.raw`"updatedAt":"[^"]*"`,
   async scrape(ctx): Promise<ScrapeResult> {
     const raw: Record<string, string> = {};
     const rows: RawRow[] = [];

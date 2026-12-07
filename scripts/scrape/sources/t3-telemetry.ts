@@ -22,7 +22,6 @@ import { gunzipSync } from "node:zlib";
 import { normalizeLabel } from "../../../src/data/normalize";
 import type { RawRow, ScrapeResult, Snapshot, Source } from "../../../src/data/types";
 import { T3_MIN_USERS } from "../../../src/data/task-metrics";
-import { markUnprobeable } from "../fetch-record";
 
 export const T3_TURN_TIME_ID = "t3-turn-time";
 const SITE = "https://t3.codes";
@@ -186,8 +185,9 @@ export async function slophouse(sql: string, days: number, timeoutMs: number): P
 
 const source: Source = {
   id: "t3-telemetry", name: "T3 Code telemetry (by effort)", url: SITE,
+  // A signed-in dashboard with its own day-long cache: read with each routine batch.
+  live: true,
   async scrape(ctx): Promise<ScrapeResult> {
-    markUnprobeable("reads a local cache and a signed-in dashboard");
     const cacheFile = path.join(homedir(), ".cache", "priors", "t3-telemetry.json");
     let cached: T3Payload | undefined;
     try { cached = JSON.parse(readFileSync(cacheFile, "utf8")) as T3Payload; } catch { /* first run */ }

@@ -41,3 +41,6 @@ logs/
 .scrape-checkout
 /scripts/assistant-eval/results/
 scripts/verify/.shots
+
+# the scheduled scrape job, bundled per commit (scripts/scrape/bundle.mjs)
+/.scrape-bundle/

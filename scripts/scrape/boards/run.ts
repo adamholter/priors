@@ -41,6 +41,8 @@ interface BoardBase {
   labelPrefix?: { prefix: string; when?: RegExp };
   /** Note on every row. */
   note?: string;
+  /** Parts of the page that differ on every load and carry no score (Source.strip). */
+  strip?: string;
 }
 
 export type BoardConfig = BoardBase & (
@@ -107,7 +109,7 @@ export function parseBoard(c: BoardConfig, body: string): { benchmark: Benchmark
 
 export function boardSource(c: BoardConfig): Source {
   return {
-    id: c.sourceId ?? c.id, name: c.name, url: c.url,
+    id: c.sourceId ?? c.id, name: c.name, url: c.url, ...(c.strip ? { strip: c.strip } : {}),
     async scrape(ctx) {
       const body = await fetchBoard(ctx, c);
       const { benchmark, rows } = parseBoard(c, body);

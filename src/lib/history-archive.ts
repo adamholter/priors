@@ -89,12 +89,16 @@ export async function encodeHistoryDigests(dates: string[], read: (date: string)
     for (const [vi, bi, value, flags, harness] of d.cells) {
       const v = v2[vi], b = b2[bi];
       const h = harness === null ? 0 : (harnessAt.get(harness) ?? harnessAt.set(harness, harnessAt.size + 1).get(harness)!);
-      const key = `${v},${b},${value},${flags},${h}`;
-      let row = rowAt.get(key);
-      if (row === undefined) { row = rowValue.length; rowAt.set(key, row); rowValue.push(value); rowFlags.push(flags); rowHarness.push(h); }
-      const slot = v * 65536 + b;
+      const slot = v * 65536 + b, before = current.get(slot);
+      // Most cells are what they were the day before: that row is this cell's row, with no key to build and look up.
+      let row = before !== undefined && rowValue[before] === value && rowFlags[before] === flags && rowHarness[before] === h ? before : undefined;
+      if (row === undefined) {
+        const key = `${v},${b},${value},${flags},${h}`;
+        row = rowAt.get(key);
+        if (row === undefined) { row = rowValue.length; rowAt.set(key, row); rowValue.push(value); rowFlags.push(flags); rowHarness.push(h); }
+      }
       next.set(slot, row);
-      if (current.get(slot) !== row) { patchVariant.push(v); patchBench.push(b); patchRow.push(row); }
+      if (before !== row) { patchVariant.push(v); patchBench.push(b); patchRow.push(row); }
     }
     for (const slot of current.keys()) if (!next.has(slot)) { patchVariant.push(Math.floor(slot / 65536)); patchBench.push(slot % 65536); patchRow.push(-1); }
     current = next;

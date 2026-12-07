@@ -2,8 +2,8 @@
  * Runs every source in ./sources, normalizes labels, resolves variants, and writes
  *   data/snapshots/YYYY-MM-DD.json  (+ latest.json)
  * Usage: npx tsx scripts/scrape/build.ts [--only aa,deepswe] [--date YYYY-MM-DD] [--cache [--refresh all|aa,deepswe]]
- *   --cache    sources come from the source cache (source-cache.ts) as the scheduled job's check (tick.ts) left them; a source
- *              with nothing cached, or named in --refresh, is scraped now. Without it every source is scraped, as before.
+ *   --cache    sources come from the source cache (source-cache.ts); a source named in --refresh is scraped now. Without
+ *              it every source is scraped. The scheduled job (job.ts) calls `buildSnapshot` itself, always from the cache.
  */
 import { applyCatalog } from "../../src/data/catalog";
 import { mkdir, writeFile, readFile, rename } from "node:fs/promises";
@@ -13,7 +13,8 @@ import { gzipSync, gunzipSync } from "node:zlib";
 import type { Benchmark, Effort, Model, Observation, PlanResets, RawRow, RawSeries, Series, Snapshot, Source, SourceRun, ScrapeResult, Variant } from "../../src/data/types";
 import { EFFORT_WORDS, LABS, normalizeLabel, variantId } from "../../src/data/normalize";
 import { closeBrowser, makeContext, saveRaw, sleep } from "./harness";
-import { loadResult, loadState, saveState } from "./source-cache";
+import { loadResult, loadState, saveState, type CacheState } from "./source-cache";
+import { inSide } from "./side-data";
 import { loadSources, scrapeOne } from "./source-run";
 import { buildLibrary } from "./library";
 import { writeHistoryArchive } from "./history-archive";
@@ -35,23 +36,60 @@ import { SUBSCRIPTION_BENCHMARK } from "../../src/data/subscription";
 import { applyOpenWeights } from "../../src/data/open-weights";
 import { applyDateHint, fillReleaseDates, openRouterDates, type OpenRouterCreated } from "../../src/data/release-dates";
 
-const args = process.argv.slice(2);
-const opt = (k: string) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : undefined; };
-const useCache = args.includes("--cache");
-const refreshArg = opt("refresh");
-const refresh = refreshArg === "all" ? "all" : new Set(refreshArg?.split(",").map((s) => s.trim()).filter(Boolean) ?? []);
-// With the cache, every source is in the build (the rest come from the cache), so --only means "scrape these now".
-const only = useCache ? undefined : opt("only")?.split(",").map((s) => s.trim());
-if (useCache && opt("only") && refresh !== "all") opt("only")!.split(",").forEach((id) => refresh.add(id.trim()));
-const date = opt("date") ?? new Date().toISOString().slice(0, 10);
 const SNAP_DIR = path.resolve("data/snapshots");
 
-async function main() {
-  const loaded = await loadSources(only);
-  if (!loaded.length) throw new Error("no sources");
-  const sources = loaded.map((x) => x.src);
+export interface BuildOptions {
+  date: string;
+  /** The source cache as the caller holds it; scrapes made here are recorded in it. The caller saves it. */
+  state: CacheState;
+  /** Sources come from the cache; only those named in `refresh` (ids or files, or "all") are scraped now. Without it every source is scraped. */
+  cache?: boolean;
+  refresh?: "all" | Set<string>;
+  /** Without `cache`: scrape only these and carry the rest from the last snapshot (the old partial run). */
+  only?: string[];
+  /** Side data (free tiers, plan resets, speed tiers, OpenRouter's listing dates): read fresh and remembered, or replayed from the last read. */
+  sides?: "refresh" | "cache";
+  /** The history archive is rewritten when a finished day was added or changed; "always" rewrites it regardless. */
+  history?: "auto" | "always";
+}
+export interface BuildResult { snapshot: Snapshot; previous?: Snapshot; runs: SourceRun[]; unknown: string[]; cached: number; scraped: number }
+
+/**
+ * Reads the side data from the network and remembers it (side-data.ts), so the builds until the next refresh need no
+ * request. Speed tiers ask per model, so the models are the last snapshot's: one that appears later waits for the next refresh.
+ */
+export async function refreshSides(): Promise<void> {
+  const json = await previousJson(), last: Snapshot | undefined = json ? JSON.parse(json) : undefined;
+  const ctx = (name: string) => makeContext(name, () => {});
+  const tiers = async () => {
+    if (!last) return;
+    const bySlug = new Map(last.variants.flatMap((v) => [v.sourceModel, ...(v.sourceModels ?? [])].flatMap((s) => s?.slug ? [[s.slug, v.modelId] as const] : [])));
+    const ids = new Set(last.models.map((m) => m.id));
+    await fetchSpeedTiers(ctx("speed-tiers"), (slug) => bySlug.get(slug), (id) => ids.has(id), last.speedTiers);
+  };
+  await Promise.allSettled([
+    inSide("release-dates", "refresh", () => ctx("release-dates").fetchJson("https://openrouter.ai/api/v1/models")),
+    inSide("free-tiers", "refresh", () => fetchFreeTiers(ctx("free-tiers"))), inSide("plan-resets", "refresh", () => fetchPlanResets(ctx("plan-resets"))), inSide("speed-tiers", "refresh", tiers),
+  ]);
+}
+
+/** The last snapshot's JSON, read once: several steps start from it. */
+async function previousJson(): Promise<string | undefined> {
+  try { return gunzipSync(await readFile(path.join(SNAP_DIR, "latest.json.gz"))).toString("utf8"); } catch { return undefined; }
+}
+
+export async function buildSnapshot(o: BuildOptions): Promise<BuildResult> {
+  const { date, state: cache } = o, useCache = !!o.cache, refresh = o.refresh ?? new Set<string>(), only = useCache ? undefined : o.only, sides = o.sides ?? "refresh";
+  // From the cache, only what has to be scraped is loaded: a source file is a hundred modules the build itself never needs.
+  const wanted = (id: string) => refresh === "all" || refresh.has(id) || refresh.has(cache.sources[id]?.file ?? "");
+  const cacheOnly = useCache && refresh !== "all" && !refresh.size;
+  const loaded = cacheOnly ? [] : await loadSources(only, useCache && refresh !== "all" && [...refresh].every((r) => r.endsWith(".ts") || cache.sources[r]) ? [...new Set([...refresh].map((r) => (r.endsWith(".ts") ? r : cache.sources[r].file)))] : undefined);
+  const srcOf = new Map(loaded.map((x) => [x.src.id, x.src]));
   const fileOf = new Map(loaded.map((x) => [x.src.id, x.file]));
-  const cache = loadState();
+  // Every source in the build: those just loaded and, from the cache, every one it holds.
+  const sourceIds = [...new Set([...(useCache ? Object.keys(cache.sources) : []), ...(cacheOnly ? [] : loaded.filter((x) => !useCache || refresh === "all" || wanted(x.src.id) || !cache.sources[x.src.id]).map((x) => x.src.id))])];
+  if (!sourceIds.length) throw new Error("no sources");
+  const sources = sourceIds.map((id) => ({ id }));
   let cachedCount = 0;
   const collected = new Map<string, ScrapeResult>();
   const runs: SourceRun[] = [];
@@ -67,14 +105,16 @@ async function main() {
   const wantFree = !only || only.includes("realapipricing") || only.includes("free-tiers");
   const wantResets = !only || only.includes("plan-resets");
   const settle = <T>(p: Promise<T>) => p.then((value) => ({ value }), (error: unknown) => ({ error }));
-  const orListing = settle(makeContext("release-dates", () => {}).fetchJson<{ data?: OpenRouterCreated[] }>("https://openrouter.ai/api/v1/models"));
-  const freeFetch = wantFree ? settle(fetchFreeTiers(makeContext("free-tiers"))) : undefined;
-  const resetFetch = wantResets ? settle(fetchPlanResets(makeContext("plan-resets"))) : undefined;
+  // Each reader's requests are remembered or replayed (side-data.ts): a build from the cache touches no network.
+  const orListing = settle(inSide("release-dates", sides, () => makeContext("release-dates", () => {}).fetchJson<{ data?: OpenRouterCreated[] }>("https://openrouter.ai/api/v1/models")));
+  const freeFetch = wantFree ? settle(inSide("free-tiers", sides, () => fetchFreeTiers(makeContext("free-tiers")))) : undefined;
+  const resetFetch = wantResets ? settle(inSide("plan-resets", sides, () => fetchPlanResets(makeContext("plan-resets")))) : undefined;
 
   // New publisher versions become new benchmarks (version-splits.ts): the last snapshot shows which version each id had.
   const frozenVersions = await loadFrozen();
-  let lastSnap: Snapshot | undefined;
-  try { lastSnap = JSON.parse(gunzipSync(await readFile(path.join(SNAP_DIR, "latest.json.gz"))).toString("utf8")); } catch { /* first run */ }
+  const prevJson = await previousJson();
+  // Read-only from here on: steps that change what they are given parse their own copy.
+  const lastSnap: Snapshot | undefined = prevJson ? JSON.parse(prevJson) : undefined;
 
   // Slowest sources first (last run's timings), so the run ends when the slowest one does, not after it.
   const TIMINGS = path.resolve("data/raw/source-timings.json");
@@ -82,7 +122,7 @@ async function main() {
   try { lastTimings = JSON.parse(await readFile(TIMINGS, "utf8")); } catch { /* first run */ }
   const queue = [...sources].sort((a, b) => (lastTimings[b.id] ?? 0) - (lastTimings[a.id] ?? 0));
   // Many sources at once, but publisher traffic stays bounded where several sources share one host (VALS: 3 at a time).
-  const laneOf = (src: Source) => (src.id.startsWith("vals") || src.id === "programbench" ? "vals" : src.id);
+  const laneOf = (src: { id: string }) => (src.id.startsWith("vals") || src.id === "programbench" ? "vals" : src.id);
   const LANE_LIMIT: Record<string, number> = { vals: 3 };
   const active = new Map<string, number>();
   const take = () => {
@@ -99,12 +139,14 @@ async function main() {
     }
   }));
   await closeBrowser();
-  await mkdir(path.dirname(TIMINGS), { recursive: true });
-  await writeFile(TIMINGS, JSON.stringify(Object.fromEntries(timings))).catch(() => {});
+  if (timings.size) {
+    await mkdir(path.dirname(TIMINGS), { recursive: true });
+    await writeFile(TIMINGS, JSON.stringify({ ...lastTimings, ...Object.fromEntries(timings) })).catch(() => {});
+  }
 
-  async function runSource(src: Source) {
+  async function runSource(src: { id: string }) {
     const cached = cache.sources[src.id];
-    const fromCache = useCache && cached && refresh !== "all" && !refresh.has(src.id) && !refresh.has(cached.file);
+    const fromCache = useCache && cached && !wanted(src.id);
     let r: ScrapeResult | undefined, error: string | undefined, rawPath = "", started: string, ms = 0;
     const log = makeContext(src.id).log;
     if (fromCache) {
@@ -113,7 +155,9 @@ async function main() {
       if (r || cached.ok === false) cachedCount++;
     }
     if (!fromCache || (cached.ok && !r)) {
-      const out = await scrapeOne(src, fileOf.get(src.id)!, date, cache, log);
+      const real = srcOf.get(src.id);
+      if (!real) { runs.push({ sourceId: src.id, status: "failed", fetchedAt: new Date().toISOString(), rowCount: 0, unknownLabels: [], rawPath: "", error: "its source file is gone" }); return; }
+      const out = await scrapeOne(real, fileOf.get(src.id)!, date, cache, log);
       ({ result: r, error, rawPath, started, ms } = out);
       timings.set(src.id, ms);
     }
@@ -150,9 +194,12 @@ async function main() {
     res.modelMeta?.forEach((m) => meta.set(m.modelLabel.toLowerCase(), m));
     res.modelFlags?.forEach((f) => weightFlags.push(f));
   }
-  if (useCache) { saveState(cache); console.log(`CACHE ${cachedCount} of ${sources.length} sources from the cache, ${sources.length - cachedCount} scraped now`); }
-  console.log(`TIMING sources ${((Date.now() - scrapeStart) / 1000).toFixed(0)}s wall: ${[...timings].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([id, ms]) => `${id} ${(ms / 1000).toFixed(0)}s`).join(", ")}`);
+  if (useCache) console.log(`CACHE ${cachedCount} of ${sources.length} sources from the cache, ${sources.length - cachedCount} scraped now`);
+  if (timings.size) console.log(`TIMING sources ${((Date.now() - scrapeStart) / 1000).toFixed(0)}s wall: ${[...timings].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([id, ms]) => `${id} ${(ms / 1000).toFixed(0)}s`).join(", ")}`);
   // ---- normalize
+  // The same label is scored on dozens of benchmarks: each (label, effort) pair is worked out once.
+  const memo = new Map<string, ReturnType<typeof normalizeLabel>>();
+  const normalize = (label: string, effort?: string) => { const k = `${label}\u0000${effort ?? ""}`; let n = memo.get(k); if (!n) memo.set(k, n = normalizeLabel(label, effort)); return n; };
   const models = new Map<string, Model>();
   const pending: { row: RawRow & { sourceId: string }; modelId: string; effort?: Effort }[] = [];
   const unknownBySource = new Map<string, Set<string>>();
@@ -170,7 +217,7 @@ async function main() {
     models.set(m.id, m);
   };
   for (const row of rows) {
-    let n = row.identity ? { ok: true as const, ...row.identity, reasoningFamily: row.identity.effort !== "none", cleaned: row.modelLabel } : normalizeLabel(row.modelLabel, row.effort);
+    let n = row.identity ? { ok: true as const, ...row.identity, reasoningFamily: row.identity.effort !== "none", cleaned: row.modelLabel } : normalize(row.modelLabel, row.effort);
     if (!n.ok) {
       (unknownBySource.get(row.sourceId) ?? unknownBySource.set(row.sourceId, new Set()).get(row.sourceId)!).add(row.modelLabel);
       // VALS publishes stable model keys. Keep unmatched scores under source-qualified
@@ -191,7 +238,7 @@ async function main() {
     pending.push({ row, modelId: n.modelId, effort: n.effort ?? (row.effortUnstated ? "default" : undefined) });
   }
   for (const [label, hint] of meta) {
-    const n = hint.identity ? { ok: true as const, ...hint.identity, reasoningFamily: hint.identity.effort !== "none", cleaned: label } : normalizeLabel(label);
+    const n = hint.identity ? { ok: true as const, ...hint.identity, reasoningFamily: hint.identity.effort !== "none", cleaned: label } : normalize(label);
     touch(n, label, hint, !!hint.identity && !hint.identity.configuration);
   }
   runs.forEach((r) => (r.unknownLabels = [...(unknownBySource.get(r.sourceId) ?? [])]));
@@ -203,7 +250,7 @@ async function main() {
   // knowledge from the previous snapshot's variants before resolving.
   if (only) {
     try {
-      const prev: Snapshot = JSON.parse(gunzipSync(await readFile(path.join(SNAP_DIR, "latest.json.gz"))).toString("utf8"));
+      const prev = lastSnap!;
       for (const v of prev.variants) if (v.effort !== "default") (effortsSeen.get(v.modelId) ?? effortsSeen.set(v.modelId, new Set()).get(v.modelId)!).add(v.effort);
     } catch { /* no previous snapshot */ }
   }
@@ -250,7 +297,7 @@ async function main() {
   }
   const series: Series[] = [];
   for (const s of rawSeries) {
-    const n = normalizeLabel(s.modelLabel, s.effort);
+    const n = normalize(s.modelLabel, s.effort);
     if (!n.ok) continue;
     const effort = resolveEffort(n.modelId, n.effort);
     const vid = variantId(n.modelId, effort);
@@ -265,10 +312,14 @@ async function main() {
   const seen = new Set<string>();
   const deduped = observations.filter((o) => { const k = `${o.benchmarkId}|${o.variantId}|${o.harness ?? ""}`; if (seen.has(k)) return false; seen.add(k); return true; });
 
+  // Which models have a score or a series: every variant id starts with its model's id and an "@". Looked up, not searched per model.
+  const prefixes = new Set<string>();
+  for (const id of [...deduped.map((x) => x.variantId), ...series.map((x) => x.variantId)]) for (let at = id.indexOf("@"); at >= 0; at = id.indexOf("@", at + 1)) prefixes.add(id.slice(0, at));
+  const scored = (modelId: string) => prefixes.has(modelId);
   let snap: Snapshot = {
     version: 1, date, generatedAt: new Date().toISOString(),
     labs: [...LABS, ...[...models.values()].filter((m) => !LABS.some((l) => l.id === m.labId)).filter((m, i, a) => a.findIndex((x) => x.labId === m.labId) === i).map((m) => ({ id: m.labId, name: m.labId, color: "#A3A39B" }))],
-    models: [...models.values()].filter((m) => catalogModelIds.has(m.id) || deduped.some((o) => o.variantId.startsWith(m.id + "@")) || series.some((s) => s.variantId.startsWith(m.id + "@"))).sort((a, b) => a.id.localeCompare(b.id)),
+    models: [...models.values()].filter((m) => catalogModelIds.has(m.id) || scored(m.id)).sort((a, b) => a.id.localeCompare(b.id)),
     variants: [...variants.values()].sort((a, b) => a.id.localeCompare(b.id)),
     benchmarks: [...benchmarks.values()].sort((a, b) => a.id.localeCompare(b.id)),
     observations: deduped, series, sources: runs,
@@ -276,7 +327,8 @@ async function main() {
 
   // merge with previous snapshot for failed sources so one outage doesn't blank a benchmark
   try {
-    const prev: Snapshot = splitHy4Preview(JSON.parse(gunzipSync(await readFile(path.join(SNAP_DIR, "latest.json.gz"))).toString("utf8")));
+    if (!prevJson) throw new Error("first run");
+    const prev: Snapshot = splitHy4Preview(JSON.parse(prevJson));
     const unselected = prev.sources.filter((r) => !runs.some((run) => run.sourceId === r.sourceId));
     const retained = [...runs.filter((r) => r.status === "failed"), ...(only ? unselected : [])];
     if (only) snap.sources.push(...unselected);
@@ -348,7 +400,8 @@ async function main() {
       const msg = e instanceof Error ? e.message : String(e);
       freeCtx.log(`FAILED: ${msg}`);
       try {
-        const prev: Snapshot = JSON.parse(gunzipSync(await readFile(path.join(SNAP_DIR, "latest.json.gz"))).toString("utf8"));
+        if (!prevJson) throw new Error("first run");
+        const prev: Snapshot = JSON.parse(prevJson);
         const carried = carriedFreeTiers(prev, snap);
         const freeIds = new Set(carried.map((o) => o.variantId));
         const variantModel = new Map(snap.variants.map((v) => [v.id, v.modelId]));
@@ -362,8 +415,7 @@ async function main() {
   // Limit resets (OpenAI's Codex, Anthropic's Claude): not a benchmark but a rate the plan prices read (src/data/plan-resets.ts).
   // Always carried from the last snapshot, replaced by whatever lab's history was read fresh.
   {
-    let prevResets: PlanResets[] = [];
-    try { prevResets = (JSON.parse(gunzipSync(await readFile(path.join(SNAP_DIR, "latest.json.gz"))).toString("utf8")) as Snapshot).planResets ?? []; } catch { /* first run */ }
+    const prevResets: PlanResets[] = lastSnap?.planResets ?? [];
     snap.planResets = prevResets;
     if (resetFetch) {
       const resetCtx = makeContext("plan-resets");
@@ -380,15 +432,14 @@ async function main() {
 
   // Speed tiers (Fast, Ultrafast, Flex): not a benchmark but what a tier costs and how fast it runs (src/data/speed-tiers.ts). Carried from the last snapshot when no source can be read.
   {
-    let previous: Snapshot["speedTiers"];
-    try { previous = (JSON.parse(gunzipSync(await readFile(path.join(SNAP_DIR, "latest.json.gz"))).toString("utf8")) as Snapshot).speedTiers; } catch { /* first run */ }
+    const previous: Snapshot["speedTiers"] = lastSnap?.speedTiers;
     if (previous) snap.speedTiers = previous;
     if (!only || only.includes("speed-tiers")) {
       const tierCtx = makeContext("speed-tiers");
       const bySlug = new Map(snap.variants.flatMap((v) => [v.sourceModel, ...(v.sourceModels ?? [])].flatMap((s) => s?.slug ? [[s.slug, v.modelId] as const] : [])));
       const modelIds = new Set(snap.models.map((m) => m.id));
       try {
-        const { data, raw } = await fetchSpeedTiers(tierCtx, (slug) => bySlug.get(slug), (id) => modelIds.has(id), previous);
+        const { data, raw } = await inSide("speed-tiers", sides, () => fetchSpeedTiers(tierCtx, (slug) => bySlug.get(slug), (id) => modelIds.has(id), previous));
         await saveRaw("speed-tiers", date, raw);
         snap.speedTiers = data;
       } catch (e) { tierCtx.log(`FAILED: ${e instanceof Error ? e.message : String(e)}; carried the last speed tiers`); }
@@ -435,26 +486,35 @@ async function main() {
     await rename(temp, path.join(SNAP_DIR, name));
   }
 
-  console.log(`\nsnapshot ${date}: ${snap.models.length} models, ${snap.variants.length} variants, ${snap.benchmarks.length} benchmarks, ${snap.observations.length} observations, ${(json.length / 1024).toFixed(0)} KB (${(gzipSync(json).length / 1024).toFixed(0)} KB gz)`);
+  console.log(`\nsnapshot ${date}: ${snap.models.length} models, ${snap.variants.length} variants, ${snap.benchmarks.length} benchmarks, ${snap.observations.length} observations, ${(json.length / 1024).toFixed(0)} KB (${(gz.length / 1024).toFixed(0)} KB gz)`);
   for (const r of runs) console.log(`  ${r.status.padEnd(7)} ${r.sourceId.padEnd(16)} rows=${r.rowCount} unknown=${r.unknownLabels.length}${r.unknownLabels.length ? " [" + r.unknownLabels.slice(0, 6).join(" | ") + (r.unknownLabels.length > 6 ? " …" : "") + "]" : ""}${r.error ? " " + r.error : ""}`);
   // One line per name no rule matched, written where daily-scrape.sh asks, so it can announce new ones: a new model under a new name is
   // dropped until normalize.ts knows it. A file rather than the log, which would gain about 1,500 lines a run.
-  if (process.env.PRIORS_UNKNOWN_FILE) await writeFile(process.env.PRIORS_UNKNOWN_FILE, runs.flatMap((r) => r.unknownLabels.map((l) => `UNKNOWN_LABEL ${r.sourceId} "${l.replace(/"/g, "'")}"\n`)).join(""));
+  const unknown = runs.flatMap((r) => r.unknownLabels.map((l) => `UNKNOWN_LABEL ${r.sourceId} "${l.replace(/"/g, "'")}"`));
+  if (process.env.PRIORS_UNKNOWN_FILE) await writeFile(process.env.PRIORS_UNKNOWN_FILE, unknown.map((l) => l + "\n").join(""));
 
-  // What /api/history reads. It only saves time: a failure here leaves the site reading the dated snapshots.
-  try { await writeHistoryArchive(); } catch (e) { console.log(`HISTORY_ARCHIVE failed: ${e instanceof Error ? e.message : String(e)}`); }
+  // What /api/history reads. It only saves time: a failure here leaves the site reading the dated snapshots. The site takes
+  // today from the live snapshot, never from this file, so it is written again only when a finished day was added or changed.
+  try { await writeHistoryArchive({ today: date, always: o.history === "always" }); } catch (e) { console.log(`HISTORY_ARCHIVE failed: ${e instanceof Error ? e.message : String(e)}`); }
 
-  if (useCache) {
-    let head: string | undefined;
-    try { head = (await import("node:child_process")).execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { /* not a checkout */ }
-    Object.assign(cache, { lastBuildAt: Date.now(), lastBuildDate: date, pendingNoise: false, ...(head ? { code: head } : {}) });
-    saveState(cache);
-  }
-
-  // The scheduled job builds the library once, after it knows the data changed (--no-library here).
-  if (!args.includes("--no-library")) await buildLibrary(date);
+  cache.lastBuildAt = Date.now(); cache.lastBuildDate = date;
+  return { snapshot: snap, previous: lastSnap, runs, unknown, cached: cachedCount, scraped: sources.length - cachedCount };
 }
 
 declare module "../../src/data/types" { interface SourceRun { note?: string } }
 
-main().catch((e) => { console.error(e); process.exit(1); });
+/** `npm run scrape`: every source scraped (or, with --cache, read from the source cache except those named), then the snapshot and the library. */
+async function main() {
+  const args = process.argv.slice(2);
+  const opt = (k: string) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : undefined; };
+  const list = (k: string) => opt(k)?.split(",").map((x) => x.trim()).filter(Boolean);
+  const cache = args.includes("--cache"), refreshArg = opt("refresh");
+  const refresh = refreshArg === "all" ? "all" as const : new Set([...(list("refresh") ?? []), ...(cache ? list("only") ?? [] : [])]);
+  const date = opt("date") ?? new Date().toISOString().slice(0, 10);
+  const state = loadState();
+  await buildSnapshot({ date, state, cache, refresh, only: list("only"), history: "always" });
+  saveState(state);
+  // The scheduled job builds the library once, after it knows the data changed (--no-library here).
+  if (!args.includes("--no-library")) await buildLibrary(date);
+}
+if (process.argv[1]?.endsWith("build.ts")) main().catch((e) => { console.error(e); process.exit(1); });

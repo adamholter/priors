@@ -1,7 +1,7 @@
 #!/bin/bash
 # Runs the scrape job now instead of at its next 15-minute slot, and publishes to data-live as a scheduled run does.
 #   npm run scrape:now                        every source
-#   npm run scrape:now -- honeybench,arcagi   only those sources (ids from scripts/scrape/sources); the rest carry over
+#   npm run scrape:now -- honeybench,arcagi   only those sources (ids from scripts/scrape/sources); the rest come from the source cache
 #   scrape-now.sh --after-push <sha> [<old>]  (the pre-push hook) once origin/main is <sha>, start the scheduled job; when
 #                                             <old>..<sha> only changed scrapers, scrape just those (changed_sources)
 # It runs the scrape checkout's own script (~/priors-scrape), which first moves to origin/main, so it scrapes with
@@ -46,9 +46,11 @@ if [ "${1:-}" = "--after-push" ]; then
   for _ in $(seq 1 120); do
     if [ "$(git ls-remote origin refs/heads/main 2>/dev/null | cut -f1)" = "${2:-}" ]; then
       wait_idle || exit 0
+      # Tell the job main moved, so its next run updates the checkout first (scripts/scrape/scheduled.ts).
+      mkdir -p "${PRIORS_SOURCE_CACHE:-$HOME/priors/scrape-cache}" && : > "${PRIORS_SOURCE_CACHE:-$HOME/priors/scrape-cache}/sync-code"
       if [ -n "$only" ] && [ -f "$SCRAPE_DIR/.scrape-checkout" ]; then
         echo "== $(date -Iseconds) scrape of $only after push of ${2:0:8}" >> "$LOG"
-        if ! PRIORS_SCRAPE_ONLY="$only" bash "$SCRAPE_DIR/scripts/ops/daily-scrape.sh" >> "$LOG" 2>&1; then
+        if ! PRIORS_SCRAPE_ONLY="$only" bash "$SCRAPE_DIR/scripts/ops/daily-scrape.sh" --shell >> "$LOG" 2>&1; then
           # Never leave the push unpublished until the next slot: the scheduled job runs everything.
           echo "== $(date -Iseconds) scrape of $only failed; starting the full job" >> "$LOG"
           launchctl kickstart "gui/$(id -u)/$JOB"
@@ -67,7 +69,9 @@ fi
 [ -f "$SCRAPE_DIR/.scrape-checkout" ] || { echo "No scrape checkout at $SCRAPE_DIR (see docs/operations.md)."; exit 1; }
 wait_idle || { echo "The running scrape has not finished in 10 minutes; try again later."; exit 1; }
 start=$(date +%s)
-PRIORS_SCRAPE_ONLY="${1:-}" bash "$SCRAPE_DIR/scripts/ops/daily-scrape.sh" 2>&1 | tee -a "$LOG"
+# With ids, those sources are scraped now; without, every source is. Either way the checkout is updated first and the result published.
+if [ -n "${1:-}" ]; then PRIORS_SCRAPE_ONLY="$1" bash "$SCRAPE_DIR/scripts/ops/daily-scrape.sh" --shell 2>&1 | tee -a "$LOG"
+else PRIORS_SCRAPE_FULL=1 bash "$SCRAPE_DIR/scripts/ops/daily-scrape.sh" --shell 2>&1 | tee -a "$LOG"; fi
 status=${PIPESTATUS[0]}
-echo "scrape:now finished in $(( $(date +%s) - start ))s (exit $status). The site reads data-live within 5 minutes (its cache)."
+echo "scrape:now finished in $(( $(date +%s) - start ))s (exit $status)."
 exit "$status"

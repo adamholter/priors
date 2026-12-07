@@ -44,7 +44,7 @@ while (Date.now() < deadline) {
     const fail = run.find((l) => /FAILED|not published/.test(l) && l.includes(id.split("-")[0]));
     if (fail) console.log(`log: ${fail}`);
     if (done) {
-      published = Date.parse(done.slice(8).trim());
+      published = Date.parse(done.split(" ")[2]); // "== done <time>", sometimes with a note after it
       const pointer = run.find((l) => l.startsWith("data pointer set"));
       console.log(`scrape published ${new Date(published).toLocaleTimeString()} (${since(published)})${pointer ? `, ${pointer}` : ""}`);
       break;

@@ -30,6 +30,8 @@ export function parseAutomationBench(lines: string[]): { version?: string; rows:
 
 const source: Source = {
   id: "zapier", name: "Zapier AutomationBench", url: PAGE,
+  // The table is in the page itself; the 90 other things the page loads are ads and analytics.
+  watchUrls: /^https:\/\/zapier\.com\/benchmarks$/,
   async scrape(ctx): Promise<ScrapeResult> {
     const lines = await ctx.withPage(PAGE, async (page) => {
       const more = page.getByText(/^See \d+ more$/).first();

@@ -52,6 +52,8 @@ const source: Source = {
   id: "plan-listings",
   name: "Plan model listings",
   url: ANTIGRAVITY_MODELS,
+  // Alibaba's help page carries a tracking string made for each visit.
+  strip: String.raw`"exparams","[^"]*"`,
   async scrape(ctx: ScrapeContext) {
     const raw: Record<string, string> = {}, notes: string[] = [], found: { url: string; list: Listing[] }[] = [];
     const read = async (url: string, name: string, parse: (html: string) => Listing[] | Promise<Listing[]>) => { try { const page = await ctx.fetchText(url); raw[name] = page; found.push({ url, list: await parse(page) }); } catch (e) { notes.push(`${name}: ${e instanceof Error ? e.message : e}`); } };

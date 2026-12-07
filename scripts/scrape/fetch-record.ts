@@ -1,45 +1,122 @@
 /**
  * Records what each source read while it ran, so a later run can ask the publisher "changed?" instead of re-scraping
- * (scripts/scrape/probe.ts). A source's result is a function of the bodies it fetched, so when every recorded URL
+ * (scripts/scrape/probe.ts). A source's result is a function of the bodies it read, so when every recorded request
  * answers 304 or the same bytes, its cached result still holds.
  *
- * A source is only probeable when everything it read can be asked again exactly: plain GETs, no credentials, no
- * browser, no local files, the same URLs as its previous run. Anything else is scraped on a timer instead (source-cache.ts).
+ * Recorded: every GET made through `fetch` (the harness's `ctx.fetch*` included), with the request headers that can
+ * change the answer, and every document, script and data response a browser page loaded (`recordPageResponse`, called
+ * by the harness). A source is only askable again when all of that can be repeated exactly: no credentials, no POST,
+ * no local files. Anything else is checked by scraping (tick.ts).
  */
 import { AsyncLocalStorage } from "node:async_hooks";
-import { createHash } from "node:crypto";
 
 /** One GET a source made. `hash` is of the body, or `status <code>` for an answer that was not 2xx (a source may read a 404 as "not published yet"). */
-export interface Input { url: string; etag?: string; lastModified?: string; hash: string; bytes: number }
-export interface Recording { inputs: Map<string, Input>; unprobeable: Set<string> }
+export interface Input {
+  url: string; etag?: string; lastModified?: string; hash: string; bytes: number;
+  /** Request headers the source set that can change the answer (not credentials: those make a source unaskable). */
+  headers?: Record<string, string>;
+  /** Loaded by a browser page: what kind of resource it was (document, script, xhr, fetch). */
+  page?: string;
+  /** How long the request took when it was recorded (ms): the first guess at which lane it belongs in. */
+  ms?: number;
+  /** A regular expression removed from the body before hashing (a watched feed's view counts, a page's per-load noise). */
+  strip?: string;
+  /** Last time it answered "unchanged" (ms): an input late once is carried by a recent answer (probe.ts). */
+  sameAt?: number;
+  /** A watched address that moves before its source does (Source.watch `lag`). */
+  lag?: boolean;
+  /** The answer's content type, for when its kept body is read again (`Recording.keep`). */
+  mime?: string;
+}
+/** A body's hash as probes compare it. */
+export const bodyHash = (body: Buffer, strip?: string) => (strip ? sha(body.toString("utf8").replace(new RegExp(strip, "g"), "")) : sha(body));
+/** An answer already in hand for a request a source is about to make. `stored` says its body is already in the kept bodies. */
+export interface Replayed { status: number; body: Buffer; etag?: string; lastModified?: string; mime?: string; stored?: boolean }
+export interface Recording {
+  inputs: Map<string, Input>; unprobeable: Set<string>;
+  /** Answers already in hand, by input key: a GET that has one is not sent (source-run.ts `replayFrom`). */
+  replay?: (key: string) => Replayed | undefined;
+  /** A directory that keeps the body of every GET the source makes, one file per input (`bodyFile`). */
+  keep?: string;
+  /** The source's own noise (Source.strip): removed, with the general patterns, from each body before it is hashed. */
+  strip?: string;
+  /** How many requests were answered from `replay`, and how many were sent. */
+  replayed: number; sent: number;
+  /** The first few addresses whose probe brought other bytes: the kept body and the new one, to say what differed if the result turns out the same. */
+  moved?: Map<string, { url: string; was: Buffer; now: Buffer; strip?: string }>;
+}
+/**
+ * Where two versions of a page first differ, for the log: the text just before, and what it was and is. Used when a
+ * probe said "changed" and the result stayed the same, so the part that varies can be named in the source (`strip`).
+ */
+export function firstDifference(was: Buffer, now: Buffer, strip?: string): string | undefined {
+  const cut = (b: Buffer) => { const t = b.toString("latin1"); return strip ? t.replace(new RegExp(strip, "g"), "") : t; };
+  const a = cut(was), b = cut(now), n = Math.min(a.length, b.length);
+  let i = 0; while (i < n && a.charCodeAt(i) === b.charCodeAt(i)) i++;
+  if (i === a.length && i === b.length) return undefined;
+  let j = 0; while (j < n - i && a.charCodeAt(a.length - 1 - j) === b.charCodeAt(b.length - 1 - j)) j++;
+  const show = (t: string) => JSON.stringify(t.slice(0, 90));
+  return `after ${show(a.slice(Math.max(0, i - 60), i))}: ${show(a.slice(i, a.length - j))} -> ${show(b.slice(i, b.length - j))} (${a.length - i - j} of ${a.length} bytes replaced by ${b.length - i - j})`;
+}
+/** Where an input's body is kept under a source's directory. */
+export const bodyFile = (dir: string, key: string) => `${dir}/${sha(key)}`;
 
 const store = new AsyncLocalStorage<Recording>();
 /** Query parameters that may hold a secret, or make a URL unique to this moment: such a URL is never written down. */
 const SECRET_PARAM = /(^|_|-)(key|token|secret|sig|signature|auth|password|session|cookie|expires|t|ts|time|timestamp|nonce|cb|_)$/i;
 const CREDENTIAL_HEADER = /^(authorization|cookie|x-api-key|api-key|x-auth-token|proxy-authorization)$/i;
+/** Request headers that never change what a server sends back, or that the probe sets itself. */
+const IGNORED_HEADER = /^(:|host$|connection$|content-length$|accept-encoding$|if-|sec-|upgrade-insecure-requests$|priority$|dnt$|keep-alive$|te$|x-playwright|x-devtools)/i;
 
-export const sha = (b: Buffer | string) => createHash("sha256").update(b).digest("hex").slice(0, 32);
+/**
+ * Parts of a page that differ on every load and never carry a score. A body holding one is compared without it (the
+ * input's `strip`), so the page can be asked "changed?" instead of being scraped to find out.
+ *   - Cloudflare's email obfuscation (a new key per response), its challenge script's request id and its bot check's
+ *   - a page's own "published" and "modified" stamps set to the moment it was rendered (schema.org JSON-LD), and the
+ *     moment its data was packed for the browser or fetched on the server (React Query's dehydratedAt, dataUpdatedAt)
+ */
+const NOISE = [String.raw`/cdn-cgi/l/email-protection#[0-9a-f]+|data-cfemail="[0-9a-f]+"`, String.raw`__CF\$cv\$params=\{[^}]*\}`, String.raw`/cdn-cgi/challenge-platform/[^'"\s]*`, String.raw`\\*"(?:dehydratedAt|dataUpdatedAt|errorUpdatedAt)\\*":\d+`, String.raw`\\*"date(?:Published|Modified)\\*":\\*"\d{4}-\d\d-\d\dT[\d:.]+Z\\*"`];
+/** The noise patterns present in a body (and the source's own, `extra`), as one expression; undefined when there are none or the body is not text. */
+export function noiseIn(body: Buffer, extra?: string): string | undefined {
+  if (body.length > 4_000_000 || body.includes(0)) return undefined;
+  const text = body.toString("latin1"), found = [...NOISE, ...(extra ? [extra] : [])].filter((n) => new RegExp(n).test(text));
+  return found.length ? found.join("|") : undefined;
+}
+
+// The crypto module is loaded on first use: most runs of the scheduled job compare validators, not bodies.
+export const sha = (b: Buffer | string) => (process.getBuiltinModule("node:crypto") as typeof import("node:crypto")).createHash("sha256").update(b).digest("hex").slice(0, 32);
+export const inputKey = (i: Pick<Input, "url" | "headers">) => (i.headers && Object.keys(i.headers).length ? `${i.url}\n${JSON.stringify(Object.entries(i.headers).sort())}` : i.url);
 
 /** Runs `fn` with a fresh recording and returns both. Nested fetches (harness or global) land in it. */
-export async function recording<T>(fn: () => Promise<T>): Promise<{ value: T; rec: Recording }> {
+export async function recording<T>(fn: () => Promise<T>, opts: Pick<Recording, "replay" | "keep" | "strip"> = {}): Promise<{ value: T; rec: Recording }> {
   installFetchRecorder();
-  const rec: Recording = { inputs: new Map(), unprobeable: new Set() };
+  const rec: Recording = { inputs: new Map(), unprobeable: new Set(), replayed: 0, sent: 0, ...opts };
   const value = await store.run(rec, fn);
   return { value, rec };
 }
+export const currentRecording = () => store.getStore();
 
-/** Marks the running source as not askable again (a browser page, a local file). */
+/** Marks the running source as not askable again (a local file, a signed-in dashboard). */
 export function markUnprobeable(reason: string) { store.getStore()?.unprobeable.add(reason); }
 
-function headerList(h: HeadersInit | undefined): [string, string][] {
+function headerList(h: HeadersInit | Record<string, string> | undefined): [string, string][] {
   if (!h) return [];
   if (h instanceof Headers) return [...h.entries()];
   return Array.isArray(h) ? h.map(([k, v]) => [k, v] as [string, string]) : Object.entries(h);
+}
+/** The headers worth repeating in a probe, lower-cased; undefined when there are none. */
+export function probeHeaders(list: [string, string][]): Record<string, string> | undefined {
+  const out: Record<string, string> = {};
+  for (const [k, v] of list) { const key = k.toLowerCase(); if (!IGNORED_HEADER.test(key) && !CREDENTIAL_HEADER.test(key) && typeof v === "string") out[key] = v; }
+  return Object.keys(out).length ? out : undefined;
 }
 
 export function unsafeUrl(url: string): boolean {
   try { return [...new URL(url).searchParams.keys()].some((k) => SECRET_PARAM.test(k)); } catch { return true; }
 }
+const hostOf = (url: string) => { try { return new URL(url).host; } catch { return "?"; } };
+
+function put(rec: Recording, input: Input) { rec.inputs.set(inputKey(input), input); }
 
 let wrapper: typeof fetch | undefined;
 /** Wraps whatever fetch is current (a test may have replaced it since the last wrap). */
@@ -51,29 +128,84 @@ function installFetchRecorder() {
     if (!rec) return original(input, init);
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
-    const headers = [...headerList(input instanceof Request ? input.headers : undefined), ...headerList(init?.headers)];
-    if (method !== "GET" && method !== "HEAD") rec.unprobeable.add(`${method} ${new URL(url).host}`);
-    if (headers.some(([k]) => CREDENTIAL_HEADER.test(k))) rec.unprobeable.add(`credentials for ${new URL(url).host}`);
-    if (unsafeUrl(url)) rec.unprobeable.add(`one-off or secret URL on ${new URL(url).host}`);
+    const list = [...headerList(input instanceof Request ? input.headers : undefined), ...headerList(init?.headers)];
+    if (method !== "GET" && method !== "HEAD") rec.unprobeable.add(`${method} ${hostOf(url)}`);
+    if (list.some(([k]) => CREDENTIAL_HEADER.test(k))) rec.unprobeable.add(`credentials for ${hostOf(url)}`);
+    const unsafe = unsafeUrl(url);
+    if (unsafe) rec.unprobeable.add(`one-off or secret URL on ${hostOf(url)}`);
+    const headers = probeHeaders(list), t0 = Date.now();
+    // An answer the job already has (this run's probe got it, or the probe said the kept body still holds) is read from there.
+    const key = inputKey({ url, headers }), hit = method === "GET" && !unsafe ? rec.replay?.(key) : undefined;
+    if (hit) rec.replayed++; else rec.sent++;
     let res: Response;
-    try { res = await original(input, init); } catch (e) {
-      if (method === "GET" && !unsafeUrl(url)) rec.inputs.set(url, { url, hash: "status 0", bytes: 0 });
+    try {
+      res = hit ? Object.defineProperty(new Response(hit.status === 204 || hit.status === 304 ? null : new Uint8Array(hit.body), { status: hit.status, headers: { "x-priors-replayed": "1", ...(hit.mime ? { "content-type": hit.mime } : {}), ...(hit.etag ? { etag: hit.etag } : {}), ...(hit.lastModified ? { "last-modified": hit.lastModified } : {}) } }), "url", { value: url })
+        : await original(input, init);
+    } catch (e) {
+      if (method === "GET" && !unsafe) put(rec, { url, hash: "status 0", bytes: 0, ...(headers ? { headers } : {}) });
       throw e;
     }
     if (method !== "GET") return res;
     if (!res.ok) {
-      if (!unsafeUrl(url)) rec.inputs.set(url, { url, hash: `status ${res.status}`, bytes: 0 });
+      if (!unsafe) put(rec, { url, hash: `status ${res.status}`, bytes: 0, ...(headers ? { headers } : {}), ms: Date.now() - t0 });
       return res;
     }
-    const body = Buffer.from(await res.arrayBuffer());
-    if (!unsafeUrl(url)) {
-      rec.inputs.set(url, { url, hash: sha(body), bytes: body.length,
+    const body = hit ? hit.body : Buffer.from(await res.arrayBuffer());
+    if (!unsafe) {
+      const strip = noiseIn(body, rec.strip), mime = res.headers.get("content-type");
+      put(rec, { url, hash: bodyHash(body, strip), bytes: body.length, ...(strip ? { strip } : {}), ...(headers ? { headers } : {}), ms: Date.now() - t0,
         ...(res.headers.get("etag") ? { etag: res.headers.get("etag")! } : {}),
-        ...(res.headers.get("last-modified") ? { lastModified: res.headers.get("last-modified")! } : {}) });
+        ...(res.headers.get("last-modified") ? { lastModified: res.headers.get("last-modified")! } : {}), ...(mime ? { mime } : {}) });
+      if (rec.keep && !hit?.stored) {
+        const fs = process.getBuiltinModule("node:fs") as typeof import("node:fs");
+        if (hit && (rec.moved?.size ?? 0) < 3 && body.length <= 4_000_000) { try { (rec.moved ??= new Map()).set(key, { url, was: fs.readFileSync(bodyFile(rec.keep, key)), now: body, ...(strip ? { strip } : {}) }); } catch { /* nothing kept to compare with */ } }
+        try { fs.mkdirSync(rec.keep, { recursive: true }); fs.writeFileSync(bodyFile(rec.keep, key), body); } catch { /* not kept: read from the site next time */ }
+      }
     }
-    const copy = new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
+    const copy = new Response(body as unknown as BodyInit, { status: res.status, statusText: res.statusText, headers: res.headers });
     Object.defineProperty(copy, "url", { value: res.url });
     Object.defineProperty(copy, "redirected", { value: res.redirected });
     return copy;
   } as typeof fetch;
+}
+
+/** What a browser page loaded, as the harness saw it (a subset of Playwright's Response). */
+export interface PageResponse {
+  url: string; method: string; type: string; status: number;
+  requestHeaders: Record<string, string>; responseHeaders: Record<string, string>;
+  body(): Promise<Buffer>;
+}
+/** Resource types a page's content can come from. Images, fonts, styles and media cannot change a scraped table. */
+const PAGE_TYPES = new Set(["document", "script", "xhr", "fetch"]);
+
+/** The part of a host name a site owns: example.com for assets.example.com (three labels under a country's .co, .com and the like). */
+export function siteOf(host: string): string {
+  const parts = host.toLowerCase().split(".");
+  const n = parts.length > 2 && parts.at(-1)!.length === 2 && /^(co|com|org|net|ac|gov|edu)$/.test(parts.at(-2)!) ? 3 : 2;
+  return parts.slice(-n).join(".");
+}
+
+/**
+ * Records one response a browser page got, if it came from the site the source asked for (`pageUrl`): ads, analytics and
+ * consent banners on other sites cannot change a scraped table, and they differ on every load. The site's own link
+ * prefetches (`?_rsc=`) are left out for the same reason. A page whose own site sent data another way than GET (a POST,
+ * a websocket) cannot be asked again, so that marks its source unaskable.
+ */
+export async function recordPageResponse(rec: Recording, r: PageResponse, pageUrl: string): Promise<void> {
+  if (!/^https?:/.test(r.url)) return;
+  let url: URL;
+  try { url = new URL(r.url); if (siteOf(url.host) !== siteOf(new URL(pageUrl).host)) return; } catch { return; }
+  if (r.type === "websocket" || r.type === "eventsource") { rec.unprobeable.add(`page stream from ${url.host}`); return; }
+  if (!PAGE_TYPES.has(r.type)) return;
+  if (r.method !== "GET") { if (r.type !== "script" && r.method !== "HEAD" && r.method !== "OPTIONS") rec.unprobeable.add(`page ${r.method} ${url.host}`); return; }
+  if (r.status >= 300 && r.status < 400) return; // the redirect's target is recorded when it arrives
+  if (url.searchParams.has("_rsc")) return;
+  if (unsafeUrl(r.url)) { if (r.type !== "script") rec.unprobeable.add(`one-off or secret URL on ${url.host}`); return; }
+  // A page's requests differ in where they came from (referer), which no server here answers by.
+  const headers = probeHeaders(Object.entries(r.requestHeaders).filter(([k]) => !/^(referer|origin)$/i.test(k)));
+  if (r.status < 200 || r.status >= 300) { put(rec, { url: r.url, hash: `status ${r.status}`, bytes: 0, page: r.type, ...(headers ? { headers } : {}) }); return; }
+  let body: Buffer;
+  try { body = await r.body(); } catch { return; } // a response the page dropped before it arrived
+  const h = r.responseHeaders, strip = noiseIn(body, rec.strip);
+  put(rec, { url: r.url, hash: bodyHash(body, strip), bytes: body.length, ...(strip ? { strip } : {}), page: r.type, ...(headers ? { headers } : {}), ...(h.etag ? { etag: h.etag } : {}), ...(h["last-modified"] ? { lastModified: h["last-modified"] } : {}) });
 }

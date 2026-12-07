@@ -4,8 +4,9 @@
  *   node scripts/ops/data-pointer.mjs set <sha>   after a publish: point the site at the new commit
  *   node scripts/ops/data-pointer.mjs touch <sha> every run with no new data: confirm the pointer is still right
  *   node scripts/ops/data-pointer.mjs purge       drop CDN entries tagged `priors-data` (src/lib/data-cache-tag.ts)
- * The site trusts the pointer only while it was confirmed in the last 50 minutes (src/data/load.ts), so a job that stops
- * writing it degrades to reading the branch, never to frozen data.
+ * The site trusts the pointer only while it was confirmed in the last 13 hours (src/data/load.ts), so a job that stops
+ * writing it degrades to reading the branch, never to frozen data. The scheduled job does all three itself
+ * (scripts/scrape/publish.ts, housekeeping.ts); this file is the same by hand.
  *
  * Auth: the Vercel CLI's login on this Mac. Its token is short-lived and refreshed by any CLI call, so this runs
  * `vercel whoami` first. Vercel does not let that login mint a long-lived token. The token is never printed.

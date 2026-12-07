@@ -291,20 +291,26 @@ const source: Source = {
     const pageHtml = new Map<string, string>([[iiUrl, iiHtml]]);
     const queue = evaluationSlugs.filter((slug) => slug !== "artificial-analysis-intelligence-index");
     const pageFailures: string[] = [];
-    await Promise.all(Array.from({ length: 4 }, async () => {
+    // The methodology and trends pages are read beside the evaluation pages, not after them.
+    const methodology = ctx.fetchText(`${ORIGIN}/methodology/intelligence-benchmarking`), trends = ctx.fetchText(`${ORIGIN}/trends`).catch(() => undefined);
+    methodology.catch(() => {}); // awaited below; a failure there fails the scrape, not the process
+    // Pages are kept in the order the site lists them, whichever answers first: what follows reads them in that order.
+    const pages = new Map<string, string | undefined>(queue.map((slug) => [slug, undefined]));
+    await Promise.all(Array.from({ length: 8 }, async () => {
       for (let slug = queue.shift(); slug; slug = queue.shift()) {
-        const url = `${ORIGIN}/evaluations/${slug}`;
-        try {
-          const html = await ctx.fetchText(url);
-          pageHtml.set(url, html);
-          raw[`evaluation-${slug}.html`] = html;
-        } catch { pageFailures.push(url); }
+        try { pages.set(slug, await ctx.fetchText(`${ORIGIN}/evaluations/${slug}`)); } catch { /* listed as a failure below */ }
       }
     }));
-    raw["methodology.html"] = await ctx.fetchText(`${ORIGIN}/methodology/intelligence-benchmarking`);
+    for (const [slug, html] of pages) {
+      const url = `${ORIGIN}/evaluations/${slug}`;
+      if (html === undefined) { pageFailures.push(url); continue; }
+      pageHtml.set(url, html);
+      raw[`evaluation-${slug}.html`] = html;
+    }
+    raw["methodology.html"] = await methodology;
     // The Progress Index (one capability scale across model generations) is charted on /trends from its own payload.
-    let trendsHtml = "";
-    try { trendsHtml = await ctx.fetchText(`${ORIGIN}/trends`); raw["trends.html"] = trendsHtml; } catch { notes.push("trends page unavailable; no Progress Index this run"); }
+    const trendsHtml = await trends ?? "";
+    if (trendsHtml) raw["trends.html"] = trendsHtml; else notes.push("trends page unavailable; no Progress Index this run");
     raw["evaluation-pages.json"] = JSON.stringify({ urls: [...pageHtml.keys()], failures: pageFailures });
     if (pageFailures.length) notes.push(`evaluation page failures: ${pageFailures.join(", ")}`);
     const manifests = new Map<string, Manifest>();
@@ -314,15 +320,22 @@ const source: Source = {
     ctx.log(`found ${manifests.size} data manifests`);
 
     // Two extras on pages of their own. Losing one this run loses only that column, never the scrape.
-    const extra = async <T>(path: string, pick: (json: Json) => T | undefined): Promise<T | undefined> => {
+    const extra = async <T>(path: string, pick: (json: Json) => T | undefined): Promise<{ value?: T; note?: string }> => {
       try {
-        for (const m of findManifests(await ctx.fetchText(`${ORIGIN}${path}`))) { const found = pick((await fetchDecrypt(m)).json); if (found !== undefined) return found; }
-        notes.push(`no data found on ${path}`);
-      } catch (e) { notes.push(`${path} unavailable: ${e instanceof Error ? e.message : e}`); }
-      return undefined;
+        for (const m of findManifests(await ctx.fetchText(`${ORIGIN}${path}`))) { const found = pick((await fetchDecrypt(m)).json); if (found !== undefined) return { value: found }; }
+        return { note: `no data found on ${path}` };
+      } catch (e) { return { note: `${path} unavailable: ${e instanceof Error ? e.message : e}` }; }
     };
-    const apiDefaults = new Set(await extra<string[]>("/?highlights=default-effort", (j) => Array.isArray(j?.defaultEffortHighlightedIds) ? j.defaultEffortHighlightedIds : undefined) ?? []);
-    const endpoints = await extra<EndpointRow[]>("/leaderboards/providers", (j) => Array.isArray(j) && j[0]?.hostApiId && j[0]?.performance ? j : undefined) ?? [];
+    // The two extras and the data files are read at once (the files six at a time), then used in the order the pages named them.
+    const files = [...manifests.values()], todo = files.map((_, i) => i), decrypted: { json: Json; text: string }[] = [];
+    const [defaultEffort, providerTable] = await Promise.all([
+      extra<string[]>("/?highlights=default-effort", (j) => Array.isArray(j?.defaultEffortHighlightedIds) ? j.defaultEffortHighlightedIds : undefined),
+      extra<EndpointRow[]>("/leaderboards/providers", (j) => Array.isArray(j) && j[0]?.hostApiId && j[0]?.performance ? j : undefined),
+      Promise.all(Array.from({ length: Math.min(6, files.length) }, async () => { for (let i = todo.shift(); i !== undefined; i = todo.shift()) decrypted[i] = await fetchDecrypt(files[i]); })),
+    ]);
+    for (const x of [defaultEffort, providerTable]) if (x.note) notes.push(x.note);
+    const apiDefaults = new Set(defaultEffort.value ?? []);
+    const endpoints = providerTable.value ?? [];
     const providersByRelease = aaProviderRows(endpoints as Json[]), providersGiven = new Set<string>();
     raw["default-effort.json"] = JSON.stringify([...apiDefaults]);
     raw["endpoint-error-rates.json"] = JSON.stringify(endpoints.map((e) => ({ slug: e.model?.slug, host: e.host, endpointErrorRate: e.performance?.endpointErrorRate })));
@@ -331,8 +344,8 @@ const source: Source = {
     let hosts: Json[] | undefined; // per-provider endpoints
     let evalModels: Json[] | undefined; // /evaluations/* shared payload
     const progress = new Map<string, number>(); // /trends: Progress Index score by model id
-    for (const m of manifests.values()) {
-      const { json, text } = await fetchDecrypt(m);
+    for (const [i, m] of files.entries()) {
+      const { json, text } = decrypted[i];
       const name = m.path.replace(/^\/data\//, "").replace(/\.txt$/, "");
       const j = json as { models?: Json[] };
       if (Array.isArray(json) && json[0]?.hostId) { hosts = json; raw[`hosts-${name}.json`] = text; }
