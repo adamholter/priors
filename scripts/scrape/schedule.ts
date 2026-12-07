@@ -126,7 +126,10 @@ export function tried(s: SourceState, quick: number, now: number) {
 }
 /** A failed source that did not answer inside its retry either: a failed attempt like any other, so it moves on to the slower retries (planTick). */
 export function unanswered(s: SourceState | undefined) { if (s?.ok === false) s.fails = (s.fails ?? 1) + 1; }
-/** A probe said "changed" and the scrape after it returned the same result: two of these and the source is checked by scraping. */
+/**
+ * A probe said "changed" and the scrape after it returned the same result. Two of these with no answer of "unchanged"
+ * between them (job.ts clears the count on one) and the source is noisy: its pages differ on every load.
+ */
 export function missed(s: SourceState, now: number) {
   const was = s.probeMisses ?? 0;
   s.probeMisses = Math.min(3, was + 1);
@@ -142,6 +145,8 @@ export function steady(s: SourceState, now: number) {
   if (now - (s.missAt ?? 0) < Math.min(8 * DAY, 6 * HOUR * 2 ** Math.max(1, s.relapses ?? 1))) return;
   s.probeMisses!--; s.missAt = now;
 }
+/** A probe's answer of "unchanged": it ends a run of misses, or for a source already noisy is a step back toward the fast lane when one is due. */
+export function unchanged(s: SourceState, now: number) { if (noisy(s)) steady(s, now); else if (s.probeMisses) s.probeMisses = 0; }
 /** An address not answered when its round ended is carried by an answer this recent: the round before, and no further back. */
 export const carryMs = (lane: Lane, c: Cadence) => (lane === "fast" ? 20 * MIN : lane === "sweep" ? c.sweepMs + 20 * MIN : 0);
 

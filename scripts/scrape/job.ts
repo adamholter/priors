@@ -16,7 +16,7 @@ import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { Source } from "../../src/data/types";
 import { askable, immutableUrl, newStats, Prober, Sessions, type SourceVerdict, type Verdict } from "./probe";
-import { addSpend, asked, BUDGET_MS, cadence, carryMs, DEADLINE, FAST_OK, measured, missed, noisy, planTick, RETRY_DEADLINE, SLACK, SOFT, spent24, steady, tried, unanswered, type Check } from "./schedule";
+import { addSpend, asked, BUDGET_MS, cadence, carryMs, DEADLINE, FAST_OK, measured, missed, noisy, planTick, RETRY_DEADLINE, SLACK, SOFT, spent24, steady, tried, unanswered, unchanged, type Check } from "./schedule";
 import { cacheDir, loadState, readJson, saveState, writeJson, type Lane } from "./source-cache";
 import type { SourceRunOut } from "./source-run";
 
@@ -230,8 +230,10 @@ export async function runJob(o: JobOptions = {}): Promise<{ exit: number; ledger
     const late = v.verdict === "unknown" || (v.verdict === "same" && v.ms > DEADLINE[a.lane]);
     if ((!late || !stalled.has(a.lane)) && (a.lane !== "fast" || pure)) measured(s, a.lane, late ? undefined : v.ms, now);
     if (v.verdict === "same" && !v.carried) s.checkedAt = now;
-    // A noisy source whose addresses answer the same again: a step back toward the fast lane, when it is due one.
-    if (v.verdict === "same" && !v.carried && noisy(s)) steady(s, now);
+    // An answer of "unchanged" ends a run of misses: a page that differs on every load never gives one, while a site that
+    // changes something its scores do not depend on (a model added to a list on every page) gives one at the next ask.
+    // For a source already noisy it is a step back toward the fast lane, when it is due one.
+    if (v.verdict === "same" && !v.carried) unchanged(s, now);
   }
   for (const a of plan.trial) {
     const s = state.sources[a.id], v = verdicts.get(a.id)!;

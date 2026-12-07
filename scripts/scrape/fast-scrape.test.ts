@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import type { ScrapeResult } from "../../src/data/types";
 import { bodyFile, bodyHash, firstDifference, inputKey, noiseIn, recording, recordPageResponse, sha, siteOf, unsafeUrl, type Input, type Recording } from "./fetch-record";
 import { immutableUrl, Prober, Sessions } from "./probe";
-import { cadence, DEADLINE, kindOf, laneOf, measured, missed, noisy, planTick, spent24, steady, addSpend, tried, unanswered, BUDGET_MS, HOUR, DAY } from "./schedule";
+import { cadence, DEADLINE, kindOf, laneOf, measured, missed, noisy, planTick, spent24, steady, addSpend, tried, unanswered, unchanged, BUDGET_MS, HOUR, DAY } from "./schedule";
 import { bodiesDir, replayFrom } from "./source-run";
 import { announce, failingNote, isoLocal } from "./scheduled";
 import { freshIn, loadResult, loadState, recordScrape, saveState, stableResultHash, type CacheState, type SourceState } from "./source-cache";
@@ -526,6 +526,20 @@ describe("schedule", () => {
     const sweep = planTick(state([ahead]), now + 2 * HOUR, { date, cadence: c });
     expect([...sweep.read.keys()]).toEqual(["ahead"]);
     expect(sweep.scrape).toEqual([]);
+  });
+  it("a site that now and then changes something its scores do not depend on is not noisy: an unchanged answer between two misses clears the count", () => {
+    // Artificial Analysis adds a model to the list on every page: every page changes, the scores do not. Fifteen minutes on it answers "unchanged".
+    const aa = src({ lane: "fast", replayable: true });
+    missed(aa, now); unchanged(aa, now + 15 * 60_000); missed(aa, now + 3 * HOUR); unchanged(aa, now + 3 * HOUR + 15 * 60_000);
+    expect(noisy(aa)).toBe(false);
+    expect(laneOf(aa)).toBe("fast");
+    // A page that differs on every load never answers "unchanged" between its misses.
+    const page = src({ lane: "fast", replayable: true });
+    missed(page, now); missed(page, now + 15 * 60_000);
+    expect(noisy(page)).toBe(true);
+    // Once noisy, an unchanged answer is a step back only when one is due.
+    unchanged(page, now + HOUR); expect(noisy(page)).toBe(true);
+    unchanged(page, now + 13 * HOUR); expect(noisy(page)).toBe(false);
   });
   it("a failed source whose retry runs out of time has failed again: after two it leaves the sweeps for the slower retries", () => {
     const hung = src({ id: "hung", ok: false, fails: 1, failingSince: now - HOUR });
