@@ -41,7 +41,7 @@ export const UNCONFIRMED: Record<Lane, number> = { fast: 2 * HOUR, sweep: 8 * HO
 export const RETRY_DEADLINE = 2_000;
 /**
  * A lane's round ends before its deadline once, from this many ms in, the only addresses still unanswered are a few
- * (a fifth of their source's, or its one) that answered "unchanged" in the round before: those are carried once, and
+ * (half of their source's, or its one) that answered "unchanged" in the round before: those are carried once, and
  * the next round waits for them. So every address is confirmed at least every other round, most of them every round.
  */
 export const SOFT: Partial<Record<Lane, number>> = { fast: 200, sweep: 600 };

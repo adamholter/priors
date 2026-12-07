@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { ScrapeResult } from "../../src/data/types";
 import { bodyFile, bodyHash, firstDifference, inputKey, noiseIn, recording, recordPageResponse, sha, siteOf, unsafeUrl, type Input, type Recording } from "./fetch-record";
-import { immutableUrl, Prober, Sessions } from "./probe";
+import { carryLimit, immutableUrl, Prober, Sessions } from "./probe";
 import { cadence, countsAsTrial, DEADLINE, FAST_OK, kindOf, laneOf, measured, missed, noisy, planTick, spent24, steady, addSpend, tried, unanswered, unchanged, BUDGET_MS, HOUR, DAY } from "./schedule";
 import { bodiesDir, replayFrom } from "./source-run";
 import { announce, failingNote, isoLocal } from "./scheduled";
@@ -127,6 +127,15 @@ describe("probe", () => {
     p.deadline();
     expect((await both).map((r) => r.verdict)).toEqual(["unknown", "unknown"]);
     expect(calls).toBe(1);
+  });
+  it("up to half of a source's addresses may be carried for one round; more than half may not", async () => {
+    expect([carryLimit(1), carryLimit(2), carryLimit(5), carryLimit(56)]).toEqual([1, 1, 2, 28]);
+    const now = 1_000_000_000_000;
+    const hang = (late: string[]) => (u: URL, _h: Record<string, string>, signal: AbortSignal) => late.includes(u.pathname) ? new Promise<never>((_ok, no) => signal.addEventListener("abort", () => no(new Error("deadline")))) : Promise.resolve({ status: 304, headers: {}, body: Buffer.alloc(0) });
+    const six = () => ["a", "b", "c", "d", "e", "f"].map((n) => input({ url: `https://a.test/${n}`, sameAt: now - 15 * 60_000 }));
+    const run = async (late: string[]) => { const p = new Prober(undefined, hang(late)); const r = p.source(six(), { now, carryMs: 20 * 60_000 }); setTimeout(() => p.deadline(), 5); return r; };
+    expect(await run(["/d", "/e", "/f"])).toMatchObject({ verdict: "same", carried: 3 });
+    expect((await run(["/c", "/d", "/e", "/f"])).verdict).toBe("unknown");
   });
   it("a source is changed if any address is; an address late once is carried by a recent answer, late twice is not", async () => {
     const now = 1_000_000_000_000;

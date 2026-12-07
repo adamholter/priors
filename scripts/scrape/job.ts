@@ -15,7 +15,7 @@
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { Source } from "../../src/data/types";
-import { askable, immutableUrl, newStats, Prober, Sessions, type SourceVerdict, type Verdict } from "./probe";
+import { askable, carryLimit, immutableUrl, newStats, Prober, Sessions, type SourceVerdict, type Verdict } from "./probe";
 import { addSpend, asked, BUDGET_MS, cadence, carryMs, DEADLINE, FAST_OK, measured, missed, noisy, planTick, RETRY_DEADLINE, SLACK, SOFT, spent24, steady, tried, unanswered, unchanged, countsAsTrial, type Check } from "./schedule";
 import { cacheDir, loadState, readJson, saveState, writeJson, type Lane } from "./source-cache";
 import type { SourceRunOut } from "./source-run";
@@ -127,7 +127,7 @@ export async function runJob(o: JobOptions = {}): Promise<{ exit: number; ledger
     const p = askedBy.get(a.id), ins = asked(state.sources[a.id]).filter(askable);
     if (!p) return false;
     const open = ins.filter((i) => !p.answer(i));
-    return open.length <= Math.max(1, ins.length / 5) && open.every((i) => (i.sameAt ?? 0) >= now - carryMs(a.lane, c));
+    return open.length <= carryLimit(ins.length) && open.every((i) => (i.sameAt ?? 0) >= now - carryMs(a.lane, c));
   };
   const softLanes = new Set(plan.lanes.filter((l) => SOFT[l] !== undefined && plan.ask.some((a) => a.lane === l)));
   const soft = softLanes.size ? setInterval(() => {

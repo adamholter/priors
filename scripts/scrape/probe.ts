@@ -178,6 +178,12 @@ class Site {
   close() { void this.h2?.then((s) => s?.destroy()); this.agent?.destroy(); }
 }
 
+/**
+ * How many of a source's addresses a round may leave unanswered when each answered "unchanged" the round before: half
+ * of them (a single address: that one). Every address is then confirmed at least every other round, and a change that
+ * shows on all of a site's pages (a model added to a list they all carry) is seen in whichever half answers.
+ */
+export const carryLimit = (addresses: number) => Math.max(1, Math.floor(addresses / 2));
 /** A round of probes sharing connections and one deadline. */
 export class Prober {
   private sites = new Map<string, Site>();
@@ -272,7 +278,7 @@ export class Prober {
       return r;
     }));
     const late = live.filter((_, k) => results[k].verdict === "unknown");
-    const carried = late.length > 0 && late.length <= Math.max(1, live.length / 5) && late.every((i) => (i.sameAt ?? 0) >= now - (opts.carryMs ?? 0));
+    const carried = late.length > 0 && late.length <= carryLimit(live.length) && late.every((i) => (i.sameAt ?? 0) >= now - (opts.carryMs ?? 0));
     const verdict: Verdict = results.some((r) => r.verdict === "changed") ? "changed" : !late.length || carried ? "same" : "unknown";
     const answered = results.filter((r) => r.verdict !== "unknown");
     return { verdict, ms: answered.reduce((m, r) => Math.max(m, r.ms), 0), bytes: results.reduce((n, r) => n + r.bytes, 0),
