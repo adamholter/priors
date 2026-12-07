@@ -84,8 +84,11 @@ export const noisy = (s: SourceState) => (s.probeMisses ?? 0) >= 2;
 /** The addresses asked for this source. */
 export const asked = (s: SourceState) => (s.watching?.length ? s.watching : s.inputs);
 
-/** An answer this quick (ms) in a trial counts toward the fast lane. */
-export const FAST_OK = 300;
+/**
+ * An answer this quick (ms) in a trial counts toward the fast lane. Artificial Analysis answers 55 pages in 270 to 435 ms
+ * and belongs in it; at 300 it failed every trial and was asked with the sweeps.
+ */
+export const FAST_OK = 450;
 /** Bytes a lane will download to compare a page that offers no validator. */
 export const fastBytes = (s: SourceState) => probeBytes(asked(s)) <= FAST_BYTES;
 
@@ -118,11 +121,11 @@ export function measured(s: SourceState, lane: Lane, ms: number | undefined, now
   s.checkMs = Math.round(s.checkMs === undefined ? ms : 0.6 * s.checkMs + 0.4 * ms);
 }
 
-/** A trial's outcome: answering quickly twice running (nine in ten of its addresses, for a source with many) earns the fast lane; otherwise it waits two hours for the next try. */
+/** A trial's outcome: answering quickly twice running (nine in ten of its addresses, for a source with many) earns the fast lane; otherwise it waits six hours for the next try (a run with a trial in it waits for the trial). */
 export function tried(s: SourceState, quick: number, now: number) {
   s.triedAt = now;
   if (quick >= 0.9) { s.quick = (s.quick ?? 0) + 1; if (s.quick >= 2) { s.lane = "fast"; s.quick = 0; s.late = 0; } }
-  else { s.quick = 0; s.trialAfter = now + 2 * HOUR; }
+  else { s.quick = 0; s.trialAfter = now + 6 * HOUR; }
 }
 /** A failed source that did not answer inside its retry either: a failed attempt like any other, so it moves on to the slower retries (planTick). */
 export function unanswered(s: SourceState | undefined) { if (s?.ok === false) s.fails = (s.fails ?? 1) + 1; }

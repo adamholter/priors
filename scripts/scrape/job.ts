@@ -133,7 +133,7 @@ export async function runJob(o: JobOptions = {}): Promise<{ exit: number; ledger
   const soft = softLanes.size ? setInterval(() => {
     const t = performance.now() - t0;
     for (const lane of softLanes) {
-      if (t < SOFT[lane]! || (lane === "fast" && plan.trial.length && t < FAST_OK)) continue;
+      if (t < SOFT[lane]! || (lane === "fast" && t < FAST_OK && plan.trial.some((a) => !verdicts.has(a.id)))) continue;
       if (!plan.ask.every((a) => a.lane !== lane || verdicts.has(a.id) || carriable(a))) continue;
       softLanes.delete(lane); probers.get(lane)!.deadline(); if (lane === "fast") trying?.deadline();
     }

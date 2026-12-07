@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import type { ScrapeResult } from "../../src/data/types";
 import { bodyFile, bodyHash, firstDifference, inputKey, noiseIn, recording, recordPageResponse, sha, siteOf, unsafeUrl, type Input, type Recording } from "./fetch-record";
 import { immutableUrl, Prober, Sessions } from "./probe";
-import { cadence, DEADLINE, kindOf, laneOf, measured, missed, noisy, planTick, spent24, steady, addSpend, tried, unanswered, unchanged, BUDGET_MS, HOUR, DAY } from "./schedule";
+import { cadence, DEADLINE, FAST_OK, kindOf, laneOf, measured, missed, noisy, planTick, spent24, steady, addSpend, tried, unanswered, unchanged, BUDGET_MS, HOUR, DAY } from "./schedule";
 import { bodiesDir, replayFrom } from "./source-run";
 import { announce, failingNote, isoLocal } from "./scheduled";
 import { freshIn, loadResult, loadState, recordScrape, saveState, stableResultHash, type CacheState, type SourceState } from "./source-cache";
@@ -480,7 +480,7 @@ describe("schedule", () => {
     measured(s, "fast", 240, now); measured(s, "fast", undefined, now); expect(laneOf(s)).toBe("fast"); // not two running
     measured(s, "fast", undefined, now); expect(laneOf(s)).toBe("sweep");
     expect(s.trialAfter).toBe(now + 6 * HOUR);
-    const slow = src({ checkMs: 900 }); tried(slow, 0.5, now); expect(slow.trialAfter).toBe(now + 2 * HOUR);
+    const slow = src({ checkMs: 900 }); tried(slow, 0.5, now); expect(slow.trialAfter).toBe(now + 6 * HOUR);
     expect(laneOf(src({ checkMs: 2_000 }))).toBe("slow");
     expect(laneOf(src({ checkMs: 9_000 }))).toBe("heavy");
     expect(laneOf(src({ unprobeable: ["page POST x"], ms: 900 }))).toBe("sweep");
@@ -554,6 +554,15 @@ describe("schedule", () => {
     // Once noisy, an unchanged answer is a step back only when one is due.
     unchanged(page, now + HOUR); expect(noisy(page)).toBe(true);
     unchanged(page, now + 13 * HOUR); expect(noisy(page)).toBe(false);
+  });
+  it("a source whose pages take 0.4 s to answer (Artificial Analysis) is quick enough for the fast lane", async () => {
+    const p = new Prober(undefined, async () => { await new Promise((r) => setTimeout(r, 400)); return { status: 304, headers: {}, body: Buffer.alloc(0) }; });
+    const v = await p.source([{ url: "https://aa.test/models", hash: "h", bytes: 9, etag: '"e"' }, { url: "https://aa.test/trends", hash: "h", bytes: 9, etag: '"e"' }], { quickMs: FAST_OK });
+    expect(v.quick).toBe(1);
+    const aa = src({ checkMs: 400 });
+    tried(aa, v.quick, now); tried(aa, v.quick, now);
+    expect(laneOf(aa)).toBe("fast");
+    expect(FAST_OK).toBeLessThan(DEADLINE.fast);
   });
   it("a failed source whose retry runs out of time has failed again: after two it leaves the sweeps for the slower retries", () => {
     const hung = src({ id: "hung", ok: false, fails: 1, failingSince: now - HOUR });
