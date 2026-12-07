@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import type { ScrapeResult } from "../../src/data/types";
 import { bodyFile, bodyHash, firstDifference, inputKey, noiseIn, recording, recordPageResponse, sha, siteOf, unsafeUrl, type Input, type Recording } from "./fetch-record";
 import { immutableUrl, Prober, Sessions } from "./probe";
-import { cadence, DEADLINE, FAST_OK, kindOf, laneOf, measured, missed, noisy, planTick, spent24, steady, addSpend, tried, unanswered, unchanged, BUDGET_MS, HOUR, DAY } from "./schedule";
+import { cadence, countsAsTrial, DEADLINE, FAST_OK, kindOf, laneOf, measured, missed, noisy, planTick, spent24, steady, addSpend, tried, unanswered, unchanged, BUDGET_MS, HOUR, DAY } from "./schedule";
 import { bodiesDir, replayFrom } from "./source-run";
 import { announce, failingNote, isoLocal } from "./scheduled";
 import { freshIn, loadResult, loadState, recordScrape, saveState, stableResultHash, type CacheState, type SourceState } from "./source-cache";
@@ -563,6 +563,8 @@ describe("schedule", () => {
     tried(aa, v.quick, now); tried(aa, v.quick, now);
     expect(laneOf(aa)).toBe("fast");
     expect(FAST_OK).toBeLessThan(DEADLINE.fast);
+    // A trial that found the site changed (it was sending whole pages) is not held against it; a late or unchanged answer is a trial.
+    expect([countsAsTrial("changed"), countsAsTrial("same"), countsAsTrial("unknown")]).toEqual([false, true, true]);
   });
   it("a failed source whose retry runs out of time has failed again: after two it leaves the sweeps for the slower retries", () => {
     const hung = src({ id: "hung", ok: false, fails: 1, failingSince: now - HOUR });

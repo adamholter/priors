@@ -150,6 +150,8 @@ export function steady(s: SourceState, now: number) {
 }
 /** A probe's answer of "unchanged": it ends a run of misses, or for a source already noisy is a step back toward the fast lane when one is due. */
 export function unchanged(s: SourceState, now: number) { if (noisy(s)) steady(s, now); else if (s.probeMisses) s.probeMisses = 0; }
+/** Whether a trial's answer says how quick the source is: one that found the pages changed was reading bodies, and does not. */
+export const countsAsTrial = (verdict: "same" | "changed" | "unknown") => verdict !== "changed";
 /** An address not answered when its round ended is carried by an answer this recent: the round before, and no further back. */
 export const carryMs = (lane: Lane, c: Cadence) => (lane === "fast" ? 20 * MIN : lane === "sweep" ? c.sweepMs + 20 * MIN : 0);
 

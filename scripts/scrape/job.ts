@@ -16,7 +16,7 @@ import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { Source } from "../../src/data/types";
 import { askable, immutableUrl, newStats, Prober, Sessions, type SourceVerdict, type Verdict } from "./probe";
-import { addSpend, asked, BUDGET_MS, cadence, carryMs, DEADLINE, FAST_OK, measured, missed, noisy, planTick, RETRY_DEADLINE, SLACK, SOFT, spent24, steady, tried, unanswered, unchanged, type Check } from "./schedule";
+import { addSpend, asked, BUDGET_MS, cadence, carryMs, DEADLINE, FAST_OK, measured, missed, noisy, planTick, RETRY_DEADLINE, SLACK, SOFT, spent24, steady, tried, unanswered, unchanged, countsAsTrial, type Check } from "./schedule";
 import { cacheDir, loadState, readJson, saveState, writeJson, type Lane } from "./source-cache";
 import type { SourceRunOut } from "./source-run";
 
@@ -237,7 +237,8 @@ export async function runJob(o: JobOptions = {}): Promise<{ exit: number; ledger
   }
   for (const a of plan.trial) {
     const s = state.sources[a.id], v = verdicts.get(a.id)!;
-    if (!stalled.has("fast")) tried(s, v.quick, now);
+    // A trial that lands on a change says nothing about how quickly the source answers "unchanged" (it was sending bodies): it is tried again.
+    if (!stalled.has("fast") && countsAsTrial(v.verdict)) tried(s, v.quick, now);
     if (v.verdict === "same") s.checkedAt = now;
   }
   if (stalled.size) reasons.push(`most of the ${[...stalled].join(" and ")} lane answered late`);
