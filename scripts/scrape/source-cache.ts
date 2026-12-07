@@ -160,11 +160,14 @@ export const HOLD_MS = 3_600_000;
 export function recordScrape(state: CacheState, id: string, file: string, run: { result?: ScrapeResult; error?: string; inputs: Input[]; watching?: Input[]; unprobeable: string[]; live?: boolean; ms: number; at: number; code?: string; /** It read answers this run already had. */ replayed?: boolean; replayable?: boolean }): { changed: boolean; statusChanged: boolean; fresh: Fresh; held?: string[] } {
   const prev = state.sources[id];
   const none: Fresh = { labels: [], benchmarks: [], discoveries: [] };
-  // Addresses that differ from last time's although the result did not (a cache-buster, a dated path): asking the old ones again proves nothing.
+  // Addresses that differ from last time's although the result did not (a cache-buster, a dated path): asking the old ones
+  // again proves nothing. Not when an address it read both times changed (a page that now names other files: asking that
+  // page says so), and not when other code read it (the code chose other addresses).
   const unprobeable = [...run.unprobeable];
-  if (run.result && prev?.ok && prev.inputs.length && run.inputs.length && !run.watching?.length) {
-    const before = new Set(prev.inputs.map((i) => i.url));
-    if (run.inputs.some((i) => !before.has(i.url)) && prev.hash === stableResultHash(run.result)) unprobeable.push("its addresses change between runs");
+  if (run.result && prev?.ok && prev.inputs.length && run.inputs.length && !run.watching?.length && (!run.code || run.code === prev.code)) {
+    const before = new Map(prev.inputs.map((i) => [i.url, i.hash]));
+    const added = run.inputs.some((i) => !before.has(i.url)), announced = run.inputs.some((i) => before.has(i.url) && before.get(i.url) !== i.hash);
+    if (added && !announced && prev.hash === stableResultHash(run.result)) unprobeable.push("its addresses change between runs");
   }
   if (!run.inputs.length && !run.watching?.length && !unprobeable.length) unprobeable.push("read nothing over plain HTTP");
   // What a scrape does not decide stays: how the source is scheduled and how far its probes are trusted.

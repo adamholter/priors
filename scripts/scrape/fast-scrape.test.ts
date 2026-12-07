@@ -421,6 +421,20 @@ describe("source cache", () => {
     run(result(["GPT-6", "Kimi K4"]), undefined, ["https://a.test/2"]);
     expect(st.sources.s.unprobeable).toContain("its addresses change between runs");
   });
+  it("new addresses are no worry when a page read both times changed and named them, or when other code chose them", () => {
+    const st = empty(), page = (hash: string): Input => ({ url: "https://a.test/article", hash, bytes: 9 }), chunk = (name: string): Input => ({ url: `https://a.test/_next/${name}.js`, hash: "c", bytes: 9 });
+    const rec = (inputs: Input[], code?: string) => recordScrape(st, "n", "n.ts", { result: result(["A"]), inputs, unprobeable: [], ms: 1, at: 1, code });
+    rec([page("p1"), chunk("old")], "c1");
+    // The site was deployed again: the article names another chunk, and the article's own bytes say so.
+    rec([page("p2"), chunk("new")], "c1");
+    expect(st.sources.n.unprobeable).toEqual([]);
+    // The article is byte for byte the same and still another file was read: the source made that address up (a date, a counter).
+    rec([page("p2"), chunk("newer")], "c1");
+    expect(st.sources.n.unprobeable).toEqual(["its addresses change between runs"]);
+    // Other code reads other addresses (Benchmark Heaven moved from the site's API to the repository's file).
+    rec([{ url: "https://raw.test/dataset.json", hash: "d", bytes: 9 }], "c2");
+    expect(st.sources.n.unprobeable).toEqual([]);
+  });
   it("notes do not count as a change; scores and announcements do; a new board or announcement is named", () => {
     const a = result(["x"]);
     expect(stableResultHash({ ...a, notes: ["other"], raw: {} })).toBe(stableResultHash(a));
