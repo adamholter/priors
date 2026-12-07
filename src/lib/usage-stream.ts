@@ -25,7 +25,7 @@ export function usageData(snapshot: Snapshot): UsageData | null {
 }
 
 export interface UsageSeries { id: string; name: string; labId?: string; /** Share of that day's turns, percent. */ share: number[]; /** Turns that day. */ turns: number[] }
-export interface UsageRow { id: string; name: string; labId?: string; perDay: number; share: number; /** Change in share, percentage points, first days to last days of the window. */ change: number }
+export interface UsageRow { id: string; name: string; labId?: string; perDay: number; share: number; /** Change in share, percentage points, first days to last days of the window. */ change: number; /** Other's listed models, biggest first (the turns under the listing floor stay in Other's total only). */ members?: UsageRow[] }
 
 /** The biggest `top` models by turns, then everything else as one "Other" series; rows for the table. */
 export function usageStack(data: UsageData, top = 9): { series: UsageSeries[]; rows: UsageRow[] } {
@@ -38,6 +38,8 @@ export function usageStack(data: UsageData, top = 9): { series: UsageSeries[]; r
   // Days with traffic only; the edges are averaged over three days so one quiet day does not set the change.
   const live = data.totals.map((t, i) => (t > 0 ? i : -1)).filter((i) => i >= 0);
   const edge = (s: UsageSeries, idx: number[]) => (idx.length ? sum(idx.map((i) => s.share[i])) / idx.length : 0);
-  const rows = series.map((s): UsageRow => ({ id: s.id, name: s.name, labId: s.labId, perDay: sum(s.turns) / data.days.length, share: (sum(s.turns) / all) * 100, change: edge(s, live.slice(-3)) - edge(s, live.slice(0, 3)) }));
+  const row = (s: UsageSeries): UsageRow => ({ id: s.id, name: s.name, labId: s.labId, perDay: sum(s.turns) / data.days.length, share: (sum(s.turns) / all) * 100, change: edge(s, live.slice(-3)) - edge(s, live.slice(0, 3)) });
+  const members = data.models.slice(top).map((m) => row({ id: m.id, name: m.name, labId: m.labId, turns: m.daily, share: m.daily.map(pct) }));
+  const rows = series.map((s) => (s.id === "other" && members.length ? { ...row(s), members } : row(s)));
   return { series, rows };
 }

@@ -6,8 +6,8 @@ import { countUsage, foldModelId, MIN_USAGE_TURNS, t3Usage, type T3UsageRows } f
 
 describe("T3 Code usage", () => {
   it("folds the route a harness took into the model", () => {
-    expect(["claude-opus-5-5[1m]", "github-copilot/claude-opus-5.5", "claude-cli/claude-opus-5-5", "us.openai.gpt-6.1-terra", "openai.gpt-5.6-sol", "gpt-5.6-luna-us-sovereign", "openai/gpt-6.2-astra-ultrafast", "gemini-4-neon-high", "antigravity/gemini-4-neon", "swe-2-flash-medium"].map(foldModelId))
-      .toEqual(["claude-opus-5-5", "claude-opus-5.5", "claude-opus-5-5", "gpt-6.1-terra", "gpt-5.6-sol", "gpt-5.6-luna", "gpt-6.2-astra", "gemini-4-neon", "gemini-4-neon", "swe-2-flash"]);
+    expect(["claude-opus-5-5[1m]", "github-copilot/claude-opus-5.5", "claude-cli/claude-opus-5-5", "us.openai.gpt-6.1-terra", "openai.gpt-5.6-sol", "gpt-5.6-luna-us-sovereign", "openai/gpt-6.2-astra-ultrafast", "gemini-4-neon-high", "antigravity/gemini-4-neon", "vertex:gemini-4-neon", "google/antigravity-gemini-3.8-flash", "swe-2-flash-medium"].map(foldModelId))
+      .toEqual(["claude-opus-5-5", "claude-opus-5.5", "claude-opus-5-5", "gpt-6.1-terra", "gpt-5.6-sol", "gpt-5.6-luna", "gpt-6.2-astra", "gemini-4-neon", "gemini-4-neon", "gemini-4-neon", "gemini-3.8-flash", "swe-2-flash"]);
   });
 
   const rows: T3UsageRows = [

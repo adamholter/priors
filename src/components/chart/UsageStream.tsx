@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState, type ReactNode } from "react";
+import { IconChevronRight } from "@tabler/icons-react";
 import type { EChartsOption } from "echarts";
 import type { Lab, Snapshot } from "@/data/types";
 import { markColor, textSize, useChartPalette, useEChart, type ChartPalette } from "./echarts";
@@ -84,19 +85,27 @@ export function UsageStream({ snapshot, labs, extra }: { snapshot: Snapshot; lab
   );
 }
 
+const COLS = "grid grid-cols-[18px_minmax(0,1fr)_52px_50px_62px] gap-x-2 items-center";
+const change = (c: number) => <span className={`num text-right ${c >= 0.05 ? "text-good" : c <= -0.05 ? "text-danger" : "text-grey"}`}>{Math.abs(c) < 0.05 ? "0.0" : `${c > 0 ? "+" : "−"}${Math.abs(c).toFixed(1)}`}pp</span>;
+
+/** The window's averages beside the chart. Other opens into the models it holds, so a lab with a small share can still be found. */
 function UsageTable({ rows, colors }: { rows: UsageRow[]; colors: string[] }) {
+  const [open, setOpen] = useState(false);
   return (
     <div className="max-sm:px-4 text-[12.5px]">
-      <div className="grid grid-cols-[18px_minmax(0,1fr)_52px_50px_62px] gap-x-2 cap pb-1.5 border-b hairline"><span /><span>Model</span><span className="text-right">Per day</span><span className="text-right">Share</span><span className="text-right">Change</span></div>
-      {rows.map((r, i) => (
-        <div key={r.id} className="grid grid-cols-[18px_minmax(0,1fr)_52px_50px_62px] gap-x-2 items-center py-1.5 border-b hairline">
-          <span className="cap">{r.id === "other" ? "" : i + 1}</span>
-          <span className="flex items-center gap-1.5 min-w-0"><i aria-hidden="true" className="inline-block w-2 h-2 rounded-full shrink-0" style={{ background: colors[i] }} /><span className="truncate">{r.name}</span></span>
-          <span className="num text-right">{compact(r.perDay)}</span>
-          <span className="num text-right">{r.share.toFixed(1)}%</span>
-          <span className={`num text-right ${r.change >= 0.05 ? "text-good" : r.change <= -0.05 ? "text-danger" : "text-grey"}`}>{Math.abs(r.change) < 0.05 ? "0.0" : `${r.change > 0 ? "+" : "−"}${Math.abs(r.change).toFixed(1)}`}pp</span>
-        </div>
-      ))}
+      <div className={`${COLS} cap pb-1.5 border-b hairline`}><span /><span>Model</span><span className="text-right">Per day</span><span className="text-right">Share</span><span className="text-right">Change</span></div>
+      {rows.map((r, i) => {
+        const dot = <i aria-hidden="true" className="inline-block w-2 h-2 rounded-full shrink-0" style={{ background: colors[i] }} />;
+        const cells = <><span className="num text-right">{compact(r.perDay)}</span><span className="num text-right">{r.share.toFixed(1)}%</span>{change(r.change)}</>;
+        if (!r.members) return <div key={r.id} className={`${COLS} py-1.5 border-b hairline`}><span className="cap">{r.id === "other" ? "" : i + 1}</span><span className="flex items-center gap-1.5 min-w-0">{dot}<span className="truncate">{r.name}</span></span>{cells}</div>;
+        return <div key={r.id}>
+          <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`${COLS} w-full text-left py-1.5 border-b hairline hover:text-ink`}>
+            <IconChevronRight size={13} aria-hidden="true" className={`text-grey transition-transform ${open ? "rotate-90" : ""}`} />
+            <span className="flex items-center gap-1.5 min-w-0">{dot}<span className="truncate">{r.name}</span><span className="cap shrink-0">{r.members.length} models</span></span>{cells}
+          </button>
+          {open && r.members.map((m, j) => <div key={m.id} className={`${COLS} py-1 border-b hairline text-ink-2`}><span className="cap">{i + j + 1}</span><span className="truncate pl-3.5">{m.name}</span><span className="num text-right">{compact(m.perDay)}</span><span className="num text-right">{m.share.toFixed(1)}%</span>{change(m.change)}</div>)}
+        </div>;
+      })}
       <p className="cap mt-2">Change is the average share of the first three days against the last three.</p>
     </div>
   );

@@ -27,5 +27,6 @@ describe("usage over time", () => {
     expect(rows[0]).toMatchObject({ name: "Beta", perDay: 45, share: 45 });
     expect(rows[1].change).toBeGreaterThan(0);
     expect(rows[0].change).toBeLessThan(0);
+    expect(rows[2].members?.map((m) => m.name)).toEqual(["Gamma"]);
   });
 });

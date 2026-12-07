@@ -22,9 +22,10 @@ export const T3_USAGE_SQL = `SELECT toString(toDate(timestamp, 'UTC')) d, model,
 
 export type T3UsageRows = [day: string, model: string, providers: string[], turns: number][];
 
-/** A model id as a harness sends it, without the route it took: provider and region prefixes, context and speed tags, and an effort written into the id. */
+/** A model id as a harness sends it, without the route it took: provider, cloud (`vertex:`) and region prefixes, context and speed tags, and an effort written into the id. */
 export function foldModelId(raw: string): string {
   return raw.trim().replace(/\[1m\]$/i, "").split("/").pop()!
+    .replace(/^(?:vertex|bedrock):/, "").replace(/^antigravity-(?=gemini-)/, "")
     .replace(/^(?:us|eu|apac|global)\./, "").replace(/^(?:openai|anthropic|google)\./, "")
     .replace(/-(?:us|eu)-sovereign$/, "").replace(/-(?:ultrafast|fast)$/, "")
     .replace(/^((?:gemini|swe)-.+?)-(?:minimal|low|medium|high|xhigh|max)$/, "$1")
