@@ -16,7 +16,7 @@
 | `/models/[id]` | One model's results (Strengths: a radar against the index leader and field median, and where it sits on each benchmark; Cost and speed: index score against cost per task by effort, and field strips for cost, time per task, output speed, time to first token and output tokens, naming any it lacks; per-benchmark cards plot score against cost, or the field's spread when cost is unknown). |
 | `/claim`, `/sign-in` | Pick a handle; Clerk sign-in. |
 | `/admin` | Adam's own page: claims, creators, requests, counts. |
-| `/benchmarks/claim` | A benchmark's maker claims its page. In the footer only: no other link, not in the sitemap or site search. |
+| `/benchmarks/claim` | A benchmark's maker claims its page. In the footer and the sitemap only: no other link, not in site search. |
 | `/tools` | Every way to use Priors from outside its pages, in one place: agent skill, MCP server, CLI, import, export. See Footer, tools and requests below. |
 | `/skill`, `/cli`, `/import` | The detail pages `/tools` links to: the agent skill, the CLI and MCP reference, benchmark import. `/mcp` is the MCP endpoint itself. |
 | `/request` | Report a bug to Adam, or ask for a benchmark, a feature or anything else, with files attached. See Footer, tools and requests below. |
@@ -172,7 +172,7 @@ A lab is a noindex page under `/lab/` that shows three or four switchable varian
 No labs are open at the moment.
 
 ## Footer and sitemap
-The footer's groups are `FOOT_GROUPS` in `src/components/site-places.ts`. Tools is its one link to the agent skill, the MCP server, the CLI and import. `/sitemap` lists those groups, every benchmark by category and every lab.
+The footer's groups are `FOOT_GROUPS` in `src/components/site-places.ts`. Tools is its one link to the agent skill, the MCP server, the CLI and import. `/sitemap` (`src/components/sitemap/`) shows every page as a screenshot of it, grouped by what a visitor came to do (`MAP_GROUPS` in `pages.ts`; a test fails when a header or footer link is missing from it), then every benchmark by category and every lab. The screenshots are `public/sitemap/<name>-<theme>.jpg`, taken by `npx tsx scripts/verify/sitemap-shots.mts <base URL> [--only builder,models]` from a production build; retake a page with `--only` when its design changes.
 
 ## History
 `/api/history?i=&mode=` computes an index on every snapshot date (`src/lib/history.ts`, no sign-in, cached per index), and the `history` tool does the same. `mode=fixed` scores today's index as written on each day's data; `mode=adapting` also drops, each day, benchmarks that fewer than 8 models had published scores for. History goes back to the first snapshot (2026-09-05). The page that played it back was removed in December 2026; `/history` redirects to the builder.

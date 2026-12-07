@@ -7,7 +7,7 @@ import { pageMeta } from "@/lib/site-meta";
 import { ClaimBenchmark } from "./ClaimBenchmark";
 
 export const dynamic = "force-dynamic";
-// Found from the footer only: no header link, no sitemap entry, no search entry.
+// Found from the footer and the sitemap only: no header link, no search entry.
 export const metadata: Metadata = pageMeta({ title: "Claim a benchmark", description: "Made a benchmark that is on Priors? Claim its page and edit it.", path: "/benchmarks/claim" });
 
 export default async function Page() {

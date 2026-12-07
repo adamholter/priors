@@ -1,0 +1,49 @@
+.sm { max-width: 1180px; margin: 0 auto; padding: 36px 32px 72px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 56px; }
+.sm h1 { font-size: clamp(34px, 5vw, 48px); line-height: 1.05; }
+.sm h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; font-size: 26px; line-height: 1.2; }
+.sm h2 small { font: 400 13px var(--font-mono); color: var(--grey); }
+.sm-block { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+/* each group's color, on the top edge of its screenshots */
+.g-browse { --g: var(--indigo-fill); } .g-yours { --g: var(--good); } .g-build { --g: var(--warn); } .g-about { --g: var(--grey); }
+.sm-group > ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(204px, 1fr)); gap: 24px 16px; }
+.sm-group > ul > li { display: grid; align-content: start; gap: 4px; min-width: 0; }
+.sm-card { display: grid; gap: 10px; color: var(--ink); }
+.sm-shot { display: block; overflow: hidden; border: 1px solid var(--hair); border-top: 3px solid var(--g); border-radius: 8px; background: var(--white); transition: transform .18s ease, border-color .18s ease; }
+.sm-shot img { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; object-fit: cover; object-position: top; }
+.sm-dark { display: none !important; }
+:root[data-theme="dark"] .sm-light { display: none !important; }
+:root[data-theme="dark"] .sm-dark { display: block !important; }
+@media (hover: hover) { .sm-card:hover .sm-shot { transform: translateY(-2px); border-color: var(--ink); } }
+@media (prefers-reduced-motion: reduce) { .sm-shot { transition: none; } }
+.sm-name { display: flex; align-items: center; gap: 10px; font-size: 16px; }
+.sm-under { display: flex; flex-wrap: wrap; column-gap: 18px; }
+.sm-under a { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; font-size: 13.5px; color: var(--ink-2); }
+.sm-under a:hover { color: var(--indigo); }
+.sm-cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.sm-cats li { display: grid; }
+.sm-cats button { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 8px 14px; border: 1px solid var(--hair); border-radius: 8px; background: var(--white); text-align: left; font-size: 14px; color: var(--ink); }
+.sm-cats b { font: 400 18px var(--font-mono); }
+.sm-cats button:hover { border-color: var(--ink); }
+.sm-cats button[aria-expanded="true"] { background: var(--ink); border-color: var(--ink); color: var(--bone); }
+.sm-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding-top: 6px; scroll-margin-top: 90px; }
+.sm-list[hidden] { display: none; }
+.sm-list h3 { font-size: 20px; }
+.sm-list ul { columns: 4 220px; column-gap: 24px; }
+.sm-list li { break-inside: avoid; }
+.sm-list a { display: flex; align-items: center; min-height: 32px; padding: 3px 0; font-size: 13.5px; line-height: 1.35; color: var(--ink-2); overflow-wrap: anywhere; }
+.sm-list a:hover { color: var(--indigo); }
+.sm-labs { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+.sm-labs li { display: grid; }
+.sm-labs a { display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 86px; padding: 10px 6px; border: 1px solid var(--hair); border-radius: 8px; background: var(--white); text-align: center; font-size: 13px; line-height: 1.25; color: var(--ink); overflow-wrap: anywhere; }
+.sm-labs a:hover { border-color: var(--ink); }
+@media (pointer: coarse) { .sm-under a, .sm-list a { min-height: 44px; } }
+@media (max-width: 639px) {
+  .sm { padding: 22px 16px 48px; gap: 44px; }
+  .sm h2 { font-size: 23px; }
+  .sm-group > ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 10px; }
+  .sm-name { font-size: 14px; align-items: flex-start; } .sm-name svg { flex: none; }
+  .sm-cats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sm-cats button { padding: 8px 10px; font-size: 13px; line-height: 1.25; }
+  .sm-cats b { font-size: 15px; }
+  .sm-list ul { columns: 1; }
+}
