@@ -106,3 +106,16 @@ export function usePinchWheel(el: RefObject<HTMLElement | null>, onZoom: (ratio:
     return () => node.removeEventListener("wheel", wheel);
   }, [el, ready]);
 }
+
+/**
+ * A word typed into the browser console runs `run` and prints what it returns (`/3d`'s easter egg). It is a getter on `window`, so the
+ * console's preview while typing does not fire it: Chrome and Firefox refuse a getter with side effects there.
+ */
+export function useConsoleWord(word: string, run: () => string) {
+  const latest = useRef(run);
+  useEffect(() => { latest.current = run; });
+  useEffect(() => {
+    Object.defineProperty(window, word, { configurable: true, get: () => latest.current() });
+    return () => { Reflect.deleteProperty(window, word); };
+  }, [word]);
+}

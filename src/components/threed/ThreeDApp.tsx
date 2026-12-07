@@ -8,7 +8,7 @@ import { SiteHeader } from "../SiteHeader";
 import { SiteFooter } from "../SiteFooter";
 import { SidePicker } from "../compare/SidePicker";
 import { ICONS, MeasureIcon } from "./icons";
-import { useGlide } from "./hooks";
+import { useConsoleWord, useGlide } from "./hooks";
 import { Terrain, homeEl, type Probe } from "./Terrain";
 import { Radar } from "./Radar";
 import { useField, type ThreeProps } from "./useField";
@@ -23,6 +23,12 @@ export function ThreeDApp(props: ThreeProps) {
   const cam = useGlide<[number, number, number]>([HOME.az, HOME.el, 1], 800);
   const flat = cam.value[1] > 72;
   const view = (to: typeof HOME) => cam.to([to.az, to === HOME ? homeEl() : to.el, 1]);
+  // Typing Ethan in the console turns the radar round to @EthanBuckle10's chart, best at the center; again turns it back.
+  useConsoleWord("Ethan", () => {
+    const on = !(state.radar && state.centerBest);
+    state.setRadar(true); state.setCenterBest(on);
+    return on ? "Closer to the center is better now, as on @EthanBuckle10's chart. Type Ethan again to turn it back." : "Farther out is better again.";
+  });
   return <div className="t3d">
     {state.probe}
     <SiteHeader />
@@ -44,7 +50,7 @@ export function ThreeDApp(props: ThreeProps) {
       {loading ? <div role="status" aria-busy={!error} className="t3d-wait"><div className="load-bar t3d-wait-bar" />
         <p className="cap">{error ? <>{error} <button type="button" className="underline" onClick={retry}>Retry</button></> : "Loading benchmark data…"}</p></div>
         : !field ? <p className="t3d-empty">This ranking does not have three measures with enough models to chart. Choose another ranking above.</p>
-        : state.radar ? <Radar field={field} selected={selected && field.byId.has(selected) ? selected : null} setSelected={setSelected} />
+        : state.radar ? <Radar field={field} centerBest={state.centerBest} selected={selected && field.byId.has(selected) ? selected : null} setSelected={setSelected} />
         : <Terrain field={field} cam={cam} selected={selected && field.byId.has(selected) ? selected : null} setSelected={setSelected} probe={probe} setProbe={setProbe} beaten={beaten} />}
     </main>
     <SiteFooter />

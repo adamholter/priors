@@ -10,5 +10,5 @@ export const metadata: Metadata = pageMeta({ title: "3D view", description: "Any
 export default async function Page({ searchParams }: PageProps<"/3d">) {
   const sp = await searchParams;
   const [{ a, wantMine }, published] = await Promise.all([sidesFromQuery({ a: one(sp.a) }), loadPublished()]);
-  return <ThreeDApp initial={a} wantMine={wantMine} axes={one(sp.ax)} efforts={one(sp.e) === "all"} radar={one(sp.v) === "radar"} published={published} />;
+  return <ThreeDApp initial={a} wantMine={wantMine} axes={one(sp.ax)} efforts={one(sp.e) === "all"} radar={one(sp.v) === "radar" || one(sp.v) === "ethan"} centerBest={one(sp.v) === "ethan"} published={published} />;
 }

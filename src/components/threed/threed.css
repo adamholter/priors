@@ -217,6 +217,7 @@
 .t3d-svg .t3d-radar-frame { fill: var(--hair-2); stroke: var(--hair-3); stroke-width: 1; }
 .t3d-svg .t3d-radar-ring { fill: none; stroke: var(--hair); stroke-width: 1; }
 .t3d-svg .t3d-radar-spoke { stroke: var(--hair); stroke-width: 1; }
+.t3d-svg .t3d-radar-best { fill: var(--grey); }
 .t3d-radar-model { cursor: pointer; transition: opacity .15s ease; }
 .t3d-radar-model.is-faded { opacity: .14; }
 @media (max-width: 767px) {

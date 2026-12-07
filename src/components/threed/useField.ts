@@ -14,14 +14,14 @@ import { loadPage } from "../compare/load-page";
 import type { Sources } from "../compare/SidePicker";
 import { useMyRankings } from "../my-rankings";
 
-export interface ThreeProps { initial?: Choice; wantMine: boolean; axes?: string; efforts?: boolean; radar?: boolean; published: Published[] }
+export interface ThreeProps { initial?: Choice; wantMine: boolean; axes?: string; efforts?: boolean; radar?: boolean; centerBest?: boolean; published: Published[] }
 export interface Option { name: string; label: string }
 
 const MIN_ROWS = 8;
 /** Cost across, score up, time back, which reads like the site's own score and cost charts. */
 const DEFAULT_AXES: Tri<string> = ["cost", "score", "time"];
 
-export function useField({ initial, wantMine, axes: fromLink, efforts, radar: radarLink, published }: ThreeProps) {
+export function useField({ initial, wantMine, axes: fromLink, efforts, radar: radarLink, centerBest: centerLink, published }: ThreeProps) {
   const { snapshot, error, retry } = useCoreSnapshot();
   const { probe, handle, page, builder, builderReady } = useMyRankings();
   const [picked, setPicked] = useState(initial);
@@ -32,8 +32,10 @@ export function useField({ initial, wantMine, axes: fromLink, efforts, radar: ra
 
   const [wanted, setWanted] = useState<Tri<string>>(() => { const p = fromLink?.split(".") ?? []; return p.length === 3 ? [p[0], p[1], p[2]] : DEFAULT_AXES; });
   const [allEfforts, setAllEfforts] = useState(!!efforts);
-  // The radar view, kept in the address (`v=radar`) like the axes and efforts.
+  // The radar view, kept in the address (`v=radar`) like the axes and efforts. `centerBest` is @EthanBuckle10's way round, best at the
+  // center (`v=ethan`), reached by typing Ethan in the console.
   const [radar, setRadar] = useState(!!radarLink);
+  const [centerBest, setCenterBest] = useState(!!centerLink);
 
   const side = useMemo(() => (snapshot && choice ? rankSide(snapshot, choice) : undefined), [snapshot, choice]);
   const snap = useMemo(() => (snapshot && choice?.imports?.length ? mergeImports(snapshot, choice.imports).snapshot : snapshot), [snapshot, choice]);
@@ -66,10 +68,10 @@ export function useField({ initial, wantMine, axes: fromLink, efforts, radar: ra
     const url = new URL(threeDUrl(choice.ref), location.origin);
     if (axes.join(".") !== DEFAULT_AXES.join(".")) url.searchParams.set("ax", axes.join("."));
     if (allEfforts) url.searchParams.set("e", "all");
-    if (radar) url.searchParams.set("v", "radar");
+    if (radar) url.searchParams.set("v", centerBest ? "ethan" : "radar");
     history.replaceState(null, "", url.pathname + url.search.replace(/%40/g, "@").replace(/%7E/gi, "~"));
-  }, [choice, axes, allEfforts, radar, options.length]);
+  }, [choice, axes, allEfforts, radar, centerBest, options.length]);
 
   const setAxis = useCallback((i: number, name: string) => { const next = [...axes] as Tri<string>, j = next.indexOf(name); if (j >= 0) next[j] = next[i]; next[i] = name; setWanted(next); }, [axes]);
-  return { probe, loading: !snapshot || (wantMine && !picked && !mineReady), error, retry, choice, pick: setPicked, sources, options, axes, setAxis, allEfforts, setAllEfforts, radar, setRadar, field };
+  return { probe, loading: !snapshot || (wantMine && !picked && !mineReady), error, retry, choice, pick: setPicked, sources, options, axes, setAxis, allEfforts, setAllEfforts, radar, setRadar, centerBest, setCenterBest, field };
 }
