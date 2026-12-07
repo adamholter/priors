@@ -99,10 +99,11 @@ export async function runJob(o: JobOptions = {}): Promise<{ exit: number; ledger
    */
   const readChanged = async (id: string) => {
     const R = await run(), p = askedBy.get(id), was = state.sources[id];
-    await load([was.file]);
+    // A new source file has nothing cached yet: it was loaded with the run's new files and is read in full.
+    if (was) await load([was.file]);
     const m = mods.get(id);
     if (!m) return;
-    const replay = p && verdicts.get(id)?.verdict === "changed" ? R.replayFrom(was, (i) => p.answer(i), immutableUrl) : undefined;
+    const replay = was && p && verdicts.get(id)?.verdict === "changed" ? R.replayFrom(was, (i) => p.answer(i), immutableUrl) : undefined;
     const lines: string[] = [];
     const out = await R.scrapeOne(m.src, m.file, date, state, (l) => lines.push(l), undefined, replay);
     outs.set(id, out);
