@@ -57,6 +57,13 @@ import { avatarSrc } from "@/lib/avatar";
 import { SiteSearchButton } from "../SiteSearch";
 import { RankButton } from "../RankButton";
 import { indexTask } from "@/lib/ranking-task";
+import { RankColumns } from "../RankColumns";
+import { ChartTabs, type Entry } from "../ChartTabs";
+import type { ChartsModel } from "../Builder";
+import { useBuilderSize, useMedia, usePhone } from "../builder-size";
+import { arrangeMetrics } from "@/lib/gallery-layout";
+import { resolveProfileChart } from "@/lib/profile-chart";
+import type { GalleryMetric } from "../../../convex/validators";
 
 /** Stored shapes come from the Convex validators, so the page and the database can't disagree. */
 export type { Section };
@@ -92,7 +99,8 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
   const accent = resolveAccent(p.theme, preset);
   const surface = preset.bg;
   // Dark schemes theme every chart: text, grid, marks, tooltips and exports follow the page palette.
-  const palette = paletteFor(preset);
+  const size = useBuilderSize(), phone = usePhone(), wide = useMedia("(min-width: 1024px)");
+  const palette = { ...paletteFor(preset), size };
   const [origin, setOrigin] = useState("");
   useEffect(() => { const id = requestAnimationFrame(() => setOrigin(window.location.origin)); return () => cancelAnimationFrame(id); }, []);
   // A page with several indices shows one at a time; the tab is the index everything below describes.
@@ -209,13 +217,16 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
     themeCss ?? "",
   ].filter(Boolean).join("\n")), [themeSerif, themeMono, themeCss]);
 
-  const renderSection = (s: Section): React.ReactNode => {
+  // Old chart links name a section by its title (`?c=adams-index-vs-cost-per-task`): the chart tabs map them to the chart.
+  const resolveChart = useCallback((c: string) => resolveProfileChart(p, c) ?? c, [p]);
+  /** `charts`: the chart sections of one index, drawn as the data page draws its charts, one at a time under their names, where the first of them sits. */
+  const renderSection = (s: Section, charts?: Section[]): React.ReactNode => {
           const idx = p.indices.find((i) => i.id === sectionTab(s, p.indices));
           const r = idx ? results.get(idx.id) : undefined;
           const title = s.title ?? defaultTitle(s, idx?.name, effectiveBasis(idx?.costBasis, hasSubscriptionPrices(snapshot)) === "subscription");
           if (s.kind === "text") return <section key={s.id} className="max-w-[68ch]">{(s.title || editing) && heading(s, "Title (optional)", "text-[21px] sm:text-[24px] mb-3")}{editing ? <InlineText editing multiline label="Text" value={s.body ?? ""} placeholder="Write something." className="text-[15.5px] leading-[1.7] w-full" onChange={(body) => patchSection(s.id, { body })} /> : <p className="text-[15.5px] leading-[1.7] text-ink-2 whitespace-pre-wrap">{s.body}</p>}</section>;
           if (s.kind === "links") return <section key={s.id}>{heading(s, title, "text-[21px] sm:text-[24px] mb-3")}{editing ? <InlineText editing multiline label="Links, one per line: label then URL" value={(s.links ?? []).map((l) => `${l.label} ${l.url}`).join("\n")} placeholder="My blog https://example.com" className="text-[14px] w-full" onChange={(v) => patchSection(s.id, { links: parseLinks(v) })} /> : <ul className="grid gap-1.5 text-[14px]">{s.links?.map((l) => <li key={l.url}><a href={l.url} target="_blank" rel="noreferrer" style={{ color: accent }}>{l.label}</a></li>)}</ul>}</section>;
-          if (s.kind === "benchmark") return (s.benchmarkId || editing) ? <section key={s.id} className="chart-panel">{heading(s, title, "text-[21px] sm:text-[24px] mb-3")}{editing && <select className="inp mb-3" aria-label="Benchmark" value={s.benchmarkId ?? ""} onChange={(e) => patchSection(s.id, { benchmarkId: e.target.value || undefined })}><option value="">Choose a benchmark</option>{snapshot.benchmarks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>}{s.benchmarkId && <BenchmarkTable snapshot={snapshot} benchmarkId={s.benchmarkId} />}</section> : null;
+          if (s.kind === "benchmark") return (s.benchmarkId || editing) ? <section key={s.id} className="chart-panel max-w-[1100px]">{heading(s, title, "text-[21px] sm:text-[24px] mb-3")}{editing && <select className="inp mb-3" aria-label="Benchmark" value={s.benchmarkId ?? ""} onChange={(e) => patchSection(s.id, { benchmarkId: e.target.value || undefined })}><option value="">Choose a benchmark</option>{snapshot.benchmarks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>}{s.benchmarkId && <BenchmarkTable snapshot={snapshot} benchmarkId={s.benchmarkId} />}</section> : null;
           if (!idx || !r) return null;
           const rankingMode = chartVariantMode(idx, "ranking"), paretoMode = chartVariantMode(idx, "pareto");
           // While editing, index tweaks (effort mode, filters, hidden models, highlights) are page edits; otherwise they stay local to this visit.
@@ -243,11 +254,16 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
             updateIndex({ highlight: h.length ? h : undefined });
             window.history.replaceState(null, "", setHighlightParams(new URL(window.location.href), tabKey(p.indices, idx), h).toString());
           }, models: pickerModels, ranked: rankedCount, curated: idx.excludeModels !== undefined || idx.onlyModels !== undefined }}>{el}</HighlightContext.Provider>; };
+          if (charts) {
+            const cost = charts.find((x) => x.kind === "pareto"), gallery = charts.find((x) => x.kind === "gallery");
+            const model: Omit<ChartsModel, "paretoView" | "setParetoView"> = { snapshot, active: idx, update: (c) => updateIndex(c), result: r, versions: versions.get(idx.id)!, metricRanked, metricEstimated: filterEfforts(r.estimated, idx.efforts), costRanked: withSpeedTiers(metricRanked, snapshot, idx.speedTiers, tierPlans, { chart: "cost" }), speedRanked, paretoMode, strengths: undefined, speedTiers, releaseProps: { releasedAfter: idx.releasedAfter, onChangeReleased: (v: string) => updateIndex({ releasedAfter: v }) }, effortProps, modelPicker, plansPref, resetsOn };
+            return wrap(<ProfileCharts key={s.id} model={model} costId={cost?.id} costView={cost?.view} gallery={!!gallery} metrics={gallery?.metrics} speed={charts.some((x) => x.kind === "speed")} height={wide ? 580 : 420} resolve={resolveChart} />);
+          }
           if (s.kind === "gallery") return wrap(<section key={s.id} className="chart-panel">{heading(s, title, `text-[21px] sm:text-[24px] ${editing ? "mb-1" : "mb-3"}`)}<MetricGallery tiers={{ ranked: speedRanked, settings: speedTiers }} layout={s.metrics} editing={editing} onLayout={(metrics) => patchSection(s.id, { metrics })} timeSource={idx.timeSource} onTimeSourceChange={(timeSource) => updateIndex({ timeSource })} ranked={metricRanked} estimated={filterEfforts(r.estimated, idx.efforts)} mode={paretoMode} snapshot={snapshot} labs={snapshot.labs} benchmarks={r.benchmarks} config={idx} settings={{ releasedAfter: idx.releasedAfter, onChangeReleased: (v) => updateIndex({ releasedAfter: v }), ...effortProps, ...modelPicker }} /></section>);
           const settings = (label: string, mode: "all" | "best", key: "rankingVariants" | "paretoVariants") => <ChartSettings label={label} taskColumns={key === "rankingVariants" ? { value: !!idx.taskColumns, onChange: (on) => updateIndex({ taskColumns: on || undefined }) } : undefined} efforts={{ value: idx.rankingEfforts ?? [...EFFORT_CHOICES], onChange: (rankingEfforts) => updateIndex({ rankingEfforts }), withMode: true }} mode={mode} onChange={(v) => updateIndex({ [key]: v })} releasedAfter={idx.releasedAfter} onChangeReleased={(v) => updateIndex({ releasedAfter: v })} models={pickerModels} excluded={excludedIds} onToggleModel={toggleModel} onShowAllModels={() => updateIndex(SHOW_ALL)} onHideAllModels={() => updateIndex({ excludeModels: pickerIds, onlyModels: undefined })} onShowOnly={modelPicker.onShowOnly} />;
           if (s.kind === "rankings") return wrap(
             <section key={s.id} className="chart-panel">
-              <Rankings fresh={fresh} imageTitle={title} anchor={anchorOf(title)} title={heading(s, title, "text-[21px] sm:text-[24px]")} actions={settings("Ranking", rankingMode, "rankingVariants")} task={indexTask(snapshot, idx, rankingMode === "all")} ranked={rankingRows(r.ranked, idx)} showEffort={rankingMode === "all"} labs={snapshot.labs} limit={25} />
+              <Rankings list={RankColumns} fresh={fresh} imageTitle={title} anchor={anchorOf(title)} title={heading(s, title, "text-[21px] sm:text-[24px]")} actions={settings("Ranking", rankingMode, "rankingVariants")} task={indexTask(snapshot, idx, rankingMode === "all")} ranked={rankingRows(r.ranked, idx)} showEffort={rankingMode === "all"} labs={snapshot.labs} limit={phone ? 10 : 20} />
             </section>
           );
           if (s.kind === "pareto") return wrap(<section key={s.id} className="chart-panel"><WithView id={`pareto-${s.id}`} owner={s.view} onOwner={editing ? (view) => patchSection(s.id, { view }) : undefined}>{(paretoView, setParetoView) => <ParetoChart everyVersion={versions.get(idx.id)} formulaInputs={formulaInputs(snapshot, r.ranked, idx.timeSource)} basis={effectiveBasis(idx.costBasis, hasSubscriptionPrices(snapshot))} description={costDescription(costSourceOf(snapshot, idx.costSource), effectiveBasis(idx.costBasis, hasSubscriptionPrices(snapshot)))} anchor={anchorOf(title)} ranked={withSpeedTiers(metricRanked, snapshot, idx.speedTiers, tierPlans, { chart: "cost" })} mode={paretoMode} labs={snapshot.labs} height={440} view={paretoView} onView={setParetoView} title={heading(s, title, "text-[21px] sm:text-[24px]")} actions={(barModels) => {
@@ -317,7 +333,7 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
         <Link href="/explore" className="btn-quiet">See Explore</Link>
       </div>}
       {p.bannerUrl && <div className="page-banner-frame"><img src={p.bannerUrl} alt="" className="page-banner" /></div>}
-      <main className={`max-w-[1100px] mx-auto px-5 sm:px-8 grid gap-6 sm:gap-14 ${p.bannerUrl ? "pb-12" : "py-5 sm:py-12"}`}>
+      <main className={`page-main max-w-[1784px] mx-auto px-4 sm:px-8 grid gap-11 sm:gap-16 ${p.bannerUrl ? "pb-12" : "py-5 sm:py-12"}`}>
         <section className={`flex items-start gap-4 sm:gap-5 ${p.bannerUrl ? "-mt-8 sm:-mt-10" : ""}`}>
           {p.avatarUrl ? <img src={avatarSrc(p.avatarUrl, 80)} alt="" className="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover shrink-0" style={{ boxShadow: `0 0 0 4px ${surface}` }} /> : <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-hair-2 grid place-items-center serif text-3xl text-ink-2 shrink-0" style={{ boxShadow: `0 0 0 4px ${surface}` }}>{p.displayName[0]}</div>}
           <div className={`grid gap-1 sm:gap-1.5 min-w-0 ${p.bannerUrl ? "pt-9 sm:pt-11" : ""}`}>
@@ -333,8 +349,13 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
         {p.indices.length > 1 && active && <PageTabs indices={p.indices} activeId={shownTab ?? active.id} accent={accent} editing={editing} note={indexNote(active, p.displayName) || undefined} onSelect={openTab} onRename={(id, name) => patchIndex(id, { name })} onMove={moveIndex} onRemove={dropIndex} />}
 
         {shownSections.filter((s) => editing || !s.hidden).map((s, i, list) => {
+          if (!editing) {
+            if (!CHART_KINDS.has(s.kind)) return renderSection(s);
+            // A visitor sees an index's charts as one block of tabs, where its first chart section sits.
+            const tab = sectionTab(s, p.indices), group = list.filter((x) => CHART_KINDS.has(x.kind) && sectionTab(x, p.indices) === tab);
+            return group[0] === s ? renderSection(s, group) : null;
+          }
           const el = renderSection(s);
-          if (!editing) return el;
           const at = pageSections.indexOf(s);
           return <Fragment key={s.id}>
             <AddSection onAdd={(kind) => addSection(kind, at)} />
@@ -395,6 +416,26 @@ function sanitizeCss(css: string) {
 }
 
 const RemixIcon = ({ size = 14 }: { size?: number }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3v6a3 3 0 0 0 3 3h6a3 3 0 0 1 3 3v6M6 3a2 2 0 1 0 0 .01M18 21a2 2 0 1 0 0-.01M6 21a2 2 0 1 0 0-.01M6 9v12" /></svg>;
+
+/** The sections a visitor sees as one block of chart tabs. */
+const CHART_KINDS = new Set<Section["kind"]>(["pareto", "speed", "gallery"]);
+
+/**
+ * An index's charts as the data page draws them: cost first if the page shows it, then More metrics in the owner's order, hidden ones
+ * left out. Each chart opens on the owner's saved view, and the cost chart keeps the view a visitor last chose on it.
+ */
+function ProfileCharts({ model, costId, costView, gallery, metrics, speed, height, resolve }: { model: Omit<ChartsModel, "paretoView" | "setParetoView">; costId?: string; costView?: OwnerView; gallery: boolean; metrics?: GalleryMetric[]; speed: boolean; height: number; resolve: (c: string) => string }) {
+  const [paretoView, setParetoView] = useScatterView(`page-pareto-${costId ?? "none"}`, "scatter", true, costView);
+  const hasCost = !!costId;
+  const pick = useMemo(() => (list: Entry[]) => {
+    const out = hasCost ? list.filter((e) => e.id === "cost") : [], rest = list.filter((e) => e.id !== "cost");
+    if (gallery) out.push(...arrangeMetrics(rest, metrics).filter((e) => !e.hidden));
+    if (speed && !out.some((e) => e.id === "speed")) out.push(...rest.filter((e) => e.id === "speed"));
+    return out;
+  }, [hasCost, gallery, metrics, speed]);
+  const owners = useMemo(() => new Map((metrics ?? []).flatMap((m) => (m.view ? [[m.id, m.view] as const] : []))), [metrics]);
+  return <ChartTabs b={{ ...model, paretoView, setParetoView }} height={height} pick={pick} resolve={resolve} owners={owners} />;
+}
 
 /** A page whose owner has an index of their own does not show the untouched default beside it. */
 function tidyProfile(profile: Profile): Profile {

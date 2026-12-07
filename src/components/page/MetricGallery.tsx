@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { IconArrowDown, IconArrowUp, IconEye, IconEyeOff, IconSquare, IconSquareCheck } from "@tabler/icons-react";
+import { IconArrowDown, IconArrowUp, IconEye, IconEyeOff } from "@tabler/icons-react";
 import { T3_MIN_USERS, taskMetricOptions, timeSourceOf, type TaskMetricSource } from "@/data/task-metrics";
 import { speedTierLegend } from "@/data/speed-tiers";
 import type { Snapshot, Lab } from "@/data/types";
@@ -65,7 +65,6 @@ export function MetricGallery({ tiers, ranked, estimated, mode = "all", snapshot
     const anchor = `${anchorPrefix}${anchorOf(p.title)}`;
     const chart = metricList.find((m) => m.id === p.id);
     const tools = editing && <span className="metric-tools" onClick={(e) => e.preventDefault()}>
-      <button type="button" className="edit-btn" aria-pressed={p.open} disabled={p.hidden} title="Whether visitors see this chart expanded" onClick={() => patch(p.id, { open: !p.open })}>{p.open ? <IconSquareCheck size={15} /> : <IconSquare size={15} />}Starts open</button>
       <button type="button" className="edit-btn" onClick={() => patch(p.id, { hidden: !p.hidden })}>{p.hidden ? <IconEye size={15} /> : <IconEyeOff size={15} />}{p.hidden ? "Show" : "Hide"}</button>
       <button type="button" className="edit-icon" aria-label={`Move ${p.title} up`} title="Move up" disabled={i === 0} onClick={() => move(p.id, -1)}><IconArrowUp size={16} /></button>
       <button type="button" className="edit-icon" aria-label={`Move ${p.title} down`} title="Move down" disabled={i === shown.length - 1} onClick={() => move(p.id, 1)}><IconArrowDown size={16} /></button>

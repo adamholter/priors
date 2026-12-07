@@ -155,3 +155,8 @@ textarea.inline-edit { display: block; border: 1px dashed color-mix(in srgb, var
 .page-root[data-family="sketch"] footer { border-top: 2px dashed var(--hair); font-size: 15px; }
 .page-root[data-family="sketch"] ::selection { background: var(--indigo-soft); }
 @media (prefers-reduced-motion: reduce) { .page-root[data-family="sketch"] .btn { transition: none; } }
+
+/* The page grows like the data page: --t scales the ranking's columns, and the charts take the matching sizes from useBuilderSize(). */
+.page-root { --t: 1; }
+@media (min-width: 1280px) { .page-root { --t: 1.1; } }
+@media (min-width: 1600px) { .page-root { --t: 1.2; } }
