@@ -3,8 +3,6 @@ import type { PlanResetEvent, PlanResets, ScrapeContext } from "../../src/data/t
 export const CODEX_RESETS_URL = "https://opentherank.com/codex-reset";
 export const CLAUDE_RESETS_URL = "https://claude-resets.com/data/resets.json";
 
-export const GEMINI_RESETS_URL = "https://gemini-resets.com/data/resets.json";
-
 const attr = (tag: string, name: string) => new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1];
 
 /**
@@ -37,18 +35,20 @@ export function parseClaudeResets(file: ClaudeResetsFile): PlanResetEvent[] {
   return out;
 }
 
-interface GeminiResetsFile { data?: { id?: string; kind?: string; reset_type?: string | null; scope?: string; announced_at?: string; source?: { url?: string } }[] }
+interface GeminiResetsFile { providers?: { gemini?: { events?: { date?: string; kind?: string; resetType?: string; scope?: string; url?: string }[] } } }
 /**
- * gemini-resets.com: Antigravity's Gemini quota resets, each checked against the X post that announced it (posts that only echo
- * one are kept as its `related`, not as resets). `policy` entries change a limit without refilling it, so they are not resets.
- * It replaced a hand-kept list on 7 December 2026 that had one of the year's nineteen.
+ * Antigravity's Gemini quota resets, from the `gemini` list claude-resets.com keeps in the same file as Claude's (sourced from
+ * gemini-resets.com, each checked against the X post that announced it, at that post's time). Read from that one file because
+ * the scrape job replays side data between its twice-daily live reads, and a new address reads as missing until then: the first
+ * day on gemini-resets.com's own file kept the hand-kept list's one reset live for hours (7 December 2026).
  */
 export function parseGeminiResets(file: GeminiResetsFile): PlanResetEvent[] {
-  if (!Array.isArray(file.data)) throw new Error("gemini-resets.com: unexpected file shape");
-  const out = file.data.filter((e) => e.kind === "reset" && e.announced_at && Number.isFinite(Date.parse(e.announced_at)))
-    .map((e): PlanResetEvent => ({ at: new Date(e.announced_at!).toISOString(), kind: e.reset_type === "banked" ? "banked" : "reset", scope: e.scope, url: e.source?.url }))
+  const events = file.providers?.gemini?.events;
+  if (!Array.isArray(events)) throw new Error("claude-resets.com: no Gemini list in the file");
+  const out = events.filter((e) => e.kind === "reset" && e.date && Number.isFinite(Date.parse(e.date)))
+    .map((e): PlanResetEvent => ({ at: new Date(e.date!).toISOString(), kind: e.resetType === "banked" ? "banked" : "reset", scope: e.scope ?? "all", url: e.url }))
     .sort((a, b) => a.at.localeCompare(b.at));
-  if (out.length < 10) throw new Error(`gemini-resets.com: ${out.length} resets found; file changed?`);
+  if (out.length < 10) throw new Error(`claude-resets.com: ${out.length} Gemini resets found; file changed?`);
   return out;
 }
 
@@ -58,10 +58,13 @@ export function parseGeminiResets(file: GeminiResetsFile): PlanResetEvent[] {
  */
 export async function fetchPlanResets(ctx: ScrapeContext): Promise<{ resets: PlanResets[]; failed: string[]; raw: Record<string, string> }> {
   const resets: PlanResets[] = [], failed: string[] = [], raw: Record<string, string> = {};
+  // One file holds Claude's and Gemini's lists: read once for both.
+  let file: Promise<unknown> | undefined;
+  const claudeFile = () => (file ??= ctx.fetchText(CLAUDE_RESETS_URL).then((text) => { raw["claude-resets.json"] = text; return JSON.parse(text) as unknown; })) as Promise<ClaudeResetsFile & GeminiResetsFile>;
   const jobs: { labId: string; plan: string; source: string; url: string; run: () => Promise<PlanResetEvent[]> }[] = [
     { labId: "openai", plan: "ChatGPT / Codex", source: "OpenTheRank Codex reset tracker", url: CODEX_RESETS_URL, run: async () => { const html = await ctx.fetchText(CODEX_RESETS_URL); raw["codex-reset.html"] = html; return parseCodexResets(html); } },
-    { labId: "google", plan: "Google AI (Antigravity)", source: "gemini-resets.com", url: GEMINI_RESETS_URL, run: async () => { const text = await ctx.fetchText(GEMINI_RESETS_URL); raw["gemini-resets.json"] = text; return parseGeminiResets(JSON.parse(text) as GeminiResetsFile); } },
-    { labId: "anthropic", plan: "Claude", source: "claude-resets.com", url: CLAUDE_RESETS_URL, run: async () => { const text = await ctx.fetchText(CLAUDE_RESETS_URL); raw["claude-resets.json"] = text; return parseClaudeResets(JSON.parse(text) as ClaudeResetsFile); } },
+    { labId: "google", plan: "Google AI (Antigravity)", source: "claude-resets.com (from gemini-resets.com)", url: CLAUDE_RESETS_URL, run: async () => parseGeminiResets(await claudeFile()) },
+    { labId: "anthropic", plan: "Claude", source: "claude-resets.com", url: CLAUDE_RESETS_URL, run: async () => parseClaudeResets(await claudeFile()) },
   ];
   await Promise.all(jobs.map(async ({ run, ...meta }) => {
     try { resets.push({ ...meta, events: await run() }); }
