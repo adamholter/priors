@@ -1,6 +1,6 @@
 import { planResetBoosts, resetBoostFor } from "../data/plan-resets";
 import { effectiveBasis, subscriptionPrices, type CostBasis, type SubscriptionPrice } from "../data/subscription";
-import { supersededModelIds } from "./superseded";
+import { outclassedModelIds, supersededModelIds } from "./superseded";
 import { progressEstimates, type ScoreEstimate } from "./progress-estimate";
 import { costSourceOf, taskMetricData, taskMetricDescription, type TaskMetricSource } from "../data/task-metrics";
 import type { Benchmark, FocusId, Model, Observation, Snapshot, SpeedTierId, Variant } from "../data/types";
@@ -345,8 +345,12 @@ export interface ViewOptions {
   peerMethod?: "blend" | "mix";
   /** Price cost per task from this benchmark's own measured cost (its observations' `costUsd`) instead of the index's task-metric source. A benchmark's page sets it; it is not part of a stored index. */
   costBenchmark?: string;
+  /** With `defaultView`, an uncurated index also leaves out models beaten on score and cost by two or more others (`outclassedModelIds`). The data page's own view. */
+  nearFrontier?: boolean;
 }
 export const PAGE_VIEW: ViewOptions = { defaultView: true };
+/** The data page (home and /builder): the default view, kept to the models near the cost frontier. */
+export const DATA_PAGE_VIEW: ViewOptions = { defaultView: true, nearFrontier: true };
 
 export function computeIndex(snapshot: Snapshot, config: IndexConfig, view: ViewOptions = {}): IndexResult {
   const c = columnsOf(snapshot);
@@ -365,8 +369,12 @@ export function computeIndex(snapshot: Snapshot, config: IndexConfig, view: View
   markFrontier(out);
   // A view nobody has curated leaves out superseded, off-frontier versions. Scores are unchanged: the models still shaped the normalization.
   const keep = (config.highlight ?? []).map((h) => h.split("@")[0]);
-  const superseded = view.defaultView ? supersededModelIds(out, keep) : new Set<string>();
   const curated = !view.defaultView || config.excludeModels !== undefined || config.onlyModels !== undefined;
+  const superseded = view.defaultView ? supersededModelIds(out, keep) : new Set<string>();
+  if (view.nearFrontier && !curated) {
+    const aa = taskMetricData(snapshot, "aa", "cost");
+    for (const id of outclassedModelIds(out, (r) => aa.get(r.variant.id)?.value, keep)) superseded.add(id);
+  }
   let estimated = progressEstimates(snapshot, ranked, excluded, config.variants === "best");
   // Estimates never change which ranked models a view drops; they only go when a newer version replaces them.
   if (!curated && estimated.length) { const gone = supersededModelIds([...out, ...estimated], keep); estimated = estimated.filter((r) => !gone.has(r.model.id)); }

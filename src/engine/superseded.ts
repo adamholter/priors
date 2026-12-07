@@ -40,3 +40,26 @@ export function supersededModelIds(ranked: RankedVariant[], keep: Iterable<strin
   }
   return out;
 }
+
+interface Priced { id: string; score: number; cost: number }
+/** How many other models score at least as well for no more (strictly better on one). */
+const beatenBy = (pool: Priced[], me: Priced) => new Set(pool.filter((o) => o.id !== me.id && o.score >= me.score && o.cost <= me.cost && (o.score > me.score || o.cost < me.cost)).map((o) => o.id)).size;
+
+/**
+ * Models the data page's default view leaves out (Adam, 2026-12-07): those beaten on both score and cost per task by two or more
+ * other models. A model on the cost frontier at any effort, or beaten by just one, stays. A model the index cannot price is judged by
+ * `fallbackCost` (Artificial Analysis's cost to run its index, the widest measure) among the models that has; one with neither cost
+ * cannot be shown to be near the frontier, so it goes too. Scores are unchanged, and `keep` (highlighted models) is never dropped.
+ */
+export function outclassedModelIds(ranked: RankedVariant[], fallbackCost: (r: RankedVariant) => number | undefined, keep: Iterable<string> = []): Set<string> {
+  const fewest = new Map<string, number>();
+  const judge = (pool: Priced[], only?: (id: string) => boolean) => {
+    for (const p of pool) if (!only || only(p.id)) fewest.set(p.id, Math.min(fewest.get(p.id) ?? Infinity, beatenBy(pool, p)));
+  };
+  const primary = ranked.flatMap((r) => (r.costUsd != null ? [{ id: r.model.id, score: r.score, cost: r.costUsd }] : []));
+  judge(primary);
+  const priced = new Set(primary.map((p) => p.id));
+  judge(ranked.flatMap((r) => { const cost = fallbackCost(r); return cost != null ? [{ id: r.model.id, score: r.score, cost }] : []; }), (id) => !priced.has(id));
+  const kept = new Set(keep);
+  return new Set(ranked.map((r) => r.model.id).filter((id) => !kept.has(id) && !((fewest.get(id) ?? Infinity) <= 1)));
+}

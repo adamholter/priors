@@ -31,7 +31,7 @@ Newsreader (display and serif), Inter (text), JetBrains Mono (numbers). Themed p
 
 ## Large screens
 
-The builder grows with the screen (`src/components/builder.css`, `builder-size.ts`). From 1024px it centers within 1720px. From 1280px text, ranking rows and the sidebar scale 1.1×, from 1600px 1.2×. The header and sidebar use CSS `zoom`, and dialogs and the benchmark sheet opened from them undo it so they still fit the screen. Charts never sit under a zoom (ECharts misreads the pointer there): they take the same scale through `ChartPalette.size` (text, marks, plot height, ranking row pitch), which is 1 everywhere else. Phones keep their layout, with slightly larger chart dots.
+The data page grows with the screen (`src/components/builder.css`, `builder-size.ts`). From 1024px it centers within 1720px; from 1280px the ranking's text scales 1.1×, from 1600px 1.2× (`--t`). Charts never sit under a CSS zoom (ECharts misreads the pointer there): they take the same scale through `ChartPalette.size` (text, marks, plot height, ranking row pitch), which is 1 everywhere else. Phones keep their layout, with slightly larger chart dots.
 
 ## Light and dark
 
@@ -47,7 +47,7 @@ The picker also has "Explore themes", a library of extra looks (see `docs/pages-
 
 ## Phones
 
-Below 1024px the builder is one column in this order: ranking (top 10, then Show all), the mix when open, the other charts (`builder.css`). The mix panel starts closed on AA's index. With it closed, from 1280px the ranking and the cost chart share the first screen. `.builder-charts` becomes `display: contents` so the mix can sit between its children. The header is two short rows: the date moves into the mix's caption, and "Compare with the default mix" moves under it. Long benchmark names wrap there. Any small control takes `.hit`, which gives it a 40px tap area on touch screens without changing how it looks. The assistant button steps aside while the mix's sliders pass under it.
+The data page (`Builder.tsx`, since 2026-12-07) is the ranking as upright columns (`RankColumns.tsx`), then one chart at a time under a row of chart names (`ChartTabs.tsx`; a link's `?c=` or `#anchor` opens on its chart). The mix is a drawer (`MixDrawer.tsx`): beside the page from 1024px, which narrows so the columns re-sort in view while you drag, and a sheet over the lower window below that. It opens only when asked, even on a mix of your own, and closes with its corner button, Escape, or a downward drag on phones. A phone wraps the columns into rows of three to five. Any small control takes `.hit`, which gives it a 40px tap area on touch screens without changing how it looks.
 
 ## Motion
 

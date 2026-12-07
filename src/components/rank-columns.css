@@ -1,0 +1,30 @@
+/* The ranking as upright columns (RankColumns). Tokens only. */
+.cl-list { position: relative; margin-top: 14px; overflow: hidden; isolation: isolate; transition: height 450ms cubic-bezier(.2, .7, .2, 1); }
+.cl-col { position: absolute; top: 0; left: 0; display: flex; flex-direction: column; align-items: center; padding: 0 3px; border-radius: 4px; color: var(--ink); text-decoration: none; text-align: center; transition: transform 450ms cubic-bezier(.2, .7, .2, 1), background-color .12s; }
+@media (hover: hover) { .cl-col:hover { background: var(--hair-2); } .cl-col:hover .cl-rk { color: var(--ink); } }
+.cl-col:focus-visible { outline-offset: -2px; }
+/* The baseline: every column draws its own stretch of it, so it runs the row. */
+.cl-plot { position: relative; flex: none; align-self: stretch; margin-inline: -3px; border-bottom: 1px solid var(--ink); transition: height 450ms cubic-bezier(.2, .7, .2, 1); }
+.cl-bar { position: absolute; bottom: 0; left: 50%; translate: -50% 0; width: min(72%, calc(54px * var(--t, 1))); border-radius: 3px 3px 0 0; transition: height 450ms cubic-bezier(.2, .7, .2, 1); }
+.cl-sc { position: absolute; left: 0; right: 0; font-size: calc(13px * var(--t, 1)); font-weight: 500; line-height: 1.3; transition: bottom 450ms cubic-bezier(.2, .7, .2, 1); }
+.cl-foot { display: flex; flex: none; flex-direction: column; align-items: center; align-self: stretch; min-width: 0; }
+.cl-rk { margin-top: 7px; line-height: 1.4; }
+.cl-foot > .lab-logo { margin-top: 4px; }
+/* A name wraps between its words and nowhere else; a word longer than its column breaks only where ColumnRows lets it (after a hyphen or slash, before a bracket). */
+.cl-name { display: block; max-width: 100%; margin-top: 7px; font-size: 12px; line-height: 1.25; text-wrap: balance; }
+.cl-name > span { display: block; }
+.cl-word { white-space: nowrap; }
+.cl-word[data-long] { white-space: normal; }
+/* The hidden line ColumnRows reads text widths from, in the names' own face. */
+.cl-rule { position: absolute; top: 0; left: 0; visibility: hidden; pointer-events: none; white-space: nowrap; font-size: 12px; line-height: 1.25; }
+.cl-rule > span { display: inline-block; }
+.cl-effort { line-height: 15px; }
+.cl-task { display: grid; margin-top: 4px; font-size: 11px; line-height: 1.35; color: var(--grey); }
+.cl-new { color: var(--indigo); line-height: 1.4; }
+.cl-chart[data-phone] .cl-sc { font-size: 12px; }
+.cl-chart[data-phone] .cl-name { margin-top: 5px; }
+.cl-chart[data-phone] .cl-bar { width: 66%; }
+.cl-all { margin-top: 12px; min-height: 32px; padding: 0; background: none; border: 0; }
+@media (pointer: coarse) { .cl-all { min-height: 44px; } }
+
+@media (prefers-reduced-motion: reduce) { .cl-list, .cl-col, .cl-plot, .cl-bar, .cl-sc { transition: none !important; } }

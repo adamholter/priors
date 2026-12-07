@@ -1,0 +1,47 @@
+/* The mix (MixDrawer): a drawer from 1024px (the page makes room, so the columns re-sort beside it while you drag), a sheet over the lower window below that. Tokens only. */
+.cl-sheet { position: fixed; inset: auto 0 0; z-index: 46; max-height: 62dvh; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px calc(24px + env(safe-area-inset-bottom)); background: var(--white); border-top: 1px solid var(--hair); border-radius: 14px 14px 0 0; box-shadow: 0 -18px 44px -22px var(--shadow); outline: none; animation: cl-sheet-up .24s cubic-bezier(.16, 1, .3, 1); }
+@keyframes cl-sheet-up { from { opacity: 0; transform: translateY(40px); } }
+@media (min-width: 640px) { .cl-sheet { left: 50%; right: auto; width: min(640px, 100vw); margin-left: calc(min(640px, 100vw) / -2); border: 1px solid var(--hair); border-bottom: 0; } }
+@media (prefers-reduced-motion: reduce) { .cl-sheet { animation: none; } }
+/* The editor's small controls, finger sized wherever there is no mouse. */
+@media (pointer: coarse) {
+  .cl-sheet input[type="range"] { height: 24px; }
+  .cl-sheet .bench-remove { width: 32px; height: 32px; }
+}
+
+/* Just past 1024px the drawer is narrower with tighter sides, so the closed length still stands in two rows beside it and the title keeps one line. */
+.builder { --cl-w: clamp(328px, 32vw, 384px); --cl-gap: 24px; --cl-in: 20px; }
+@media (min-width: 1280px) { .builder { --cl-gap: 32px; --cl-in: 28px; } }
+.cl-mix:focus { outline: none; }
+.cl-drawer { position: fixed; top: var(--cl-top, 56px); right: 0; bottom: 0; z-index: 38; width: var(--cl-w); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 0 var(--cl-in) 96px; background: var(--white); border-left: 1px solid var(--hair); box-shadow: -24px 0 48px -36px var(--shadow); animation: cl-in .24s cubic-bezier(.16, 1, .3, 1); }
+@keyframes cl-in { from { opacity: 0; translate: 24px 0; } }
+.cl-drawer .truncate { white-space: normal; overflow: visible; }
+/* The title row stays while the editor scrolls under it, so Close is always on screen. */
+.cl-mix > :first-child { position: sticky; top: 0; z-index: 3; align-items: center; background: var(--white); }
+.cl-drawer > :first-child { margin-inline: calc(-1 * var(--cl-in)); padding: 22px var(--cl-in) 6px; }
+.cl-sheet > :first-child { margin-inline: -16px; padding: 18px 16px 4px; touch-action: none; user-select: none; }
+.cl-sheet > :first-child::before { content: ""; position: absolute; top: 7px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--hair); }
+.cl-mix > :first-child > span { align-items: center; }
+.mix-close { display: grid; place-items: center; width: 32px; height: 32px; margin-right: -7px; border-radius: 4px; color: var(--ink-2); }
+.mix-close:hover { color: var(--ink); background: var(--hair-2); }
+@media (pointer: coarse) { .mix-close { width: 44px; height: 44px; margin-right: -12px; } }
+/* Open, the rest of the page stays clear of it: nothing floats over the editor, and the end of the page scrolls up past the sheet. */
+.builder.mix-sheet-open { padding-bottom: 62dvh; }
+.builder.mix-sheet-open .assistant-fab { display: none; }
+.builder.mix-sheet-open .assistant { z-index: 48; }
+.builder.mix-sheet-open .assistant-toast { top: 12px; bottom: auto !important; width: max-content; max-width: calc(100vw - 24px); }
+@media (min-width: 1024px) {
+  .builder.mix-beside .dp-main { padding-right: calc(var(--cl-w) + var(--cl-gap)); }
+  /* Closed, the title keeps the measure it has beside the drawer: opening the mix never wraps it again, so the columns start where they did. */
+  .builder:not(.mix-beside) #rankings h1 { max-width: calc(100% - var(--cl-w) - var(--cl-gap) + var(--pad, 32px)); }
+  .builder.mix-beside footer { padding-right: var(--cl-w); }
+  /* The narrowed footer reaches the floating button, so the page ends below it. */
+  .builder.mix-beside footer { padding-bottom: 88px; }
+  .builder.mix-beside .assistant-fab { right: calc(var(--cl-w) + 20px); }
+  .builder.mix-beside .assistant-panel { right: calc(var(--cl-w) + 20px); max-width: calc(100vw - var(--cl-w) - 32px); }
+  .builder.mix-beside .assistant-toast { left: calc((100vw - var(--cl-w)) / 2); width: max-content; max-width: calc(100vw - var(--cl-w) - 24px); }
+  /* The benchmark list opens beside the drawer, under the header, above the floating buttons. */
+  .builder .bench-sheet { top: calc(var(--cl-top, 56px) + 16px); left: auto; right: calc(var(--cl-w) + 16px); width: min(500px, calc(100vw - var(--cl-w) - 32px)); }
+  .builder .cl-drawer:has(.bench-sheet) { z-index: 46; }
+}
+@media (prefers-reduced-motion: reduce) { .cl-drawer { animation: none; } }

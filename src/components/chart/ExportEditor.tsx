@@ -8,7 +8,7 @@ import { ChartPaletteContext, paletteFor, useChartPalette } from "./echarts";
 import { ChartShare } from "./ChartShare";
 import type { ScatterView } from "./scatter-option";
 import type { ChartGeometry } from "./ScoreScatter";
-import type { PosterRow } from "./poster";
+import type { Layout, PosterRow } from "./poster";
 import DockEditor from "./DockEditor";
 import PhoneEditor from "./PhoneEditor";
 import { ZoomedPlot } from "./zoomed-plot";
@@ -24,7 +24,7 @@ export type EditorProps = {
   /** The chart's own scale when the view sets none. */ defaultScale?: "log" | "linear";
   /** Opened from a shared link: show the image as it was made, full screen, with Edit to change it. */ viewOnly?: boolean;
   /** The link that reopens this image. Left out for a chart that has no link of its own: Copy link is then not offered. */ link?: (state: EditorState) => string;
-  /** A leaderboard's rows, which the desktop editor lays out itself to fit each shape; `heads` names the rows' extra figures and `note` says where they come from. */ board?: { rows: PosterRow[]; heads?: string[]; note?: string };
+  /** A leaderboard's rows, which the desktop editor lays out itself to fit each shape; `heads` names the rows' extra figures and `note` says where they come from. */ board?: { rows: PosterRow[]; heads?: string[]; note?: string; /** How the picture arranges the models when it opens (the editor picks by shape otherwise). */ layout?: Layout };
   marks?: MarkActions;
   /** A cost or time per task scatter: a tall picture of it splits by lab unless that is switched off. */ splittable?: boolean;
   /** The chart's own controls (star, left out, settings with its model list), shown in the desktop editor's bar. */ tools?: ReactNode;

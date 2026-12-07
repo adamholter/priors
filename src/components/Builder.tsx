@@ -1,7 +1,7 @@
 "use client";
 import { planResetsProps, usePlanResetsOn, withResetsPref } from "@/lib/plan-resets-pref";
 import { planPicker, useAdjustedSnapshot, useSubscriptionPlansPref, withPlansPref } from "@/lib/subscription-plans-pref";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { MixAssistant } from "./MixAssistant";
 import { SharedChart } from "./SharedChart";
 import { track } from "@/lib/analytics";
@@ -10,19 +10,22 @@ import { HighlightContext, type HighlightModel } from "./chart/highlight";
 import { STAR_CAP } from "./chart/star-menu";
 import { SettingsButton } from "./SiteSettings";
 import type { Snapshot } from "@/data/types";
-import { chartVariantMode, computeIndex, PAGE_VIEW, DEFAULT_EFFORTS, EFFORT_CHOICES, filterEfforts, rankingRows as rankingRowsOf, type IndexConfig } from "@/engine";
+import { chartVariantMode, computeIndex, DATA_PAGE_VIEW, DEFAULT_EFFORTS, EFFORT_CHOICES, filterEfforts, rankingRows as rankingRowsOf, type IndexConfig, type RankedVariant } from "@/engine";
 import { ShareCards } from "./ShareCards";
 import { encodeIndex, encodeIndices, decodeIndices, prettyQuery } from "@/lib/url";
 import { aaIndexMix, PRIORS_MIX_COOKIE } from "@/onboarding/defaults";
 import { compositeParts } from "@/data/aa-index";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { IconX } from "@tabler/icons-react";
 import { hiddenIds, toggleVisibility, SHOW_ALL, type Vis } from "@/lib/model-visibility";
 import { WeightsPanel } from "./WeightsPanel";
 import { Rankings } from "./Rankings";
 import { ParetoChart } from "./chart/ParetoChart";
 import { ChartPaletteContext, useChartPalette, useLabColor } from "./chart/echarts";
-import { useBuilderSize } from "./builder-size";
+import { useBuilderSize, useMedia } from "./builder-size";
+import { RankColumns } from "./RankColumns";
+import { MixDrawer } from "./MixDrawer";
+import { ChartTabs } from "./ChartTabs";
 import "./builder.css";
 import { useScatterView } from "./chart/ScoreScatter";
 import { Wordmark } from "./Wordmark";
@@ -44,7 +47,6 @@ import { SourceStatus } from "./SourceStatus";
 import { effectiveBasis, planReadingSettings } from "@/data/subscription";
 import { costDescription, costSourceOf, hasSubscriptionPrices, taskMetricOptions } from "@/data/task-metrics";
 import { formulaInputs } from "@/lib/metrics";
-import { MetricGallery } from "./page/MetricGallery";
 import { speedTierSettings, withSpeedTiers } from "@/data/speed-tiers";
 import { freeTierSettings } from "@/data/free-tier";
 import { threeDUrl } from "@/lib/compare-ref";
@@ -64,9 +66,9 @@ import { indexTask } from "@/lib/ranking-task";
 const OWN_PAGE = {};
 const restorableOwn = (list: IndexConfig[] | null) => list && restorable(list);
 
-export function Builder({ snapshot: base, initialIndices }: { snapshot: Snapshot; initialIndices: IndexConfig[] }) {
+/** Everything the data page does apart from where it puts things: the open mixes, what they rank and every control's handler. The design labs (`src/lab/data`) lay it out differently. */
+export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   // Benchmarks imported in this browser (via /import without an account) are merged client-side.
-  const router = useRouter();
   const [local, setLocal] = useState<ImportPayload[]>([]);
   useEffect(() => { const id = requestAnimationFrame(() => { try { setLocal(JSON.parse(localStorage.getItem("priors:imports") ?? "[]")); } catch { /* ignore */ } }); return () => cancelAnimationFrame(id); }, []);
   const [live, setLive] = useState({ base, snapshot: base });
@@ -103,21 +105,21 @@ export function Builder({ snapshot: base, initialIndices }: { snapshot: Snapshot
   const { toast: removalToast, undo: undoEdit } = useRemovalToast(active, benchName, undo);
   useTripleD(active ? threeDUrl({ kind: "index", config: active }) : null);
   const resetsOn = usePlanResetsOn(), plansPref = useSubscriptionPlansPref();
-  const result = useMemo(() => computeIndex(snapshot, { ...withPlansPref(withResetsPref(active, resetsOn), plansPref), variants: "all" }, PAGE_VIEW), [snapshot, active, resetsOn, plansPref]);
+  const result = useMemo(() => computeIndex(snapshot, { ...withPlansPref(withResetsPref(active, resetsOn), plansPref), variants: "all" }, DATA_PAGE_VIEW), [snapshot, active, resetsOn, plansPref]);
   // Every earlier version, for the model paths Easter egg. Worked out only if someone opens it.
   const versions = useMemo(() => everyVersion(snapshot, { ...withPlansPref(withResetsPref(active, resetsOn), plansPref), variants: "all" }), [snapshot, active, resetsOn, plansPref]);
   const rankingMode = chartVariantMode(active, "ranking"), paretoMode = chartVariantMode(active, "pareto");
   const rankingRows = useMemo(() => rankingRowsOf(result.ranked, active), [result, active]);
-  // The mix is the secondary thing: closed on AA's index, open once the weights are the visitor's own or they ask for it.
+  // The mix is the secondary thing: a drawer (a sheet on phones) that opens when asked, even on a mix of your own, since it narrows or covers the page.
   const [mixChoice, setMixChoice] = useState<boolean | null>(null);
-  const mixOpen = mixChoice ?? !isAAWeights(active);
+  const mixOpen = mixChoice === true;
   const pristine = indices.length === 1 && isPristineDefault(active);
-  const openMix = () => { setMixChoice(true); if (window.matchMedia("(max-width: 1023.98px)").matches) requestAnimationFrame(() => document.getElementById("mix")?.scrollIntoView({ behavior: "smooth" })); };
+  const openMix = () => setMixChoice(true);
   // AA's composite is one number, so Strengths draws the evaluations behind it.
   const strengths = useMemo(() => {
     const parts = compositeParts(snapshot, active.weights);
     if (!parts) return undefined;
-    const config = { ...active, weights: parts, strictness: 100 }, r = computeIndex(snapshot, { ...withPlansPref(withResetsPref(config, resetsOn), plansPref), variants: "all" }, PAGE_VIEW);
+    const config = { ...active, weights: parts, strictness: 100 }, r = computeIndex(snapshot, { ...withPlansPref(withResetsPref(config, resetsOn), plansPref), variants: "all" }, DATA_PAGE_VIEW);
     return { ranked: filterEfforts(r.ranked, active.efforts), benchmarks: r.benchmarks, config };
   }, [snapshot, active, resetsOn, plansPref]);
   // Settings-gear model picker: ranked models first (rank order), then the rest
@@ -148,6 +150,8 @@ export function Builder({ snapshot: base, initialIndices }: { snapshot: Snapshot
     return { ...i, ...toggleVisibility(i, id, pickerIds, result.autoHidden) };
   })), [shownId, setIndices, pickerIds, result.autoHidden]);
   // Legacy allowlists are converted when the user changes model visibility.
+  // Back to the default view (models near the cost frontier) after "Show all"; any other choice of models stays the visitor's.
+  const defaultModels = active.excludeModels?.length === 0 && active.onlyModels === undefined ? () => setVisibility({ excludeModels: undefined, onlyModels: undefined }) : undefined;
   const modelPicker = { models: pickerModels, excluded: excludedIds, onToggleModel: toggleModel, onShowAllModels: () => setVisibility(SHOW_ALL), onHideAllModels: () => setVisibility({ excludeModels: pickerIds, onlyModels: undefined }), onShowOnly: (ids: string[]) => setVisibility({ excludeModels: pickerIds.filter((id) => !ids.includes(id)), onlyModels: undefined }) };
   const [paretoView, setParetoView] = useScatterView("pareto");
   const topNames = useMemo(() => [...new Set(rankingRows.map((r) => r.model.name))].slice(0, 3), [rankingRows]);
@@ -235,9 +239,16 @@ export function Builder({ snapshot: base, initialIndices }: { snapshot: Snapshot
   };
   const remove = (id: string) => { setIndices((l) => { const n = l.filter((i) => i.id !== id); if (!n.length) n.push(aaIndexMix(snapshot)); if (active.id === id) setActiveId(n[0].id); return n; }); };
 
+  return { snapshot, sourceSnapshot, receiveSnapshot, indices, active, update, defaultModels, undoEdit, canUndo, removalToast, result, versions, rankingMode, paretoMode, rankingRows, mixChoice, setMixChoice, mixOpen, openMix, pristine, strengths, palette, pickerModels, modelPicker, paretoView, setParetoView, topNames, shareHint, setShareHint, effortProps, metricRanked, metricEstimated, costRanked, speedRanked, speedTiers, tierPlans, releaseProps, resetsOn, plansPref, phone, fresh, scoreAxis, mixEmpty, highlightState, add, addReference, page, openPageMix, remove, setActiveId, notices };
+}
+export type BuilderModel = ReturnType<typeof useBuilder>;
+
+/** The header, the phone's bar, the footer and everything that floats, around a layout of the data page. */
+export function BuilderFrame({ b, className, children }: { b: BuilderModel; className?: string; children: ReactNode }) {
+  const { indices, active, pristine, topNames, shareHint, setShareHint, update, snapshot, notices } = b;
   return (
-    <ChartPaletteContext.Provider value={palette}>
-    <div className="builder min-h-dvh">
+    <ChartPaletteContext.Provider value={b.palette}>
+    <div className={className ? `builder min-h-dvh ${className}` : "builder min-h-dvh"}>
       <header className="top-bar builder-header grid grid-cols-[auto_minmax(0,1fr)_auto] lg:flex items-center gap-x-2 sm:gap-x-4 gap-y-2 px-4 sm:px-8 py-2 lg:py-0 min-h-14 lg:h-14 border-b hairline lg:sticky top-0 bg-bone z-40">
         <div className="shrink-0 xl:shrink xl:min-w-0 flex items-center gap-5"><Wordmark transitionTypes={["nav-back"]} /><span className="max-sm:hidden"><SiteNav current="builder" /></span><span className="max-xl:hidden w-[220px] min-w-[40px]"><SiteSearchButton wide /></span><span className="max-sm:hidden xl:hidden"><SiteSearchButton /></span></div>
         {/* Rank models, share and sign-in sit in the header's one row from 768px and on phones, whose places are the bar at the bottom; between those they take a second row. */}
@@ -248,41 +259,8 @@ export function Builder({ snapshot: base, initialIndices }: { snapshot: Snapshot
       </header>
       <PhoneTabs current="builder" />
 
-      <HighlightContext.Provider value={highlightState}><ScoreAxisContext.Provider value={scoreAxis}>
-      <main className={`builder-main grid grid-cols-1 ${mixOpen ? "lg:grid-cols-[360px_minmax(0,1fr)]" : "mix-closed"} gap-10 px-4 sm:px-8 pt-5 lg:pt-8 pb-8 max-w-[1500px] items-start`}>
-        {/* Stays mounted while closed: the calculation settings hold the check for newer data. */}
-        <aside id="mix" aria-label="Index controls" className={mixOpen ? "builder-aside scroll-mt-4 relative z-30 flex flex-col gap-5 min-h-0 lg:sticky lg:top-[88px] lg:h-[calc(100dvh-120px)]" : "contents"}>
-          <section aria-label="Benchmarks and eligibility" className={mixOpen ? "min-h-0 min-w-0 lg:flex-1 lg:overflow-y-auto lg:overflow-x-hidden lg:overscroll-contain pr-2 pb-2" : "contents"}>
-            {mixOpen && <>
-            <div className="flex items-baseline justify-between gap-3 mb-1"><h2 className="text-[22px]">Your mix</h2><span className="flex items-baseline gap-3 text-[12px]"><button type="button" className="hit text-ink-2 hover:text-ink" onClick={() => setMixChoice(false)}>Hide</button>{canUndo && <button type="button" className="hit text-indigo hover:underline" onClick={undoEdit}>Undo</button>}{!mixEmpty && <button type="button" className="hit text-ink-2 hover:text-ink" onClick={() => update({ ...active, weights: {}, required: [], optional: undefined })}>Clear all</button>}</span></div>
-            <p className="cap mb-1">{result.benchmarks.length} benchmark{result.benchmarks.length === 1 ? "" : "s"} · {new Set(result.ranked.map((r) => r.model.id)).size} models<span className="sm:hidden"> · data as of {snapshot.date}</span></p>
-            {indices.length === 1 && !isAAWeights(active) && <button type="button" onClick={addReference} className="cap block underline underline-offset-2 mb-1">{REFERENCE_LABEL}</button>}
-            {!isAAWeights(active) && indexNote(active, "yours") ? <p className="cap mb-4 text-ink-2">{indexNote(active, "yours")}</p> : <div className="mb-4" />}
-            <WeightsPanel snapshot={snapshot} config={active} result={result} onChange={update} />
-            <p className="cap mt-3">Or <Link href="/rank" className="underline underline-offset-2 hover:text-ink" transitionTypes={["nav-forward"]}>rank a few models</Link> and let Priors fit the weights.</p>
-            </>}
-            <CalculationSettings trigger={mixOpen} config={active} result={result} snapshot={snapshot} onChange={update}>
-              <SourceStatus snapshot={sourceSnapshot} onSnapshot={receiveSnapshot} open />
-            </CalculationSettings>
-          </section>
-        </aside>
-
-        {/* Keep the assistant clearance inside this column so the sidebar stays below the header at the page bottom. */}
-        <section className="builder-charts grid gap-10 min-w-0 content-start pb-20 [&>div]:min-w-0">
-          <div className="builder-rank">
-            <Rankings anchor="rankings" imageTitle={active.name} fresh={fresh} empty={mixEmpty ? "Your mix is empty. Add a benchmark to rank models." : undefined} limit={phone ? 10 : 20} title={<h1 className="text-[26px] leading-tight"><MixMenu snapshot={snapshot} indices={indices} active={active} mixOpen={mixOpen} openMix={openMix} onSelect={setActiveId} onAdd={add} onRename={(id, name) => update({ ...indices.find((i) => i.id === id)!, name })} onRemove={remove} page={page} onOpenPage={openPageMix} /></h1>} subtitle={<div className="builder-source"><SourceLine snapshot={snapshot} config={active} />{!mixOpen && <button type="button" className="builder-change hit" onClick={openMix}>Change the mix</button>}</div>} task={indexTask(snapshot, active, rankingMode === "all")} actions={<ChartSettings label="Ranking" taskColumns={{ value: !!active.taskColumns, onChange: (on) => update({ ...active, taskColumns: on || undefined }) }} efforts={{ value: active.rankingEfforts ?? [...EFFORT_CHOICES], onChange: (rankingEfforts) => update({ ...active, rankingEfforts }), withMode: true }} mode={rankingMode} onChange={(rankingVariants) => update({ ...active, rankingVariants })} {...releaseProps} {...modelPicker} />} href={(r) => `/models/${encodeURIComponent(r.model.id)}${isAAWeights(active) ? "?r=aa" : ""}`} ranked={rankingRows} labs={snapshot.labs} showEffort={rankingMode === "all"} />
-          </div>
-          <div className="builder-cost">
-            <ParetoChart everyVersion={versions} formulaInputs={formulaInputs(snapshot, result.ranked, active.timeSource)} basis={effectiveBasis(active.costBasis, hasSubscriptionPrices(snapshot))} description={costDescription(costSourceOf(snapshot, active.costSource), effectiveBasis(active.costBasis, hasSubscriptionPrices(snapshot)))} anchor="cost" ranked={costRanked} mode={paretoMode} labs={snapshot.labs} view={paretoView} onView={setParetoView} height={phone ? undefined : 620} title={<h2 className="text-[22px]">{effectiveBasis(active.costBasis, hasSubscriptionPrices(snapshot)) === "subscription" ? "Score vs subscription cost per task" : "Score vs cost per task"}</h2>}
-              actions={(barModels) => <ChartSettings anchor="cost" defaultScale="log" dataSource={{ value: costSourceOf(snapshot, active.costSource), options: taskMetricOptions(snapshot, "cost"), onChange: (costSource) => update({ ...active, costSource }) }} costBasis={hasSubscriptionPrices(snapshot) ? { value: effectiveBasis(active.costBasis), onChange: (basis) => update({ ...active, costBasis: basis === "subscription" ? undefined : basis }) } : undefined} subscriptionPlans={planPicker(snapshot, active, plansPref, (subscriptionPlans) => update({ ...active, subscriptionPlans }))} planResets={planResetsProps(snapshot, active, resetsOn, (p) => update({ ...active, ...p }))} freeTiers={freeTierSettings(snapshot, active.freeTiers, (freeTiers) => update({ ...active, freeTiers }))} planReading={planReadingSettings(snapshot, active.planReading, (planReading) => update({ ...active, planReading }))} speedTiers={speedTiers} label="Pareto" mode={paretoMode} onChange={(paretoVariants) => update({ ...active, paretoVariants })} view={paretoView} onView={setParetoView} {...releaseProps} {...effortProps} {...modelPicker} {...(barModels ?? {})} />} />
-          </div>
-          <div className="builder-more">
-            <h2 className="text-[22px] mb-1">More metrics</h2>
-            <MetricGallery tiers={{ ranked: speedRanked, settings: speedTiers }} timeSource={active.timeSource} onTimeSourceChange={(timeSource) => update({ ...active, timeSource })} ranked={metricRanked} estimated={metricEstimated} mode={paretoMode} snapshot={snapshot} labs={snapshot.labs} benchmarks={result.benchmarks} config={active} strengths={strengths} settings={{ ...releaseProps, ...effortProps, ...modelPicker }} />
-          </div>
-        </section>
-        {removalToast}
-      </main>
+      <HighlightContext.Provider value={b.highlightState}><ScoreAxisContext.Provider value={b.scoreAxis}>
+      {children}
       <SiteFooter />
       </ScoreAxisContext.Provider></HighlightContext.Provider>
       <SharedChart highlight={active.highlight} onHighlight={(items) => update({ ...active, highlight: items.length ? items : undefined })} />
@@ -290,5 +268,78 @@ export function Builder({ snapshot: base, initialIndices }: { snapshot: Snapshot
       {notices && <VersionNotices benchmarks={snapshot.benchmarks} builder={notices} page={OWN_PAGE} />}
     </div>
     </ChartPaletteContext.Provider>
+  );
+}
+
+/** The ranking's title: the mix's name, which opens the mix menu. */
+export function MixTitle({ b, className = "text-[26px] leading-tight" }: { b: BuilderModel; className?: string }) {
+  return <h1 className={className}><MixMenu snapshot={b.snapshot} indices={b.indices} active={b.active} mixOpen={b.mixOpen} openMix={b.openMix} onSelect={b.setActiveId} onAdd={b.add} onRename={(id, name) => b.update({ ...b.indices.find((i) => i.id === id)!, name })} onRemove={b.remove} page={b.page} onOpenPage={b.openPageMix} /></h1>;
+}
+
+/** The leaderboard's own settings. `columns` off leaves the cost and time switch out, for a layout that always shows them. */
+export function RankingSettings({ b, columns = true }: { b: BuilderModel; columns?: boolean }) {
+  const { active, update } = b;
+  return <ChartSettings label="Ranking" taskColumns={columns ? { value: !!active.taskColumns, onChange: (on) => update({ ...active, taskColumns: on || undefined }) } : undefined} efforts={{ value: active.rankingEfforts ?? [...EFFORT_CHOICES], onChange: (rankingEfforts) => update({ ...active, rankingEfforts }), withMode: true }} mode={b.rankingMode} onChange={(rankingVariants) => update({ ...active, rankingVariants })} {...b.releaseProps} {...b.modelPicker} />;
+}
+
+/** Where a leaderboard row goes: the model's page. */
+export const rankingHref = (b: BuilderModel) => (r: RankedVariant) => `/models/${encodeURIComponent(r.model.id)}${isAAWeights(b.active) ? "?r=aa" : ""}`;
+
+/** The leaderboard, wired to the mix. A layout may change its heading line, its length or how its rows are drawn. */
+export function Leaderboard({ b, ...props }: { b: BuilderModel } & Partial<ComponentProps<typeof Rankings>>) {
+  const { snapshot, active, mixOpen, openMix, rankingMode } = b;
+  return <Rankings anchor="rankings" imageTitle={active.name} fresh={b.fresh} empty={b.mixEmpty ? "Your mix is empty. Add a benchmark to rank models." : undefined} limit={b.phone ? 10 : 20} title={<MixTitle b={b} />} subtitle={<div className="builder-source"><SourceLine snapshot={snapshot} config={active} />{!mixOpen && <button type="button" className="builder-change hit" onClick={openMix}>Change the mix</button>}</div>} task={indexTask(snapshot, active, rankingMode === "all")} actions={<RankingSettings b={b} />} href={rankingHref(b)} ranked={b.rankingRows} labs={snapshot.labs} showEffort={rankingMode === "all"} {...props} />;
+}
+
+/** Score against cost per task, with its settings. */
+export function CostChart({ b, height, titleClass = "text-[22px]" }: { b: BuilderModel; height?: number; titleClass?: string }) {
+  const { snapshot, active, update, result, costRanked, paretoMode, paretoView, setParetoView, plansPref, resetsOn } = b;
+  return <ParetoChart everyVersion={b.versions} formulaInputs={formulaInputs(snapshot, result.ranked, active.timeSource)} basis={effectiveBasis(active.costBasis, hasSubscriptionPrices(snapshot))} description={costDescription(costSourceOf(snapshot, active.costSource), effectiveBasis(active.costBasis, hasSubscriptionPrices(snapshot)))} anchor="cost" ranked={costRanked} mode={paretoMode} labs={snapshot.labs} view={paretoView} onView={setParetoView} height={height} title={<h2 className={titleClass}>{effectiveBasis(active.costBasis, hasSubscriptionPrices(snapshot)) === "subscription" ? "Score vs subscription cost per task" : "Score vs cost per task"}</h2>}
+    actions={(barModels) => <ChartSettings anchor="cost" defaultScale="log" dataSource={{ value: costSourceOf(snapshot, active.costSource), options: taskMetricOptions(snapshot, "cost"), onChange: (costSource) => update({ ...active, costSource }) }} costBasis={hasSubscriptionPrices(snapshot) ? { value: effectiveBasis(active.costBasis), onChange: (basis) => update({ ...active, costBasis: basis === "subscription" ? undefined : basis }) } : undefined} subscriptionPlans={planPicker(snapshot, active, plansPref, (subscriptionPlans) => update({ ...active, subscriptionPlans }))} planResets={planResetsProps(snapshot, active, resetsOn, (p) => update({ ...active, ...p }))} freeTiers={freeTierSettings(snapshot, active.freeTiers, (freeTiers) => update({ ...active, freeTiers }))} planReading={planReadingSettings(snapshot, active.planReading, (planReading) => update({ ...active, planReading }))} speedTiers={b.speedTiers} label="Pareto" mode={paretoMode} onChange={(paretoVariants) => update({ ...active, paretoVariants })} view={paretoView} onView={setParetoView} {...b.releaseProps} {...b.effortProps} {...b.modelPicker} {...(barModels ?? {})} />} />;
+}
+
+/** The mix editor's head, sliders, benchmark search and calculation settings. Closed, only the settings dialog stays mounted: it holds the check for newer data. */
+export function MixEditor({ b, onHide, closeButton }: { b: BuilderModel; onHide?: () => void; /** A panel over or beside the page closes from its corner, where Undo and Clear all cannot push the button around, instead of a Hide link. */ closeButton?: boolean }) {
+  const { snapshot, sourceSnapshot, indices, active, update, result, mixOpen, mixEmpty, canUndo, undoEdit } = b;
+  const hide = onHide ?? (() => b.setMixChoice(false));
+  return <>
+    {mixOpen && <>
+    <div className="flex items-baseline justify-between gap-3 mb-1"><h2 className="text-[22px]">Your mix</h2><span className="flex items-baseline gap-3 text-[12px]">{!closeButton && <button type="button" className="hit text-ink-2 hover:text-ink" onClick={hide}>Hide</button>}{canUndo && <button type="button" className="hit text-indigo hover:underline" onClick={undoEdit}>Undo</button>}{!mixEmpty && <button type="button" className="hit text-ink-2 hover:text-ink" onClick={() => update({ ...active, weights: {}, required: [], optional: undefined })}>Clear all</button>}{closeButton && <button type="button" className="mix-close" aria-label="Close your mix" title="Close (Esc)" onClick={hide}><IconX size={18} stroke={1.75} aria-hidden="true" /></button>}</span></div>
+    <p className="cap mb-1">{result.benchmarks.length} benchmark{result.benchmarks.length === 1 ? "" : "s"} · {new Set(result.ranked.map((r) => r.model.id)).size} models<span className="sm:hidden"> · data as of {snapshot.date}</span></p>
+    {indices.length === 1 && !isAAWeights(active) && <button type="button" onClick={b.addReference} className="cap block underline underline-offset-2 mb-1">{REFERENCE_LABEL}</button>}
+    {!isAAWeights(active) && indexNote(active, "yours") ? <p className="cap mb-4 text-ink-2">{indexNote(active, "yours")}</p> : <div className="mb-4" />}
+    <WeightsPanel snapshot={snapshot} config={active} result={result} onChange={update} />
+    <p className="cap mt-3">Or <Link href="/rank" className="underline underline-offset-2 hover:text-ink" transitionTypes={["nav-forward"]}>rank a few models</Link> and let Priors fit the weights.</p>
+    </>}
+    <CalculationSettings trigger={mixOpen} config={active} result={result} snapshot={snapshot} onChange={update}>
+      <SourceStatus snapshot={sourceSnapshot} onSnapshot={b.receiveSnapshot} open />
+    </CalculationSettings>
+  </>;
+}
+
+/** Under the ranking, while the default view keeps to the models near the cost frontier: how many it shows, and the way to all of them. */
+function NearFrontier({ b }: { b: BuilderModel }) {
+  const shown = new Set(b.rankingRows.map((r) => r.model.id)).size, hidden = b.result.autoHidden.length;
+  if (hidden) return <p className="cap dp-near">The {shown} models near the cost frontier. <button type="button" className="hit underline underline-offset-2 hover:text-ink" onClick={b.modelPicker.onShowAllModels}>Show all {shown + hidden}</button></p>;
+  if (b.defaultModels) return <p className="cap dp-near"><button type="button" className="hit underline underline-offset-2 hover:text-ink" onClick={b.defaultModels}>Only the models near the cost frontier</button></p>;
+  return null;
+}
+
+/** A phone shows ten places, or the whole default view when it fits in three rows: two "Show all" links under it would read as one. */
+const phoneLength = (b: BuilderModel) => { const n = new Set(b.rankingRows.map((r) => r.model.id)).size; return b.result.autoHidden.length && n <= 15 ? n : 10; };
+
+/** The data page: the ranking as upright columns, then one chart at a time under its name, with the mix in a drawer. */
+export function Builder({ snapshot: base, initialIndices }: { snapshot: Snapshot; initialIndices: IndexConfig[] }) {
+  const b = useBuilder(base, initialIndices);
+  const wide = useMedia("(min-width: 1024px)");
+  return (
+    <BuilderFrame b={b} className={b.mixOpen ? (wide ? "mix-beside" : "mix-sheet-open") : undefined}>
+      <main className="dp-main">
+        <section className="dp-board"><Leaderboard b={b} list={RankColumns} limit={b.phone ? phoneLength(b) : 20} /><NearFrontier b={b} /></section>
+        <ChartTabs b={b} height={wide ? 580 : 420} />
+        <MixDrawer b={b} wide={wide} />
+        {b.removalToast}
+      </main>
+    </BuilderFrame>
   );
 }

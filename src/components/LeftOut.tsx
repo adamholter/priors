@@ -32,7 +32,7 @@ export function LeftOut({ excluded, snapshot, strictness }: { excluded: Excluded
   return <div className="grid gap-6">
     {coverage.length > 0 && <section className="grid gap-2" data-left-out-reason="coverage">
       <h3>Not enough measured <span className="cap">a model needs scores on {strictness}% of the mix</span></h3>
-      <ul className="left-out">{coverage.map((x) => <li key={`${x.r.model.id}${x.efforts[0]}`}>
+      <ul className="left-out">{coverage.map((x) => <li key={x.r.variant.id}>
         {head(x)}
         <span className="left-out-bar" role="img" aria-label={`${Math.round(x.r.measuredShare * 100)}% measured of ${strictness}% needed`}><i style={{ width: `${x.r.measuredShare * 100}%` }} /><b style={{ left: `${strictness}%` }} /></span>
         <span className="num left-out-pct">{Math.round(x.r.measuredShare * 100)}%</span>
@@ -40,7 +40,7 @@ export function LeftOut({ excluded, snapshot, strictness }: { excluded: Excluded
     </section>}
     {required.length > 0 && <section className="grid gap-2" data-left-out-reason="required">
       <h3>Missing a required benchmark</h3>
-      <ul className="left-out">{required.map((x) => <li key={`${x.r.model.id}${x.efforts[0]}`}>
+      <ul className="left-out">{required.map((x) => <li key={x.r.variant.id}>
         {head(x)}
         <span className="left-out-missing">{x.r.missing.map(name).join(", ")}</span>
       </li>)}</ul>

@@ -21,6 +21,20 @@ describe("leaderboard picture", () => {
   });
 });
 
+describe("leaderboard picture of efforts", () => {
+  it("names each effort under or after its model in upright columns, level or slanted", () => {
+    const efforts = rows.map((r, i) => ({ ...r, effort: ["max", "high", "xhigh"][i % 3] }));
+    const slanted = new Set<boolean>();
+    for (const shape of Object.keys(DESIGN)) for (const count of [5, 10, 20, 25]) {
+      const svg = posterSvg(efforts.slice(0, count), { W: DESIGN[shape].w, H: DESIGN[shape].h, title: "Mine", text: 1, layout: "columns", spot: [], pal: LIGHT_PALETTE, measure });
+      expect(svg.match(/>(max|high|xhigh)</g), `${shape} ${count}`).toHaveLength(count);
+      slanted.add(svg.includes("rotate(-46)"));
+    }
+    expect(slanted.size).toBe(2);
+    expect(draw("16:9", 20)).not.toMatch(/>(max|high|xhigh)</);
+  });
+});
+
 describe("leaderboard picture with cost and time per task", () => {
   const withTask = rows.map((r, i) => ({ ...r, extra: [`$0.${10 + i}`, "10m"] }));
   const drawn = (shape: string, layout: "auto" | "columns") => posterSvg(withTask.slice(0, 10), { W: DESIGN[shape].w, H: DESIGN[shape].h, title: "Artificial Analysis Index", text: 1, layout, spot: [], heads: ["$/task", "Time"], note: "Per task at best-scoring effort · T3 Code", pal: LIGHT_PALETTE, measure });

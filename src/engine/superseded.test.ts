@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { filterEfforts, rankingRows } from "./index";
 import type { IndexConfig } from "./index";
-import { modelLine, supersededModelIds } from "./superseded";
+import { modelLine, outclassedModelIds, supersededModelIds } from "./superseded";
 import type { RankedVariant } from "./index";
 
 const row = (name: string, score: number, costUsd: number | undefined, onFrontier = false, labId = "lab", releaseDate?: string, effort = "high"): RankedVariant =>
@@ -57,6 +57,26 @@ describe("filterEfforts", () => {
   it("shows exactly the chosen efforts, minimal following low", () => {
     expect(efforts(filterEfforts(rows, ["none", "low"]))).toEqual(["none", "minimal", "low", "default"]);
     expect(efforts(filterEfforts(rows, []))).toEqual(["default"]);
+  });
+});
+
+describe("outclassedModelIds", () => {
+  const none = () => undefined;
+  it("keeps the frontier and models beaten by one, and drops a model two others beat on score and cost", () => {
+    const ranked = [row("Top", 90, 10), row("Cheap", 70, 1), row("Mid", 80, 5), row("Behind", 75, 6), row("Worse", 60, 20)];
+    // Behind: Mid alone beats it (Top costs more). Worse: all three of the others beat it.
+    expect([...outclassedModelIds(ranked, none)]).toEqual([id("Worse")]);
+  });
+  it("counts models, not efforts, and a model stays when any effort is near the frontier", () => {
+    const ranked = [row("A", 80, 2, false, "lab", undefined, "high"), row("A", 82, 3, false, "lab", undefined, "max"), row("B", 70, 4, false, "lab", undefined, "low"), row("B", 90, 1, false, "lab", undefined, "max")];
+    expect(outclassedModelIds(ranked, none).size).toBe(0);
+  });
+  it("judges a model the index cannot price by the fallback cost, among the models that has it, and drops one with neither", () => {
+    const aa: Record<string, number> = { "Top@high": 10, "Cheap@high": 1, "Mid@high": 5, "Unpriced@high": 8 };
+    const fallback = (r: RankedVariant) => aa[r.variant.id];
+    const ranked = [row("Top", 90, 10), row("Cheap", 70, 1), row("Mid", 80, undefined), row("Unpriced", 60, undefined), row("Unknown", 99, undefined)];
+    expect([...outclassedModelIds(ranked, fallback)].sort()).toEqual([id("Unknown"), id("Unpriced")]);
+    expect([...outclassedModelIds(ranked, fallback, [id("Unknown")])]).toEqual([id("Unpriced")]);
   });
 });
 

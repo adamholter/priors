@@ -9,14 +9,14 @@ import {
 import { LIBRARY_CHOICES, PAGE_PRESETS, THEME_CHOICES, themeById } from "@/lib/page-presets";
 import { DESIGN, EDITOR_MAX, EDITOR_RATIOS, TEXT_RANGE, designSize, isTall, plotZoom, splitShown, type EditorState, type EditorView } from "@/lib/export-editor";
 import { PLACE_DEFAULT, cleanPlace } from "@/lib/canvas-editor";
-import { labLogo } from "@/data/lab-logos";
 import { copyLink } from "@/lib/short-link";
 import { track } from "@/lib/analytics";
 import { ChartPaletteContext, paletteFor, useChartPalette } from "./echarts";
 import { fileStem, framedSvg, renderPng, renderSvg, saveBlob, type ShareSource } from "./chart-share";
 import { FRAME_H, FRAME_W, TITLE_PITCH, placeGeometry, type ImagePlace } from "./export-frame";
 import { labelScale } from "./label-size";
-import { SERIF, fontsOf, posterSvg, type Layout, type Logos, type Measure, type PosterRow } from "./poster";
+import { SERIF, fontsOf, posterSvg, type Layout } from "./poster";
+import { measure, useLogos } from "./poster-parts";
 import { scaledLayout } from "./scaled-layout";
 import { ZoomedPlot } from "./zoomed-plot";
 import type { LabelPlace, ScatterView } from "./scatter-option";
@@ -40,34 +40,12 @@ const COUNTS = [5, 10, 15, 20, 25], LAYOUTS: { id: Layout; label: string }[] = [
 const FREE_MIN = { w: 420, h: 360 }, BOARD: Board = { top: 10, layout: "auto", logos: true, spot: [], gone: [] };
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-let canvas: CanvasRenderingContext2D | null | undefined;
-const measure: Measure = (text, size, family, weight = 400) => {
-  canvas ??= typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
-  if (!canvas) return text.length * size * 0.56;
-  canvas.font = `${weight} ${size}px ${family}`;
-  return canvas.measureText(text).width;
-};
-
 /** The picture is laid out by measuring text, so it is drawn again once its fonts have arrived. */
 function useFontsReady() {
   const [ready, setReady] = useState(0);
   useEffect(() => { let off = false; Promise.all(["400 30px Newsreader", "500 16px Inter", "700 16px Inter", "400 14px 'JetBrains Mono'"].map((f) => document.fonts.load(f).catch(() => []))).then(() => document.fonts.ready).then(() => { if (!off) setReady((n) => n + 1); }); return () => { off = true; }; }, []);
   return ready;
 }
-/** Lab logos as data URLs, so the exported picture carries them. */
-function useLogos(rows: PosterRow[] | undefined) {
-  const [logos, setLogos] = useState<Logos>({}), labs = [...new Set((rows ?? []).slice(0, 80).map((r) => r.labId))].join(",");
-  useEffect(() => {
-    if (!labs) return; let off = false;
-    void Promise.all(labs.split(",").map(async (id) => {
-      const entry = labLogo(id); if (!entry?.file) return undefined;
-      try { const r = await fetch(`/logos/${entry.file}`); if (!r.ok) return undefined; const blob = await r.blob(); const uri = await new Promise<string>((ok, no) => { const f = new FileReader(); f.onload = () => ok(String(f.result)); f.onerror = () => no(f.error); f.readAsDataURL(blob); }); return [id, { uri, flip: entry.dark === "flip" }] as const; } catch { return undefined; }
-    })).then((got) => { if (!off) setLogos(Object.fromEntries(got.filter((g) => !!g))); });
-    return () => { off = true; };
-  }, [labs]);
-  return logos;
-}
-
 /**
  * The screenshot editor on a computer: the picture takes the window and one bar floats under it. Click the title to rewrite it,
  * a model to highlight or remove it; drag any name on a scatter; pull the corner for a free shape. The chart's own controls
@@ -86,8 +64,9 @@ export default function DockEditor({ name, initial, base, showScale, onClose, li
   const scatter = controls === "scatter";
   const [start] = useState<Doc>(() => {
     // Opened from the page (no heading yet), the picture starts in a shape made for posting; a link keeps its own.
-    if (initial.heading === undefined) return { ...designSize("4:5")!, ratio: "4:5", theme: initial.theme ?? "site", title: "", view: { ...initial.view, text: 1 }, place: {}, board: BOARD };
-    return { w: initial.w, h: initial.h, ratio: initial.ratio ?? "free", theme: initial.theme ?? "site", title: initial.title ?? "", view: initial.view ?? {}, place: initial.place ?? {}, board: BOARD };
+    const board = boardData?.layout ? { ...BOARD, layout: boardData.layout } : BOARD;
+    if (initial.heading === undefined) return { ...designSize("4:5")!, ratio: "4:5", theme: initial.theme ?? "site", title: "", view: { ...initial.view, text: 1 }, place: {}, board };
+    return { w: initial.w, h: initial.h, ratio: initial.ratio ?? "free", theme: initial.theme ?? "site", title: initial.title ?? "", view: initial.view ?? {}, place: initial.place ?? {}, board };
   });
   const [hist, setHist] = useState<History>({ past: [], now: start, future: [] }), merged = useRef({ key: "", at: 0 });
   /** One undo step per gesture; a run of the same kind of change (typing, a slider) stays one step. */

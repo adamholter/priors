@@ -101,15 +101,17 @@ export function posterSvg(rows: PosterRow[], o: PosterOptions): string {
     const wrapped = words.map(split), level = wrapped.every((ls) => ls.every((l) => measure(l, flat, sans, 500) <= slot - 3));
     // Slanted names have more room than level ones.
     const nameSize = level ? flat : clamp(slot * 0.31, 10, 15 * u) * Math.min(text, 1.25);
-    const longest = Math.max(...rows.map((r) => measure(r.name, nameSize, sans, 500))), logoS = o.logos ? Math.min(slot * 0.52, 30 * u) : 0;
+    // Efforts, when the leaderboard ranks them: on a line of their own under level names, after a slanted one.
+    const effSize = nameSize * 0.82, effH = level && rows.some((r) => r.effort) ? effSize * 1.45 : 0, effortW = (r: PosterRow) => (!level && r.effort ? measure(r.effort, effSize, mono) + nameSize * 0.4 : 0);
+    const longest = Math.max(...rows.map((r) => measure(r.name, nameSize, sans, 500) + effortW(r))), logoS = o.logos ? Math.min(slot * 0.52, 30 * u) : 0;
     // Cost and time stack under each name, at a size that keeps the longest of them inside its slot.
     const figures = heads.length ? Math.max(1, ...rows.flatMap((r) => heads.map((_, k) => measure(r.extra?.[k] ?? "–", 10, mono)))) : 0, figSize = figures ? clamp((slot - 3) / figures * 10, 6, nameSize * 0.9) : 0, figH = heads.length * figSize * 1.35 + (heads.length ? 6 * u : 0);
-    const under = (logoS ? logoS + 8 * u : 0) + (level ? nameSize * 2.35 : Math.min(longest * 0.72 + nameSize, bodyH * 0.34)) + 8 * u + figH;
+    const under = (logoS ? logoS + 8 * u : 0) + (level ? nameSize * 2.35 + effH : Math.min(longest * 0.72 + nameSize, bodyH * 0.34)) + 8 * u + figH;
     const base = bottom - under, valueSize = clamp(Math.min(slot / 3.1, 19 * u * text), 8, 30), tall = base - fr.top - valueSize - 8 * u;
     body = rows.map((r, i) => {
       const cx = x0 + slot * i + slot / 2, h = Math.max(2, r.share * tall), ny = base + 8 * u + (logoS ? logoS + 8 * u : 0);
-      const name = level ? wrapped[i].map((l, j) => `<text x="${f(cx)}" y="${f(ny + nameSize * (0.85 + j * 1.15))}" text-anchor="middle" font-family="${sans}" font-size="${f(nameSize)}" font-weight="${weight(r)}" fill="${pal.ink}">${escapeSvg(l)}</text>`).join("")
-        : `<text transform="translate(${f(cx + nameSize * 0.35)} ${f(ny + nameSize * 0.6)}) rotate(-46)" text-anchor="end" font-family="${sans}" font-size="${f(nameSize)}" font-weight="${weight(r)}" fill="${pal.ink}">${escapeSvg(fit(r.name, (under - figH - (logoS ? logoS + 16 * u : 8 * u)) * 1.35, nameSize, sans))}</text>`;
+      const name = level ? wrapped[i].map((l, j) => `<text x="${f(cx)}" y="${f(ny + nameSize * (0.85 + j * 1.15))}" text-anchor="middle" font-family="${sans}" font-size="${f(nameSize)}" font-weight="${weight(r)}" fill="${pal.ink}">${escapeSvg(l)}</text>`).join("") + (r.effort ? `<text x="${f(cx)}" y="${f(ny + nameSize * 2.35 + effSize * 0.85)}" text-anchor="middle" font-family="${mono}" font-size="${f(effSize)}" fill="${pal.grey}">${escapeSvg(r.effort)}</text>` : "")
+        : `<text transform="translate(${f(cx + nameSize * 0.35)} ${f(ny + nameSize * 0.6)}) rotate(-46)" text-anchor="end" font-family="${sans}" font-size="${f(nameSize)}" font-weight="${weight(r)}" fill="${pal.ink}">${escapeSvg(fit(r.name, (under - figH - (logoS ? logoS + 16 * u : 8 * u)) * 1.35 - effortW(r), nameSize, sans))}${r.effort ? `<tspan dx="${f(nameSize * 0.4)}" font-family="${mono}" font-size="${f(effSize)}" font-weight="400" fill="${pal.grey}">${escapeSvg(r.effort)}</tspan>` : ""}</text>`;
       return group(r, `<rect x="${f(cx - bw / 2)}" y="${f(base - h)}" width="${f(bw)}" height="${f(h)}" rx="3" fill="${fill(r)}"/><text x="${f(cx)}" y="${f(base - h - 7 * u)}" text-anchor="middle" font-family="${mono}" font-size="${f(valueSize)}" font-weight="${weight(r)}" fill="${pal.ink}">${escapeSvg(r.value)}</text>${logoS ? logo(r, cx - logoS / 2, base + 8 * u + logoS / 2, logoS) : ""}${name}${heads.map((_, k) => `<text x="${f(cx)}" y="${f(bottom - figH + 6 * u + figSize * (0.9 + k * 1.35))}" text-anchor="middle" font-family="${mono}" font-size="${f(figSize)}" fill="${pal.grey}">${escapeSvg(r.extra?.[k] ?? "–")}</text>`).join("")}`, [cx - slot / 2, fr.top, slot, bottom - fr.top]);
     }).join("");
   } else {

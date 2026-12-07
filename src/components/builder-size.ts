@@ -1,5 +1,5 @@
 "use client";
-import { useSyncExternalStore } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import type { ChartSize } from "./chart/theme-tokens";
 
 /**
@@ -16,4 +16,24 @@ const NONE: ChartSize = {};
 export function useBuilderSize(): ChartSize {
   const at = useSyncExternalStore(subscribe, level, () => -1);
   return at < 0 ? NONE : STEPS[at][1];
+}
+
+/** Follows a media query. False while the server renders; the data page only draws in the browser. */
+export function useMedia(query: string) {
+  const watch = useCallback((on: () => void) => { const m = window.matchMedia(query); m.addEventListener("change", on); return () => m.removeEventListener("change", on); }, [query]);
+  return useSyncExternalStore(watch, () => window.matchMedia(query).matches, () => false);
+}
+
+/** An element's width, kept current: [ref callback, width]. 0 until it has been measured. */
+export function useWidth<T extends HTMLElement>(): [(el: T | null) => void, number] {
+  const [width, setWidth] = useState(0);
+  const ro = useRef<ResizeObserver | null>(null);
+  const attach = useCallback((el: T | null) => {
+    ro.current?.disconnect();
+    if (!el) return;
+    setWidth(Math.round(el.getBoundingClientRect().width));
+    ro.current = new ResizeObserver(([e]) => setWidth(Math.round(e.contentRect.width)));
+    ro.current.observe(el);
+  }, []);
+  return [attach, width];
 }

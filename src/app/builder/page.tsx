@@ -2,7 +2,7 @@ import { preload } from "react-dom";
 import type { Metadata } from "next";
 import { framedSize, linkFrame } from "@/lib/og-chart";
 import { BuilderLoader, type RankingPreview } from "@/components/BuilderLoader";
-import { computeIndex, PAGE_VIEW, rankingRows } from "@/engine";
+import { computeIndex, DATA_PAGE_VIEW, rankingRows } from "@/engine";
 import { aaIndexMix } from "@/onboarding/defaults";
 import { Builder } from "@/components/Builder";
 import { clientSnapshot } from "@/data/client-snapshot";
@@ -58,7 +58,7 @@ async function rankingPreview(): Promise<RankingPreview | undefined> {
   const snapshot = await loadSnapshot();
   if (!snapshot) return undefined;
   const mix = aaIndexMix(snapshot), color = new Map(snapshot.labs.map((l) => [l.id, l.color]));
-  const rows = rankingRows(computeIndex(snapshot, { ...mix, variants: "all" }, PAGE_VIEW).ranked, mix).slice(0, 20);
+  const rows = rankingRows(computeIndex(snapshot, { ...mix, variants: "all" }, DATA_PAGE_VIEW).ranked, mix).slice(0, 20);
   return { name: mix.name, rows: rows.map((r) => ({ rank: r.rank, name: r.model.name, score: r.score, color: color.get(r.model.labId) ?? "var(--grey)" })) };
 }
 

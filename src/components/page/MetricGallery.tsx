@@ -93,10 +93,10 @@ export function MetricGallery({ tiers, ranked, estimated, mode = "all", snapshot
 }
 
 /** The panels a speed tier changes: output speed, and time per task where it is tokens over speed (a harness's measured run also holds tool time). */
-const tierable = (id: string, speed: boolean | undefined, timeSource: TaskMetricSource) => !!speed || (id === "tpt" && timeSource === "aa");
+export const tierable = (id: string, speed: boolean | undefined, timeSource: TaskMetricSource) => !!speed || (id === "tpt" && timeSource === "aa");
 
 /** Usage: daily share over time by default, with the score-against-usage chart behind a toggle. */
-function UsageGallery({ snapshot, labs, scatter }: { snapshot: Snapshot; labs: Lab[]; scatter: React.ReactNode }) {
+export function UsageGallery({ snapshot, labs, scatter }: { snapshot: Snapshot; labs: Lab[]; scatter: React.ReactNode }) {
   const [view, setView] = useState<"time" | "score">("time");
   const toggle = <div className="seg whitespace-nowrap" role="group" aria-label="Usage chart">
     <button type="button" aria-pressed={view === "time"} onClick={() => setView("time")}>Over time</button>
@@ -106,7 +106,7 @@ function UsageGallery({ snapshot, labs, scatter }: { snapshot: Snapshot; labs: L
 }
 
 /** One gallery chart with its own effort mode and display settings; shared index filters pass through. */
-export function GalleryChart({ id, anchor, title, chart, speed, ranked: indexRanked, tiered, speedTiers, defaultMode, labs, settings, dataSource, owner, onOwner, inputs }: { tiered?: RankedVariant[]; speedTiers?: SharedSettings["speedTiers"]; inputs: FormulaInputs; id: string; anchor: string; title: string; chart?: MetricChart; speed?: boolean; ranked: RankedVariant[]; defaultMode: "all" | "best"; labs: Lab[]; settings?: SharedSettings; dataSource?: React.ComponentProps<typeof ChartSettings>["dataSource"]; owner?: OwnerView; onOwner?: (view: OwnerView) => void }) {
+export function GalleryChart({ id, anchor, title, chart, speed, ranked: indexRanked, tiered, speedTiers, defaultMode, labs, settings, dataSource, owner, onOwner, inputs, height, heading }: { /** The plot's height, where a layout sets it. */ height?: number; /** A heading drawn above the chart, beside its tools. */ heading?: React.ReactNode; tiered?: RankedVariant[]; speedTiers?: SharedSettings["speedTiers"]; inputs: FormulaInputs; id: string; anchor: string; title: string; chart?: MetricChart; speed?: boolean; ranked: RankedVariant[]; defaultMode: "all" | "best"; labs: Lab[]; settings?: SharedSettings; dataSource?: React.ComponentProps<typeof ChartSettings>["dataSource"]; owner?: OwnerView; onOwner?: (view: OwnerView) => void }) {
   const ranked = tiered ?? indexRanked;
   const [modeState, setModeState] = useState<"all" | "best">(owner?.mode ?? defaultMode);
   const mode = onOwner ? owner?.mode ?? defaultMode : modeState;
@@ -168,14 +168,15 @@ export function GalleryChart({ id, anchor, title, chart, speed, ranked: indexRan
   const actions = <>{metric?.scale !== "time" && toggle}<ChartSettings anchor={anchor} defaultScale={formula.defaultScale} formula={formula.settings} dataSource={dataSource} minUsers={hasUsers ? { value: minUsers, floor: T3_MIN_USERS, onChange: (v) => setView({ ...savedView, minUsers: v }) } : undefined} label={title} mode={mode} onChange={setMode} view={savedView} onView={setView} {...settings} speedTiers={speedTiers} {...chartModelSettings} /></>;
   if (!metric) return null;
   const caption = formula.custom && <p className="cap max-sm:px-4">{formula.caption}: <span className="mono text-ink-2">{formula.custom.source}</span></p>;
+  const head = heading || caption ? <div className="min-w-0">{heading}{caption}</div> : undefined;
   if (formula.custom) {
     const name = `${title} (custom formula)`;
-    if (bars) return <MetricBars bestFirst labelScale={view.labelScale} pts={barVisibility.points} labs={labs} better={metric.better} xName={metric.xName} formatValue={metric.formatX} aria={`By model: ${formula.custom.source}`} title={caption} actions={actions} exportName={name} anchor={anchor} linkParams={linkParams} />;
-    return <MetricScatter pts={pts} labs={labs} better={metric.better} xLabel="" xName={metric.xName} scale={metric.scale} formatX={metric.formatX} aria={metric.aria} view={view} title={caption} actions={actions} exportName={name} anchor={anchor} linkParams={linkParams} />;
+    if (bars) return <MetricBars bestFirst labelScale={view.labelScale} pts={barVisibility.points} labs={labs} better={metric.better} xName={metric.xName} formatValue={metric.formatX} aria={`By model: ${formula.custom.source}`} title={head} height={height} actions={actions} exportName={name} anchor={anchor} linkParams={linkParams} />;
+    return <MetricScatter pts={pts} labs={labs} better={metric.better} xLabel="" xName={metric.xName} scale={metric.scale} formatX={metric.formatX} aria={metric.aria} view={view} title={head} height={height} actions={actions} exportName={name} anchor={anchor} linkParams={linkParams} />;
   }
-  if (bars) return <MetricBars labelScale={view.labelScale} pts={barVisibility.points} labs={labs} better={metric.better} xName={metric.xName} formatValue={metric.formatValue ?? metric.formatX} zoomAxis={metric.zoomAxis} aria={metric.aria.replace("Index score versus", "By model:")} actions={actions} exportName={title} anchor={anchor} linkParams={linkParams} />;
-  if (speed) return <SpeedChart pts={pts} labs={labs} view={view} actions={actions} anchor={anchor} linkParams={linkParams} />;
-  return <MetricScatter splittable={splittable} pts={pts} labs={labs} better={metric.better} xLabel={metric.xLabel} xName={metric.xName} scale={metric.scale} formatX={metric.formatX} formatValue={metric.formatValue} aria={metric.aria} view={view} actions={actions} exportName={title} anchor={anchor} linkParams={linkParams} />;
+  if (bars) return <MetricBars labelScale={view.labelScale} pts={barVisibility.points} labs={labs} better={metric.better} xName={metric.xName} formatValue={metric.formatValue ?? metric.formatX} zoomAxis={metric.zoomAxis} aria={metric.aria.replace("Index score versus", "By model:")} title={head} height={height} actions={actions} exportName={title} anchor={anchor} linkParams={linkParams} />;
+  if (speed) return <SpeedChart pts={pts} labs={labs} view={view} title={head} height={height} actions={actions} anchor={anchor} linkParams={linkParams} />;
+  return <MetricScatter splittable={splittable} pts={pts} labs={labs} better={metric.better} xLabel={metric.xLabel} xName={metric.xName} scale={metric.scale} formatX={metric.formatX} formatValue={metric.formatValue} aria={metric.aria} view={view} title={head} height={height} actions={actions} exportName={title} anchor={anchor} linkParams={linkParams} />;
 }
 
 export function Panel({ anchor, title, desc, defaultOpen, dim, tools, children }: { anchor: string; title: string; desc: string; defaultOpen?: boolean; dim?: boolean; tools?: React.ReactNode; children: React.ReactNode }) {

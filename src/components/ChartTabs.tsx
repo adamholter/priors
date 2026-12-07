@@ -1,0 +1,101 @@
+"use client";
+import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { CostChart, type BuilderModel } from "./Builder";
+import { ChartMethod } from "./chart/ChartMethod";
+import { radarReady, StrengthsRadar } from "./chart/StrengthsRadar";
+import { GalleryChart, tierable, UsageGallery } from "./page/MetricGallery";
+import { hasSubscriptionPrices, taskMetricOptions, timeSourceOf } from "@/data/task-metrics";
+import { speedTierLegend } from "@/data/speed-tiers";
+import { effectiveBasis } from "@/data/subscription";
+import { anchorOf, costChartFor, formulaInputs, metricPanels, type MetricPanel } from "@/lib/metrics";
+import { contendersOf, metricSummary, strengthsSummary, type Summary } from "@/lib/metric-summary";
+import { usageData } from "@/lib/usage-stream";
+
+interface Entry { id: string; title: string; desc: string; anchor: string; panel?: MetricPanel }
+
+/** Every chart of the data page, cost first: a chart with nothing to summarize has nothing to draw, so it is left out. */
+function useCharts(b: BuilderModel) {
+  const { snapshot, active, metricRanked, metricEstimated, costRanked, speedRanked, paretoMode, result, strengths } = b;
+  const timeSource = timeSourceOf(snapshot, active.timeSource);
+  const basis = effectiveBasis(active.costBasis, hasSubscriptionPrices(snapshot));
+  const panels = useMemo(() => metricPanels(snapshot, metricRanked, timeSource, metricEstimated), [snapshot, metricRanked, timeSource, metricEstimated]);
+  const radar = useMemo(() => strengths ?? { ranked: metricRanked, benchmarks: result.benchmarks, config: active }, [strengths, metricRanked, result.benchmarks, active]);
+  const hasStrengths = radarReady(radar.benchmarks);
+  const summaries = useMemo(() => {
+    const contenders = contendersOf(metricRanked), map = new Map<string, Summary>();
+    const cost = metricSummary({ id: "cost", title: "Cost per task", chart: costChartFor(basis), rows: costRanked }, paretoMode, snapshot, contenders);
+    if (cost) map.set("cost", cost);
+    for (const p of panels) {
+      const s = metricSummary({ id: p.id, title: p.title, chart: p.chart, speed: p.speed, rows: tierable(p.id, p.speed, timeSource) ? speedRanked : metricRanked }, paretoMode, snapshot, contenders);
+      if (s) map.set(p.id, s);
+    }
+    const strong = hasStrengths ? strengthsSummary(radar, snapshot) : null;
+    if (strong) map.set("strengths", strong);
+    return map;
+  }, [panels, metricRanked, costRanked, speedRanked, basis, timeSource, paretoMode, snapshot, hasStrengths, radar]);
+  const entries = useMemo(() => {
+    const list: Entry[] = [{ id: "cost", title: "Cost per task", desc: "", anchor: "cost" }, ...panels.map((p) => ({ id: p.id, title: p.title, desc: p.desc, anchor: anchorOf(p.title), panel: p }))];
+    if (hasStrengths) list.splice(list.findIndex((e) => e.id === "tpt") + 1, 0, { id: "strengths", title: "Strengths", desc: `each model's shape across the ${radar.benchmarks.length} benchmarks in this index`, anchor: "strengths" });
+    return list.filter((e) => e.id === "cost" || summaries.has(e.id));
+  }, [panels, hasStrengths, radar, summaries]);
+  return { entries, radar, panels, timeSource };
+}
+type Charts = ReturnType<typeof useCharts>;
+
+/** The chart a link points at (`?c=latency` or `#latency`), if it is one of these. */
+function linkedChart(entries: Entry[]) {
+  const url = new URL(window.location.href), want = url.searchParams.get("c") ?? decodeURIComponent(url.hash.slice(1));
+  return entries.find((e) => e.anchor === want)?.id;
+}
+
+const sentence = (s: string) => (s ? `${s.charAt(0).toUpperCase()}${s.slice(1)}${/[.!?]$/.test(s) ? "" : "."}` : "");
+const TITLE = "text-[24px] max-sm:text-[22px]";
+
+/**
+ * The charts by name in one row, the chosen one drawn under it. A link to a chart (`?c=` or `#anchor`) opens on it, and following
+ * one later switches to it. Arrow keys, Home and End move along the names.
+ */
+export function ChartTabs({ b, height }: { b: BuilderModel; height: number }) {
+  const charts = useCharts(b), { entries } = charts;
+  const [chosen, setChosen] = useState("cost");
+  // A link's chart, once the list is known (it depends on the data); then each hash change a link makes.
+  const ids = entries.map((e) => e.id).join();
+  useEffect(() => {
+    const follow = () => { const id = linkedChart(entries); if (id) setChosen(id); };
+    follow();
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `ids` stands for the entries
+  }, [ids]);
+  const value = entries.some((e) => e.id === chosen) ? chosen : "cost";
+  const keys = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
+    const n = entries.length, to = e.key === "ArrowRight" ? (i + 1) % n : e.key === "ArrowLeft" ? (i + n - 1) % n : e.key === "Home" ? 0 : e.key === "End" ? n - 1 : -1;
+    if (to < 0) return;
+    e.preventDefault();
+    setChosen(entries[to].id);
+    e.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="tab"]')[to]?.focus();
+  };
+  return <section className="dp-charts">
+    <div role="tablist" aria-label="Charts" className="chart-tabs">
+      {entries.map((e, i) => <button key={e.id} type="button" role="tab" id={`chart-tab-${e.id}`} aria-selected={e.id === value} aria-controls="chart-panel" tabIndex={e.id === value ? 0 : -1} onClick={() => setChosen(e.id)} onKeyDown={(k) => keys(k, i)}>{e.title}</button>)}
+    </div>
+    <div id="chart-panel" role="tabpanel" aria-labelledby={`chart-tab-${value}`}><Chart key={value} b={b} charts={charts} entry={entries.find((e) => e.id === value)!} height={height} /></div>
+  </section>;
+}
+
+/** One chart with its heading, tools and share menu. */
+function Chart({ b, charts, entry, height }: { b: BuilderModel; charts: Charts; entry: Entry; height: number }) {
+  const { snapshot, active, update, metricRanked, speedRanked, paretoMode } = b;
+  if (entry.id === "cost") return <CostChart b={b} height={height} titleClass={TITLE} />;
+  const heading = <div className="flex items-center gap-1.5 min-w-0"><h2 className={TITLE}>{entry.title}</h2>{entry.desc && <ChartMethod name={entry.title.toLowerCase()}><span>{sentence(entry.desc)}</span></ChartMethod>}</div>;
+  if (entry.id === "strengths") return <div id="strengths" className="scroll-mt-20"><div className="mb-3">{heading}</div><StrengthsRadar ranked={charts.radar.ranked} benchmarks={charts.radar.benchmarks} labs={snapshot.labs} snapshot={snapshot} config={charts.radar.config} /></div>;
+  const panel = entry.panel!, tiered = tierable(panel.id, panel.speed, charts.timeSource);
+  const legend = tiered ? speedTierLegend(speedRanked, "speed") : "";
+  const chart = <GalleryChart id={panel.id} anchor={entry.anchor} title={entry.title} chart={panel.chart} speed={panel.speed} ranked={metricRanked} tiered={tiered ? speedRanked : undefined} speedTiers={tiered ? b.speedTiers : undefined}
+    defaultMode={paretoMode} labs={snapshot.labs} settings={{ ...b.releaseProps, ...b.effortProps, ...b.modelPicker }} inputs={formulaInputs(snapshot, metricRanked, charts.timeSource, charts.panels)} height={height}
+    dataSource={panel.id === "tpt" ? { value: charts.timeSource, options: taskMetricOptions(snapshot, "time"), onChange: (timeSource) => update({ ...active, timeSource }) } : undefined}
+    heading={entry.id === "usage" ? undefined : <>{heading}{legend && <p className="cap">{legend}</p>}</>} />;
+  // Usage opens as daily share over time; the score against usage chart is one click away.
+  if (entry.id === "usage" && usageData(snapshot)) return <div><div className="mb-3">{heading}</div><UsageGallery snapshot={snapshot} labs={snapshot.labs} scatter={chart} /></div>;
+  return chart;
+}

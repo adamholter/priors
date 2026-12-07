@@ -24,7 +24,7 @@ const inShard = () => SHARD_N <= 1 || (sharedPage ? SHARD_I === 0 : (dealt++ % (
 // ONLY="part of a check's name" runs just the matching checks while working on one.
 const check = async (name, fn) => { if (!inShard()) return; if (process.env.ONLY && !process.env.ONLY.split("||").some((o) => name.includes(o))) return; try { await fn(); checks.push(name); } catch (e) { failures.push(`${name}: ${e.message}`); console.error(`FAIL ${name}: ${e.message}`); } };
 // The ranking title's menu holds "Change the mix" (and Rank models, new, rename, close); `opts` is passed to both clicks.
-const mixTitle = (p) => p.locator(".builder-rank h1 button[aria-haspopup=menu]");
+const mixTitle = (p) => p.locator(".dp-board h1 button[aria-haspopup=menu]");
 const changeTheMix = async (p, opts) => { await mixTitle(p).click(opts); await p.getByRole("menuitem", { name: "Change the mix" }).click(opts); };
 // A click on server-drawn markup before React owns it does nothing (the model page's ranking picker was a native select, which works
 // before hydration; the menu does not): wait until React has attached to the element, then use it.
@@ -405,9 +405,11 @@ try {
     await dock.locator('summary[aria-label="Ranking settings"]').click();
     const menu = ed.locator("details[open] .chart-settings-menu");
     await menu.getByRole("tab", { name: "Data" }).click();
+    // Columns carry the figures under each name, without a heading: the setting shows as more text in the picture.
+    const words = () => shot.locator("svg text").count(), plain = await words();
     await menu.locator("label", { hasText: "Cost and time per task" }).click();
     await page.waitForTimeout(900);
-    assert.ok((await shot.locator("svg text").allTextContents()).includes("Time"), "a setting changed in the editor reaches the picture");
+    assert.ok(await words() > plain, "a setting changed in the editor reaches the picture");
     await menu.locator("label", { hasText: "Cost and time per task" }).click();
     await page.waitForTimeout(600);
     await page.keyboard.press("Escape");
@@ -622,20 +624,20 @@ try {
       assert.equal(await h.locator("#mix input[aria-label$=weight]").count(), 0, "the mix starts closed");
       assert.equal(await h.getByRole("link", { name: "Publish to Explore" }).count(), 0, "nothing to publish yet");
       assert.equal(await h.getByText("Compare with").count(), 0, "not offered the index you are on");
-      assert.ok(await h.locator(".builder-cost").first().isVisible() && (await h.locator(".builder-cost").first().boundingBox()).y < 200, "cost shares the first screen");
+      assert.equal(await h.locator("#chart-tab-cost").getAttribute("aria-selected"), "true", "the charts open on cost");
       await h.waitForTimeout(400);
       assert.equal(new URL(h.url()).search, "", "the address stays clean on the default");
       assert.equal(await h.getByRole("link", { name: "Rank models", exact: true }).last().getAttribute("href"), "/rank");
       // Under the title one line says whose scores these are and how old; making your own is in the title's menu.
-      await h.locator(".builder-rank .source-line time").waitFor({ timeout: 30000 });
-      assert.match(await h.locator(".builder-rank .source-line").innerText(), /^Artificial Analysis, updated /, "the source line");
+      await h.locator(".dp-board .source-line time").waitFor({ timeout: 30000 });
+      assert.match(await h.locator(".dp-board .source-line").innerText(), /^Artificial Analysis, updated /, "the source line");
       await mixTitle(h).click();
       assert.equal(await h.getByRole("menuitem", { name: "Rank models" }).getAttribute("href"), "/rank", "Rank models is in the title menu");
       await h.keyboard.press("Escape");
       // Opening the mix shows one row; hiding a model does not count as changing the mix.
       await changeTheMix(h);
       assert.equal(await h.locator("#mix input[aria-label$=weight]").count(), 1, "one benchmark at 100%");
-      await h.getByRole("button", { name: "Hide", exact: true }).click();
+      await h.getByRole("button", { name: "Close your mix", exact: true }).click();
       assert.equal(await h.locator("#mix input[aria-label$=weight]").count(), 0, "the mix closes again");
       // A row opens that model, on AA's ranking.
       await row.click();
@@ -651,7 +653,7 @@ try {
       await h.evaluate(() => localStorage.setItem("priors:indices", JSON.stringify(["My%20mix|aa-briefcase:60,aa-hle-diamond:40"])));
       await h.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
       await h.getByRole("heading", { level: 1, name: "My mix" }).waitFor({ timeout: 30000 });
-      assert.equal(await h.locator("#mix input[aria-label$=weight]").count(), 2, "their own mix opens with its panel");
+      assert.equal(await h.locator("#mix input[aria-label$=weight]").count(), 0, "their own mix opens on the ranking, the mix closed");
     } finally { await ctx.close(); }
   });
 
@@ -870,6 +872,8 @@ try {
       const mix = (await p.locator("#today a", { hasText: "IRT ability" }).getAttribute("href")).replace(/(%7C|\|)score=irt/, "");
       await p.goto(`${BASE}${mix}`, { waitUntil: "domcontentloaded" });
       await p.locator(".ranking-list [data-k]").first().waitFor({ timeout: 30000 });
+      // A mix opens on its ranking; the editor is a click away.
+      await (await hydrated(p.getByRole("button", { name: "Change the mix", exact: true }))).click();
       const sliders = p.locator('input[type=range][aria-label$=" weight"]');
       await sliders.first().waitFor({ timeout: 15000 });
       // Each row: where its thumb is, and the percent beside its name.

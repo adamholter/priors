@@ -1,44 +1,77 @@
-/* Builder scale. On large screens the page centers and grows: --t scales the sidebar (CSS zoom), headings
-   and ranking rows; charts take the matching sizes from useBuilderSize(). The header does not scale: it is the
-   site header every page shares, the same size everywhere (Adam, 2026-11-27). */
+/* The data page (home and /builder). On large screens the page centers and grows: --t scales the ranking's text and the charts
+   take the matching sizes from useBuilderSize(). The header does not scale: it is the site header every page shares, the same
+   size everywhere (Adam, 2026-11-27). Tokens only. */
 .builder { --t: 1; --max: 1720px; }
 @media (min-width: 1280px) { .builder { --t: 1.1; } }
 @media (min-width: 1600px) { .builder { --t: 1.2; } }
 @media (min-width: 1024px) {
-  .builder {
-    --pad: max(32px, calc((100vw - var(--max)) / 2));
-    --head: 56px;
-    & .builder-header { padding-inline: var(--pad); }
-    & .builder-main { max-width: none; padding-inline: var(--pad); grid-template-columns: calc(360px * var(--t)) minmax(0, 1fr); column-gap: calc(48px * var(--t)); padding-top: calc(36px * var(--t)); }
-    & .builder-aside { zoom: var(--t); top: calc((var(--head) + 28px) / var(--t)); height: calc((100dvh - var(--head) - 60px) / var(--t)); }
-    & .builder-charts { row-gap: calc(56px * var(--t)); }
-    & .builder-charts h2 { font-size: calc(24px * var(--t)); }
-    & .builder-rank :is(h1, h2) { font-size: calc(30px * var(--t)); }
-    & .builder-charts .cap { font-size: calc(11px * var(--t)); }
-    & .builder-charts .gallery-title { font-size: calc(15px * var(--t)); }
-    /* Dialogs and the benchmark sheet undo the sidebar's zoom, so their viewport-based sizes still fit the
-       screen. The sheet opens beside the sidebar. */
-    & .builder-aside :is(dialog, .bench-sheet) { zoom: calc(1 / var(--t)); }
-    & .bench-sheet { top: calc(var(--head) + 16px); left: calc(var(--pad) + 360px * var(--t) + 16px); width: min(460px * var(--t), calc(100vw - var(--pad) - 360px * var(--t) - 32px)); }
-  }
-}
-
-/* One column: the ranking first, since it is what people came for, then the mix that drives it, then the other charts. */
-/* With the mix panel closed, the data has the page: the ranking and what it costs share the first screen from 1280px up. */
-@media (min-width: 1024px) { .builder .builder-main.mix-closed { grid-template-columns: minmax(0, 1fr); } }
-@media (min-width: 1280px) {
-  .builder-main.mix-closed .builder-charts { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: 48px; }
-  .builder-main.mix-closed .builder-more { grid-column: 1 / -1; }
-}
-@media (max-width: 1023.98px) {
-  .builder-charts { display: contents; }
-  .builder-main > *, .builder-rank, .builder-cost, .builder-more { min-width: 0; }
-  .builder-rank { order: 1; }
-  .builder-aside { order: 2; }
-  .builder-cost { order: 3; }
-  .builder-more { order: 4; padding-bottom: 80px; }
+  .builder { --pad: max(32px, calc((100vw - var(--max)) / 2)); --head: 56px; }
+  .builder .builder-header { padding-inline: var(--pad); }
 }
 
 /* Remove a benchmark from the mix: a real hit target, quiet until hovered. */
 .bench-remove { display: inline-grid; place-items: center; width: 24px; height: 24px; margin-right: -6px; border-radius: 4px; color: var(--grey); font-size: 15px; line-height: 1; background: none; border: 0; }
 .bench-remove:hover { color: var(--ink); background: var(--hair-2); }
+
+/* The page: the ranking as columns, then one chart at a time under its name. */
+.builder .dp-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 64px; padding: 28px 16px 96px; }
+@media (min-width: 640px) { .builder .dp-main { padding-inline: 32px; } }
+@media (min-width: 1024px) { .builder .dp-main { padding: 40px var(--pad, 32px) 96px; } }
+@media (max-width: 639.98px) { .builder .dp-main { gap: 44px; padding-top: 18px; } }
+.builder .dp-board { min-width: 0; }
+.builder #rankings { align-items: center; margin-bottom: 8px; }
+.builder #rankings h1 { font-size: 46px; line-height: 1.08; letter-spacing: -.02em; margin-bottom: 6px; }
+@media (max-width: 1023.98px) { .builder #rankings h1 { font-size: 34px; } }
+@media (max-width: 639.98px) { .builder #rankings h1 { font-size: 27px; } }
+
+/* A narrow ranking heading (phones, and a column beside a chart): the source gets its own line; Change the mix and the ranking's tools share the next. */
+@media (max-width: 639.98px) {
+  .builder #rankings { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; row-gap: 2px; }
+  .builder #rankings > :first-child { grid-column: 1 / -1; }
+  .builder #rankings > :nth-child(2), .builder #rankings .builder-source { display: contents; }
+  .builder #rankings .source-line { grid-column: 1 / -1; }
+  .builder #rankings .builder-change { grid-column: 1; justify-self: start; display: inline-flex; align-items: center; min-height: 44px; }
+  .builder #rankings > :last-child { grid-column: 2; }
+}
+/* The narrowest phones: the tools take a line of their own rather than crowding the link. */
+@media (max-width: 359.98px) {
+  .builder #rankings .builder-change { grid-column: 1 / -1; }
+  .builder #rankings > :last-child { grid-column: 1 / -1; justify-self: end; }
+}
+/* Tap targets: the title's menu and the mix link are at least 44px where there is no mouse. */
+@media (pointer: coarse) {
+  .builder #rankings .mix-menu-trigger { min-height: 44px; }
+}
+
+/* Touch screens: the chart tools and the editor's controls reach 44px (the shared components draw them smaller). */
+@media (pointer: coarse) {
+  .builder :is(#rankings, .chart-toolbar) summary { min-width: 44px; min-height: 44px; }
+  .builder .chart-toolbar .seg > button { min-width: 44px; min-height: 42px; }
+  .builder .mix-menu-trigger { min-height: 44px; }
+  .cl-sheet :is(input[type="search"], button.mt-4) { min-height: 44px; }
+  .cl-sheet input[type="search"] { margin-block: -6px; }
+  .cl-sheet button.mt-4 { margin-top: 4px; }
+  .cl-sheet button.cap { min-height: 44px; margin-block: -8px; }
+  .cl-sheet .bench-remove { width: 44px; height: 44px; margin: -6px -10px -6px 0; }
+  .cl-sheet input[type="range"] { height: 44px; margin-block: -10px; }
+}
+/* One chart: the charts by name, the chosen one under them. */
+.dp-charts { min-width: 0; }
+.chart-tabs { display: flex; flex-wrap: wrap; gap: 2px 26px; margin-bottom: 22px; border-bottom: 1px solid var(--hair); }
+.chart-tabs > button { padding: 9px 0 10px; margin-bottom: -1px; border-bottom: 2px solid transparent; font-size: 14px; color: var(--grey); white-space: nowrap; }
+.chart-tabs > button:hover { color: var(--ink); }
+.chart-tabs > button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+@media (pointer: coarse) { .chart-tabs > button { min-height: 44px; } }
+
+
+/* The server's preview of the columns (BuilderLoader), drawn before the data arrives. */
+.dp-preview { display: grid; gap: 0 6px; align-items: end; margin-top: 14px; }
+.dp-preview > li { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
+.dp-preview-plot { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; align-self: stretch; height: calc(300px * var(--t)); border-bottom: 1px solid var(--ink); }
+.dp-preview-plot > .num { font-size: calc(13px * var(--t)); font-weight: 500; line-height: 1.3; margin-bottom: 4px; }
+.dp-preview-plot > i { width: min(72%, calc(54px * var(--t))); border-radius: 3px 3px 0 0; }
+.dp-preview > li > .cap { margin-top: 7px; }
+.dp-preview-name { margin-top: 4px; font-size: 12px; line-height: 1.25; overflow-wrap: anywhere; }
+@media (max-width: 1023.98px) { .dp-preview > li:nth-child(n + 11) { display: none; } .dp-preview-plot { height: 200px; } }
+@media (max-width: 639.98px) { .dp-preview { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; row-gap: 14px; } .dp-preview-plot { height: 124px; } }
+.dp-near { margin-top: 10px; }
