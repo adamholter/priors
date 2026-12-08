@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { ThreeDApp } from "@/components/threed/ThreeDApp";
 import { loadPublished, one, sidesFromQuery } from "@/components/compare/server";
-import { pageMeta } from "@/lib/site-meta";
+import { pageCard, pageMeta } from "@/lib/site-meta";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = pageMeta({ title: "3D AI model frontier and radar view", description: "Explore AI model rankings in 3D, budget map, or radar view on Priors. Balance benchmark score, subscription cost per task, and speed.", path: "/3d" });
+export const metadata: Metadata = pageMeta({ title: "3D AI model frontier and radar view", description: "Explore AI model rankings in 3D, budget map, or radar view on Priors. Balance benchmark score, subscription cost per task, and speed.", path: "/3d", image: pageCard("3d", "3D view of AI model rankings on Priors") });
 
 export default async function Page({ searchParams }: PageProps<"/3d">) {
   const sp = await searchParams;

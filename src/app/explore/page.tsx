@@ -9,11 +9,11 @@ import { buildCards, featuredCards, type PublishedPage } from "@/lib/explore-car
 import { EXPLORE_LIMIT } from "@/lib/explore-find";
 import { FeaturedMixCard } from "@/components/explore/ExploreCard";
 import { PublishedGrid } from "@/components/explore/PublishedGrid";
-import { pageMeta } from "@/lib/site-meta";
+import { pageCard, pageMeta } from "@/lib/site-meta";
 import { SiteHeader } from "@/components/SiteHeader";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = pageMeta({ title: "Explore AI model rankings", description: "Browse custom AI model rankings and benchmark mixes people have built and published on Priors. Compare any index with yours or remix it.", path: "/explore" });
+export const metadata: Metadata = pageMeta({ title: "Explore AI model rankings", description: "Browse custom AI model rankings and benchmark mixes people have built and published on Priors. Compare any index with yours or remix it.", path: "/explore", image: pageCard("explore", "AI model rankings to explore on Priors") });
 
 /** A failed read fails the page, so the CDN keeps serving its last good copy (an hour at most) instead of storing an empty one. */
 async function publishedPages(): Promise<PublishedPage[]> {

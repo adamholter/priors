@@ -9,10 +9,10 @@ import { benchmarkPath } from "@/lib/benchmark-slug";
 import { builtFromData } from "@/lib/data-built";
 import { labDirectory } from "@/lib/lab-page";
 import { labPath } from "@/lib/lab-path";
-import { pageMeta } from "@/lib/site-meta";
+import { pageCard, pageMeta } from "@/lib/site-meta";
 
 export const dynamic = "force-dynamic";
-export const metadata = pageMeta({ title: "Sitemap", description: "Every page on Priors: its sections, every AI lab, and every benchmark.", path: "/sitemap" });
+export const metadata = pageMeta({ title: "Sitemap", description: "Every page on Priors: its sections, every AI lab, and every benchmark.", path: "/sitemap", image: pageCard("sitemap", "Every page on Priors") });
 
 /** These republish other people's boards, so where two boards share a name theirs say whose copy it is. */
 const COPIERS = new Set(["aa", "benchmarkheaven", "boggs"]);

@@ -1,7 +1,7 @@
-import { pageMeta } from "@/lib/site-meta";
+import { pageCard, pageMeta } from "@/lib/site-meta";
 import { SiteHeader } from "@/components/SiteHeader";
 
-export const metadata = pageMeta({ title: "Privacy", description: "What Priors stores, what it measures, and how to have your data removed.", path: "/privacy" });
+export const metadata = pageMeta({ title: "Privacy", description: "What Priors stores, what it measures, and how to have your data removed.", path: "/privacy", image: pageCard("privacy", "Privacy at Priors") });
 
 const UPDATED = "November 10, 2026";
 

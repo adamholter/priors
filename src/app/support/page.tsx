@@ -1,11 +1,11 @@
 import { SiteFooter } from "@/components/SiteFooter";
 import { loadSnapshot } from "@/data/load";
-import { pageMeta } from "@/lib/site-meta";
+import { pageCard, pageMeta } from "@/lib/site-meta";
 import { Ring } from "./Ring";
 import "./support.css";
 import { SiteHeader } from "@/components/SiteHeader";
 
-export const metadata = pageMeta({ title: "Support Priors", absoluteTitle: true, description: "Priors is free with no ads, funded by supporters. See what it costs to run each month and where support goes.", path: "/support" });
+export const metadata = pageMeta({ title: "Support Priors", absoluteTitle: true, description: "Priors is free with no ads, funded by supporters. See what it costs to run each month and where support goes.", path: "/support", image: pageCard("support", "What Priors costs to run each month") });
 
 export default async function SupportPage() {
   const snap = await loadSnapshot();

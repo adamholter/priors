@@ -4,13 +4,13 @@ import { loadPublished, one, sidesFromQuery } from "@/components/compare/server"
 import { loadSnapshot } from "@/data/load";
 import { compareLead } from "@/lib/og-compare";
 import { compareUrl } from "@/lib/compare-ref";
-import { pageMeta } from "@/lib/site-meta";
+import { pageCard, pageMeta } from "@/lib/site-meta";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ searchParams }: PageProps<"/compare">): Promise<Metadata> {
   const { a, b } = await sidesFromQuery(await searchParams);
-  if (!a || !b) return pageMeta({ title: "Compare AI model rankings", description: "Put any two AI model rankings side by side on Priors. Compare benchmark weights, rank differences, and correlation across models.", path: "/compare" });
+  if (!a || !b) return pageMeta({ title: "Compare AI model rankings", description: "Put any two AI model rankings side by side on Priors. Compare benchmark weights, rank differences, and correlation across models.", path: "/compare", image: pageCard("compare", "Compare AI model rankings on Priors") });
   const snapshot = await loadSnapshot();
   let description = `${a.title} and ${b.title}: two AI model rankings, side by side.`;
   if (snapshot) try {

@@ -15,10 +15,11 @@ export const SITEMAP_ROUTES: readonly (readonly [string, number])[] = [
   ["/skill", 0.4], ["/cli", 0.4], ["/benchmarks/methodology", 0.4], ["/methods/scoring", 0.4],
   ["/import", 0.3], ["/benchmarks/claim", 0.3], ["/sitemap", 0.3], ["/request", 0.3], ["/support", 0.2], ["/privacy", 0.2],
 ];
-/** The default leaderboard on today's data: the picture for any link that has no card of its own. */
-export const SITE_IMAGE = { url: "/og", width: 1200, height: 630, alt: "Today's AI model leaderboard on Priors" };
-
 type Card = { url: string; width: number; height: number; alt: string };
+/** A page's own card, drawn by `/og/<key>` (`src/lib/og-pages.ts`). */
+export const pageCard = (key: string, alt: string, query = ""): Card => ({ url: `/og/${key}${query}`, width: 1200, height: 630, alt });
+/** Today's ranking under the wordmark: the picture for mypriors.com and any link that has no card of its own. */
+export const SITE_IMAGE = pageCard("site", "Today's AI model ranking on Priors");
 
 /**
  * Everything a link preview needs for one route: title, description, address and a large image.

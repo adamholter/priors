@@ -1,11 +1,11 @@
 import { PageTransition } from "@/components/PageTransition";
 import { Stage } from "@/components/Stage";
-import { pageMeta } from "@/lib/site-meta";
+import { pageCard, pageMeta } from "@/lib/site-meta";
 import { TOOLS } from "@/mcp/tools";
 import { ToolTabs } from "./ToolTabs";
 import "./tools.css";
 
-export const metadata = pageMeta({ title: "Tools, MCP server, CLI and API", description: "Use Priors data from outside the site: the agent skill, hosted MCP server, CLI, custom benchmark imports, and JSON/CSV exports.", path: "/tools" });
+export const metadata = pageMeta({ title: "Tools, MCP server, CLI and API", description: "Use Priors data from outside the site: the agent skill, hosted MCP server, CLI, custom benchmark imports, and JSON/CSV exports.", path: "/tools", image: pageCard("tools", "Priors tools: agent skill, MCP server, CLI, imports and exports") });
 
 /** One place for everything that reaches Priors from outside its pages. Each part keeps its own page for the detail. */
 export default function ToolsPage() {

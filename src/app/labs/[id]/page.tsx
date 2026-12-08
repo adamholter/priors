@@ -28,7 +28,7 @@ async function find(raw: string) {
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const hit = await find((await params).id);
   if (!hit) return { title: "Page not found" };
-  return pageMeta({ title: `${hit.data.lab.name} AI models`, description: describe(hit.data), path: labPath(hit.id) });
+  return pageMeta({ title: `${hit.data.lab.name} AI models`, description: describe(hit.data), path: labPath(hit.id), image: { url: `${labPath(hit.id)}/opengraph-image`, width: 1200, height: 630, alt: `${hit.data.lab.name}'s AI models on Priors` } });
 }
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {

@@ -7,7 +7,7 @@ import { expect, it } from "vitest";
 it("bundles the archive and fonts, and strips local secrets from OpenNext's env defaults", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "priors-cf-assets-"));
   try {
-    for (const folder of [".open-next/cloudflare", "data/snapshots", "src/lib/og-fonts", "public/skill"]) mkdirSync(path.join(dir, folder), { recursive: true });
+    for (const folder of [".open-next/cloudflare", "data/snapshots", "src/lib/og-fonts", "public/skill", "public/logos", "public/support"]) mkdirSync(path.join(dir, folder), { recursive: true });
     writeFileSync(path.join(dir, ".open-next/cloudflare/next-env.mjs"), 'export const production = { CLERK_SECRET_KEY: "development-secret" };');
     writeFileSync(path.join(dir, "data/snapshots/2026-10-20.json.gz"), "archive");
     writeFileSync(path.join(dir, "src/lib/og-fonts/Inter-400.ttf"), "font");

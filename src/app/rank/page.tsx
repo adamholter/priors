@@ -13,11 +13,11 @@ import { onboardingSnapshot } from "@/data/client-snapshot";
 import { aaIndexMix, defaultLineup, PRIORS_MIX_COOKIE, savedMix } from "@/onboarding/defaults";
 import { benchmarkQuality } from "@/onboarding/quality";
 import { defaultConfig } from "@/engine";
-import { pageMeta, RANK_DESCRIPTION } from "@/lib/site-meta";
+import { pageCard, pageMeta, RANK_DESCRIPTION } from "@/lib/site-meta";
 import { modelDirectory } from "@/lib/model-directory";
 import { idsByScore } from "@/lib/model-list";
 export const dynamic = "force-dynamic";
-export const metadata = pageMeta({ title: "Rank AI models: build your own index", description: RANK_DESCRIPTION, path: "/rank" });
+export const metadata = pageMeta({ title: "Rank AI models: build your own index", description: RANK_DESCRIPTION, path: "/rank", image: pageCard("rank", "Rank AI models head to head on Priors") });
 
 /** The ranking onboarding: how a visitor makes their own index. `/` is the data. */
 export default async function Rank() {

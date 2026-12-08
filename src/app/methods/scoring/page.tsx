@@ -1,11 +1,11 @@
 import { SiteFooter } from "@/components/SiteFooter";
 import { ScoringArticle } from "@/components/methods/Methodology";
 import { scoringData } from "@/components/methods/method-data";
-import { pageMeta } from "@/lib/site-meta";
+import { pageCard, pageMeta } from "@/lib/site-meta";
 import { SiteHeader } from "@/components/SiteHeader";
 
 export const dynamic = "force-dynamic";
-export const metadata = pageMeta({ title: "AI index scoring methods", description: "The three ways Priors turns a mix of AI benchmarks into one score per model: weighted average, IRT ability, and ECI-style scoring.", path: "/methods/scoring" });
+export const metadata = pageMeta({ title: "AI index scoring methods", description: "The three ways Priors turns a mix of AI benchmarks into one score per model: weighted average, IRT ability, and ECI-style scoring.", path: "/methods/scoring", image: pageCard("scoring", "Scoring methods on Priors") });
 
 export default async function Page() {
   const d = await scoringData();

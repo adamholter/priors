@@ -5,7 +5,7 @@ import { loadSnapshot } from "@/data/load";
 import type { Snapshot } from "@/data/types";
 import { defaultConfig } from "@/engine";
 import { compareView, defaultPreset, presetConfig } from "@/lib/model-view";
-import { pageMeta } from "@/lib/site-meta";
+import { pageCard, pageMeta } from "@/lib/site-meta";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +21,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const a = snapshot?.models.find((m) => m.id === id);
   if (!snapshot || !a) return { title: "Page not found" };
   const { other } = pair(snapshot, id, asked), b = snapshot.models.find((m) => m.id === other);
-  return pageMeta({ title: b ? `${a.name} vs ${b.name}` : `Compare ${a.name}`, description: b ? `Compare ${a.name} vs ${b.name} on Priors: benchmark scores, category strengths, subscription cost per task, and speed.` : `Compare ${a.name} head to head with another AI model on Priors across benchmarks, cost per task, and speed.`, path: `/models/${encodeURIComponent(id)}/compare${b ? `?with=${encodeURIComponent(b.id)}` : ""}` });
+  return pageMeta({ title: b ? `${a.name} vs ${b.name}` : `Compare ${a.name}`, description: b ? `Compare ${a.name} vs ${b.name} on Priors: benchmark scores, category strengths, subscription cost per task, and speed.` : `Compare ${a.name} head to head with another AI model on Priors across benchmarks, cost per task, and speed.`, path: `/models/${encodeURIComponent(id)}/compare${b ? `?with=${encodeURIComponent(b.id)}` : ""}`, ...(b ? { image: pageCard("model-compare", `${a.name} and ${b.name} side by side on Priors`, `?a=${encodeURIComponent(a.id)}&b=${encodeURIComponent(b.id)}`) } : {}) });
 }
 
 export default async function Page({ params, searchParams }: Props) {

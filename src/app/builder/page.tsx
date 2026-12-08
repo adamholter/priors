@@ -7,7 +7,7 @@ import { aaIndexMix } from "@/onboarding/defaults";
 import { PageTransition } from "@/components/PageTransition";
 import { loadSnapshot } from "@/data/load";
 import { decodeIndices, prettyQuery } from "@/lib/url";
-import { BUILDER_DESCRIPTION, indexSummary, pageMeta, previewText } from "@/lib/site-meta";
+import { BUILDER_DESCRIPTION, indexSummary, pageMeta, previewText, SITE_IMAGE } from "@/lib/site-meta";
 import { chartTitle } from "@/lib/metrics";
 import { RADAR_PARAM_KEYS } from "@/components/chart/radar-view";
 import { formatMetric, type AnswerChart } from "@/lib/answer-chart";
@@ -47,7 +47,7 @@ async function cardFor(sp: SP) {
 
 export async function generateMetadata({ searchParams }: PageProps<"/builder">): Promise<Metadata> {
   const { query, title, desc } = await cardFor(await searchParams);
-  const image = { url: query.size ? `/og?${query}` : "/og", ...framedSize(linkFrame(query)), alt: `${title} on Priors` };
+  const image = query.size ? { url: `/og?${query}`, ...framedSize(linkFrame(query)), alt: `${title} on Priors` } : SITE_IMAGE;
   return pageMeta({ title, description: desc, path: "/", share: query.size ? `/builder?${prettyQuery(query)}` : "/builder", image });
 }
 

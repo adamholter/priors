@@ -15,6 +15,9 @@ export async function readRuntimeFile(file: string): Promise<Buffer> {
   if (file.startsWith("data/snapshots/")) return readFile(path.join(process.cwd(), "data/snapshots", file.slice("data/snapshots/".length)));
   if (file.startsWith("src/lib/og-fonts/")) return readFile(path.join(process.cwd(), "src/lib/og-fonts", file.slice("src/lib/og-fonts/".length)));
   if (file === "public/skill/SKILL.md") return readFile(path.join(process.cwd(), "public/skill/SKILL.md"));
+  // Share cards' images: lab logos and the support page's photo, by file name only.
+  const card = file.match(/^public\/(logos|support)\/([a-z0-9-]+\.(?:svg|png|jpg))$/);
+  if (card) return readFile(path.join(process.cwd(), "public", card[1], card[2]));
   throw new Error(`Unsupported bundled file: ${file}`);
 }
 

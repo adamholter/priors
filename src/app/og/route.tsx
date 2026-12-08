@@ -7,6 +7,7 @@ import { decodeIndices } from "@/lib/url";
 import { linkedHighlights, linkedViews } from "@/lib/highlight-link";
 import { findTab } from "@/lib/page-layout";
 import { renderShareCard } from "@/lib/og";
+import { renderSiteCard } from "@/lib/og-pages";
 import { profileCardLook } from "@/lib/og-chart";
 import { aaIndexMix } from "@/onboarding/defaults";
 import { resolveProfileChart } from "@/lib/profile-chart";
@@ -33,6 +34,8 @@ export async function GET(req: Request) {
       return new Response(png as unknown as BodyInit, { headers: { "content-type": "image/png", "cache-control": "public, max-age=600, s-maxage=86400, stale-while-revalidate=86400" } });
     }
   }
+  // No index, page or design named: the site card, as `/og/site` draws it.
+  if ([...u.searchParams.keys()].every((k) => k === "date")) return new Response(new Uint8Array(await renderSiteCard(snap)), { headers: { "content-type": "image/png", "cache-control": "public, max-age=600, s-maxage=21600, stale-while-revalidate=86400" } });
   const handle = u.searchParams.get("handle");
   const profile = handle && process.env.NEXT_PUBLIC_CONVEX_URL ? await new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL).query(api.profiles.byHandle, { handle }) : null;
   const snapshot = profile ? mergeImports(snap, profile.imports).snapshot : snap;

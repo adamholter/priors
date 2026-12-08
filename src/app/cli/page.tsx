@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { PageTransition } from "@/components/PageTransition";
-import { pageMeta } from "@/lib/site-meta";
+import { pageCard, pageMeta } from "@/lib/site-meta";
 import { TOOLS } from "@/mcp/tools";
 import { CopyBlock } from "./CopyBlock";
 import { SiteHeader } from "@/components/SiteHeader";
 
-export const metadata = pageMeta({ title: "CLI and MCP server", description: "Rank AI models, query hundreds of benchmarks, and manage your Priors page from the terminal or through the hosted MCP server.", path: "/cli" });
+export const metadata = pageMeta({ title: "CLI and MCP server", description: "Rank AI models, query hundreds of benchmarks, and manage your Priors page from the terminal or through the hosted MCP server.", path: "/cli", image: pageCard("cli", "The Priors CLI and MCP server") });
 
 const ORIGIN = "https://mypriors.com";
 const props = (t: (typeof TOOLS)[number]) => {

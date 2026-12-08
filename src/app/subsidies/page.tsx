@@ -5,11 +5,11 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { loadSnapshot } from "@/data/load";
 import { modelScores, subsidySellers } from "@/lib/model-availability";
 import { resetView } from "@/lib/plan-resets-view";
-import { pageMeta } from "@/lib/site-meta";
+import { pageCard, pageMeta } from "@/lib/site-meta";
 import { SiteHeader } from "@/components/SiteHeader";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = pageMeta({ title: "AI subscription plan subsidies", description: "Compare how much API-equivalent usage each AI subscription plan gives per dollar on Priors, broken down model by model.", path: "/subsidies" });
+export const metadata: Metadata = pageMeta({ title: "AI subscription plan subsidies", description: "Compare how much API-equivalent usage each AI subscription plan gives per dollar on Priors, broken down model by model.", path: "/subsidies", image: pageCard("subsidies", "API value per dollar on AI subscription plans") });
 
 export default async function Subsidies() {
   const snapshot = await loadSnapshot();

@@ -3,13 +3,13 @@ import { unstable_cache } from "next/cache";
 import { loadSnapshot } from "@/data/load";
 import { SiteFooter } from "@/components/SiteFooter";
 import { Podium, PriorsBenchBoard } from "@/components/PriorsBenchBoard";
-import { pageMeta } from "@/lib/site-meta";
+import { pageCard, pageMeta } from "@/lib/site-meta";
 import { fetchRankings, HALF_LIFE_DAYS, MIN_RANKINGS, PRIORS_CONVEX_URL } from "@/lib/priorsbench";
 import { buildBoard } from "@/lib/priorsbench-board";
 import { SiteHeader } from "@/components/SiteHeader";
 
 export const dynamic = "force-dynamic";
-export const metadata = pageMeta({ title: "PriorsBench: community AI leaderboard", description: "The AI models people rank highest on Priors: a live Elo leaderboard built from community head-to-head rankings, records, and history.", path: "/priorsbench" });
+export const metadata = pageMeta({ title: "PriorsBench: community AI leaderboard", description: "The AI models people rank highest on Priors: a live Elo leaderboard built from community head-to-head rankings, records, and history.", path: "/priorsbench", image: pageCard("priorsbench", "PriorsBench: the models people rank highest on Priors") });
 
 /** The votes and the whole board, recomputed at most every 15 minutes (and when the snapshot changes). */
 const board = unstable_cache(async (date: string) => { void date; return buildBoard(await fetchRankings(PRIORS_CONVEX_URL), await loadSnapshot()); }, ["priorsbench-board-v2"], { revalidate: 900 });

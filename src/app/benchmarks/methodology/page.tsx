@@ -1,11 +1,11 @@
 import { SiteFooter } from "@/components/SiteFooter";
 import { BenchArticle } from "@/components/methods/Methodology";
 import { benchData } from "@/components/methods/method-data";
-import { pageMeta } from "@/lib/site-meta";
+import { pageCard, pageMeta } from "@/lib/site-meta";
 import { SiteHeader } from "@/components/SiteHeader";
 
 export const dynamic = "force-dynamic";
-export const metadata = pageMeta({ title: "How benchmark quality scores work", description: "How Priors scores benchmark quality and recommendations using recency, new-model coverage, test-set openness, and measured task costs.", path: "/benchmarks/methodology" });
+export const metadata = pageMeta({ title: "How benchmark quality scores work", description: "How Priors scores benchmark quality and recommendations using recency, new-model coverage, test-set openness, and measured task costs.", path: "/benchmarks/methodology", image: pageCard("methodology", "How benchmark scores work on Priors") });
 
 export default async function Page() {
   const d = await benchData();

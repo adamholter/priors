@@ -33,7 +33,11 @@ const nextConfig: NextConfig = {
     return [{ source: "/:path*", headers: site }, { source: "/subsidies", headers: kept(300) }, { source: "/explore", headers: kept(60) }, { source: "/models", headers: kept(60) }, { source: "/benchmarks", headers: kept(60) }, { source: "/sitemap", headers: kept(300) }, { source: "/logos/:file([a-z0-9-]+\\.(?:png|svg))", headers: [{ key: "Cache-Control", value: "public, max-age=86400, s-maxage=604800" }] }, { source: "/intro/:file([a-z0-9-]+\\.png)", headers: [{ key: "X-Content-Type-Options", value: "nosniff" }, { key: "Cache-Control", value: "public, max-age=300, s-maxage=300" }] }];
   },
   outputFileTracingIncludes: {
-    "/og": ["./src/lib/og-fonts/*"],
+    // Page cards draw lab logos and the support page's photo (src/lib/og-kit.ts, og-pages.ts).
+    "/og": ["./src/lib/og-fonts/*", "./public/logos/*"],
+    "/og/\\[card\\]": ["./src/lib/og-fonts/*", "./public/logos/*", "./public/support/adam.jpg"],
+    "/og/compare": ["./src/lib/og-fonts/*", "./public/logos/*"],
+    "/labs/\\[id\\]/opengraph-image": ["./src/lib/og-fonts/*", "./public/logos/*"],
     "/api/history": ["./data/snapshots/????-??-??.json.gz", "./data/snapshots/history.bin.gz"],
     "/\\[handle\\]/opengraph-image": ["./src/lib/og-fonts/*"],
   },
