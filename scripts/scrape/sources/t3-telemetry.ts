@@ -167,16 +167,23 @@ const day = (t: number) => new Date(t).toISOString().slice(0, 10);
 
 const query = async (days: number, since: Date, timeoutMs: number) => await slophouse(t3Sql(since.toISOString().slice(0, 19).replace("T", " ")), days, timeoutMs) as T3Payload["rows"];
 
-/** One aggregate query on T3's telemetry dashboard. The session cookie goes only to the dashboard. */
+/**
+ * One aggregate query on T3's telemetry dashboard, signed with this machine's agent token (`~/.config/slophouse/token`, from the
+ * dashboard's own connect flow: `POST /agent/connect`, approved on its /device page). The browser session cookie it replaced lasted
+ * 30 days and expired on 2026-12-06; it stays as a fallback. Either goes only to the dashboard and is never logged.
+ */
 export async function slophouse(sql: string, days: number, timeoutMs: number): Promise<unknown[]> {
+  const tokenFile = process.env.PRIORS_SLOPHOUSE_TOKEN_FILE ?? path.join(homedir(), ".config/slophouse/token");
   const jar = process.env.PRIORS_SLOPHOUSE_JAR ?? path.join(homedir(), "Projects/overnight-2026-10-20/data/b81/.jar");
-  if (!existsSync(jar)) throw new Error("no slophouse session on this machine");
+  const auth: Record<string, string> | undefined = existsSync(tokenFile) ? { Authorization: `Bearer ${readFileSync(tokenFile, "utf8").trim()}` }
+    : existsSync(jar) ? { Cookie: cookieHeader(jar), Origin: DASHBOARD, "Sec-Fetch-Site": "same-origin" } : undefined;
+  if (!auth) throw new Error("no slophouse token on this machine");
   const res = await fetch(`${DASHBOARD}/api/query`, {
     method: "POST", signal: AbortSignal.timeout(timeoutMs),
-    headers: { Cookie: cookieHeader(jar), Origin: DASHBOARD, "Sec-Fetch-Site": "same-origin", "Content-Type": "application/json" },
+    headers: { ...auth, "Content-Type": "application/json" },
     body: JSON.stringify({ sql, days }),
   });
-  if (res.status === 401 || res.status === 403) throw new Error(`slophouse session expired (${res.status}); sign in again in a browser and save the cookie jar`);
+  if (res.status === 401 || res.status === 403) throw new Error(`slophouse token refused (${res.status}); connect again: POST ${DASHBOARD}/agent/connect and approve it on the dashboard`);
   if (!res.ok) throw new Error(`slophouse ${res.status}`);
   const json = await res.json() as { rows?: unknown[]; error?: string };
   if (!Array.isArray(json.rows)) throw new Error(`slophouse: ${json.error ?? "no rows"}`);

@@ -1,7 +1,7 @@
 /**
- * Slopalytics (slopalytics.com) usage tab: T3 Code's own PostHog telemetry, published as one static
+ * Slopalytics (slopalytics.com) usage tab: T3 Code's own telemetry, published as one static
  * JSON (`/data/t3-usage.json`, refreshed daily, a trailing calendar window). Rows are day × harness ×
- * model. We publish one operational metric — each model's share of all sent turns in the window —
+ * model, counting completed turns with any install's turns past 10,000 a day left out (scripts/scrape/t3-usage.ts says why usage reads them). We publish one operational metric — each model's share of all sent turns in the window —
  * plus per-turn session stats in details. Model-level only (no reasoning effort), coding-agent
  * traffic from one app; popularity reflects price, plans and harness defaults as much as quality,
  * so it never enters default indices. "Other models" / "Unreported model" / "Mixed models" count
@@ -14,10 +14,9 @@
 import type { Source, ScrapeResult, RawRow } from "../../../src/data/types";
 import type { MeasuredTokenMix, TokenMix } from "../../../src/data/subscription";
 import { normalizeLabel } from "../../../src/data/normalize";
-import { countUsage, MIN_USAGE_TURNS, t3Usage, type UsageCounts } from "../t3-usage";
-import { slophouse } from "./t3-telemetry";
+import { countUsage, MIN_USAGE_TURNS } from "../t3-usage";
 
-const SITE = "https://slopalytics.com", T3_SITE = "https://t3.codes";
+const SITE = "https://slopalytics.com";
 const API = "https://slopalytics.com/data/t3-usage.json";
 const BUCKETS = new Set(["Other models", "Unreported model", "Mixed models"]);
 /** Below this many turns in the window a model's per-turn averages are too noisy to rank. */
@@ -70,25 +69,15 @@ const source: Source = {
     // Check the shape we read, not the version number: v3 only added fields (`sent`, `prices`, ...) and a version allow-list broke on it.
     const sample = Array.isArray(json.models) ? json.models[0] : undefined;
     if (!sample || typeof sample.day !== "string" || typeof sample.model !== "string" || typeof sample.turns !== "number" || typeof json.start !== "string" || typeof json.endExclusive !== "string") throw new Error(`Slopalytics: unexpected usage payload (schemaVersion ${json.schemaVersion})`);
-    // Turns per day for each model (and all models), over the window's days in order, for the usage-over-time chart.
+    // The window's days in order, for the usage-over-time chart.
     const days: string[] = [];
     for (let t = Date.parse(`${json.start}T00:00:00Z`); t < Date.parse(`${json.endExclusive}T00:00:00Z`) && days.length < 400; t += 86_400_000) days.push(new Date(t).toISOString().slice(0, 10));
-    const dayIndex = new Map(days.map((d, i) => [d, i]));
-    const daily = new Map<string, number[]>(), dayTotals = days.map(() => 0);
-    for (const r of json.models) {
-      const i = dayIndex.get(r.day);
-      if (i === undefined || !r.model || !(r.turns > 0)) continue;
-      dayTotals[i] += r.turns;
-      (daily.get(r.model) ?? daily.set(r.model, days.map(() => 0)).get(r.model)!)[i] += r.turns;
-    }
     const turns = new Map<string, number>();
-    const harnesses = new Map<string, Set<string>>();
     let total = 0;
     for (const r of json.models) {
       if (!r.model || !(r.turns > 0)) continue;
       total += r.turns;
       turns.set(r.model, (turns.get(r.model) ?? 0) + r.turns);
-      (harnesses.get(r.model) ?? harnesses.set(r.model, new Set()).get(r.model)!).add(r.harness);
     }
     const sums = new Map<string, Required<Omit<MetricRow, "day" | "harness" | "model">>>();
     for (const r of json.metrics ?? []) {
@@ -127,14 +116,13 @@ const source: Source = {
         },
       });
     }
-    // Usage share counts every turn sent in T3 Code, across every provider, from T3's own dashboard; Slopalytics' counts stand in only when it cannot be read.
-    const t3 = await t3Usage(ctx.now, (sql, n) => slophouse(sql, n, 150_000), ctx.log);
-    const counts: UsageCounts = t3 ? countUsage(t3) : { days, total, dayTotals, small: 0, unplaced: [...turns].filter(([m]) => !normalizeLabel(m).ok).reduce((a, [, n]) => a + n, 0), models: new Map([...turns].flatMap(([m, n]) => { const x = normalizeLabel(m); return !BUCKETS.has(m) ? [[x.ok ? x.modelId : m, { label: m, turns: n, daily: daily.get(m)!, harnesses: [...(harnesses.get(m) ?? [])].sort() }] as const] : []; })) };
+    // Usage share: every completed turn in the window, every harness (scripts/scrape/t3-usage.ts).
+    const counts = countUsage(json.models, days);
     const usageWindow = `${counts.days[0]} to ${counts.days.at(-1)}`;
     for (const [id, c] of counts.models) {
       const more = extras.get(id);
       rows.push({
-        benchmarkId: "t3-usage-share", modelLabel: c.label, value: (c.turns / counts.total) * 100, sourceUrl: t3 ? T3_SITE : SITE, ...more?.row,
+        benchmarkId: "t3-usage-share", modelLabel: c.label, value: (c.turns / counts.total) * 100, sourceUrl: SITE, ...more?.row,
         note: `${c.turns.toLocaleString("en-US")} of ${counts.total.toLocaleString("en-US")} T3 Code turns, ${usageWindow}`,
         details: { turns: c.turns, totalTurns: counts.total, window: usageWindow, start: counts.days[0], daily: c.daily, dayTotals: counts.dayTotals, harnesses: c.harnesses, ...more?.details },
       });
@@ -142,8 +130,8 @@ const source: Source = {
     if (!rows.length) throw new Error("Slopalytics: no models");
     return {
       benchmarks: [{
-        id: "t3-usage-share", name: "T3 Code usage share", shortName: "T3 Code usage", sourceId: this.id, url: t3 ? T3_SITE : SITE, lastUpdated: t3 ? counts.days.at(-1)! : json.fetchedAt.slice(0, 10),
-        description: `Share of all turns people sent in T3 Code (${usageWindow}), across every provider, from ${t3 ? "T3 Code's own telemetry, shared by Theo" : "T3's telemetry via Slopalytics"}. Models under ${MIN_USAGE_TURNS.toLocaleString("en-US")} turns are not listed. It counts turns, not people, so heavy users weigh more, and price, plans and harness defaults drive it as much as quality. Model-level, no reasoning effort.`,
+        id: "t3-usage-share", name: "T3 Code usage share", shortName: "T3 Code usage", sourceId: this.id, url: SITE, lastUpdated: json.fetchedAt.slice(0, 10),
+        description: `Share of all completed turns in T3 Code (${usageWindow}), across every harness, from T3 Code's telemetry via Slopalytics, which leaves out any install's turns past 10,000 a day. Models under ${MIN_USAGE_TURNS.toLocaleString("en-US")} turns are not listed. It counts turns, not people, so heavy users weigh more, and price, plans and harness defaults drive it as much as quality. Model-level, no reasoning effort.`,
         unit: "percent" as const, higherIsBetter: true, category: "other" as const, eligibleForDefault: false, defaultWeight: 0,
       }, ...([
         { id: "t3-minutes-per-turn", name: "T3 Code minutes per turn", shortName: "T3 min/turn", unit: "score" as const, category: "speed" as const,
@@ -155,7 +143,7 @@ const source: Source = {
       ].filter((b) => rows.some((r) => r.benchmarkId === b.id)).map((b) => ({ ...b, sourceId: this.id, url: SITE, lastUpdated: json.fetchedAt.slice(0, 10), higherIsBetter: false, eligibleForDefault: false, defaultWeight: 0 })))],
       rows,
       raw: { "t3-usage.json": JSON.stringify(json) },
-      notes: [`usage from ${t3 ? "T3's dashboard" : "Slopalytics"}: ${counts.models.size} models, ${counts.total.toLocaleString("en-US")} turns, ${((counts.unplaced / counts.total) * 100).toFixed(1)}% unplaced, ${((counts.small / counts.total) * 100).toFixed(1)}% under ${MIN_USAGE_TURNS.toLocaleString("en-US")} turns`, `${rows.length} rows, ${total.toLocaleString("en-US")} Slopalytics turns, ${window}; ${[...BUCKETS].map((b) => `${b} ${(((turns.get(b) ?? 0) / total) * 100).toFixed(1)}%`).join(", ")}; token mixes for ${mixes.size} models`],
+      notes: [`usage: ${counts.models.size} models, ${counts.total.toLocaleString("en-US")} turns, ${((counts.unplaced / counts.total) * 100).toFixed(1)}% unplaced, ${((counts.small / counts.total) * 100).toFixed(1)}% under ${MIN_USAGE_TURNS.toLocaleString("en-US")} turns`, `${rows.length} rows, ${total.toLocaleString("en-US")} Slopalytics turns, ${window}; ${[...BUCKETS].map((b) => `${b} ${(((turns.get(b) ?? 0) / total) * 100).toFixed(1)}%`).join(", ")}; token mixes for ${mixes.size} models`],
     };
   },
 };
