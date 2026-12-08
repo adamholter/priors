@@ -2,7 +2,10 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { loadSnapshot } from "@/data/load";
 import { ModelLoader } from "@/components/model/ModelLoader";
+import { JsonLd } from "@/components/JsonLd";
 import { isPreviewBot, isSearchBot, PreviewPage } from "@/lib/link-preview";
+import { modelJsonLd } from "@/lib/json-ld";
+import { labPath } from "@/lib/lab-path";
 import { defaultConfig, type IndexConfig } from "@/engine";
 import { defaultPreset, modelView, presetConfig } from "@/lib/model-view";
 import { OWN_KEY, OWN_PARAM } from "@/lib/model-ranking-param";
@@ -22,7 +25,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   if (!m || !snap) return { title: "Page not found" };
   const s = modelStanding(snap, id);
   return pageMeta({
-    title: `${m.name} · benchmarks`, description: s ? modelDescription(s) : `How ${m.name} scores on every benchmark Priors tracks, by reasoning effort.`, path: `/models/${id}`,
+    title: `${m.name} benchmarks and cost`, description: s ? modelDescription(s) : `How ${m.name} scores on every benchmark Priors tracks, by reasoning effort.`, path: `/models/${id}`,
     image: { url: `/models/${id}/opengraph-image?d=${snap.date}`, width: 1200, height: 630, alt: `${m.name} on Priors: index score, rank and strengths across benchmarks` },
   });
 }
@@ -36,7 +39,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (await isPreviewBot()) {
     // Link-preview crawlers cap response size — give them the tags plus a tiny body, not the app.
     const s = modelStanding(snapshot, id);
-    return <PreviewPage title={`${m.name} · benchmarks`} description={s ? modelDescription(s) : `How ${m.name} scores on every benchmark Priors tracks, by reasoning effort.`} href={`/models/${id}`} />;
+    return <PreviewPage title={`${m.name} benchmarks and cost`} description={s ? modelDescription(s) : `How ${m.name} scores on every benchmark Priors tracks, by reasoning effort.`} href={`/models/${id}`} />;
   }
   // Everything on the page is in the response, worked out here. The visitor's browser needs the full dataset only for rankings of their own (`ModelLoader`).
   const costConfig = defaultConfig(snapshot), named = r === "aa" || r === "general";
@@ -51,6 +54,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const here = view.mine.length ? { rank: view.place + 1, of: view.models, loose: view.loose } : null;
   const listed: [string, IndexConfig][] = [["preset:general", presetConfig(snapshot, "preset:general")], ["preset:aa", presetConfig(snapshot, "preset:aa")], ...(own ? [[OWN_KEY, own.config] as [string, IndexConfig]] : [])];
   const ranks = Object.fromEntries(listed.map(([k, c]): [string, RankSummary] => [k, k === key ? { ...sizeOf(c), standing: here } : summarize(snapshot, c, id)]));
-  const standing = await isSearchBot() ? modelStanding(snapshot, id) : null;
-  return <ModelLoader view={view} availability={modelAvailability(snapshot, id)} rankingKey={key} modelId={id} rank={typeof r === "string" ? r : undefined} tab={modelTab(tab)} summary={standing ? modelDescription(standing) : undefined} ranks={ranks} own={own ?? undefined} />;
+  const standing = modelStanding(snapshot, id);
+  const desc = standing ? modelDescription(standing) : `How ${m.name} scores on every benchmark Priors tracks, by reasoning effort.`;
+  const lab = snapshot.labs.find((l) => l.id === m.labId);
+  const searchSummary = await isSearchBot() && standing ? desc : undefined;
+  return <><JsonLd data={modelJsonLd({ id: m.id, name: m.name, description: desc, labName: lab?.name, labPath: lab ? labPath(lab.id) : undefined, releaseDate: m.releaseDate })} /><ModelLoader view={view} availability={modelAvailability(snapshot, id)} rankingKey={key} modelId={id} rank={typeof r === "string" ? r : undefined} tab={modelTab(tab)} summary={searchSummary} ranks={ranks} own={own ?? undefined} /></>;
 }

@@ -5,7 +5,7 @@ import { TOOLS } from "@/mcp/tools";
 import { ToolTabs } from "./ToolTabs";
 import "./tools.css";
 
-export const metadata = pageMeta({ title: "Tools", description: "Every way to use Priors from outside the site: the agent skill, the MCP server, the CLI, importing your own benchmark and exporting the data.", path: "/tools" });
+export const metadata = pageMeta({ title: "Tools, MCP server, CLI and API", description: "Use Priors data from outside the site: the agent skill, hosted MCP server, CLI, custom benchmark imports, and JSON/CSV exports.", path: "/tools" });
 
 /** One place for everything that reaches Priors from outside its pages. Each part keeps its own page for the detail. */
 export default function ToolsPage() {

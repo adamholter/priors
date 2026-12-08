@@ -5,7 +5,7 @@ import { pageMeta } from "@/lib/site-meta";
 import { SiteHeader } from "@/components/SiteHeader";
 
 export const dynamic = "force-dynamic";
-export const metadata = pageMeta({ title: "How benchmark scores work", description: "How Priors calculates the quality and recommended scores in its benchmark directory.", path: "/benchmarks/methodology" });
+export const metadata = pageMeta({ title: "How benchmark quality scores work", description: "How Priors scores benchmark quality and recommendations using recency, new-model coverage, test-set openness, and measured task costs.", path: "/benchmarks/methodology" });
 
 export default async function Page() {
   const d = await benchData();

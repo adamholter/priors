@@ -5,7 +5,7 @@ import { pageMeta } from "@/lib/site-meta";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = pageMeta({ title: "3D view", description: "Any AI model ranking as a landscape: height is the best score inside a cost and time budget. Turn it, or flatten it into a budget map.", path: "/3d" });
+export const metadata: Metadata = pageMeta({ title: "3D AI model frontier and radar view", description: "Explore AI model rankings in 3D, budget map, or radar view on Priors. Balance benchmark score, subscription cost per task, and speed.", path: "/3d" });
 
 export default async function Page({ searchParams }: PageProps<"/3d">) {
   const sp = await searchParams;

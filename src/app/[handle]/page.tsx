@@ -9,11 +9,11 @@ import { api } from "../../../convex/_generated/api";
 import { loadSnapshot } from "@/data/load";
 import { mergeImports } from "@/lib/import";
 import type { Profile } from "@/components/page/IndexPage";
-import { IndexPage } from "@/components/page/IndexPage";
 import { ProfileLoader } from "@/components/page/ProfileLoader";
-import { clientSnapshot } from "@/data/client-snapshot";
+import { JsonLd } from "@/components/JsonLd";
 import { PageTransition } from "@/components/PageTransition";
 import { computeIndex, PAGE_VIEW, rankingRows } from "@/engine";
+import { profileJsonLd } from "@/lib/json-ld";
 import { prettyQuery } from "@/lib/url";
 import { findTab } from "@/lib/page-layout";
 import { indexSummary, pageMeta, previewText } from "@/lib/site-meta";
@@ -21,7 +21,7 @@ import type { Snapshot } from "@/data/types";
 import { linkedHighlights, linkedViews } from "@/lib/highlight-link";
 import { chartTitle } from "@/lib/metrics";
 import { resolveProfileChart } from "@/lib/profile-chart";
-import { isPreviewBot, isSearchBot, PreviewPage } from "@/lib/link-preview";
+import { isPreviewBot, PreviewPage } from "@/lib/link-preview";
 
 export const dynamic = "force-dynamic";
 
@@ -43,9 +43,10 @@ function profileWithLink(p: Profile, sp: Record<string, string | string[] | unde
 function profileCard(p: Profile, sp: Record<string, string | string[] | undefined>, snapshot: Snapshot | null) {
   const chart = resolveProfileChart(p, typeof sp.c === "string" ? sp.c : undefined);
   const index = findTab(p.indices, typeof sp.hi === "string" ? sp.hi : undefined) ?? p.indices[0];
-  const title = [`${p.displayName}’s priors`, index && index !== p.indices[0] ? index.name : undefined, chartTitle(chart)].filter(Boolean).join(" · ");
+  const sub = [index && index !== p.indices[0] ? index.name : undefined, chartTitle(chart)].filter(Boolean);
+  const title = sub.length ? [p.displayName, ...sub].join(" · ") : `${p.displayName}'s AI rankings`;
   const summary = index && snapshot ? indexSummary(mergeImports(snapshot, p.imports ?? []).snapshot, index) : undefined;
-  const description = previewText([p.bio, summary ? `${index.name}: ${summary}` : `${p.indices.map((i) => i.name).join(", ")}: a personal index of AI models`]);
+  const description = previewText([p.bio, summary ? `${index.name}: ${summary}` : `${p.indices.map((i) => i.name).join(", ")}: a personal AI model index on Priors`]);
   return { chart, index, title, description };
 }
 
@@ -102,9 +103,10 @@ export default async function Page({ params, searchParams }: PageProps<"/[handle
   const linkedHighlight = typeof sp.hl === "string" && sp.edit !== "1" ? open?.id : undefined;
   // Likewise the index whose display settings (hidden models and so on) came from the link.
   const linkedView = typeof sp.hv === "string" && sp.edit !== "1" ? open?.id : undefined;
-  if (await isSearchBot()) return <PageTransition><IndexPage profile={p} snapshot={clientSnapshot(snapshot)} edit={false} tab={tab} linkedHighlight={linkedHighlight} linkedView={linkedView} /></PageTransition>;
-  const leaders = open ? rankingRows(computeIndex(snapshot, { ...open, variants: "all" }, PAGE_VIEW).ranked, open).slice(0, 10).map((r) => ({ name: r.model.name, score: r.score })) : [];
+  const leaders = open ? rankingRows(computeIndex(snapshot, { ...open, variants: "all" }, PAGE_VIEW).ranked, open).slice(0, 10).map((r) => ({ id: r.model.id, name: r.model.name, score: r.score })) : [];
+  const { description } = profileCard(p, sp, snap);
   // Starts the data with the page instead of after its scripts have run. The address has to match the loader's fetch exactly.
+  // Search bots also get this lightweight SSR view (~65 KB) instead of serializing the 13 MB snapshot into HTML.
   preload(`/api/snapshot?view=core&packed=2&version=${encodeURIComponent(snapshot.generatedAt)}`, { as: "fetch", crossOrigin: "anonymous" });
-  return <PageTransition><ProfileLoader key={`${p.handle}-${snapshot.generatedAt}`} profile={p} version={snapshot.generatedAt} edit={sp.edit === "1"} tab={tab} linkedHighlight={linkedHighlight} linkedView={linkedView} leaders={leaders} /></PageTransition>;
+  return <><JsonLd data={profileJsonLd({ handle: p.handle, displayName: p.displayName, bio: p.bio, description, avatarUrl: p.avatarUrl })} /><PageTransition><ProfileLoader key={`${p.handle}-${snapshot.generatedAt}`} profile={p} version={snapshot.generatedAt} edit={sp.edit === "1"} tab={tab} linkedHighlight={linkedHighlight} linkedView={linkedView} leaders={leaders} /></PageTransition></>;
 }

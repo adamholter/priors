@@ -5,7 +5,7 @@ import { pageMeta } from "@/lib/site-meta";
 import { readRuntimeFile } from "@/lib/runtime-files";
 import { SiteHeader } from "@/components/SiteHeader";
 
-export const metadata = pageMeta({ title: "Agent skill", description: "A skill that lets your own agent read and export Priors data, add benchmarks and edit your page.", path: "/skill" });
+export const metadata = pageMeta({ title: "Agent skill", description: "Install the Priors agent skill in Claude Code, Codex, or other coding agents to read AI benchmarks, import scores, and edit your page.", path: "/skill" });
 
 export default async function SkillPage() {
   const md = (await readRuntimeFile("public/skill/SKILL.md")).toString("utf8");

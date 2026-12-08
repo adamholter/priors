@@ -8,7 +8,7 @@ import { ClaimBenchmark } from "./ClaimBenchmark";
 
 export const dynamic = "force-dynamic";
 // Found from the footer and the sitemap only: no header link, no search entry.
-export const metadata: Metadata = pageMeta({ title: "Claim a benchmark", description: "Made a benchmark that is on Priors? Claim its page and edit it.", path: "/benchmarks/claim" });
+export const metadata: Metadata = pageMeta({ title: "Claim a benchmark", description: "Built an AI benchmark listed on Priors? Verify ownership to claim its page, customize its description, and add interactive blocks.", path: "/benchmarks/claim" });
 
 export default async function Page() {
   const snapshot = await loadSnapshot();

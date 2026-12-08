@@ -13,7 +13,7 @@ import { pageMeta } from "@/lib/site-meta";
 import { SiteHeader } from "@/components/SiteHeader";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = pageMeta({ title: "Explore rankings", description: "AI model rankings people have built and published on Priors.", path: "/explore" });
+export const metadata: Metadata = pageMeta({ title: "Explore AI model rankings", description: "Browse custom AI model rankings and benchmark mixes people have built and published on Priors. Compare any index with yours or remix it.", path: "/explore" });
 
 /** A failed read fails the page, so the CDN keeps serving its last good copy (an hour at most) instead of storing an empty one. */
 async function publishedPages(): Promise<PublishedPage[]> {

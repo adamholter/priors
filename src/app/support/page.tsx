@@ -5,7 +5,7 @@ import { Ring } from "./Ring";
 import "./support.css";
 import { SiteHeader } from "@/components/SiteHeader";
 
-export const metadata = pageMeta({ title: "Support Priors", description: "Priors is free, and supporters now cover the whole bill. Here is what it costs and where your support goes.", path: "/support" });
+export const metadata = pageMeta({ title: "Support Priors", absoluteTitle: true, description: "Priors is free with no ads, funded by supporters. See what it costs to run each month and where support goes.", path: "/support" });
 
 export default async function SupportPage() {
   const snap = await loadSnapshot();

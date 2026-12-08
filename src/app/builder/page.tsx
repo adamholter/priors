@@ -4,17 +4,15 @@ import { framedSize, linkFrame } from "@/lib/og-chart";
 import { BuilderLoader, type RankingPreview } from "@/components/BuilderLoader";
 import { computeIndex, DATA_PAGE_VIEW, rankingRows } from "@/engine";
 import { aaIndexMix } from "@/onboarding/defaults";
-import { Builder } from "@/components/Builder";
-import { clientSnapshot } from "@/data/client-snapshot";
 import { PageTransition } from "@/components/PageTransition";
 import { loadSnapshot } from "@/data/load";
 import { decodeIndices, prettyQuery } from "@/lib/url";
-import { DATA_DESCRIPTION, indexSummary, pageMeta, previewText } from "@/lib/site-meta";
+import { BUILDER_DESCRIPTION, indexSummary, pageMeta, previewText } from "@/lib/site-meta";
 import { chartTitle } from "@/lib/metrics";
 import { RADAR_PARAM_KEYS } from "@/components/chart/radar-view";
 import { formatMetric, type AnswerChart } from "@/lib/answer-chart";
 import { chartFromLink } from "@/agent/link-chart";
-import { isPreviewBot, isSearchBot, PreviewPage } from "@/lib/link-preview";
+import { isPreviewBot, PreviewPage } from "@/lib/link-preview";
 
 export const dynamic = "force-dynamic";
 
@@ -38,19 +36,19 @@ async function cardFor(sp: SP) {
     const r = await chartFromLink(sp.i, sp.chart, typeof sp.date === "string" ? sp.date : undefined);
     if ("chart" in r) return { query, title: r.chart.title, desc: previewText([`${decodeIndices(query)[0]?.name ?? "Priors"} index.`, chartGist(r.chart)]) };
   }
-  // No index in the link: the data page, on AA's index.
-  const base = index?.name ?? "AI model rankings";
+  // No index in the link: the data page, canonicalized to `/` so bare `/builder` does not split SEO equity.
+  const base = index?.name ?? "Index builder";
   const title = ct ? `${base} · ${ct}` : base;
   const snapshot = index ? await loadSnapshot() : null;
   const summary = index && snapshot ? indexSummary(snapshot, index) : undefined;
-  const desc = summary ? previewText([ct ? `${ct}: ${summary}` : summary]) : index ? undefined : DATA_DESCRIPTION;
+  const desc = summary ? previewText([ct ? `${ct}: ${summary}` : summary]) : index ? undefined : BUILDER_DESCRIPTION;
   return { query, title, desc };
 }
 
 export async function generateMetadata({ searchParams }: PageProps<"/builder">): Promise<Metadata> {
   const { query, title, desc } = await cardFor(await searchParams);
-  const image = { url: query.size ? `/og?${query}` : "/og", ...framedSize(linkFrame(query)), alt: `${title} model rankings` };
-  return pageMeta({ title, description: desc, path: "/builder", share: query.size ? `/builder?${prettyQuery(query)}` : "/builder", image });
+  const image = { url: query.size ? `/og?${query}` : "/og", ...framedSize(linkFrame(query)), alt: `${title} on Priors` };
+  return pageMeta({ title, description: desc, path: "/", share: query.size ? `/builder?${prettyQuery(query)}` : "/builder", image });
 }
 
 /** The top of the default ranking, in the HTML: on slow 4G the dataset takes about 8 seconds, and this is most of what a first visit came for. */
@@ -59,7 +57,7 @@ async function rankingPreview(): Promise<RankingPreview | undefined> {
   if (!snapshot) return undefined;
   const mix = aaIndexMix(snapshot), color = new Map(snapshot.labs.map((l) => [l.id, l.color]));
   const rows = rankingRows(computeIndex(snapshot, { ...mix, variants: "all" }, DATA_PAGE_VIEW).ranked, mix).slice(0, 20);
-  return { name: mix.name, rows: rows.map((r) => ({ rank: r.rank, name: r.model.name, score: r.score, color: color.get(r.model.labId) ?? "var(--grey)" })) };
+  return { name: mix.name, rows: rows.map((r) => ({ id: r.model.id, rank: r.rank, name: r.model.name, score: r.score, color: color.get(r.model.labId) ?? "var(--grey)" })) };
 }
 
 export default async function Home({ searchParams }: PageProps<"/builder">) {
@@ -70,12 +68,8 @@ export default async function Home({ searchParams }: PageProps<"/builder">) {
     return <PreviewPage title={title} description={desc} href={query.size ? `/builder?${prettyQuery(query)}` : "/builder"} />;
   }
   const i = sp.i == null ? [] : Array.isArray(sp.i) ? sp.i : [sp.i];
-  if (await isSearchBot()) {
-    const snapshot = await loadSnapshot();
-    if (!snapshot) return <main className="p-10">No benchmark snapshot available.</main>;
-    return <PageTransition><Builder snapshot={clientSnapshot(snapshot)} initialIndices={decodeIndices(i)} /></PageTransition>;
-  }
   // Starts the data with the page instead of after its scripts have run. The address has to match the loader's fetch exactly.
+  // Search bots also receive this lightweight SSR preview (~60 KB) rather than a 13 MB serialized snapshot that exceeds Googlebot's 2 MB HTML cap.
   preload("/api/snapshot?view=core&packed=2", { as: "fetch", crossOrigin: "anonymous" });
   return <PageTransition><BuilderLoader initialIndices={decodeIndices(i)} preview={i.length ? undefined : await rankingPreview()} /></PageTransition>;
 }

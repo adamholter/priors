@@ -7,7 +7,7 @@ import { labDirectory } from "@/lib/lab-page";
 import { pageMeta } from "@/lib/site-meta";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = pageMeta({ title: "Labs", description: "Every AI lab Priors tracks: its best-ranked model, how many of its models are ranked, and how many benchmarks it leads. Each lab has its own page.", path: "/labs" });
+export const metadata: Metadata = pageMeta({ title: "AI labs directory", description: "Compare every AI lab tracked on Priors: best-ranked model, how many models are ranked, and how many benchmarks each lab leads.", path: "/labs" });
 
 export default async function Page() {
   const snapshot = await loadSnapshot();

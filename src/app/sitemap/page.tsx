@@ -12,7 +12,7 @@ import { labPath } from "@/lib/lab-path";
 import { pageMeta } from "@/lib/site-meta";
 
 export const dynamic = "force-dynamic";
-export const metadata = pageMeta({ title: "Sitemap", description: "Every page on Priors: its sections, every lab and every benchmark.", path: "/sitemap" });
+export const metadata = pageMeta({ title: "Sitemap", description: "Every page on Priors: its sections, every AI lab, and every benchmark.", path: "/sitemap" });
 
 /** These republish other people's boards, so where two boards share a name theirs say whose copy it is. */
 const COPIERS = new Set(["aa", "benchmarkheaven", "boggs"]);

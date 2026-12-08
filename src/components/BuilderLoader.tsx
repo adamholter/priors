@@ -1,6 +1,8 @@
 "use client";
+import Link from "next/link";
 import type { IndexConfig } from "@/engine";
 import { SettingsButton } from "./SiteSettings";
+import { SiteFooter } from "./SiteFooter";
 import { PhoneTabs, SiteNav } from "./SiteNav";
 import { RankButton } from "./RankButton";
 import { Wordmark } from "./Wordmark";
@@ -12,7 +14,7 @@ import { ChartSkeleton } from "./chart/ChartSkeleton";
 import "./builder.css";
 
 /** The top of the default ranking, drawn from the server's HTML so the page has data before its scripts and dataset arrive. */
-export interface RankingPreview { name: string; rows: { rank: number; name: string; score: number; color: string }[] }
+export interface RankingPreview { name: string; rows: { id: string; rank: number; name: string; score: number; color: string }[] }
 
 /** The columns as the server can draw them: bars to one scale, names under them, until the page's own ranking takes over. */
 function Preview({ name, rows }: RankingPreview) {
@@ -22,7 +24,7 @@ function Preview({ name, rows }: RankingPreview) {
     <div className="source-line mb-3 min-h-7">Artificial Analysis</div>
     <ol className="dp-preview" style={{ gridTemplateColumns: `repeat(${rows.length}, minmax(0, 1fr))` }}>{rows.map((r) => <li key={r.rank}>
       <span className="dp-preview-plot"><span className="num">{r.score.toFixed(1)}</span><i style={{ height: `${(r.score / max * 100).toFixed(2)}%`, background: r.color }} /></span>
-      <span className="cap">{r.rank}</span><span className="dp-preview-name">{r.name}</span>
+      <span className="cap">{r.rank}</span><Link prefetch={false} href={`/models/${encodeURIComponent(r.id)}` as "/"} className="dp-preview-name no-underline text-inherit hover:underline">{r.name}</Link>
     </li>)}</ol>
   </section>;
 }
@@ -37,6 +39,7 @@ export function BuilderLoader({ initialIndices, preview }: { initialIndices: Ind
     <header className="top-bar builder-header flex items-center gap-5 px-4 sm:px-8 h-14 border-b hairline"><Wordmark /><span className="max-sm:hidden"><SiteNav current="builder" /></span><span className="ml-auto flex items-center gap-1 sm:gap-2"><RankButton /><SettingsButton /></span></header>
     <PhoneTabs current="builder" />
     <main className="dp-main" aria-busy="true"><Preview {...preview} /><ChartSkeleton /></main>
+    <SiteFooter />
     <div role="status" className="sr-only">Loading benchmark data…</div>
   </div>;
   return <div className="builder min-h-screen">

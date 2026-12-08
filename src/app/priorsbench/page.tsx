@@ -9,7 +9,7 @@ import { buildBoard } from "@/lib/priorsbench-board";
 import { SiteHeader } from "@/components/SiteHeader";
 
 export const dynamic = "force-dynamic";
-export const metadata = pageMeta({ title: "PriorsBench", description: "The AI models people rank highest on Priors: an Elo-scale leaderboard from every ranking, with head-to-head records and history.", path: "/priorsbench" });
+export const metadata = pageMeta({ title: "PriorsBench: community AI leaderboard", description: "The AI models people rank highest on Priors: a live Elo leaderboard built from community head-to-head rankings, records, and history.", path: "/priorsbench" });
 
 /** The votes and the whole board, recomputed at most every 15 minutes (and when the snapshot changes). */
 const board = unstable_cache(async (date: string) => { void date; return buildBoard(await fetchRankings(PRIORS_CONVEX_URL), await loadSnapshot()); }, ["priorsbench-board-v2"], { revalidate: 900 });

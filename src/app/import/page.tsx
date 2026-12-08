@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { PageTransition } from "@/components/PageTransition";
 import { Stage } from "@/components/Stage";
+import { pageMeta } from "@/lib/site-meta";
 import { ImportTool } from "./ImportTool";
 import "./import.css";
 
-export const metadata = { title: "Import a benchmark" };
+export const metadata = pageMeta({ title: "Import a benchmark", description: "Import your own AI benchmark JSON into Priors to compare custom evaluation scores alongside public benchmarks and models.", path: "/import" });
 
 export default function ImportPage() {
   return <PageTransition>

@@ -10,7 +10,7 @@ import { pageMeta } from "@/lib/site-meta";
 import { SiteHeader } from "@/components/SiteHeader";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = pageMeta({ title: "Benchmarks", description: "Search every benchmark Priors tracks. Each has its own leaderboard, its published extras, and a cost chart adjusted for subscription plans.", path: "/benchmarks" });
+export const metadata: Metadata = pageMeta({ title: "AI benchmarks directory", description: "Search hundreds of AI benchmarks tracked on Priors, with live leaderboards, quality scores, and subscription cost-per-task charts.", path: "/benchmarks" });
 
 export default async function Page() {
   const items = await builtFromData("benchmarks", async () => {

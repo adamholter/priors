@@ -9,7 +9,7 @@ import { pageMeta } from "@/lib/site-meta";
 import { SiteHeader } from "@/components/SiteHeader";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = pageMeta({ title: "Plan subsidies", description: "How much API-priced usage each AI subscription gives per dollar, model by model.", path: "/subsidies" });
+export const metadata: Metadata = pageMeta({ title: "AI subscription plan subsidies", description: "Compare how much API-equivalent usage each AI subscription plan gives per dollar on Priors, broken down model by model.", path: "/subsidies" });
 
 export default async function Subsidies() {
   const snapshot = await loadSnapshot();

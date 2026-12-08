@@ -2,6 +2,8 @@ import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { loadSnapshot } from "@/data/load";
 import { BenchmarkPage } from "@/components/benchmark/BenchmarkPage";
+import { JsonLd } from "@/components/JsonLd";
+import { benchmarkJsonLd } from "@/lib/json-ld";
 import { benchmarkIndex, benchmarkSnapshot, benchmarkView, qualityView, starIds } from "@/lib/benchmark-page";
 import { benchmarkCommunity } from "@/lib/benchmark-community";
 import { creatorPage } from "@/lib/benchmark-creator-page";
@@ -52,7 +54,7 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
   const measure = measures && (c === "metric-explore" ? [...measures.standard, ...measures.details].find((m) => m.id === q.get("bm")) ?? measures.details[0] : measures.standard.find((m) => `metric-${m.id}` === c));
   const chart = !c ? null : c === "cost" ? (decodeIndices(q)[0]?.costBasis === "api" ? "score vs cost per task" : "score vs subscription cost per task") : measure ? `score vs ${measure.label.toLowerCase()}` : CHART_NAMES[c] ?? "leaderboard";
   return pageMeta({
-    title: `${b.name} · ${chart ?? "leaderboard"}`, description: describe(found.snapshot, b), path: benchmarkPath(b.id),
+    title: chart ? `${b.name}: ${chart}` : `${b.name} leaderboard`, description: describe(found.snapshot, b), path: benchmarkPath(b.id),
     ...(c ? { share: `${benchmarkPath(b.id)}?${q.toString()}` } : {}),
     // `d` gives each day's data its own image address, so a cached preview never outlives the numbers.
     image: { url: `${benchmarkPath(b.id)}/opengraph-image?${c ? q.toString() : `d=${found.snapshot.date}`}`, ...(c && c !== "rankings" ? framedSize(linkFrame(q)) : framedSize()), alt: c ? `${b.name} ${chart} on Priors` : `${b.name} on Priors: the top models and what they cost per task on a subscription` },
@@ -76,7 +78,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const qs = query.size ? `?${query.toString()}` : "";
   // Temporary: this address may belong to a new benchmark by the next scrape, and browsers keep a permanent redirect.
   if (!canonical) redirect(`${benchmarkPath(b.id)}${qs}` as "/");
-  if (await isPreviewBot()) return <PreviewPage title={`${b.name} · leaderboard`} description={describe(snapshot, b)} href={`${benchmarkPath(b.id)}${qs}`} />;
+  if (await isPreviewBot()) return <PreviewPage title={`${b.name} leaderboard`} description={describe(snapshot, b)} href={`${benchmarkPath(b.id)}${qs}`} />;
   const small = benchmarkSnapshot(snapshot, b.id);
   const count = new Set(computeIndex(small, benchmarkIndex(small, b.id), benchmarkView(small, b.id)).ranked.map((r) => r.model.id)).size;
   // A copied link opens in the settings it was copied with.
@@ -88,5 +90,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const quality = qualityView(snapshot, b.id, community);
   // The pickers name who leads every other category and version, ranked once per snapshot.
   const siblings = benchmarkRelatives(snapshot, b), relatives = { ...siblings, peers: slicePeers(snapshot, siblings) };
-  return <BenchmarkPage snapshot={small} benchmarkId={b.id} models={count} relatives={relatives} initial={initial} quality={b.proxy ? undefined : quality} creator={creator} failingSince={stuckSince(snapshot, b)} />;
+  return <><JsonLd data={benchmarkJsonLd({ path: benchmarkPath(b.id), name: b.name, description: describe(snapshot, b), sourceUrl: b.url })} /><BenchmarkPage snapshot={small} benchmarkId={b.id} models={count} relatives={relatives} initial={initial} quality={b.proxy ? undefined : quality} creator={creator} failingSince={stuckSince(snapshot, b)} /></>;
 }

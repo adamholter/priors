@@ -5,7 +5,7 @@ import { pageMeta } from "@/lib/site-meta";
 import { SiteHeader } from "@/components/SiteHeader";
 
 export const dynamic = "force-dynamic";
-export const metadata = pageMeta({ title: "Scoring methods", description: "The three ways Priors can turn a mix of benchmarks into one score per model: the weighted average, IRT ability and an ECI-style score.", path: "/methods/scoring" });
+export const metadata = pageMeta({ title: "AI index scoring methods", description: "The three ways Priors turns a mix of AI benchmarks into one score per model: weighted average, IRT ability, and ECI-style scoring.", path: "/methods/scoring" });
 
 export default async function Page() {
   const d = await scoringData();

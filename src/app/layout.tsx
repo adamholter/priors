@@ -8,7 +8,7 @@ import { SiteSearchHost } from "@/components/SiteSearch";
 import { THEME_SCRIPT } from "@/components/Theme";
 import { DOM_GUARD_SCRIPT } from "@/lib/dom-guard";
 import { THEME_CRITICAL_CSS } from "@/lib/theme-critical";
-import { SITE_DESCRIPTION, SITE_IMAGE, SITE_NAME } from "@/lib/site-meta";
+import { HOME_TITLE, SITE_DESCRIPTION, SITE_IMAGE, SITE_NAME } from "@/lib/site-meta";
 
 const newsreader = Newsreader({ variable: "--font-newsreader", subsets: ["latin"], axes: ["opsz"] });
 // Only the matchups' "vs" is italic, so this cut downloads when that shows, not on every page.
@@ -34,11 +34,12 @@ export const viewport: Viewport = { colorScheme: "light dark" };
 
 // Routes set their own preview through pageMeta; this is what a link shows when one doesn't.
 export const metadata: Metadata = {
-  title: { default: "priors", template: "%s · priors" },
+  title: { default: HOME_TITLE, template: "%s · Priors" },
+  applicationName: SITE_NAME,
   description: SITE_DESCRIPTION,
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:48740"),
-  openGraph: { siteName: SITE_NAME, type: "website", title: SITE_NAME, description: SITE_DESCRIPTION, images: [SITE_IMAGE] },
-  twitter: { card: "summary_large_image", title: SITE_NAME, description: SITE_DESCRIPTION, images: [{ url: SITE_IMAGE.url, alt: SITE_IMAGE.alt }] },
+  openGraph: { siteName: SITE_NAME, type: "website", title: HOME_TITLE, description: SITE_DESCRIPTION, images: [SITE_IMAGE] },
+  twitter: { card: "summary_large_image", title: HOME_TITLE, description: SITE_DESCRIPTION, images: [{ url: SITE_IMAGE.url, alt: SITE_IMAGE.alt }] },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

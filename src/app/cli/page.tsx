@@ -5,7 +5,7 @@ import { TOOLS } from "@/mcp/tools";
 import { CopyBlock } from "./CopyBlock";
 import { SiteHeader } from "@/components/SiteHeader";
 
-export const metadata = pageMeta({ title: "CLI and MCP", description: "Rank models, read every benchmark and run your Priors page from the terminal or from your own agent.", path: "/cli" });
+export const metadata = pageMeta({ title: "CLI and MCP server", description: "Rank AI models, query hundreds of benchmarks, and manage your Priors page from the terminal or through the hosted MCP server.", path: "/cli" });
 
 const ORIGIN = "https://mypriors.com";
 const props = (t: (typeof TOOLS)[number]) => {

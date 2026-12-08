@@ -4,9 +4,17 @@ import { computeIndex, PAGE_VIEW, rankingRows, type IndexConfig } from "@/engine
 
 export const SITE_NAME = "Priors";
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://mypriors.com";
-export const SITE_DESCRIPTION = "Build your own index of AI models. Pick the benchmarks that matter to you, weight them, and share the ranking.";
-export const DATA_DESCRIPTION = "AI models ranked by the Artificial Analysis Intelligence Index, with what each one costs per task on a subscription and how long it takes.";
-export const RANK_DESCRIPTION = "Rank a few AI models head to head and Priors finds the benchmark mix that agrees with you. About a minute, no sign-in.";
+export const HOME_TITLE = "Priors · AI model benchmarks, cost and custom rankings";
+export const SITE_DESCRIPTION = "Priors tracks hundreds of AI benchmarks, model rankings, subscription cost per task, and speed. Weight benchmarks or rank models to build your own index.";
+export const BUILDER_DESCRIPTION = "Build a custom AI model ranking on Priors. Weight benchmarks, compare subscription cost per task and speed, and share your index.";
+export const RANK_DESCRIPTION = "Rank AI models head to head and Priors fits the benchmark weights that match your judgment. Takes about a minute with no sign-in.";
+/** Fixed public routes in `/sitemap.xml` (`/builder` canonicalizes to `/`, so it stays out). */
+export const SITEMAP_ROUTES: readonly (readonly [string, number])[] = [
+  ["/", 1], ["/rank", 0.9], ["/explore", 0.8], ["/priorsbench", 0.8], ["/benchmarks", 0.8], ["/models", 0.8],
+  ["/subsidies", 0.7], ["/3d", 0.7], ["/labs", 0.7], ["/compare", 0.6], ["/tools", 0.5],
+  ["/skill", 0.4], ["/cli", 0.4], ["/benchmarks/methodology", 0.4], ["/methods/scoring", 0.4],
+  ["/import", 0.3], ["/benchmarks/claim", 0.3], ["/sitemap", 0.3], ["/request", 0.3], ["/support", 0.2], ["/privacy", 0.2],
+];
 /** The default leaderboard on today's data: the picture for any link that has no card of its own. */
 export const SITE_IMAGE = { url: "/og", width: 1200, height: 630, alt: "Today's AI model leaderboard on Priors" };
 
@@ -17,11 +25,11 @@ type Card = { url: string; width: number; height: number; alt: string };
  * A route's `openGraph` replaces the layout's whole (Next merges metadata one level deep), so every
  * route goes through this instead of setting a bare title.
  */
-export function pageMeta({ title, description = SITE_DESCRIPTION, path, share = path, image = SITE_IMAGE, type = "website" }: {
-  title: string; description?: string; /** The canonical address. */ path: string; /** The address a share should open, when it carries more than the canonical one. */ share?: string; image?: Card; type?: "website" | "profile";
+export function pageMeta({ title, absoluteTitle, description = SITE_DESCRIPTION, path, share = path, image = SITE_IMAGE, type = "website" }: {
+  title: string; /** Set when `title` already includes the site name, so the layout template does not append `· Priors`. */ absoluteTitle?: boolean; description?: string; /** The canonical address. */ path: string; /** The address a share should open, when it carries more than the canonical one. */ share?: string; image?: Card; type?: "website" | "profile";
 }): Metadata {
   return {
-    title, description, alternates: { canonical: path },
+    title: absoluteTitle ? { absolute: title } : title, description, alternates: { canonical: path },
     openGraph: { siteName: SITE_NAME, type, title, description, url: share, images: [image] },
     twitter: { card: "summary_large_image", title, description, images: [{ url: image.url, alt: image.alt }] },
   };

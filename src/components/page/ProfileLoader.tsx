@@ -16,7 +16,7 @@ import { avatarSrc } from "@/lib/avatar";
 /** Render the profile identity immediately, then load calculation rows for its charts. */
 export function ProfileLoader({ profile, version, edit, tab, linkedHighlight, linkedView, leaders }: {
   profile: Profile; version: string; edit: boolean; tab?: string; linkedHighlight?: string; linkedView?: string;
-  leaders: { name: string; score: number }[];
+  leaders: { id: string; name: string; score: number }[];
 }) {
   const { dark: siteDark } = useTheme();
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
@@ -89,7 +89,7 @@ export function ProfileLoader({ profile, version, edit, tab, linkedHighlight, li
         <div className={`grid gap-1 min-w-0 ${profile.bannerUrl ? "pt-9 sm:pt-11" : ""}`}><h1 className="text-[28px] sm:text-[34px] leading-tight">{profile.displayName}</h1><p className="text-[13px] text-grey">mypriors.com/{profile.handle}</p>{profile.bio && <p className="text-[15px] text-ink-2 mt-1">{profile.bio}</p>}</div>
       </section>
       <section><div className="flex items-center justify-between gap-3 mb-4"><h2 className="text-[21px] sm:text-[24px]">{(findTab(profile.indices, tab) ?? profile.indices[0])?.name ?? "Rankings"}</h2><Link href="/" className="text-[12px] text-ink-2 underline">Build your own</Link></div>
-        {leaders.length ? <ol className="grid gap-2 text-[13px]">{leaders.map((r, i) => <li key={`${i}-${r.name}`} className="grid grid-cols-[28px_minmax(0,1fr)_48px] gap-3"><span className="cap text-right">{i + 1}</span><span className="truncate">{r.name}</span><span className="num text-right">{r.score.toFixed(1)}</span></li>)}</ol> : <div className="load-bar w-full h-48" />}
+        {leaders.length ? <ol className="grid gap-2 text-[13px]">{leaders.map((r, i) => <li key={`${i}-${r.name}`} className="grid grid-cols-[28px_minmax(0,1fr)_48px] gap-3"><span className="cap text-right">{i + 1}</span><Link prefetch={false} href={`/models/${encodeURIComponent(r.id)}` as "/"} className="truncate no-underline text-inherit hover:underline">{r.name}</Link><span className="num text-right">{r.score.toFixed(1)}</span></li>)}</ol> : <div className="load-bar w-full h-48" />}
       </section>
       <div className="load-bar w-full h-48" />
       <div role="status" className="text-[12px] text-grey">{error ? <>{error} <button type="button" className="underline" onClick={() => { setError(""); setRetry((n) => n + 1); }}>Retry</button></> : "Loading charts…"}</div>

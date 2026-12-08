@@ -22,7 +22,7 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     // The ranking played back through time and the model finder were pages until December 2026.
-    return [{ source: "/history", destination: "/builder", permanent: false }, { source: "/model-finder", destination: "/explore", permanent: false }];
+    return [{ source: "/history", destination: "/", permanent: true }, { source: "/model-finder", destination: "/explore", permanent: true }];
   },
   async headers() {
     // The same for every visitor, so the CDN keeps them: a copy up to an hour old is served at once while the next is made, and a data publish drops

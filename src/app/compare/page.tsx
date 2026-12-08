@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ searchParams }: PageProps<"/compare">): Promise<Metadata> {
   const { a, b } = await sidesFromQuery(await searchParams);
-  if (!a || !b) return pageMeta({ title: "Compare rankings", description: "Put two AI model rankings side by side: yours, a friend's, or any shared link.", path: "/compare" });
+  if (!a || !b) return pageMeta({ title: "Compare AI model rankings", description: "Put any two AI model rankings side by side on Priors. Compare benchmark weights, rank differences, and correlation across models.", path: "/compare" });
   const snapshot = await loadSnapshot();
   let description = `${a.title} and ${b.title}: two AI model rankings, side by side.`;
   if (snapshot) try {
