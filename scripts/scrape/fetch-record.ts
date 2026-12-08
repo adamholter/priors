@@ -55,7 +55,9 @@ export function flightRows(text: string): string | undefined {
   // A row is `<number>:<what it holds>` up to a line feed, except a text row, `<number>:T<length in hex>,<that many bytes>`,
   // which the next row follows at once.
   const buf = Buffer.from(stream, "utf8");
-  const hold = (row: string) => row.replace(/^I\[\d+,/, "I[").replace(/"\$[L@FQSKWh]?[0-9a-f]+"/g, '"$"');
+  // A build's own file names (/_next/static/chunks/0z9ch00zs6fxj.js) and a route segment's head number ("s":"models","h":528)
+  // change with every deploy and never carry a score: a site that deploys while its data stands still is the same page.
+  const hold = (row: string) => row.replace(/^I\[\d+,/, "I[").replace(/"\$[L@FQSKWh]?[0-9a-f]+"/g, '"$"').replace(/\/_next\/static\/[\w~./-]+?\.(js|css|woff2?)\b/g, "/_next/static/#.$1").replace(/("s":"[^"]*","h":)\d+/g, "$1#");
   for (let at = 0; at < buf.length;) {
     const colon = buf.indexOf(0x3a, at), numbered = colon > at && colon - at <= 8 && /^[0-9a-f]+$/.test(buf.toString("latin1", at, colon));
     if (numbered && buf[colon + 1] === 0x54) {
@@ -113,8 +115,10 @@ const IGNORED_HEADER = /^(:|host$|connection$|content-length$|accept-encoding$|i
  *   - Cloudflare's email obfuscation (a new key per response), its challenge script's request id and its bot check's
  *   - a page's own "published" and "modified" stamps set to the moment it was rendered (schema.org JSON-LD), and the
  *     moment its data was packed for the browser or fetched on the server (React Query's dehydratedAt, dataUpdatedAt)
+ *   - a deploy's own ids: Vercel's deployment id (`dpl_...`, in asset addresses and on the page) and the build's commit in
+ *     a meta tag (Vals AI deploys several times a day, and every one of its 120 pages changed with each)
  */
-const NOISE = [String.raw`/cdn-cgi/l/email-protection#[0-9a-f]+|data-cfemail="[0-9a-f]+"`, String.raw`__CF\$cv\$params=\{[^}]*\}`, String.raw`/cdn-cgi/challenge-platform/[^'"\s]*`, String.raw`\\*"(?:dehydratedAt|dataUpdatedAt|errorUpdatedAt)\\*":\d+`, String.raw`\\*"date(?:Published|Modified)\\*":\\*"\d{4}-\d\d-\d\dT[\d:.]+Z\\*"`];
+const NOISE = [String.raw`/cdn-cgi/l/email-protection#[0-9a-f]+|data-cfemail="[0-9a-f]+"`, String.raw`__CF\$cv\$params=\{[^}]*\}`, String.raw`/cdn-cgi/challenge-platform/[^'"\s]*`, String.raw`\\*"(?:dehydratedAt|dataUpdatedAt|errorUpdatedAt)\\*":\d+`, String.raw`\\*"date(?:Published|Modified)\\*":\\*"\d{4}-\d\d-\d\dT[\d:.]+Z\\*"`, String.raw`dpl_[A-Za-z0-9]{20,}`, String.raw`<meta name="[\w-]*commit-sha" content="[0-9a-f]{7,40}"\s*/?>`];
 /** The noise patterns present in a body (and the source's own, `extra`), as one expression; undefined when there are none or the body is not text. */
 export function noiseIn(body: Buffer, extra?: string): string | undefined {
   if (body.length > 4_000_000 || body.includes(0)) return undefined;

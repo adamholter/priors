@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import type { Ledger } from "../scrape/job";
-import { BUDGET_MS, cadence, kindOf, laneOf, noisy, spent24 } from "../scrape/schedule";
+import { BUDGET_MS, cadence, everyRun, kindOf, laneOf, noisy, spent24 } from "../scrape/schedule";
 import { cacheDir, loadState, type Lane } from "../scrape/source-cache";
 
 const HOUR = 3_600_000;
@@ -83,7 +83,11 @@ if (process.argv[1]?.endsWith("scrape-health.ts")) {
   console.log(`Checked every 15 min: ${lanes.fast}. Every ${ago(c.sweepMs)}: ${lanes.sweep}. Every ${ago(c.slowMs)}: ${lanes.slow}. Every ${ago(c.heavyMs)}: ${lanes.heavy}. Live (read every ${ago(c.liveMs)}): ${kinds.live}. Of these ${kinds.scrape} are checked by scraping.${c.stretch > 1 ? ` Cadence stretched x${c.stretch} to stay on budget.` : ""}`);
   console.log(failing.length ? `Failing (${failing.length}):\n${failing.map((f) => `  ${f.id.padEnd(22)} for ${f.for.padEnd(9)} (${f.tries} tries, file ${f.file}): ${f.error}`).join("\n")}` : "No source is failing.");
   if (overdue.length) console.log(`Unchecked for too long (${overdue.length}): ${overdue.map((o) => `${o.id} (${o.lane}, ${o.unchecked})`).join(", ")}`);
-  if (noisySources.length) console.log(`Pages that differ on every load, asked with the sweeps instead of every 15 min (${noisySources.length}): ${noisySources.join(", ")}. The log's PROBE_DIFF lines show what differs.`);
+  if (noisySources.length) {
+    const kept = noisySources.filter((id) => everyRun({ id })), moved = noisySources.filter((id) => !everyRun({ id }));
+    if (moved.length) console.log(`Pages that differ on every load, asked with the sweeps instead of every 15 min (${moved.length}): ${moved.join(", ")}. The log's PROBE_DIFF lines show what differs.`);
+    if (kept.length) console.log(`Pages that differ on every load but stay on 15-minute checks, read after each change (${kept.length}): ${kept.join(", ")}.`);
+  }
   if (held.length) console.log(`Reads held back because they lost benchmarks (${held.length}): ${held.map((h) => `${h.id} (${h.lost.slice(0, 3).join(", ")}${h.lost.length > 3 ? ", ..." : ""}; ${h.since})`).join("; ")}`);
   if (day.misses.length) console.log(`Changes its page did not announce (now checked by scraping): ${day.misses.join(", ")}`);
   if (!day.runs) console.log(`No scheduled runs in the ledger for the last ${hours} h.`);

@@ -16,7 +16,7 @@ import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { Source } from "../../src/data/types";
 import { askable, carryLimit, immutableUrl, newStats, Prober, Sessions, type SourceVerdict, type Verdict } from "./probe";
-import { addSpend, asked, BUDGET_MS, cadence, carryMs, DEADLINE, FAST_OK, measured, missed, noisy, planTick, RETRY_DEADLINE, SLACK, SOFT, spent24, steady, tried, unanswered, unchanged, countsAsTrial, type Check } from "./schedule";
+import { addSpend, asked, BUDGET_MS, cadence, carryMs, DEADLINE, FAST_OK, measured, missed, noisy, planTick, RETRY_DEADLINE, SLACK, SOFT, spent24, stalledLanes, steady, tried, unanswered, unchanged, countsAsTrial, type Check } from "./schedule";
 import { cacheDir, loadState, readJson, saveState, writeJson, type Lane } from "./source-cache";
 import type { SourceRunOut } from "./source-run";
 
@@ -221,8 +221,10 @@ export async function runJob(o: JobOptions = {}): Promise<{ exit: number; ledger
 
   // ---- what each check showed
   // When most of a lane missed its deadline the trouble is here (the network, a busy machine), not with each site: nobody changes lane for it.
-  const lateShare = (lane: Lane) => { const all = [...plan.ask, ...plan.trial].filter((a) => a.lane === lane); return all.length ? all.filter((a) => verdicts.get(a.id)?.verdict === "unknown").length / all.length : 0; };
-  const stalled = new Set(plan.lanes.filter((l) => lateShare(l) > 0.4));
+  const stalled = stalledLanes([...plan.ask, ...plan.trial], (id) => {
+    const v = verdicts.get(id);
+    return !!v && v.verdict !== "unknown" && !(v.carried && v.carried >= asked(state.sources[id]).filter(askable).length);
+  });
   // The fast lane's times count only from runs that ask nothing else: beside a sweep's scrapes an answer waits for the thread, not the site.
   const pure = plan.lanes.length === 1;
   for (const a of plan.ask) {

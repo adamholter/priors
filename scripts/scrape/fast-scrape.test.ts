@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import type { ScrapeResult } from "../../src/data/types";
 import { bodyFile, bodyHash, firstDifference, inputKey, noiseIn, recording, recordPageResponse, sha, siteOf, unsafeUrl, type Input, type Recording } from "./fetch-record";
 import { carryLimit, immutableUrl, Prober, Sessions } from "./probe";
-import { cadence, countsAsTrial, DEADLINE, FAST_OK, kindOf, laneOf, measured, missed, noisy, planTick, spent24, steady, addSpend, tried, unanswered, unchanged, BUDGET_MS, HOUR, DAY } from "./schedule";
+import { cadence, countsAsTrial, DEADLINE, everyRun, FAST_OK, kindOf, laneOf, stalledLanes, measured, missed, noisy, planTick, spent24, steady, addSpend, tried, unanswered, unchanged, BUDGET_MS, HOUR, DAY } from "./schedule";
 import { bodiesDir, replayFrom } from "./source-run";
 import { announce, failingNote, isoLocal } from "./scheduled";
 import { freshIn, loadResult, loadState, recordScrape, saveState, stableResultHash, type CacheState, type SourceState } from "./source-cache";
@@ -411,6 +411,20 @@ describe("a Next.js page rendered again", () => {
     expect(bodyHash(withText("18", "19"))).toBe(bodyHash(withText("11", "12")));
     expect(bodyHash(withText("18", "19"))).not.toBe(bodyHash(withText("18", "19", "made available under a GPL")));
   });
+  it("is the same page after a deploy that left the data alone: other build file names, another route head number", () => {
+    // Artificial Analysis, Dec 7: a deploy renamed every chunk and moved "h", and all 56 pages read as changed while the scores stood still.
+    const built = (chunk: string, h: number, score = 71.2) => page([`0:{"P":null,"c":["","models"],"t":{"t":{"s":"","h":${h},"d":{"r":"$L1"}}}}`, `1:["$","script","script-8",{"src":"/_next/static/immutable/chunks/${chunk}.js","async":true}]`, `2:HL["/_next/static/immutable/chunks/${chunk}-8.css","style"]`, `3:{"rows":[{"model":"A","score":${score}}]}`]);
+    expect(bodyHash(built("0z9ch00zs6fxj", 512))).toBe(bodyHash(built("3k-2hvhxy_q7r", 160)));
+    expect(bodyHash(built("0z9ch00zs6fxj", 512))).not.toBe(bodyHash(built("3k-2hvhxy_q7r", 160, 71.3)));
+  });
+  it("leaves out a deploy's own ids on any page: Vercel's deployment id and a build's commit in a meta tag", () => {
+    // Vals AI, Dec 7: three deploys in an hour, each one changing all 120 of its pages by these two things alone.
+    const vals = (sha: string, dpl: string, score = "68.4") => Buffer.from(`<head><meta name="vals-commit-sha" content="${sha}"><script src="/_astro/BenchmarkView.BgHhZkZ8.js?dpl=${dpl}"></script></head><td>${score}</td>`);
+    const a = vals("cf209c782c87f093d1746e94dd19a355eb17ac28", "dpl_AH4vwKQHCtqBaz4Tab8Bq8Jou1pD"), b = vals("93c08350f53c5585e8be1b9ef668d2651ee07d1f", "dpl_Gk7fwWwdb825o6H2Wwg1nxTKxugM");
+    expect(bodyHash(a, noiseIn(a))).toBe(bodyHash(b, noiseIn(b)));
+    const moved = vals("93c08350f53c5585e8be1b9ef668d2651ee07d1f", "dpl_Gk7fwWwdb825o6H2Wwg1nxTKxugM", "68.5");
+    expect(bodyHash(moved, noiseIn(moved))).not.toBe(bodyHash(a, noiseIn(a)));
+  });
   it("leaves every other body compared byte for byte, and a source's own noise still left out", () => {
     expect(bodyHash(Buffer.from("plain"))).toBe(sha(Buffer.from("plain")));
     expect(bodyHash(Buffer.from('{"t":1,"v":7}'), '"t":\\d+')).toBe(bodyHash(Buffer.from('{"t":2,"v":7}'), '"t":\\d+'));
@@ -560,6 +574,36 @@ describe("schedule", () => {
     expect(planTick(state([a]), now + 60_000, { date, cadence: c, only: ["a"] }).refresh.get("a")).toBe("asked for");
     expect(planTick(state([a]), now + 60_000, { date: "2026-12-07", cadence: c })).toMatchObject({ lanes: ["fast", "sweep", "slow"], routine: true, live: true });
     expect([...planTick(state([a, b]), now, { date, cadence: c, full: true }).refresh.keys()]).toEqual(["a", "b"]);
+  });
+  it("Artificial Analysis, Vals, Epoch and OpenRouter are asked every run, however noisy, late or slow their last checks were", () => {
+    for (const id of ["aa", "aa-personality", "aa-robotics", "vals", "vals-sage", "vals-vibe-code-v1-1-1", "epoch-tasks", "epoch-furniture", "frontiermath", "openrouter"]) expect(everyRun({ id })).toBe(true);
+    for (const id of ["arena", "scale", "metr", "aai", "valsy", "epochs"]) expect(everyRun({ id })).toBe(false);
+    // Dec 7: AA noisy with a 7 s check sat in the three-day lane; Vals and Epoch, after a slow round, in the daily one.
+    expect(laneOf(src({ id: "aa", probeMisses: 2, replayable: true, checkMs: 7_187, lane: "sweep" }))).toBe("fast");
+    const vals = src({ id: "vals-sage", lane: "fast", checkMs: 3_178 });
+    measured(vals, "fast", undefined, now); measured(vals, "fast", undefined, now);
+    expect(laneOf(vals)).toBe("fast");
+    expect(laneOf(src({ id: "epoch-tasks", checkMs: 1_926, lane: "sweep", inputs: [{ url: "https://epoch.ai/data/benchmarks.csv", hash: "h", bytes: 4_303_402, etag: 'W/"e"' }] }))).toBe("fast");
+    // Everyone else still earns the lane.
+    expect(laneOf(src({ id: "scale", probeMisses: 2, replayable: true, checkMs: 900, lane: "fast" }))).toBe("sweep");
+    // And they are asked in an ordinary run, beside the fast lane.
+    const p = planTick(state([src({ id: "aa", probeMisses: 2, replayable: true, checkMs: 7_187, at: now }), src({ id: "slowpoke", checkMs: 3_000, at: now })]), now + 15 * 60_000, { date, cadence: c });
+    expect(p.ask).toEqual([{ id: "aa", lane: "fast" }]);
+  });
+  it("a source sent to the slow lane by a bad hour is tried for the fast lane again, as one in the sweep lane is", () => {
+    const slow = src({ id: "slow", checkMs: 2_500, at: now }), later = src({ id: "later", checkMs: 2_500, at: now, trialAfter: now + DAY }), noisyOne = src({ id: "noisy", checkMs: 2_500, at: now, probeMisses: 2, replayable: true });
+    expect(laneOf(slow)).toBe("slow");
+    const p = planTick(state([slow, later, noisyOne]), now + 15 * 60_000, { date, cadence: c });
+    expect(p.trial).toEqual([{ id: "slow", lane: "fast" }]);
+    tried(slow, 1, now); tried(slow, 1, now);
+    expect(laneOf(slow)).toBe("fast");
+  });
+  it("a round in which most sources heard nothing, carried answers included, moves nobody out of a lane", () => {
+    const checks = Array.from({ length: 10 }, (_, i) => ({ id: `s${i}`, lane: "fast" as const }));
+    // The network down: 2 late, 8 carried by the round before. Counting only the late ones, a fifth of the lane, would send those 2 down.
+    expect(stalledLanes(checks, () => false)).toEqual(new Set(["fast"]));
+    expect(stalledLanes(checks, (id) => Number(id.slice(1)) < 7)).toEqual(new Set()); // 3 of 10 silent: each site's own trouble
+    expect(stalledLanes([...checks, { id: "w", lane: "sweep" }], (id) => id !== "w")).toEqual(new Set(["sweep"]));
   });
   it("a page that keeps answering differently while its result holds leaves the fast lane, and comes back after waits that double", () => {
     const s = src({ lane: "fast" });

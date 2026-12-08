@@ -93,12 +93,23 @@ export const FAST_OK = 450;
 export const fastBytes = (s: SourceState) => probeBytes(asked(s)) <= FAST_BYTES;
 
 /**
- * The fast lane is earned: a source asked from the sweep lane is tried in ordinary runs, and two quick answers running
- * move it up (job.ts). Two late answers running move it back down. The other lanes follow the smoothed time of a check.
+ * The boards the site leans on most: Artificial Analysis, Vals AI, Epoch AI (FrontierMath included) and OpenRouter. They
+ * are asked on every run, whatever their answers have cost lately: a deploy that changed every page, a slow round, pages
+ * that keep differing, or a network outage never move them out of the fast lane. Their checks cost little (they answer
+ * 304 in a fifth of a second) except when they really changed, and a new model there is published in the run that finds it.
+ */
+export const EVERY_RUN = /^(?:aa|aa-[a-z]+|vals|vals-[a-z0-9-]+|epoch-[a-z]+|frontiermath|openrouter)$/;
+export const everyRun = (s: Pick<SourceState, "id">) => EVERY_RUN.test(s.id);
+
+/**
+ * The fast lane is earned: a source asked from the sweep or slow lane is tried in ordinary runs, and two quick answers
+ * running move it up (job.ts). Two late answers running move it back down. The other lanes follow the smoothed time of a
+ * check. The sources in EVERY_RUN are in the fast lane whenever they can be asked.
  */
 export function laneOf(s: SourceState): Lane {
   const kind = kindOf(s);
   if (kind === "live") return "slow";
+  if (kind === "ask" && everyRun(s)) return "fast";
   if (kind === "scrape") { const ms = s.checkMs ?? s.ms; return ms <= FITS.sweep ? "sweep" : ms <= FITS.slow ? "slow" : "heavy"; }
   // A noisy source is read after every ask, which loads its scraper: that belongs with the sweeps, not in every run.
   if (s.lane === "fast" && fastBytes(s) && !noisy(s)) return "fast";
@@ -126,6 +137,20 @@ export function tried(s: SourceState, quick: number, now: number) {
   s.triedAt = now;
   if (quick >= 0.9) { s.quick = (s.quick ?? 0) + 1; if (s.quick >= 2) { s.lane = "fast"; s.quick = 0; s.late = 0; } }
   else { s.quick = 0; s.trialAfter = now + 6 * HOUR; }
+}
+/**
+ * The lanes in which most sources heard nothing this run: no answer, or only answers carried from the round before. The
+ * trouble is then here (the network was down, the Mac busy or asleep), not with each site, and nobody changes lane for
+ * it. Carried answers count as silence: on Dec 7 two rounds with the network down answered nothing at all, but most
+ * sources were carried, a quarter of the lane was "late", and 60 sources were sent out of the fast lane for hours.
+ */
+export function stalledLanes(checks: Check[], heard: (id: string) => boolean): Set<Lane> {
+  const out = new Set<Lane>();
+  for (const lane of new Set(checks.map((c) => c.lane))) {
+    const all = checks.filter((c) => c.lane === lane);
+    if (all.filter((c) => !heard(c.id)).length / all.length > 0.4) out.add(lane);
+  }
+  return out;
 }
 /** A failed source that did not answer inside its retry either: a failed attempt like any other, so it moves on to the slower retries (planTick). */
 export function unanswered(s: SourceState | undefined) { if (s?.ok === false) s.fails = (s.fails ?? 1) + 1; }
@@ -208,7 +233,9 @@ export function planTick(state: CacheState, now: number, o: PlanOptions): Plan {
     if ((s.dirty ?? 0) > 0 && lanes.has("sweep")) { plan.read.set(s.id, s.held ? "its last read lost benchmarks" : "its watched address changed and its result has not yet"); continue; }
     // Asked but never answered (a site refusing probes, a rate limit that will not lift): after this long without one "unchanged" it is read.
     if (kind === "ask" && lanes.has("sweep") && now - Math.max(s.checkedAt ?? 0, s.at) > UNCONFIRMED[lane]) silent.push(s.id);
-    if (!lanes.has(lane)) { if (kind === "ask" && lane === "sweep" && !noisy(s) && fastBytes(s) && (s.trialAfter ?? 0) <= now) trials.push(s); continue; }
+    // A source pushed out of the fast lane by a bad hour is tried again from the slow lane too, not only from the sweeps: a
+    // trial costs nothing past the fast lane's deadline, and waiting for its smoothed time to fall kept it out for days.
+    if (!lanes.has(lane)) { if (kind === "ask" && (lane === "sweep" || lane === "slow") && !noisy(s) && fastBytes(s) && (s.trialAfter ?? 0) <= now) trials.push(s); continue; }
     if (kind === "scrape") plan.scrape.push({ id: s.id, lane, why: "checked by scraping" });
     else plan.ask.push({ id: s.id, lane });
   }
