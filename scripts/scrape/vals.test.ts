@@ -59,6 +59,9 @@ describe("Vals AI Astro benchmark payload", () => {
     // Since November 2026 an alias map of strings is declared first, in the same `var`.
     const withAliases = catalogFixture.replace("const p=", 'var e={"fireworks/kimi-k3":`kimi/kimi-k3`},p=');
     expect(Object.keys(parseValsModelCatalog(withAliases))).toEqual(["openai/gpt-6-astra", "anthropic/claude-opus-5-5"]);
+    // Since December 2026 a one-model override map of the same shape is declared before the catalog.
+    const withOverride = catalogFixture.replace("const p=", 'var u={"azure/mai-thinking-1":{label:`MAI-Thinking-1`,company:`Microsoft`,open_source:!1}},p=');
+    expect(Object.keys(parseValsModelCatalog(withOverride))).toEqual(["openai/gpt-6-astra", "anthropic/claude-opus-5-5"]);
   });
 
   it("emits every overall score with source update and metric provenance", async () => {

@@ -72,10 +72,36 @@ describe("Scale SWE Atlas v1.1", () => {
 });
 
 describe("Zapier AutomationBench", () => {
-  it("parses rank/model/score/cost groups, effort from the parenthetical, skipping combined entries", () => {
-    const { version, rows } = parseAutomationBench(["Leaderboard", "1.0.6", "Rank", "Model", "Score", "Cost / task", "1", "Gemini 4 Argon (High)", "51.29%", "$1.70*", "2", "Claude Sonnet 5.5 (default fallbacks, Max)", "44.75%", "$1.14", "3", "Claude Fable 5.1 (with Opus 5 Fallback)", "31.4%", "$2.00", "See 111 more"]);
+  const row = (model: string, tags: string[], cells: string[], config = "", marks = "") => ({ model, tags, config, marks, cells });
+  it("reads 1.5's pass^5 with Mastery and pass@1 in details", () => {
+    const { version, rows } = parseAutomationBench({ meta: "1.5.3 · 100 tasks × 5 trials", head: ["#", "Model", "pass^5\n↓", "Mastery\n↕", "pass@1\n↕", "Cost / task\n↕"], rows: [
+      row("Gemini 4 Neon↗", ["XHigh"], ["71%", "26.4%", "79.4%", "$2.15"]),
+      row("Gemini 4 Carbon↗", ["High"], ["45%", "22.5%", "55.0%", "$4.52*"]),
+      row("Deep\u00adSeek V4.1 Flash", ["Max"], ["14%", "8.0%", "30.2%", "$0.10"]),
+      row("Qwen 3.7+", [], ["2%", "1.0%", "9.0%", "$0.05"]),
+    ] }, "automationbench-v1.5");
+    expect(rows.at(-1)?.modelLabel).toBe("Qwen 3.7 Plus");
+    rows.pop();
+    expect(version).toBe("1.5.3");
+    expect(rows.map((r) => [r.modelLabel, r.effort, r.value, r.costUsd, r.details])).toEqual([
+      ["Gemini 4 Neon", "xhigh", 71, 2.15, { mastery: 26.4, pass1: 79.4 }],
+      ["Gemini 4 Carbon", "high", 45, 4.52, { mastery: 22.5, pass1: 55 }],
+      ["DeepSeek V4.1 Flash", "max", 14, 0.1, { mastery: 8, pass1: 30.2 }],
+    ]);
+    expect(rows[1].note).toContain("promotional pricing");
+  });
+  it("reads the 1.0 archive's score, skipping combined entries and keeping footnotes", () => {
+    const { version, rows } = parseAutomationBench({ meta: "1.0.6 · 657 tasks · archived", head: ["#", "Model", "Score\n↓", "Cost / task\n↕"], rows: [
+      row("Gemini 4 Argon↗", ["High"], ["51.29%", "$1.70*"]),
+      row("Claude Haiku 5.5↗", ["Max"], ["12.02%", "$0.10"], "default fallbacks", "§"),
+      row("Claude Fable 5.1", [], ["31.40%", "$2.45"], "with Opus 5 Fallback"),
+    ] }, "automationbench");
     expect(version).toBe("1.0.6");
-    expect(rows.map((r) => [r.modelLabel, r.effort, r.value, r.costUsd])).toEqual([["Gemini 4 Argon", "high", 51.29, 1.7], ["Claude Sonnet 5.5", "max", 44.75, 1.14]]);
+    expect(rows.map((r) => [r.modelLabel, r.effort, r.value, r.costUsd])).toEqual([["Gemini 4 Argon", "high", 51.29, 1.7], ["Claude Haiku 5.5", "max", 12.02, 0.1]]);
+    expect(rows[1].note).toContain("initial launch-version results");
+  });
+  it("fails when the header changes", () => {
+    expect(() => parseAutomationBench({ meta: "1.5.3", head: ["#", "Model", "Accuracy"], rows: [] }, "automationbench-v1.5")).toThrow(/header not found/);
   });
 });
 

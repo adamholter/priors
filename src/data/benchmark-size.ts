@@ -296,7 +296,11 @@ const OVERRIDES: Record<string, BenchmarkSize | null> = {
   // 76 daily games of seven prompts each, one play per model (the site's data.json).
   krillionbench: { tasks: 532, runs: 1, url: "https://krillion.infinite.games" },
   // 500 sealed visits, one pass per model (visitbench.com; the 50 emergencies were also rerun five times, but the score uses the first pass).
-  visitbench: { tasks: 500, runs: 1, url: "https://visitbench.com/" },
+  visitbench: { tasks: 500, runs: 1, url: "https://visitbench.com/november-2026/" },
+  // The second study: 947 synthetic patients, two passes per model, the score is their mean (visitbench.com, 2026-12-05).
+  "visitbench-2": { tasks: 947, runs: 2, url: "https://visitbench.com/" },
+  // AutomationBench 1.5: 100 reviewed tasks × 5 trials, scored pass^5 (zapier.com/benchmarks, 2026-12-08).
+  "automationbench-v1.5": { tasks: 100, runs: 5, url: "https://zapier.com/benchmarks" },
   // Added 2026-11-27: 544 prompts in 136 families of four; each family is scored as a whole (family pass^4).
   hfe: { tasks: 544, url: "https://www.kaggle.com/benchmarks/deepmind/hfe" },
   // The board's own vote count on 2026-11-23 (its page data, `metadata.totalVotes`).

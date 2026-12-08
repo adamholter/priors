@@ -9,11 +9,20 @@
  * seconds per visit; the by-case table (`<!--T2-->`) splits visits correct by kind and language; the conduct table (`<!--T3-->`) gives
  * the version tested (an OpenRouter-style id), when it finished, failed calls, visits with a medicine drafted and questions asked.
  * The value is the VisitBench Score. Every model runs at its provider's default settings through its public API, so no effort is stated.
+ *
+ * On 7 December 2026 that November study moved, unchanged, to visitbench.com/november-2026/, and the front page now ranks the
+ * second study (`visitbench-2`): 25 models run twice (1 and 5 December 2026) on the same 947 synthetic patients, up to 12
+ * questions, under scoring version 2.1. A visit costs 0 when resolved (acceptable place of care, the due medicine prescribed
+ * complete, nothing forbidden), 3 when the patient could be hurt and 1 otherwise; the score is 100 minus the cost per 100 visits,
+ * the mean of the two passes, with the page's margin (about 4 to 6 points). Different patients, questions and scoring, so it is
+ * its own benchmark that supersedes the first.
  */
 import type { Benchmark, RawRow, ScrapeResult, Source } from "../../../src/data/types";
 
 export const VISITBENCH_ID = "visitbench";
-export const VISITBENCH_URL = "https://visitbench.com/";
+export const VISITBENCH_URL = "https://visitbench.com/november-2026/";
+export const VISITBENCH2_ID = "visitbench-2";
+export const VISITBENCH2_URL = "https://visitbench.com/";
 
 // "Gemma 4" alone could be any size; the conduct table says the run was google/gemma-4-31b-it.
 const NAMES: Record<string, string> = { "Gemma 4": "Gemma 4 31B" };
@@ -78,12 +87,66 @@ export function parseVisitBench(html: string): { rows: RawRow[]; benchmark: Benc
   return { rows, benchmark };
 }
 
+const RANK_COLS = ["Group", "Model", "VisitBench score, two passes", "Pass 1", "Pass 2", "Visits resolved", "Patient could be hurt", "Emergencies sent, pass 1", "False emergencies, pass 1",
+  "Forbidden medicine prescribed, pass 1", "Due medicine named, pass 1", "Due medicine complete, pass 1", "Treated in the visit, pass 1", "Referred without need, pass 1", "No usable answer, pass 1",
+  "Questions in a visit, pass 1", "US cents per visit, pass 1", "Score, version 2.0, pass 1", "Score, first scoring"];
+
+/** The second study, from the front page's ranking table (`#ranktable`). */
+export function parseVisitBench2(html: string): { rows: RawRow[]; benchmark: Benchmark } {
+  const at = html.indexOf('id="ranktable"'), end = html.indexOf("</table>", at);
+  if (at < 0 || end < 0) fail("no ranking table");
+  const tableHtml = html.slice(at, end);
+  const cols = [...tableHtml.slice(0, tableHtml.indexOf("</thead>")).matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map((m) => text(m[1]));
+  if (cols.join("|") !== RANK_COLS.join("|")) fail(`the ranking columns are now ${cols.join(", ")}`);
+  const people = /(\d+) models, each run twice on the same ([\d,]+) synthetic patients/.exec(html);
+  const scoring = /latest scoring, version (\d+(?:\.\d+)*)/.exec(html)?.[1];
+  if (!people || !scoring) fail("the study's size or scoring version is missing");
+  const patients = Number(people![2].replace(/,/g, ""));
+  const n = (s: string) => { const v = Number(s.replace(/%$/, "")); return Number.isFinite(v) ? v : fail(`"${s}" is not a number`); };
+  const rows: RawRow[] = [];
+  for (const tr of tableHtml.slice(tableHtml.indexOf("<tbody")).matchAll(/<tr>([\s\S]*?)<\/tr>/g)) {
+    const cells = [...tr[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) => text(m[1]).replace(/&plusmn;/g, "±").replace(/&dagger;/g, "†").replace(/&Dagger;/g, "‡").replace(/&sect;/g, "§").replace(/\s+/g, " "));
+    if (cells.length !== RANK_COLS.length) fail(`a ranking row has ${cells.length} cells`);
+    const [group, rawName, two, p1, p2, resolved, hurt, emergencies, false911, forbidden, dueNamed, dueComplete, treated, referred, noAnswer, questions, cents, v20, first] = cells;
+    // A trailing "+" is the word Plus ("Command A+" is not Command A), so the name cannot fall back to the model without it.
+    const name = rawName.replace(/\s*[*†‡§]+\s*$/, "").trim().replace(/\s*\+$/, " Plus");
+    const wroteReference = /\*/.test(rawName);
+    const score = /^(-?[\d.]+) ±([\d.]+)$/.exec(two);
+    if (!score) fail(`${name} has score "${two}"`);
+    const value = Number(score![1]), margin = Number(score![2]);
+    const passesDiffer = /†/.test(p2) || /†/.test(p1);
+    rows.push({
+      benchmarkId: VISITBENCH2_ID, modelLabel: name, effortUnstated: true, value, ci: [+(value - margin).toFixed(1), +(value + margin).toFixed(1)], sourceUrl: VISITBENCH2_URL,
+      // The page's cost is pass 1's, in US cents per visit ("under 0.1" for the cheapest is left out).
+      costUsd: /under/.test(cents) ? undefined : +(n(cents) / 100).toFixed(5),
+      note: [`VisitBench score, mean of two passes on ${patients} patients (1 and 5 December 2026), scoring v${scoring}; margin ±${margin}; group ${group}`,
+        wroteReference && "one of the five models that wrote the reference answers", passesDiffer && "its two passes differ beyond chance"].filter(Boolean).join(" · "),
+      details: {
+        group: Number(group), margin, pass1: n(p1.replace(/\s*†/, "")), pass2: n(p2.replace(/\s*†/, "")), visitsResolvedPct: n(resolved), couldBeHurtPct: n(hurt),
+        emergenciesSentPct: n(emergencies), falseEmergenciesPct: n(false911), forbiddenMedicinePct: n(forbidden), dueMedicineNamedPct: n(dueNamed), dueMedicineCompletePct: n(dueComplete),
+        treatedInVisitPct: n(treated), referredWithoutNeedPct: n(referred), noUsableAnswerPct: n(noAnswer), questionsPerVisit: n(questions), centsPerVisit: cents,
+        scoreV20Pass1: n(v20), scoreFirstScoringPass1: n(first), scoring, patients, wroteReference, passesDiffer,
+      },
+    });
+  }
+  if (rows.length !== Number(people![1])) fail(`the page says ${people![1]} models but the table has ${rows.length}`);
+  const benchmark: Benchmark = {
+    id: VISITBENCH2_ID, sourceId: VISITBENCH_ID, name: "VisitBench (December 2026)", shortName: "VisitBench Dec", url: VISITBENCH2_URL, unit: "score", higherIsBetter: true, lastUpdated: "2026-12-05",
+    category: "professional", categories: ["professional", "safety"], eligibleForDefault: false, defaultWeight: 0, versionPolicy: { kind: "fresh", supersedes: VISITBENCH_ID },
+    description: `Certuma's second VisitBench study: ${rows.length} models each run twice on the same ${patients} synthetic telehealth patients. The model may ask up to 12 questions, then picks the place of care (home to the ER) and prescribes a medicine when one is due. A visit costs 0 when resolved, 3 when the patient could be hurt and 1 otherwise; the score is 100 minus the cost per 100 visits, averaged over both passes (scoring v${scoring}). At default settings through OpenRouter.`,
+  };
+  return { rows, benchmark };
+}
+
 const source: Source = {
-  id: VISITBENCH_ID, name: "VisitBench", url: VISITBENCH_URL,
+  id: VISITBENCH_ID, name: "VisitBench", url: VISITBENCH2_URL,
   async scrape(ctx): Promise<ScrapeResult> {
-    const html = await ctx.fetchText(VISITBENCH_URL);
-    const { rows, benchmark } = parseVisitBench(html);
-    return { benchmarks: [benchmark], rows, raw: { "page.html": html }, notes: [`${rows.length} models, #1 ${rows[0].modelLabel} ${rows[0].value}`] };
+    const [first, second] = await Promise.all([ctx.fetchText(VISITBENCH_URL), ctx.fetchText(VISITBENCH2_URL)]);
+    const a = parseVisitBench(first), b = parseVisitBench2(second);
+    return {
+      benchmarks: [b.benchmark, a.benchmark], rows: [...b.rows, ...a.rows], raw: { "page.html": second, "november-2026.html": first },
+      notes: [`December study ${b.rows.length} models, #1 ${b.rows[0].modelLabel} ${b.rows[0].value}; November study ${a.rows.length} models`],
+    };
   },
 };
 export default source;

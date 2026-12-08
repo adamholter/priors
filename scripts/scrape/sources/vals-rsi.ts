@@ -74,15 +74,20 @@ function validDate(value: unknown): value is string {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 /** The model catalog is the object literal keyed "provider/model" with an object per model (an alias map of strings sits beside it); the bundler renames its constant between deploys (`p`, `_`, ...). */
+// Several objects have that shape (since December 2026 a one-model override map comes first); the catalog is the largest.
 function catalogBinding(ast: ts.SourceFile): ts.Expression {
+  let best: { init: ts.ObjectLiteralExpression; size: number } | undefined;
   for (const statement of ast.statements) {
     if (!ts.isVariableStatement(statement)) continue;
     for (const d of statement.declarationList.declarations) {
       const init = d.initializer;
-      if (init && ts.isObjectLiteralExpression(init) && init.properties.some((p) => ts.isPropertyAssignment(p) && ts.isObjectLiteralExpression(p.initializer) && /^[^/]+\/[^/]+$/.test(propName(p.name) ?? ""))) return init;
+      if (!init || !ts.isObjectLiteralExpression(init)) continue;
+      const size = init.properties.filter((p) => ts.isPropertyAssignment(p) && ts.isObjectLiteralExpression(p.initializer) && /^[^/]+\/[^/]+$/.test(propName(p.name) ?? "")).length;
+      if (size && (!best || size > best.size)) best = { init, size };
     }
   }
-  throw new Error("VALS RSI: model catalog binding missing");
+  if (!best) throw new Error("VALS RSI: model catalog binding missing");
+  return best.init;
 }
 function catalogModel(ast: ts.SourceFile, id: string): Obj | undefined {
   const root = catalogBinding(ast);

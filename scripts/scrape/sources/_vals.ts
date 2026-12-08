@@ -124,16 +124,38 @@ function astroComponentUrl(html: string, componentName: string): string {
  * Index just past the `=` of the model catalog's declaration. The bundler renames the constant between
  * deploys (`p`, `_`, ...), so it is found by shape: a map of "provider/model" keys to records.
  */
-export function findValsCatalogStart(source: string): number {
+export function findValsCatalogStarts(source: string): number[] {
   // The catalog may be a later binding in a shared declaration (`var e={alias map},t={catalog}`), so a comma counts as a start too.
-  const declaration = /(?:(?:const|let|var)\s+|,\s*)[\w$]+\s*=\s*(?=\{\s*["'`]?[^"'`:{}\s]+\/[^"'`:{}\s]+["'`]?\s*:\s*\{)/.exec(source);
-  if (!declaration) throw new Error("Vals AI model catalog: model object missing");
-  return declaration.index + declaration[0].length;
+  const starts = [...source.matchAll(/(?:(?:const|let|var)\s+|,\s*)[\w$]+\s*=\s*(?=\{\s*["'`]?[^"'`:{}\s]+\/[^"'`:{}\s]+["'`]?\s*:\s*\{)/g)]
+    .map((declaration) => declaration.index! + declaration[0].length);
+  if (!starts.length) throw new Error("Vals AI model catalog: model object missing");
+  return starts;
 }
 
-/** Parse the generated, data-only JavaScript object shipped as VALS' model catalog. */
+export function findValsCatalogStart(source: string): number {
+  return findValsCatalogStarts(source)[0];
+}
+
+/**
+ * Parse the generated, data-only JavaScript object shipped as VALS' model catalog. The bundle holds several
+ * objects of that shape: since December 2026 a one-model override map (`var u={"azure/mai-thinking-1":{...}}`)
+ * comes first, and detector and router maps follow the catalog. The catalog is the largest of them.
+ */
 export function parseValsModelCatalog(source: string): Record<string, ValsModelCatalogEntry> {
-  let i = findValsCatalogStart(source);
+  let best: Record<string, ValsModelCatalogEntry> | undefined;
+  let firstError: unknown;
+  for (const start of findValsCatalogStarts(source)) {
+    try {
+      const parsed = parseValsModelCatalogAt(source, start);
+      if (!best || Object.keys(parsed).length > Object.keys(best).length) best = parsed;
+    } catch (error) { firstError ??= error; }
+  }
+  if (!best) throw firstError;
+  return best;
+}
+
+function parseValsModelCatalogAt(source: string, start: number): Record<string, ValsModelCatalogEntry> {
+  let i = start;
   const skip = () => { while (/\s/.test(source[i] ?? "")) i++; };
   const parseString = (): string => {
     const quote = source[i++];
