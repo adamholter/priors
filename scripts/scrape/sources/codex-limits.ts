@@ -28,6 +28,8 @@ const source: Source = {
   id: "codex-limits",
   name: "Codex usage limits",
   url: URL,
+  // OpenAI's docs deploy many times a day, and each deploy renames the Astro scripts and stamps a new deployment id (`?dpl=dpl_...`).
+  strip: String.raw`/_astro/[\w.~-]+\.(?:js|css)|[?&]dpl=dpl_\w+`,
   async scrape(ctx): Promise<ScrapeResult> {
     const html = await ctx.fetchText(URL);
     const limits = parseCodexLimits(html);

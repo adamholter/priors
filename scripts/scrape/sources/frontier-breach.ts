@@ -23,6 +23,8 @@ export function parseFrontierBreach(html: string): { rows: RawRow[]; benchmark: 
 
 const source: Source = {
   id: "frontier-breach", name: "FrontierBreach", url: SITE,
+  // Each deploy renames the page's stylesheet and script files (/_next/static/css/<hash>.css).
+  strip: String.raw`/_next/static/[\w~./-]+?\.(?:js|css)|\?dpl=[\w-]*`,
   async scrape(ctx): Promise<ScrapeResult> {
     const html = await ctx.fetchText(SITE), { rows, benchmark } = parseFrontierBreach(html);
     if (rows.length < 5) throw new Error("FrontierBreach: leaderboard changed");

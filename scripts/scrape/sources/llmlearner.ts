@@ -29,6 +29,8 @@ export function parseRanking(html: string, benchmarkId: string, page: string): R
 
 const source: Source = {
   id: "llmlearner", name: "LLMLearner", url: `${BASE}/nl2repo-bench`,
+  // The page's router state carries a request token (`nl2repo-bench?_rsc=...`) made for each render.
+  strip: String.raw`\?_rsc=[\w-]+`,
   async scrape(ctx) {
     const page = `${BASE}/nl2repo-bench`, html = await ctx.fetchText(page);
     const rows = parseRanking(html, NL2REPO_ID, page);
