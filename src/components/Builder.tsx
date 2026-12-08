@@ -329,9 +329,6 @@ function NearFrontier({ b }: { b: BuilderModel }) {
   return null;
 }
 
-/** A phone shows ten places, or the whole default view when it fits in three rows: two "Show all" links under it would read as one. */
-const phoneLength = (b: BuilderModel) => { const n = new Set(b.rankingRows.map((r) => r.model.id)).size; return b.result.autoHidden.length && n <= 15 ? n : 10; };
-
 /** The data page: the ranking as upright columns, then one chart at a time under its name, with the mix in a drawer. */
 export function Builder({ snapshot: base, initialIndices }: { snapshot: Snapshot; initialIndices: IndexConfig[] }) {
   const b = useBuilder(base, initialIndices);
@@ -339,7 +336,7 @@ export function Builder({ snapshot: base, initialIndices }: { snapshot: Snapshot
   return (
     <BuilderFrame b={b} className={b.mixOpen ? (wide ? "mix-beside" : "mix-sheet-open") : undefined}>
       <main className="dp-main">
-        <section className="dp-board"><Leaderboard b={b} list={RankColumns} limit={b.phone ? phoneLength(b) : 20} /><NearFrontier b={b} /></section>
+        <section className="dp-board"><Leaderboard b={b} list={RankColumns} limit={20} /><NearFrontier b={b} /></section>
         <ChartTabs b={b} height={wide ? 580 : 420} />
         <MixDrawer b={b} wide={wide} />
         {b.removalToast}

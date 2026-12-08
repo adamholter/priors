@@ -60,7 +60,7 @@ import { indexTask } from "@/lib/ranking-task";
 import { RankColumns } from "../RankColumns";
 import { ChartTabs, type Entry } from "../ChartTabs";
 import type { ChartsModel } from "../Builder";
-import { useBuilderSize, useMedia, usePhone } from "../builder-size";
+import { useBuilderSize, useMedia } from "../builder-size";
 import { arrangeMetrics } from "@/lib/gallery-layout";
 import { resolveProfileChart } from "@/lib/profile-chart";
 import type { GalleryMetric } from "../../../convex/validators";
@@ -99,7 +99,7 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
   const accent = resolveAccent(p.theme, preset);
   const surface = preset.bg;
   // Dark schemes theme every chart: text, grid, marks, tooltips and exports follow the page palette.
-  const size = useBuilderSize(), phone = usePhone(), wide = useMedia("(min-width: 1024px)");
+  const size = useBuilderSize(), wide = useMedia("(min-width: 1024px)");
   const palette = { ...paletteFor(preset), size };
   const [origin, setOrigin] = useState("");
   useEffect(() => { const id = requestAnimationFrame(() => setOrigin(window.location.origin)); return () => cancelAnimationFrame(id); }, []);
@@ -265,7 +265,7 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
           const settings = (label: string, mode: "all" | "best", key: "rankingVariants" | "paretoVariants") => <ChartSettings label={label} taskColumns={key === "rankingVariants" ? { value: !!idx.taskColumns, onChange: (on) => updateIndex({ taskColumns: on || undefined }) } : undefined} efforts={{ value: idx.rankingEfforts ?? [...EFFORT_CHOICES], onChange: (rankingEfforts) => updateIndex({ rankingEfforts }), withMode: true }} mode={mode} onChange={(v) => updateIndex({ [key]: v })} releasedAfter={idx.releasedAfter} onChangeReleased={(v) => updateIndex({ releasedAfter: v })} models={pickerModels} excluded={excludedIds} onToggleModel={toggleModel} onShowAllModels={() => updateIndex(SHOW_ALL)} onHideAllModels={() => updateIndex({ excludeModels: pickerIds, onlyModels: undefined })} onShowOnly={modelPicker.onShowOnly} />;
           if (s.kind === "rankings") return wrap(
             <section key={s.id} className="chart-panel">
-              <Rankings list={RankColumns} fresh={fresh} imageTitle={title} anchor={anchorOf(title)} title={heading(s, title, "text-[21px] sm:text-[24px]")} actions={settings("Ranking", rankingMode, "rankingVariants")} task={indexTask(snapshot, idx, rankingMode === "all", r.ranked)} ranked={rankingRows(r.ranked, idx)} showEffort={rankingMode === "all"} labs={snapshot.labs} limit={phone ? 10 : 20} />
+              <Rankings list={RankColumns} fresh={fresh} imageTitle={title} anchor={anchorOf(title)} title={heading(s, title, "text-[21px] sm:text-[24px]")} actions={settings("Ranking", rankingMode, "rankingVariants")} task={indexTask(snapshot, idx, rankingMode === "all", r.ranked)} ranked={rankingRows(r.ranked, idx)} showEffort={rankingMode === "all"} labs={snapshot.labs} limit={20} />
             </section>
           );
           if (s.kind === "pareto") return wrap(<section key={s.id} className="chart-panel"><WithView id={`pareto-${s.id}`} owner={s.view} onOwner={editing ? (view) => patchSection(s.id, { view }) : undefined}>{(paretoView, setParetoView) => <ParetoChart everyVersion={versions.get(idx.id)} formulaInputs={formulaInputs(snapshot, r.ranked, r.timeSource)} basis={effectiveBasis(idx.costBasis, hasSubscriptionPrices(snapshot))} description={costDescription(r.costSource, effectiveBasis(idx.costBasis, hasSubscriptionPrices(snapshot)))} anchor={anchorOf(title)} ranked={withSpeedTiers(metricRanked, snapshot, idx.speedTiers, tierPlans, { chart: "cost" })} mode={paretoMode} labs={snapshot.labs} height={440} view={paretoView} onView={setParetoView} title={heading(s, title, "text-[21px] sm:text-[24px]")} actions={(barModels) => {

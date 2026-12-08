@@ -81,5 +81,5 @@
 .dp-preview > li > .cap { margin-top: 7px; }
 .dp-preview-name { margin-top: 4px; font-size: 12px; line-height: 1.25; overflow-wrap: anywhere; }
 @media (max-width: 1023.98px) { .dp-preview > li:nth-child(n + 11) { display: none; } .dp-preview-plot { height: 200px; } }
-@media (max-width: 639.98px) { .dp-preview { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; row-gap: 14px; } .dp-preview-plot { height: 124px; } }
+@media (max-width: 639.98px) { .dp-preview { grid-template-columns: none !important; grid-auto-flow: column; grid-auto-columns: 82px; gap: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; } .dp-preview::-webkit-scrollbar { display: none; } .dp-preview > li { padding: 0 3px; } .dp-preview > li:nth-child(n + 11) { display: flex; } .dp-preview-plot { height: 148px; margin-inline: -3px; } }
 .dp-near { margin-top: 10px; }

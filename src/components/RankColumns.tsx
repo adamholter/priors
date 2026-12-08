@@ -73,13 +73,14 @@ function useRoom(list: RefObject<HTMLElement | null>) {
 }
 
 /**
- * The leaderboard as upright columns, best first: score on top, the model under the baseline. A narrow page wraps them into rows on
- * one shared scale. Under a row, rank, logo, name, effort, cost and time each sit on one line across it.
+ * The leaderboard as upright columns, best first: score on top, the model under the baseline. On a phone the columns sit on one
+ * horizontally scrollable row; wider narrow pages wrap them into rows on one shared scale. Under a row, rank, logo, name, effort,
+ * cost and time each sit on one line across it.
  */
 export function RankColumns({ ranked, labs, limit, expanded, onToggle, showEffort, task, fresh, href, listRef }: ListProps) {
   const pal = useChartPalette();
   const [measure, width] = useWidth<HTMLDivElement>();
-  const attach = useCallback((el: HTMLDivElement | null) => { listRef.current = el; measure(el); }, [listRef, measure]);
+  const attachList = useCallback((el: HTMLDivElement | null) => { listRef.current = el; }, [listRef]);
   const labById = useMemo(() => new Map(labs.map((l) => [l.id, l])), [labs]);
   const ties = useMemo(() => tiesOf(ranked.map((r) => ({ id: r.variant.id, rank: r.rank, text: r.score.toFixed(1) }))), [ranked]);
   useLogoWarmup(ranked.map((r) => r.model.labId));
@@ -98,22 +99,29 @@ export function RankColumns({ ranked, labs, limit, expanded, onToggle, showEffor
   const inked = (text: string, size: number) => at.get(`${size}|${text}`) ?? text.length * size * 0.62;
   const whole = (word: string) => [word];
   const fits = (list: string[], room: number, by: (word: string) => string[]) => list.every((name) => wordsOf(name).flatMap(by).every((x) => inked(x, SMALLEST) <= room));
-  // Beside the drawer one row is kept while the names fit it.
-  const wanted = !width ? 20 : phone ? Math.max(3, Math.min(5, Math.floor(width / 68))) : fitting ? limit : Math.max(6, Math.min(width > 1500 ? 24 : 20, Math.floor(width / 60)));
+  // Beside the drawer one row is kept while the names fit it. On a phone all shown columns stay in one scrollable row.
+  const wanted = !width ? 20 : fitting ? limit : Math.max(6, Math.min(width > 1500 ? 24 : 20, Math.floor(width / 60)));
   // Closed, the columns show at least as many models as the list they replace, in full rows: a narrower page takes more rows. The count
   // in a row comes down until every word under it is whole; from three in a row a long word may break at its hyphens instead.
   // A short ranking (the default view keeps only the models near the cost frontier) is laid out as long as it is.
   const length = Math.max(1, Math.min(limit, ranked.length));
   let closed = Math.min(wanted, length), lines = 1;
-  for (let n = closed; width > 0 && n >= 1; n--) {
-    lines = Math.ceil(length / n); closed = lines > 1 ? Math.ceil(length / lines) : n;
-    if (fits(names.slice(0, lines * closed), width / closed - PAD, closed > 3 ? whole : piecesOf)) break;
+  if (!phone) {
+    for (let n = closed; width > 0 && n >= 1; n--) {
+      lines = Math.ceil(length / n); closed = lines > 1 ? Math.ceil(length / lines) : n;
+      if (fits(names.slice(0, lines * closed), width / closed - PAD, closed > 3 ? whole : piecesOf)) break;
+    }
   }
-  const first = lines * closed;
+  const first = phone ? length : lines * closed;
   let per = closed;
-  while (expanded && width > 0 && per > 1 && !fits(names, width / per - PAD, piecesOf)) per--;
+  if (!phone) while (expanded && width > 0 && per > 1 && !fits(names, width / per - PAD, piecesOf)) per--;
   const rows = expanded ? ranked : ranked.slice(0, first);
-  const col = width / per, inner = col - PAD;
+  if (phone) per = Math.max(1, rows.length);
+  // On a phone size columns so ~4 fit and the 5th peeks in at the edge as a scroll cue; a very short list fills the width cleanly.
+  const phoneCol = Math.max(74, Math.min(88, Math.floor(width / 4.35)));
+  const col = phone ? (rows.length > 0 && rows.length * phoneCol < width ? width / rows.length : phoneCol) : width / per;
+  const inner = col - PAD;
+  const trackW = phone ? Math.max(width, rows.length * col) : undefined;
   const long = (word: string) => inked(word, SMALLEST) > inner;
   const groups: RankedVariant[][] = [];
   for (let i = 0; i < rows.length; i += per) groups.push(rows.slice(i, i + per));
@@ -125,7 +133,7 @@ export function RankColumns({ ranked, labs, limit, expanded, onToggle, showEffor
   // What is under each column is as tall as it comes out: [the name's own height, everything else]. A row's names share the tallest
   // name's height, so what follows them lines up across the row.
   const [feet, setFeet] = useState<Record<string, readonly [number, number]>>({});
-  const drawn = `${width} ${per} ${nameSize.join()} ${t} ${phone} ${stamp} ${showEffort} ${!!task} ${fresh?.size ?? 0} ${rows.map((r) => r.variant.id).join()}`;
+  const drawn = `${width} ${per} ${col} ${nameSize.join()} ${t} ${phone} ${stamp} ${showEffort} ${!!task} ${fresh?.size ?? 0} ${rows.map((r) => r.variant.id).join()}`;
   useLayoutEffect(() => {
     const found = [...(listRef.current?.querySelectorAll<HTMLElement>(".cl-col") ?? [])].map((c) => {
       const name = c.querySelector<HTMLElement>(".cl-name")!, foot = c.querySelector<HTMLElement>(".cl-foot")!;
@@ -137,7 +145,7 @@ export function RankColumns({ ranked, labs, limit, expanded, onToggle, showEffor
   const best = shownScore(Math.max(...ranked.map((r) => r.score), 1), false);
   const share = (r: RankedVariant) => barShare({ score: shownScore(r.score, false), method: r.method }, best);
   const packs = groups.map((g, i) => ({ lead: Math.max(...g.map(share)), name: Math.max(...g.map((r) => feet[r.variant.id]?.[0] ?? Math.ceil(nameSize[i] * 2.5))), rest: Math.max(...g.map((r) => feet[r.variant.id]?.[1] ?? Math.round((phone ? 52 : 57) * t) + (showEffort ? 15 : 0) + (task ? 32 : 0))) }));
-  const usual = phone ? 124 : width < 900 ? (lines > 1 ? 200 : 250) : Math.round((lines > 1 ? 220 : 300) * t);
+  const usual = phone ? 148 : width < 900 ? (lines > 1 ? 200 : 250) : Math.round((lines > 1 ? 220 : 300) * t);
   // Fitted to the window, the closed length's rows share its height: each keeps its own text, and the one scale takes what is left.
   const fold = packs.slice(0, lines), reach = fold.reduce((sum, p) => sum + p.lead, 0);
   const plot = fitting && room > 0 && reach > 0 ? Math.max(LEAST_PLOT, Math.min(usual, Math.floor((room - fold.reduce((sum, p) => sum + top + p.name + p.rest + 6, 0) - (fold.length - 1) * gap) / reach))) : usual;
@@ -173,10 +181,12 @@ export function RankColumns({ ranked, labs, limit, expanded, onToggle, showEffor
       </span>
     </Link>;
   };
-  return <div className="cl-chart" data-phone={phone || undefined}>
-    <div ref={attach} className="cl-list ranking-list" data-lab-ready data-fit={fitting || undefined} style={{ height: listH }}>
-      <span ref={probe} className="cl-rule" aria-hidden="true">Hydrogen 5.5 (Preview)</span>
-      {width > 0 && rows.map(column)}
+  return <div ref={measure} className="cl-chart" data-phone={phone || undefined}>
+    <div ref={attachList} className="cl-list ranking-list" data-lab-ready data-fit={fitting || undefined} style={{ height: listH }}>
+      <div className="cl-track" style={{ width: trackW, height: listH }}>
+        <span ref={probe} className="cl-rule" aria-hidden="true">Hydrogen 5.5 (Preview)</span>
+        {width > 0 && rows.map(column)}
+      </div>
     </div>
     {task && <p className="cap mt-2" data-task-note>{task.note}</p>}
     {ranked.length > first && <button type="button" className="cap cl-all hover:text-ink" onClick={onToggle}>{expanded ? "Show fewer" : `Show all ${ranked.length} ${showEffort ? "variants" : "models"}`}</button>}
