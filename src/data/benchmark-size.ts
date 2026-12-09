@@ -316,6 +316,8 @@ const OVERRIDES: Record<string, BenchmarkSize | null> = {
   // Author-reported totals (2026-11-24): ~70,000 tasks across the full 12-game test set, ~18,000 tasks across Reverse Evaluation v1.5.2.
   "gamefeel-v1.5.2": { tasks: 70_000, url: "https://github.com/kodasdream/gamefeel-benchmark" },
   "gamefeel-re-v1.5.2": { tasks: 18_000, url: "https://github.com/kodasdream/gamefeel-benchmark" },
+  // OriginBench 1.0 (Hugging Face card, 2026-12-09): 112 tasks, up to 5 graded runs each, scored pass@5 (mean 3.51 runs per task and model).
+  "originbench-1.0": { tasks: 112, runs: 5, url: "https://huggingface.co/datasets/DataOriginai/originbench-1.0" },
 };
 
 export const BENCHMARK_SIZE: Record<string, BenchmarkSize> = Object.fromEntries(

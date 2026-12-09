@@ -472,6 +472,9 @@ const OVERRIDES: Record<string, BenchmarkFacts> = {
   // Released 2026-11-10 by Google DeepMind and Artificial Analysis; a 10-task showcase subset is public, the other 190 tasks are not. An agentic autorater on a non-Google model grades ~70 rubric checks per task.
   "aa-mka": { test: "partial", testNote: "A public showcase of 10 tasks, one per vertical; the other 190 stay private.", testUrl: "https://artificialanalysis.ai/evaluations/mka", released: "2026-11-10", grading: "llm-judge" },
   "corpo-index": { test: "private", testNote: "The 14 consulting-style tasks were built for the benchmark and are not published; the method page describes them but shows none.", testUrl: "https://local-bench.ai/method/", released: "2026-10-17" },
+  // Added 2026-12-09 by hand from the Hugging Face card (DataOriginai/originbench-1.0): only 10 sample tasks are in the repo, with
+  // tests and reference solutions; the other 102 need evaluation access from DataOrigin. Hidden tests grade every run, no model judge.
+  "originbench-1.0": { test: "partial", testNote: "10 of the 112 tasks are public on Hugging Face with their hidden tests and reference solutions, one per tier and workflow; the other 102 need evaluation access from DataOrigin.", testUrl: "https://huggingface.co/datasets/DataOriginai/originbench-1.0", released: "2026-12", grading: "automatic", gradingNote: "Hidden tests grade the final code; a run counts only at exactly 1.0. No model judge and no patch similarity." },
 };
 
 export const BENCHMARK_FACTS: Record<string, BenchmarkFacts> = { ...RESEARCHED, ...Object.fromEntries(Object.entries(OVERRIDES).map(([id, f]) => [id, { ...RESEARCHED[id], ...f }])) };
