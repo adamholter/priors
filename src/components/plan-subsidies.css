@@ -31,3 +31,10 @@
 .sub-seller[data-found]{animation:bench-flash 1.2s ease-out}
 /* One focus stop per point, laid over its dot, so the focus ring lands on it. The pointer goes to the plot, which finds the nearest point. */
 .sub-mark{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;padding:0;border:0;border-radius:50%;background:transparent;pointer-events:none}
+
+/* A dot's card pins on click or tap; the strip says so with its cursor. */
+.sub-strip{cursor:pointer}
+/* The quiet way back from a plan to the main page's cost chart. */
+.sub-more{font-size:12.5px;line-height:1.5}
+.sub-more a{color:var(--ink-2);text-decoration:underline;text-decoration-color:var(--hair-3);text-underline-offset:3px;transition:color 150ms,text-decoration-color 150ms}
+.sub-more a:hover,.sub-more a:focus-visible{color:var(--ink);text-decoration-color:currentColor}

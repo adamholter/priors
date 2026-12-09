@@ -120,7 +120,7 @@ Visitors report a bug or ask for a feature, a benchmark or anything else on `/re
 
 ## Analytics
 
-PostHog (US), proxied through `/ingest`. It downloads after the page's load event, once the browser is idle (at the latest 2 seconds after that), or at the first `track()`. A visitor who leaves before then is not counted. Events go through `track()` in `src/lib/analytics.ts`. Signed-in events carry the Clerk user id and name, never the email. `scripts/ops/posthog-dashboard.mjs <project_id>` recreates the dashboard; keys come from the macOS keychain.
+PostHog (US), proxied through `/ingest`. It downloads after the page's load event, once the browser is idle (at the latest 2 seconds after that), or at the first `track()`. A visitor who leaves before then is not counted. Events go through `track()` in `src/lib/analytics.ts`. Session replay is sampled client-side (`REPLAY_SAMPLE_RATE` 15% of sessions that stay at least 8 seconds, plus any session that hits a crash or rageclick), and `capture_dead_clicks` is enabled. Signed-in events carry the Clerk user id and name, never the email. `scripts/ops/posthog-dashboard.mjs <project_id>` recreates the dashboard; keys come from the macOS keychain.
 
 Errors: `capture_exceptions` sends uncaught errors to PostHog error tracking, and `src/app/error.tsx` and `global-error.tsx` report what React catches (`reportError`). Errors before PostHog has loaded are only caught if a boundary shows them.
 
@@ -138,6 +138,7 @@ All keys are prefixed `priors:`.
 | `chart:<key>` | Per-chart display preferences |
 | `theme` | Pinned light or dark |
 | `seen-models` | Every model this visitor has been shown, for the New label |
+| `replay` (sessionStorage) | Whether this session is in the 15% PostHog replay sample |
 | `imports` | Benchmarks imported without an account |
 | `request-client` | A random id, made on the first request sent from `/request`, that spaces out requests from one browser |
 | `via` | The profile a visitor arrived from, for the similarity line |

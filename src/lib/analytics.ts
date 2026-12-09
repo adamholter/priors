@@ -6,7 +6,25 @@ export type AnalyticsEvent =
   | "chart_exported" | "custom_theme_added" | "share_card_opened" | "share_card_shared"
   | "onboarding_started" | "onboarding_bracket_done" | "onboarding_compare_more" | "onboarding_skipped" | "onboarding_fit_started" | "publish_clicked" | "publish_declined"
   | "share_menu_opened" | "remix_clicked" | "explore_x_clicked"
-  | "dom_guarded" | "support_clicked" | "site_search_opened" | "rank_cta_clicked" | "compare_opened" | "compare_link_copied" | "compare_changed" | "request_sent" | "benchmark_claimed" | "version_notice" | "benchmark_star";
+  | "dom_guarded" | "support_clicked" | "site_search_opened" | "site_search_query" | "rank_cta_clicked" | "compare_opened" | "compare_link_copied" | "compare_changed" | "request_sent" | "benchmark_claimed" | "version_notice" | "benchmark_star"
+  | "chart_tab_changed" | "chart_setting_changed" | "subsidies_interacted" | "priorsbench_explored" | "threed_view_changed";
+
+/** Record 15% of sessions that stay at least 8s, plus any session that hits a crash or rageclick. */
+export const REPLAY_SAMPLE_RATE = 0.15;
+export const REPLAY_MIN_MS = 8000;
+const REPLAY_KEY = "priors:replay";
+
+export function shouldSampleReplay(storage?: Pick<Storage, "getItem" | "setItem"> | null, rng: () => number = Math.random): boolean {
+  try {
+    const saved = storage?.getItem(REPLAY_KEY);
+    if (saved === "1" || saved === "0") return saved === "1";
+    const picked = rng() < REPLAY_SAMPLE_RATE;
+    storage?.setItem(REPLAY_KEY, picked ? "1" : "0");
+    return picked;
+  } catch {
+    return rng() < REPLAY_SAMPLE_RATE;
+  }
+}
 
 const key = process.env.NEXT_PUBLIC_POSTHOG_KEY?.trim();
 
@@ -26,20 +44,35 @@ let loading: Promise<PostHog> | null = null;
 export function startAnalytics(): Promise<PostHog> | null {
   if (typeof window === "undefined" || !key || /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)) return null;
   return loading ??= import("posthog-js").then(({ default: posthog }) => {
+    let recording = false;
+    const enableReplay = () => {
+      if (recording) return;
+      recording = true;
+      posthog.startSessionRecording(true);
+    };
     posthog.init(key, {
       api_host: "/ingest",
       ui_host: "https://us.posthog.com",
       defaults: "2026-08-30",
       // Anonymous visitors are counted without person profiles; signed-in users get one (see AnalyticsIdentity).
       person_profiles: "identified_only",
-      // Inputs are masked; elements marked .ph-no-capture (e.g. the one-time agent token) are never recorded.
+      // Sampled client-side (15% after 8s, or on rageclick/crash) to avoid recording short bounces and 100% of traffic.
+      disable_session_recording: true,
       session_recording: { maskAllInputs: true },
+      capture_dead_clicks: true,
       // Uncaught errors reach error tracking; error.tsx and global-error.tsx report the ones React catches.
       capture_exceptions: true,
       // No surveys run here, and their script is 48 KB on every page.
       disable_surveys: true,
-      before_send: (event) => (event?.event === "$exception" && isNoiseException(event.properties) ? null : event),
+      before_send: (event) => {
+        if (event?.event === "$exception" && isNoiseException(event.properties)) return null;
+        if (event?.event === "$exception" || event?.event === "$rageclick") enableReplay();
+        return event;
+      },
     });
+    if (shouldSampleReplay(window.sessionStorage)) {
+      window.setTimeout(() => { if (document.visibilityState !== "hidden") enableReplay(); }, REPLAY_MIN_MS);
+    }
     // The page-translation guard (DOM_GUARD_SCRIPT) stepped in: count it, with the languages, once per page.
     let guarded = false;
     window.addEventListener("priors:dom-guard", () => {
@@ -59,7 +92,10 @@ export function whenAnalytics(run: (posthog: PostHog) => void): () => void {
 
 /** A crash an error boundary caught, so it still gets reported. */
 export function reportError(error: Error & { digest?: string }, boundary: "page" | "root") {
-  whenAnalytics((posthog) => posthog.captureException(error, { boundary, digest: error.digest }));
+  whenAnalytics((posthog) => {
+    posthog.startSessionRecording(true);
+    posthog.captureException(error, { boundary, digest: error.digest });
+  });
 }
 
 /** No-op with no key, on localhost, or on the server. */

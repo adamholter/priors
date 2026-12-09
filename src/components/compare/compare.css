@@ -154,3 +154,5 @@
 .cmp-cards ol span:not(.lab-logo) { overflow-wrap: anywhere; }
 .cmp-cards ol b { font: 500 13px var(--font-mono); }
 .cmp-other { width: min(100%, 360px); }
+.cmp-hint { font-size: 14px; line-height: 1.5; color: var(--ink-2); text-align: center; }
+.cmp-hint b { color: var(--ink); font-weight: 600; }

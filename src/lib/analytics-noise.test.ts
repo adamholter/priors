@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isNoiseException } from "./analytics";
+import { isNoiseException, REPLAY_SAMPLE_RATE, shouldSampleReplay } from "./analytics";
 import { DOM_GUARD_SCRIPT } from "./dom-guard";
 
 describe("error tracking noise", () => {
@@ -10,6 +10,23 @@ describe("error tracking noise", () => {
     expect(isNoiseException({ $exception_values: ["NotFoundError: Failed to execute 'removeChild' on 'Node'"] })).toBe(false);
     expect(isNoiseException({ $exception_values: ["TypeError: x is undefined"] })).toBe(false);
     expect(isNoiseException(undefined)).toBe(false);
+  });
+});
+
+describe("session replay sampling", () => {
+  it("samples at the configured rate and persists per session", () => {
+    const store = new Map<string, string>();
+    const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); } };
+    expect(shouldSampleReplay(storage, () => REPLAY_SAMPLE_RATE - 0.01)).toBe(true);
+    // Subsequent checks in the same session keep the persisted decision regardless of rng.
+    expect(shouldSampleReplay(storage, () => 0.99)).toBe(true);
+    store.clear();
+    expect(shouldSampleReplay(storage, () => REPLAY_SAMPLE_RATE + 0.01)).toBe(false);
+    expect(shouldSampleReplay(storage, () => 0)).toBe(false);
+    // Falls back cleanly if storage throws.
+    const broken = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
+    expect(shouldSampleReplay(broken, () => 0.01)).toBe(true);
+    expect(shouldSampleReplay(broken, () => 0.99)).toBe(false);
   });
 });
 

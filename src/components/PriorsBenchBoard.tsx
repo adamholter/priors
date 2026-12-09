@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { IconCaretDownFilled, IconCaretUpFilled, IconChartLine, IconChevronDown, IconChevronRight, IconSearch, IconX } from "@tabler/icons-react";
 import { LabLogo } from "./LabLogo";
+import { track } from "@/lib/analytics";
 import { useLabColor } from "./chart/echarts";
 import { leaving } from "./nav-progress";
 import { ExploreCharts, ModelPicker } from "./PriorsBenchCharts";
@@ -527,26 +528,32 @@ export function PriorsBenchBoard({ data, initial }: { data: BoardData; initial?:
     if (next !== window.location.search) window.history.replaceState(null, "", `/priorsbench${next}`);
   }, [view.key, chartTab, range, preset, selectedIds, pair]);
 
-  const handlePreset = useCallback((p: Exclude<HistoryPreset, "custom">) => { setPreset(p); setCustomIds([]); }, []);
-  const handleSelectIds = useCallback((ids: string[]) => { setPreset("custom"); setCustomIds(ids); }, []);
+  const handleFocus = useCallback((next: string) => { setFocus(next); track("priorsbench_explored", { action: "focus", value: next }); }, []);
+  const handleChartTab = useCallback((next: ChartTab) => { setChartTab(next); track("priorsbench_explored", { action: "chart", value: next }); }, []);
+  const handlePreset = useCallback((p: Exclude<HistoryPreset, "custom">) => { setPreset(p); setCustomIds([]); track("priorsbench_explored", { action: "preset", value: p }); }, []);
+  const handleSelectIds = useCallback((ids: string[]) => { setPreset("custom"); setCustomIds(ids); track("priorsbench_explored", { action: "custom_models", count: ids.length }); }, []);
+  const handleExpand = useCallback((id: string | null) => { setExpandedId(id); if (id) track("priorsbench_explored", { action: "expand", model: id }); }, []);
   const handleTogglePlot = useCallback((id: string) => {
     const base = preset === "custom" ? customIds : presetModelIds(view, preset);
     const next = base.includes(id) ? base.filter((x) => x !== id) : [...base, id];
     setPreset("custom");
     setCustomIds(next);
     if (chartTab !== "elo" && chartTab !== "rank") setChartTab("elo");
+    track("priorsbench_explored", { action: "plot_toggle", model: id });
   }, [preset, customIds, view, chartTab]);
 
   const handlePlotIds = useCallback((ids: string[]) => {
     setPreset("custom");
     setCustomIds(ids);
     if (chartTab !== "elo" && chartTab !== "rank") setChartTab("elo");
+    track("priorsbench_explored", { action: "plot_rivals", count: ids.length });
     document.getElementById("explore-chart")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [chartTab]);
 
   const handleInspectPair = useCallback((a: string, b: string) => {
     setPair([a, b]);
     setH2hTab("lookup");
+    track("priorsbench_explored", { action: "lookup", pair: `${a},${b}` });
     document.getElementById("h2h-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, []);
 
@@ -579,10 +586,10 @@ export function PriorsBenchBoard({ data, initial }: { data: BoardData; initial?:
             {data.views.length > 1 && <>
               <div className="max-sm:hidden">
                 <div className="seg" role="group" aria-label="Focus">
-                  {data.views.map((v) => <button key={v.key} type="button" aria-pressed={v.key === view.key} onClick={() => setFocus(v.key)}>{v.label}</button>)}
+                  {data.views.map((v) => <button key={v.key} type="button" aria-pressed={v.key === view.key} onClick={() => handleFocus(v.key)}>{v.label}</button>)}
                 </div>
               </div>
-              <select className="sm:hidden h-9 px-3 border hairline rounded-[4px] bg-[var(--white)] text-[14px] text-ink" aria-label="Focus" value={view.key} onChange={(e) => setFocus(e.target.value)}>
+              <select className="sm:hidden h-9 px-3 border hairline rounded-[4px] bg-[var(--white)] text-[14px] text-ink" aria-label="Focus" value={view.key} onChange={(e) => handleFocus(e.target.value)}>
                 {data.views.map((v) => <option key={v.key} value={v.key}>{v.label}</option>)}
               </select>
             </>}
@@ -600,7 +607,7 @@ export function PriorsBenchBoard({ data, initial }: { data: BoardData; initial?:
           onTogglePlot={handleTogglePlot}
           onHover={setHighlightId}
           expandedId={expandedId}
-          onExpand={setExpandedId}
+          onExpand={handleExpand}
           onPlotWithRivals={handlePlotIds}
           onInspectPair={handleInspectPair}
         />
@@ -609,7 +616,7 @@ export function PriorsBenchBoard({ data, initial }: { data: BoardData; initial?:
             data={data}
             view={view}
             tab={chartTab}
-            onTab={setChartTab}
+            onTab={handleChartTab}
             range={range}
             onRange={setRange}
             preset={preset}

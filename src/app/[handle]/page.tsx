@@ -3,7 +3,7 @@ import { ConvexHttpClient } from "convex/browser";
 import { framedSize, linkFrame } from "@/lib/og-chart";
 import { RADAR_PARAM_KEYS } from "@/components/chart/radar-view";
 import { cache } from "react";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
 import { api } from "../../../convex/_generated/api";
 import { loadSnapshot } from "@/data/load";
@@ -50,7 +50,13 @@ function profileCard(p: Profile, sp: Record<string, string | string[] | undefine
   return { chart, index, title, description };
 }
 
-/** The link as shared, with only the params a preview or the page reads. */
+function fullHandleHref(handle: string, sp: Record<string, string | string[] | undefined>) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(sp)) {
+    for (const item of Array.isArray(value) ? value : typeof value === "string" ? [value] : []) query.append(key, item);
+  }
+  return `/${handle}${query.size ? `?${prettyQuery(query)}` : ""}`;
+}
 function shareHref(handle: string, sp: Record<string, string | string[] | undefined>) {
   const query = new URLSearchParams();
   for (const key of ["c", "cv", "cm", "cs", "ls", "ch", "cf", "xe", "xs", "xv", "pv", "scheme", "hl", "hi", "hv", ...RADAR_PARAM_KEYS]) {
@@ -77,10 +83,11 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/[ha
   const v = Math.round((p as { updatedAt?: number }).updatedAt ?? 0);
   // A link to a chart, a selection or another tab unfurls as that index; the plain page link as the first.
   // The image names the page and the index instead of spelling the index out, which keeps its address short.
+  const canonical = saved.handle;
   const image = (chart || typeof sp.hl === "string" || typeof sp.hv === "string" || index !== p.indices[0]) && index
-    ? { url: `/og?handle=${handle}&hi=${encodeURIComponent(index.id)}${typeof sp.hl === "string" ? `&hl=${encodeURIComponent(sp.hl)}` : ""}${chart ? `&c=${encodeURIComponent(typeof sp.c === "string" ? sp.c : chart)}` : ""}${viewParams}${viewIndexParam}${radarQuery}${hiddenParams}&v=${v}`, ...size, alt: title }
-    : { url: `/${handle}/opengraph-image?v=${v}`, width: 1200, height: 630, alt: title };
-  return pageMeta({ title, description, path: `/${handle}`, share: shareHref(handle, sp), image, type: "profile" });
+    ? { url: `/og?handle=${canonical}&hi=${encodeURIComponent(index.id)}${typeof sp.hl === "string" ? `&hl=${encodeURIComponent(sp.hl)}` : ""}${chart ? `&c=${encodeURIComponent(typeof sp.c === "string" ? sp.c : chart)}` : ""}${viewParams}${viewIndexParam}${radarQuery}${hiddenParams}&v=${v}`, ...size, alt: title }
+    : { url: `/${canonical}/opengraph-image?v=${v}`, width: 1200, height: 630, alt: title };
+  return pageMeta({ title, description, path: `/${canonical}`, share: shareHref(canonical, sp), image, type: "profile" });
 }
 
 export default async function Page({ params, searchParams }: PageProps<"/[handle]">) {
@@ -88,6 +95,8 @@ export default async function Page({ params, searchParams }: PageProps<"/[handle
   const sp = await searchParams;
   const saved = await getProfile(handle);
   if (!saved) notFound();
+  // Canonicalize mixed-case handles (e.g. /AdamHolter -> /adamholter) so SEO and analytics stay unified.
+  if (saved.handle !== handle) permanentRedirect(fullHandleHref(saved.handle, sp) as "/");
   const p = profileWithLink(saved, sp);
   const snap = await loadSnapshot();
   if (await isPreviewBot()) {

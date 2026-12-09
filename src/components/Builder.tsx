@@ -1,7 +1,7 @@
 "use client";
 import { planResetsProps, usePlanResetsOn, withResetsPref } from "@/lib/plan-resets-pref";
 import { planPicker, useAdjustedSnapshot, useSubscriptionPlansPref, withPlansPref } from "@/lib/subscription-plans-pref";
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { MixAssistant } from "./MixAssistant";
 import { SharedChart } from "./SharedChart";
 import { track } from "@/lib/analytics";
@@ -144,13 +144,13 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   // The index on screen, not `activeId`: a mix restored from this browser comes back with new ids ("i0"), and `active` falls back to the
   // first one. Matching `activeId` then changed nothing, so a ticked box sprang back as soon as the charts redrew.
   const shownId = active.id;
-  const setVisibility = useCallback((vis: Vis) => setIndices((list) => list.map((i) => i.id === shownId ? { ...i, ...vis } : i)), [shownId, setIndices]);
-  const toggleModel = useCallback((id: string) => setIndices((list) => list.map((i) => {
+  const setVisibility = useCallback((vis: Vis) => startTransition(() => setIndices((list) => list.map((i) => i.id === shownId ? { ...i, ...vis } : i))), [shownId, setIndices]);
+  const toggleModel = useCallback((id: string) => startTransition(() => setIndices((list) => list.map((i) => {
     if (i.id !== shownId) return i;
     return { ...i, ...toggleVisibility(i, id, pickerIds, result.autoHidden) };
-  })), [shownId, setIndices, pickerIds, result.autoHidden]);
+  }))), [shownId, setIndices, pickerIds, result.autoHidden]);
   // A chart's "Hide model" (and its Undo) sets the same list the model picker does.
-  const setModelHidden = useCallback((id: string, hide: boolean) => setIndices((list) => list.map((i) => i.id !== shownId || hiddenIds(i, pickerIds, result.autoHidden).has(id) === hide ? i : { ...i, ...toggleVisibility(i, id, pickerIds, result.autoHidden) })), [shownId, setIndices, pickerIds, result.autoHidden]);
+  const setModelHidden = useCallback((id: string, hide: boolean) => startTransition(() => setIndices((list) => list.map((i) => i.id !== shownId || hiddenIds(i, pickerIds, result.autoHidden).has(id) === hide ? i : { ...i, ...toggleVisibility(i, id, pickerIds, result.autoHidden) }))), [shownId, setIndices, pickerIds, result.autoHidden]);
   // Legacy allowlists are converted when the user changes model visibility.
   // Back to the default view (models near the cost frontier) after "Show all"; any other choice of models stays the visitor's.
   const defaultModels = active.excludeModels?.length === 0 && active.onlyModels === undefined ? () => setVisibility({ excludeModels: undefined, onlyModels: undefined }) : undefined;
@@ -170,12 +170,18 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
     const off = setTimeout(() => setShareHint(false), 9000);
     return () => clearTimeout(off);
   }, [shareHint]);
-  // One event per settled edit, not one per slider tick.
+  // One event per settled weight change (not highlights, pricing, or visibility toggles).
+  const weightsSig = useMemo(() => JSON.stringify(Object.entries(active.weights).filter(([, w]) => w > 0).sort(([a], [b]) => a.localeCompare(b)).map(([k, w]) => [k, Math.round(w * 100)])), [active.weights]);
+  const lastWeights = useRef(weightsSig);
   useEffect(() => {
-    if (active === edits.current.first) return;
-    const t = setTimeout(() => track("index_changed", { benchmarks: Object.values(active.weights).filter((w) => w > 0).length }), 3000);
+    if (weightsSig === lastWeights.current) return;
+    const count = Object.values(active.weights).filter((w) => w > 0).length;
+    const t = setTimeout(() => {
+      lastWeights.current = weightsSig;
+      track("index_changed", { benchmarks: count });
+    }, 4000);
     return () => clearTimeout(t);
-  }, [active]);
+  }, [weightsSig, active.weights]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !e.shiftKey && !(e.target as HTMLElement)?.closest("input:not([type=range]),textarea,[contenteditable=true]")) { e.preventDefault(); undoEdit(); } };
     window.addEventListener("keydown", onKey);

@@ -70,6 +70,14 @@
 .model input { flex: none; }
 .model button { color: var(--grey); padding: 5px; }
 .model button.starred { color: var(--indigo); }
+/* Only: one click instead of unticking every other box. Shown on the row's hover or focus where there is a pointer; always there, quieter, on touch. */
+.model button.only { font-size: 11px; line-height: 1; padding: 6px 4px; color: var(--grey); border-radius: 3px; flex: none; }
+.model button.only:hover, .model button.only:focus-visible { color: var(--indigo); }
+@media (hover: hover) and (pointer: fine) {
+  .model button.only { opacity: 0; transition: opacity .12s; }
+  .model:hover button.only, .model:focus-within button.only { opacity: 1; }
+}
+@media (pointer: coarse) { .model button.only { padding: 10px 6px; } }
 .modelList p { color: var(--grey); font-size: 12px; padding: 10px 0; }
 @media (max-width: 639px) {
   .menu { position: fixed; right: auto; left: 50vw; top: 50dvh; transform: translate(-50%, -50%); width: min(340px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); }

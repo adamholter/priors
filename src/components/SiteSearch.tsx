@@ -62,10 +62,10 @@ export function SiteSearchButton({ wide = false }: { wide?: boolean }) {
 export function SiteSearchHost() {
   const router = useRouter(), { dark, setMode } = useTheme();
   const [open, setOpen] = useState(false), [q, setQ] = useState(""), [at, setAt] = useState(0), [index, setIndex] = useState<Index | null>(null), [failed, setFailed] = useState(false);
-  const input = useRef<HTMLInputElement>(null), list = useRef<HTMLDivElement>(null), loading = useRef(false);
+  const input = useRef<HTMLInputElement>(null), list = useRef<HTMLDivElement>(null), loading = useRef(false), lastQuery = useRef("");
   useEffect(() => {
-    const show = () => { setOpen(true); setQ(""); setAt(0); };
-    const key = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") { e.preventDefault(); setOpen((o) => { if (!o) { setQ(""); setAt(0); } return !o; }); } };
+    const show = () => { lastQuery.current = ""; setOpen(true); setQ(""); setAt(0); };
+    const key = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") { e.preventDefault(); setOpen((o) => { if (!o) { lastQuery.current = ""; setQ(""); setAt(0); } return !o; }); } };
     window.addEventListener(OPEN, show); window.addEventListener("keydown", key);
     return () => { window.removeEventListener(OPEN, show); window.removeEventListener("keydown", key); };
   }, []);
@@ -94,13 +94,34 @@ export function SiteSearchHost() {
     out.push(...(query ? actions.filter((a) => match(query, a.label, a.key === "a:theme" ? "theme dark light mode" : a.key === "a:support" ? "donate support" : "bug report request feedback")) : actions));
     return out;
   }, [q, index, dark, setMode]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Log settled search queries (and zero-result queries) once the search index is ready.
+  useEffect(() => {
+    const trimmed = q.trim();
+    if (!open || !index || trimmed.length < 2) return;
+    const normQ = trimmed.toLowerCase().slice(0, 80);
+    if (normQ === lastQuery.current) return;
+    const t = window.setTimeout(() => {
+      lastQuery.current = normQ;
+      track("site_search_query", { query: normQ, results: hits.length, zero_results: hits.length === 0 });
+    }, 900);
+    return () => window.clearTimeout(t);
+  }, [open, index, q, hits.length]);
   useEffect(() => { list.current?.querySelector(`[data-i="${at}"]`)?.scrollIntoView({ block: "nearest" }); }, [at]);
   if (!open) return null;
+  const pickHit = (h: Hit) => {
+    const trimmed = q.trim();
+    if (index && trimmed.length >= 2) {
+      const normQ = trimmed.toLowerCase().slice(0, 80);
+      lastQuery.current = normQ;
+      track("site_search_query", { query: normQ, results: hits.length, zero_results: false, picked: h.group });
+    }
+    h.run();
+  };
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") { e.preventDefault(); setOpen(false); }
     else if (e.key === "ArrowDown") { e.preventDefault(); setAt((i) => Math.min(hits.length - 1, i + 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setAt((i) => Math.max(0, i - 1)); }
-    else if (e.key === "Enter" && hits[at]) { e.preventDefault(); hits[at].run(); }
+    else if (e.key === "Enter" && hits[at]) { e.preventDefault(); pickHit(hits[at]); }
   };
   let last = "";
   return <div className="fixed inset-0 z-[90] grid justify-items-center items-start pt-[10vh] px-3 bg-[color-mix(in_srgb,var(--ink)_18%,transparent)]" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
@@ -117,7 +138,7 @@ export function SiteSearchHost() {
         {q.trim() && !hits.length && <p className="text-[13px] text-ink-2 px-3 py-3">Nothing matches “{q.trim()}”.</p>}
         {hits.map((h, i) => {
           const head = h.group !== last ? (last = h.group, <p key={`g:${h.group}`} className="cap px-3 pt-2.5 pb-1">{h.group === "Models" && !q.trim() ? "Top models" : h.group}</p>) : null;
-          return [head, <button key={h.key} id={`site-search-${i}`} data-i={i} type="button" role="option" aria-selected={i === at} onMouseMove={() => setAt(i)} onClick={h.run}
+          return [head, <button key={h.key} id={`site-search-${i}`} data-i={i} type="button" role="option" aria-selected={i === at} onMouseMove={() => setAt(i)} onClick={() => pickHit(h)}
             className={`flex w-full items-center gap-2.5 px-3 py-2 rounded-md text-left text-[14px] ${i === at ? "bg-hair-2 text-ink" : "text-ink-2"}`}>
             <h.icon size={16} stroke={1.6} aria-hidden="true" className="shrink-0 text-grey" /><span className="flex-1 min-w-0 truncate">{h.label}</span>
             {h.meta && <span className="cap shrink-0">{h.meta}</span>}{i === at && <IconArrowBackUp size={14} stroke={1.75} aria-hidden="true" className="shrink-0 text-grey rotate-180 -scale-y-100" />}

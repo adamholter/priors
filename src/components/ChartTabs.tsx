@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { startTransition, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { track } from "@/lib/analytics";
 import { CostChart, type ChartsModel } from "./Builder";
 import type { OwnerView } from "./chart/ScoreScatter";
 import { ChartMethod } from "./chart/ChartMethod";
@@ -85,17 +86,21 @@ export function ChartTabs({ b, height, pick, resolve, owners }: { b: ChartsModel
     find();
     return () => { changed.disconnect(); sized.disconnect(); };
   }, [value]);
+  const selectTab = (id: string) => {
+    if (id !== value) track("chart_tab_changed", { tab: id });
+    startTransition(() => setChosen(id));
+  };
   const keys = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
     const n = entries.length, to = e.key === "ArrowRight" ? (i + 1) % n : e.key === "ArrowLeft" ? (i + n - 1) % n : e.key === "Home" ? 0 : e.key === "End" ? n - 1 : -1;
     if (to < 0) return;
     e.preventDefault();
-    setChosen(entries[to].id);
+    selectTab(entries[to].id);
     e.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="tab"]')[to]?.focus();
   };
   if (!value) return null;
   return <section className="dp-charts">
     <div ref={row} role="tablist" aria-label="Charts" className="chart-tabs">
-      {entries.map((e, i) => <button key={e.id} type="button" role="tab" id={`chart-tab-${e.id}`} aria-selected={e.id === value} aria-controls="chart-panel" tabIndex={e.id === value ? 0 : -1} onClick={() => setChosen(e.id)} onKeyDown={(k) => keys(k, i)}>{e.title}</button>)}
+      {entries.map((e, i) => <button key={e.id} type="button" role="tab" id={`chart-tab-${e.id}`} aria-selected={e.id === value} aria-controls="chart-panel" tabIndex={e.id === value ? 0 : -1} onClick={() => selectTab(e.id)} onKeyDown={(k) => keys(k, i)}>{e.title}</button>)}
     </div>
     <div id="chart-panel" role="tabpanel" aria-labelledby={`chart-tab-${value}`}><Chart key={value} b={b} charts={charts} entry={entries.find((e) => e.id === value)!} height={height} owner={owners?.get(value)} /></div>
   </section>;

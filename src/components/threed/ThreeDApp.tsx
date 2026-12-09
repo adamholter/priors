@@ -1,6 +1,7 @@
 "use client";
 /** `/3d`: one ranking as a landscape. One row of controls, then the surface sized to the window with its answers beside it. */
 import { useCallback, useRef, useState } from "react";
+import { track } from "@/lib/analytics";
 import { useLightDismiss } from "@/lib/useLightDismiss";
 import { measureOf, metaFor, plain } from "@/lib/three-d";
 import { HOME, MAP } from "@/lib/terrain";
@@ -27,6 +28,7 @@ export function ThreeDApp(props: ThreeProps) {
   useConsoleWord("Ethan", () => {
     const on = !(state.radar && state.centerBest);
     state.setRadar(true); state.setCenterBest(on);
+    track("threed_view_changed", { view: on ? "ethan" : "radar" });
     return on ? "Closer to the center is better now, as on @EthanBuckle10's chart. Type Ethan again to turn it back." : "Farther out is better again.";
   });
   return <div className="t3d">
@@ -41,9 +43,9 @@ export function ThreeDApp(props: ThreeProps) {
           <button type="button" className="t3d-btn" aria-pressed={state.allEfforts} onClick={() => state.setAllEfforts(!state.allEfforts)}>All efforts</button>
           <button type="button" className="t3d-btn" aria-pressed={beaten} aria-label="Beaten models" onClick={() => setBeaten((v) => !v)}><span>Beaten<span className="t3d-wide"> models</span></span></button>
           <div className="t3d-seg" role="group" aria-label="View">
-            <button type="button" aria-pressed={!state.radar && !flat} onClick={() => { state.setRadar(false); view(HOME); }}>3D</button>
-            <button type="button" aria-pressed={!state.radar && flat} onClick={() => { state.setRadar(false); view(MAP); }}>Map</button>
-            <button type="button" aria-pressed={state.radar} onClick={() => state.setRadar(true)}>Radar</button>
+            <button type="button" aria-pressed={!state.radar && !flat} onClick={() => { state.setRadar(false); view(HOME); track("threed_view_changed", { view: "3d" }); }}>3D</button>
+            <button type="button" aria-pressed={!state.radar && flat} onClick={() => { state.setRadar(false); view(MAP); track("threed_view_changed", { view: "map" }); }}>Map</button>
+            <button type="button" aria-pressed={state.radar} onClick={() => { state.setRadar(true); track("threed_view_changed", { view: "radar" }); }}>Radar</button>
           </div>
         </div>
       </div>
