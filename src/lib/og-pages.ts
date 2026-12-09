@@ -66,7 +66,7 @@ export async function renderSiteCard(snapshot: Snapshot): Promise<Buffer> {
     const free = (t: { lx: number; ly: number }) => !placed.some((p) => p.x !== own && Math.abs(p.y - t.ly) < 19 && t.lx < p.x + p.w + 6 && p.x < t.lx + w + 6);
     const at = tries.find(free) ?? tries[0] ?? { lx: cx + 13, ly: cy + 6 };
     placed.push({ x: at.lx, y: at.ly, w });
-    labels.push(`<rect x="${(at.lx - 4).toFixed(1)}" y="${(at.ly - 13).toFixed(1)}" width="${(w + 8).toFixed(1)}" height="17" fill="${K.bg}"/><text x="${at.lx.toFixed(1)}" y="${at.ly.toFixed(1)}" font-family="Inter" font-size="17" font-weight="${onFront ? 500 : 400}" fill="${onFront ? K.ink : K.ink2}">${e(x.name)}</text>`);
+    labels.push(`<rect x="${(at.lx - 4).toFixed(1)}" y="${(at.ly - 13).toFixed(1)}" width="${(w + 8).toFixed(1)}" height="16" fill="${K.bg}"/><text x="${at.lx.toFixed(1)}" y="${at.ly.toFixed(1)}" font-family="Inter" font-size="17" font-weight="${onFront ? 500 : 400}" fill="${onFront ? K.ink : K.ink2}">${e(x.name)}</text>`);
   }
   out.push(...labels, `<text x="${X1}" y="${H - 40}" text-anchor="end" font-family="JetBrains Mono" font-size="17" fill="${K.grey}">mypriors.com</text>`);
   return card(out.join(""), "", { footer: false });
