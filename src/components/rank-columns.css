@@ -1,5 +1,6 @@
 /* The ranking as upright columns (RankColumns). Tokens only. */
-.cl-list { position: relative; margin-top: 14px; overflow: hidden; isolation: isolate; transition: height 450ms cubic-bezier(.2, .7, .2, 1); }
+.cl-chart { min-width: 0; max-width: 100%; }
+.cl-list { position: relative; min-width: 0; margin-top: 14px; overflow: hidden; isolation: isolate; transition: height 450ms cubic-bezier(.2, .7, .2, 1); }
 .cl-track { position: relative; width: 100%; }
 .cl-col { position: absolute; top: 0; left: 0; display: flex; flex-direction: column; align-items: center; padding: 0 3px; border-radius: 4px; color: var(--ink); text-decoration: none; text-align: center; transition: transform 450ms cubic-bezier(.2, .7, .2, 1), background-color .12s; }
 @media (hover: hover) { .cl-col:hover { background: var(--hair-2); } .cl-col:hover .cl-rk { color: var(--ink); } }
@@ -22,12 +23,13 @@
 .cl-effort { line-height: 15px; }
 .cl-task { display: grid; margin-top: 4px; font-size: 11px; line-height: 1.35; color: var(--grey); }
 .cl-new { color: var(--indigo); line-height: 1.4; }
-.cl-chart[data-phone] .cl-list { display: flex; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x pan-y; }
+.cl-chart[data-phone] .cl-list { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x pan-y; }
 .cl-chart[data-phone] .cl-list::-webkit-scrollbar { display: none; }
-.cl-chart[data-phone] .cl-track { flex: none; }
+/* Out of intrinsic flow so a wide scrollable track cannot widen an ancestor grid/flex item and loop ResizeObserver. */
+.cl-chart[data-phone] .cl-track { position: absolute; top: 0; left: 0; }
 @media (max-width: 639.98px) {
-  .builder .cl-chart[data-phone] .cl-list { margin-inline: -16px; padding-left: 16px; }
-  .builder .cl-chart[data-phone] .cl-list::after { content: ""; flex: 0 0 16px; }
+  .builder .cl-chart[data-phone] .cl-list { margin-inline: -16px; }
+  .builder .cl-chart[data-phone] .cl-track { left: 16px; padding-right: 16px; box-sizing: content-box; }
 }
 .cl-chart[data-phone] .cl-sc { font-size: 12px; }
 .cl-chart[data-phone] .cl-name { margin-top: 5px; }
