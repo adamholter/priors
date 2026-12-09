@@ -19,7 +19,7 @@ type Card = { url: string; width: number; height: number; alt: string };
 /** A page's own card, drawn by `/og/<key>` (`src/lib/og-pages.ts`). */
 export const pageCard = (key: string, alt: string, query = ""): Card => ({ url: `/og/${key}${query}`, width: 1200, height: 630, alt });
 /** Today's ranking under the wordmark: the picture for mypriors.com and any link that has no card of its own. */
-export const SITE_IMAGE = pageCard("site", "Today's AI model ranking on Priors");
+export const SITE_IMAGE = pageCard("site", "Today's top AI models by index score and subscription cost per task, on Priors");
 
 /**
  * Everything a link preview needs for one route: title, description, address and a large image.

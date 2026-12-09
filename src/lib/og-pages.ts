@@ -31,15 +31,49 @@ function markup(el: unknown): string {
 const icon = (I: Icon, x: number, y: number, size: number, color: string = K.accent, stroke = 1.6) => markup((I as unknown as { render: (p: object, r: null) => unknown }).render({ size, stroke, color }, null)).replace("<svg", `<svg x="${x}" y="${y}"`);
 
 /** The ranking the home page opens on: the default mix, the models near the cost frontier. */
-function homeRows(snapshot: Snapshot, n = 11): Column[] {
+function homeRows(snapshot: Snapshot, n = 11): (Column & { cost?: number })[] {
   const mix = aaIndexMix(snapshot), colors = new Map(snapshot.labs.map((l) => [l.id, l.color]));
   return rankingRows(computeIndex(snapshot, { ...mix, variants: "all" }, DATA_PAGE_VIEW).ranked, mix).slice(0, n)
-    .map((r) => ({ id: r.variant.id, name: r.model.name, labId: r.model.labId, color: colors.get(r.model.labId), value: r.score }));
+    .map((r) => ({ id: r.variant.id, name: r.model.name, labId: r.model.labId, color: colors.get(r.model.labId), value: r.score, cost: r.costUsd }));
 }
 
-/** mypriors.com and links with no card of their own: the data page's columns under the wordmark. */
+/** mypriors.com and links with no card of their own: today's top models by index score against subscription cost per task, the dashed line through the ones nothing cheaper beats. */
 export async function renderSiteCard(snapshot: Snapshot): Promise<Buffer> {
-  const rows = homeRows(snapshot);
+  const all = homeRows(snapshot), r = all.filter((x): x is Column & { cost: number } => x.cost != null && x.cost > 0);
+  if (r.length < 3) return renderColumnsCard(snapshot, all);
+  const px0 = 120, px1 = X1 - 20, py0 = 150, py1 = 510, costs = r.map((x) => x.cost), scores = r.map((x) => x.value);
+  const lo = Math.min(...costs) / 1.8, hi = Math.max(...costs) * 1.8;
+  const smin = Math.floor((Math.min(...scores) - 6) / 10) * 10, smax = Math.ceil((Math.max(...scores) + 4) / 10) * 10;
+  const sx = (v: number) => px0 + (Math.log(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo)) * (px1 - px0), sy = (v: number) => py1 - (v - smin) / (smax - smin) * (py1 - py0);
+  const out = [wordmark(X0, 96, 52, "start"), `<text x="${X1}" y="90" text-anchor="end" font-family="Inter" font-size="21" fill="${K.ink2}">Score vs subscription cost per task</text>`];
+  for (let v = smin; v <= smax; v += 10) out.push(`<line x1="${px0}" y1="${sy(v)}" x2="${px1}" y2="${sy(v)}" stroke="${K.hair}"/><text x="${px0 - 14}" y="${sy(v) + 5}" text-anchor="end" font-family="JetBrains Mono" font-size="14" fill="${K.grey}">${v}</text>`);
+  for (let ex = Math.floor(Math.log10(lo)); ex <= Math.ceil(Math.log10(hi)); ex++) for (const m of [1, 3]) {
+    const t = m * 10 ** ex;
+    if (t >= lo && t <= hi) out.push(`<text x="${sx(t)}" y="${py1 + 26}" text-anchor="middle" font-family="JetBrains Mono" font-size="14" fill="${K.grey}">${t < 0.01 ? `$${t.toFixed(3)}` : t < 1 ? `$${t.toFixed(2)}` : `$${t}`}</text>`);
+  }
+  // The frontier: each model that outscores everything cheaper, joined in steps.
+  let best = -Infinity;
+  const front = [...r].sort((a, b) => a.cost - b.cost).filter((x) => (x.value > best ? ((best = x.value), true) : false));
+  const steps = front.map((x, i) => { const nx = front[i + 1], p = `${sx(x.cost).toFixed(1)},${sy(x.value).toFixed(1)}`; return nx ? `${p} ${sx(nx.cost).toFixed(1)},${sy(x.value).toFixed(1)}` : p; });
+  out.push(`<polyline points="${steps.join(" ")}" fill="none" stroke="${K.ink}" stroke-width="1.6" stroke-dasharray="5 4"/>`);
+  // Each label goes beside its dot, else centered under or over it, else a step down or up; never on another label or dot.
+  const placed = r.map((x) => ({ x: sx(x.cost) - 11, y: sy(x.value) + 6, w: 22 })), labels: string[] = [];
+  for (const x of [...r].sort((a, b) => b.value - a.value)) {
+    const cx = sx(x.cost), cy = sy(x.value), onFront = front.includes(x), w = textWidth(x.name, 17), own = cx - 11;
+    out.push(`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${onFront ? 10 : 8}" fill="${labHex(x.labId, x.color)}" stroke="${K.bg}" stroke-width="2"/>`);
+    const sides = cx + 14 + w < px1 ? [cx + 13, cx - 13 - w] : [cx - 13 - w];
+    const tries = [...sides.map((lx) => ({ lx, ly: cy + 6 })), { lx: cx - w / 2, ly: cy + 30 }, { lx: cx - w / 2, ly: cy - 16 }, ...sides.flatMap((lx) => [{ lx, ly: cy + 27 }, { lx, ly: cy - 15 }])].filter((t) => t.lx > px0 && t.lx + w < px1);
+    const free = (t: { lx: number; ly: number }) => !placed.some((p) => p.x !== own && Math.abs(p.y - t.ly) < 19 && t.lx < p.x + p.w + 6 && p.x < t.lx + w + 6);
+    const at = tries.find(free) ?? tries[0] ?? { lx: cx + 13, ly: cy + 6 };
+    placed.push({ x: at.lx, y: at.ly, w });
+    labels.push(`<rect x="${(at.lx - 4).toFixed(1)}" y="${(at.ly - 13).toFixed(1)}" width="${(w + 8).toFixed(1)}" height="17" fill="${K.bg}"/><text x="${at.lx.toFixed(1)}" y="${at.ly.toFixed(1)}" font-family="Inter" font-size="17" font-weight="${onFront ? 500 : 400}" fill="${onFront ? K.ink : K.ink2}">${e(x.name)}</text>`);
+  }
+  out.push(...labels, `<text x="${X1}" y="${H - 40}" text-anchor="end" font-family="JetBrains Mono" font-size="17" fill="${K.grey}">mypriors.com</text>`);
+  return card(out.join(""), "", { footer: false });
+}
+
+/** The site card when too few of today's top models have a cost: the data page's columns under the wordmark. */
+async function renderColumnsCard(snapshot: Snapshot, rows: Column[]): Promise<Buffer> {
   const body = [
     wordmark(X0, 104, 64, "start"),
     `<text x="${X1}" y="96" text-anchor="end" font-family="JetBrains Mono" font-size="17" fill="${K.grey}">${e(`Index score · ${shortDate(snapshot.date)}`)}</text>`,
