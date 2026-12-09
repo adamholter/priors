@@ -554,36 +554,37 @@ try {
     c.on("pageerror", (e) => errors.push(`${c.url()}: ${e.message}`));
     try {
       await c.goto(`${BASE}/compare?a=preset:aa&b=preset:general`, { waitUntil: "domcontentloaded" });
-      const rowsA = c.locator(".cmp-wide .cmp-list-a .cmp-row");
+      const rowsA = c.locator(".cmp-board .cmp-list-a .cmp-row");
       await rowsA.first().waitFor({ timeout: 30000 });
       assert.equal(await rowsA.count(), 10, "top 10 on the left");
-      assert.equal(await c.locator(".cmp-wide .cmp-list-b .cmp-row").count(), 10, "top 10 on the right");
-      assert.ok(await c.locator(".cmp-wide .cmp-line").count() >= 10, "a line for each model");
-      assert.match(await c.locator(".cmp-summary").innerText(), /top 10/, "the headline names the top list");
-      assert.ok(await c.locator(".cmp-stack").count() === 2, "benchmark weights are listed");
-      const left = (await c.locator(".cmp-sides .cmp-card-title").first().innerText()).trim();
+      assert.equal(await c.locator(".cmp-board .cmp-list-b .cmp-row").count(), 10, "top 10 on the right");
+      assert.ok(await c.locator(".cmp-board .cmp-line").count() >= 10, "a line for each model");
+      assert.match(await c.locator(".cmp-lead").innerText(), /top 10/, "the headline names the top list");
+      assert.match(await c.locator(".cmp-board .cmp-list-a .cmp-name").first().getAttribute("href") ?? "", /^\/models\//, "a model name opens its page");
+      assert.ok(await c.locator(".cmp-bf li").count() >= 1, "benchmark weights are listed");
+      const left = (await c.locator(".cmp-heads .cmp-card-title").first().innerText()).trim();
       await c.getByRole("button", { name: "Top 5", exact: true }).click();
       assert.equal(await rowsA.count(), 5, "Top 5 cuts the lists");
       assert.match(c.url(), /[?&]n=5/, "the link carries the cut");
       await c.getByLabel("Same models only").check();
       assert.match(c.url(), /same=1/, "the link carries same models");
       await c.getByRole("button", { name: "Swap the two rankings" }).click();
-      assert.notEqual((await c.locator(".cmp-sides .cmp-card-title").first().innerText()).trim(), left, "swap puts the other ranking on the left");
+      assert.notEqual((await c.locator(".cmp-heads .cmp-card-title").first().innerText()).trim(), left, "swap puts the other ranking on the left");
       assert.match(c.url(), /a=preset(:|%3A)general&b=preset(:|%3A)aa/, "the link follows the swap");
       // Choose the left side from the picker.
       await c.getByRole("button", { name: /First ranking/ }).click();
       await c.getByPlaceholder(/Search people/).fill("artificial");
       // Visitors publish rankings named after it ("Artificial Analysis Index"), so pick the preset itself.
       await c.getByRole("button", { name: /Artificial Analysis/ }).filter({ hasText: "Preset mix" }).first().click();
-      assert.equal((await c.locator(".cmp-sides .cmp-card-title").first().innerText()).trim(), "Artificial Analysis", "the picker sets the side");
+      assert.equal((await c.locator(".cmp-heads .cmp-card-title").first().innerText()).trim(), "Artificial Analysis", "the picker sets the side");
       // A reload from the link shows the same comparison.
       await c.reload({ waitUntil: "domcontentloaded" });
       await rowsA.first().waitFor({ timeout: 30000 });
       assert.equal(await rowsA.count(), 5, "the link restores the cut");
-      assert.equal(await c.locator(".cmp-sides .cmp-card-title").first().innerText().then((t) => t.trim()), "Artificial Analysis", "the link restores the sides");
+      assert.equal(await c.locator(".cmp-heads .cmp-card-title").first().innerText().then((t) => t.trim()), "Artificial Analysis", "the link restores the sides");
       // Each model keeps its place: hovering a row lights its line.
       await rowsA.first().hover();
-      assert.equal(await c.locator(".cmp-wide .cmp-line[data-state=on]").count() >= 0, true);
+      assert.equal(await c.locator(".cmp-board .cmp-line[data-state=on]").count() >= 0, true);
     } finally { await c.context().close(); }
   });
   await check("builder: the title menu adds a named copy, closes it, and resets a lone custom mix", async () => {

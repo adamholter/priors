@@ -57,11 +57,12 @@ export function CompareApp({ initialA, initialB, wantMine, top: top0, same: same
     {choosing ? <div className="stg-wrap is-wide cmp-choose">
       <header className="stg-head"><h1>Compare</h1><p>{a ?? b ? "Pick a second ranking to put beside it." : "Pick two rankings to put side by side."}</p></header>
       {ready ? <CompareStart snapshot={snapshot!} first={a ?? b} mine={mine} sources={sources} labs={labs} onPick={(x, y) => { setA(x); setB(y); }} /> : loading}
-    </div> : <div className="max-w-[1100px] mx-auto px-4 sm:px-8 py-10">
-      <h1 className="text-[36px] leading-tight mb-6">Compare</h1>
-      {snapshot && noRanking && <p className="cmp-fallback" role="note">{why} <Link href="/rank">Rank models · 1 min</Link> to put yours here, or switch either side below.</p>}
-      {snapshot ? <Compare snapshot={snapshot} a={a} b={b} onA={onA} onB={onB} sources={sources} top={top} onTop={setTop} same={same} onSame={setSame} onSwap={swap} labs={labs} /> : loading}
-    </div>}
+    </div> : <>
+      <h1 className="sr-only">{a && b ? `Compare ${a.title} and ${b.title}` : "Compare"}</h1>
+      {snapshot ? <Compare snapshot={snapshot} a={a} b={b} onA={onA} onB={onB} sources={sources} top={top} onTop={setTop} same={same} onSame={setSame} onSwap={swap} labs={labs}
+        note={noRanking ? <p className="cmp-fallback" role="note">{why} <Link href="/rank">Rank models · 1 min</Link> to put yours here, or switch either side above.</p> : undefined} />
+        : <div className="max-w-[1100px] mx-auto px-4 sm:px-8 py-10">{loading}</div>}
+    </>}
     <SiteFooter />
   </main>;
 }
