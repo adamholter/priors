@@ -62,7 +62,10 @@ const source: Source = {
   // The table is in the page itself; the 90 other things the page loads are ads and analytics.
   watchUrls: /^https:\/\/zapier\.com\/benchmarks$/,
   async scrape(ctx): Promise<ScrapeResult> {
+    // Waiting for network idle took ~22 s of the page's ~26 (its ads and analytics keep loading); the table is in the HTML,
+    // so this waits for the load event, then for React to hydrate the switches, since a click before that does nothing.
     const tables = await ctx.withPage(PAGE, async (page) => {
+      await page.waitForFunction(`(() => { const b = document.querySelector(".ab5 button"); return !!b && Object.keys(b).some((k) => k.startsWith("__reactProps")); })()`, null, { timeout: 30_000 });
       const read = async (): Promise<AutomationBenchTable> => {
         // Show every effort, then every row.
         const all = page.getByRole("button", { name: /^All \d+$/ }).first();
@@ -93,7 +96,7 @@ const source: Source = {
       await page.getByRole("button", { name: /^1\.0 archive$/ }).first().click();
       await page.waitForTimeout(800);
       return { current, archive: await read() };
-    });
+    }, { waitUntil: "load" });
     const v15 = parseAutomationBench(tables.current, "automationbench-v1.5");
     const v10 = parseAutomationBench(tables.archive, "automationbench");
     if (!v15.version?.startsWith("1.5")) throw new Error(`AutomationBench: expected 1.5 as the current version, found ${v15.version ?? "none"}`);

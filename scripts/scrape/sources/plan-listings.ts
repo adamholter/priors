@@ -53,8 +53,9 @@ const source: Source = {
   name: "Plan model listings",
   url: ANTIGRAVITY_MODELS,
   // Alibaba's help page carries a tracking string made for each visit and a last-modified time that moves with every
-  // render; Antigravity's docs rename their Astro scripts with each deploy.
-  strip: String.raw`"exparams","[^"]*"|<meta name="last-modified" content="[^"]*">|/_astro/[\w.~-]+\.(?:js|css)`,
+  // render; Antigravity's docs rename their Astro scripts, renumber their search index (`data-index-version`) and
+  // swap between a full and a cut-off page description with each deploy.
+  strip: String.raw`"exparams","[^"]*"|<meta name="last-modified" content="[^"]*">|/_astro/[\w.~-]+\.(?:js|css)|data-index-version="\w*"|<meta (?:name|property)="(?:og:|twitter:)?description" content="[^"]*"`,
   async scrape(ctx: ScrapeContext) {
     const raw: Record<string, string> = {}, notes: string[] = [], found: { url: string; list: Listing[] }[] = [];
     const read = async (url: string, name: string, parse: (html: string) => Listing[] | Promise<Listing[]>) => { try { const page = await ctx.fetchText(url); raw[name] = page; found.push({ url, list: await parse(page) }); } catch (e) { notes.push(`${name}: ${e instanceof Error ? e.message : e}`); } };

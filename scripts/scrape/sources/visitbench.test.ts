@@ -6,7 +6,7 @@ import { VISITBENCH_ID, VISITBENCH2_ID, parseVisitBench, parseVisitBench2 } from
 
 // The November study, at visitbench.com/november-2026/ since 7 December 2026 (unchanged from the front page of 29 November).
 const html = readFileSync(path.resolve("scripts/scrape/fixtures/visitbench/november-2026-2026-12-08.html"), "utf8");
-const front = readFileSync(path.resolve("scripts/scrape/fixtures/visitbench/page-2026-12-08.html"), "utf8");
+const front = readFileSync(path.resolve("scripts/scrape/fixtures/visitbench/page-2026-12-09.html"), "utf8");
 
 describe("VisitBench", () => {
   const { rows, benchmark } = parseVisitBench(html);

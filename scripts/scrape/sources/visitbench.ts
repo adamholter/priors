@@ -99,7 +99,8 @@ export function parseVisitBench2(html: string): { rows: RawRow[]; benchmark: Ben
   const cols = [...tableHtml.slice(0, tableHtml.indexOf("</thead>")).matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map((m) => text(m[1]));
   if (cols.join("|") !== RANK_COLS.join("|")) fail(`the ranking columns are now ${cols.join(", ")}`);
   const people = /(\d+) models, each run twice on the same ([\d,]+) synthetic patients/.exec(html);
-  const scoring = /latest scoring, version (\d+(?:\.\d+)*)/.exec(html)?.[1];
+  // The scoring version was in the table's lead-in until 9 December 2026; since then only the headline column's explainer names it.
+  const scoring = (/latest scoring, version (\d+(?:\.\d+)*)/.exec(html) ?? /"VisitBench score, two passes":"[^"]*?under scoring version (\d+(?:\.\d+)*)/.exec(html))?.[1];
   if (!people || !scoring) fail("the study's size or scoring version is missing");
   const patients = Number(people![2].replace(/,/g, ""));
   const n = (s: string) => { const v = Number(s.replace(/%$/, "")); return Number.isFinite(v) ? v : fail(`"${s}" is not a number`); };

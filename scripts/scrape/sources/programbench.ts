@@ -230,6 +230,8 @@ const source: Source = {
   id: "programbench",
   name: "VALS AI ProgramBench",
   url: PAGE,
+  // Each Vals deploy renames its Astro scripts, changes the `dpl` query and the commit id in the head; none carries a score.
+  strip: String.raw`/_astro/[\w.~-]+\.(?:js|css)|[?&]dpl=(?:dpl_\w+)?|<meta name="vals-commit-sha" content="\w*">`,
   async scrape(ctx): Promise<ScrapeResult> {
     const html = await ctx.fetchText(PAGE);
     const view = await loadView(html, ctx.fetchText);
