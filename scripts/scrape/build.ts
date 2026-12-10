@@ -6,6 +6,7 @@
  *              it every source is scraped. The scheduled job (job.ts) calls `buildSnapshot` itself, always from the cache.
  */
 import { applyCatalog } from "../../src/data/catalog";
+import { COVERED as BOGGS_COVERED } from "./sources/boggs";
 import { mkdir, writeFile, readFile, rename } from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
@@ -352,6 +353,8 @@ export async function buildSnapshot(o: BuildOptions): Promise<BuildResult> {
     let dropped = 0;
     for (const bm of prev.benchmarks) {
       if (!okSources.has(bm.sourceId) || have.has(bm.id)) continue;
+      // A Boggs dashboard copy dropped on purpose (boggs.COVERED: Priors now reads the publisher) goes at once, not after 21 days.
+      if (bm.sourceId === "boggs" && BOGGS_COVERED.has(bm.id.replace(/^bg-/, ""))) { console.log(`RETIRED ${bm.id}: boggs.COVERED, read from the publisher instead`); continue; }
       const obs = prev.observations.filter((o) => o.benchmarkId === bm.id);
       const since = obs.map((o) => o.note?.match(/carried from (\d{4}-\d{2}-\d{2})/)?.[1]).find(Boolean) ?? prev.date;
       if ((Date.parse(date) - Date.parse(since)) / 86_400_000 > 21) { console.log(`DROPPED ${bm.id}: not returned by ${bm.sourceId} for over 21 days`); continue; }
