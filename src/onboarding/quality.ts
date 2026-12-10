@@ -59,7 +59,10 @@ export const QUALITY_FACTORS: { id: QualityFactorId; name: string; ask: string; 
 export const BREADTH_FULL_AT = 40;
 
 /** Joke benchmarks: kept on the site for anyone who looks, but scored 0 so nothing recommends or auto-picks them. */
-export const NOT_SERIOUS = new Set(["khalilbench"]);
+export const NOT_SERIOUS = new Map([
+  ["khalilbench", "Not a serious benchmark (one person's reactions to a few posts per model)"],
+  ["voicesbench", "A meme benchmark (one post's chart, with no tasks or method)"],
+]);
 export const SUPERSEDED = new Set(["aa-terminalbench-v2-1", "terminalbench-4", "arc-agi-1", "arc-agi-2", "deepswe-1", "aa-math-500", "aa-humanitys-last-exam"]);
 
 /**
@@ -367,7 +370,7 @@ export function benchmarkQuality(snapshot: Snapshot, cohort: string[] = defaultL
     const rawBase = factors.reduce((sum, f) => sum + f.score * f.weight, 0);
     const baseScore = !serious ? 0 : rounded(rawBase);
     const score = !serious ? 0 : rounded(rawBase + adjustments.reduce((sum, a) => sum + a.points, 0));
-    const reason = !serious ? "Not a serious benchmark (one person's reactions to a few posts per model), so it has no quality score and is never recommended or picked automatically."
+    const reason = !serious ? `${NOT_SERIOUS.get(benchmark.id)}, so it has no quality score and is never recommended or picked automatically.`
       : `${factors.map((f) => `${f.name} ${f.score}/100 (${Math.round(f.weight * 100)}% of the score): ${f.detail}`).join(" ")}${adjustments.length ? ` Then ${adjustments.map((a) => `${a.points > 0 ? "+" : ""}${a.points} (${a.label.toLowerCase()})`).join(", ")}.` : ""} ${benchmark.lastUpdated ? `Publisher results updated ${benchmark.lastUpdated}. ` : ""}Quality does not prove validity or freedom from training contamination.`;
     return {
       id: benchmark.id,
