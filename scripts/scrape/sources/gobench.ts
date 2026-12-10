@@ -29,8 +29,8 @@ export function parseGoBench(data: GoBenchData): ScrapeResult {
     const effort = EFFORTS[setting];
     if (setting && !effort) throw new Error(`GoBench: unknown reasoning setting "${r.reasoning_setting}" for ${r.model}`);
     rows.push({
-      benchmarkId: GOBENCH_ID, modelLabel: r.model, effort, value: Math.round(r.elo), sourceUrl: r.run_url || PAGE, sourceModelId: r.api_model_id,
-      ci: typeof r.ci95_low === "number" && typeof r.ci95_high === "number" ? [Math.round(r.ci95_low), Math.round(r.ci95_high)] : undefined,
+      benchmarkId: GOBENCH_ID, modelLabel: r.model, effort, value: Math.round(r.elo * 10) / 10, sourceUrl: r.run_url || PAGE, sourceModelId: r.api_model_id,
+      ci: typeof r.ci95_low === "number" && typeof r.ci95_high === "number" ? [Math.round(r.ci95_low * 10) / 10, Math.round(r.ci95_high * 10) / 10] : undefined,
       note: [`${r.wins}-${r.draws}-${r.losses} (W-D-L) in ${r.games_scored} games`, typeof r.cost_usd_per_move === "number" ? `$${r.cost_usd_per_move.toFixed(3)} and ${Math.round(r.seconds_per_move ?? 0)}s per move` : undefined].filter(Boolean).join(" · "),
       details: { games: r.games_scored, gamesAttempted: r.games_attempted, wins: r.wins, draws: r.draws, losses: r.losses, costPerMoveUsd: r.cost_usd_per_move, secondsPerMove: r.seconds_per_move, player: r.player },
     });

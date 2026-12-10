@@ -10,8 +10,9 @@ describe("GoBench summary file", () => {
     const r = parseGoBench(data);
     expect(r.benchmarks[0]).toMatchObject({ id: GOBENCH_ID, unit: "elo", higherIsBetter: true, category: "games", lastUpdated: "2026-12-05" });
     expect(r.rows).toHaveLength(36);
-    expect(r.rows[0]).toMatchObject({ modelLabel: "GPT-6 Astra", effort: "max", value: 2564, ci: [2424, 2704], details: { games: 30, wins: 17, draws: 3, losses: 10 } });
-    expect(r.rows.find((x) => x.modelLabel === "GPT-6.2 Astra" && x.effort === "xhigh")?.value).toBe(2363);
+    expect(r.rows[0]).toMatchObject({ modelLabel: "GPT-6 Astra", effort: "max", value: 2564.4, ci: [2424.4, 2704.3], details: { games: 30, wins: 17, draws: 3, losses: 10 } });
+    expect(r.rows.find((x) => x.modelLabel === "GPT-6.2 Astra" && x.effort === "xhigh")?.value).toBe(2363.4);
+    expect(r.rows[1]).toMatchObject({ modelLabel: "Claude Fable 5.2", value: 2563.8 });
     expect(r.rows.some((x) => /katago/i.test(x.modelLabel))).toBe(false);
   });
   it("every label resolves to a known model", () => {
