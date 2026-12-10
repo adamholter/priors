@@ -25,7 +25,9 @@
  *
  * Only the live roster counts: the homepage links each listed model at `/models/<slug>`. Retired
  * (superseded or historical) models keep their pages but are off the boards, so they are left out too.
- * Labels are the index's display names ("Gemini 4 Argon (High)"); effort is the board's own setting.
+ * Labels are the index's display names ("Gemini 4 Argon (High)"); effort is the board's own setting. Since November it
+ * names Google's models by codename alone ("Neon", slug `gemini-4-neon-xhigh`): a one-word name is taken from the slug, less
+ * its effort (which also gives the effort when the board does not).
  */
 import type { RawRow, ScrapeResult, Source } from "../../../src/data/types";
 
@@ -63,13 +65,15 @@ export function parseKernelbenchCom(index: KernelbenchIndex, roster: Set<string>
     const best = Object.fromEntries(problems.map((p) => [p, Math.max(0, ...live.map((m) => validScore(m, p) ?? 0))]));
     for (const m of live) {
       const blk = m.benches[deck]!, cells = Object.entries(blk.cells);
+      const code = /^[A-Za-z]+$/.test(m.name) && m.slug.includes("-") ? m.slug.match(/^(.*?)(?:-(none|minimal|low|medium|high|xhigh|max))?$/) : null;
+      const label = code ? code[1] : m.name, effort = blk.effort || code?.[2] || undefined;
       if (cells.every(([, c]) => (c.verdict || "unaudited") === "unaudited")) continue;
       const scores = Object.fromEntries(problems.map((p) => [p, validScore(m, p)]));
       const value = (100 * problems.reduce((s, p) => s + (scores[p] != null && best[p] > 0 ? scores[p]! / best[p] : 0), 0)) / problems.length;
       const rawMean = (100 * Object.values(scores).reduce<number>((s, v) => s + (v ?? 0), 0)) / problems.length;
       const passed = Object.values(scores).filter((v) => v != null).length;
       rows.push({
-        benchmarkId: b.id, modelLabel: m.name, effort: blk.effort || undefined, value, sourceUrl: b.page,
+        benchmarkId: b.id, modelLabel: label, effort, value, sourceUrl: b.page,
         labHint: m.lab || undefined, harness: blk.harness || undefined, sourceModelId: m.slug,
         note: `${m.name}${blk.effort ? ` (${blk.effort})` : ""} · ${passed}/${problems.length} valid passes · harness ${blk.harness ?? "?"} · RTX PRO 6000`,
         details: { passed, total: problems.length, scores, best, rawMean, harness: blk.harness, sourceLabel: blk.label, audited: m.totals?.audited, flagged: m.totals?.flagged },

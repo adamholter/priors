@@ -47,6 +47,16 @@ describe("kernelbench.com boards", () => {
     expect(ids.sort()).toEqual(["claude-opus-5@max", "claude-opus-5@max", "claude-sonnet-5.5@max", "gemini-4@high", "gpt-5.6-sol@xhigh", "kimi-k3@", "kimi-k3@", "qwen-3.8-max@xhigh", "qwen-3.8-max@xhigh"]);
   });
 
+  it("names a model the site lists by codename alone from its slug", () => {
+    const idx = index(), argon = idx.models.find((m) => m.slug === "gemini-4-argon-high")!;
+    idx.models = idx.models.map((m) => m === argon ? { ...m, name: "Argon" } : m);
+    const rows = parseKernelbenchCom(idx, liveSlugs(home)).filter((r) => r.sourceModelId === "gemini-4-argon-high");
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.map((r) => [r.modelLabel, r.effort])).toEqual(rows.map(() => ["gemini-4-argon", "high"]));
+    const n = normalizeLabel(rows[0].modelLabel, rows[0].effort);
+    expect(n.ok && n.modelId).toBe("gemini-4");
+  });
+
   it("fails visibly when the index or the roster changes shape", () => {
     expect(() => parseKernelbenchCom({ benches: {}, models: [] } as never, liveSlugs(home))).toThrow();
     expect(() => parseKernelbenchCom(index(), new Set())).toThrow(/no models/);
