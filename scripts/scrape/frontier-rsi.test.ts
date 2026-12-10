@@ -26,7 +26,7 @@ describe("FrontierRSI", () => {
     expect(readChangelog(app)).toEqual({ version: "1.1", lastUpdated: "2026-12-05" });
     expect(readChangelog("var x = 1;")).toBeUndefined();
     const { benchmarks, rows } = parseFrontierRsi(data(), readChangelog(app));
-    expect(benchmarks[0]).toMatchObject({ version: "1.1", lastUpdated: "2026-12-05" });
+    expect(benchmarks[0]).toMatchObject({ name: "FrontierRSI v1.1", version: "1.1", lastUpdated: "2026-12-05" });
     expect(benchmarks[0].description).toMatch(/2 trials each/);
     expect(rows[0].note).toMatch(/^avg@2 over 2 tasks/);
   });
