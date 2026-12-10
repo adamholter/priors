@@ -38,7 +38,7 @@ export function parseVoicesBench(postText: string): Pick<ScrapeResult, "benchmar
   return {
     benchmarks: [{
       id: VOICES_ID, name: "VoicesBench 6.3 (meme)", shortName: "VoicesBench (meme)", sourceId: VOICES_ID, url: VOICES_POST, version: "6.3",
-      description: `Meme benchmark, not a real evaluation: an "intelligence index" from @Ananth7e, "powered by voices". GPT-6.3 Astra, which has not been released, tops it at ${ASTRA_63}, 13.1 times Claude Fable 5.2's 64.8.`,
+      description: `Meme benchmark from one X post by @Ananth7e: GPT-6.3 Astra, not a released model, scores ${ASTRA_63}, 13.1 times Claude Fable 5.2's 64.8. The "intelligence index" is "powered by voices", with no tasks or method.`,
       unit: "score", higherIsBetter: true, category: "other", normalization: { kind: "linear", min: 0, max: 100 },
       eligibleForDefault: false, defaultWeight: 0, lastUpdated: "2026-12-10",
     }],

@@ -16,6 +16,7 @@
 /* The lab key: not on the chart until someone looks, in the emptiest corner, never takes the pointer */
 .chart-key { position: absolute; width: 132px; pointer-events: none; transition: opacity .14s ease-out; }
 .chart-key[data-on="false"] { opacity: 0; }
+.chart-key[data-under="true"] { opacity: .15; }
 .chart-key-row { display: flex; align-items: center; gap: 7px; height: 18px; }
 .chart-key-text { font: 11px/1 var(--font-mono); color: var(--ink-2); -webkit-text-stroke: 3px var(--bone); paint-order: stroke fill; white-space: nowrap; }
 

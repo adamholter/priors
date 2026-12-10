@@ -7,7 +7,7 @@ import type { Lab } from "@/data/types";
 import { useLightDismiss } from "@/lib/useLightDismiss";
 import { PlotSketch } from "./ChartSkeleton";
 import { capRows, keyData, type KeyModelRow } from "./chart-key";
-import { cornerStyle, emptiestCorner, gridRect, placeGhostNames, pxOf, textWidth, type Box, type Corner } from "./chart-key-geometry";
+import { cornerBoxes, cornerStyle, emptiestCorner, gridRect, placeGhostNames, pxOf, textWidth, type Box } from "./chart-key-geometry";
 import { EMPTY_HIDDEN, type ChartHidden } from "./chart-visibility";
 import type { useChartVisibility } from "./ChartContextMenu";
 import { isHighlighted, type HighlightState } from "./highlight";
@@ -18,8 +18,8 @@ import { chartLabel } from "@/lib/metrics";
 import "./chart-key.css";
 
 /**
- * What a scatter chart says about itself without a caption: which colour is which lab (a key that fades into the emptiest corner
- * when the pointer rests on empty plot, K, or a tap), what the chart leaves out (an eye with a count and a list, one way back per
+ * What a scatter chart says about itself without a caption: which colour is which lab (a key in the emptiest corner, always on
+ * when two or more labs are drawn; K hides it), what the chart leaves out (an eye with a count and a list, one way back per
  * model, a dashed ghost at the true place on hover) and a notice when a removal happens or a copied link arrives with some.
  * ScoreScatter builds one KeyChart per render; the provider works the data out once and every slot reads it.
  */
@@ -118,75 +118,42 @@ function useChartTick(chart: RefObject<ECharts | null>, plotW: number, plotH: nu
   }, [plotW, plotH, on]);
 }
 
-const HINT = "priors:chart-key-hint";
-const seenHint = () => { try { return sessionStorage.getItem(HINT) === "1"; } catch { return true; } };
-const markHint = () => { try { sessionStorage.setItem(HINT, "1"); } catch { /* private window: no hint */ } };
-
 /**
- * When the lab key shows. Never at rest. A mouse that stops on empty plot for 0.4s, the K key (held until K or Escape), a tap on
- * empty plot (4s), and once per browser session the first time the mouse enters the plot so the gesture is learned. It goes at
- * once when the pointer reaches a mark, a button is down, or the pointer leaves. Pointer moves are read once per frame.
+ * The lab key is always on whenever the chart draws two or more lab colours, in the emptiest plot corner except the bottom right
+ * (the hovered model's card sits there). The corner follows the data and zoom, never the pointer. It fades while the pointer is on
+ * a mark under it, so nothing it covers is hidden. K hides it and shows it again.
  */
-function useRestReveal(c: KeyChart) {
-  const [rest, setRest] = useState(false), [sticky, setSticky] = useState(false), [touch, setTouch] = useState(false), [hint, setHint] = useState(false);
-  const live = useRef({ c, rest }); useEffect(() => { live.current = { c, rest }; });
+function useKeyHidden(c: KeyChart) {
+  const [hidden, setHidden] = useState(false);
   useEffect(() => {
-    const wrap = c.wrap.current, plot = wrap?.querySelector<HTMLElement>('[role="img"]');
-    if (!wrap || !plot || c.bare) return;
-    let timer = 0, touchTimer = 0, hintTimer = 0, frame = 0, last: PointerEvent | undefined;
+    const plot = c.wrap.current?.querySelector<HTMLElement>('[role="img"]');
+    if (!plot || c.bare) return;
     plot.setAttribute("aria-keyshortcuts", "K");
-    const overMark = (e: PointerEvent) => {
-      const r = plot.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, now = live.current.c;
-      if (x < 0 || y < 0 || x > r.width || y > r.height) return true;
-      return now.shown.some((p) => { const at = pxOf(now.chart.current, p); return !!at && Math.hypot(at.x - x, at.y - y) < 14; });
-    };
-    const hide = () => { window.clearTimeout(timer); window.clearTimeout(hintTimer); setRest(false); setHint(false); };
-    const enter = (e: PointerEvent) => { if (e.pointerType === "mouse" && !seenHint()) { markHint(); setHint(true); window.clearTimeout(hintTimer); hintTimer = window.setTimeout(() => setHint(false), 2400); } };
-    const look = () => {
-      frame = 0;
-      if (!last) return;
-      if (last.buttons || overMark(last)) { window.clearTimeout(timer); setRest(false); return; }
-      if (!live.current.rest) { window.clearTimeout(timer); timer = window.setTimeout(() => setRest(true), 400); }
-    };
-    const move = (e: PointerEvent) => { if (e.pointerType !== "mouse") return; last = e; if (!frame) frame = requestAnimationFrame(look); };
-    const down = (e: PointerEvent) => {
-      hide();
-      if (e.pointerType === "touch" && !overMark(e)) { setTouch(true); window.clearTimeout(touchTimer); touchTimer = window.setTimeout(() => setTouch(false), 4000); }
-    };
     const key = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.key === "k" || e.key === "K") { e.preventDefault(); setSticky((v) => !v); }
-      if (e.key === "Escape") { setSticky(false); setTouch(false); hide(); }
+      if (e.key === "k" || e.key === "K") { e.preventDefault(); setHidden((v) => !v); }
     };
-    plot.addEventListener("pointerenter", enter); wrap.addEventListener("pointermove", move); wrap.addEventListener("pointerleave", hide); wrap.addEventListener("pointerdown", down);
     plot.addEventListener("keydown", key);
-    return () => {
-      window.clearTimeout(timer); window.clearTimeout(touchTimer); window.clearTimeout(hintTimer); cancelAnimationFrame(frame);
-      plot.removeEventListener("pointerenter", enter); wrap.removeEventListener("pointermove", move); wrap.removeEventListener("pointerleave", hide); wrap.removeEventListener("pointerdown", down); plot.removeEventListener("keydown", key);
-      plot.removeAttribute("aria-keyshortcuts");
-    };
+    return () => { plot.removeEventListener("keydown", key); plot.removeAttribute("aria-keyshortcuts"); };
   }, [c.wrap, c.bare, c.chart]);
-  // `sticky` is K: the key is aria-hidden while it is away, so K also has the labs read out through a status line.
-  return { visible: sticky || rest || touch || hint, sticky };
+  return hidden;
 }
 
-/** The lab key. The corner is chosen when it appears and held while it stays, so it never slides around under the pointer. */
+const KEY_W = 132;
 function CornerKey({ c, model }: { c: KeyChart; model: KeyModel }) {
-  const { visible: on, sticky } = useRestReveal(c);
-  const rows = capRows(model.labRows), visible = on && rows.length > 1;
-  useChartTick(c.chart, c.plotW, c.plotH, visible);
-  const [corner, setCorner] = useState<Corner>("tl"), [was, setWas] = useState(false);
-  if (visible !== was) {
-    setWas(visible);
-    if (visible) setCorner(emptiestCorner(c.shown.flatMap((p) => pxOf(c.chart.current, p) ?? []), gridRect(c.chart.current), 132, rows.length * 18 + 12, c.hover || c.pinned ? ["br"] : []));
-  }
+  const hidden = useKeyHidden(c);
+  const rows = capRows(model.labRows), on = !hidden && rows.length > 1;
+  useChartTick(c.chart, c.plotW, c.plotH, on);
   if (rows.length < 2) return null;
-  const el = c.chart.current;
+  const el = c.chart.current, g = gridRect(el), h = rows.length * 18 + 12;
+  const corner = emptiestCorner(c.shown.flatMap((p) => pxOf(el, p) ?? []), g, KEY_W, h, ["br"]);
+  const box = g ? cornerBoxes(g, KEY_W, h)[corner] : undefined, at = c.hover ? pxOf(el, c.hover) : undefined;
+  const under = !!box && !!at && at.x > box.x - 8 && at.x < box.x + box.width + 8 && at.y > box.y - 8 && at.y < box.y + box.height + 8;
   return <>
-    <div className="chart-key" data-on={visible} aria-hidden={!visible} style={visible || was ? cornerStyle(gridRect(el), el?.getWidth() ?? 0, el?.getHeight() ?? 0, corner) : undefined}>
+    <div className="chart-key" data-on={on} data-under={under} aria-hidden={!on} style={cornerStyle(g, el?.getWidth() ?? 0, el?.getHeight() ?? 0, corner)}>
       {rows.map((r) => <div key={r.id} className="chart-key-row"><Dot color={r.color} /><span className="chart-key-text">{r.name}</span></div>)}
     </div>
-    <span className="sr-only" role="status">{sticky ? `Labs on the chart: ${rows.map((r) => r.name).join(", ")}` : ""}</span>
+    <span className="sr-only" role="status">{on ? `Labs on the chart: ${rows.map((r) => r.name).join(", ")}` : ""}</span>
   </>;
 }
 

@@ -19,13 +19,17 @@ export function pxOf(c: ECharts | null, p: Pick<ScatterPoint, "x" | "r">): Pt | 
 }
 
 const INSET = 12;
-/** The corner of the plot with the fewest marks under a w by h box, so a key can sit there without covering data. */
-export function emptiestCorner(marks: Pt[], g: Rect | undefined, w: number, h: number, skip: Corner[] = []): Corner {
-  if (!g) return "tl";
-  const boxes: Record<Corner, Rect> = {
+/** The w by h box in each corner of the plot's rectangle, inset from the axes. */
+export function cornerBoxes(g: Rect, w: number, h: number): Record<Corner, Rect> {
+  return {
     tl: { x: g.x + INSET, y: g.y + INSET, width: w, height: h }, br: { x: g.x + g.width - INSET - w, y: g.y + g.height - INSET - h, width: w, height: h },
     tr: { x: g.x + g.width - INSET - w, y: g.y + INSET, width: w, height: h }, bl: { x: g.x + INSET, y: g.y + g.height - INSET - h, width: w, height: h },
   };
+}
+/** The corner of the plot with the fewest marks under a w by h box, so a key can sit there without covering data. */
+export function emptiestCorner(marks: Pt[], g: Rect | undefined, w: number, h: number, skip: Corner[] = []): Corner {
+  if (!g) return "tl";
+  const boxes = cornerBoxes(g, w, h);
   // Names stick out to the right of a mark, so count a mark's label as the strip right of it.
   const count = (b: Rect) => marks.filter((m) => m.x > b.x - 6 && m.x < b.x + b.width + 70 && m.y > b.y - 8 && m.y < b.y + b.height + 8).length;
   const order: Corner[] = ["tl", "br", "tr", "bl"];
