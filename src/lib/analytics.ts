@@ -38,6 +38,8 @@ export function isNoiseException(props: Record<string, unknown> | undefined): bo
   const values = (props?.$exception_values as unknown[] | undefined) ?? (props?.$exception_list as { value?: unknown }[] | undefined)?.map((e) => e?.value);
   return !!values?.length && values.every((v) => typeof v === "string" && EXCEPTION_NOISE.test(v));
 }
+/** Controls people click fast on purpose. `.ph-no-rageclick` is PostHog's own default, kept for one-off opt-outs. */
+export const RAGECLICK_IGNORE = ['input[type="checkbox"]', 'label:has(> input[type="checkbox"])', "button[aria-expanded]", "button[aria-pressed]", "summary", '[role="switch"]', ".ph-no-rageclick"];
 let loading: Promise<PostHog> | null = null;
 
 /** PostHog is over 300 KB and nothing on screen depends on it, so it downloads after the page has settled, or at the first event. Off without a key, and never on localhost. */
@@ -56,10 +58,13 @@ export function startAnalytics(): Promise<PostHog> | null {
       defaults: "2026-08-30",
       // Anonymous visitors are counted without person profiles; signed-in users get one (see AnalyticsIdentity).
       person_profiles: "identified_only",
-      // Sampled client-side (15% after 8s, or on rageclick/crash) to avoid recording short bounces and 100% of traffic.
+      // Sampled client-side (15% after 8s, or on a crash or a rageclick outside RAGECLICK_IGNORE) to avoid recording short bounces and 100% of traffic.
       disable_session_recording: true,
       session_recording: { maskAllInputs: true },
       capture_dead_clicks: true,
+      // Ticking several models, or opening and closing rows and panels quickly, is three clicks in a second, not frustration, and each
+      // rageclick starts a recording: these toggles were most of the rageclicks in early December.
+      rageclick: { css_selector_ignorelist: RAGECLICK_IGNORE },
       // Uncaught errors reach error tracking; error.tsx and global-error.tsx report the ones React catches.
       capture_exceptions: true,
       // No surveys run here, and their script is 48 KB on every page.
