@@ -9,6 +9,10 @@
  *    Codex" model, "Inkling 2 Small" landed on Inkling Small); here the parenthesis is the harness, as on Scale.
  *    Full is near-saturated on Scale's own board (Opus 5 99.4, Haiku 5.5 87.23, the lowest);
  *    HARD is the one that separates models.
+ *  - HiL-Bench (since 2026-12-10; the Boggs dashboard's copy before): coding and database tasks with key information
+ *    removed, and a tool for asking a person. It keeps the copy's id (`bg-scale-hil`) so saved mixes keep working. The
+ *    dashboard last regenerated on Dec 1 with one HiL row left, so Priors carried a Dec 2 copy that missed four models
+ *    and kept Fable 5.2 at 80.0 after Scale listed it at 77.33.
  */
 import type { RawRow, ScrapeResult, Source } from "../../../src/data/types";
 import { extractKeyed, rscText } from "./_rsc";
@@ -70,6 +74,14 @@ export const SWE_ATLAS_BOARDS = {
 } as const;
 export const parseSweAtlas = (html: string) => parseTabs(html, SWE_ATLAS_BOARDS, SWE_ATLAS, "SWE Atlas v1.1");
 
+export const HIL = "https://labs.scale.com/leaderboard/hil";
+export const HIL_ID = "bg-scale-hil";
+export function parseHil(html: string): RawRow[] {
+  const entries = extractKeyed<Entry[]>(rscText(html), "entries").find(isEntries);
+  if (!entries) throw new Error("HiL-Bench page has no leaderboard entries");
+  return rowsFromEntries(entries, HIL_ID, HIL);
+}
+
 function rowsFromEntries(entries: Entry[], benchmarkId: string, page: string): RawRow[] {
   const best = new Map<string, RawRow>();
   for (const e of entries) {
@@ -92,13 +104,14 @@ function rowsFromEntries(entries: Entry[], benchmarkId: string, page: string): R
 const source: Source = {
   id: "scale", name: "Scale Labs", url: PAGE,
   async scrape(ctx): Promise<ScrapeResult> {
-    const [html, v2html, atlasHtml] = await Promise.all([ctx.fetchText(PAGE), ctx.fetchText(PRO_V2), ctx.fetchText(SWE_ATLAS)]);
+    const [html, v2html, atlasHtml, hilHtml] = await Promise.all([ctx.fetchText(PAGE), ctx.fetchText(PRO_V2), ctx.fetchText(SWE_ATLAS), ctx.fetchText(HIL)]);
     const qna = parseScaleEntries(html);
     if (!qna.length) throw new Error("SWE Atlas-QnA returned no rows");
     const v2 = parseProV2(v2html);
     const atlas = parseSweAtlas(atlasHtml);
     const atlasKeys = Object.keys(SWE_ATLAS_BOARDS) as (keyof typeof SWE_ATLAS_BOARDS)[];
-    const rows = [...qna, ...v2.full, ...v2.hard, ...atlasKeys.flatMap((k) => atlas[k])];
+    const hil = parseHil(hilHtml);
+    const rows = [...qna, ...v2.full, ...v2.hard, ...atlasKeys.flatMap((k) => atlas[k]), ...hil];
     return {
       benchmarks: [...(Object.keys(PRO_V2_BOARDS) as (keyof typeof PRO_V2_BOARDS)[]).map((k) => ({
         ...PRO_V2_BOARDS[k], sourceId: "scale", url: PRO_V2, unit: "percent" as const, higherIsBetter: true, category: "coding" as const, versionPolicy: { kind: "fresh" as const }, defaultWeight: 0,
@@ -106,9 +119,12 @@ const source: Source = {
         description: "Agents explore real repositories with shell tools and answer deep codebase questions; rubric-graded Task Resolve Rate (all rubric items met). Best harness per model/effort." },
       ...atlasKeys.map((k) => { const { supersedes, ...b } = SWE_ATLAS_BOARDS[k] as typeof SWE_ATLAS_BOARDS[typeof k] & { supersedes?: string }; return {
         ...b, sourceId: "scale", url: SWE_ATLAS, unit: "percent" as const, higherIsBetter: true, category: "coding" as const, defaultWeight: 0,
-        versionPolicy: { kind: "fresh" as const, ...(supersedes ? { supersedes } : {}) }, ...(k === "qna" ? { eligibleForDefault: true } : {}) }; })],
-      rows, raw: { "sweatlas-qna.html": html, "swe-bench-pro-v2.html": v2html, "swe-atlas.html": atlasHtml },
-      notes: [`SWE Atlas-QnA ${qna.length} rows; SWE-Bench Pro V2 Full ${v2.full.length}, HARD ${v2.hard.length}; SWE Atlas v1.1 ${atlasKeys.map((k) => `${k} ${atlas[k].length}`).join(", ")}`],
+        versionPolicy: { kind: "fresh" as const, ...(supersedes ? { supersedes } : {}) }, ...(k === "qna" ? { eligibleForDefault: true } : {}) }; }),
+      { id: HIL_ID, name: "HiL-Bench", shortName: "HiL-Bench", sourceId: "scale", url: HIL, unit: "percent", higherIsBetter: true, category: "coding", categories: ["coding", "agentic", "behavior"],
+        versionPolicy: { kind: "fresh" }, defaultWeight: 0,
+        description: "Does the agent ask when it should? Coding and database tasks with key information removed or contradictory, and a tool for asking a person. The share of tasks solved in at least one of three runs. From Scale AI." }],
+      rows, raw: { "sweatlas-qna.html": html, "swe-bench-pro-v2.html": v2html, "swe-atlas.html": atlasHtml, "hil.html": hilHtml },
+      notes: [`SWE Atlas-QnA ${qna.length} rows; SWE-Bench Pro V2 Full ${v2.full.length}, HARD ${v2.hard.length}; SWE Atlas v1.1 ${atlasKeys.map((k) => `${k} ${atlas[k].length}`).join(", ")}; HiL-Bench ${hil.length}`],
     };
   },
 };

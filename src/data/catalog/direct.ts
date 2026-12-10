@@ -169,6 +169,7 @@ export const DIRECT: Record<string, Entry> = {
   "swe-atlas-tw-v1-1": { c: ["coding", "agentic"], d: "Write tests for described behaviour in real repositories; the tests must pass on the code and fail once the implementation is replaced. From Scale AI's SWE Atlas v1.1." },
   "swe-atlas-refactoring-v1-1": { c: ["coding", "agentic"], d: "Restructure production code without changing what it does, graded by tests and rubrics. From Scale AI's SWE Atlas v1.1." },
   "swe-atlas-qna": { c: ["coding", "agentic"], d: "An agent explores a real code repository with shell tools and answers deep questions about how it works. The share of questions where every rubric item is met. Best harness per model and effort." },
+  "bg-scale-hil": { c: ["coding", "agentic", "behavior"], d: "Does the agent ask when it should? Coding and database tasks with key information removed or contradictory, and a tool for asking a person. The share of tasks solved in at least one of three runs. From Scale AI." },
   "t3-usage-share": { c: ["other"] },
   "terminalbench-2": { c: ["agentic", "coding"], d: "89 technical tasks done by an agent in a command-line terminal. Share of tasks solved; rows are agent-plus-model pairs. Kept for time travel." },
   "terminalbench-2.1": { c: ["agentic", "coding"], d: "Technical tasks done by an agent in a command-line terminal, the verified revision of Terminal-Bench 2.0. Share of tasks solved; rows are agent-plus-model pairs. Kept for time travel." },

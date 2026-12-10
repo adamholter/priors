@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { parseOsworld2, parseOsworldVerified } from "./sources/osworld";
-import { parseProV2, parseScaleEntries, parseSweAtlas, PRO_V2_BOARDS, SWE_ATLAS_BOARDS } from "./sources/scale";
+import { HIL_ID, parseHil, parseProV2, parseScaleEntries, parseSweAtlas, PRO_V2_BOARDS, SWE_ATLAS_BOARDS } from "./sources/scale";
+import { COVERED as BOGGS_COVERED } from "./sources/boggs";
+import { normalizeLabel } from "../../src/data/normalize";
 import { parseAutomationBench } from "./sources/zapier";
 import { parseRoboflow } from "./sources/roboflow";
 
@@ -68,6 +70,23 @@ describe("Scale SWE Atlas v1.1", () => {
     expect(atlas.testwriting[0]).toMatchObject({ benchmarkId: "swe-atlas-tw-v1-1", value: 78.89 });
     expect(atlas.refactoring[0]).toMatchObject({ benchmarkId: "swe-atlas-refactoring-v1-1", value: 80 });
     expect([SWE_ATLAS_BOARDS.qna.supersedes, SWE_ATLAS_BOARDS.testwriting.supersedes, SWE_ATLAS_BOARDS.refactoring.supersedes]).toEqual(["swe-atlas-qna", "bh-swe-atlas-test-writing", "bh-swe-atlas-refactoring"]);
+  });
+});
+
+describe("Scale HiL-Bench", () => {
+  it("reads the publisher's page under the id of the Boggs copy it replaces, effort and harness out of the label", () => {
+    const e = (model: string, score: number) => ({ model, version: "", score, confidenceInterval_upper: 4.38, company: "x", deprecated: false });
+    const payload = JSON.stringify(`1b:["$","div",null,{"entries":${JSON.stringify([e("Claude Fable 5.2 (SWE-agent) medium", 77.33), e("GPT 6 Astra (SWE-agent)", 65.32),
+      e("GPT 6.1 Sol (SWE-agent) medium", 62.33), e("Gemini 4 Hydrogen (SWE-agent) high", 55.33), e("Muse Ember 1.0 (SWE-agent)", 74), { ...e("Old Model (SWE-agent)", 9), deprecated: true }])}}]`);
+    const rows = parseHil(`<script>self.__next_f.push([1,${payload}])</script>`);
+    expect(rows.map((r) => [r.benchmarkId, r.modelLabel, r.effort, r.harness, r.value])).toEqual([
+      [HIL_ID, "Claude Fable 5.2", "medium", "SWE-agent", 77.33], [HIL_ID, "GPT 6 Astra", undefined, "SWE-agent", 65.32],
+      [HIL_ID, "GPT 6.1 Sol", "medium", "SWE-agent", 62.33], [HIL_ID, "Gemini 4 Hydrogen", "high", "SWE-agent", 55.33], [HIL_ID, "Muse Ember 1.0", undefined, "SWE-agent", 74],
+    ]);
+    expect(rows.map((r) => { const n = normalizeLabel(r.modelLabel, r.effort); return n.ok ? n.modelId : n.cleaned; })).toEqual(["claude-fable-5.2", "gpt-6-astra", "gpt-6.1-sol", "gemini-4-hydrogen", "aa-muse-ember"]);
+    expect(HIL_ID).toBe("bg-scale-hil");
+    expect(BOGGS_COVERED.has("scale-hil")).toBe(true);
+    expect(() => parseHil("<html>Unavailable</html>")).toThrow(/no leaderboard/);
   });
 });
 
