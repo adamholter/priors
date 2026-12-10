@@ -101,7 +101,9 @@ export function qualsBenchmarks(updated?: string): Benchmark[] {
 const source: Source = {
   id: "qualsbench", name: "QualsBench", url: QUALS_URL,
   // The post is on Vercel, which stamps each deployment's id into the page; it redeploys without new results.
-  strip: String.raw`dpl_[A-Za-z0-9]{20,}`,
+  // Vercel's deploy id, and what two builds behind the address differ in: asset file names (and so their order), the
+  // font's class hash and the build id.
+  strip: String.raw`dpl_[A-Za-z0-9]{20,}|/_next/static/[\w~./-]+?\.(?:js|css)|__variable_[0-9a-f]{6}|\\*"buildId\\*":\\*"[\w-]+\\*"`,
   async scrape(ctx): Promise<ScrapeResult> {
     const [json, html] = await Promise.all([ctx.fetchJson<{ rows?: KaggleQualsRow[] }>(API), ctx.fetchText(QUALS_POST)]);
     const { rows, updated } = parseQuals(json, parseQualsPost(html));

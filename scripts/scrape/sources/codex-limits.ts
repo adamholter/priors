@@ -29,7 +29,9 @@ const source: Source = {
   name: "Codex usage limits",
   url: URL,
   // OpenAI's docs deploy many times a day, and each deploy renames the Astro scripts and stamps a new deployment id (`?dpl=dpl_...`).
-  strip: String.raw`/_astro/[\w.~-]+\.(?:js|css)|[?&]dpl=dpl_\w+`,
+  // Asset names and deploy ids change per deploy; the inline styles and their scoped-style ids come in another order from
+  // different edge servers (December 2026). None of it is the limits text.
+  strip: String.raw`/_astro/[\w.~-]+\.(?:js|css)|[?&]dpl=dpl_\w+|<style[^>]*>[\s\S]*?</style>|<link rel="stylesheet"[^>]*>|\sdata-astro-cid-[\w-]+(?:="[^"]*")?`,
   async scrape(ctx): Promise<ScrapeResult> {
     const html = await ctx.fetchText(URL);
     const limits = parseCodexLimits(html);

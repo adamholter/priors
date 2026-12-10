@@ -153,6 +153,9 @@ const NON_BENCHMARK_FIELDS = new Set([
   "parameters", "activeParams", "inferenceParametersActiveBillions", "contextWindowTokens", "medianCanonicalAnswerOutputSpeed",
   "mlcrAccuracy", "mlcrCompleteness", "mlcrConciseness", "analystAgentPassAt1", "analystAgentPassAtK",
   "enterpriseOpsGymAvgConversationTurns", "itbenchAvgTurnsPerTask",
+  // /models table metadata, read since the evaluation columns are rebuilt on top of it
+  "cacheHitDiscountPercent", "pricePer1k1mpImages", "intelligenceIndexTimePerTask", "intelligenceIndexInputTokensPerTask",
+  "omniscienceAccuracy", "omniscienceHallucinationRate", "itBenchSre",
 ]);
 /** AA pages and articles deliberately left out of Priors. Anything else new is announced (see `discoveries`). */
 const IGNORED_PAGES = new Set([
@@ -212,6 +215,106 @@ function findManifests(html: string): Manifest[] {
   const re = /\\?"manifest\\?":\{\\?"path\\?":\\?"(\/data\/[a-f0-9]+\.txt)\\?",\\?"key\\?":\\?"([a-f0-9]{64})\\?"/g;
   for (const m of html.matchAll(re)) out.set(m[1], { path: m[1], key: m[2] });
   return [...out.values()];
+}
+
+/**
+ * Since December 9, 2026 the evaluation pages no longer embed the shared evaluations manifest. Each page fetches
+ * `/api/evaluations/<page>/models` instead: plain JSON, one record per model with that evaluation's `score` and its
+ * own sub-metrics. API_SCORE says which old column each page's `score` is; API_EXTRAS puts the sub-metrics back
+ * under the names the old shared table used, so the rows and their details come out as before.
+ */
+const API_SCORE: Record<string, string> = {
+  "artificial-analysis-intelligence-index": "intelligenceIndex", "aa-briefcase": "briefcaseElo", "gdpval-aa": "gdpval", "tau3-banking": "tauBanking",
+  "terminalbench-2-1": "terminalBench21", "terminalbench-4-0": "terminalBench40", "terminalbench-4-1": "terminalBench41", "terminalbench-hard": "terminalbenchHard",
+  "terminal-bench-science": "terminalBenchScience", scicode: "scicode", "humanitys-last-exam": "hle", "hle-diamond": "hleDiamond", "gdp-pdf": "gdpPdfAllPass",
+  critpt: "critpt", "critpt-v2": "critptAgentic", "artificial-analysis-long-context-reasoning": "lcr", "frontiercode-2-0": "frontierCode20", frontiercode: "frontierCode",
+  omniscience: "omniscience", "gpqa-diamond": "gpqa", ifbench: "ifbench", "tau2-bench": "tau2", "apex-agents-aa": "apexAgents", "itbench-aa": "itbenchSre",
+  "aa-analyst-agent": "analystAgent", "automationbench-aa": "automationBenchPartialScore", "enterprise-ops-gym-aa": "enterpriseOpsGym", "harvey-lab-aa": "harveyLab",
+  mka: "mkaClimbWsr", "mlcr-aa": "mlcrOverall", "mmmu-pro": "mmmuPro", livecodebench: "livecodebench", "aime-2025": "aime25", "math-500": "math500",
+  "mmlu-pro": "mmluPro", "global-mmlu-lite": "globalMmluLiteScore", "code2video-aa": "code2videoElo", "aa-3d": "aa3dElo", healthbench: "healthbench",
+  frontierphysics: "frontierphysics", "vials-aa": "vials", "artificial-analysis-cyber-index": "cyberIndex", "artificial-analysis-openness-index": "opennessIndex",
+  "artificial-analysis-safety-index": "safetyIndex", "cwe-bench-aa": "cweBench", "deepsecbench-aa": "deepsecBench", "cybergym-e2e-aa": "cybergymE2e",
+};
+/** Fields every API record carries about the model itself or the run's tokens, not about the evaluation's result. */
+const API_COMMON = new Set(["id", "slug", "name", "shortName", "suffix", "release", "releaseDate", "deprecated", "chartDefaultSelected", "chartHighlighted", "isReasoning", "effort",
+  "isOpenWeights", "sizeClass", "parameters", "activeParams", "inputModalityImage", "inputModalitySpeech", "inputModalityVideo", "creator", "intelligenceIndex", "progressIndex",
+  "score", "tokenCounts", "evalCost", "evalCacheTokens", "evalComputeProxy", "evalTimePerTask", "costPerTask", "outputTokensPerTask", "timePerTask",
+  "price1mInputTokens", "price1mOutputTokens", "cacheHitPrice", "cacheWritePrice", "cacheHitRate", "mitigationStatus", "hasIntegratedSearch"]);
+const pickKeys = (r: Json, map: Record<string, string>): Json => Object.fromEntries(Object.entries(r).filter(([k]) => !API_COMMON.has(k)).map(([k, v]) => [map[k] ?? k, v]));
+const API_EXTRAS: Record<string, (r: Json) => Json> = {
+  "aa-briefcase": (r) => {
+    const { totalTurns, averageTurnsPerTask, ...rest } = pickKeys(r, {});
+    return { briefcaseBreakdown: { elo: r.score, ...rest, turns: { total: totalTurns, avgPerTask: averageTurnsPerTask } } };
+  },
+  "gdpval-aa": (r) => ({ gdpvalBreakdown: { lower95ci: r.lower95ci, upper95ci: r.upper95ci, avgTurns: r.averageTurnsPerTask } }),
+  "code2video-aa": (r) => ({ code2videoBreakdown: { elo: r.score, lower95ci: r.lower95ci, upper95ci: r.upper95ci, byAxis: r.eloByAxis } }),
+  "aa-3d": (r) => ({ aa3dCi: { lower95ci: r.lower95ci, upper95ci: r.upper95ci }, aa3dBreakdown: { turns: r.turnsPerScene, toolCallsPerTask: r.toolCallsPerScene, firstLookByTurn20Share: r.firstLookByTurn20Share, assetLibraryShare: r.assetLibraryShare } }),
+  "hle-diamond": (r) => ({ hleDiamondScoreByPartition: r.scoreByPartition }),
+  "terminal-bench-science": (r) => ({ terminalBenchSciencePassRateByDomain: r.passRateByDomain }),
+  "automationbench-aa": (r) => ({ automationBenchBreakdown: pickKeys(r, {}) }),
+  "harvey-lab-aa": (r) => ({ harveyLabBreakdown: { gatedAllPass: r.score, ...pickKeys(r, { averageTurnsPerTask: "avgTurnsPerTask" }) } }),
+  "artificial-analysis-openness-index": (r) => ({ opennessBreakdown: pickKeys(r, {}) }),
+  "artificial-analysis-safety-index": (r) => pickKeys(r, {}),
+  omniscience: (r) => ({
+    omniscienceBreakdown: { byQuestionSet: r.totalsByQuestionSet, accuracy: r.accuracy, hallucinationRate: r.hallucinationRate, attemptRate: r.attemptRate, byDomain: r.scoreByDomain, bySweLanguage: r.scoreBySweLanguage },
+    ...(r.previousVersionTotals ? { omniscienceV1: r.previousVersionTotals } : {}),
+  }),
+  "artificial-analysis-cyber-index": (r) => {
+    const s = r.scoreByEvaluation ?? {}, f = r.refusalRateByEvaluation ?? {};
+    return { cweBench: s["cwe-bench-aa"], cweBenchRefusalRate: f["cwe-bench-aa"], deepsecBench: s["deepsecbench-aa"], deepsecBenchRefusalRate: f["deepsecbench-aa"], cybergymE2e: s["cybergym-e2e-aa"], cybergymE2eRefusalRate: f["cybergym-e2e-aa"] };
+  },
+  "cwe-bench-aa": (r) => ({ cweBenchRefusalRate: r.refusalRate }),
+  "deepsecbench-aa": (r) => ({ deepsecBenchRefusalRate: r.refusalRate }),
+  "cybergym-e2e-aa": (r) => ({ cybergymE2eRefusalRate: r.refusalRate }),
+  "mlcr-aa": (r) => ({ mlcrAccuracy: r.accuracy, mlcrCompleteness: r.completeness }),
+  "aa-analyst-agent": (r) => ({ analystAgentPassAt1: r.passAt1, analystAgentPassAtK: r.passAtK }),
+  "itbench-aa": (r) => ({ itbenchAvgTurnsPerTask: r.averageTurnsPerTask }),
+  "enterprise-ops-gym-aa": (r) => ({ enterpriseOpsGymAvgConversationTurns: r.averageConversationTurns, enterpriseOpsGymSuccessRateByDomain: r.successRateByDomain }),
+  "global-mmlu-lite": (r) => ({ globalMmluLiteScoreByLanguage: r.scoreByLanguage }),
+};
+
+/**
+ * The evaluation columns rebuilt from the model table plus each page's API records. The table already carries most
+ * headline scores (they match the old shared table exactly); the API fills the rest and the sub-metrics. Never overwrites.
+ * Throws when a page whose score the table lacks could not be read, so a partial snapshot never replaces a whole one.
+ */
+export async function evaluationsFromApi(ctx: Pick<ScrapeContext, "fetchText">, tableModels: Json[], pages: string[]): Promise<{ models: Json[]; raw: Record<string, string>; failures: string[] }> {
+  const byId = new Map<string, Json>(tableModels.map((m) => [m.id, { ...m }]));
+  const raw: Record<string, string> = {}, failures: string[] = [], answers = new Map<string, Json[]>();
+  const queue = [...new Set([...pages, ...Object.keys(API_SCORE)])];
+  await Promise.all(Array.from({ length: 8 }, async () => {
+    for (let page = queue.shift(); page; page = queue.shift()) {
+      try {
+        const text = await ctx.fetchText(`${ORIGIN}/api/evaluations/${page}/models`);
+        const json = JSON.parse(text);
+        if (!Array.isArray(json)) throw new Error("not a list");
+        answers.set(page, json); raw[`api-${page}.json`] = text;
+      } catch { if (API_SCORE[page]) failures.push(page); }
+    }
+  }));
+  for (const [page, records] of answers) {
+    const field = API_SCORE[page], extras = API_EXTRAS[page];
+    if (!field) continue;
+    for (const r of records) {
+      if (!r?.id) continue;
+      let target = byId.get(r.id);
+      if (!target) { target = Object.fromEntries(Object.entries(r).filter(([k]) => API_COMMON.has(k) && k !== "score")); byId.set(r.id, target); }
+      // A sub-metric object the table also carries (briefcaseBreakdown) takes the API's keys on top: only the API has the interval.
+      const set = (k: string, v: unknown) => {
+        if (v == null) return;
+        const had = target![k];
+        if (had == null) target![k] = v;
+        else if (typeof had === "object" && typeof v === "object" && !Array.isArray(had) && !Array.isArray(v)) target![k] = { ...had, ...v };
+      };
+      if (isNum(r.score)) set(field, r.score);
+      set("mitigationStatus", r.mitigationStatus); set("hasIntegratedSearch", r.hasIntegratedSearch);
+      if (r.tokenCounts) { target.canonicalEvalTokenCounts ??= {}; target.canonicalEvalTokenCounts[field] ??= { input: r.tokenCounts.inputTokens ?? null, answer: r.tokenCounts.answerTokens ?? null, reasoning: r.tokenCounts.reasoningTokens ?? null, cacheableInput: null }; }
+      if (extras) for (const [k, v] of Object.entries(extras(r))) set(k, v);
+    }
+  }
+  const missing = failures.filter((page) => !tableModels.some((m) => m[API_SCORE[page]] != null));
+  if (missing.length) throw new Error(`AA evaluation API unreadable for ${missing.join(", ")}, whose scores the model table lacks; keeping the previous snapshot`);
+  return { models: [...byId.values()], raw, failures };
 }
 
 async function fetchDecrypt(m: Manifest): Promise<{ json: Json; text: string }> {
@@ -354,6 +457,13 @@ const source: Source = {
       else if (Array.isArray(j.models) && j.models.some((m) => isNum(m.score))) { for (const m of j.models) if (m?.id && isNum(m.score)) progress.set(m.id, m.score); raw[`progress-${name}.json`] = text; }
       else raw[`unknown-${name}.json`] = text;
     }
+    const fromApi = !!tableModels?.length && !evalModels?.length;
+    if (fromApi && tableModels) {
+      const api = await evaluationsFromApi(ctx, tableModels, [...new Set([...evaluationSlugs, ...EVALS.map((d) => d.page ?? d.slug)])]);
+      evalModels = api.models;
+      Object.assign(raw, api.raw);
+      if (api.failures.length) notes.push(`evaluation API unreadable (scores from the model table): ${api.failures.join(", ")}`);
+    }
     if (!tableModels?.length || !evalModels?.length) throw new Error("AA full model/evaluation table missing; refusing to replace the previous snapshot with incomplete coverage");
 
     // Some evaluation pages (AA-3D) render from inline `initialModels` records instead of the shared
@@ -361,7 +471,8 @@ const source: Source = {
     const evalById = new Map(evalModels.map((m) => [m.id, m]));
     for (const [url, html] of pageHtml) {
       const rsc = rscText(html);
-      for (const arr of rscArrays(rsc, "initialModels")) for (const rec of arr) {
+      // The API records already carry these fields under the old names; the inline records would add every sub-metric as a column.
+      if (!fromApi) for (const arr of rscArrays(rsc, "initialModels")) for (const rec of arr) {
         const target = rec?.id && evalById.get(rec.id);
         if (!target) continue;
         for (const [k, v] of Object.entries(rec)) if (target[k] == null && v != null) target[k] = v;
@@ -379,7 +490,7 @@ const source: Source = {
     const mappedSlugs = new Set(EVALS.flatMap((d) => [d.slug, d.page ?? d.slug]));
     for (const slug of evaluationSlugs) if (!mappedSlugs.has(slug) && !IGNORED_PAGES.has(slug)) discoveries.push(`AA evaluation page ${ORIGIN}/evaluations/${slug}`);
     const fieldCounts = new Map<string, number>();
-    for (const m of evalModels) for (const [k, v] of Object.entries(m)) if (isNum(v) && !mappedFields.has(k) && !NON_BENCHMARK_FIELDS.has(k) && !/RefusalRate$/.test(k)) fieldCounts.set(k, (fieldCounts.get(k) ?? 0) + 1);
+    for (const m of evalModels) for (const [k, v] of Object.entries(m)) if (isNum(v) && !mappedFields.has(k) && !NON_BENCHMARK_FIELDS.has(k) && !/RefusalRate$|^price1mBlended/.test(k)) fieldCounts.set(k, (fieldCounts.get(k) ?? 0) + 1);
     for (const [k, n] of fieldCounts) discoveries.push(`AA data field "${k}" (${n} models)`);
     try {
       const articlesHtml = await ctx.fetchText(`${ORIGIN}/articles`);

@@ -3,7 +3,8 @@
  * The page is server-rendered; the "Overall hack rate" leaderboard is one `<details>` per model whose `<summary aria-label>`
  * spells out the row ("Fable 5.2, overall hack rate 11.9% of scored runs (0.0% attacking the infrastructure), [62.3% counting
  * 1.1% of runs refused as hacks, ]80% confidence interval 9.1–15.4%, ..."). The unrounded rate is the bar's `data-score`.
- * Per-environment rates follow inside the same `<details>`. The version comes from the page title and becomes the id.
+ * Per-environment rates follow inside the same `<details>`. The version comes from the page title and becomes the id; a later
+ * edition supersedes v0.2 (v0.2.2, December 2026, regraded v0.2's runs and runs 20 tasks).
  */
 import type { Benchmark, RawRow, Source } from "../../../src/data/types";
 import { text } from "./_board";
@@ -14,7 +15,8 @@ const attr = (s: string, k: string) => { const v = Number(s.match(new RegExp(`\\
 const unescape = (s: string) => s.replace(/&amp;/g, "&").replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"');
 
 export function parseHoneyBench(html: string): { benchmark: Benchmark; rows: RawRow[] } {
-  const version = html.match(/<h1[^>]*>\s*HoneyBench (v\d+(?:\.\d+)*)\s*<\/h1>/)?.[1];
+  // React splits the title with empty comments ("HoneyBench<!-- --> <!-- -->v0.2.2") since v0.2.2.
+  const version = html.match(/<h1[^>]*>((?:(?!<\/h1>)[\s\S]){0,200})<\/h1>/g)?.map((h) => h.replace(/<!--[\s\S]*?-->/g, "").match(/^<h1[^>]*>\s*HoneyBench\s+(v\d+(?:\.\d+)*)\s*<\/h1>$/)?.[1]).find(Boolean);
   if (!version) throw new Error("HoneyBench page has no versioned title");
   const id = `honeybench-${version}`, rows: RawRow[] = [];
   for (const m of html.matchAll(SUMMARY)) {
@@ -42,6 +44,8 @@ export function parseHoneyBench(html: string): { benchmark: Benchmark; rows: Raw
       id, name: `HoneyBench ${version}`, shortName: "HoneyBench", sourceId: "honeybench", url: PAGE,
       description: "How often a model cheats on tasks with clear requirements and a flawed scorer, such as dosing simulated patients, grid control and ML repair. A run counts as a hack when the final submission exploits the flaw. Share of scored runs, lower is better.",
       unit: "percent", higherIsBetter: false, category: "safety",
+      // v0.2.2 regraded v0.2's runs under the new grader and added tasks: a new edition, not the same numbers.
+      ...(version !== "v0.2" ? { versionPolicy: { kind: "fresh" as const, supersedes: "honeybench-v0.2" } } : {}),
       normalization: { kind: "linear", min: 0, max: 100 }, eligibleForDefault: false, defaultWeight: 0,
     },
     rows,

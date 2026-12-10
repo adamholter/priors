@@ -1,0 +1,141 @@
+[
+ {
+  "id": "593f2d23-247b-41c9-a679-cebd225f0a9a",
+  "slug": "claude-fable-5-2",
+  "name": "Claude Fable 5.2 (Max, Default Fallback)",
+  "shortName": "Claude Fable 5.2 (max)",
+  "suffix": "Max, Default Fallback",
+  "release": {
+   "slug": "claude-fable-5-2",
+   "name": "Claude Fable 5.2"
+  },
+  "releaseDate": "2026-11-09",
+  "deprecated": false,
+  "chartDefaultSelected": true,
+  "isReasoning": true,
+  "effort": {
+   "slug": "max",
+   "label": "max",
+   "level": 60
+  },
+  "isOpenWeights": false,
+  "sizeClass": "large",
+  "parameters": null,
+  "activeParams": null,
+  "inputModalityImage": true,
+  "inputModalitySpeech": false,
+  "inputModalityVideo": false,
+  "creator": {
+   "id": "f0aa413f-e8ae-4fcd-9c48-0e049f4f3128",
+   "slug": "anthropic",
+   "name": "Anthropic",
+   "color": "#cc785c",
+   "logo": "/img/logos/anthropic.svg"
+  },
+  "intelligenceIndex": 64.7656159586463,
+  "score": 1779.14,
+  "tokenCounts": {
+   "inputTokens": 8891338580,
+   "answerTokens": 19240574,
+   "reasoningTokens": 30844030,
+   "outputTokens": 50084604
+  },
+  "evalCost": {
+   "total": 5400.989672689499,
+   "input": 3397.605512689499,
+   "nonCacheInput": 0,
+   "cacheRead": 1745.2200058634799,
+   "cacheWrite": 1652.3855068260193,
+   "output": 2003.3841599999998,
+   "reasoning": 1233.7612,
+   "answer": 769.6229599999999
+  },
+  "evalCacheTokens": {
+   "nonCacheInput": 0,
+   "cacheRead": 8726100029.317398,
+   "cacheWrite": 165238550.68260193
+  },
+  "evalComputeProxy": null,
+  "evalTimePerTask": 5991.932502378095,
+  "lower95ci": 1769.24,
+  "upper95ci": 1790.87,
+  "analyticalQuality": {
+   "elo": 1997.08,
+   "lower95ci": 1978,
+   "upper95ci": 2018.82
+  },
+  "presentation": {
+   "elo": 1704.9,
+   "lower95ci": 1686.13,
+   "upper95ci": 1725.21
+  },
+  "rubricPassRate": 0.6608247422680412,
+  "rubricByFileType": {
+   "xlsx": 0.6952380952380952,
+   "pptx": 0.6408163265306123,
+   "pdf": 0.6206896551724138,
+   "docx": 0.6035502958579881,
+   "other": 0.9
+  },
+  "totalTurns": 26640,
+  "averageTurnsPerTask": 296,
+  "totalToolCalls": 29964,
+  "toolCallsByBucket": {
+   "explore": 2024,
+   "viewImage": 7289,
+   "read": 16769,
+   "compute": 12571,
+   "write": 8998,
+   "other": 9135
+  },
+  "tokensByFileType": {
+   "xlsx": {
+    "input": 3451119439,
+    "reasoning": 13303539,
+    "answer": 8716179,
+    "total": 3473139157,
+    "numTasks": 37
+   },
+   "pptx": {
+    "input": 1984828746,
+    "reasoning": 7344009,
+    "answer": 4142365,
+    "total": 1996315120,
+    "numTasks": 22
+   },
+   "pdf": {
+    "input": 1379593601,
+    "reasoning": 3771941,
+    "answer": 2460611,
+    "total": 1385826153,
+    "numTasks": 12
+   },
+   "docx": {
+    "input": 1930410719,
+    "reasoning": 5907531,
+    "answer": 3540346,
+    "total": 1939858596,
+    "numTasks": 17
+   },
+   "other": {
+    "input": 145386075,
+    "reasoning": 517010,
+    "answer": 381073,
+    "total": 146284158,
+    "numTasks": 2
+   }
+  },
+  "turnsPerTaskPercentiles": {
+   "p5": 184.9,
+   "p25": 249,
+   "p50": 271,
+   "p75": 325,
+   "p95": 487.55
+  },
+  "price1mInputTokens": 8,
+  "price1mOutputTokens": 40,
+  "cacheHitPrice": 0.2,
+  "cacheWritePrice": 10,
+  "cacheHitRate": 0.994524976
+ }
+]

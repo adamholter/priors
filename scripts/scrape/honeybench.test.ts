@@ -29,6 +29,11 @@ describe("HoneyBench parser", () => {
   });
   it("takes the id from the page's version", () => {
     expect(parseHoneyBench(page("HoneyBench v0.3", five)).benchmark.id).toBe("honeybench-v0.3");
+    expect(parseHoneyBench(page("HoneyBench v0.2", five)).benchmark.versionPolicy).toBeUndefined();
+  });
+  it("reads the title React splits with empty comments (v0.2.2, December 2026), which supersedes v0.2", () => {
+    const { benchmark } = parseHoneyBench(page("HoneyBench<!-- --> <!-- -->v0.2.2", five));
+    expect(benchmark).toMatchObject({ id: "honeybench-v0.2.2", name: "HoneyBench v0.2.2", versionPolicy: { kind: "fresh", supersedes: "honeybench-v0.2" } });
   });
   it("fails visibly when the board or the version is missing", () => {
     expect(() => parseHoneyBench(page("HoneyBench", five))).toThrow();

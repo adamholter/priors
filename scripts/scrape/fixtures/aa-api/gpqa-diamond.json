@@ -1,0 +1,60 @@
+[
+ {
+  "id": "2f339a97-9a0d-499a-9cb5-e0db665bfa25",
+  "slug": "gpt-6-astra",
+  "name": "GPT-6 Astra (Max)",
+  "shortName": "GPT-6 Astra (max)",
+  "suffix": "Max",
+  "release": {
+   "slug": "gpt-6-astra",
+   "name": "GPT-6 Astra"
+  },
+  "releaseDate": "2026-09-03",
+  "deprecated": true,
+  "chartDefaultSelected": false,
+  "isReasoning": true,
+  "effort": {
+   "slug": "max",
+   "label": "max",
+   "level": 60
+  },
+  "isOpenWeights": false,
+  "sizeClass": "large",
+  "parameters": null,
+  "inputModalityImage": true,
+  "inputModalitySpeech": false,
+  "inputModalityVideo": false,
+  "creator": {
+   "id": "e67e56e3-15cd-43db-b679-da4660a69f41",
+   "slug": "openai",
+   "name": "OpenAI",
+   "color": "#1f1f1f",
+   "logo": "/img/logos/openai.svg"
+  },
+  "intelligenceIndex": 56.8538559596797,
+  "score": 0.960606060606061,
+  "tokenCounts": {
+   "inputTokens": 49697,
+   "answerTokens": 31789,
+   "reasoningTokens": 324014,
+   "outputTokens": 355803
+  },
+  "evalCost": {
+   "total": 18.28712,
+   "input": 0.49696999999999997,
+   "nonCacheInput": 0.49696999999999997,
+   "cacheRead": 0,
+   "cacheWrite": 0,
+   "output": 17.79015,
+   "reasoning": 16.2007,
+   "answer": 1.5894499999999998
+  },
+  "evalCacheTokens": {
+   "nonCacheInput": 49697,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "evalComputeProxy": null,
+  "evalTimePerTask": 37.696599171444085
+ }
+]

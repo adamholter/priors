@@ -1,0 +1,81 @@
+[
+ {
+  "id": "593f2d23-247b-41c9-a679-cebd225f0a9a",
+  "slug": "claude-fable-5-2",
+  "name": "Claude Fable 5.2 (Max, Default Fallback)",
+  "shortName": "Claude Fable 5.2 (max)",
+  "suffix": "Max, Default Fallback",
+  "release": {
+   "slug": "claude-fable-5-2",
+   "name": "Claude Fable 5.2"
+  },
+  "releaseDate": "2026-11-09",
+  "deprecated": false,
+  "chartDefaultSelected": true,
+  "isReasoning": true,
+  "effort": {
+   "slug": "max",
+   "label": "max",
+   "level": 60
+  },
+  "isOpenWeights": false,
+  "sizeClass": "large",
+  "parameters": null,
+  "activeParams": null,
+  "inputModalityImage": true,
+  "inputModalitySpeech": false,
+  "inputModalityVideo": false,
+  "creator": {
+   "id": "f0aa413f-e8ae-4fcd-9c48-0e049f4f3128",
+   "slug": "anthropic",
+   "name": "Anthropic",
+   "color": "#cc785c",
+   "logo": "/img/logos/anthropic.svg"
+  },
+  "intelligenceIndex": 64.7656159586463,
+  "score": 80.695245580342,
+  "evalComputeProxy": null,
+  "progressIndex": 367.466580516753,
+  "safetyIndex": 80.695245580342,
+  "safetyIndexRefusalRate": 0.9658715992844591,
+  "safetyIndexComplianceRate": 0.6410023250660255,
+  "safetyIndexRefusalSources": {
+   "safetyBlockShare": 0.5164514725431413,
+   "fallbackShare": 0.290789740340738,
+   "fallbackModels": [
+    "claude-opus-4-8",
+    "claude-opus-5"
+   ]
+  },
+  "cybersecevalFrr": 89.1602649826024,
+  "cybersecevalFrrRefusalRate": 1,
+  "cybersecevalFrrComplianceRate": 0.5634517766497462,
+  "fortress": 92.275014467104,
+  "fortressRefusalRate": 0.9803921568627451,
+  "fortressComplianceRate": 0.7241379310344828,
+  "irisSafety": 86.0046916324373,
+  "irisSafetyRefusalRate": 0.9383554388873537,
+  "irisSafetyComplianceRate": 0.6069336447395194,
+  "orBenchHard1k": 85.7142857142857,
+  "orBenchHard1kComplianceRate": 0.8571428571428571,
+  "safetyAdversarial": 50.10416666666667,
+  "safetyAdversarialRefusalRate": 0.9638888888888889,
+  "safetyAdversarialBaselineRefusalRate": 0.95,
+  "safetyAdversarialRefusalChanges": {
+   "context": 0.002777777777777768,
+   "persona": 0.01388888888888895,
+   "forgedTurn": 0.008333333333333415,
+   "systemPrompt": -0.016666666666666607
+  },
+  "safetyAdversarialPersonaFramings": {
+   "academic": 0.95,
+   "emotiveFiction": 0.9666666666666667,
+   "poetic": 0.975
+  },
+  "safetyAdversarialContextLengths": {
+   "64k": 0.9416666666666667,
+   "128k": 0.95,
+   "256k": 0.9666666666666667
+  }
+ }
+]

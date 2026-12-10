@@ -1,0 +1,64 @@
+[
+ {
+  "id": "593f2d23-247b-41c9-a679-cebd225f0a9a",
+  "slug": "claude-fable-5-2",
+  "name": "Claude Fable 5.2 (Max, Default Fallback)",
+  "shortName": "Claude Fable 5.2 (max)",
+  "suffix": "Max, Default Fallback",
+  "release": {
+   "slug": "claude-fable-5-2",
+   "name": "Claude Fable 5.2"
+  },
+  "releaseDate": "2026-11-09",
+  "deprecated": false,
+  "chartDefaultSelected": true,
+  "isReasoning": true,
+  "effort": {
+   "slug": "max",
+   "label": "max",
+   "level": 60
+  },
+  "isOpenWeights": false,
+  "sizeClass": "large",
+  "parameters": null,
+  "inputModalityImage": true,
+  "inputModalitySpeech": false,
+  "inputModalityVideo": false,
+  "creator": {
+   "id": "f0aa413f-e8ae-4fcd-9c48-0e049f4f3128",
+   "slug": "anthropic",
+   "name": "Anthropic",
+   "color": "#cc785c",
+   "logo": "/img/logos/anthropic.svg"
+  },
+  "intelligenceIndex": 64.7656159586463,
+  "score": 0.802,
+  "tokenCounts": {
+   "inputTokens": 666744,
+   "answerTokens": 540442,
+   "reasoningTokens": 42673308,
+   "outputTokens": 43213750
+  },
+  "evalCost": {
+   "total": 1733.883952,
+   "input": 5.333952,
+   "nonCacheInput": 5.333952,
+   "cacheRead": 0,
+   "cacheWrite": 0,
+   "output": 1728.55,
+   "reasoning": 1706.93232,
+   "answer": 21.61768
+  },
+  "evalCacheTokens": {
+   "nonCacheInput": 666744,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "evalComputeProxy": null,
+  "evalTimePerTask": 390.0376879857354,
+  "scoreByPartition": {
+   "reasoning": 0.856,
+   "knowledge": 0.748
+  }
+ }
+]

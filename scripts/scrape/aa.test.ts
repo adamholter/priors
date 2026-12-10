@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { firstPartyErrorRate, isModelTable, performanceOf, underReviewNote } from "./sources/aa";
+import { evaluationsFromApi, firstPartyErrorRate, isModelTable, performanceOf, underReviewNote } from "./sources/aa";
+import { readFileSync } from "node:fs";
 import { createCipheriv, createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import source from "./sources/aa";
@@ -197,5 +198,52 @@ describe("AA's Under review badge", () => {
   });
   it("still says so for an evaluation we haven't looked into", () => {
     expect(underReviewNote("something-new", badged)).toBe(" Artificial Analysis marks this evaluation under review, so its scores may change.");
+  });
+});
+
+describe("AA evaluation API (December 2026)", () => {
+  // Real records from /api/evaluations/<page>/models on 2026-12-10: Claude Fable 5.2 (max), GPT-6 Astra (max), GPT-6.2 Astra (max).
+  const FIXTURES = ["gpqa-diamond", "aa-briefcase", "omniscience", "deepsecbench-aa", "artificial-analysis-cyber-index", "aa-3d", "hle-diamond", "artificial-analysis-safety-index"];
+  const fixture = (page: string) => readFileSync(new URL(`./fixtures/aa-api/${page}.json`, import.meta.url), "utf8");
+  const fable = "593f2d23-247b-41c9-a679-cebd225f0a9a", astra62 = "75c1b0b8-9db3-4c7e-95be-d74e59defee4", astra = "2f339a97-9a0d-499a-9cb5-e0db665bfa25";
+  // The /models table carries most headline scores itself (critpt here); only the pages it lacks must be read.
+  const table = [{ id: fable, slug: "claude-fable-5-2", name: "Claude Fable 5.2 (max)", briefcaseBreakdown: { overall: 1 }, critpt: 0.5 }];
+  const ctxFor = (pages: string[]) => ({ fetchText: async (url: string) => {
+    const page = url.match(/\/api\/evaluations\/([a-z0-9-]+)\/models$/)?.[1];
+    if (page && pages.includes(page)) return fixture(page);
+    if (page === "critpt") throw new Error("503");
+    return "[]";
+  } });
+
+  it("rebuilds the old evaluation columns, sub-metrics and intervals from each page's records", async () => {
+    const { models, failures } = await evaluationsFromApi(ctxFor(FIXTURES), table, FIXTURES);
+    const byId = new Map(models.map((m) => [m.id, m]));
+    const f = byId.get(fable)!;
+    expect(failures).toEqual(["critpt"]);
+    expect(f.critpt).toBe(0.5);
+    expect(f.briefcaseElo).toBe(1779.14);
+    expect(f.briefcaseBreakdown).toMatchObject({ overall: 1, elo: 1779.14, lower95ci: 1769.24, upper95ci: 1790.87 });
+    expect(f.omniscience).toBeCloseTo(66.7667, 3);
+    expect(f.omniscienceBreakdown.accuracy).toBeCloseTo(0.7913, 4);
+    expect(f.omniscienceV1).toEqual({ netScore: 57.86666666666667, accuracy: 0.7443333333333333, hallucinationRate: 0.6479791395045632 });
+    expect(f.aa3dElo).toBe(1271.4151);
+    expect(f.aa3dCi).toEqual({ lower95ci: 1245.9488, upper95ci: 1296.8814 });
+    expect(f.hleDiamond).toBe(0.802);
+    expect(f.hleDiamondScoreByPartition).toEqual({ reasoning: 0.856, knowledge: 0.748 });
+    expect(f.safetyIndex).toBeCloseTo(80.695, 3);
+    const a62 = byId.get(astra62)!;
+    expect(a62.name).toBe("GPT-6.2 Astra (Max)");
+    expect(a62.cyberIndex).toBeCloseTo(37.266, 3);
+    expect(a62.deepsecBench).toBeCloseTo(0.468, 3);
+    expect(a62.cweBenchRefusalRate).toBeCloseTo(0.00833, 5);
+    expect(a62.cybergymE2eRefusalRate).toBe(1);
+    const a = byId.get(astra)!;
+    expect(a.gpqa).toBeCloseTo(0.9606, 4);
+    expect(a.canonicalEvalTokenCounts.gpqa).toEqual({ input: 49697, answer: 31789, reasoning: 324014, cacheableInput: null });
+    expect(a.score).toBeUndefined();
+  });
+
+  it("refuses when a page the table has no scores for cannot be read", async () => {
+    await expect(evaluationsFromApi(ctxFor(FIXTURES), [{ id: fable, slug: "claude-fable-5-2", name: "Claude Fable 5.2 (max)" }], FIXTURES)).rejects.toThrow(/critpt/);
   });
 });

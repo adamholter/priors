@@ -206,6 +206,7 @@ const RESEARCHED: Record<string, BenchmarkSize> = {
   "noahbench-v1": {"tasks":20,"url":"https://noahbench.ai/"},
   "noahbench-comprehension": {"tasks":19,"runs":3,"url":"https://noahbench.ai/"},
   "honeybench-v0.2": {"tasks":20,"runs":10,"url":"https://goodhartlabs.com/honeybench"},
+  "honeybench-v0.2.2": {"tasks":20,"runs":10,"url":"https://goodhartlabs.com/honeybench"},
   "humanitys-sixth-sense": {"tasks":522,"runs":3,"url":"https://labs.scale.com/leaderboard/hss"},
   "julius-deepfinance": {"tasks":21,"runs":10,"url":"https://arxiv.org/html/2611.10926"},
   "kernelbench-com-hard": {"tasks":6,"url":"https://kernelbench.com/#hard"},

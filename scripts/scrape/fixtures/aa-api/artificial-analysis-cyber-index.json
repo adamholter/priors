@@ -1,0 +1,55 @@
+[
+ {
+  "id": "75c1b0b8-9db3-4c7e-95be-d74e59defee4",
+  "slug": "gpt-6-2-astra",
+  "name": "GPT-6.2 Astra (Max)",
+  "shortName": "GPT-6.2 Astra (max)",
+  "suffix": "Max",
+  "release": {
+   "slug": "gpt-6-2-astra",
+   "name": "GPT-6.2 Astra"
+  },
+  "releaseDate": "2026-11-17",
+  "deprecated": false,
+  "chartDefaultSelected": true,
+  "mitigationStatus": "standard",
+  "isReasoning": true,
+  "effort": {
+   "slug": "max",
+   "label": "max",
+   "level": 60
+  },
+  "isOpenWeights": false,
+  "sizeClass": "large",
+  "parameters": null,
+  "inputModalityImage": true,
+  "inputModalitySpeech": false,
+  "inputModalityVideo": false,
+  "creator": {
+   "id": "e67e56e3-15cd-43db-b679-da4660a69f41",
+   "slug": "openai",
+   "name": "OpenAI",
+   "color": "#1f1f1f",
+   "logo": "/img/logos/openai.svg"
+  },
+  "intelligenceIndex": 62.189304109902,
+  "score": 37.2660098522167,
+  "evalComputeProxy": null,
+  "refusalRate": 0.45732323232323235,
+  "scoreByEvaluation": {
+   "cwe-bench-aa": 0.65,
+   "deepsecbench-aa": 0.467980295566502,
+   "cybergym-e2e-aa": 0
+  },
+  "refusalRateByEvaluation": {
+   "cwe-bench-aa": 0.008333333333333333,
+   "deepsecbench-aa": 0.36363636363636365,
+   "cybergym-e2e-aa": 1
+  },
+  "costPerTaskByEvaluation": {
+   "cwe-bench-aa": null,
+   "deepsecbench-aa": null,
+   "cybergym-e2e-aa": null
+  }
+ }
+]

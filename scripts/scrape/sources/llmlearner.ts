@@ -30,7 +30,8 @@ export function parseRanking(html: string, benchmarkId: string, page: string): R
 const source: Source = {
   id: "llmlearner", name: "LLMLearner", url: `${BASE}/nl2repo-bench`,
   // The page's router state carries a request token (`nl2repo-bench?_rsc=...`) made for each render.
-  strip: String.raw`\?_rsc=[\w-]+`,
+  // The router's cache key, the nav's lab-logo map (its keys come in another order per render) and the build id.
+  strip: String.raw`\?_rsc=[\w-]+|\\*"logos\\*":\{[^}]*\}|\\*"b\\*":\\*"[\w-]{21}\\*"`,
   async scrape(ctx) {
     const page = `${BASE}/nl2repo-bench`, html = await ctx.fetchText(page);
     const rows = parseRanking(html, NL2REPO_ID, page);

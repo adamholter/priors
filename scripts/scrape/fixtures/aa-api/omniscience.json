@@ -1,0 +1,105 @@
+[
+ {
+  "id": "593f2d23-247b-41c9-a679-cebd225f0a9a",
+  "slug": "claude-fable-5-2",
+  "name": "Claude Fable 5.2 (Max, Default Fallback)",
+  "shortName": "Claude Fable 5.2 (max)",
+  "suffix": "Max, Default Fallback",
+  "release": {
+   "slug": "claude-fable-5-2",
+   "name": "Claude Fable 5.2"
+  },
+  "releaseDate": "2026-11-09",
+  "deprecated": false,
+  "chartDefaultSelected": true,
+  "isReasoning": true,
+  "effort": {
+   "slug": "max",
+   "label": "max",
+   "level": 60
+  },
+  "isOpenWeights": false,
+  "sizeClass": "large",
+  "parameters": null,
+  "activeParams": null,
+  "inputModalityImage": true,
+  "inputModalitySpeech": false,
+  "inputModalityVideo": false,
+  "creator": {
+   "id": "f0aa413f-e8ae-4fcd-9c48-0e049f4f3128",
+   "slug": "anthropic",
+   "name": "Anthropic",
+   "color": "#cc785c",
+   "logo": "/img/logos/anthropic.svg"
+  },
+  "intelligenceIndex": 64.7656159586463,
+  "score": 66.7666666666667,
+  "tokenCounts": {
+   "inputTokens": 516658,
+   "answerTokens": 173775,
+   "reasoningTokens": 16147706,
+   "outputTokens": 16321481
+  },
+  "evalCost": {
+   "total": 656.9546244352271,
+   "input": 4.1309746884019996,
+   "nonCacheInput": 4.1309746884019996,
+   "cacheRead": 0,
+   "cacheWrite": 0,
+   "output": 652.823649746825,
+   "reasoning": 645.8791741292,
+   "answer": 6.944475617625001
+  },
+  "evalCacheTokens": {
+   "nonCacheInput": 516658,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "evalComputeProxy": null,
+  "evalTimePerTask": 49.104684764634,
+  "accuracy": 0.7913333333333333,
+  "hallucinationRate": 0.5926517571884984,
+  "attemptRate": 0.9483333333333334,
+  "scoreByDomain": {
+   "Business": 57.111111111111114,
+   "Health": 60.22222222222222,
+   "Humanities & Social Sciences": 68.44444444444444,
+   "Law": 57.111111111111114,
+   "Science, Engineering & Mathematics": 59,
+   "Software Engineering (SWE)": 92.66666666666667
+  },
+  "scoreBySweLanguage": {
+   "C": 92.72727272727273,
+   "R": 70,
+   "Go": 94.44444444444444,
+   "PHP": 85.29411764705883,
+   "Dart": 94.44444444444444,
+   "HTML": 91.66666666666667,
+   "Java": 90.9090909090909,
+   "Rust": 100,
+   "Julia": 100,
+   "Swift": 88.46153846153847,
+   "Kotlin": 74.28571428571429,
+   "Python": 97.87234042553192,
+   "JavaScript": 100,
+   "TypeScript": 100
+  },
+  "totalsByQuestionSet": {
+   "public": {
+    "netScore": 64.33333333333333,
+    "accuracy": 0.7733333333333333,
+    "hallucinationRate": 0.5735294117647058
+   },
+   "private": {
+    "netScore": 67.03703703703704,
+    "accuracy": 0.7933333333333333,
+    "hallucinationRate": 0.5949820788530465
+   }
+  },
+  "previousVersionTotals": {
+   "netScore": 57.86666666666667,
+   "accuracy": 0.7443333333333333,
+   "hallucinationRate": 0.6479791395045632
+  }
+ }
+]

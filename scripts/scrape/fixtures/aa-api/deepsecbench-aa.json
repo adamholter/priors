@@ -1,0 +1,40 @@
+[
+ {
+  "id": "75c1b0b8-9db3-4c7e-95be-d74e59defee4",
+  "slug": "gpt-6-2-astra",
+  "name": "GPT-6.2 Astra (Max)",
+  "shortName": "GPT-6.2 Astra (max)",
+  "suffix": "Max",
+  "release": {
+   "slug": "gpt-6-2-astra",
+   "name": "GPT-6.2 Astra"
+  },
+  "releaseDate": "2026-11-17",
+  "deprecated": false,
+  "chartDefaultSelected": true,
+  "mitigationStatus": "standard",
+  "isReasoning": true,
+  "effort": {
+   "slug": "max",
+   "label": "max",
+   "level": 60
+  },
+  "isOpenWeights": false,
+  "sizeClass": "large",
+  "parameters": null,
+  "inputModalityImage": true,
+  "inputModalitySpeech": false,
+  "inputModalityVideo": false,
+  "creator": {
+   "id": "e67e56e3-15cd-43db-b679-da4660a69f41",
+   "slug": "openai",
+   "name": "OpenAI",
+   "color": "#1f1f1f",
+   "logo": "/img/logos/openai.svg"
+  },
+  "intelligenceIndex": 62.189304109902,
+  "score": 0.467980295566502,
+  "evalComputeProxy": null,
+  "refusalRate": 0.36363636363636365
+ }
+]
