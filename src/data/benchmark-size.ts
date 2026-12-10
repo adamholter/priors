@@ -183,7 +183,7 @@ const RESEARCHED: Record<string, BenchmarkSize> = {
   "epoch-simpleqa-verified": {"tasks":1000,"url":"https://epoch.ai/benchmarks/simpleqa-verified"},
   "epoch-swe-bench-verified": {"tasks":484,"url":"https://epoch.ai/benchmarks/swe-bench-verified"},
   "frontier-design": {"tasks":4311,"votes":true,"url":"https://contralabs.com/frontierdesign/leaderboard"},
-  "frontier-rsi": {"tasks":27,"runs":2,"url":"https://frontier-rsi.org/"},
+  "frontier-rsi": {"tasks":27,"runs":4,"url":"https://frontier-rsi.org/"},
   "frontiercode-1.1-main": {"tasks":100,"runs":5,"url":"https://cognition.com/blog/frontier-code"},
   "frontiercode-2.0-main": {"tasks":132,"url":"https://cognition.com/frontiercode"},
   "frontiermath-erdos": {"tasks":68,"url":"https://epoch.ai/benchmarks/frontiermath-erdos"},

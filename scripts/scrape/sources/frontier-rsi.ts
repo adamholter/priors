@@ -1,9 +1,11 @@
 /**
  * FrontierRSI (Abundant, frontier-rsi.org): can an agent do the research and engineering that improves AI? 27 open-ended tasks on real GPUs
- * across pre-training, agentic post-training, inference and GPU kernels, two trials each. A trial's reward is relative to the best valid trial
- * from any model on that task: the best scores 1 and 10% or more worse scores 0. The site's `data.js` holds every task's results, and the score
- * here is computed as its page does: the mean over tasks of each model's avg@2. Each task area is a variant. Published costs cover all trials,
- * so `costUsd` is the cost per trial, given only when none of that model's cost is imputed or estimated. A model missing a task is left out.
+ * across pre-training, agentic post-training, inference and GPU kernels, four trials each since v1.01. A trial's reward is relative to the
+ * best valid trial from any model on that task: the best scores 1 and 10% or more worse scores 0. The site's `data.js` holds every task's
+ * results, and the score here is computed as its page does: the mean over tasks of each model's avg@N (N read from the trials). Each task area
+ * is a variant. Published costs cover all trials, so `costUsd` is the cost per trial, given only when none of that model's cost is imputed or
+ * estimated. A model missing a task is left out. The version label (v1.1 since 2026-11-30) and the last update come from the changelog in the
+ * site's `app.js` (`var changes = [[date, version, text, links], ...]`, newest first).
  */
 import type { Benchmark, RawRow, ScrapeResult, Source } from "../../../src/data/types";
 
@@ -24,15 +26,34 @@ export function readRsiData(js: string): RsiData {
   return data;
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** The newest changelog entry's date and the newest entry that names a version. Undefined when the changelog is not found. */
+export function readChangelog(appJs: string): { version?: string; lastUpdated?: string } | undefined {
+  const list = appJs.slice(appJs.indexOf("var changes"));
+  if (!appJs.includes("var changes")) return undefined;
+  const entries = [...list.matchAll(/\[\s*'([A-Z][a-z]{2}) (\d{1,2}), (\d{4})',\s*'([^']*)'/g)];
+  if (!entries.length) return undefined;
+  const iso = (m: RegExpMatchArray) => { const mo = MONTHS.indexOf(m[1]) + 1; return mo ? `${m[3]}-${String(mo).padStart(2, "0")}-${m[2].padStart(2, "0")}` : undefined; };
+  const versioned = entries.find((m) => /^v?\d+(\.\d+)*$/.test(m[4].trim()));
+  return { version: versioned?.[4].trim().replace(/^v/, ""), lastUpdated: iso(entries[0]) };
+}
+
+/** Trials per task and model, the most common count (4 since v1.01). */
+const trialsPerTask = (tasks: Task[]) => {
+  const n = new Map<number, number>();
+  for (const t of tasks) for (const r of t.models) { const k = r.trials?.length ?? 0; if (k) n.set(k, (n.get(k) ?? 0) + 1); }
+  return [...n].sort((a, b) => b[1] - a[1])[0]?.[0];
+};
+
 const scoreOf = (tasks: Task[], model: string) => {
   const found = tasks.map((t) => t.models.find((r) => r.model === model));
   return found.every((r) => typeof r?.avg === "number") ? +(found.reduce((sum, r) => sum + r!.avg!, 0) / tasks.length * 100).toFixed(2) : null;
 };
 
-export function parseFrontierRsi(data: RsiData): { rows: RawRow[]; benchmarks: Benchmark[]; skipped: string[] } {
-  const models = [...new Set(data.tasks.flatMap((t) => t.models.map((r) => r.model)))], rows: RawRow[] = [], skipped: string[] = [];
+export function parseFrontierRsi(data: RsiData, log?: { version?: string; lastUpdated?: string }): { rows: RawRow[]; benchmarks: Benchmark[]; skipped: string[] } {
+  const k = trialsPerTask(data.tasks), avg = k ? `avg@${k}` : "the average", models = [...new Set(data.tasks.flatMap((t) => t.models.map((r) => r.model)))], rows: RawRow[] = [], skipped: string[] = [];
   const base = { sourceId: "frontier-rsi", url: SITE, unit: "percent", higherIsBetter: true, category: "science", categories: ["science", "coding", "agentic"], normalization: { kind: "linear", min: 0, max: 100 }, eligibleForDefault: false, defaultWeight: 0 } satisfies Partial<Benchmark>;
-  const benchmarks: Benchmark[] = [{ ...base, id: FRONTIER_RSI_ID, name: "FrontierRSI", shortName: "FrontierRSI", description: `${data.tasks.length} open-ended AI research and engineering tasks on real GPUs, two trials each. Each trial is scored against the best result any model reached on that task.` }];
+  const benchmarks: Benchmark[] = [{ ...base, id: FRONTIER_RSI_ID, name: "FrontierRSI", shortName: "FrontierRSI", description: `${data.tasks.length} open-ended AI research and engineering tasks on real GPUs, ${k ?? "several"} trials each. Each trial is scored against the best result any model reached on that task.`, ...(log?.version ? { version: log.version } : {}), ...(log?.lastUpdated ? { lastUpdated: log.lastUpdated } : {}) }];
   const areas = data.categories.map((c) => ({ ...c, id: `${FRONTIER_RSI_ID}-${c.id}`, source: c.id, tasks: data.tasks.filter((t) => t.category === c.id) })).filter((c) => c.tasks.length);
   for (const a of areas) benchmarks.push({ ...base, id: a.id, name: `FrontierRSI: ${a.name}`, shortName: `RSI ${a.name}`, description: a.blurb ?? a.name, variantOf: FRONTIER_RSI_ID, variantLabel: a.name });
   for (const model of models) {
@@ -42,8 +63,8 @@ export function parseFrontierRsi(data: RsiData): { rows: RawRow[]; benchmarks: B
     const clean = cost && cost.total_usd! > 0 && cost.tasks_with_cost === data.tasks.length && !cost.tasks_imputed && !cost.trials_without_cost && !cost.estimated && !cost.rebuilt && trials > 0;
     const common = { modelLabel: model, effort: first.effort, labHint: meta?.lab, harness: first.harness, sourceUrl: SITE };
     const byArea = Object.fromEntries(areas.map((a) => [a.source, scoreOf(a.tasks, model)]));
-    rows.push({ ...common, benchmarkId: FRONTIER_RSI_ID, value, ...(clean ? { costUsd: +(cost.total_usd! / trials).toFixed(4) } : {}), note: `avg@2 over ${data.tasks.length} tasks in ${first.harness ?? "its harness"}`, details: { trials, totalCostUsd: cost?.total_usd, costMeasured: !!clean, areas: byArea } });
-    for (const a of areas) { const v = byArea[a.source]; if (v != null) rows.push({ ...common, benchmarkId: a.id, value: v, note: `avg@2 over ${a.tasks.length} ${a.name} tasks` }); }
+    rows.push({ ...common, benchmarkId: FRONTIER_RSI_ID, value, ...(clean ? { costUsd: +(cost.total_usd! / trials).toFixed(4) } : {}), note: `${avg} over ${data.tasks.length} tasks in ${first.harness ?? "its harness"}`, details: { trials, totalCostUsd: cost?.total_usd, costMeasured: !!clean, areas: byArea } });
+    for (const a of areas) { const v = byArea[a.source]; if (v != null) rows.push({ ...common, benchmarkId: a.id, value: v, note: `${avg} over ${a.tasks.length} ${a.name} tasks` }); }
   }
   return { rows, benchmarks, skipped };
 }
@@ -51,9 +72,11 @@ export function parseFrontierRsi(data: RsiData): { rows: RawRow[]; benchmarks: B
 const source: Source = {
   id: "frontier-rsi", name: "FrontierRSI", url: SITE,
   async scrape(ctx): Promise<ScrapeResult> {
-    const js = await ctx.fetchText(`${SITE}data.js`), data = readRsiData(js), { rows, benchmarks, skipped } = parseFrontierRsi(data);
+    const js = await ctx.fetchText(`${SITE}data.js`), data = readRsiData(js), app = await ctx.fetchText(`${SITE}app.js`), log = readChangelog(app);
+    if (!log?.version) ctx.log("FrontierRSI: no version label in the app.js changelog");
+    const { rows, benchmarks, skipped } = parseFrontierRsi(data, log);
     if (rows.filter((r) => r.benchmarkId === FRONTIER_RSI_ID).length < 5) throw new Error("FrontierRSI: fewer than 5 complete models");
-    return { benchmarks, rows, raw: { "data.js": js }, notes: [`${rows.filter((r) => r.benchmarkId === FRONTIER_RSI_ID).length} models over ${data.tasks.length} tasks${skipped.length ? `; incomplete: ${skipped.join(", ")}` : ""}`] };
+    return { benchmarks, rows, raw: { "data.js": js, "app.js": app }, notes: [`v${log?.version ?? "?"}, ${rows.filter((r) => r.benchmarkId === FRONTIER_RSI_ID).length} models over ${data.tasks.length} tasks${skipped.length ? `; incomplete: ${skipped.join(", ")}` : ""}`] };
   },
 };
 export default source;

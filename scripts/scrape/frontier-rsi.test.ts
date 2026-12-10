@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizeLabel } from "../../src/data/normalize";
-import { FRONTIER_RSI_ID, parseFrontierRsi, readRsiData, type RsiData } from "./sources/frontier-rsi";
+import { FRONTIER_RSI_ID, parseFrontierRsi, readChangelog, readRsiData, type RsiData } from "./sources/frontier-rsi";
 
 const row = (model: string, avg: number | null) => ({ model, harness: "Codex", effort: "max", avg, trials: [{}, {}] });
 const data = (extra: Partial<RsiData> = {}): RsiData => ({
@@ -20,6 +20,15 @@ describe("FrontierRSI", () => {
   it("gives a cost per trial only when none of it is imputed", () => {
     const main = parseFrontierRsi(data()).rows.filter((r) => r.benchmarkId === FRONTIER_RSI_ID);
     expect(main.map((r) => r.costUsd)).toEqual([2, undefined]);
+  });
+  it("reads the version and last update from the site's changelog", () => {
+    const app = `var changes = [\n      ['Dec 5, 2026', '', 'Added a section and updated the scores.', []],\n      ['Dec 3, 2026', '', 'Added MiniMax M4 results.', []],\n      ['Nov 30, 2026', 'v1.1', 'Updated 8 tasks.', []],\n      ['Nov 18, 2026', 'v1', 'Launch.', []]];`;
+    expect(readChangelog(app)).toEqual({ version: "1.1", lastUpdated: "2026-12-05" });
+    expect(readChangelog("var x = 1;")).toBeUndefined();
+    const { benchmarks, rows } = parseFrontierRsi(data(), readChangelog(app));
+    expect(benchmarks[0]).toMatchObject({ version: "1.1", lastUpdated: "2026-12-05" });
+    expect(benchmarks[0].description).toMatch(/2 trials each/);
+    expect(rows[0].note).toMatch(/^avg@2 over 2 tasks/);
   });
   it("reads the data file and refuses one that disagrees with itself", () => {
     expect(readRsiData(`window.FRSI = ${JSON.stringify(data())};`).tasks).toHaveLength(2);

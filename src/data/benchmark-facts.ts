@@ -476,6 +476,9 @@ const OVERRIDES: Record<string, BenchmarkFacts> = {
   // Added 2026-12-09 by hand from the Hugging Face card (DataOriginai/originbench-1.0): only 10 sample tasks are in the repo, with
   // tests and reference solutions; the other 102 need evaluation access from DataOrigin. Hidden tests grade every run, no model judge.
   "originbench-1.0": { test: "partial", testNote: "10 of the 112 tasks are public on Hugging Face with their hidden tests and reference solutions, one per tier and workflow; the other 102 need evaluation access from DataOrigin.", testUrl: "https://huggingface.co/datasets/DataOriginai/originbench-1.0", released: "2026-12", grading: "automatic", gradingNote: "Hidden tests grade the final code; a run counts only at exactly 1.0. No model judge and no patch similarity." },
+  // Added 2026-12-10: v1.1 (frontier-rsi.org changelog, 2026-11-30) regraded 8 tasks after Open Benchmark Review flagged noisy grading;
+  // OBR's review now marks it Verified with 0 of 27 tasks defective. The blog report (abundant.ai/blog/frontier-rsi, 2026-12-09) open-sources 8 tasks.
+  "frontier-rsi": { released: "2026-11-30", gradingNote: "Each trial's result is measured on the task's own metric and scored against the best valid trial any model reached. Open Benchmark Review checked all 27 tasks and found none defective (Verified)." },
 };
 
 export const BENCHMARK_FACTS: Record<string, BenchmarkFacts> = { ...RESEARCHED, ...Object.fromEntries(Object.entries(OVERRIDES).map(([id, f]) => [id, { ...RESEARCHED[id], ...f }])) };
