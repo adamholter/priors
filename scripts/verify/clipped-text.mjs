@@ -6,10 +6,25 @@
  * box at line-height 1). A line wholly outside is a deliberate hide (line clamps, collapsed panels, sr-only)
  * and passes; so does sideways clipping, which is what an ellipsis is for. Scroll boxes are skipped.
  *
+ * It first waits for the page's finite animations and transitions to end (up to 4s): labels mid-slide are cut for a frame on
+ * purpose. Then it measures twice, 700ms apart, and reports only what is cut both times.
+ *
  *   import { clippedText } from "./clipped-text.mjs";
  *   const bad = await clippedText(page); // [{ text, selector, cut }]
  */
 export async function clippedText(page, { tolerance = 1 } = {}) {
+  await page.evaluate(() => Promise.race([
+    Promise.all(document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)).map((a) => a.finished.catch(() => {}))),
+    new Promise((r) => setTimeout(r, 4000)),
+  ]));
+  const first = await measure(page, tolerance);
+  if (!first.length) return first;
+  await page.waitForTimeout(700);
+  const again = new Set((await measure(page, tolerance)).map((c) => `${c.selector}|${c.text}`));
+  return first.filter((c) => again.has(`${c.selector}|${c.text}`));
+}
+
+function measure(page, tolerance) {
   return page.evaluate((tol) => {
     const out = [];
     const clips = (el) => {
