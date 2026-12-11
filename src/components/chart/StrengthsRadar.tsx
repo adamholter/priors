@@ -18,7 +18,7 @@ import { radarHtml } from "./embed";
 import { Radar, RadarSwatch } from "./Radar";
 import { RadarModal } from "./RadarModal";
 import { formatValue, RADAR_MIN_AXES, type RadarModel, type RadarNorm } from "./radar-data";
-import { BARS_TOP, CATEGORY_SPOKE, DEFAULT_RADAR, effortName, RADAR_ANCHOR, RADAR_NORMS, RADAR_PALETTES, RADAR_TOP, radarEffortRows, radarEfforts, radarModelsFor, radarParams, radarRows, radarSeries, radarSvg, readRadarParams, selectedModels, type RadarColors, type RadarCompare, type RadarEffort, type RadarSeries, type RadarSettings, type RadarSpokes, type RadarView } from "./radar-view";
+import { BARS_TOP, CATEGORY_SPOKE, DEFAULT_RADAR, effortName, RADAR_ANCHOR, RADAR_NORMS, RADAR_PALETTES, RADAR_TOP_LABS, radarEffortRows, radarEfforts, radarModelsFor, radarParams, radarRows, radarSeries, radarSvg, readRadarParams, selectedModels, type RadarColors, type RadarCompare, type RadarEffort, type RadarSeries, type RadarSettings, type RadarSpokes, type RadarView } from "./radar-view";
 import styles from "./ChartSettings.module.css";
 import "./radar.css";
 
@@ -36,7 +36,7 @@ function linkedHere(anchor: string) {
 
 /**
  * Overlaid radar of the top models across the index's benchmarks, plus one small radar per model.
- * Selection follows the live top 4 until the user picks models; then their picks stick.
+ * Selection follows the best model of each of the top 3 labs until the user picks models; then their picks stick.
  * Settings travel in chart links (rm/rs/rc/rk/rmed) so a shared link reproduces the view and its card.
  */
 export function StrengthsRadar({ ranked, benchmarks, labs, snapshot, config, anchor = RADAR_ANCHOR }: { ranked: RankedVariant[]; benchmarks: IndexResult["benchmarks"]; labs: Lab[]; snapshot: Snapshot; config: IndexConfig; anchor?: string }) {
@@ -65,8 +65,8 @@ export function StrengthsRadar({ ranked, benchmarks, labs, snapshot, config, anc
   const byEffort = useMemo(() => effort === "best" ? undefined : radarEffortRows(snapshot, config, best, benchmarks, effort), [snapshot, config, best, benchmarks, effort]);
   const rows = byEffort && effort !== "layers" ? byEffort.rows : best;
   const efforts = useMemo(() => radarEfforts(snapshot, best), [snapshot, best]);
-  // Until the user picks models, the radar follows the top 4 and the bar charts the top 8.
-  const selected = useMemo(() => { const order = rows.map((r) => ({ id: r.model.id })); return view === "bars" && !settings.models ? order.slice(0, BARS_TOP).map((m) => m.id) : selectedModels(order, settings.models); }, [rows, settings.models, view]);
+  // Until the user picks models, the radar follows the best model of each of the top 3 labs and the bar charts the top 8.
+  const selected = useMemo(() => { const order = rows.map((r) => ({ id: r.model.id, labId: r.model.labId })); return view === "bars" && !settings.models ? order.slice(0, BARS_TOP).map((m) => m.id) : selectedModels(order, settings.models); }, [rows, settings.models, view]);
   const { axes, models, median, spokes, canGroup } = useMemo(() => radarModelsFor(rows, benchmarks, norm, settings.spokes, selected, byEffort?.layers), [rows, benchmarks, norm, settings.spokes, selected, byEffort]);
   const byCategory = spokes === "categories", noun = byCategory ? "categories" : "benchmarks";
   const byId = useMemo(() => new Map(models.map((m) => [m.id, m])), [models]);
@@ -131,7 +131,7 @@ export function StrengthsRadar({ ranked, benchmarks, labs, snapshot, config, anc
       <button type="button" aria-pressed={view === "radar"} title="Radar" onClick={() => update({ view: "radar" })}><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" aria-hidden="true"><path d="M8 1.5 14 6l-2.3 7.5H4.3L2 6z" /><path d="M8 5.5 10.6 7.4 9.6 10.5H6.4l-1-3.1z" /></svg></button>
       <button type="button" aria-pressed={view === "bars"} title={byCategory ? "A bar chart per category" : "A bar chart per benchmark"} onClick={() => update({ view: "bars" })}><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="2" y="3" width="3" height="11" /><rect x="6.5" y="6" width="3" height="8" /><rect x="11" y="9" width="3" height="5" /></svg></button>
     </div>
-    <RadarSettingsMenu view={view} topN={view === "bars" ? BARS_TOP : RADAR_TOP} models={models} series={series} selected={selected} onToggle={toggle} onTop={() => setAll(undefined)} onNone={() => setAll([])} labColor={colorOfLab}
+    <RadarSettingsMenu view={view} top={view === "bars" ? `Top ${BARS_TOP}` : `Top ${RADAR_TOP_LABS} labs`} models={models} series={series} selected={selected} onToggle={toggle} onTop={() => setAll(undefined)} onNone={() => setAll([])} labColor={colorOfLab}
       norm={norm} onNorm={(n) => update({ norm: n })} colorMode={colors} onColorMode={(c) => update({ colors: c })} showMedian={showMedian} onShowMedian={(v) => update({ median: v })} compare={compare} onCompare={(c) => update({ compare: c })} spokes={spokes} canGroup={canGroup} onSpokes={(s) => update({ spokes: s })} />
   </>;
   const exportRows = () => series.flatMap((s) => { const m = byId.get(s.id)!; return axes.map((a, i) => ({ model: s.name, rank: m.rank, index_score: +m.score.toFixed(2), benchmark: a.name, share_pct: +a.share.toFixed(1), value: m.points[i].value == null ? null : +(m.points[i].raw ?? m.points[i].value!).toFixed(3), radius: m.points[i].r == null ? null : +m.points[i].r!.toFixed(3), estimated: m.points[i].estimated })); });
@@ -200,8 +200,8 @@ function RadarPlot({ draw, svgRef }: { draw: (pal: ReturnType<typeof useChartPal
   return <div data-testid="svg-shot" style={{ lineHeight: 0 }} dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
-function RadarSettingsMenu({ view, topN, models, series, selected, onToggle, onTop, onNone, labColor, norm, onNorm, colorMode, onColorMode, showMedian, onShowMedian, compare, onCompare, spokes, canGroup, onSpokes }: {
-  view: RadarView; topN: number;
+function RadarSettingsMenu({ view, top, models, series, selected, onToggle, onTop, onNone, labColor, norm, onNorm, colorMode, onColorMode, showMedian, onShowMedian, compare, onCompare, spokes, canGroup, onSpokes }: {
+  view: RadarView; top: string;
   models: RadarModel[]; series: RadarSeries[]; selected: string[]; onToggle: (id: string) => void; onTop: () => void; onNone: () => void; labColor: (m: RadarModel) => string;
   norm: RadarNorm; onNorm: (n: RadarNorm) => void; colorMode: RadarColors; onColorMode: (c: RadarColors) => void;
   showMedian: boolean; onShowMedian: (v: boolean) => void; compare: RadarCompare; onCompare: (v: RadarCompare) => void;
@@ -225,7 +225,7 @@ function RadarSettingsMenu({ view, topN, models, series, selected, onToggle, onT
       </div>
       <div className={styles.body} role="tabpanel" aria-labelledby={`${id}-${tab}-tab`}>
         {tab === "models" ? <>
-          <div className={styles.modelCount}><span>{selected.length} of {models.length} {view === "bars" ? "charted" : "on the radar"}</span><button type="button" onClick={onTop}>Top {topN}</button><button type="button" onClick={onNone}>None</button></div>
+          <div className={styles.modelCount}><span>{selected.length} of {models.length} {view === "bars" ? "charted" : "on the radar"}</span><button type="button" onClick={onTop}>{top}</button><button type="button" onClick={onNone}>None</button></div>
           <input type="search" className={styles.search} aria-label="Search models" placeholder="Search models" value={query} onChange={(e) => setQuery(e.target.value)} />
           {view === "radar" && selected.length > 6 && <p className="rl-menu-warn">More than 6 overlaid shapes get hard to read. The small radars still show each one.</p>}
           <div className={styles.modelList}>{list.map((m) => { const s = seriesOf.get(m.id);

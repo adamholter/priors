@@ -20,7 +20,7 @@ export interface RadarSeries { id: string; name: string; color: string; dash?: s
 export type RadarEffort = "best" | "layers" | Exclude<Effort, "default">;
 export type RadarCompare = "leader" | "median";
 export type RadarColors = "lab" | "distinct";
-/** `models` is a user pick; undefined follows the live top 4. */
+/** `models` is a user pick; undefined follows the best model of each of the top 3 labs. */
 export type RadarView = "radar" | "bars";
 /** What a spoke is: one benchmark, or every benchmark of a category rolled into one. */
 export type RadarSpokes = "benchmarks" | "categories";
@@ -31,7 +31,8 @@ export const RADAR_MAX_BENCHMARK_SPOKES = 12;
 /** Id prefix of a category spoke, which stands for several benchmarks. */
 export const CATEGORY_SPOKE = "cat:";
 export const DEFAULT_RADAR: RadarSettings = { norm: "field", compare: "leader", colors: "lab", median: true, view: "radar" };
-export const RADAR_TOP = 4;
+/** The radar's default: the best model from each of the top labs. More than three overlaid shapes stop being readable. */
+export const RADAR_TOP_LABS = 3;
 /** Per-benchmark bar charts have room for more models than overlaid shapes do. */
 export const BARS_TOP = 8;
 export const RADAR_ANCHOR = "strengths";
@@ -196,9 +197,16 @@ export function radarSeries(models: RadarModel[], selected: string[], colors: Ra
   });
 }
 
-export function selectedModels(models: { id: string }[], picked?: string[]) {
-  const known = new Set(models.map((m) => m.id));
-  return picked ? picked.filter((id) => known.has(id)) : models.slice(0, RADAR_TOP).map((m) => m.id);
+/** `models` best first. A user pick is kept as far as the models still exist; otherwise the first model of each lab, for the top 3 labs. */
+export function selectedModels(models: { id: string; labId: string }[], picked?: string[]) {
+  if (picked) { const known = new Set(models.map((m) => m.id)); return picked.filter((id) => known.has(id)); }
+  const labs = new Set<string>(), out: string[] = [];
+  for (const m of models) {
+    if (labs.has(m.labId)) continue;
+    labs.add(m.labId); out.push(m.id);
+    if (out.length === RADAR_TOP_LABS) break;
+  }
+  return out;
 }
 
 /* ---------------- static SVG ---------------- */
@@ -282,7 +290,7 @@ export function radarSnapshotView(snapshot: Snapshot, config: IndexConfig, setti
   const best = radarRows(snapshot, config, r.ranked, r.benchmarks);
   const byEffort = settings.effort && settings.effort !== "best" ? radarEffortRows(snapshot, config, best, r.benchmarks, settings.effort) : undefined;
   const rows = byEffort?.rows ?? best;
-  const { axes, models, median } = radarModelsFor(rows, r.benchmarks, settings.norm, settings.spokes, selectedModels(rows.map((x) => ({ id: x.model.id })), settings.models), byEffort?.layers);
+  const { axes, models, median } = radarModelsFor(rows, r.benchmarks, settings.norm, settings.spokes, selectedModels(rows.map((x) => ({ id: x.model.id, labId: x.model.labId })), settings.models), byEffort?.layers);
   const labs = new Map(snapshot.labs.map((l) => [l.id, l]));
   const series = radarSeries(models, selectedModels(models, settings.models), settings.colors, dark, (id) => { const lab = labs.get(id); return lab ? labColor(lab) : "#A3A39B"; });
   return { axes, models, median, series, ghost: settings.median ? median : undefined, meta: new Map(models.map((m) => [m.id, { rank: m.rank, score: m.score }])) };
