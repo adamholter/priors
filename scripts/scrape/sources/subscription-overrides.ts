@@ -430,6 +430,19 @@ const tencentTokenPlan = (tier: string, feeUsd: number, credits: number): Budget
 export const G62_PER_PERCENT = { astra: (95.5 + 95.9) / 2 / 25, sol: 121.4 / 25 };
 
 /**
+ * GPT-6.3 Astra (11 December 2026) keeps GPT-6.2 Astra's API prices, and OpenAI gives it 3 times GPT-6.2 Astra's usage on Plus, Pro and Business
+ * (openai.com/index/introducing-gpt-6-3-astra; Codex lead Tibo Sottiaux: "3X usage in the paid plans compared to previous Astra models"). Until it
+ * is measured, a percent of the weekly limit buys 3 times the API dollars measured for GPT-6.2 Astra on 27 November.
+ */
+const ASTRA_LIST = { input: 8, cached: 0.4, output: 40 };
+export const G63_ASTRA_PER_PERCENT = 3 * G62_PER_PERCENT.astra;
+const G63_ASTRA_CAVEAT: PlanCaveat = {
+  label: "Preliminary",
+  short: "OpenAI's stated 3x of GPT-6.2 Astra's measured usage; not measured yet",
+  note: "OpenAI gives GPT-6.3 Astra 3 times GPT-6.2 Astra's usage on ChatGPT Plus, Pro and Business, at the same API prices. Priors measured GPT-6.2 Astra on 27 November 2026; GPT-6.3 Astra's figure is that times 3 until it is measured.",
+};
+
+/**
  * The X Subscription (2026-10-12) replaced SuperGrok: one weekly pool for Grok, Cursor and X, sold as Plus $8, Premium $30, Super $100 and Ultra $200
  * (X's plans table, reported by @mattyp on 23 November; the same prices are on Cursor's pricing page). xAI publishes the pool only as multiples of Plus
  * (1x, 4x, 15x, 50x) and meters it at each model's API price (docs.grok.com/build/agents-window/models-and-pricing; a Cursor moderator: "counted by each
@@ -507,9 +520,13 @@ function chatgptGpt62(): BudgetPlan[] {
   return plans.map(([planId, plan, feeUsd, multiple]): BudgetPlan => ({
     planId, plan, channel: "OpenAI", feeUsd, budgetUsd: 100 * 4 * multiple / 10, confidence: planId === "chatgpt_pro_10x" ? "high" : "medium", source: "https://developers.openai.com/codex/pricing", checked: "2026-11-27", supersedes: true, exactIds: true,
     note: `Measured for Priors on 27 November 2026, after OpenAI fixed GPT-6.2's launch billing (26 November): on a ChatGPT Pro 10x account, one percent of the weekly limit took $${G62_PER_PERCENT.astra.toFixed(2)} of GPT-6.2 Astra or $${G62_PER_PERCENT.sol.toFixed(2)} of GPT-6.2 Sol at API prices, uncached or cached alike (cache reads count at OpenAI's published credit rates). That is about as many tokens as Real API Pricing measured for GPT-6 Astra, and about two thirds of what it measured for GPT-6.1 Sol. ${planId === "chatgpt_pro_10x" ? "" : `Scaled from Pro 10x by OpenAI's multiple (${multiple} times Plus). `}Four weeks a month. Each figure is good to about 5%.`,
-    models: rows.map(([slug, name, list]) => ({ model: `gpt-6.2-${slug}`, display: `GPT 6.2 ${name}`, vendor: "OpenAI", list, input: list.input / G62_PER_PERCENT[slug], cached: list.cached / G62_PER_PERCENT[slug], output: list.output / G62_PER_PERCENT[slug] })),
+    models: [
+      ...rows.map(([slug, name, list]) => ({ model: `gpt-6.2-${slug}`, display: `GPT 6.2 ${name}`, vendor: "OpenAI", list, input: list.input / G62_PER_PERCENT[slug], cached: list.cached / G62_PER_PERCENT[slug], output: list.output / G62_PER_PERCENT[slug] })),
+      { model: "gpt-6.3-astra", display: "GPT 6.3 Astra", vendor: "OpenAI", list: ASTRA_LIST, input: ASTRA_LIST.input / G63_ASTRA_PER_PERCENT, cached: ASTRA_LIST.cached / G63_ASTRA_PER_PERCENT, output: ASTRA_LIST.output / G63_ASTRA_PER_PERCENT, preliminary: G63_ASTRA_CAVEAT },
+    ],
   }));
 }
+
 
 /**
  * Devin Max ($200 a month) has only a weekly quota, shown in whole percents. Measured on 23 November 2026 (~/Projects/devin-quota): each model at

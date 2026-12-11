@@ -143,7 +143,7 @@ describe("Real API Pricing subscriptions", () => {
   });
   const computed = rows.filter((r) => !(r.details as { source?: string; sameAs?: string }).source && !(r.details as { sameAs?: string }).sameAs && r.sourceUrl !== VIBE);
   it("keeps one row per model, with no metered APIs or unmetered promos", () => {
-    expect(computed.filter((r) => !(r.details as unknown as SubscriptionDetails).listOnly).map((r) => r.modelLabel)).toEqual(["GPT 5.6 Sol", "Claude Opus 5.5", "Claude Fable 5", "GLM 5.3 FlashX", "Gemini 4 Argon", "Grok 4.7", "Grok 4.6", "Grok 4.5", "Hy4", "Hy4 preview", "GPT 6.2 Astra", "GPT 6.2 Sol", "Qwen3.7 Max"]);
+    expect(computed.filter((r) => !(r.details as unknown as SubscriptionDetails).listOnly).map((r) => r.modelLabel)).toEqual(["GPT 5.6 Sol", "Claude Opus 5.5", "Claude Fable 5", "GLM 5.3 FlashX", "Gemini 4 Argon", "Grok 4.7", "Grok 4.6", "Grok 4.5", "Hy4", "Hy4 preview", "GPT 6.2 Astra", "GPT 6.2 Sol", "GPT 6.3 Astra", "Qwen3.7 Max"]);
     expect(row("GPT 5.6 Sol").details).toMatchObject({ plans: [{ plan: "Cursor Ultra, legacy" }, { plan: "ChatGPT Pro 20x" }, { plan: "ChatGPT Pro 500" }, { plan: "ChatGPT Pro 10x" }, { plan: "ChatGPT Plus" }] });
   });
   it("marks Cursor's old plans as legacy, lists them on other labs' models, and never prices those models on them", () => {
@@ -350,7 +350,7 @@ describe("Real API Pricing subscriptions", () => {
     const ctx = { fetchText: async (url: string) => JSON.stringify(files[url.split("/").pop()!]) } as unknown as Parameters<typeof source.scrape>[0];
     const r = await source.scrape(ctx);
     expect(r.benchmarks[0]).toMatchObject({ id: SUBSCRIPTION_BENCHMARK, unit: "usd", proxy: true, defaultWeight: 0, eligibleForDefault: false, lastUpdated: "2026-10-08" });
-    expect(r.rows.filter((x) => !(x.details as unknown as SubscriptionDetails | undefined)?.listOnly)).toHaveLength(8 + 7 + 2 + 1 + 3 + 2 + 3); // + Grok 4.7, 4.6 and 4.5 on the X Subscription budgets. + Gemini 4 Neon and the Qwen plan usage rows, added even before a plan row exists. // Carbon is absent without a Flash Ultra measurement. + Mistral Vibe Pro's rows (four Mistral models, GLM 5.2, GLM 5.3 Flash, DeepSeek V4.1 Flash 1017), Tencent Token Plan's Hy4 and Hy4 preview, Fable 5.2's measured share, GPT-6.2 Astra and Sol on ChatGPT plans (measured for Priors). Hydrogen is absent without a Flash shared-pool measurement
+    expect(r.rows.filter((x) => !(x.details as unknown as SubscriptionDetails | undefined)?.listOnly)).toHaveLength(8 + 7 + 2 + 1 + 3 + 2 + 3 + 1); // + Grok 4.7, 4.6 and 4.5 on the X Subscription budgets. + Gemini 4 Neon and the Qwen plan usage rows, added even before a plan row exists. // Carbon is absent without a Flash Ultra measurement. + Mistral Vibe Pro's rows (four Mistral models, GLM 5.2, GLM 5.3 Flash, DeepSeek V4.1 Flash 1017), Tencent Token Plan's Hy4 and Hy4 preview, Fable 5.2's measured share, GPT-6.2 Astra and Sol on ChatGPT plans (measured for Priors), GPT-6.3 Astra at OpenAI's 3x of GPT-6.2 Astra. Hydrogen is absent without a Flash shared-pool measurement
     expect(Object.keys(r.raw)).toEqual(["points.json", "conventions.json", "channel-colors.json"]);
   });
 });
@@ -432,6 +432,17 @@ describe("The X Subscription", () => {
   it("marks the SuperGrok plans legacy and prices Grok on an X plan", () => {
     expect(plans.map((p) => p.plan)).toEqual(expect.arrayContaining(["SuperGrok, legacy", "SuperGrok Plus, legacy", "SuperGrok Heavy, legacy"]));
     expect((row.details as unknown as SubscriptionDetails).plan).toMatch(/^X /);
+  });
+});
+
+describe("GPT-6.3 Astra on ChatGPT plans", () => {
+  it("gets 3 times GPT-6.2 Astra's measured usage, marked preliminary", async () => {
+    const { BUDGET_PLANS, G62_PER_PERCENT, G63_ASTRA_PER_PERCENT } = await import("./sources/subscription-overrides");
+    expect(G63_ASTRA_PER_PERCENT).toBeCloseTo(3 * G62_PER_PERCENT.astra, 10);
+    const pro = BUDGET_PLANS.find((p) => p.planId === "chatgpt_pro_10x")!;
+    const m62 = pro.models.find((m) => m.model === "gpt-6.2-astra")!, m63 = pro.models.find((m) => m.model === "gpt-6.3-astra")!;
+    expect(m62.input / m63.input).toBeCloseTo(3, 10);
+    expect(m63.preliminary?.label).toBe("Preliminary");
   });
 });
 
