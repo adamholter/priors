@@ -53,7 +53,7 @@ function SharedImage({ name, initial, base, onClose, plot, onEdit }: EditorProps
   view.split = initial.view?.split;
   const heading = initial.heading ?? initial.title ?? name, lines = heading.split("\n"), plain = lines.join(" ");
   const place = initial.place, plotW = size.w + (place?.pw ?? 0), plotH = size.h + (place?.ph ?? 0), geo = placeGeometry(plotW, plotH, place);
-  const zoom = initial.view?.text ? plotZoom(size.w, size.h, initial.view.text) : 1;
+  const zoom = initial.view?.text ? plotZoom(size.w, size.h, initial.view.text) : initial.view?.pageText ?? 1;
   return <dialog ref={dialog} className="xe xe-viewer" aria-label={plain} onClose={onClose} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
     <div className="xe-viewer-bar">
       <span className="cap">{plain}</span>

@@ -440,6 +440,28 @@ try {
     assert.equal(await page.locator("dialog.dk").count(), 0, "Escape closes the editor");
   };
 
+  await check("scatter editor keeps the plot dimensions and points, and Names shown changes labels", async () => {
+    const chart = page.locator('[data-points][aria-label*="cost per task"]').first();
+    await chart.scrollIntoViewIfNeeded();
+    const plot = (el) => ({ width: el.clientWidth, height: el.clientHeight, points: el.dataset.points });
+    const before = await chart.evaluate(plot);
+    await chart.locator("xpath=ancestor::*[.//div[contains(@class, 'chart-toolbar')]][1]").getByRole("button", { name: /^Edit .* screenshot$/ }).first().click();
+    const ed = page.locator("dialog.dk[open]");
+    try {
+      const picture = ed.locator("[data-points]");
+      await picture.locator("svg").first().waitFor({ state: "attached" });
+      assert.deepEqual(await picture.evaluate(plot), before);
+      assert.equal(await ed.getByTestId("split-plot").count(), 0);
+      await ed.getByRole("button", { name: "Names", exact: true }).click();
+      const slider = ed.getByRole("slider", { name: "Names shown" });
+      await slider.press("Home");
+      await page.waitForTimeout(300);
+      const bare = await picture.locator("svg text").count();
+      await slider.press("End");
+      await page.waitForFunction((n) => document.querySelectorAll("dialog.dk[open] [data-points] svg text").length > n, bare);
+    } finally { await dockClosed(); }
+  });
+
   await check("screenshot editor on the leaderboard: it holds the same models in every shape, drops a removed row, follows the page's settings, and exports at 3x", async () => {
     const { ed, dock, shape } = await openDock("Rankings");
     const shot = ed.getByTestId("rankings-shot");

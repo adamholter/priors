@@ -13,6 +13,7 @@ import { FRAME_H, FRAME_W, frameSvg, scaleSvg, previewCanvas, type ImagePlace } 
 import { answerHeight, answerOption } from "../components/chart/answer-option";
 import type { AnswerChart } from "./answer-chart";
 import { effectiveBasis } from "../data/subscription";
+import { inBox, padBox } from "../components/chart/chart-zoom";
 import { splitSvg } from "../components/chart/split-svg";
 import { modelLabel } from "./metrics";
 import { withSpeedTiers } from "../data/speed-tiers";
@@ -222,13 +223,16 @@ export function linkFrame(q: URLSearchParams): LinkFrame | undefined {
 /** A cost or time per task screenshot link split by lab (`xe`): the same panels the editor draws, at the copied shape. */
 export async function renderSplitPng(spec: ChartSpec, labs: Lab[], pal: ChartPalette, frame: LinkFrame = { w: LINK_W, h: LINK_H }): Promise<Buffer> {
   const over = frame.view ?? {}, outW = Math.min(EDITOR_MAX, Math.max(EDITOR_MIN.w, frame.w)), outH = Math.min(EDITOR_MAX, Math.max(EDITOR_MIN.h, frame.h));
-  const zoom = over.text ? plotZoom(frame.w, frame.h, over.text) : 1, view: ScatterView = { ...DEFAULT_VIEW, labelScale: spec.labelScale, frontier: spec.chart.defaultFrontier ?? DEFAULT_VIEW.frontier };
+  const zoom = over.text ? plotZoom(frame.w, frame.h, over.text) : over.pageText ?? 1, view: ScatterView = { ...DEFAULT_VIEW, labelScale: spec.labelScale, frontier: spec.chart.defaultFrontier ?? DEFAULT_VIEW.frontier };
   for (const [k, v] of Object.entries(over)) if (v !== undefined) (view as unknown as Record<string, unknown>)[k] = v;
   const scale = (over.scale ?? spec.chart.scale) === "log" ? "log" : "linear", xName = scale === "linear" ? spec.chart.xName.replace(/, log| \(log\)/g, "") : spec.chart.xName;
-  const shown = view.paretoOnly ? frontierOf(spec.pts, spec.chart.better) : spec.pts, color = (id: string) => markColor(labs.find((l) => l.id === id)?.color, pal, id) ?? pal.grey;
+  const points = view.paretoOnly ? frontierOf(spec.pts, spec.chart.better) : spec.pts;
+  const box = view.zoomBox;
+  const shown = box && (scale !== "log" || box.x[0] > 0) ? points.filter((p) => inBox(p.x, p.r.score, box)) : points;
+  const color = (id: string) => markColor(labs.find((l) => l.id === id)?.color, pal, id) ?? pal.grey;
   const format = (y: number) => (spec.axis?.format(y) ?? String(+y.toFixed(1))).replace(/\.0(?!\d)/, "");
   let svg = splitSvg(shown.map((p) => ({ id: p.r.variant.id, model: p.r.model.id, name: modelLabel(p.r), lab: p.r.model.labId, x: p.x, score: p.r.score, color: color(p.r.model.labId), tip: "" })), {
-    width: Math.round(outW / zoom), height: Math.round(outH / zoom), better: spec.chart.better, scale, formatX: spec.chart.formatX, formatY: format, xName, yName: spec.axis?.name ?? "Index score", links: view.links, frontier: view.frontier, density: view.density, labelScale: view.labelScale,
+    width: Math.round(outW / zoom), height: Math.round(outH / zoom), better: spec.chart.better, scale, formatX: spec.chart.formatX, formatY: format, xName, yName: spec.axis?.name ?? "Index score", links: view.links, frontier: view.frontier, density: view.nameFraction ?? view.density, labelScale: view.labelScale,
     starred: new Set(featuredPoints(shown, spec.highlight ?? []).map((p) => p.r.variant.id)), labName: (id) => labs.find((l) => l.id === id)?.name ?? id, labColor: color, pal: { bg: pal.bg, ink: pal.ink, ink2: pal.ink2, grey: pal.grey, hair: pal.hair, sans: "Inter, Arial, sans-serif", mono: "JetBrains Mono, Menlo, monospace" },
   });
   if (zoom !== 1) svg = scaleSvg(svg, outW, outH);
@@ -245,18 +249,22 @@ export async function renderFramedPng(spec: ChartSpec, labs: Lab[], pal: ChartPa
   if (!spec.pts.length) return renderChartPng(spec, labs, pal);
   const outW = Math.min(EDITOR_MAX, Math.max(EDITOR_MIN.w, frame.w + (frame.place?.pw ?? 0))), outH = Math.min(EDITOR_MAX, Math.max(EDITOR_MIN.h, frame.h + (frame.place?.ph ?? 0))), over = frame.view ?? {};
   // A scaled picture from the desktop editor draws the chart small and enlarges it, as the editor does.
-  const zoom = over.text ? plotZoom(frame.w, frame.h, over.text) : 1, w = Math.round(outW / zoom), h = Math.round(outH / zoom);
+  const zoom = over.text ? plotZoom(frame.w, frame.h, over.text) : over.pageText ?? 1, w = Math.round(outW / zoom), h = Math.round(outH / zoom);
   // As the page draws it with "Only Pareto-optimal models" on: the frontier of the shown points only.
   if (over.paretoOnly) spec = { ...spec, pts: frontierOf(spec.pts, spec.chart.better) };
   const view: ScatterView = { ...DEFAULT_VIEW, labelScale: spec.labelScale, frontier: spec.chart.defaultFrontier ?? DEFAULT_VIEW.frontier };
   for (const [k, v] of Object.entries(over)) if (v !== undefined) (view as unknown as Record<string, unknown>)[k] = v;
   const chartSpec = spec.chart.scale !== "time" && over.scale ? { ...spec.chart, scale: over.scale, xName: over.scale === "linear" ? spec.chart.xName.replace(/, log| \(log\)/g, "") : spec.chart.xName } : spec.chart;
+  const box = view.zoomBox, context = spec.pts;
+  const crop = box && (chartSpec.scale !== "log" || box.x[0] > 0) ? { range: padBox(box, chartSpec.scale), context } : undefined;
+  if (crop && box) spec = { ...spec, pts: context.filter((p) => inBox(p.x, p.r.score, box)) };
+  const placed = crop ? [...spec.pts, ...context.filter((p) => !spec.pts.includes(p))] : spec.pts;
   const theme = themeFor(pal, staticFonts(pal), over.grid);
   const chart = echarts.init(null, theme, { renderer: "svg", ssr: true, width: w, height: h });
   const highlight: Highlight | undefined = spec.highlight?.length ? { items: spec.highlight, guides: view.guides !== false } : undefined;
   // Names arranged by hand carry their leader lines into the preview, as the downloaded image draws them.
   const labelAt = new Map<string, { x: number; y: number; align: "left" | "right" }>();
-  const opt = scatterOption({ ...chartSpec, axis: spec.axis, xUnit: chartSpec.xLabel, pts: spec.pts, hasTitle: spec.hasTitle, labs, view, pal, narrow: w < 560, width: () => w, height: () => h, onLabel: view.names ? (id, at) => { if (at) labelAt.set(id, at); else labelAt.delete(id); } : undefined, dots: () => { try { return spec.pts.map((p) => { const [x, y] = chart.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [p.x, p.r.score]) as number[]; return { x, y }; }); } catch { return undefined; } }, highlight });
+  const opt = scatterOption({ ...chartSpec, zoom: crop, axis: spec.axis, xUnit: chartSpec.xLabel, pts: spec.pts, hasTitle: spec.hasTitle, labs, view, pal, narrow: w < 560, width: () => w, height: () => h, onLabel: view.names ? (id, at) => { if (at) labelAt.set(id, at); else labelAt.delete(id); } : undefined, dots: () => { try { return placed.map((p) => { const [x, y] = chart.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [p.x, p.r.score]) as number[]; return { x, y }; }); } catch { return undefined; } }, highlight });
   chart.setOption({ ...opt, animation: false });
   if (highlight?.guides) addHighlightGuides(chart, spec.pts, highlight, labs, pal, chartSpec.formatX, spec.axis?.format);
   const leads = [...labelAt].flatMap(([id, at]) => { const p = spec.pts.find((q) => q.r.variant.id === id); const line = p && leaderLine(chart.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [p.x, p.r.score]) as number[], at, pal.grey); return line ? [line] : []; });

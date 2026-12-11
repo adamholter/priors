@@ -53,8 +53,7 @@ const SLOP = 5, TITLE_RISE = 5 / 6, TITLE_LINE = 13 / 12, FOOT_RISE = 8 / 11, FO
 export default function PhoneEditor({ name, initial, base, showScale, onClose, link, plot, defaultScale = "linear", controls = "scatter", splittable, report }: EditorProps & { report: (state: EditorState) => void }) {
   const scatter = controls === "scatter";
   const [start] = useState<Doc>(() => ({
-    // Opened from the page, a chart that can split by lab starts tall, where that is its default; any other keeps the page's shape.
-    ...(splittable && initial.heading === undefined ? { ratio: "4:5", ...sizeForRatio(initial.w, 4 / 5) } : { w: initial.w, h: initial.h, ratio: initial.ratio ?? "free" }),
+    w: initial.w, h: initial.h, ratio: initial.ratio ?? "free",
     theme: initial.theme ?? "site", title: initial.title ?? "", place: { ...PLACE_DEFAULT, ...initial.place }, view: initial.view ?? {} }));
   const [hist, setHist] = useState<History>({ past: [], now: start, future: [] }), doc = hist.now, merged = useRef({ key: "", at: 0 });
   /** One undo step per gesture; a run of the same kind of change (a slider, typing) stays one step. */
@@ -91,7 +90,7 @@ export default function PhoneEditor({ name, initial, base, showScale, onClose, l
   const getSvg = () => provided.current?.() ?? chartRef.current?.renderToSVGString();
 
   const state = (): EditorState => ({ w: doc.w, h: doc.h, ratio: doc.ratio, theme: doc.theme === "site" ? undefined : doc.theme, title: doc.title.trim() || undefined, heading, place: cleanPlace(doc.place),
-    view: { scale: showScale ? view.scale : undefined, frontier: !!view.frontier, links: !!view.links, guides: view.guides !== false, density: view.density, labelScale: view.labelScale, allModels: view.allModels || undefined, paretoOnly: view.paretoOnly || undefined, split: splittable ? split : undefined, names: doc.view.names } });
+    view: { scale: showScale ? view.scale : undefined, frontier: !!view.frontier, links: !!view.links, guides: view.guides !== false, density: view.density, nameFraction: view.nameFraction, zoomBox: view.zoomBox, labelScale: view.labelScale, allModels: view.allModels || undefined, paretoOnly: view.paretoOnly || undefined, split: splittable ? split : undefined, names: doc.view.names } });
   useEffect(() => { report(state()); });
   useEffect(() => { const d = dialog.current; if (d && !d.open) d.showModal(); }, []);
 
@@ -310,7 +309,7 @@ export default function PhoneEditor({ name, initial, base, showScale, onClose, l
     shape: () => <div className="pe-shapes" role="group" aria-label="Image shape">{EDITOR_RATIOS.map((r) => <button key={r.id} type="button" aria-pressed={doc.ratio === r.id} onClick={() => shape(r.id)}><i style={r.r ? { width: r.r >= 1 ? 30 : 30 * r.r, height: r.r >= 1 ? 30 / r.r : 30 } : undefined} data-free={r.r ? undefined : ""} />{r.label}</button>)}</div>,
     look: () => <div className="pe-scroll"><div className="pe-themes" role="group" aria-label="Theme">{[...THEMES, ...(moreThemes ? MORE_THEMES : [])].map(swatch)}</div><button type="button" className="pe-wide" onClick={() => setMoreThemes(!moreThemes)}>{moreThemes ? "Fewer themes" : "More themes"}</button></div>,
     names: () => !scatter ? nameSize : <>
-      <label className="pe-slider">How many<input type="range" aria-label="Names shown" min={0} max={1} step={0.05} value={view.density} onChange={(e) => set({ density: Number(e.target.value) }, "density")} /></label>
+      <label className="pe-slider">Names {Math.round((view.nameFraction ?? view.density) * 100)}%<input type="range" aria-label="Names shown" min={0} max={1} step={0.01} value={view.nameFraction ?? view.density} onChange={(e) => set({ nameFraction: Number(e.target.value) }, "density")} /></label>
       {nameSize}
       <ul className="pe-scroll pe-models">{modelRows().map(({ dot, on }) => <li key={dot.id}><button type="button" aria-pressed={on} onClick={() => on ? nameEdit(dot.id, { hidden: true }) : showName(dot.id)}><i style={{ background: dot.color }} /><b>{dot.name}</b>{on ? <IconEye size={20} aria-hidden="true" /> : <IconEyeOff size={20} aria-hidden="true" />}</button></li>)}</ul>
       {!split && doc.view.names && <button type="button" className="pe-wide" onClick={() => set({ names: undefined })}><IconWand size={18} aria-hidden="true" />Place all automatically</button>}

@@ -4,7 +4,7 @@ import { INDEX_SCORE_AXIS, useScoreAxis } from "./score-axis";
 import { scoreRange } from "./score-scale";
 import { ChartShare, type ExportRow, type ChartShareHandle } from "./ChartShare";
 import { ChartKeyEmpty, ChartKeyPlot, ChartKeyProvider, ChartKeyToolbar, type KeyChart } from "./ChartKey";
-import { decodeEditor, encodeEditor, type EditorState } from "@/lib/export-editor";
+import { clampSize, decodeEditor, encodeEditor, type EditorState } from "@/lib/export-editor";
 import { chartLinkUrl } from "@/lib/highlight-link";
 import type { ECharts, EChartsOption } from "echarts";
 import dynamic from "next/dynamic";
@@ -34,7 +34,7 @@ import { viewParam } from "@/lib/export-editor";
 import type { FallingDot } from "./GravityLayer";
 import ScaleMorphLayer, { type ScaleMorphProps } from "./ScaleMorphLayer";
 import { useChartZoom } from "./ChartZoom";
-import { inBox } from "./chart-zoom";
+import { inBox, padBox } from "./chart-zoom";
 import { generationChange, isPlaced, isThinScore } from "@/lib/model-lineage";
 
 const GravityLayer = dynamic(() => import("./GravityLayer"), { ssr: false });
@@ -228,12 +228,13 @@ export function ScoreScatter(props: ScatterProps) {
   // Drag-to-zoom (ChartZoom.tsx). Zoomed, the marks outside the window leave the chart (`shown`);
   // the frontier and effort lines still come from every mark and are clipped at the plot's edge.
   const zoom = useChartZoom({ handle, host: wrapRef, scale, bare, pal });
-  const zoomFilter = zoom.filter;
+  const crop = bare && view.zoomBox && (scale !== "log" || view.zoomBox.x[0] > 0) ? view.zoomBox : undefined;
+  const zoomFilter = crop ?? zoom.filter;
   const shown = useMemo(() => zoomFilter ? pts.filter((p) => inBox(p.x, p.r.score, zoomFilter)) : pts, [pts, zoomFilter]);
   // The drawn marks first; zoomed, then the ones outside the window (scatterOption steers labels off frontier segments that leave it).
   const placed = useMemo(() => shown === pts ? pts : [...shown, ...pts.filter((p) => !shown.includes(p))], [shown, pts]);
   const dots = useCallback(() => {
-    const c = handle.current; if (!c) return undefined;
+    const c = handle.current; if (!c || c.isDisposed()) return undefined;
     try { return placed.map((p) => { const [x, y] = c.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [p.x, p.r.score]) as number[]; return { x, y }; }); } catch { return undefined; }
   }, [placed]);
   const hlItems = hl?.items;
@@ -245,7 +246,7 @@ export function ScoreScatter(props: ScatterProps) {
   // Where each label landed after the layout ran, so draw() can join a label that was nudged off its dot back to it.
   const labelAt = useRef(new Map<string, { x: number; y: number; align: "left" | "right" }>());
   const onLabel = useCallback((id: string, at: { x: number; y: number; align: "left" | "right" } | null) => { if (at) labelAt.current.set(id, at); else labelAt.current.delete(id); }, []);
-  const zoomRange = zoom.range;
+  const zoomRange = useMemo(() => crop ? padBox(crop, scale) : zoom.range, [crop, scale, zoom.range]);
   const onGeometry = useRef(props.onGeometry);
   useEffect(() => { onGeometry.current = props.onGeometry; });
   // Each new option lays its labels out afresh: a label that is no longer shown (or a dot that moved) must not keep its old
@@ -296,7 +297,13 @@ export function ScoreScatter(props: ScatterProps) {
     });
     return () => cancelAnimationFrame(raf);
   }, [bare, anchor]);
-  const openEditor = () => setEditor({ w: Math.round(wrapRef.current?.getBoundingClientRect().width ?? 960), h: Math.round(Math.max(height * (pal.size?.height ?? 1), 320)), view: {} });
+  const openEditor = () => {
+    // Match the rendered plot, including expanded charts and a drag-zoom. Keep page density unchanged.
+    const size = clampSize(chart.current?.getWidth() ?? plotW, chart.current?.getHeight() ?? plotH);
+    const models = new Set(shown.map((p) => p.r.model.id)).size;
+    const nameFraction = highlight || !models ? 0 : pickLabels(shown, better, narrow ? view.density ** 2 : view.density).size / models;
+    setEditor({ ...size, view: { split: false, nameFraction, zoomBox: zoom.box ?? undefined } });
+  };
   const closeEditor = () => {
     setEditor(null);
     const url = new URL(window.location.href);
@@ -425,7 +432,7 @@ export function ScoreScatter(props: ScatterProps) {
     let frame = requestAnimationFrame(draw);
     const scheduleDraw = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(draw); };
     c.on("finished", scheduleDraw);
-    return () => { cancelAnimationFrame(frame); c.off("finished", scheduleDraw); };
+    return () => { cancelAnimationFrame(frame); if (!c.isDisposed()) c.off("finished", scheduleDraw); };
   }, [axis, guides, labs, pal, formatX, chart, option, shown, fallen, zoomable, mounted, narrow, view.labelScale, split]);
   // Where each dropped mark starts, measured from the laid-out chart. The least Pareto-optimal
   // (furthest below the frontier at its position) lets go first.
@@ -541,7 +548,7 @@ export function ScoreScatter(props: ScatterProps) {
     let frame = requestAnimationFrame(settle);
     const c = chart.current;
     c?.on("finished", save);
-    return () => { cancelAnimationFrame(frame); c?.off("finished", save); };
+    return () => { cancelAnimationFrame(frame); if (c && !c.isDisposed()) c.off("finished", save); };
   }, [scale, bare, zoom.dragging, zoom.zoomed, shown, frontier, labs, pal, better, xName, formatX, view.links, view.frontier, view.density, chart, option]);
   const expand = useChartExpand(exportName);
   const onFrontierIds = useMemo(() => new Set(frontier.map((p) => p.r.variant.id)), [frontier]);

@@ -11,6 +11,16 @@ const point = (id: string, month: number, score: number): ScatterPoint => ({
 describe("label priorities", () => {
   const effort = (model: string, mode: string, x: number, score: number) => ({ ...point(model, 1, score), x, r: { ...point(model, 1, score).r, variant: { id: `${model}@${mode}`, modelId: model, effort: mode } } }) as ScatterPoint;
 
+  it("matches the page on entry, then counts distinct unpinned models in the editor", () => {
+    const pts = ["a", "b", "c", "d"].flatMap((id, i) => ["low", "high", "max"].map((mode, j) => effort(id, mode, i + j + 1, 50 - i + j)));
+    const page = pickLabels(pts, "lower", 0.45);
+    expect(pickLabels(pts, "lower", 0.45, page.size / 4)).toEqual(page);
+    expect([0, 0.25, 0.5, 0.75, 1].map((f) => pickLabels(pts, "lower", 0.45, f).size)).toEqual([0, 1, 2, 3, 4]);
+    const others = pickLabels(pts, "lower", 0, 1, new Set(["a"]));
+    expect(others.size).toBe(3);
+    expect([...others].some((id) => id.startsWith("a@"))).toBe(false);
+  });
+
   it("labels an uncovered nearby model before repeating another model's dominated efforts", () => {
     const pts = [effort("best", "high", 1, 80), effort("muse", "high", 2, 72), effort("muse", "medium", 2.1, 71), effort("grok", "high", 2.2, 70), effort("weak", "high", 3, 20)];
     const labels = pickLabels(pts, "lower", 0.8);

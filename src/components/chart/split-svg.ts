@@ -68,7 +68,7 @@ export function splitSvg(data: SplitPoint[], o: SplitOptions): string {
   for (const list of byModel.values()) list.sort((a, b) => a.x - b.x || a.score - b.score);
   let out = `<rect width="${W}" height="${H}" fill="${pal.bg}"/>`;
 
-  groups.forEach((g, i) => {
+  const panels = groups.map((g, i) => {
     const top = i * (panelH + gap), plotTop = top + headH, bottom = plotTop + plotH, mine = new Set(g.labs);
     const py = (v: number) => bottom - ((v - y0) / (y1 - y0)) * plotH;
     let panel = `<text x="${left}" y="${f(top + head)}" font-family="${pal.mono}" font-size="${f(head)}" font-weight="600" letter-spacing="0.04em" fill="${g.color ?? pal.ink2}">${esc(g.title.toUpperCase())}</text>`;
@@ -96,7 +96,10 @@ export function splitSvg(data: SplitPoint[], o: SplitOptions): string {
     for (const p of own) panel += `<circle data-m="${esc(p.model)}" data-v="${esc(p.id)}" cx="${f(px(p.x))}" cy="${f(py(p.score))}" r="${f(radius(p))}" fill="${p.color}" stroke="${starred(p) ? pal.ink : pal.bg}" stroke-width="${starred(p) ? 2 : 1}"><title>${esc(p.tip)}</title></circle>`;
     // Names, best first: beside the dot, else above or below it, else a little further with a line back. One that still has no room stays off; its dot answers a hover.
     const taken: Box[] = own.map((p) => ({ x: px(p.x) - radius(p), y: py(p.score) - radius(p), w: radius(p) * 2, h: radius(p) * 2 }));
-    const wanted = [...own.filter(starred), ...(o.density > 0 ? [...tops.values()].filter((p) => !starred(p)).sort((a, b) => b.score - a.score) : [])];
+    const pins = own.filter(starred), pinned = new Set(pins.map((p) => p.model));
+    const wanted = [...pins, ...[...tops.values()].filter((p) => !pinned.has(p.model)).sort((a, b) => b.score - a.score)];
+    // Budget the names that fit. Counting blocked names would make the slider stall in crowded panels.
+    const automatic: string[] = [];
     for (const p of wanted) {
       const w = textWidth(p.name, name) * 1.02, h = name * 1.15, cx = px(p.x), cy = py(p.score), r = radius(p) + 3;
       const tries: [number, number, boolean][] = [[cx + r, cy - h / 2, false], [cx - r - w, cy - h / 2, false], [cx - w / 2, cy - r - h, false], [cx - w / 2, cy + r, false]];
@@ -105,11 +108,22 @@ export function splitSvg(data: SplitPoint[], o: SplitOptions): string {
       if (!spot) continue;
       const [x, y, led] = spot;
       taken.push({ x, y, w, h });
-      if (led) panel += `<line x1="${f(cx)}" y1="${f(cy)}" x2="${f(x > cx ? x - 2 : x + w + 2)}" y2="${f(y + h / 2)}" stroke="${pal.grey}" stroke-width="0.8" opacity="0.7"/>`;
-      panel += `<text data-m="${esc(p.model)}" data-name="" x="${f(x)}" y="${f(y + h * 0.78)}" font-family="${pal.sans}" font-size="${f(name)}" font-weight="${starred(p) ? 700 : 500}" fill="${pal.ink}" stroke="${pal.bg}" stroke-width="3" paint-order="stroke">${esc(p.name)}</text>`;
+      let label = "";
+      if (led) label += `<line x1="${f(cx)}" y1="${f(cy)}" x2="${f(x > cx ? x - 2 : x + w + 2)}" y2="${f(y + h / 2)}" stroke="${pal.grey}" stroke-width="0.8" opacity="0.7"/>`;
+      label += `<text data-m="${esc(p.model)}" data-name="" x="${f(x)}" y="${f(y + h * 0.78)}" font-family="${pal.sans}" font-size="${f(name)}" font-weight="${starred(p) ? 700 : 500}" fill="${pal.ink}" stroke="${pal.bg}" stroke-width="3" paint-order="stroke">${esc(p.name)}</text>`;
+      if (starred(p)) panel += label;
+      else automatic.push(label);
     }
-    out += `<g data-panel="${esc(g.id)}">${panel}</g>`;
+    return { id: g.id, panel, automatic };
   });
+  // One budget for the picture. Interleave the panels so rounding never hides a whole step.
+  const ranked = panels.flatMap(({ automatic }) => automatic.map((label, i) => ({ label, rank: (i + 0.5) / automatic.length })));
+  ranked.sort((a, b) => a.rank - b.rank);
+  const budget = Math.round(ranked.length * Math.max(0, Math.min(1, o.density)));
+  const visible = new Set(ranked.slice(0, budget).map(({ label }) => label));
+  for (const { id, panel, automatic } of panels) {
+    out += `<g data-panel="${esc(id)}">${panel}${automatic.filter((label) => visible.has(label)).join("")}</g>`;
+  }
   const axisY = H - footH;
   for (const v of xTicks) { const label = o.formatX(v), half = textWidth(label, tick) / 2; out += `<text x="${f(Math.min(W - half - 1, Math.max(half + 1, px(v))))}" y="${f(axisY + tick * 1.35)}" text-anchor="middle" font-family="${pal.mono}" font-size="${f(tick)}" fill="${pal.grey}">${esc(label)}</text>`; }
   out += `<text x="${W - right}" y="${f(axisY + tick * 2.9)}" text-anchor="end" font-family="${pal.mono}" font-size="${f(tick)}" fill="${pal.grey}">${esc(o.xName)}</text>`;

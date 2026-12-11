@@ -7,7 +7,7 @@ import {
   IconLayoutRows, IconLink, IconListNumbers, IconMinus, IconPlus, IconRestore, IconStar, IconStarOff, IconTags, IconTrash, IconWand, IconX,
 } from "@tabler/icons-react";
 import { LIBRARY_CHOICES, PAGE_PRESETS, THEME_CHOICES, themeById } from "@/lib/page-presets";
-import { DESIGN, EDITOR_MAX, EDITOR_RATIOS, TEXT_RANGE, designSize, isTall, plotZoom, splitShown, type EditorState, type EditorView } from "@/lib/export-editor";
+import { EDITOR_MAX, EDITOR_RATIOS, TEXT_RANGE, designSize, isTall, plotZoom, splitShown, type EditorState, type EditorView } from "@/lib/export-editor";
 import { PLACE_DEFAULT, cleanPlace } from "@/lib/canvas-editor";
 import { copyLink } from "@/lib/short-link";
 import { track } from "@/lib/analytics";
@@ -63,9 +63,9 @@ const keepOnScreen = (el: HTMLElement | null) => {
 export default function DockEditor({ name, initial, base, showScale, onClose, link, plot, defaultScale = "linear", controls = "scatter", board: boardData, marks, tools, splittable, report }: EditorProps & { report: (state: EditorState) => void }) {
   const scatter = controls === "scatter";
   const [start] = useState<Doc>(() => {
-    // Opened from the page (no heading yet), the picture starts in a shape made for posting; a link keeps its own.
+    // Scatter plots open at the page dimensions. Other fresh posters start in portrait.
     const board = boardData?.layout ? { ...BOARD, layout: boardData.layout } : BOARD;
-    if (initial.heading === undefined) return { ...designSize("4:5")!, ratio: "4:5", theme: initial.theme ?? "site", title: "", view: { ...initial.view, text: 1 }, place: {}, board };
+    if (!scatter && initial.heading === undefined) return { ...designSize("4:5")!, ratio: "4:5", theme: initial.theme ?? "site", title: "", view: { ...initial.view, text: 1 }, place: {}, board };
     return { w: initial.w, h: initial.h, ratio: initial.ratio ?? "free", theme: initial.theme ?? "site", title: initial.title ?? "", view: initial.view ?? {}, place: initial.place ?? {}, board };
   });
   const [hist, setHist] = useState<History>({ past: [], now: start, future: [] }), merged = useRef({ key: "", at: 0 });
@@ -85,7 +85,7 @@ export default function DockEditor({ name, initial, base, showScale, onClose, li
   const place: ImagePlace = layout ? { ...layout.place, tx: doc.place.tx, ty: doc.place.ty, fx: doc.place.fx, fy: doc.place.fy } : doc.place;
   const heading = layout?.heading ?? raw, lines = heading.split("\n");
   const plotW = doc.w + (place.pw ?? 0), plotH = doc.h + (place.ph ?? 0), geo = placeGeometry(plotW, plotH, place), W = geo.W, H = geo.H;
-  const zoom = !boardData && text != null ? plotZoom(doc.w, doc.h, text) : 1;
+  const zoom = !boardData && text != null ? plotZoom(doc.w, doc.h, text) : doc.view.pageText ?? 1;
   const canSplit = !!splittable && isTall(doc.w, doc.h), split = splitShown({ splittable, picked: doc.view.split, w: doc.w, h: doc.h, linked: initial.heading === undefined ? undefined : start });
 
   const logos = useLogos(boardData?.rows);
@@ -104,7 +104,7 @@ export default function DockEditor({ name, initial, base, showScale, onClose, li
   }, [base, viewKey]);
 
   const state = (): EditorState => ({ w: doc.w, h: doc.h, ratio: doc.ratio, theme: doc.theme === "site" ? undefined : doc.theme, title: doc.title.trim() || undefined, heading, place: cleanPlace({ ...PLACE_DEFAULT, ...place }),
-    view: { scale: showScale ? view.scale : undefined, frontier: !!view.frontier, links: !!view.links, guides: view.guides !== false, density: view.density, labelScale: view.labelScale, allModels: view.allModels || undefined, paretoOnly: view.paretoOnly || undefined, split: splittable ? split : undefined, names: doc.view.names, text } });
+    view: { scale: showScale ? view.scale : undefined, frontier: !!view.frontier, links: !!view.links, guides: view.guides !== false, density: view.density, nameFraction: view.nameFraction, zoomBox: view.zoomBox, labelScale: view.labelScale, allModels: view.allModels || undefined, paretoOnly: view.paretoOnly || undefined, split: splittable ? split : undefined, names: doc.view.names, text, pageText: doc.view.pageText } });
   useEffect(() => { if (!draft) report(state()); });
 
   const dialog = useRef<HTMLDialogElement>(null), box = useRef<HTMLDivElement>(null), card = useRef<HTMLDivElement>(null), ghost = useRef<HTMLDivElement>(null);
@@ -120,7 +120,7 @@ export default function DockEditor({ name, initial, base, showScale, onClose, li
   const left = PAD.l + (room.w - PAD.l - PAD.r - W * s) / 2, top = PAD.t + (room.h - PAD.t - PAD.b - H * s) / 2;
 
   // A new chart for each settled size, text size and theme: a resized one can leave a name where the last layout put it.
-  const fresh = `${hist.now.w}x${hist.now.h}/${hist.now.view.text}/${hist.now.theme}/${split}`;
+  const fresh = `${hist.now.w}x${hist.now.h}/${hist.now.view.text ?? hist.now.view.pageText}/${hist.now.theme}/${split}`;
   const onGeometry = useCallback((g: ChartGeometry) => { geom.current = g; setDrawn((n) => n + 1); }, []);
   // Not memoized: the chart behind may change what it draws (its settings are in the bar), and the plot redraws only when its own inputs do.
   const picture = boardData ? null : <ZoomedPlot key={fresh} plot={plot} view={view} width={plotW} height={plotH} zoom={zoom} chartRef={chartRef} svgRef={provided} onGeometry={onGeometry} />;
@@ -147,9 +147,22 @@ export default function DockEditor({ name, initial, base, showScale, onClose, li
   const set = (patch: EditorView, merge?: string) => edit({ view: { ...hist.now.view, ...patch } }, merge);
   const setBoard = (patch: Partial<Board>) => edit({ board: { ...hist.now.board, ...patch } });
   /** A shape or text size picks the scaled layout; a picture from an older link keeps its own until then. */
-  const scaled = (d: Doc, patch: Partial<Doc>): Doc => ({ ...d, ...patch, view: { ...d.view, ...patch.view, text: patch.view?.text ?? d.view.text ?? 1 }, place: { tx: d.place.tx, ty: d.place.ty, fx: d.place.fx, fy: d.place.fy } });
-  const shape = (id: string) => commit(scaled(hist.now, { ratio: id, ...designSize(id) }));
-  const sized = (t: number) => commit(scaled(hist.now, { view: { text: Math.round(clamp(t, TEXT_RANGE.min, TEXT_RANGE.max) * 100) / 100 } }), "text");
+  const scaled = (d: Doc, patch: Partial<Doc>): Doc => ({ ...d, ...patch, view: { ...d.view, ...patch.view, pageText: undefined, text: patch.view?.text ?? d.view.text ?? d.view.pageText ?? 1 }, place: { tx: d.place.tx, ty: d.place.ty, fx: d.place.fx, fy: d.place.fy } });
+  const shape = (id: string) => {
+    if (id === "free" && scatter && start.ratio === "free") {
+      // Return to the page dimensions without losing edits to names, title or theme.
+      commit({ ...hist.now, ratio: id, w: start.w, h: start.h, place: { ...start.place, tx: hist.now.place.tx, ty: hist.now.place.ty }, view: { ...hist.now.view, text: start.view.text, pageText: start.view.pageText, split: start.view.split } });
+    } else commit(scaled(hist.now, { ratio: id, ...designSize(id) }));
+  };
+  const sized = (t: number) => {
+    const size = Math.round(clamp(t, TEXT_RANGE.min, TEXT_RANGE.max) * 100) / 100;
+    if (scatter && hist.now.view.text == null) {
+      // A 10% step on the page plot must not first rescale it to a poster.
+      const ts = (start.place.ts ?? PLACE_DEFAULT.ts) / (start.view.pageText ?? 1);
+      const fs = (start.place.fs ?? PLACE_DEFAULT.fs) / (start.view.pageText ?? 1);
+      edit({ view: { ...hist.now.view, pageText: size }, place: { ...hist.now.place, ts: ts * size, fs: Math.max(8, fs * size) } }, "text");
+    } else commit(scaled(hist.now, { view: { text: size } }), "text");
+  };
   const nameEdit = (id: string, patch: LabelPlace | null, merge?: string) => { const next = { ...hist.now.view.names }; if (patch) next[id] = { ...next[id], ...patch }; else delete next[id]; set({ names: Object.keys(next).length ? next : undefined }, merge); };
 
   const textOf = (id: string) => geom.current?.dots.find((d) => d.id === id)?.name ?? "";
@@ -272,7 +285,7 @@ export default function DockEditor({ name, initial, base, showScale, onClose, li
   </div>;
   const check = (label: string, on: boolean, change: (v: boolean) => void) => <label className="dk-check"><input type="checkbox" checked={on} onChange={(e) => change(e.target.checked)} />{label}</label>;
   const range = (label: string, value: number, min: number, max: number, step: number, change: (v: number) => void) => <label className="dk-range"><span>{label}<output>{Math.round(value * 100)}%</output></span><input type="range" aria-label={label} min={min} max={max} step={step} value={value} onChange={(e) => change(Number(e.target.value))} /></label>;
-  const current = EDITOR_RATIOS.find((r) => r.id === doc.ratio), t = text ?? 1;
+  const current = EDITOR_RATIOS.find((r) => r.id === doc.ratio), t = text ?? doc.view.pageText ?? 1;
 
   return <dialog ref={dialog} className="xe dk" aria-label={`Edit ${name} screenshot`} onClose={onClose} onKeyDown={onKey}
     // Escape closes one thing at a time: a chart control's open panel closes itself, so the editor stays.
@@ -303,7 +316,7 @@ export default function DockEditor({ name, initial, base, showScale, onClose, li
       <div className="dk-float dk-tr"><button type="button" className="dk-close" aria-label="Close editor" onClick={onClose}><IconX size={18} aria-hidden="true" /></button></div>
       <div className="dk-dock" data-ui>
         {Menu("shape", current?.r ? <i className="dk-shape-icon" style={{ width: current.r >= 1 ? 17 : 17 * current.r, height: current.r >= 1 ? 17 / current.r : 17 }} /> : <IconAspectRatio size={18} aria-hidden="true" />, "Shape", current?.label ?? "Free",
-          <div className="dk-shapes" role="group" aria-label="Image shape">{EDITOR_RATIOS.map((r) => <button key={r.id} type="button" aria-pressed={doc.ratio === r.id} onClick={() => { if (DESIGN[r.id]) shape(r.id); else commit(scaled(hist.now, { ratio: "free" })); setMenu(""); }}><span><i className="dk-shape-icon" data-free={r.r ? undefined : ""} style={r.r ? { width: r.r >= 1 ? 22 : 22 * r.r, height: r.r >= 1 ? 22 / r.r : 22 } : { width: 20, height: 15 }} /></span>{r.label}</button>)}</div>)}
+          <div className="dk-shapes" role="group" aria-label="Image shape">{EDITOR_RATIOS.map((r) => <button key={r.id} type="button" aria-pressed={doc.ratio === r.id} onClick={() => { shape(r.id); setMenu(""); }}><span><i className="dk-shape-icon" data-free={r.r ? undefined : ""} style={r.r ? { width: r.r >= 1 ? 22 : 22 * r.r, height: r.r >= 1 ? 22 / r.r : 22 } : { width: 20, height: 15 }} /></span>{r.label}</button>)}</div>)}
         {boardData && <>
           {Menu("count", <IconListNumbers size={18} aria-hidden="true" />, "Models shown", `Top ${doc.board.top}`, <>
             <div className="dk-seg" role="group" aria-label="Models shown">{COUNTS.map((n) => <button key={n} type="button" aria-pressed={doc.board.top === n} onClick={() => setBoard({ top: n })}>{n}</button>)}</div>
@@ -316,7 +329,7 @@ export default function DockEditor({ name, initial, base, showScale, onClose, li
         </>}
         {scatter && <>
           {Menu("names", <IconTags size={18} aria-hidden="true" />, "Names", "Names", <>
-            {range("Names shown", view.density, 0, 1, 0.05, (density) => set({ density }, "density"))}
+            {range("Names shown", view.nameFraction ?? view.density, 0, 1, 0.01, (nameFraction) => set({ nameFraction }, "density"))}
             {range("Name size", labelScale(view.labelScale), 0.75, 1.75, 0.05, (ls) => set({ labelScale: ls }, "scale"))}
             {!split && doc.view.names && <button type="button" className="dk-link" onClick={() => set({ names: undefined })}>Place all names automatically</button>}
           </>)}

@@ -19,10 +19,10 @@ export default function SplitPlot({ pts, labs, better, scale, view, formatX, for
     const lab = new Map(labs.map((l) => [l.id, l])), color = (id: string) => markColor(lab.get(id)?.color, pal, id) ?? pal.grey;
     return splitSvg(pts.map((p) => ({ id: p.r.variant.id, model: p.r.model.id, name: modelLabel(p.r), lab: p.r.model.labId, x: p.x, score: p.r.score, color: color(p.r.model.labId),
       tip: `${p.r.variant.sourceModel?.name ?? modelLabel(p.r)}${p.r.variant.effort === "default" ? "" : ` ${p.r.variant.effort}`} · ${axis.format(p.r.score)} · ${(formatValue ?? formatX)(p.raw ?? p.x)}` })), {
-      width: W, height, better, scale, formatX, formatY: (v) => axis.format(v).replace(/\.0(?!\d)/, ""), xName, yName: axis.name, links: view.links, frontier: view.frontier, density: view.density, labelScale: view.labelScale, dotScale: view.dotScale, lineScale: view.lineScale,
+      width: W, height, better, scale, formatX, formatY: (v) => axis.format(v).replace(/\.0(?!\d)/, ""), xName, yName: axis.name, links: view.links, frontier: view.frontier, density: view.nameFraction ?? view.density, labelScale: view.labelScale, dotScale: view.dotScale, lineScale: view.lineScale,
       starred: new Set(featuredPoints(pts, starred ?? []).map((p) => p.r.variant.id)), labName: (id) => lab.get(id)?.name ?? id, labColor: color, pal: { bg: pal.bg, ink: pal.ink, ink2: pal.ink2, grey: pal.grey, hair: pal.hair, ...fontsOf(pal) },
     });
-  }, [W, height, pts, labs, pal, axis, better, scale, view.links, view.frontier, view.density, view.labelScale, view.dotScale, view.lineScale, formatX, formatValue, xName, starred]);
+  }, [W, height, pts, labs, pal, axis, better, scale, view.links, view.frontier, view.nameFraction, view.density, view.labelScale, view.dotScale, view.lineScale, formatX, formatValue, xName, starred]);
   useEffect(() => { svgRef.current = () => svg; return () => { svgRef.current = null; }; }, [svgRef, svg]);
   const light = (model?: string | null) => box.current?.querySelectorAll("[data-m]").forEach((n) => n.classList.toggle("hot", !!model && n.getAttribute("data-m") === model));
   return <div ref={box} className="split-plot" data-testid="split-plot" style={{ width: W, height }}

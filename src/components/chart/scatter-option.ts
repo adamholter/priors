@@ -12,7 +12,11 @@ import { logTicks, type ZoomBox } from "./chart-zoom";
 export interface ScatterPoint { /** Users and turns behind a real-use measurement (T3 Code). */ users?: number; turns?: number; x: number; r: RankedVariant; /** untransformed value for tooltips/export when x is transformed */ raw?: number; /** Costs nothing: drawn on the "free" line left of the cheapest paid point. */ free?: boolean }
 /** A model name arranged by hand in the screenshot editor. `dx`/`dy`: the name's center from its dot, in plot pixels. */
 export interface LabelPlace { dx?: number; dy?: number; hidden?: boolean; show?: boolean; size?: number }
-export interface ScatterView { /** Screenshot editor: names placed, hidden, shown or resized by hand, by variant id. */ names?: Record<string, LabelPlace>; /** Screenshot editor: no transitions, so a dropped name stays where it was dropped. */ still?: boolean; /** Desktop screenshot editor: the text size of a scaled picture, whose chart keeps no empty room to its right. */ text?: number; labelScale?: number; /** Lab: dot and line size multipliers (1 = default). */ dotScale?: number; lineScale?: number; scale?: "log" | "linear"; density: number; frontier: boolean; links: boolean; /** The user explicitly toggled the frontier rather than saving an old default. */ frontierChosen?: boolean; /** Screenshot editor, cost and time per task in a tall picture: one panel per leading lab and one for the rest (split-svg.ts). */ split?: boolean; /** Dashed axis guides for highlighted efforts (default on). */ guides?: boolean; kind?: "scatter" | "bars"; /** The user picked `kind` (vs. the chart default). */ kindChosen?: boolean; /** Advanced: a custom formula that replaces the chart's metric (src/lib/formula.ts), and which direction is better. */ formula?: string; formulaBetter?: "higher" | "lower"; /** Every model on the chart, instead of the frontier and current flagships (src/lib/chart-focus.ts). */ allModels?: boolean; /** Advanced: only the models on the Pareto frontier, as the chart's pricing draws it (so API and subscription pricing can differ). */ paretoOnly?: boolean; /** Advanced: hide real-use points (T3 Code) resting on fewer users than this. */ minUsers?: number }
+export interface ScatterView {
+  /** Screenshot controls count distinct models, independently of the page's effort-weighted density. */
+  nameFraction?: number;
+  zoomBox?: ZoomBox;
+  /** Screenshot editor: names placed, hidden, shown or resized by hand, by variant id. */ names?: Record<string, LabelPlace>; /** Screenshot editor: no transitions, so a dropped name stays where it was dropped. */ still?: boolean; /** Desktop screenshot editor: the text size of a scaled picture, whose chart keeps no empty room to its right. */ text?: number; labelScale?: number; /** Lab: dot and line size multipliers (1 = default). */ dotScale?: number; lineScale?: number; scale?: "log" | "linear"; density: number; frontier: boolean; links: boolean; /** The user explicitly toggled the frontier rather than saving an old default. */ frontierChosen?: boolean; /** Screenshot editor, cost and time per task in a tall picture: one panel per leading lab and one for the rest (split-svg.ts). */ split?: boolean; /** Dashed axis guides for highlighted efforts (default on). */ guides?: boolean; kind?: "scatter" | "bars"; /** The user picked `kind` (vs. the chart default). */ kindChosen?: boolean; /** Advanced: a custom formula that replaces the chart's metric (src/lib/formula.ts), and which direction is better. */ formula?: string; formulaBetter?: "higher" | "lower"; /** Every model on the chart, instead of the frontier and current flagships (src/lib/chart-focus.ts). */ allModels?: boolean; /** Advanced: only the models on the Pareto frontier, as the chart's pricing draws it (so API and subscription pricing can differ). */ paretoOnly?: boolean; /** Advanced: hide real-use points (T3 Code) resting on fewer users than this. */ minUsers?: number }
 /**
  * Emphasis for chosen models. `items` are model ids (feature that model's best effort) or variant ids
  * (feature exactly that effort); a model may have several featured efforts. Everything else recedes
@@ -58,7 +62,7 @@ export function restoreScatterView(kind: "bars" | "scatter" = "scatter", frontie
  * the frontier first. There is no gap cutoff: increasing density eventually covers weak models too, and All
  * names every model. Set insertion order is priority order, also used when resolving label collisions.
  */
-export function pickLabels(pts: ScatterPoint[], better: "lower" | "higher", density: number): Set<string> {
+export function pickLabels(pts: ScatterPoint[], better: "lower" | "higher", density: number, nameFraction?: number, pinned?: ReadonlySet<string>): Set<string> {
   if (!pts.length) return new Set();
   const ys = pts.map((p) => p.r.score), range = Math.max(1, Math.max(...ys) - Math.min(...ys));
   const sorted = [...pts].sort((a, b) => better === "lower" ? a.x - b.x : b.x - a.x);
@@ -74,6 +78,10 @@ export function pickLabels(pts: ScatterPoint[], better: "lower" | "higher", dens
   const order = [...pts].sort((a, b) => Number(front.has(b.r.variant.id)) - Number(front.has(a.r.variant.id)) || gap(a) - gap(b) || b.r.score - a.r.score || a.r.variant.id.localeCompare(b.r.variant.id));
   const seen = new Set<string>();
   const firsts = order.filter((p) => !seen.has(p.r.model.id) && !!seen.add(p.r.model.id)).sort((a, b) => gap(a) - gap(b) || b.r.score - a.r.score || a.r.variant.id.localeCompare(b.r.variant.id));
+  if (nameFraction != null) {
+    const auto = firsts.filter((p) => !pinned?.has(p.r.model.id));
+    return new Set(auto.slice(0, Math.round(auto.length * Math.max(0, Math.min(1, nameFraction)))).map((p) => p.r.variant.id));
+  }
   const sparse = new Set(pts.filter(p => front.has(p.r.variant.id)).map(p => p.r.model.id)).size;
   const d = Math.max(0, Math.min(1, density));
   const budget = Math.round(sparse + d * d * (pts.length - sparse));
@@ -134,7 +142,8 @@ export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", sc
   const color = new Map(labs.map((l) => [l.id, markColor(l.color, pal, l.id)]));
   const onFrontier = new Set(frontier.map((p) => p.r.variant.id));
   // An enlarged picture holds as few names as a narrow chart, whatever its shape.
-  const labeled = pickLabels(pts, better, narrow || view.text ? view.density ** 2 : view.density);
+  const hl = highlightedModels(highlight?.items ?? []), on = hl.size > 0;
+  const labeled = pickLabels(pts, better, narrow || view.text ? view.density ** 2 : view.density, view.nameFraction, hl);
   const byModel = new Map<string, ScatterPoint[]>();
   for (const p of pts) (byModel.get(p.r.model.id) ?? byModel.set(p.r.model.id, []).get(p.r.model.id)!).push(p);
   // Zoomed, a model's effort line keeps its efforts outside the window, so it runs off the edge instead of stopping short.
@@ -146,7 +155,6 @@ export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", sc
   // selection priority so a repeat effort cannot hide a model's only label.
   const priority = new Map([...labeled].map((id, i) => [id, i]));
   const ordered = [...pts].sort((a, b) => (priority.get(a.r.variant.id) ?? Infinity) - (priority.get(b.r.variant.id) ?? Infinity));
-  const hl = highlightedModels(highlight?.items ?? []), on = hl.size > 0;
   const featured = new Set(featuredPoints(pts, highlight?.items ?? []).map((p) => p.r.variant.id));
   const baseFont = (narrow ? 10.5 : 11.5) * fontScale;
   const byHand = <M extends { label: object; emphasis?: object }>(p: ScatterPoint, mark: M) => {
@@ -162,7 +170,7 @@ export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", sc
     // An estimated score (RankedVariant.scoreEstimate) draws as a ring: placed, not measured.
     const est = !!p.r.scoreEstimate;
     if (!on) { const show = labeled.has(id); return { itemStyle: { color: est ? pal.bg : c && markFill(c, pal, "dot"), borderColor: est ? c : front ? pal.ink : pal.bg, borderWidth: est ? 1.6 : 1.5, opacity: show || front ? 1 : 0.8 }, symbolSize: (front ? 11 : 9) * m, label: { show, formatter: modelLabel(p.r) } }; }
-    if (!hl.has(p.r.model.id)) return { itemStyle: { color: est ? pal.bg : dimColor(c, pal), borderColor: est ? dimColor(c, pal) : pal.bg, borderWidth: est ? 1.2 : 1, opacity: pal.dark ? 0.55 : 0.6 }, symbolSize: 7 * m, label: { show: false }, emphasis: { label: { show: true } } };
+    if (!hl.has(p.r.model.id)) return { itemStyle: { color: est ? pal.bg : dimColor(c, pal), borderColor: est ? dimColor(c, pal) : pal.bg, borderWidth: est ? 1.2 : 1, opacity: pal.dark ? 0.55 : 0.6 }, symbolSize: 7 * m, label: { show: view.nameFraction != null && labeled.has(id), formatter: modelLabel(p.r) }, emphasis: { label: { show: true } } };
     const isBest = featured.has(p.r.variant.id);
     const label = isBest
       ? { show: true, fontWeight: 600, color: pal.ink }
@@ -178,7 +186,13 @@ export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", sc
     const all = dots();
     if (!all) return all;
     const at = new Map(placedOrder.map((p, i) => [p.r.variant.id, all[i]])), path = frontier.map((p) => at.get(p.r.variant.id));
-    return [...all, ...path.slice(1).flatMap((b, i) => { const a = path[i]; if (!a || !b) return []; const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 6); return Array.from({ length: n }, (_, k) => ({ x: a.x + (b.x - a.x) * k / n, y: a.y + (b.y - a.y) * k / n })); })];
+    return [...all, ...path.slice(1).flatMap((b, i) => {
+      const a = path[i];
+      if (!a || !b) return [];
+      // At deep zoom, offscreen endpoints can be millions of pixels apart.
+      const n = Math.min(1024, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 6));
+      return Array.from({ length: n }, (_, k) => ({ x: a.x + (b.x - a.x) * k / n, y: a.y + (b.y - a.y) * k / n }));
+    })];
   } : dots;
   const marks = drawOrder.map((p) => ({ name: chartLabel(p.r), value: [p.x, p.r.score], id: p.r.variant.id, extra: p, ...byHand(p, markOf(p)) }));
   const fontOf = (i: number) => (marks[i].label as { fontSize?: number }).fontSize ?? baseFont;

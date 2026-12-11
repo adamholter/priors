@@ -9,7 +9,7 @@ const points = [
   point("Astra", "openai", 0.3, 64), point("Luna", "openai", 0.004, 22),
   point("Neon", "google", 0.05, 61), point("GLM", "zhipu", 2.1, 39),
 ];
-const options: SplitOptions = { width: 640, height: 720, better: "lower", scale: "log", formatX: (x) => `$${x}`, xName: "Cost per task ($, log)", yName: "Index score", links: true, frontier: false, density: 0.45,
+const options: SplitOptions = { width: 640, height: 720, better: "lower", scale: "log", formatX: (x) => `$${x}`, xName: "Cost per task ($, log)", yName: "Index score", links: true, frontier: false, density: 1,
   labName: (l) => l[0].toUpperCase() + l.slice(1), labColor: (l) => `color-${l}`, pal: { bg: "bg", ink: "ink", ink2: "ink2", grey: "grey", hair: "hair", sans: "sans", mono: "mono" } };
 const panel = (svg: string, id: string) => svg.split("<g data-panel=").find((s) => s.startsWith(`"${id}"`))!.split("</g>")[0];
 
@@ -27,6 +27,14 @@ describe("a Pareto split by lab", () => {
     expect(svg).not.toContain('data-part="frontier"');
     expect(splitSvg(points, { ...options, frontier: true })).toContain('data-part="frontier"');
   });
+  it("varies automatic names across panels and keeps a starred effort without repeating its model", () => {
+    const names = (density: number, starred?: Set<string>) => [...splitSvg(points, { ...options, density, starred }).matchAll(/data-name=""[^>]*>([^<]+)</g)].map((m) => m[1]);
+    expect([0, 0.25, 0.5, 0.75, 1].map((d) => names(d).length)).toEqual([0, 2, 3, 5, 6]);
+    const stars = new Set(["Fable@low"]);
+    expect(names(0, stars)).toEqual(["Fable"]);
+    expect(names(1, stars).filter((n) => n === "Fable")).toHaveLength(1);
+  });
+
   it("leaves room between the numbers on a narrow cost axis", () => {
     const wide = [point("a", "x", 0.0001, 10), point("b", "y", 2, 60)];
     const svg = splitSvg(wide, { ...options, width: 390, formatX: (x) => `USD${x}` });

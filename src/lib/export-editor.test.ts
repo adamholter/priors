@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { EDITOR_MAX, EDITOR_MIN, decodeEditor, designSize, encodeEditor, clampSize, ratioOf, readViewParam, sizeForRatio, splitShown, viewParam } from "./export-editor";
+import { type EditorView, EDITOR_MAX, EDITOR_MIN, decodeEditor, designSize, encodeEditor, clampSize, ratioOf, readViewParam, sizeForRatio, splitShown, viewParam } from "./export-editor";
 import { FRAME_H, FRAME_W, previewCanvas } from "../components/chart/export-frame";
+
+it("round-trips a zoomed screenshot with no automatic names and ignores malformed bounds", () => {
+  const view: EditorView = { pageText: 0.9, nameFraction: 0, density: 0.45, split: false, zoomBox: { x: [0.1, 5], y: [40, 60] } };
+  const state = { w: 1376, h: 650, view };
+  expect(decodeEditor(encodeEditor(state))?.view).toEqual(view);
+  expect(decodeEditor(btoa(JSON.stringify({ w: 500, h: 700, zb: [2, 1, 0, 50] })))?.view).toEqual({});
+});
 
 describe("plain link view", () => {
   const view = { frontier: true, links: false, density: 0.45 };
