@@ -49,6 +49,9 @@ export function parseVoicesBench(postText: string): Pick<ScrapeResult, "benchmar
 
 const source: Source = {
   id: VOICES_ID, name: "VoicesBench (meme)", url: VOICES_POST,
+  // The fxtwitter answer carries live counts (the author's followers and likes, the post's views and replies) that move
+  // on every ask; only the post's text is read, so they are left out of the comparison.
+  strip: String.raw`"(?:followers|following|likes|media_count|tweets|statuses|bookmarks|quotes|replies|retweets|views)":\d+`,
   async scrape(ctx): Promise<ScrapeResult> {
     const text = await ctx.fetchText(API);
     const post = (JSON.parse(text) as { tweet?: { text?: string } }).tweet?.text;
