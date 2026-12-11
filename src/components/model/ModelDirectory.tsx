@@ -1,6 +1,6 @@
 "use client";
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { IconHistory, IconLockOpen, IconReceipt, IconStack2 } from "@tabler/icons-react";
+import { IconArrowRight, IconX, IconHistory, IconLockOpen, IconReceipt, IconStack2 } from "@tabler/icons-react";
 import { labsOf, modelView, nextOrder, NO_FILTERS, RANK_ORDER, type Facet, type Filters, type LabInfo, type ModelItem, type ModelSort, type Order } from "@/lib/model-list";
 import { Count, DateButton, Empty, IconBtn, LabList, LabMark, SearchField, Sheet, SortButton, useSlash } from "./directory-ui";
 import { ModelTable } from "./ModelTable";
@@ -53,6 +53,10 @@ export function ModelDirectory({ items, indexName }: { items: ModelItem[]; index
   const [f, setF] = useState<Filters>(NO_FILTERS);
   const [order, setOrder] = useState<Order>(RANK_ORDER);
   const [costOn, setCostOn] = useState(false);
+  const [pair, setPair] = useState<ModelItem[]>([]);
+  const toggle = useCallback((x: ModelItem) => setPair((prev) => prev.some((m) => m.id === x.id)
+    ? prev.filter((m) => m.id !== x.id) : prev.length < 2 ? [...prev, x] : prev), []);
+  const [first, second] = pair;
   const [sheet, setSheet] = useState(false);
   const input = useRef<HTMLInputElement>(null), list = useRef<HTMLUListElement>(null), body = useRef<HTMLDivElement>(null), labbar = useRef<HTMLButtonElement>(null);
   const patch = useCallback((p: Partial<Filters>) => setF((s) => ({ ...s, ...p })), []);
@@ -84,23 +88,31 @@ export function ModelDirectory({ items, indexName }: { items: ModelItem[]; index
       <Rail labs={labs} counts={counts} total={total} value={f.lab} onPick={pickLab} />
       <div className="md-main">
         <SearchField q={f.q} setQ={(v) => patch({ q: v })} inputRef={input} onDown={() => list.current?.querySelector<HTMLElement>("a[data-model]")?.focus()} />
-        <div className="md-tools">
+        <div className="md-tools" data-picking={!!first || undefined}>
           {!searching && view.rankedN !== view.allN && (
             <div className="seg md-segtext" role="group" aria-label="Show">
               <button type="button" aria-pressed={f.tier === "ranked"} onClick={() => patch({ tier: "ranked" })}>Ranked<span className="num">{view.rankedN}</span></button>
               <button type="button" aria-pressed={f.tier === "all"} onClick={() => patch({ tier: "all" })}>All<span className="num">{view.allN}</span></button>
             </div>
           )}
-          <IconBtn label="Open weights only" pressed={f.open} onClick={() => patch({ open: !f.open })}><IconLockOpen size={18} stroke={1.5} aria-hidden /></IconBtn>
+          <IconBtn caption="Open weights" label="Open weights only" pressed={f.open} onClick={() => patch({ open: !f.open })}><IconLockOpen size={18} stroke={1.5} aria-hidden /></IconBtn>
           <DateButton since={f.since} onChange={(since) => patch({ since })} />
-          <IconBtn label={searching ? "Older versions are included while searching" : "Older versions"} pressed={f.older || searching} disabled={searching} onClick={() => patch({ older: !f.older })}><IconHistory size={18} stroke={1.5} aria-hidden /></IconBtn>
-          <IconBtn className="md-costbtn" label="Cost per task" pressed={showCost} disabled={order.sort === "cost"} onClick={() => setCostOn((v) => !v)}><IconReceipt size={18} stroke={1.5} aria-hidden /></IconBtn>
+          <IconBtn caption="Older versions" label={searching ? "Older versions are included while searching" : "Older versions"} pressed={f.older || searching} disabled={searching} onClick={() => patch({ older: !f.older })}><IconHistory size={18} stroke={1.5} aria-hidden /></IconBtn>
+          <IconBtn caption="Cost per task" className="md-costbtn" label="Cost per task" pressed={showCost} disabled={order.sort === "cost"} onClick={() => setCostOn((v) => !v)}><IconReceipt size={18} stroke={1.5} aria-hidden /></IconBtn>
           <SortButton order={order} onChange={setOrder} />
           {lab && lab.id !== "other" && <Link href={labPath(lab.id) as "/"} prefetch={false} className="cap md-labpage hover:text-ink">{lab.name}&apos;s page</Link>}
           <span className={searching ? "cap md-matches" : "md-sr"} role="status" aria-live="polite">{rows.length.toLocaleString("en-US")} {searching ? (rows.length === 1 ? "match" : "matches") : rows.length === 1 ? "model" : "models"}</span>
+          {!first && <span className="md-pair-hint">Compare two models</span>}
+          {first && <div className="md-pair" role="group" aria-label="Selected models">
+            {pair.map((m) => <button type="button" key={m.id} onClick={() => toggle(m)} aria-label={`Remove ${m.name} from comparison`} title={m.name}>
+              <span className="md-trunc">{m.name}</span><IconX size={16} aria-hidden />
+            </button>)}
+            {second ? <Link className="md-compare" prefetch={false} href={`/models/${encodeURIComponent(first.id)}/compare?with=${encodeURIComponent(second.id)}` as "/"}>Compare<IconArrowRight size={16} aria-hidden /></Link>
+              : <span role="status">Pick one more</span>}
+          </div>}
         </div>
         {rows.length ? (
-          <div ref={body}><ModelTable rows={rows} showLab={f.lab === "all"} order={order} onSort={onSort} onBack={back} listRef={list} cost={showCost} indexName={indexName} /></div>
+          <div ref={body}><ModelTable rows={rows} pair={pair} onToggle={toggle} showLab={f.lab === "all"} order={order} onSort={onSort} onBack={back} listRef={list} cost={showCost} indexName={indexName} /></div>
         ) : <div ref={body}><Empty text={empty.text} action={empty.action} onAction={() => { empty.run(); back(); }} /></div>}
       </div>
     </div>

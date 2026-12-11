@@ -12,8 +12,8 @@ export async function GET() {
   const s = await loadSnapshot();
   if (!s) return NextResponse.json({ error: "no snapshot" }, { status: 503 });
   const { items } = modelDirectory(s);
-  const models = items.filter((m) => !m.superseded || m.score != null).map((m) => ({ id: m.id, name: m.name, lab: m.labName, ...(m.rank ? { rank: m.rank } : {}), ...(m.score != null ? { score: m.score } : {}), ...(m.superseded ? { old: true } : {}), aka: m.aliases.slice(0, 6) }));
+  const models = items.filter((m) => !m.superseded || m.score != null).map((m) => ({ id: m.id, name: m.name, lab: m.labName, labId: m.labId, ...(m.rank ? { rank: m.rank } : {}), ...(m.score != null ? { score: m.score } : {}), ...(m.superseded ? { old: true } : {}), aka: m.aliases.slice(0, 6) }));
   const benchmarks = s.benchmarks.filter((b) => !b.proxy).map((b) => ({ id: b.id, name: b.name, ...(b.shortName && b.shortName !== b.name ? { short: b.shortName } : {}), category: b.category }));
-  const labs = labDirectory(s).labs.map((l) => ({ id: l.id, name: l.name, ...(l.best ? { rank: l.best.rank } : {}), aka: (labLogo(l.id)?.aliases ?? []).slice(0, 8) }));
+  const labs = labDirectory(s).labs.map((l) => ({ id: l.id, name: l.name, color: l.color, ...(l.best ? { rank: l.best.rank } : {}), aka: (labLogo(l.id)?.aliases ?? []).slice(0, 8) }));
   return NextResponse.json({ date: s.date, models, labs, benchmarks }, { headers: { "Cache-Control": "public, s-maxage=900, stale-while-revalidate=3600" } });
 }

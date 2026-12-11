@@ -74,7 +74,7 @@ try {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const mobile = await context.newPage();
     try {
-      for (const route of ["/explore", "/compare?a=preset:aa&b=preset:general", "/models/claude-opus-5.5", "/builder", "/privacy", "/skill", "/import", "/cli", "/tools", "/request", "/sitemap"]) {
+      for (const route of ["/models", "/explore", "/compare?a=preset:aa&b=preset:general", "/models/claude-opus-5.5", "/builder", "/privacy", "/skill", "/import", "/cli", "/tools", "/request", "/sitemap"]) {
         await mobile.goto(`${BASE}${route}`, { waitUntil: "domcontentloaded" });
         await mobile.waitForTimeout(800);
         const widths = await mobile.evaluate(() => ({ inner: innerWidth, scroll: document.documentElement.scrollWidth }));
@@ -83,6 +83,31 @@ try {
     } finally {
       await context.close();
     }
+  });
+
+  await check("model directory: compare two picks across searches in selection order", async () => {
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/models`, { waitUntil: "domcontentloaded" });
+      const rows = p.locator(".md-li"), pick = (i) => rows.nth(i).getByRole("checkbox");
+      await hydrated(pick(0));
+      const ids = await p.locator(".md-row").evaluateAll((links) => links.slice(0, 3).map((a) => a.dataset.model));
+      const q = p.getByRole("searchbox", { name: "Search models", exact: true });
+      await pick(1).check();
+      await q.fill("unlikely-to-match-7654321");
+      await p.locator(".md-empty").waitFor();
+      assert.equal(await p.locator(".md-pair button").count(), 1);
+      await q.fill("");
+      await pick(0).check();
+      assert.ok(await pick(2).isDisabled());
+      await p.locator(".md-pair button").first().click();
+      await pick(2).check();
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await p.getByRole("link", { name: "Compare", exact: true }).click();
+      await p.waitForURL((url) => url.pathname === `/models/${encodeURIComponent(ids[0])}/compare` && url.searchParams.get("with") === ids[2]);
+      await p.getByRole("link", { name: "Swap models" }).waitFor();
+    } finally { await c.close(); }
   });
 
   await check("request form: it checks what you typed, hides its trap field, and sends", async () => {

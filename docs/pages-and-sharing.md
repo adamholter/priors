@@ -149,6 +149,9 @@ A card wears its owner's page theme (`resolvePreset`): avatar, name, handle, X i
 - The page's description for link previews is computed from the same numbers (`generateMetadata` in `src/app/compare/page.tsx`); the image is the default card.
 
 ## Model compare
+
+The Models directory lets you check two rows and open Compare in the order you picked them. The selection stays on screen across filters and searches, including an empty result. Remove a pick by name or uncheck it. The page keeps picks in memory, and the comparison URL carries both IDs. Desktop filters show labels. On phones, the second line of a row already includes cost where available.
+
 `/models/<id>/compare?with=<id>` puts two models side by side (`compareView` in `src/lib/model-view.ts`, `src/components/model/ModelCompare.tsx`). Compare at the top of a model page opens it with no second model chosen: the chooser (`CompareChooser.tsx`, `compare-chooser.css`, pure helpers in `src/lib/compare-chooser.ts`) is one ranked list opened around the kept model's place, with the kept model as a reference line above it and each row showing score, cost and time (the best number of each column that beats the kept model clearly is indigo, three marks at most), lab logos to filter (behind one filter button on phones), a header that sorts, search by name, lab or alias ("gpt62" finds GPT-6.2), and older and unranked models behind a disclosure. The numbers ride on `CompareOption`, worked out once per ranking in `compareView`, so the first paint has them. The same chooser opens from either name once two are chosen, in a dialog that shows whole rows. It shows the standard ranking's score with cost, time and speed at the ranked effort, who leads on the current benchmarks both took, the By category radar, and those benchmarks by widest gap in place. Each benchmark uses each model's best setting.
 
 ## Short links

@@ -5,6 +5,8 @@ import {
   IconArrowBackUp, IconArrowsLeftRight, IconArrowsSort, IconBox, IconBuilding, IconChartBar, IconCoin, IconCompass, IconCube, IconHeart, IconListCheck, IconLock,
   IconMathFunction, IconMessageReport, IconMoon, IconScale, IconSearch, IconSitemap, IconSun, IconTool, IconTrophy,
 } from "@tabler/icons-react";
+import { LabLogo } from "./LabLogo";
+import { useLabColor } from "./chart/echarts";
 import { useTheme } from "./Theme";
 import { labPath } from "@/lib/lab-path";
 import { benchmarkPath } from "@/lib/benchmark-slug";
@@ -20,8 +22,8 @@ const OPEN = "priors:search";
 export const openSiteSearch = () => window.dispatchEvent(new Event(OPEN));
 
 type Icon = ComponentType<{ size?: number; stroke?: number; className?: string; "aria-hidden"?: boolean | "true" }>;
-interface Hit { key: string; group: "Models" | "Labs" | "Benchmarks" | "Pages" | "Actions"; label: string; meta?: string; icon: Icon; run: () => void }
-interface Index { models: { id: string; name: string; lab: string; rank?: number; score?: number; old?: true; aka: string[] }[]; benchmarks: { id: string; name: string; short?: string; category: string }[]; labs?: { id: string; name: string; rank?: number; aka: string[] }[] }
+interface Hit { key: string; group: "Models" | "Labs" | "Benchmarks" | "Pages" | "Actions"; label: string; meta?: string; model?: Index["models"][number]; icon: Icon; run: () => void }
+interface Index { models: { id: string; name: string; lab: string; labId?: string; rank?: number; score?: number; old?: true; aka: string[] }[]; benchmarks: { id: string; name: string; short?: string; category: string }[]; labs?: { id: string; name: string; color?: string; rank?: number; aka: string[] }[] }
 
 const PAGES: { href: string; label: string; icon: Icon; aka?: string }[] = [
   { href: "/builder", label: "Data", icon: IconChartBar, aka: "rankings charts" }, { href: "/models", label: "Models", icon: IconCube }, { href: "/labs", label: "Labs", icon: IconBuilding, aka: "companies makers" }, { href: "/benchmarks", label: "Benchmarks", icon: IconListCheck },
@@ -34,6 +36,7 @@ const PAGES: { href: string; label: string; icon: Icon; aka?: string }[] = [
 
 function prepare(index: Index) {
   return {
+    colors: new Map(index.labs?.map((l) => [l.id, l.color])),
     models: index.models.map((m) => ({ ...m, names: searchNames(m.name, ...m.aka) })),
     labs: index.labs?.map((l) => ({ ...l, names: searchNames(l.name, ...l.aka) })),
     benchmarks: index.benchmarks.map((b) => ({ ...b, names: searchNames(b.name, b.short, b.id) })),
@@ -54,7 +57,7 @@ export function SiteSearchButton({ wide = false }: { wide?: boolean }) {
 
 /** The palette, mounted once by the root layout. */
 export function SiteSearchHost() {
-  const router = useRouter(), { dark, setMode } = useTheme();
+  const router = useRouter(), labColor = useLabColor(), { dark, setMode } = useTheme();
   const [open, setOpen] = useState(false), [q, setQ] = useState(""), [at, setAt] = useState(0), [index, setIndex] = useState<ReturnType<typeof prepare> | null>(null), [failed, setFailed] = useState(false);
   const input = useRef<HTMLInputElement>(null), list = useRef<HTMLDivElement>(null), loading = useRef(false), lastQuery = useRef("");
   useEffect(() => {
@@ -78,7 +81,7 @@ export function SiteSearchHost() {
     const query = q.trim(), match = siteQuery(query), out: Hit[] = [];
     const ranked = <T,>(items: T[], score: (x: T) => number, tie: (a: T, b: T) => number) => items.map((x) => [x, score(x)] as const).filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1] || tie(a[0], b[0])).map(([x]) => x);
     const models = index ? (query ? ranked(index.models, (m) => match(m.names), (a, b) => (a.old ? 1 : 0) - (b.old ? 1 : 0) || (a.rank ?? 1e4) - (b.rank ?? 1e4)) : index.models.filter((m) => m.rank).sort((a, b) => a.rank! - b.rank!)).slice(0, query ? 6 : 4) : [];
-    for (const m of models) out.push({ key: `m:${m.id}`, group: "Models", label: m.name, meta: m.score != null ? m.score.toFixed(1) : m.lab, icon: IconCube, run: go(`/models/${m.id}`) });
+    for (const m of models) out.push({ key: `m:${m.id}`, group: "Models", label: m.name, model: m, icon: IconCube, run: go(`/models/${encodeURIComponent(m.id)}`) });
     if (index?.labs && query) for (const l of ranked(index.labs, (l) => match(l.names), (a, b) => (a.rank ?? 1e4) - (b.rank ?? 1e4)).slice(0, 3)) out.push({ key: `l:${l.id}`, group: "Labs", label: l.name, meta: l.rank ? `#${l.rank}` : undefined, icon: IconBuilding, run: go(labPath(l.id)) });
     if (index && query) for (const b of ranked(index.benchmarks, (b) => match(b.names), (a, b) => a.name.length - b.name.length).slice(0, 5)) out.push({ key: `b:${b.id}`, group: "Benchmarks", label: b.name, meta: b.category, icon: IconChartBar, run: go(benchmarkPath(b.id)) });
     for (const p of (query ? ranked(PAGES, (p) => match(searchNames(p.label, p.aka)), () => 0) : PAGES.slice(0, 5)).slice(0, query ? 4 : 5)) out.push({ key: `p:${p.href}`, group: "Pages", label: p.label, icon: p.icon, run: go(p.href) });
@@ -119,9 +122,10 @@ export function SiteSearchHost() {
     else if (e.key === "ArrowUp") { e.preventDefault(); setAt((i) => Math.max(0, i - 1)); }
     else if (e.key === "Enter" && hits[at]) { e.preventDefault(); pickHit(hits[at]); }
   };
+  const scores = hits.some((h) => h.model?.score != null);
   let last = "";
   return <div className="fixed inset-0 z-[90] grid justify-items-center items-start pt-[10vh] px-3 bg-[color-mix(in_srgb,var(--ink)_18%,transparent)]" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
-    <div role="dialog" aria-modal="true" aria-label="Search Priors" className="site-search w-full max-w-[640px] bg-white border hairline rounded-xl shadow-[0_24px_60px_-20px_var(--shadow)] overflow-hidden" onKeyDown={onKey}>
+    <div role="dialog" aria-modal="true" aria-label="Search Priors" className="site-search min-w-0 w-full max-w-[640px] bg-white border hairline rounded-xl shadow-[0_24px_60px_-20px_var(--shadow)] overflow-hidden" onKeyDown={onKey}>
       <div className="flex items-center gap-2.5 px-4 h-[52px] border-b hairline">
         <IconSearch size={18} stroke={1.75} aria-hidden="true" className="text-grey shrink-0" />
         <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setAt(0); }} placeholder="Search models, benchmarks, pages" aria-label="Search" role="combobox" aria-expanded="true" aria-controls="site-search-results"
@@ -133,11 +137,22 @@ export function SiteSearchHost() {
         {failed && <p className="cap px-3 py-2">Models and benchmarks could not load; pages and actions still work.</p>}
         {index && q.trim() && !hits.length && <p className="text-[13px] text-ink-2 px-3 py-3">Nothing matches “{q.trim()}”.</p>}
         {hits.map((h, i) => {
-          const head = h.group !== last ? (last = h.group, <p key={`g:${h.group}`} className="cap px-3 pt-2.5 pb-1">{h.group === "Models" && !q.trim() ? "Top models" : h.group}</p>) : null;
+          const m = h.model, id = m?.labId ?? m?.lab, color = id && index?.colors.get(id);
+          const head = h.group !== last ? (last = h.group, <p key={`g:${h.group}`} className="cap flex justify-between px-3 pt-2.5 pb-1">{h.group === "Models" && !q.trim() ? "Top models" : h.group}{scores && h.group === "Models" && <span className="mr-6 sm:mr-[124px]">Score</span>}</p>) : null;
           return [head, <button key={h.key} id={`site-search-${i}`} data-i={i} type="button" role="option" aria-selected={i === at} onMouseMove={() => setAt(i)} onClick={() => pickHit(h)}
             className={`flex w-full items-center gap-2.5 px-3 py-2 rounded-md text-left text-[14px] ${i === at ? "bg-hair-2 text-ink" : "text-ink-2"}`}>
-            <h.icon size={16} stroke={1.6} aria-hidden="true" className="shrink-0 text-grey" /><span className="flex-1 min-w-0 truncate">{h.label}</span>
-            {h.meta && <span className="cap shrink-0">{h.meta}</span>}{i === at && <IconArrowBackUp size={14} stroke={1.75} aria-hidden="true" className="shrink-0 text-grey rotate-180 -scale-y-100" />}
+            {m && id ? <LabLogo lab={id} name={m.lab} color={color} size={18} /> : <h.icon size={16} stroke={1.6} aria-hidden="true" className="shrink-0 text-grey" />}
+            <span className="flex flex-1 min-w-0 items-baseline gap-2">
+              <span className="truncate" title={h.label}>{h.label}</span>
+              {m && <span className="hidden sm:block truncate text-[12px] text-grey">{m.lab}</span>}
+            </span>
+            {m && <span className="flex items-center gap-2 shrink-0 num text-[13px]">
+              {m.score != null ? <>
+                <span aria-label={`Score ${m.score.toFixed(1)}`}>{m.score.toFixed(1)}</span>
+                <span aria-hidden className="hidden sm:block w-[92px] h-[5px] bg-hair rounded-sm overflow-hidden"><i className="block h-full rounded-sm" style={{ background: labColor(id, color), width: `${Math.max(0, Math.min(100, m.score))}%` }} /></span>
+              </> : <span className="sm:hidden cap max-w-24 truncate">{m.lab}</span>}
+            </span>}
+            {h.meta && <span className="cap shrink-0">{h.meta}</span>}{i !== at && m && <span className="w-[14px] shrink-0" aria-hidden />}{i === at && <IconArrowBackUp size={14} stroke={1.75} aria-hidden="true" className="shrink-0 text-grey rotate-180 -scale-y-100" />}
           </button>];
         })}
       </div>

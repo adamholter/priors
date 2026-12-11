@@ -166,3 +166,45 @@
   .md-rail button, .md-disc::after { transition: none; }
 }
 .md-labpage { margin-left: 6px; padding: 6px 4px; color: var(--ink-2); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+
+/* Picking stays in the directory even when the other model needs a different search or lab. */
+.model-dir .md-main, .md-table[data-compare] .md-list { grid-template-columns: minmax(0, 1fr); }
+.md-table[data-compare] .md-head { padding-left: 44px; }
+.md-table[data-compare] .md-li { display: grid; grid-template-columns: 44px minmax(0, 1fr); }
+.md-li[data-picked] { background: color-mix(in srgb, var(--indigo) 8%, transparent); }
+.md-check { display: grid; place-items: center; min-height: 44px; cursor: pointer; }
+.md-check input { width: 17px; height: 17px; accent-color: var(--indigo-fill); cursor: inherit; }
+.md-check:has(input:disabled) { cursor: default; }
+.md-caption, .md-pair-hint { display: none; }
+.md-tools[data-picking] { position: sticky; top: 0; z-index: 5; background: var(--bone); padding-block: 4px; border-bottom: 1px solid var(--hair); }
+.md-tools[data-picking] + div .md-li { scroll-margin-top: 110px; }
+.md-pair { display: flex; align-items: center; gap: 8px; min-width: 0; width: 100%; font-size: 14px; }
+.md-pair > button, .md-compare { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; min-width: 0; }
+.md-pair > button:hover { color: var(--indigo); }
+.md-pair > button + button { border-left: 1px solid var(--hair); padding-left: 12px; }
+.md-pair svg { flex: none; }
+.md-pair > span, .md-compare { flex: none; margin-left: auto; }
+.md-pair > span { color: var(--grey); }
+.md-compare { background: var(--indigo-fill); color: var(--on-accent); padding: 0 14px; border-radius: 6px; }
+.md-compare:hover { filter: brightness(1.08); }
+@media (min-width: 1024px) {
+  .model-dir .md-tools .md-ib:not(.md-sortbtn) { display: inline-flex; align-items: center; width: auto; padding: 0 10px; height: 44px; gap: 6px; font-size: 14px; }
+  .model-dir .md-ib:not([data-on]) { color: var(--ink-2); }
+  .model-dir .md-ib:hover { background: var(--hair-2); }
+  .model-dir .md-ib:not(:disabled)::after { display: none; }
+  .model-dir .md-caption { display: inline; }
+}
+@media (min-width: 1200px) {
+  .md-pair-hint { display: block; margin-left: auto; color: var(--grey); font-size: 13px; }
+  .md-tools:has(.md-labpage, .md-matches) .md-pair-hint { display: none; }
+}
+@media (max-width: 800px) {
+  .md-pair { font-size: 13px; gap: 5px; }
+  .md-pair > button + button { padding-left: 6px; }
+  .md-compare { padding: 0 10px; }
+  .md-tools[data-picking] + div .md-li { scroll-margin-top: 150px; }
+}
+@media (min-width: 1024px) and (max-width: 1120px) {
+  .model-dir .md-tools .md-ib:not(.md-sortbtn) { font-size: 13px; gap: 4px; padding: 0 6px; }
+  .model-dir .md-segtext > button { padding-inline: 9px; }
+}

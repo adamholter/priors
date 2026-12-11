@@ -54,9 +54,9 @@ export function OpenIcon() {
 /* Controls                                                            */
 /* ------------------------------------------------------------------ */
 
-/** Icon only, no box. The hover label sits below it so it never covers the row above. `pressed` is a toggle, `on` only colours a menu button. */
-export function IconBtn({ label, pressed, on, onClick, children, disabled, innerRef, expanded, className = "" }: { label: string; pressed?: boolean; on?: boolean; onClick?: () => void; children: ReactNode; disabled?: boolean; innerRef?: RefObject<HTMLButtonElement | null>; expanded?: boolean; className?: string }) {
-  return <button ref={innerRef} type="button" className={`md-ib md-tip ${className}`} data-tip={label} aria-label={label} aria-pressed={pressed} aria-expanded={expanded} disabled={disabled} data-on={pressed || on || undefined} onClick={onClick}>{children}</button>;
+/** Desktop directory buttons show a caption. Compact buttons keep the hover label below the icon. `pressed` is a toggle, `on` only colours a menu button. */
+export function IconBtn({ label, caption, pressed, on, onClick, children, disabled, innerRef, expanded, className = "" }: { label: string; caption?: string; pressed?: boolean; on?: boolean; onClick?: () => void; children: ReactNode; disabled?: boolean; innerRef?: RefObject<HTMLButtonElement | null>; expanded?: boolean; className?: string }) {
+  return <button ref={innerRef} type="button" className={`md-ib md-tip ${className}`} data-tip={label} aria-label={label} aria-pressed={pressed} aria-expanded={expanded} disabled={disabled} data-on={pressed || on || undefined} onClick={onClick}>{children}{caption && <span className="md-caption">{caption}</span>}</button>;
 }
 
 export function SearchField({ q, setQ, inputRef, onDown }: { q: string; setQ: (v: string) => void; inputRef: RefObject<HTMLInputElement | null>; onDown: () => void }) {
@@ -88,7 +88,7 @@ export function DateButton({ since, onChange }: { since: number; onChange: (days
   const cur = SINCE.find((s) => s.days === since);
   return (
     <>
-      <IconBtn innerRef={ref} label={since ? `Released in the last ${cur?.label ?? `${since} days`}` : "Released since"} on={since > 0} expanded={open} onClick={() => setOpen((o) => !o)}><IconCalendar size={18} stroke={1.5} aria-hidden /></IconBtn>
+      <IconBtn innerRef={ref} caption={since ? `Last ${cur?.label}` : "Released since"} label={since ? `Released in the last ${cur?.label ?? `${since} days`}` : "Released since"} on={since > 0} expanded={open} onClick={() => setOpen((o) => !o)}><IconCalendar size={18} stroke={1.5} aria-hidden /></IconBtn>
       <Popover open={open} onClose={close} anchor={ref} width={190} label="Released since">
         <div className="md-menu" role="menu">
           {SINCE.map((s) => <button key={s.days} type="button" role="menuitemradio" aria-checked={since === s.days} onClick={() => { onChange(s.days); setOpen(false); ref.current?.focus(); }}>{s.label}<IconCheck size={14} stroke={2} aria-hidden /></button>)}

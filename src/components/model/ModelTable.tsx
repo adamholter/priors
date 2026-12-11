@@ -70,11 +70,12 @@ function useRowKeys(list: RefObject<HTMLElement | null>, back: () => void) {
  * One model. Desktop reads it across (rank, name, score bar, released, benchmarks, cost); a phone reads it as two lines. The same elements do both, laid out
  * by `models.css`, so the page needs no script to choose a layout and no second copy of the list.
  */
-const Row = memo(function Row({ x, showLab, cost, color }: { x: ModelItem; showLab: boolean; cost: boolean; color: string }) {
+const Row = memo(function Row({ x, showLab, cost, color, selected, locked, onToggle }: { selected: boolean; locked: boolean; onToggle?: (x: ModelItem) => void; x: ModelItem; showLab: boolean; cost: boolean; color: string }) {
   const ranked = x.rank != null, sub = [showLab ? x.labName : "", paramsHint(x)].filter(Boolean).join(" · ");
   const when = age(x.releaseDate), line2 = [showLab ? x.labName : "", when, ranked ? (x.costUsd != null ? usd(x.costUsd) : "") : reasonWord(x)].filter(Boolean).join(" · ");
   return (
-    <li className="md-li">
+    <li className="md-li" data-picked={selected || undefined}>
+      {onToggle && <label className="md-check"><input type="checkbox" aria-label={`Compare ${x.name}`} checked={selected} disabled={locked} onChange={() => onToggle(x)} /></label>}
       <Link href={`/models/${encodeURIComponent(x.id)}` as "/"} prefetch={false} className="md-row" data-model={x.id}>
         <span className="md-c-rank num">{ranked ? x.rank : ""}</span>
         <span className="md-name">
@@ -97,14 +98,17 @@ const Row = memo(function Row({ x, showLab, cost, color }: { x: ModelItem; showL
 });
 
 /** The ledger: sortable column heads, then rows. Memoized, so opening a menu or typing in the search box does not redraw hundreds of rows. */
-export const ModelTable = memo(function ModelTable({ rows, showLab, order, onSort, onBack, listRef, cost, indexName }: { rows: ModelItem[]; showLab: boolean; order: Order; onSort: (id: ModelSort) => void; onBack: () => void; listRef: RefObject<HTMLUListElement | null>; cost: boolean; indexName: string }) {
+export const ModelTable = memo(function ModelTable({ rows, showLab, order, onSort, onBack, listRef, cost, indexName, pair, onToggle }: { pair?: ModelItem[]; onToggle?: (x: ModelItem) => void; rows: ModelItem[]; showLab: boolean; order: Order; onSort: (id: ModelSort) => void; onBack: () => void; listRef: RefObject<HTMLUListElement | null>; cost: boolean; indexName: string }) {
   const mark = useMarkColor();
   useRowKeys(listRef, onBack);
   return (
-    <div className="md-table" role="group" aria-label="Models" data-cost={cost || undefined}>
+    <div className="md-table" data-compare={!!onToggle || undefined} role="group" aria-label="Models" data-cost={cost || undefined}>
       <ColumnHead order={order} onSort={onSort} cost={cost} indexName={indexName} />
       <ul ref={listRef} className="md-list">
-        {rows.map((x) => <Row key={x.id} x={x} showLab={showLab} cost={cost} color={mark(x)} />)}
+        {rows.map((x) => {
+          const selected = pair?.some((m) => m.id === x.id) ?? false;
+          return <Row key={x.id} x={x} showLab={showLab} cost={cost} color={mark(x)} selected={selected} locked={!selected && pair?.length === 2} onToggle={onToggle} />;
+        })}
       </ul>
     </div>
   );
