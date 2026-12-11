@@ -368,7 +368,8 @@ try {
     await menu.getByRole("tab", { name: "Data" }).click();
     const row = menu.getByRole("group", { name: "Reasoning" });
     const buttons = row.getByRole("button");
-    assert.deepEqual(await buttons.allTextContents(), ["none", "low", "medium", "high", "xhigh", "max"]);
+    assert.deepEqual(await buttons.allTextContents(), ["none", "low", "medium", "high", "xhigh", "max", "persistent"]);
+    assert.equal(await row.getByRole("button", { name: "persistent", exact: true }).getAttribute("aria-pressed"), "true");
     assert.equal(await row.getByRole("button", { name: "none", exact: true }).getAttribute("aria-pressed"), "false", "none is off by default");
     assert.equal(await row.getByRole("button", { name: "max", exact: true }).getAttribute("aria-pressed"), "true");
     await row.getByRole("button", { name: "max", exact: true }).click();
