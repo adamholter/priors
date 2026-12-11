@@ -23,6 +23,11 @@ describe("sorting", () => {
 });
 
 describe("search", () => {
+  it("puts an exact older model ahead of newer variants unless a column is chosen", () => {
+    const xs = [item("Kimi K3.1", { rank: 1, benchmarks: 10 }), item("Kimi K3", { superseded: true, score: 20 }), item("Kimi K3 Mini", { rank: 2 })];
+    expect(view(xs, { q: "kimi k3" }).rows).toEqual([xs[1], xs[0], xs[2]]);
+    expect(view(xs, { q: "kimi k3" }, { sort: "benchmarks", dir: "desc" }).rows[0]).toBe(xs[0]);
+  });
   it("finds a model by name words, lab or alias, name matches first", () => {
     const xs = [item("x", { name: "Claude Opus 5.5", labName: "Anthropic" }), item("y", { name: "Gemini 4 Neon", labName: "Google", aliases: ["neon"] }), item("z", { name: "Opus-like", labName: "Other" })];
     expect(searchModels(xs, "opus 5").map((x) => x.id)).toEqual(["x"]);

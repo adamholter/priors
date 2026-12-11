@@ -49,15 +49,19 @@ export function nextOrder(o: Order, id: ModelSort): Order {
 
 /** Sorted rows. Missing values (unranked, no cost, no date) go last in either direction, then by name. Older versions follow the ranked models by score, then the rest by how much is measured. */
 export function sortModels(items: ModelItem[], sort: ModelSort, dir: SortDir): ModelItem[] {
+  return [...items].sort(modelOrder(sort, dir));
+}
+
+function modelOrder(sort: ModelSort, dir: SortDir) {
   const key = (x: ModelItem): number | string | undefined =>
     sort === "rank" ? x.rank ?? (x.score != null ? 1e6 - x.score : 2e6 - x.benchmarks) : sort === "released" ? x.releaseDate : sort === "benchmarks" ? x.benchmarks : sort === "cost" ? x.costUsd : x.name.toLowerCase();
   const sign = dir === "asc" ? 1 : -1;
-  return [...items].sort((a, b) => {
+  return (a: ModelItem, b: ModelItem) => {
     const ka = key(a), kb = key(b);
     if (ka == null || kb == null) return ka == null && kb == null ? a.name.localeCompare(b.name) : ka == null ? 1 : -1;
     const c = typeof ka === "number" && typeof kb === "number" ? ka - kb : String(ka).localeCompare(String(kb));
     return c * sign || a.name.localeCompare(b.name);
-  });
+  };
 }
 
 /** `ids` in the directory's default order, best first, as `/models` lists them. An id the directory folds into another takes that one's place; one it does not list goes last. */
@@ -70,12 +74,19 @@ export function idsByScore(ids: string[], items: ModelItem[]): string[] {
 export const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9.]+/g, " ").trim();
 
 /** Every word typed must start a word of the name, lab or an alias ("opus 5", "gemini neon", "deepseek"); best matches first: name, then lab, then alias. */
-export function searchModels(items: ModelItem[], q: string): ModelItem[] {
-  const words = squash(q).split(" ").filter(Boolean);
-  if (!words.length) return items;
-  const fits = (text: string) => { const parts = squash(text).split(" "); return words.every((w) => parts.some((p) => p.startsWith(w))); };
-  const score = (x: ModelItem) => fits(x.name) ? 3 : fits(`${x.labName} ${x.name}`) ? 2 : x.aliases.some(fits) || fits(`${x.labName} ${x.aliases.join(" ")}`) ? 1 : 0;
-  return items.map((x) => [x, score(x)] as const).filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1]).map(([x]) => x);
+export function searchModels(items: ModelItem[], q: string, tie?: (a: ModelItem, b: ModelItem) => number): ModelItem[] {
+  const query = squash(q), words = query.split(" ");
+  if (!query) return tie ? [...items].sort(tie) : items;
+  const fits = (text: string) => { const parts = text.split(" "); return words.every((w) => parts.some((p) => p.startsWith(w))); };
+  const score = (x: ModelItem) => {
+    const name = squash(x.name);
+    if (name === query) return 4;
+    if (fits(name)) return 3;
+    const lab = squash(x.labName);
+    if (fits(`${lab} ${name}`)) return 2;
+    return fits(`${lab} ${squash(x.aliases.join(" "))}`) ? 1 : 0;
+  };
+  return items.map((x) => [x, score(x)] as const).filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1] || (tie?.(a[0], b[0]) ?? 0)).map(([x]) => x);
 }
 
 /* ------------------------------------------------------------------ */
@@ -125,7 +136,8 @@ export function modelView(items: ModelItem[], f: Filters, order: Order, now = Da
   const searching = f.q.trim().length > 0, older = f.older || searching, tier: Tier = searching ? "all" : f.tier;
   const cut = f.since ? now - f.since * DAY : 0;
   const kept = items.filter((x) => (!f.open || x.openWeights) && (!cut || (x.releaseDate != null && Date.parse(x.releaseDate) >= cut)));
-  const scope = searching ? searchModels(kept, f.q) : kept;
+  const bestMatch = searching && order.sort === "rank" && order.dir === "asc";
+  const scope = searching ? searchModels(kept, f.q, bestMatch ? modelOrder("rank", "asc") : undefined) : kept;
   const counts = new Map<string, Facet>(), total = { ranked: 0, total: 0 };
   for (const x of scope) {
     const c = counts.get(x.labId) ?? counts.set(x.labId, { ranked: 0, total: 0 }).get(x.labId)!;
@@ -135,8 +147,7 @@ export function modelView(items: ModelItem[], f: Filters, order: Order, now = Da
   const inLab = f.lab === "all" ? scope : scope.filter((x) => x.labId === f.lab);
   const pick = (t: Tier) => inLab.filter((x) => (older || !x.superseded) && (t === "all" || x.rank != null || (older && x.score != null)));
   const shown = pick(tier);
-  const byRank = order.sort === "rank" && order.dir === "asc";
-  const rows = searching ? (byRank ? searchModels(sortModels(shown, "rank", "asc"), f.q) : sortModels(shown, order.sort, order.dir)) : sortModels(shown, order.sort, order.dir);
+  const rows = bestMatch ? shown : sortModels(shown, order.sort, order.dir);
   return { rows, counts, total, rankedN: pick("ranked").length, allN: pick("all").length, searching };
 }
 

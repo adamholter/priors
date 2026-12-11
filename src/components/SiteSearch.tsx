@@ -8,6 +8,7 @@ import {
 import { useTheme } from "./Theme";
 import { labPath } from "@/lib/lab-path";
 import { benchmarkPath } from "@/lib/benchmark-slug";
+import { searchNames, siteQuery } from "@/lib/site-search";
 import { track } from "@/lib/analytics";
 
 /**
@@ -31,19 +32,12 @@ const PAGES: { href: string; label: string; icon: Icon; aka?: string }[] = [
   { href: "/benchmarks/methodology", label: "Benchmark quality", icon: IconScale }, { href: "/request", label: "Report or request", icon: IconMessageReport, aka: "bug feedback" }, { href: "/privacy", label: "Privacy", icon: IconLock },
 ];
 
-const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9.]+/g, " ").trim();
-/** 3: the name starts with the query; 2: a word starts with it; 1: it appears; 0: no match. Every query word must match. */
-function match(q: string, ...names: (string | undefined)[]): number {
-  const words = norm(q).split(" ").filter(Boolean);
-  if (!words.length) return 0;
-  let best = 0;
-  for (const raw of names) {
-    if (!raw) continue;
-    const n = norm(raw), compact = n.replace(/ /g, "");
-    if (!words.every((w) => n.includes(w) || compact.includes(w))) continue;
-    best = Math.max(best, n.startsWith(words[0]) || compact.startsWith(words.join("")) ? 3 : ` ${n}`.includes(` ${words[0]}`) ? 2 : 1);
-  }
-  return best;
+function prepare(index: Index) {
+  return {
+    models: index.models.map((m) => ({ ...m, names: searchNames(m.name, ...m.aka) })),
+    labs: index.labs?.map((l) => ({ ...l, names: searchNames(l.name, ...l.aka) })),
+    benchmarks: index.benchmarks.map((b) => ({ ...b, names: searchNames(b.name, b.short, b.id) })),
+  };
 }
 
 /** The trigger in every header: a search field on wide screens, an icon below that. */
@@ -61,37 +55,39 @@ export function SiteSearchButton({ wide = false }: { wide?: boolean }) {
 /** The palette, mounted once by the root layout. */
 export function SiteSearchHost() {
   const router = useRouter(), { dark, setMode } = useTheme();
-  const [open, setOpen] = useState(false), [q, setQ] = useState(""), [at, setAt] = useState(0), [index, setIndex] = useState<Index | null>(null), [failed, setFailed] = useState(false);
+  const [open, setOpen] = useState(false), [q, setQ] = useState(""), [at, setAt] = useState(0), [index, setIndex] = useState<ReturnType<typeof prepare> | null>(null), [failed, setFailed] = useState(false);
   const input = useRef<HTMLInputElement>(null), list = useRef<HTMLDivElement>(null), loading = useRef(false), lastQuery = useRef("");
   useEffect(() => {
-    const show = () => { lastQuery.current = ""; setOpen(true); setQ(""); setAt(0); };
-    const key = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") { e.preventDefault(); setOpen((o) => { if (!o) { lastQuery.current = ""; setQ(""); setAt(0); } return !o; }); } };
+    const show = () => { setFailed(false); lastQuery.current = ""; setOpen(true); setQ(""); setAt(0); };
+    const key = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") { e.preventDefault(); if (open) setOpen(false); else show(); } };
     window.addEventListener(OPEN, show); window.addEventListener("keydown", key);
     return () => { window.removeEventListener(OPEN, show); window.removeEventListener("keydown", key); };
-  }, []);
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     track("site_search_opened", {});
     requestAnimationFrame(() => input.current?.focus());
-    if (index || loading.current) return;
+  }, [open]);
+  useEffect(() => {
+    if (!open || index || loading.current) return;
     loading.current = true;
-    fetch("/api/search").then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((d: Index) => setIndex(d)).catch(() => setFailed(true)).finally(() => { loading.current = false; });
+    fetch("/api/search").then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((d: Index) => setIndex(prepare(d))).catch(() => setFailed(true)).finally(() => { loading.current = false; });
   }, [open, index]);
   const go = (href: string) => () => { setOpen(false); router.push(href as "/"); };
   const hits = useMemo((): Hit[] => {
-    const query = q.trim(), out: Hit[] = [];
+    const query = q.trim(), match = siteQuery(query), out: Hit[] = [];
     const ranked = <T,>(items: T[], score: (x: T) => number, tie: (a: T, b: T) => number) => items.map((x) => [x, score(x)] as const).filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1] || tie(a[0], b[0])).map(([x]) => x);
-    const models = index ? (query ? ranked(index.models, (m) => match(query, m.name, ...m.aka), (a, b) => (a.old ? 1 : 0) - (b.old ? 1 : 0) || (a.rank ?? 1e4) - (b.rank ?? 1e4)) : index.models.filter((m) => m.rank).sort((a, b) => a.rank! - b.rank!)).slice(0, query ? 6 : 4) : [];
+    const models = index ? (query ? ranked(index.models, (m) => match(m.names), (a, b) => (a.old ? 1 : 0) - (b.old ? 1 : 0) || (a.rank ?? 1e4) - (b.rank ?? 1e4)) : index.models.filter((m) => m.rank).sort((a, b) => a.rank! - b.rank!)).slice(0, query ? 6 : 4) : [];
     for (const m of models) out.push({ key: `m:${m.id}`, group: "Models", label: m.name, meta: m.score != null ? m.score.toFixed(1) : m.lab, icon: IconCube, run: go(`/models/${m.id}`) });
-    if (index?.labs && query) for (const l of ranked(index.labs, (l) => match(query, l.name, ...l.aka), (a, b) => (a.rank ?? 1e4) - (b.rank ?? 1e4)).slice(0, 3)) out.push({ key: `l:${l.id}`, group: "Labs", label: l.name, meta: l.rank ? `#${l.rank}` : undefined, icon: IconBuilding, run: go(labPath(l.id)) });
-    if (index && query) for (const b of ranked(index.benchmarks, (b) => match(query, b.name, b.short, b.id), (a, b) => a.name.length - b.name.length).slice(0, 5)) out.push({ key: `b:${b.id}`, group: "Benchmarks", label: b.name, meta: b.category, icon: IconChartBar, run: go(benchmarkPath(b.id)) });
-    for (const p of (query ? ranked(PAGES, (p) => match(query, p.label, p.aka), () => 0) : PAGES.slice(0, 5)).slice(0, query ? 4 : 5)) out.push({ key: `p:${p.href}`, group: "Pages", label: p.label, icon: p.icon, run: go(p.href) });
+    if (index?.labs && query) for (const l of ranked(index.labs, (l) => match(l.names), (a, b) => (a.rank ?? 1e4) - (b.rank ?? 1e4)).slice(0, 3)) out.push({ key: `l:${l.id}`, group: "Labs", label: l.name, meta: l.rank ? `#${l.rank}` : undefined, icon: IconBuilding, run: go(labPath(l.id)) });
+    if (index && query) for (const b of ranked(index.benchmarks, (b) => match(b.names), (a, b) => a.name.length - b.name.length).slice(0, 5)) out.push({ key: `b:${b.id}`, group: "Benchmarks", label: b.name, meta: b.category, icon: IconChartBar, run: go(benchmarkPath(b.id)) });
+    for (const p of (query ? ranked(PAGES, (p) => match(searchNames(p.label, p.aka)), () => 0) : PAGES.slice(0, 5)).slice(0, query ? 4 : 5)) out.push({ key: `p:${p.href}`, group: "Pages", label: p.label, icon: p.icon, run: go(p.href) });
     const actions: Hit[] = [
       { key: "a:theme", group: "Actions", label: dark ? "Switch to light mode" : "Switch to dark mode", icon: dark ? IconSun : IconMoon, run: () => { setMode(dark ? "light" : "dark"); setOpen(false); } },
       { key: "a:support", group: "Actions", label: "Support Priors", icon: IconHeart, run: () => { track("support_clicked", { from: "search" }); go("/support")(); } },
       { key: "a:report", group: "Actions", label: "Report a bug or request a benchmark", icon: IconMessageReport, run: go("/request") },
     ];
-    out.push(...(query ? actions.filter((a) => match(query, a.label, a.key === "a:theme" ? "theme dark light mode" : a.key === "a:support" ? "donate support" : "bug report request feedback")) : actions));
+    out.push(...(query ? actions.filter((a) => match(searchNames(a.label, a.key === "a:theme" ? "theme dark light mode" : a.key === "a:support" ? "donate support" : "bug report request feedback"))) : actions));
     return out;
   }, [q, index, dark, setMode]); // eslint-disable-line react-hooks/exhaustive-deps
   // Log settled search queries (and zero-result queries) once the search index is ready.
@@ -119,7 +115,7 @@ export function SiteSearchHost() {
   };
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") { e.preventDefault(); setOpen(false); }
-    else if (e.key === "ArrowDown") { e.preventDefault(); setAt((i) => Math.min(hits.length - 1, i + 1)); }
+    else if (e.key === "ArrowDown" && hits.length) { e.preventDefault(); setAt((i) => Math.min(hits.length - 1, i + 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setAt((i) => Math.max(0, i - 1)); }
     else if (e.key === "Enter" && hits[at]) { e.preventDefault(); pickHit(hits[at]); }
   };
@@ -135,7 +131,7 @@ export function SiteSearchHost() {
       <div ref={list} id="site-search-results" role="listbox" aria-label="Results" className="max-h-[min(60vh,460px)] overflow-y-auto p-1.5">
         {!index && !failed && <p className="cap px-3 py-2">Loading models and benchmarks…</p>}
         {failed && <p className="cap px-3 py-2">Models and benchmarks could not load; pages and actions still work.</p>}
-        {q.trim() && !hits.length && <p className="text-[13px] text-ink-2 px-3 py-3">Nothing matches “{q.trim()}”.</p>}
+        {index && q.trim() && !hits.length && <p className="text-[13px] text-ink-2 px-3 py-3">Nothing matches “{q.trim()}”.</p>}
         {hits.map((h, i) => {
           const head = h.group !== last ? (last = h.group, <p key={`g:${h.group}`} className="cap px-3 pt-2.5 pb-1">{h.group === "Models" && !q.trim() ? "Top models" : h.group}</p>) : null;
           return [head, <button key={h.key} id={`site-search-${i}`} data-i={i} type="button" role="option" aria-selected={i === at} onMouseMove={() => setAt(i)} onClick={() => pickHit(h)}
