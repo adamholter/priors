@@ -18,8 +18,8 @@ import { chartLabel } from "@/lib/metrics";
 import "./chart-key.css";
 
 /**
- * What a scatter chart says about itself without a caption: which colour is which lab (a key in the emptiest corner, always on
- * when two or more labs are drawn; K hides it), what the chart leaves out (an eye with a count and a list, one way back per
+ * What a scatter chart says about itself without a caption: which colour is which lab (a key in the emptiest corner while the
+ * pointer is over the chart, when two or more labs are drawn; K hides it), what the chart leaves out (an eye with a count and a list, one way back per
  * model, a dashed ghost at the true place on hover) and a notice when a removal happens or a copied link arrives with some.
  * ScoreScatter builds one KeyChart per render; the provider works the data out once and every slot reads it.
  */
@@ -119,30 +119,50 @@ function useChartTick(chart: RefObject<ECharts | null>, plotW: number, plotH: nu
 }
 
 /**
- * The lab key is always on whenever the chart draws two or more lab colours, in the emptiest plot corner except the bottom right
- * (the hovered model's card sits there). The corner follows the data and zoom, never the pointer. It fades while the pointer is on
- * a mark under it, so nothing it covers is hidden. K hides it and shows it again.
+ * When the lab key shows, by one rule with no timing: while the pointer is over the chart (it appears on entry and leaves with the
+ * pointer, marks included), while keyboard focus is in the plot, and on a phone from a touch on the chart until a touch elsewhere.
+ * It sits in the emptiest plot corner except the bottom right (the hovered model's card), follows data and zoom rather than the
+ * pointer, and fades while the pointer is on a mark under it. K hides it and shows it again. Always on (10 December) put a box on
+ * every chart at rest; the 0.4s mouse rest before that read as random.
  */
-function useKeyHidden(c: KeyChart) {
-  const [hidden, setHidden] = useState(false);
+function useKeyShown(c: KeyChart) {
+  const [inside, setInside] = useState(false), [hidden, setHidden] = useState(false);
   useEffect(() => {
-    const plot = c.wrap.current?.querySelector<HTMLElement>('[role="img"]');
-    if (!plot || c.bare) return;
-    plot.setAttribute("aria-keyshortcuts", "K");
+    const wrap = c.wrap.current, plot = wrap?.querySelector<HTMLElement>('[role="img"]');
+    if (!wrap || c.bare) return;
+    const enter = (e: PointerEvent) => { if (e.pointerType !== "touch") setInside(true); };
+    const leave = (e: PointerEvent) => { if (e.pointerType !== "touch") setInside(false); };
+    const touch = (e: PointerEvent) => { if (e.pointerType === "touch") setInside(wrap.contains(e.target as Node)); };
+    const focusIn = () => setInside(true);
+    const focusOut = (e: FocusEvent) => { if (!wrap.contains(e.relatedTarget as Node | null)) setInside(false); };
     const key = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === "k" || e.key === "K") { e.preventDefault(); setHidden((v) => !v); }
     };
-    plot.addEventListener("keydown", key);
-    return () => { plot.removeEventListener("keydown", key); plot.removeAttribute("aria-keyshortcuts"); };
+    wrap.addEventListener("pointerenter", enter);
+    wrap.addEventListener("pointerleave", leave);
+    document.addEventListener("pointerdown", touch, true);
+    plot?.setAttribute("aria-keyshortcuts", "K");
+    plot?.addEventListener("focusin", focusIn);
+    plot?.addEventListener("focusout", focusOut);
+    plot?.addEventListener("keydown", key);
+    return () => {
+      wrap.removeEventListener("pointerenter", enter);
+      wrap.removeEventListener("pointerleave", leave);
+      document.removeEventListener("pointerdown", touch, true);
+      plot?.removeAttribute("aria-keyshortcuts");
+      plot?.removeEventListener("focusin", focusIn);
+      plot?.removeEventListener("focusout", focusOut);
+      plot?.removeEventListener("keydown", key);
+    };
   }, [c.wrap, c.bare, c.chart]);
-  return hidden;
+  return inside && !hidden;
 }
 
 const KEY_W = 132;
 function CornerKey({ c, model }: { c: KeyChart; model: KeyModel }) {
-  const hidden = useKeyHidden(c);
-  const rows = capRows(model.labRows), on = !hidden && rows.length > 1;
+  const shown = useKeyShown(c);
+  const rows = capRows(model.labRows), on = shown && rows.length > 1;
   useChartTick(c.chart, c.plotW, c.plotH, on);
   if (rows.length < 2) return null;
   const el = c.chart.current, g = gridRect(el), h = rows.length * 18 + 12;

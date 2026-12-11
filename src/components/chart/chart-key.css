@@ -13,7 +13,7 @@
 .chart-empty { background: var(--bone); }
 .chart-empty-in { max-width: min(320px, 86%); text-align: center; }
 
-/* The lab key: not on the chart until someone looks, in the emptiest corner, never takes the pointer */
+/* The lab key: on while the pointer is over the chart, in the emptiest corner, never takes the pointer */
 .chart-key { position: absolute; width: 132px; pointer-events: none; transition: opacity .14s ease-out; }
 .chart-key[data-on="false"] { opacity: 0; }
 .chart-key[data-under="true"] { opacity: .15; }
