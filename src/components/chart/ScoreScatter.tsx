@@ -171,7 +171,9 @@ function PointCard({ history = [], previous, point, labs, pal, onFrontier, forma
 
 /** Where the plot drew its dots and names, in its own pixels: the touch screenshot editor finds and moves names by it. `font`: a name's size at 100%. */
 export interface ChartGeometry { dots: { id: string; model: string; name: string; score: number; color: string; x: number; y: number }[]; labels: { id: string; x: number; y: number; align: "left" | "right" }[]; font: number }
+type PageLayout = { key: string; labels: ReadonlyMap<string, { x: number; y: number; align: "left" | "right" }> };
 type ScatterProps = {
+  pageLayout?: PageLayout;
   /** Earlier versions of a model, drawn as a path into the point under the cursor. */ lineage?: (p: ScatterPoint) => ScatterPoint[];
   /** With nothing under the cursor, keep the top model's path on show. */ lineageIdle?: boolean;
   /** Add the model's history to its hover card. */ lineageOnCard?: boolean;
@@ -247,14 +249,22 @@ export function ScoreScatter(props: ScatterProps) {
   const labelAt = useRef(new Map<string, { x: number; y: number; align: "left" | "right" }>());
   const onLabel = useCallback((id: string, at: { x: number; y: number; align: "left" | "right" } | null) => { if (at) labelAt.current.set(id, at); else labelAt.current.delete(id); }, []);
   const zoomRange = useMemo(() => crop ? padBox(crop, scale) : zoom.range, [crop, scale, zoom.range]);
+  // ECharts can visit the same marks in a different order after a zoom. Keep the page's
+  // collision choices until the editor changes the data, typography, dimensions or label budget.
+  const layoutKey = (w: number, h: number, fraction?: number) => JSON.stringify([
+    w, h, fraction, scale, view.labelScale, view.frontier, view.links, view.text, pal.fonts?.sans, textSize(pal),
+    hlItems, shown.map((p) => [p.r.variant.id, p.x, p.r.score]),
+  ]);
+  const originalLabels = props.pageLayout && !view.names && !split && props.pageLayout.key === layoutKey(props.shot?.width ?? plotW, height, view.nameFraction)
+    ? props.pageLayout.labels : undefined;
   const onGeometry = useRef(props.onGeometry);
   useEffect(() => { onGeometry.current = props.onGeometry; });
   // Each new option lays its labels out afresh: a label that is no longer shown (or a dot that moved) must not keep its old
   // spot, or a leader line runs from the dot to empty space.
   // `dots` only reads the chart handle later, when ECharts runs the label layout (never while this renders).
   // eslint-disable-next-line react-hooks/refs
-  const option = useMemo<EChartsOption>(() => (labelAt.current.clear(), scatterOption({ axis, pts: shown, labs, better, xName, xShort, xUnit, scale, formatX, formatValue, view, pal, narrow, hasTitle: !!title, tooltipExtra, width: plotWidth, height: plotHeight, dots, onLabel, highlight, fallen, zoom: zoomRange ? { range: zoomRange, context: pts } : undefined })),
-    [axis, shown, pts, zoomRange, labs, better, view, narrow, xName, xShort, xUnit, scale, formatX, formatValue, tooltipExtra, title, pal, plotWidth, plotHeight, dots, onLabel, highlight, fallen]);
+  const option = useMemo<EChartsOption>(() => (labelAt.current.clear(), scatterOption({ axis, pts: shown, labs, better, xName, xShort, xUnit, scale, formatX, formatValue, view, pal, narrow, hasTitle: !!title, tooltipExtra, width: plotWidth, height: plotHeight, dots, onLabel, originalLabels, highlight, fallen, zoom: zoomRange ? { range: zoomRange, context: pts } : undefined })),
+    [axis, shown, pts, zoomRange, labs, better, view, narrow, xName, xShort, xUnit, scale, formatX, formatValue, tooltipExtra, title, pal, plotWidth, plotHeight, dots, onLabel, originalLabels, highlight, fallen]);
   const [hover, setHover] = useState<ScatterPoint | null>(null), [pinned, setPinned] = useState<ScatterPoint | null>(null);
   // Clicking a mark toggles that exact effort's highlight (several efforts per model are allowed).
   const pick = useRef<(p: ScatterPoint) => void>(() => {});
@@ -287,7 +297,7 @@ export function ScoreScatter(props: ScatterProps) {
 
   useEffect(() => { if (chartRef) chartRef.current = chart.current; });
   // The screenshot editor opens from the toolbar, or from a link (`xe` on this chart's own `c=`), and closing it leaves the page as it was.
-  const [editor, setEditor] = useState<(EditorState & { viewOnly?: boolean }) | null>(null);
+  const [editor, setEditor] = useState<(EditorState & { viewOnly?: boolean; pageLayout?: PageLayout }) | null>(null);
   useEffect(() => {
     if (bare || !anchor) return;
     const raf = requestAnimationFrame(() => {
@@ -302,7 +312,8 @@ export function ScoreScatter(props: ScatterProps) {
     const size = clampSize(chart.current?.getWidth() ?? plotW, chart.current?.getHeight() ?? plotH);
     const models = new Set(shown.map((p) => p.r.model.id)).size;
     const nameFraction = highlight || !models ? 0 : pickLabels(shown, better, narrow ? view.density ** 2 : view.density).size / models;
-    setEditor({ ...size, view: { split: false, nameFraction, zoomBox: zoom.box ?? undefined } });
+    const pageLayout = labelAt.current.size ? { key: layoutKey(size.w, size.h, nameFraction), labels: new Map(labelAt.current) } : undefined;
+    setEditor({ ...size, pageLayout, view: { split: false, nameFraction, zoomBox: zoom.box ?? undefined } });
   };
   const closeEditor = () => {
     setEditor(null);
@@ -615,7 +626,7 @@ export function ScoreScatter(props: ScatterProps) {
           hide: (id, wholeModel) => { const p = pts.find((q) => q.r.variant.id === id); if (p) visibility.hide(p, wholeModel); },
         }}
         tools={<><StarScope pts={pts} drawn={shown} better={better} xName={xShort ?? xName}><StarMenu label={exportName} /></StarScope><ChartKeyToolbar />{props.settings ?? actions}</>}
-        plot={(v, h, ref, shot) => <ScoreScatter {...props} bare view={v} height={h} chartRef={ref} shot={shot} onGeometry={shot.onGeometry} />} />}
+        plot={(v, h, ref, shot) => <ScoreScatter {...props} bare pageLayout={editor.pageLayout} view={v} height={h} chartRef={ref} shot={shot} onGeometry={shot.onGeometry} />} />}
     </div></ChartKeyProvider>
   );
 }

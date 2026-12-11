@@ -4,7 +4,9 @@
  * size it had before a size change, so the box is scaled up to the configured size. `placed` hears where each label landed (null when hidden), so a leader line can join it to its dot. Self-contained so standalone HTML exports can use the same function. */
 export function scatterLabelLayout(width: () => number | undefined, height: () => number | undefined, visible: boolean[], dots?: () => ({ x: number; y: number }[] | undefined), fontPx?: number[], placed?: (index: number, at: { x: number; y: number; align: "left" | "right" } | null) => void,
   /** Names placed by hand in the screenshot editor: where each goes, from its dot, and the room they all take. */
-  pins?: { at: (index: number) => { dx: number; dy: number } | undefined; reserved: () => { x: number; y: number; width: number; height: number }[] }) {
+  pins?: { at: (index: number) => { dx: number; dy: number } | undefined; reserved: () => { x: number; y: number; width: number; height: number }[] },
+  /** Reuse the original plot's automatic positions only while the screenshot matches it. */
+  original?: (index: number) => { x: number; y: number; align: "left" | "right" } | undefined) {
   let visited = new Set<number>();
   let occupied: { x: number; y: number; width: number; height: number }[] | null = null;
   return (p: { dataIndex?: number; rect: { x: number; y: number; width: number; height: number }; labelRect: { x: number; y: number; width: number; height: number } }): { hideOverlap: boolean; x?: number; y?: number; align?: "left" | "right" | "center"; verticalAlign?: "middle" } => {
@@ -26,6 +28,11 @@ export function scatterLabelLayout(width: () => number | undefined, height: () =
     const fallback: { hideOverlap: boolean; x?: number; align?: "right" } = { hideOverlap: true };
     if (w && r.x + r.width > w - 4) { fallback.x = p.rect.x - 7; fallback.align = "right"; }
     if (!visible[index]) { placed?.(index, null); return fallback; }
+    if (original) {
+      const at = original(index);
+      placed?.(index, at ?? null);
+      return at ? { ...at, verticalAlign: "middle", hideOverlap: false } : { x: -10000, y: -10000, hideOverlap: true };
+    }
     // The label box can be stale: after the label size is raised ECharts still reports the old, smaller box (a 150% label
     // came through at 100%). Scale it up to the configured font size, which is known. The canvas also measures text with a
     // fallback font that is a few percent narrower than the web font, so the reserve is a little wider than the text.

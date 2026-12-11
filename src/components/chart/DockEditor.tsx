@@ -289,7 +289,14 @@ export default function DockEditor({ name, initial, base, showScale, onClose, li
 
   return <dialog ref={dialog} className="xe dk" aria-label={`Edit ${name} screenshot`} onClose={onClose} onKeyDown={onKey}
     // Escape closes one thing at a time: a chart control's open panel closes itself, so the editor stays.
-    onKeyDownCapture={(e) => { if (e.key === "Escape") chartPanel.current = !!dialog.current?.querySelector(".dk-models details[open], .star-panel"); }}
+    onKeyDownCapture={(e) => {
+      if (e.key !== "Escape") return;
+      chartPanel.current = !!dialog.current?.querySelector(".dk-models details[open], .star-panel");
+      // A browser may make a repeated dialog cancel non-cancelable. Consume menu Escape before that.
+      if (menu && !chartPanel.current) {
+        e.preventDefault(); e.stopPropagation(); setMenu(""); box.current?.focus();
+      }
+    }}
     onCancel={(e) => { if (chartPanel.current) { e.preventDefault(); chartPanel.current = false; } else if (editing || sel || menu) { e.preventDefault(); setEditing(false); setSel(null); setMenu(""); box.current?.focus(); } }}>
     <ChartPaletteContext.Provider value={pal}>
       <div ref={box} className="dk-stage" tabIndex={-1} data-hover={hover || undefined} data-dragging={draft || lifted ? "" : undefined} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => setHover("")}>

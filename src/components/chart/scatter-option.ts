@@ -117,7 +117,7 @@ function quadrantArea(pts: ScatterPoint[], better: "lower" | "higher", scale: "l
   return [{ xAxis: better === "lower" ? edge[0] : mx, yAxis: my }, { xAxis: better === "lower" ? mx : edge[1], yAxis: 1e9 }] as [{ xAxis: number | string; yAxis: number | string }, { xAxis: number | string; yAxis: number | string }];
 }
 
-export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", scale = "linear", formatX, formatValue, view, pal, narrow, hasTitle = false, tooltipExtra, width, height, dots, highlight, fallen, onLabel, axis = INDEX_SCORE_AXIS, zoom }: {
+export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", scale = "linear", formatX, formatValue, view, pal, narrow, hasTitle = false, tooltipExtra, width, height, dots, highlight, fallen, onLabel, originalLabels, axis = INDEX_SCORE_AXIS, zoom }: {
   /** The vertical axis: index score unless a benchmark page plots its own published value. */
   axis?: ScoreAxis;
   pts: ScatterPoint[]; labs: Lab[]; better: "lower" | "higher"; xName: string; xShort?: string; xUnit?: string;
@@ -130,6 +130,7 @@ export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", sc
   dots?: () => { x: number; y: number }[] | undefined;
   /** Hears where each mark's label landed (by variant id; null when hidden), for leader lines from label to dot. */
   onLabel?: (id: string, at: { x: number; y: number; align: "left" | "right" } | null) => void;
+  originalLabels?: ReadonlyMap<string, { x: number; y: number; align: "left" | "right" }>;
   highlight?: Highlight;
   /** Marks the gravity easter egg has dropped: kept in the data so the axes hold still, drawn by GravityLayer instead. */
   fallen?: Set<string>;
@@ -207,7 +208,7 @@ export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", sc
       type: "scatter", id: "marks", z: 5,
       data: marks,
       label: { ...markLabel(pal), fontSize: (narrow ? 10.5 : 11.5) * fontScale },
-      labelLayout: scatterLabelLayout(width ?? (() => undefined), height ?? (() => undefined), marks.map(p => !!(p.label as { show?: boolean }).show), line, marks.map((_, i) => fontOf(i)), onLabel && ((i, at) => onLabel(marks[i].id, at)), pins),
+      labelLayout: scatterLabelLayout(width ?? (() => undefined), height ?? (() => undefined), marks.map(p => !!(p.label as { show?: boolean }).show), line, marks.map((_, i) => fontOf(i)), onLabel && ((i, at) => onLabel(marks[i].id, at)), pins, originalLabels && ((i) => originalLabels.get(marks[i].id))),
       emphasis: { scale: 1.4, label: { show: true, fontWeight: 600, formatter: "{b}" } },
       clip: true, universalTransition: { enabled: false },
       // AA-style themes shade the better corner: better-than-median metric and above-median score.

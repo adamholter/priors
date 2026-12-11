@@ -459,6 +459,11 @@ try {
       const bare = await picture.locator("svg text").count();
       await slider.press("End");
       await page.waitForFunction((n) => document.querySelectorAll("dialog.dk[open] [data-points] svg text").length > n, bare);
+      for (let i = 0; i < 2; i++) {
+        await page.keyboard.press("Escape");
+        await ed.getByRole("button", { name: "Names", exact: true }).click();
+        await slider.waitFor();
+      }
     } finally { await dockClosed(); }
   });
 

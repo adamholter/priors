@@ -4,6 +4,14 @@ import { scatterLabelLayout } from "./scatter-label-layout";
 const mark = (dataIndex: number, x: number, y = 100) => ({ dataIndex, rect: { x, y, width: 9, height: 9 }, labelRect: { x: x + 16, y, width: 90, height: 18 } });
 
 describe("scatter label placement", () => {
+  it("keeps page positions through a different traversal order without resurrecting hidden names", () => {
+    const at = { x: 64, y: 54, align: "right" as const };
+    const layout = scatterLabelLayout(() => 320, () => 420, [true, true, false], undefined, undefined, undefined, undefined, (i) => i === 1 ? undefined : at);
+    expect(layout(mark(1, 165)).x).toBeLessThan(0);
+    expect(layout(mark(0, 160))).toMatchObject(at);
+    expect(layout(mark(2, 170)).hideOverlap).toBe(true);
+  });
+
   it("uses the other side of a crowded mark and stays inside the canvas", () => {
     const layout = scatterLabelLayout(() => 320, () => 420, [true, true]);
     const first = layout(mark(0, 160));
