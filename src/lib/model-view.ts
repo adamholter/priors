@@ -152,7 +152,7 @@ const olderIds = (snapshot: Snapshot) => new Set(snapshot.benchmarks.map((b) => 
 const isOld = (b: Benchmark, older: Set<string | undefined>) => !!b.variantOf || !!b.stoppedPublishing || older.has(b.id);
 
 /** Efforts from least to most. A result whose source states no effort is filed under the highest, so only a lower one is worth naming. */
-const EFFORT_ORDER = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
+const EFFORT_ORDER = ["none", "minimal", "low", "medium", "high", "xhigh", "max", "persistent"];
 
 /** Where this model places on a benchmark among the models measured, each at its best result. `scored` is the effort the ranking scores it at: a best result from a lower one says so. */
 export function modelPlace(rows: Pick<BenchRow, "modelId" | "value" | "effort">[], modelId: string, scored?: string, basis?: Benchmark["effortBasis"]): Pick<EndBench, "value" | "rank" | "of" | "place" | "effort"> | undefined {

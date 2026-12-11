@@ -4,7 +4,7 @@ import type { IndexResult } from "@/engine";
 import { LabLogo } from "./LabLogo";
 
 type Excluded = IndexResult["excluded"][number];
-const ORDER = ["none", "minimal", "low", "medium", "high", "xhigh", "max", "default"];
+const ORDER = ["none", "minimal", "low", "medium", "high", "xhigh", "max", "persistent", "default"];
 
 /**
  * Calculation settings, Left out: the models the settings exclude, one row per model (its efforts together when they share a

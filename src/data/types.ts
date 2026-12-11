@@ -4,8 +4,8 @@
  * label strings they saw; normalization into canonical models/variants happens centrally.
  */
 
-export type Effort = "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max" | "default";
-export const EFFORT_ORDER: Effort[] = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
+export type Effort = "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max" | "persistent" | "default";
+export const EFFORT_ORDER: Effort[] = ["none", "minimal", "low", "medium", "high", "xhigh", "max", "persistent"];
 
 export interface Lab {
   id: string; // "anthropic"

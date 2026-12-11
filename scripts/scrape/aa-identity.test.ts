@@ -34,6 +34,13 @@ describe("resolveAAIdentity", () => {
     expect(identity.effort).toBe(expected);
   });
 
+  it("keeps GPT-6.3 Astra Persistent distinct from Max and the API default", () => {
+    const r = { name: "GPT-6.3 Astra (Persistent)", slug: "gpt-6-3-astra-persistent" };
+    for (const effort of [{ slug: "persistent", level: 70 }, undefined]) {
+      expect(resolveAAIdentity(aa({ ...r, effort }))).toMatchObject({ modelId: "gpt-6.3-astra", effort: "persistent", variantId: "gpt-6.3-astra@persistent" });
+    }
+  });
+
   it("uses table effort while retaining the evaluation UUID and slug", () => {
     const identity = resolveAAIdentity(
       aa({ id: "evaluation-uuid", slug: "gpt-6-astra-low", effort: undefined }),

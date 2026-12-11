@@ -10,6 +10,15 @@ const original = JSON.parse(gunzipSync(readFileSync("scripts/benchmarks/fixtures
 const weights = { "aa-omniscience": 10, "frontiercode-1.1-extended": 10, "vals-vcb-1-100": 10, "vals-vibe-code-v1-1": 10 };
 
 describe("canonical snapshot identities", () => {
+  it("keeps the old AA Persistent link and measurements without a second default variant", () => {
+    const base = "gpt-6.3-astra", slug = "gpt-6-3-astra-persistent", old = base + "@default~aa-" + slug + "-12345678";
+    const v: Variant = { id: old, effort: "default", modelId: base, sourceModel: { id: "12345678-abcd", slug, name: "GPT-6.3 Astra (Persistent)", url: "https://artificialanalysis.ai/models/" + slug } };
+    const snap = canonicalizeSnapshot({ ...original, variants: [v], observations: [{ ...original.observations[0], variantId: old }], series: [] });
+    expect(snap.variants).toMatchObject([{ id: base + "@persistent", effort: "persistent" }]);
+    expect(snap.variants[0].aliases).toContain(old);
+    expect(snap.observations[0].variantId).toBe(base + "@persistent");
+  });
+
   it("repairs a derived release mislabeled as its Qwen base, preserving measurements and links", () => {
     const before = JSON.parse(gunzipSync(readFileSync("scripts/benchmarks/fixtures/qwen-derived-2026-10-07.json.gz")).toString()) as Snapshot;
     const after = canonicalizeSnapshot(before);

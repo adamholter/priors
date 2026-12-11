@@ -30,7 +30,7 @@ export function isBaselineVariant(modelId: string, effort: Effort, sourceKey: st
   const prefix = prefixes.find(p => name === p || name.startsWith(`${p}-`));
   if (!prefix) return false;
   const remainder = name.slice(prefix.length).replace(/^-/, "");
-  return !remainder.replace(/(?:^|-)(?:default-fallback|adaptive-reasoning|extra-high|x-high|non-reasoning|non-thinking|no-thinking|nonthinking|minimal|low|medium|high|xhigh|max|maximum|ultra|default|none|thinking|reasoning|adaptive|effort)(?=-|$)/g, "").replace(/-/g, "");
+  return !remainder.replace(/(?:^|-)(?:default-fallback|adaptive-reasoning|extra-high|x-high|non-reasoning|non-thinking|no-thinking|nonthinking|minimal|low|medium|high|xhigh|max|maximum|ultra|persistent|default|none|thinking|reasoning|adaptive|effort)(?=-|$)/g, "").replace(/-/g, "");
 }
 
 /** Backwards compatibility for saved links created before source aliases were merged. */

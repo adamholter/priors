@@ -58,25 +58,14 @@ const M4 = { model: "MiniMax M4", effort: "max" as const, releaseDate: "2026-12-
 const BLOG_62 = "https://openai.com/index/introducing-gpt-6-2-astra-sol/";
 
 /**
- * GPT-6.3 Astra (OpenAI, 2026-12-11). The headline table is max effort (its Terminal-Bench 4.1 score and cost are the effort chart's max
- * point), and three charts add medium effort. Kept, where Opus 5.5, Fable 5.2 and Gemini 4 Neon match the board: Vals Index, AA
- * Intelligence Index v5.0.2 and AA's cost per task (max and medium, to the cent for every reference), Terminal-Bench 4.1 (tbench.ai's
- * board), Terminal-Bench v4.1-AA and FrontierCode 2.0-AA (medium; FrontierCode also max), Vals Code Migration v1.1, Harvey LAB-AA v1.1
- * and Julius DeepFinance. Left out: Terminal-Bench-Science 0.1 (the references match neither AA's board nor Vals'), the low to xhigh
- * points of the Terminal-Bench 4.1 chart (OpenAI's GPT-6.2 Astra there differs from tbench.ai's), and the internal or untracked ones
- * (Data Science, KernelGen 1P, open math problems, LVBench).
+ * GPT-6.3 Astra: AA, Vals and Julius now publish their own measurements. Only the official
+ * Terminal-Bench 4.1 harness still relies on OpenAI's launch table (max effort).
  */
 const ASTRA_63 = { model: "GPT-6.3 Astra", releaseDate: "2026-12-11", by: "OpenAI", url: "https://openai.com/index/introducing-gpt-6-3-astra/", published: "2026-12-11" };
 
 export const LAUNCH_CLAIMS: LaunchClaim[] = [{
   ...ASTRA_63, effort: "max",
-  scores: {
-    "vals-index-v2": 71.7, "aa-intelligence-index-v5.0.2": 64.0, "aa-cost-per-task-index": 6.13, "terminalbench-4.1": 67.3,
-    "aa-frontiercode-2-0": 48.4, "vals-code-migration-v1.1": 89.6, "aa-harvey-lab-aa": 17.5, "julius-deepfinance": 64.7,
-  },
-}, {
-  ...ASTRA_63, effort: "medium",
-  scores: { "aa-intelligence-index-v5.0.2": 57.2, "aa-cost-per-task-index": 1.01, "aa-terminalbench-v4-1": 60.6, "aa-frontiercode-2-0": 44.8 },
+  scores: { "terminalbench-4.1": 67.3 },
 }, {
   ...M4, by: "MiniMax", url: "https://www.minimax.io/blog/m4",
   scores: { "aa-frontiercode-2-0": 33, "aa-terminalbench-v4-1": 56.6, "frontierswe-v2": 38.8 },

@@ -14,7 +14,14 @@ export function canonicalizeSnapshot(snapshot: Snapshot): Snapshot {
   const models = [...snapshot.models ?? []];
   const inputVariants = snapshot.variants.map(v => {
     const source = v.sourceModel;
-    if (!source?.url.startsWith("https://artificialanalysis.ai/") || !/\bbased\s+on\b/i.test(source.name)) return v;
+    if (!source?.url.startsWith("https://artificialanalysis.ai/")) return v;
+    // AA's first Persistent results were kept as a source-scoped default. Move only that exact setting.
+    if (v.effort === "default" && source.slug.endsWith("-persistent") && isBaselineVariant(v.modelId, "persistent", source.slug, source.name)) {
+      const id = v.modelId + "@persistent";
+      repairs.set(v.id, id);
+      return { ...v, id, effort: "persistent" as const, configuration: undefined, aliases: [...new Set([...v.aliases ?? [], v.id])] };
+    }
+    if (!/\bbased\s+on\b/i.test(source.name)) return v;
     const n = normalizeLabel(source.name, v.effort);
     const modelId = n.ok ? n.modelId : `aa-${source.slug}`;
     if (modelId === v.modelId) return v;

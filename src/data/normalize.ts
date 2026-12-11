@@ -97,7 +97,7 @@ export const EFFORT_WORDS: Record<string, Effort> = {
   medium: "medium", med: "medium", mid: "medium", default: "medium",
   high: "high", hi: "high",
   xhigh: "xhigh", "x-high": "xhigh", "extra high": "xhigh", "extra-high": "xhigh", "very high": "xhigh",
-  max: "max", maximum: "max", "max effort": "max", ultra: "max", xmax: "max",
+  max: "max", maximum: "max", "max effort": "max", ultra: "max", xmax: "max", persistent: "persistent",
 };
 
 const cap = (w: string) => w[0].toUpperCase() + w.slice(1);
@@ -357,7 +357,7 @@ function deepseekCheckpoint(cleaned: string): { modelId: string; modelName: stri
 }
 
 /** A label without a trailing effort, so "Beam 1.0 (XHigh)" finds "Beam 1.0". */
-const withoutEffort = (cleaned: string) => cleaned.replace(/[\s-]+(?:none|minimal|low|medium|high|xhigh|extra[\s-]high|max)(?:[\s-]+(?:effort|reasoning))?$/, "");
+const withoutEffort = (cleaned: string) => cleaned.replace(/[\s-]+(?:none|minimal|low|medium|high|xhigh|extra[\s-]high|max|persistent)(?:[\s-]+(?:effort|reasoning))?$/, "");
 const LABELED = new Map<string, LabeledModel>();
 for (const m of LABELED_MODELS) for (const l of m.labels) for (const key of [l.toLowerCase().trim(), cleanLabel(l), withoutEffort(cleanLabel(l))]) LABELED.set(key, m);
 

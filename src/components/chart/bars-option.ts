@@ -11,7 +11,7 @@ import { labelScale as normalizeLabelScale } from "./label-size";
 const value = (p: ScatterPoint) => p.raw ?? p.x;
 
 export type BarLayoutLabel = { modelId: string; modelName: string; effort: string; label: string };
-const effortLabel = (effort: string) => ({ none: "N", minimal: "Min", low: "L", medium: "M", high: "H", xhigh: "X", max: "Mx", default: "B" }[effort] ?? effort);
+const effortLabel = (effort: string) => ({ none: "N", minimal: "Min", low: "L", medium: "M", high: "H", xhigh: "X", max: "Mx", persistent: "P", default: "B" }[effort] ?? effort);
 
 /** Axis rows for model groups: efforts stay on the first row, one model name sits under each group. */
 export function barLayout<T extends BarLayoutLabel>(bars: T[]): { entries: (T | null)[]; effortLabels: string[]; modelLabels: string[] } {

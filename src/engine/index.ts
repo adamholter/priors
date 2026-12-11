@@ -92,7 +92,7 @@ export function chartVariantMode(config: IndexConfig, chart: "ranking" | "pareto
 }
 
 /** The efforts an index shows on its metric charts when it names none: `none` is off. */
-export const EFFORT_CHOICES = ["none", "low", "medium", "high", "xhigh", "max"] as const;
+export const EFFORT_CHOICES = ["none", "low", "medium", "high", "xhigh", "max", "persistent"] as const;
 export const DEFAULT_EFFORTS: string[] = EFFORT_CHOICES.filter((e) => e !== "none");
 
 /** Ranked variants limited to the chosen efforts. `minimal` counts as `low`; a variant with no effort levels (`default`) always stays. */

@@ -1,7 +1,7 @@
 /**
  * VoicesBench 6.3, a meme benchmark (added 2026-12-10 on Adam's request): @Ananth7e's post
  * x.com/Ananth7e/status/2131106892747514296 charts an "intelligence index" that is "powered by voices, the only source that
- * matters", with GPT-6.3 Astra (labelled "trust me"; no such model has been released) at 847.3 over Claude Fable 5.2 at 64.8.
+ * matters", with GPT-6.3 Astra (labelled "trust me", before release) at 847.3 over Claude Fable 5.2 at 64.8.
  * There are no tasks or method, so it is a joke: never in a default mix, no quality score (NOT_SERIOUS in
  * src/onboarding/quality.ts), and only found by looking for it.
  *
@@ -33,12 +33,12 @@ export function parseVoicesBench(postText: string): Pick<ScrapeResult, "benchmar
   for (const n of [ASTRA_63, 64.8, 61.5, 59.1]) if (!postText.includes(String(n))) throw new Error(`VoicesBench: the post no longer says ${n}; check the chart`);
   const rows: RawRow[] = BARS.map((b, i) => ({
     benchmarkId: VOICES_ID, modelLabel: b.model, effort: b.effort, value: b.value, sourceUrl: VOICES_POST,
-    note: `Read from the chart in @Ananth7e's post. GPT-6.3 Astra, unreleased, is first at ${ASTRA_63}.`,
+    note: `Read from the chart in @Ananth7e's post. GPT-6.3 Astra, then unreleased, is first at ${ASTRA_63}.`,
   }));
   return {
     benchmarks: [{
       id: VOICES_ID, name: "VoicesBench 6.3 (meme)", shortName: "VoicesBench (meme)", sourceId: VOICES_ID, url: VOICES_POST, version: "6.3",
-      description: `Meme benchmark from one X post by @Ananth7e: GPT-6.3 Astra, not a released model, scores ${ASTRA_63}, 13.1 times Claude Fable 5.2's 64.8. The "intelligence index" is "powered by voices", with no tasks or method.`,
+      description: `Meme benchmark from one X post by @Ananth7e: GPT-6.3 Astra, unreleased when the post appeared, scores ${ASTRA_63}, 13.1 times Claude Fable 5.2's 64.8. The "intelligence index" is "powered by voices", with no tasks or method.`,
       unit: "score", higherIsBetter: true, category: "other", normalization: { kind: "linear", min: 0, max: 100 },
       eligibleForDefault: false, defaultWeight: 0, lastUpdated: "2026-12-10",
     }],

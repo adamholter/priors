@@ -256,12 +256,13 @@ export async function buildSnapshot(o: BuildOptions): Promise<BuildResult> {
       for (const v of prev.variants) if (v.effort !== "default") (effortsSeen.get(v.modelId) ?? effortsSeen.set(v.modelId, new Set()).get(v.modelId)!).add(v.effort);
     } catch { /* no previous snapshot */ }
   }
+  // Persistent is opt-in. A board that omits the effort cannot be credited to it.
   const ORDER: Effort[] = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
   const resolveEffort = (modelId: string, e?: Effort): Effort => {
     if (e) return e;
     const seen = effortsSeen.get(modelId);
     if (!seen?.size) return "default";
-    return [...seen].sort((a, b) => ORDER.indexOf(b) - ORDER.indexOf(a))[0];
+    return ORDER.findLast((level) => seen.has(level)) ?? "default";
   };
   const variants = new Map<string, Variant>();
   const observations: Observation[] = [];

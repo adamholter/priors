@@ -30,7 +30,7 @@ export function mergeImports(snapshot: Snapshot, imports: { benchmark: Omit<Benc
 
 const ORDER = ["none", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
 function maxEffort(s: Snapshot, modelId: string) {
-  const efforts = s.variants.filter((v) => v.modelId === modelId && v.effort !== "default").map((v) => v.effort);
+  const efforts = s.variants.filter((v) => v.modelId === modelId && v.effort !== "default" && v.effort !== "persistent").map((v) => v.effort);
   if (!efforts.length) return "default" as const;
   return efforts.sort((a, b) => ORDER.indexOf(b as typeof ORDER[number]) - ORDER.indexOf(a as typeof ORDER[number]))[0];
 }

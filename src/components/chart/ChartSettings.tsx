@@ -20,7 +20,7 @@ import { setChartGridPref, useChartGrid } from "@/lib/chart-grid-pref";
 import { track } from "@/lib/analytics";
 import styles from "./ChartSettings.module.css";
 
-const EFFORT_LABELS: Record<string, string> = { none: "none", low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" };
+const EFFORT_LABELS: Record<string, string> = { none: "none", low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max", persistent: "persistent" };
 
 export function ChartSettings({ freeTiers, planReading, speedTiers, label, mode, onChange, efforts, releasedAfter, onChangeReleased, models = [], excluded, onToggleModel, onShowAllModels, onHideAllModels, onShowOnly, view, onView, dataSource, costBasis, planResets, subscriptionPlans, defaultScale, anchor, formula, minUsers, taskColumns }: {
   /** The leaderboard: whether its rows also show cost per task and time per task. */

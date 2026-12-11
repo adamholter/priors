@@ -61,7 +61,7 @@ export function chartLabel(r: RankedVariant) {
 }
 /** A scatter mark's standing label: the model alone. Its efforts are joined by a line, and hovering a mark names its effort (`chartLabel`). */
 export function modelLabel(r: RankedVariant) {
-  const name = r.model.name.replace(/\s*\((?:none|minimal|low|medium|high|xhigh|max)\)$/i, "");
+  const name = r.model.name.replace(/\s*\((?:none|minimal|low|medium|high|xhigh|max|persistent)\)$/i, "");
   return `${r.scoreEstimate ? `${name}, est.` : name}${r.speedTier?.apiRates ? ", API rates" : ""}`;
 }
 

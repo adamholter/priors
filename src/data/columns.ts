@@ -1,4 +1,4 @@
-import type { Benchmark, Model, Observation, Snapshot, Variant } from "./types";
+import { EFFORT_ORDER, type Benchmark, type Model, type Observation, type Snapshot, type Variant } from "./types";
 
 /** What a row's observation says about itself, as bits, so the engine never opens `details` or `note`. */
 export const ROW_ESTIMATE = 1, ROW_ASSUMED_TOP = 2, ROW_CROSS_EFFORT = 4, ROW_PERFORMANCE = 8, ROW_NOTE_ESTIMATED = 16, ROW_COUNTED = 32;
@@ -6,7 +6,7 @@ export const ROW_INFERRED = ROW_ESTIMATE | ROW_ASSUMED_TOP;
 export const ROW_FLAGS = { ROW_ASSUMED_TOP, ROW_CROSS_EFFORT, ROW_INFERRED, ROW_NOTE_ESTIMATED, ROW_PERFORMANCE };
 
 /** Efforts by strength: the nearest measured one stands in for a missing one. */
-const EFFORTS = ["none", "minimal", "low", "medium", "high", "xhigh", "max", "default"];
+const EFFORTS = [...EFFORT_ORDER, "default"];
 export const effortRank = (effort: string | undefined) => EFFORTS.indexOf(effort as string);
 /** `default` is no level of reasoning, so no ratio connects it to the efforts. */
 export const DEFAULT_RANK = EFFORTS.indexOf("default");

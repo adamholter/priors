@@ -3,6 +3,31 @@
   "capturedAt": "2026-10-06T18:32:00.563Z",
   "cases": [
     {
+      "id": "aa/gpt-6-3-astra-persistent",
+      "kind": "aa",
+      "record": {
+        "id": "3fcc54ac-145a-4c15-8d8b-59728c07c526",
+        "slug": "gpt-6-3-astra-persistent",
+        "name": "GPT-6.3 Astra (Persistent)",
+        "isReasoning": true,
+        "effort": {
+          "slug": "persistent",
+          "label": "persistent",
+          "level": 70
+        },
+        "release": {
+          "slug": "gpt-6-3-astra",
+          "name": "GPT-6.3 Astra"
+        }
+      },
+      "expected": {
+        "modelId": "gpt-6.3-astra",
+        "effort": "persistent",
+        "canonical": true
+      },
+      "legacyVariantId": "gpt-6.3-astra@default~aa-gpt-6-3-astra-persistent-3fcc54ac"
+    },
+    {
       "id": "aa/claude-fable-5-1-high",
       "kind": "aa",
       "record": {

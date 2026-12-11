@@ -19,7 +19,7 @@ const Nil = () => <span className="num eff-nil"><span aria-hidden="true">-</span
 /** A column head that is an icon with a hover label. */
 const Head = ({ Icon, title }: { Icon: typeof IconCoin; title: string }) => <span className="eff-head" title={title} role="img" aria-label={title}><Icon size={15} stroke={1.6} /></span>;
 
-/** The reasoning-effort section: one row per effort in a fixed order (max on top) with score, step, cost, time and tokens side by side. The cheapest effort within 5% of the best score is indigo. */
+/** The reasoning-effort section: one row per effort in a fixed order (highest effort first) with score, step, cost, time and tokens side by side. The cheapest effort within 5% of the best score is indigo. */
 export function ModelEfforts({ data, color, pending }: { data: EffortsData; color: string; pending: boolean }) {
   const { list, hasCost, hasTime, hasTokens, plan, best, total } = data;
   const phone = usePhone();
@@ -32,10 +32,11 @@ export function ModelEfforts({ data, color, pending }: { data: EffortsData; colo
     return () => document.removeEventListener("keydown", key);
   }, [note]);
   const toggle = useCallback((id: string) => setOpen((o) => (o === id ? null : id)), []);
+  const hasPersistent = list.some((r) => r.effort === "persistent");
   const style = useMemo(() => ({
-    "--cols": ["72px", "minmax(0,1fr)", "104px", ...(hasCost ? [plan ? "80px" : "72px"] : []), ...(hasTime ? ["72px"] : []), ...(hasTokens ? ["72px"] : [])].join(" "),
-    "--cols-m": ["56px", "minmax(0,1fr)", "44px", ...(hasCost ? ["60px"] : [])].join(" "),
-  }) as CSSProperties, [hasCost, hasTime, hasTokens, plan]);
+    "--cols": [hasPersistent ? "82px" : "72px", "minmax(0,1fr)", "104px", ...(hasCost ? [plan ? "80px" : "72px"] : []), ...(hasTime ? ["72px"] : []), ...(hasTokens ? ["72px"] : [])].join(" "),
+    "--cols-m": [hasPersistent ? "82px" : "56px", "minmax(0,1fr)", "44px", ...(hasCost ? ["60px"] : [])].join(" "),
+  }) as CSSProperties, [hasCost, hasTime, hasTokens, plan, hasPersistent]);
   if (list.length < 2) return null;
   return (
     <section aria-busy={pending || undefined} data-stale={pending || undefined} className="eff grid gap-3">
@@ -104,7 +105,7 @@ export function EffortRows({ b, mine, of, color, fmt }: { b: Pick<ViewBenchmark,
     );
   }
   return (
-    <ol className="eff-card">
+    <ol className="eff-card" data-persistent={rows.some((r) => r.effort === "persistent") || undefined}>
       {rows.map((r, i) => (
         <li key={r.variantId} className="eff-crow" data-top={r === top} title={`#${r.rank} of ${of} results, ahead of ${Math.round(placeOf(r.rank, of) * 100)}%`}>
           <span className="eff-word" data-best={best === r.effort} title={best === r.effort ? BEST_VALUE_TITLE : undefined}>{r.effort}</span>

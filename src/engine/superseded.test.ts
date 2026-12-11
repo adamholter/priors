@@ -49,10 +49,10 @@ describe("supersededModelIds", () => {
 });
 
 describe("filterEfforts", () => {
-  const rows = ["none", "minimal", "low", "medium", "high", "xhigh", "max", "default"].map((e) => row("M", 1, 1, false, "l", undefined, e));
+  const rows = ["none", "minimal", "low", "medium", "high", "xhigh", "max", "persistent", "default"].map((e) => row("M", 1, 1, false, "l", undefined, e));
   const efforts = (list: RankedVariant[]) => list.map((r) => r.variant.effort);
   it("leaves out none by default and always keeps default", () => {
-    expect(efforts(filterEfforts(rows))).toEqual(["minimal", "low", "medium", "high", "xhigh", "max", "default"]);
+    expect(efforts(filterEfforts(rows))).toEqual(["minimal", "low", "medium", "high", "xhigh", "max", "persistent", "default"]);
   });
   it("shows exactly the chosen efforts, minimal following low", () => {
     expect(efforts(filterEfforts(rows, ["none", "low"]))).toEqual(["none", "minimal", "low", "default"]);

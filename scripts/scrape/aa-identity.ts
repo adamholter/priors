@@ -1,4 +1,4 @@
-import type { Effort } from "../../src/data/types";
+import { EFFORT_ORDER, type Effort } from "../../src/data/types";
 import { normalizeLabel } from "../../src/data/normalize";
 import { isBaselineVariant } from "../../src/data/variant-identity";
 import { aaCreatorLab } from "../../src/data/lab-identity";
@@ -33,7 +33,7 @@ export interface AAIdentityCollision {
   sourceSlugs: string[];
 }
 
-const EFFORTS = new Set<Effort>(["none", "minimal", "low", "medium", "high", "xhigh", "max", "default"]);
+const EFFORTS = new Set<Effort>([...EFFORT_ORDER, "default"]);
 const EFFORT_ALIASES: Record<string, Effort> = {
   min: "minimal", med: "medium", mid: "medium", hi: "high",
   "x-high": "xhigh", "extra-high": "xhigh", "extra high": "xhigh",
@@ -84,7 +84,7 @@ function effortFor(record: AAModelRecord, label: string): Effort {
   const shown = explicitEffort(record.effort);
   if (shown) return shown;
   if (/\bnon[ -]?reasoning\b|\bno[ -]?thinking\b/i.test(label) || record.isReasoning === false) return "none";
-  const named = label.match(/\b(minimal|low|medium|high|xhigh|x-high|extra[ -]high|max|maximum|ultra)(?:\s+effort)?\b/i)?.[1];
+  const named = label.match(/\b(minimal|low|medium|high|xhigh|x-high|extra[ -]high|max|maximum|ultra|persistent)(?:\s+effort)?\b/i)?.[1];
   if (named) return explicitEffort(named)!;
   return "default";
 }
