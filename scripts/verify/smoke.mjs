@@ -2,15 +2,18 @@
  * End-to-end smoke check against a running dev server.
  *   BASE=http://localhost:48740 node scripts/verify/smoke.mjs
  * Loads every public route, then walks the ranking onboarding from the first matchup to the builder.
- * Fails on a non-200 route, a page error, or a missing landmark.
+ * Fails on a non-200 route, a page error, a missing landmark, or text a box cuts through (clipped-text.mjs), at 1440 and 390 wide.
  */
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { clippedText } from "./clipped-text.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:48740";
 const browser = await chromium.launch();
 const errors = [];
 const watch = (page) => page.on("pageerror", (e) => errors.push(`${page.url()}: ${e.message}`));
+const clipped = [];
+const checkClipping = async (page, label) => { for (const c of await clippedText(page)) clipped.push(`${label}: "${c.text}" in ${c.selector}, cut ${c.cut} by ${c.clippedBy} (font ${c.fontSize}, line ${c.lineHeight})`); };
 
 try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
@@ -42,6 +45,7 @@ try {
     ["/3d?a=preset:aa", () => page.locator(".t3d-gl canvas")],
     ["/support", () => page.getByRole("heading").first()],
     ["/sitemap", () => page.getByRole("heading").first()],
+    ["/benchmarks/frontiercode-2.0-main", () => page.locator(".bench-top-facts")],
   ];
   for (const [path, landmark] of routes) {
     const res = await page.goto(BASE + path, { waitUntil: "domcontentloaded" });
@@ -50,6 +54,7 @@ try {
     // Every header carries the same light/dark button, published pages included. Themes are on /settings, in no menu.
     assert.ok(await page.locator("[data-theme-toggle]").first().isVisible(), `${path} has the light/dark button`);
     assert.equal(await page.getByRole("button", { name: "Settings", exact: true }).count(), 0, `${path} has no settings gear`);
+    await checkClipping(page, `1440 ${path}`);
   }
 
   // A model page, reached the way a visitor does.
@@ -57,6 +62,16 @@ try {
   const modelId = await page.locator(".ranking-list [data-k]").first().getAttribute("data-k");
   const model = await page.goto(`${BASE}/models/${encodeURIComponent(modelId.split("@")[0])}`, { waitUntil: "domcontentloaded" });
   assert.equal(model.status(), 200, "model page status");
+  await page.getByRole("heading").first().waitFor();
+  await checkClipping(page, "1440 model page");
+
+  // Phone width: the same check where boxes are narrowest.
+  const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  watch(phone);
+  for (const path of ["/", "/benchmarks", "/benchmarks/frontiercode-2.0-main", `/models/${encodeURIComponent(modelId.split("@")[0])}`]) {
+    await phone.goto(BASE + path, { waitUntil: "networkidle" });
+    await checkClipping(phone, `390 ${path}`);
+  }
 
   // Share card image.
   const card = await context.request.get(`${BASE}/og`);
@@ -107,7 +122,8 @@ try {
   await skipping.locator(".ranking-list [data-k]").first().waitFor({ timeout: 30000 });
 
   assert.deepEqual(errors, [], "no page errors");
-  console.log(`PASS smoke: ${routes.length + 2} routes, onboarding end to end (${wanted} models), no page errors`);
+  assert.deepEqual(clipped, [], "no text cut by its box (a descender or cap sliced off: give the box line-height 1.3 or more, or padding)");
+  console.log(`PASS smoke: ${routes.length + 2} routes, onboarding end to end (${wanted} models), no page errors, no clipped text`);
 } finally {
   await browser.close();
 }
