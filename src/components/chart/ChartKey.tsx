@@ -127,35 +127,41 @@ function useChartTick(chart: RefObject<ECharts | null>, plotW: number, plotH: nu
  */
 function useKeyShown(c: KeyChart) {
   const [inside, setInside] = useState(false), [hidden, setHidden] = useState(false);
+  // Listened for on the document and matched against the chart's box when each event arrives: the box mounts after this hook first runs.
   useEffect(() => {
-    const wrap = c.wrap.current, plot = wrap?.querySelector<HTMLElement>('[role="img"]');
-    if (!wrap || c.bare) return;
-    const enter = (e: PointerEvent) => { if (e.pointerType !== "touch") setInside(true); };
-    const leave = (e: PointerEvent) => { if (e.pointerType !== "touch") setInside(false); };
-    const touch = (e: PointerEvent) => { if (e.pointerType === "touch") setInside(wrap.contains(e.target as Node)); };
-    const focusIn = () => setInside(true);
-    const focusOut = (e: FocusEvent) => { if (!wrap.contains(e.relatedTarget as Node | null)) setInside(false); };
+    if (c.bare) return;
+    const within = (t: EventTarget | null) => !!t && !!c.wrap.current?.contains(t as Node);
+    const over = (e: PointerEvent) => { if (e.pointerType !== "touch") setInside(within(e.target)); };
+    const out = (e: PointerEvent) => { if (e.pointerType !== "touch" && !e.relatedTarget) setInside(false); };
+    const touch = (e: PointerEvent) => { if (e.pointerType === "touch") setInside(within(e.target)); };
+    const focus = (e: FocusEvent) => { if (within(e.target)) setInside(true); };
+    const blur = (e: FocusEvent) => { if (within(e.target) && !within(e.relatedTarget)) setInside(false); };
     const key = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || !within(e.target)) return;
       if (e.key === "k" || e.key === "K") { e.preventDefault(); setHidden((v) => !v); }
     };
-    wrap.addEventListener("pointerenter", enter);
-    wrap.addEventListener("pointerleave", leave);
+    document.addEventListener("pointerover", over);
+    document.addEventListener("pointerout", out);
     document.addEventListener("pointerdown", touch, true);
-    plot?.setAttribute("aria-keyshortcuts", "K");
-    plot?.addEventListener("focusin", focusIn);
-    plot?.addEventListener("focusout", focusOut);
-    plot?.addEventListener("keydown", key);
+    document.addEventListener("focusin", focus);
+    document.addEventListener("focusout", blur);
+    document.addEventListener("keydown", key);
     return () => {
-      wrap.removeEventListener("pointerenter", enter);
-      wrap.removeEventListener("pointerleave", leave);
+      document.removeEventListener("pointerover", over);
+      document.removeEventListener("pointerout", out);
       document.removeEventListener("pointerdown", touch, true);
-      plot?.removeAttribute("aria-keyshortcuts");
-      plot?.removeEventListener("focusin", focusIn);
-      plot?.removeEventListener("focusout", focusOut);
-      plot?.removeEventListener("keydown", key);
+      document.removeEventListener("focusin", focus);
+      document.removeEventListener("focusout", blur);
+      document.removeEventListener("keydown", key);
     };
-  }, [c.wrap, c.bare, c.chart]);
+  }, [c.wrap, c.bare]);
+  // The plot says K works on it, once it exists.
+  useEffect(() => {
+    const plot = c.wrap.current?.querySelector<HTMLElement>('[role="img"]');
+    if (!plot || c.bare) return;
+    plot.setAttribute("aria-keyshortcuts", "K");
+    return () => plot.removeAttribute("aria-keyshortcuts");
+  });
   return inside && !hidden;
 }
 

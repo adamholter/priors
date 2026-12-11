@@ -65,6 +65,19 @@ try {
   await page.getByRole("heading").first().waitFor();
   await checkClipping(page, "1440 model page");
 
+  // The chart's lab key: hidden at rest, on while the pointer is over the chart, gone when it leaves.
+  await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
+  const key = page.locator(".chart-key").first();
+  await key.waitFor({ state: "attached", timeout: 30000 });
+  await page.mouse.move(2, 2);
+  await page.waitForTimeout(200);
+  assert.equal(await key.getAttribute("data-on"), "false", "the lab key is hidden while the pointer is off the chart");
+  const mid = await key.evaluate((e) => { let a = e; while (a && !a.querySelector('[role="img"]')) a = a.parentElement; const plot = a.querySelector('[role="img"]'); plot.scrollIntoView({ block: "center" }); const r = plot.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  await page.mouse.move(mid.x, mid.y, { steps: 4 });
+  await page.waitForFunction(() => document.querySelector(".chart-key")?.getAttribute("data-on") === "true", null, { timeout: 5000 });
+  await page.mouse.move(2, 2, { steps: 4 });
+  await page.waitForFunction(() => document.querySelector(".chart-key")?.getAttribute("data-on") === "false", null, { timeout: 5000 });
+
   // Phone width: the same check where boxes are narrowest.
   const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   watch(phone);
