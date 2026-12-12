@@ -1,4 +1,4 @@
-/** Keep removals chronological even when the page has several independent charts. */
+/** Keep zooms and removals chronological even when the page has several independent charts. */
 export function createChartUndo() {
   let actions: { owner: object; undo: () => void }[] = [];
   return {
@@ -26,7 +26,8 @@ function onKeyDown(event: KeyboardEvent) {
   if (target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"]')) return;
   if (chartUndo.undo()) event.preventDefault();
 }
+// Run after local editors but before the page's window-level undo fallback, regardless of mount order.
 export function listenForChartUndo() {
-  if (users++ === 0) window.addEventListener("keydown", onKeyDown);
-  return () => { if (--users === 0) window.removeEventListener("keydown", onKeyDown); };
+  if (users++ === 0) document.addEventListener("keydown", onKeyDown);
+  return () => { if (--users === 0) document.removeEventListener("keydown", onKeyDown); };
 }

@@ -5,6 +5,12 @@ import { inBox, lerpBox, linearTicks, logTicks, padBox, pixelBoxToDomain, pixelT
 const grid = { x: 50, y: 20, width: 400, height: 200 };
 
 describe("drag-to-zoom math", () => {
+  it("keeps a thin selection tight even when a zoom would span the other axis", () => {
+    const box = pixelBoxToDomain({ x: 250, y: 122 }, { x: 50, y: 120 }, grid, [0.01, 100], [0, 100], "log", "select")!;
+    expect(inBox(0.1, 49.5, box)).toBe(true);
+    expect(inBox(0.1, 51, box)).toBe(false);
+    expect(inBox(2, 49.5, box)).toBe(false);
+  });
   it("maps pixels to values linearly, and in log space on a log axis", () => {
     expect(pixelToValue(250, 50, 450, [0, 100])).toBe(50);
     // Halfway across 0.01..100 on a log axis is 1, not 50.

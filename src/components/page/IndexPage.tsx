@@ -187,7 +187,7 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
   const undo = useCallback(() => { if (!history.length) return; setP(history[history.length - 1]); setHistory(history.slice(0, -1)); }, [history, setP]);
   useEffect(() => {
     if (!editing) return;
-    const onKey = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !e.shiftKey && !(e.target as HTMLElement)?.closest("input,textarea")) { e.preventDefault(); undo(); } };
+    const onKey = (e: KeyboardEvent) => { if (!e.defaultPrevented && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !e.shiftKey && !(e.target as HTMLElement)?.closest("input,textarea")) { e.preventDefault(); undo(); } };
     window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey);
   }, [editing, undo]);
   // Pages show some sections without saving them (see pageLayout); editing makes them real, movable sections.

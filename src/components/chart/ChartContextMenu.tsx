@@ -2,23 +2,24 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject, type MouseEvent as ReactMouseEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { IconExternalLink, IconEyeOff, IconStar, IconStarFilled } from "@tabler/icons-react";
+import { IconExternalLink, IconEye, IconEyeOff, IconMinus, IconStar, IconStarFilled } from "@tabler/icons-react";
 import type { ECharts } from "echarts";
 import { useChartPalette } from "./echarts";
 import { featuredPoints, type ScatterPoint } from "./scatter-option";
 import { chartLabel } from "@/lib/metrics";
 import { useHighlight, togglePoint } from "./highlight";
 import { LabLogo } from "@/components/LabLogo";
-import { EMPTY_HIDDEN, hideChartPoint, visiblePoints, readChartHidden, setChartHidden, type ChartHidden } from "./chart-visibility";
-import { chartUndo, listenForChartUndo } from "./chart-undo";
+import { EMPTY_HIDDEN, effortKey, hideChartPoints, visiblePoints, readChartHidden, setChartHidden, type ChartHidden } from "./chart-visibility";
+import { chartUndo, isChartUndoKey, listenForChartUndo } from "./chart-undo";
 import { menuPlace, undoLabel, type ChartShareHandle } from "./chart-share";
 import type { ChartLinkParams } from "./ChartLink";
 import { ChartRows, UndoRow, letterKeys, splitKeys, type Acts } from "./share-rows";
 import { menuKeys, usePresence } from "./share-ui";
 import { chartLinkUrl } from "@/lib/highlight-link";
+import type { Band } from "./ChartZoom";
 import "./chart-share.css";
 
-type MenuState = { x: number; y: number; point?: ScatterPoint };
+type MenuState = { x: number; y: number; point?: ScatterPoint; selection?: { points: ScatterPoint[]; band: Band } };
 
 const VISIBILITY_EVENT = "priors:chart-visibility";
 function subscribeVisibility(change: () => void) {
@@ -52,8 +53,15 @@ export function useChartVisibility(allPoints: ScatterPoint[], anchor: string, pa
   // Undo runs after the hide has redrawn the page, so it asks the page's setter as it is then, which knows the model is hidden.
   const modelSetter = useRef(setModelHidden);
   useEffect(() => { modelSetter.current = setModelHidden; });
+  // A box acts on this plot only. Write all ids together, preserving other charts and one undo step.
+  const hideMany = (selection: ScatterPoint[], wholeModel: boolean) => {
+    chartUndo.record(owner.current, () => { persistVisibility(anchor, hidden); setUndoCount(n => Math.max(0, n - 1)); });
+    persistVisibility(anchor, hideChartPoints(hidden, selection, wholeModel), params);
+    setUndoCount(n => n + 1);
+  };
   return {
     points, hidden, hiddenCount: allPoints.length - points.length, canUndo: undoCount > 0 || hidden.models.length > 0 || hidden.efforts.length > 0,
+    hideMany,
     hide: (p: ScatterPoint, wholeModel = false) => {
       if (wholeModel && setModelHidden) {
         const id = p.r.model.id;
@@ -62,9 +70,7 @@ export function useChartVisibility(allPoints: ScatterPoint[], anchor: string, pa
         setUndoCount(n => n + 1);
         return;
       }
-      chartUndo.record(owner.current, () => { persistVisibility(anchor, hidden); setUndoCount(n => Math.max(0, n - 1)); });
-      persistVisibility(anchor, hideChartPoint(hidden, p, wholeModel), params);
-      setUndoCount(n => n + 1);
+      hideMany([p], wholeModel);
     },
     undo: () => { if (!chartUndo.undo(owner.current)) persistVisibility(anchor, EMPTY_HIDDEN); },
     /** Bring models or efforts back (the chart key's list). One step on the undo stack, like a removal. */
@@ -81,6 +87,7 @@ export function useChartContextMenu() {
   const [menu, setMenu] = useState<MenuState | null>(null);
   return {
     menu, close: () => setMenu(null),
+    selectionMenu: (points: ScatterPoint[], band: Band, x: number, y: number) => setMenu(points.length ? { selection: { points, band }, x, y } : null),
     pointMenu: (point: ScatterPoint, x: number, y: number) => setMenu({ point, x, y }),
     onContextMenu: (event: ReactMouseEvent) => {
       event.preventDefault();
@@ -100,11 +107,11 @@ export function useChartContextMenu() {
 const lastHidden = new Map<string, string>();
 
 /** The right-click, Context Menu key and long-press menu: the dot's own actions first, then the chart's (the same ones as the toolbar, each with its letter). */
-export function ChartContextMenu({ state, close, name, points, visibility, chart, wrap, expanded, anchor, exportControl }: {
+export function ChartContextMenu({ state, close, name, points, visibility, chart, wrap, expanded, anchor, exportControl, selectable }: {
   state: MenuState | null; close: () => void; name: string; points: ScatterPoint[];
   visibility: ReturnType<typeof useChartVisibility>; chart: RefObject<ECharts | null>;
   wrap: RefObject<HTMLDivElement | null>; expanded: boolean; anchor?: string;
-  exportControl: RefObject<ChartShareHandle | null>;
+  exportControl: RefObject<ChartShareHandle | null>; selectable?: boolean;
 }) {
   const pal = useChartPalette(), hl = useHighlight(), router = useRouter();
   // Keep the last menu while it fades out.
@@ -144,6 +151,7 @@ export function ChartContextMenu({ state, close, name, points, visibility, chart
     const scroll = (e: Event) => { if (!root.current?.contains(e.target as Node)) dismiss(); };
     // A pointer open keeps focus on the chart: arrows, letters and Escape still work.
     const key = (e: KeyboardEvent) => {
+      if (isChartUndoKey(e)) { dismiss(); return; }
       if (root.current?.contains(document.activeElement)) return;
       // Stop the key here: the chart's own single-key listener would run the same action a second time.
       if (e.key === "Escape") { e.stopPropagation(); dismiss(); }
@@ -207,17 +215,35 @@ export function ChartContextMenu({ state, close, name, points, visibility, chart
     ? <div className="chart-context-title chart-context-title-dot"><LabLogo lab={point.r.model.labId} name={point.r.model.name} color={hl?.models.find((m) => m.id === point.r.model.id)?.color} size={14} /><span>{chartLabel(point.r)}</span></div>
     : <div className="chart-context-title"><span>{name}</span></div>;
 
+  const selected = menu.selection?.points;
+  const ids = new Set(selected?.map(p => p.r.model.id));
+  const efforts = new Set(selected?.map(effortKey)).size;
+  const others = selected ? visibility.points.filter(p => !ids.has(p.r.model.id)) : [];
+  const bulk = (targets: ScatterPoint[], models: boolean) => {
+    close();
+    lastHidden.delete(name);
+    visibility.hideMany(targets, models);
+  };
+
   return createPortal(<div ref={root} role="menu" aria-label={`${name} chart actions`} className="chart-context-menu" data-shown={shown || undefined} style={style} onKeyDown={keyDown} onContextMenu={(e) => e.preventDefault()}>
-    {title}
-    {point && <>
-      {hl && <button role="menuitem" type="button" className="chart-context-row" onClick={() => { close(); hl.set(togglePoint(hl.items, points, point)); }}>
-        {starred ? <IconStarFilled size={16} aria-hidden="true" /> : <IconStar {...ic} />}<span className="chart-context-label">{starred ? "Remove highlight" : "Highlight"}</span>
-      </button>}
-      <button role="menuitem" type="button" className="chart-context-row" onClick={() => { close(); hide(false); }}><IconEyeOff {...ic} /><span className="chart-context-label">Hide effort</span></button>
-      <button role="menuitem" type="button" className="chart-context-row" onClick={() => { close(); hide(true); }}><IconEyeOff {...ic} /><span className="chart-context-label">Hide model</span></button>
-      <button role="menuitem" type="button" className="chart-context-row" onClick={() => { close(); router.push(`/models/${point.r.model.id}`); }}><IconExternalLink {...ic} /><span className="chart-context-label">Open model</span></button>
+    {selected ? <>
+      <div className="chart-context-title"><span>{ids.size} {ids.size === 1 ? "model" : "models"} · {efforts} {efforts === 1 ? "effort" : "efforts"} on this chart</span></div>
+      <button role="menuitem" type="button" className="chart-context-row" onClick={() => bulk(selected, true)}><IconEyeOff {...ic} />Hide selected {ids.size === 1 ? "model" : "models"}</button>
+      <button role="menuitem" type="button" className="chart-context-row" onClick={() => bulk(selected, false)}><IconMinus {...ic} />Hide selected {efforts === 1 ? "effort" : "efforts"}</button>
+      {others.length > 0 && <button role="menuitem" type="button" className="chart-context-row" onClick={() => bulk(others, true)}><IconEye {...ic} />Show only selected {ids.size === 1 ? "model" : "models"}</button>}
+    </> : <>
+      {title}
+      {selectable && !point && <div className="chart-context-title pointer-coarse:hidden">Ctrl or Shift + drag to select models</div>}
+      {point && <>
+        {hl && <button role="menuitem" type="button" className="chart-context-row" onClick={() => { close(); hl.set(togglePoint(hl.items, points, point)); }}>
+          {starred ? <IconStarFilled size={16} aria-hidden="true" /> : <IconStar {...ic} />}<span className="chart-context-label">{starred ? "Remove highlight" : "Highlight"}</span>
+        </button>}
+        <button role="menuitem" type="button" className="chart-context-row" onClick={() => { close(); hide(false); }}><IconEyeOff {...ic} /><span className="chart-context-label">Hide effort</span></button>
+        <button role="menuitem" type="button" className="chart-context-row" onClick={() => { close(); hide(true); }}><IconEyeOff {...ic} /><span className="chart-context-label">Hide model</span></button>
+        <button role="menuitem" type="button" className="chart-context-row" onClick={() => { close(); router.push(`/models/${point.r.model.id}`); }}><IconExternalLink {...ic} /><span className="chart-context-label">Open model</span></button>
+      </>}
+      {acts.undo && <div className={point ? "chart-context-section" : undefined}><UndoRow a={acts} /></div>}
+      <div className={point || acts.undo ? "chart-context-section" : undefined}><ChartRows a={acts} /></div>
     </>}
-    {acts.undo && <div className={point ? "chart-context-section" : undefined}><UndoRow a={acts} /></div>}
-    <div className={point || acts.undo ? "chart-context-section" : undefined}><ChartRows a={acts} /></div>
   </div>, document.body);
 }

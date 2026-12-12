@@ -23,13 +23,14 @@ export function pixelToValue(px: number, p0: number, p1: number, domain: Range, 
  * now (y grows upward while pixels grow downward). The corners are clamped to the plot. Returns null for a click (the drag
  * moved less than MIN_DRAG on both axes). A box that is thin along one axis keeps that axis's range, so a flat sweep zooms x only.
  */
-export function pixelBoxToDomain(a: { x: number; y: number }, b: { x: number; y: number }, grid: Rect, xDomain: Range, yDomain: Range, xScale: ZoomScale = "linear"): ZoomBox | null {
+export function pixelBoxToDomain(a: { x: number; y: number }, b: { x: number; y: number }, grid: Rect, xDomain: Range, yDomain: Range, xScale: ZoomScale = "linear", mode: "zoom" | "select" = "zoom"): ZoomBox | null {
   const x0 = grid.x, x1 = grid.x + grid.width, y0 = grid.y + grid.height, y1 = grid.y;
   const [ax, bx] = sorted(clamp(a.x, x0, x1), clamp(b.x, x0, x1)), [top, bottom] = sorted(clamp(a.y, y1, y0), clamp(b.y, y1, y0));
   const wide = bx - ax >= MIN_DRAG, tall = bottom - top >= MIN_DRAG;
   if (!wide && !tall) return null;
-  const x: Range = wide ? [pixelToValue(ax, x0, x1, xDomain, xScale), pixelToValue(bx, x0, x1, xDomain, xScale)] : [xDomain[0], xDomain[1]];
-  const y: Range = tall ? [pixelToValue(bottom, y0, y1, yDomain), pixelToValue(top, y0, y1, yDomain)] : [yDomain[0], yDomain[1]];
+  // A selection must never pick points outside a thin band. Only zoom expands it to a full axis.
+  const x: Range = wide || mode === "select" ? [pixelToValue(ax, x0, x1, xDomain, xScale), pixelToValue(bx, x0, x1, xDomain, xScale)] : [xDomain[0], xDomain[1]];
+  const y: Range = tall || mode === "select" ? [pixelToValue(bottom, y0, y1, yDomain), pixelToValue(top, y0, y1, yDomain)] : [yDomain[0], yDomain[1]];
   return { x, y };
 }
 

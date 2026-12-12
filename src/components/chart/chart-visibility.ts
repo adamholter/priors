@@ -31,7 +31,10 @@ export function visiblePoints(points: ScatterPoint[], hidden: ChartHidden) {
   return points.filter(p => !models.has(p.r.model.id) && !efforts.has(effortKey(p)));
 }
 export function hideChartPoint(hidden: ChartHidden, p: ScatterPoint, wholeModel = false): ChartHidden {
+  return hideChartPoints(hidden, [p], wholeModel);
+}
+export function hideChartPoints(hidden: ChartHidden, points: ScatterPoint[], wholeModel: boolean): ChartHidden {
   return wholeModel
-    ? { ...hidden, models: [...new Set([...hidden.models, p.r.model.id])] }
-    : { ...hidden, efforts: [...new Set([...hidden.efforts, effortKey(p)])] };
+    ? { ...hidden, models: [...new Set([...hidden.models, ...points.map(p => p.r.model.id)])] }
+    : { ...hidden, efforts: [...new Set([...hidden.efforts, ...points.map(effortKey)])] };
 }

@@ -38,6 +38,37 @@ try {
   await page.goto(`${BASE}/builder`, { waitUntil: "domcontentloaded" });
   await page.locator(".ranking-list [data-k]").first().waitFor({ timeout: 30000 });
 
+  await check("one ranking baseline, then drag to zoom and Shift-drag to hide models in one undo step", async () => {
+    const p = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: "reduce" });
+    try {
+      await p.goto(`${BASE}/builder`, { waitUntil: "domcontentloaded" });
+      await p.locator(".cl-col").first().waitFor();
+      const more = p.locator(".cl-all").first();
+      if (await more.isVisible()) await more.click();
+      assert.equal(await p.locator(".cl-list").first().evaluate(el => new Set([...el.querySelectorAll(".cl-plot")].map(n => n.getBoundingClientRect().bottom)).size), 1);
+      const plot = p.locator("[data-zoomed]").first();
+      await plot.locator("svg path").first().waitFor({ state: "attached" });
+      await plot.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      const drag = async () => {
+        const b = await plot.boundingBox();
+        await p.mouse.move(b.x + b.width * .15, b.y + b.height * .18);
+        await p.mouse.down();
+        await p.mouse.move(b.x + b.width * .94, b.y + b.height * .86, { steps: 8 });
+        await p.mouse.up();
+      };
+      await drag();
+      await p.locator('[data-zoomed="true"]').first().waitFor();
+      const before = await plot.getAttribute("data-points");
+      await p.keyboard.down("Shift"); await drag(); await p.keyboard.up("Shift");
+      await p.getByRole("menuitem", { name: /^Hide selected model/ }).click();
+      await p.waitForFunction(ids => document.querySelector("[data-zoomed]")?.dataset.points !== ids, before);
+      await p.keyboard.press("Control+z");
+      await p.waitForFunction(ids => document.querySelector('[data-zoomed="true"]')?.dataset.points === ids, before);
+      await p.keyboard.press("Control+z");
+      await p.locator('[data-zoomed="false"]').first().waitFor();
+    } finally { await p.close(); }
+  });
+
   await check("ranking spotlight fades the cost chart and stays out of its link", async () => {
     const c = await browser.newContext({ viewport: { width: 1440, height: 1000 }, permissions: ["clipboard-read", "clipboard-write"] });
     try {

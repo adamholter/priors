@@ -33,8 +33,8 @@ import { focusPoints } from "@/lib/chart-focus";
 import { viewParam } from "@/lib/export-editor";
 import type { FallingDot } from "./GravityLayer";
 import ScaleMorphLayer, { type ScaleMorphProps } from "./ScaleMorphLayer";
-import { useChartZoom } from "./ChartZoom";
-import { inBox, padBox } from "./chart-zoom";
+import { useChartZoom, type Band } from "./ChartZoom";
+import { inBox, padBox, type ZoomBox } from "./chart-zoom";
 import { generationChange, isPlaced, isThinScore } from "@/lib/model-lineage";
 
 const GravityLayer = dynamic(() => import("./GravityLayer"), { ssr: false });
@@ -229,10 +229,15 @@ export function ScoreScatter(props: ScatterProps) {
   const handle = useRef<ECharts | null>(null);
   // Drag-to-zoom (ChartZoom.tsx). Zoomed, the marks outside the window leave the chart (`shown`);
   // the frontier and effort lines still come from every mark and are clipped at the plot's edge.
-  const zoom = useChartZoom({ handle, host: wrapRef, scale, bare, pal });
+  const gestureHint = useId();
+  const selection = context.menu?.selection;
+  const zoom = useChartZoom({ handle, host: wrapRef, scale, bare, pal, selection: selection?.band, onSelect: selectPoints });
   const crop = bare && view.zoomBox && (scale !== "log" || view.zoomBox.x[0] > 0) ? view.zoomBox : undefined;
   const zoomFilter = crop ?? zoom.filter;
   const shown = useMemo(() => zoomFilter ? pts.filter((p) => inBox(p.x, p.r.score, zoomFilter)) : pts, [pts, zoomFilter]);
+  function selectPoints(box: ZoomBox, band: Band, x: number, y: number) {
+    context.selectionMenu(shown.filter(p => inBox(p.x, p.r.score, box)), band, x, y);
+  }
   // The drawn marks first; zoomed, then the ones outside the window (scatterOption steers labels off frontier segments that leave it).
   const placed = useMemo(() => shown === pts ? pts : [...shown, ...pts.filter((p) => !shown.includes(p))], [shown, pts]);
   const dots = useCallback(() => {
@@ -603,7 +608,8 @@ export function ScoreScatter(props: ScatterProps) {
         </div>
       </div></StarScope>}
       <div className={`relative ${expand.expanded ? "flex-1 min-h-0" : ""}`} style={zoom.surface}>
-        <div ref={ref} role="img" aria-label={aria} data-points={shown.map((p) => p.r.variant.id).sort().join(",")} data-zoomed={zoom.enabled ? String(zoom.zoomed) : undefined} tabIndex={0} onContextMenu={onContextMenu} onKeyDown={context.onKeyDown} style={{ width: "100%", height: expand.expanded ? "100%" : bare ? height : Math.round(height * (pal.size?.height ?? 1)), overflow: "hidden", position: "relative", isolation: "isolate", visibility: split ? "hidden" : undefined }} />
+        {zoom.enabled && <span id={gestureHint} className="sr-only">Drag to zoom. Hold Control, Command or Shift and drag to select models.</span>}
+        <div ref={ref} role="img" aria-label={aria} aria-describedby={zoom.enabled ? gestureHint : undefined} data-points={shown.map((p) => p.r.variant.id).sort().join(",")} data-zoomed={zoom.enabled ? String(zoom.zoomed) : undefined} tabIndex={0} onContextMenu={onContextMenu} onKeyDown={context.onKeyDown} style={{ width: "100%", height: expand.expanded ? "100%" : bare ? height : Math.round(height * (pal.size?.height ?? 1)), overflow: "hidden", position: "relative", isolation: "isolate", visibility: split ? "hidden" : undefined }} />
         {!bare && !fallen?.size && <RankingSpotlight chart={chart} points={shown} labs={labs} pal={pal} links={view.links} dotScale={view.dotScale} />}
         {split && props.shot && <div className="absolute inset-0"><SplitPlot pts={shown} labs={labs} better={better} scale={scale === "log" ? "log" : "linear"} view={view} formatX={formatX} formatValue={formatValue} xName={xName} starred={hlItems} width={props.shot.width} height={height} svgRef={props.shot.svg} /></div>}
         {scaleMorph && <ScaleMorphLayer key={scaleMorph.run} {...scaleMorph} onDone={() => setScaleMorph(null)} />}
@@ -613,10 +619,10 @@ export function ScoreScatter(props: ScatterProps) {
         {!bare && <ChartKeyPlot />}
         <svg ref={pathLayer} aria-hidden="true" className="absolute inset-0 z-[5] pointer-events-none" width="100%" height="100%" />
         {zoom.overlay}
-        {!split && focus && !zoom.dragging && <PointCard history={lineageOnCard ? steps : undefined} previous={lineageOnCard && steps.at(-1)?.r.variant.effort === focus.r.variant.effort ? steps.at(-1) : undefined} mark={() => { try { const [x, y] = chart.current?.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [focus.x, focus.r.score]) as number[]; return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : undefined; } catch { return undefined; } }} point={focus} labs={labs} pal={pal} onFrontier={view.frontier && onFrontierIds.has(focus.r.variant.id)} format={formatValue ?? formatX} unit={xUnit} extra={[tooltipExtra?.(focus), focus.r.speedTier ? ` · ${speedTierNote(focus.r)}` : ""].filter(Boolean).join("") || undefined} xLabel={xShort ?? xName} onClose={pinned && !hover ? () => setPinned(null) : undefined} />}
+        {!split && focus && !zoom.dragging && !selection && <PointCard history={lineageOnCard ? steps : undefined} previous={lineageOnCard && steps.at(-1)?.r.variant.effort === focus.r.variant.effort ? steps.at(-1) : undefined} mark={() => { try { const [x, y] = chart.current?.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [focus.x, focus.r.score]) as number[]; return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : undefined; } catch { return undefined; } }} point={focus} labs={labs} pal={pal} onFrontier={view.frontier && onFrontierIds.has(focus.r.variant.id)} format={formatValue ?? formatX} unit={xUnit} extra={[tooltipExtra?.(focus), focus.r.speedTier ? ` · ${speedTierNote(focus.r)}` : ""].filter(Boolean).join("") || undefined} xLabel={xShort ?? xName} onClose={pinned && !hover ? () => setPinned(null) : undefined} />}
       </div>
       {!bare && zoom.box && <div className="mt-1 flex flex-wrap items-baseline gap-x-4 gap-y-0.5 max-sm:px-4 pr-16">{zoom.controls}<p className="cap" role="status">Zoomed to {formatX(zoom.box.x[0])} to {formatX(zoom.box.x[1])}, {axis.name.toLowerCase()} {axis.format(zoom.box.y[0])} to {axis.format(zoom.box.y[1])}: {new Set(shown.map((p) => p.r.model.id)).size} of {new Set(pts.map((p) => p.r.model.id)).size} models. <button type="button" className="underline hover:text-ink" onClick={zoom.reset}>Show all</button></p></div>}
-      {!bare && <ChartContextMenu exportControl={exportControl} state={context.menu} close={context.close} name={exportName} points={pts} visibility={visibility} chart={chart} wrap={wrapRef} expanded={expand.expanded} anchor={anchor} />}
+      {!bare && <ChartContextMenu selectable exportControl={exportControl} state={context.menu} close={context.close} name={exportName} points={pts} visibility={visibility} chart={chart} wrap={wrapRef} expanded={expand.expanded} anchor={anchor} />}
       {editor && <ExportEditor name={exportName} initial={editor} viewOnly={editor.viewOnly} defaultScale={defaultScale === "log" ? "log" : "linear"} base={view} showScale={defaultScale !== "time"} onClose={closeEditor}
         splittable={!!props.splittable && defaultScale !== "time"}
         link={(xe) => chartLinkUrl(window.location.href, anchor ?? exportName, { ...effectiveLinkParams, hidden: visibility.hidden, extra: { ...effectiveLinkParams.extra, xe: encodeEditor(xe) } }, hl ?? undefined).toString()}
