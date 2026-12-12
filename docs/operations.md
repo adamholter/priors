@@ -137,7 +137,9 @@ Errors: `capture_exceptions` sends uncaught errors to PostHog error tracking, an
 
 ## Browser storage
 
-All keys are prefixed `priors:`.
+The ranking cookie `__Host-priors-rank` lasts 24 hours. The server signs it with `AGENT_SERVER_SECRET`. The same secret must be set on both hosts. If the signing key, cookie or host address header is absent, no public vote is recorded. The personal ranking still works.
+
+Local storage keys are prefixed `priors:`.
 
 | Key | Holds |
 | --- | --- |

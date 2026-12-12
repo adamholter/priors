@@ -1,40 +1,51 @@
-import { mutation, query } from "./_generated/server";
-import { v } from "convex/values";
+import { internalMutation, mutation, query } from "./_generated/server";
+import { internal } from "./_generated/api";
+import { tokenMatches } from "./requestRules";
+import { ConvexError, v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
 
 /** New rankings per hour, all visitors together. The busiest day so far had about 260. */
 const NEW_PER_HOUR = 300;
 
-/** Record a completed lineup fit. Anonymous and best-effort — the UI never blocks on it. */
+const PER_NETWORK = 3;
+const DAY = 86_400_000;
+
+export const forgetLimit = internalMutation({
+  args: { id: v.id("lineupLimits") },
+  handler: async (ctx, { id }) => { await ctx.db.delete(id); },
+});
+
+/** Only the site can submit a checked ranking. Reserve the limits and insert the vote in one transaction. */
 export const record = mutation({
   args: {
+    secret: v.string(), browser: v.string(), network: v.string(),
     focus: v.string(),
     lineup: v.array(v.string()),
-    weights: v.any(),
+    weights: v.record(v.string(), v.number()),
     strictness: v.number(),
     fitScore: v.number(),
     exact: v.boolean(),
     snapshotDate: v.string(),
   },
-  handler: async (ctx, args) => {
-    const lineup = args.lineup.filter((id) => typeof id === "string" && id.length > 0);
-    if (lineup.length < 2 || lineup.length > 40) throw new Error("Lineup must have 2–40 model ids.");
-    // Anyone may call this, so the stored row is kept small and new rows are capped per hour, everyone together (like shortLinks).
-    if (args.focus.length > 40 || args.snapshotDate.length > 10 || lineup.some((id) => id.length > 120)) throw new Error("Invalid lineup.");
-    if (!args.weights || typeof args.weights !== "object" || Array.isArray(args.weights) || JSON.stringify(args.weights).length > 20_000) throw new Error("Invalid weights.");
-    const hourAgo = Date.now() - 3_600_000;
-    if ((await ctx.db.query("lineups").order("desc").take(NEW_PER_HOUR)).filter((r) => r._creationTime > hourAgo).length >= NEW_PER_HOUR) throw new Error("Too many rankings right now. Try again later.");
-    return ctx.db.insert("lineups", {
-      focus: args.focus,
-      lineup,
-      key: `${args.focus}|${lineup.join(",")}`,
-      weights: args.weights,
-      strictness: args.strictness,
-      fitScore: args.fitScore,
-      exact: args.exact,
-      snapshotDate: args.snapshotDate,
-      createdAt: Date.now(),
-    });
+  returns: v.boolean(),
+  handler: async (ctx, { secret, browser, network, ...fit }): Promise<boolean> => {
+    if (!tokenMatches(secret, process.env.AGENT_SERVER_SECRET)) throw new ConvexError("forbidden");
+    const { lineup, focus } = fit;
+    if (lineup.length < 2 || lineup.length > 40 || new Set(lineup).size !== lineup.length ||
+        lineup.some(id => !id || id.length > 120) || focus.length > 40 || fit.snapshotDate.length > 10 ||
+        JSON.stringify(fit.weights).length > 20_000) return false;
+    const now = Date.now();
+    const previous = await ctx.db.query("lineupLimits").withIndex("by_browser", q => q.eq("browser", browser)).first();
+    if (previous) return false;
+    const shared = await ctx.db.query("lineupLimits").withIndex("by_network", q => q.eq("network", network)).take(PER_NETWORK);
+    if (shared.length >= PER_NETWORK) return false;
+    const recent = await ctx.db.query("lineups").withIndex("by_creation_time", q => q.gt("_creationTime", now - 3_600_000)).take(NEW_PER_HOUR);
+    if (recent.length >= NEW_PER_HOUR) return false;
+
+    const id = await ctx.db.insert("lineupLimits", { browser, network });
+    await ctx.scheduler.runAfter(DAY, internal.lineups.forgetLimit, { id });
+    await ctx.db.insert("lineups", { ...fit, key: `${focus}|${lineup.join(",")}`, createdAt: now });
+    return true;
   },
 });
 

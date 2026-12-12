@@ -15,8 +15,7 @@ export type OnboardingQuality = Pick<BenchmarkQuality, "id" | "score" | "recency
 import type { FitUpdate } from "./optimizer";
 import { DEFAULT_FOCUS, FOCUSES, FOCUS_IDS, type FocusId } from "./focus";
 import type { MixLibrary } from "./library";
-import { useMutation } from "convex/react";
-import { api } from "../../convex/_generated/api";
+import { useUser } from "@/lib/auth";
 import { authEnabled, convexEnabled } from "@/app/providers";
 import { Intro } from "./Intro";
 import { PRIORS_MIX_COOKIE, savedLineup } from "./defaults";
@@ -52,14 +51,23 @@ const SMART_CALLS = 6;
 const BRACKET: BracketOptions = { challengers: 5, cap: 10 };
 /** The finish opens this long after the search ends, once the lines have settled. */
 const FINISH_AFTER = 900;
-/** Registers the Convex mutation on a stable ref; mounted only when Convex is configured. */
-function LineupRecorder({ onRegister }: { onRegister: (fn: ((a: LineupArgs) => void) | null) => void }) {
-  const record = useMutation(api.lineups.record);
+/** The browser computes the fit. Opening it never depends on cookies, sign-in or vote acceptance. */
+function useLineupRecorder() {
+  const ready = useRef<Promise<boolean> | null>(null);
   useEffect(() => {
-    onRegister((a) => { track("onboarding_completed", { focus: a.focus, lineup_size: a.lineup.length, exact: a.exact }); void record(a).catch(() => {}); });
-    return () => onRegister(null);
-  }, [record, onRegister]);
-  return null;
+    if (!convexEnabled) return;
+    ready.current ??= fetch("/api/rank", { method: "POST", headers: { "x-priors-rank": "start" } })
+      .then(r => r.ok).catch(() => false);
+  }, []);
+  return (fit: LineupArgs) => {
+    track("onboarding_completed", { focus: fit.focus, lineup_size: fit.lineup.length, exact: fit.exact });
+    void ready.current?.then(ok => {
+      if (ok) return fetch("/api/rank", {
+        method: "POST", keepalive: true, headers: { "content-type": "application/json", "x-priors-rank": "finish" },
+        body: JSON.stringify(fit),
+      });
+    }).catch(() => {});
+  };
 }
 
 /**
@@ -149,7 +157,7 @@ export function Onboarding({ snapshot, introMix, lineup, seeds, quality, observe
     setStage("order"); window.scrollTo({ top: 0 });
   }
   const [focus, setFocus] = useState<FocusId>(DEFAULT_FOCUS);
-  const recordLineup = useRef<((a: LineupArgs) => void) | null>(null);
+  const recordLineup = useLineupRecorder();
   // Restore the last focus after mount (localStorage is client-only).
   useEffect(() => {
     const raf = requestAnimationFrame(() => {
@@ -240,7 +248,7 @@ export function Onboarding({ snapshot, introMix, lineup, seeds, quality, observe
         if (u.phase === "complete") {
           try { document.cookie = `${PRIORS_MIX_COOKIE}=${encodeURIComponent(encodeIndex(u.config))}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`; } catch { /* storage can be disabled */ }
           setAnnouncement(`Search complete. ${u.exactMatch ? "Your full order matches." : "Your closest benchmark mix is ready."} ${u.matchedPositions} of ${target.length} models are in their requested positions.`);
-          recordLineup.current?.({ focus, lineup: target, weights: u.weights, strictness: u.config.strictness ?? 50, fitScore: u.fitScore, exact: u.exactMatch, snapshotDate: snapshot.date });
+          recordLineup({ focus, lineup: target, weights: u.weights, strictness: u.config.strictness ?? 50, fitScore: u.fitScore, exact: u.exactMatch, snapshotDate: snapshot.date });
         }
       };
       w.onmessage = (e: MessageEvent<FitUpdate | { error: string } | { candidates: string[] }>) => {
@@ -276,17 +284,16 @@ export function Onboarding({ snapshot, introMix, lineup, seeds, quality, observe
   const cardUrl = fittedIndex ? `/og?${(() => { const q = encodeIndices([fittedIndex]); q.set("date", snapshot.date); if (dark) q.set("scheme", "dark"); return q; })()}` : "";
   const [via, setVia] = useState<Via | null>(null);
   useEffect(() => { const id = requestAnimationFrame(() => setVia(readVia())); return () => cancelAnimationFrame(id); }, []);
-  /** Without accounts there is nothing to publish to: exploring is the next step. */
-  const publishes = authEnabled && convexEnabled;
+  const { isSignedIn } = useUser();
+  const publishMode = !authEnabled || !convexEnabled ? "off" : isSignedIn ? "account" : "guest";
   const openEvidence = () => openDialog("quality");
 
   return <div className={`onboarding stage-${stage}`}>
-    {convexEnabled && <LineupRecorder onRegister={(fn) => { recordLineup.current = fn; }} />}
     <TopBar onHow={() => setHow(true)} />
     {stage === "compare" ? <main className="ob-compare">
       <div className="ob-title">
         <h1>Which is <em>better?</em></h1>
-        <p>{extra ? `Up to ${MORE_CALLS} more calls. Your earlier calls are kept.` : `Tap the better model, up to ${adaptive?.cap ?? BRACKET.cap} times. You get a leaderboard built from the benchmarks that agree with you.`}</p>
+        <p>{extra ? `Up to ${MORE_CALLS} more calls. Your earlier calls are kept.` : `Pick the better model up to ${adaptive?.cap ?? BRACKET.cap} times. Get your own leaderboard without signing in.`}</p>
       </div>
       <Bracket seeds={bracketSeeds} models={models} info={info} options={BRACKET} adaptive={adaptive} initial={extra ? calls : undefined} extra={extra} onFinish={finishBracket} />
       <div className="ob-under">
@@ -294,11 +301,11 @@ export function Onboarding({ snapshot, introMix, lineup, seeds, quality, observe
         <Foot onEvidence={openEvidence} />
       </div>
     </main> : stage === "order" ? <Review order={order} info={info} bracket={bracket} adaptive={!!adaptive} focus={focus} setFocus={setFocus} move={move} reordered={() => { edited.current = true; }} cancelled={() => setAnnouncement("Move cancelled.")} find={() => void start(orderRef.current, bracket ? "review" : "list")} compareMore={compareMore} openPairwise={openPairwise} backToMatchups={backToMatchups} openDialog={openDialog} />
-    : <FitStage order={order} live={liveOrder(order, update?.ranking)} info={info} scores={scores} update={update} logs={logs} elapsed={elapsed} running={running} complete={complete} error={error} searchable={searchable} mix={activeWeights.map(([id, w]) => ({ id, name: nameOf.get(id) ?? id, share: w / totalWeight, preferred: !!qMap.get(id)?.preferred, reason: reasons[id] }))} focusName={FOCUSES.find(f => f.id === focus)?.name ?? ""} resultUrl={resultUrl} publishes={publishes} publish={showFinish} copy={() => void copy()} copied={copied} edit={edit} retry={() => void start()} openDialog={openDialog} />}
+    : <FitStage order={order} live={liveOrder(order, update?.ranking)} info={info} scores={scores} update={update} logs={logs} elapsed={elapsed} running={running} complete={complete} error={error} searchable={searchable} mix={activeWeights.map(([id, w]) => ({ id, name: nameOf.get(id) ?? id, share: w / totalWeight, preferred: !!qMap.get(id)?.preferred, reason: reasons[id] }))} focusName={FOCUSES.find(f => f.id === focus)?.name ?? ""} resultUrl={resultUrl} publishMode={publishMode} publish={showFinish} copy={() => void copy()} copied={copied} edit={edit} retry={() => void start()} openDialog={openDialog} />}
     <span className="sr-only" aria-live="polite">{announcement}</span>
     <Modal open={how} onClose={() => setHow(false)} className="ob-intro" labelledby="intro-heading">{how && <Intro pair={order.slice(0, 2)} info={info} mix={introMix} dark={dark} onClose={() => setHow(false)} />}</Modal>
     {/* Drawn as soon as the search ends, so the share card is on its way before the finish opens. */}
-    <Modal open={finish && complete && stage === "fit"} onClose={() => setFinish(false)} className="ob-finish" labelledby="done-heading">{complete && update && fittedIndex && <Finish update={update} info={info} cardUrl={cardUrl} resultUrl={resultUrl} publicUrl={`https://mypriors.com${resultUrl}`} publishes={publishes} reference={via?.ids} referenceLabel={via ? `@${via.handle}` : undefined} baseline={original} baselineLabel={hasSavedMix ? "your last index" : "the benchmark consensus"} index={fittedIndex} onClose={() => setFinish(false)} />}</Modal>
+    <Modal open={finish && complete && stage === "fit"} onClose={() => setFinish(false)} className="ob-finish" labelledby="done-heading">{complete && update && fittedIndex && <Finish update={update} info={info} cardUrl={cardUrl} resultUrl={resultUrl} publicUrl={`https://mypriors.com${resultUrl}`} publishMode={publishMode} reference={via?.ids} referenceLabel={via ? `@${via.handle}` : undefined} baseline={original} baselineLabel={hasSavedMix ? "your last index" : "the benchmark consensus"} index={fittedIndex} onClose={() => setFinish(false)} />}</Modal>
     <EvidenceDialog dialogRef={dialog} kind={modal} order={order} info={info} options={modelOptions} query={query} setQuery={setQuery} toggle={(id) => { edited.current = true; setOrder(o => o.includes(id) ? o.filter(x => x !== id) : [...o, id]); }} quality={quality.filter(q => q.preferred || activeWeights.some(([id]) => id === q.id)).sort((a, b) => Number(!!b.preferred) - Number(!!a.preferred) || b.score - a.score)} nameOf={nameOf} reasons={reasons} />
   </div>;
 }

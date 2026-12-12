@@ -270,7 +270,11 @@ body:has(.ob-modal[open]),body:has(.evidence-dialog[open]){overflow:hidden}
 .onboarding .publish-step,.onboarding .finish-more,.onboarding .finish-actions,.onboarding .finish-comparison,.onboarding .share-status{margin:0}
 .onboarding .publish-name input:focus-visible{outline:none}
 .onboarding .finish-more .share-trigger.with-label{min-height:44px;gap:8px}
-.onboarding .finish-more .share-menu>.share-options,.onboarding .finish-actions .share-menu>.share-options{top:auto;bottom:calc(100% + 6px);left:0;right:auto}
+.onboarding .finish-more .share-menu>.share-options{top:auto;bottom:calc(100% + 6px);left:0;right:auto}
+.onboarding .finish-actions .share-menu>.share-options{top:auto;bottom:calc(100% + 6px);left:auto;right:0}
+.ob-optional-publish{scroll-margin-bottom:20px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:space-between;border-top:1px solid var(--hair);color:var(--ink-2);font-size:13px}
+.onboarding .ob-optional-publish .text-control{min-height:44px;color:var(--ink)}
+.onboarding .ob-optional-publish .publish-step{flex-basis:100%}
 .onboarding .finish-private{min-height:44px;gap:8px}
 
 /* how it works */

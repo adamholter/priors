@@ -2,6 +2,7 @@
 /** The search and its result: the lines from your order to the fit's, the monitor, the mix as it forms, and what finishing leads to. */
 import Link from "next/link";
 import type { CSSProperties } from "react";
+import type { PublishMode } from "./Finish";
 import type { FitUpdate } from "./optimizer";
 import { Arrow, Foot, StepLine, type Describe } from "./parts";
 import { SearchMonitor } from "./SearchMonitor";
@@ -15,7 +16,7 @@ type Props = {
   /** The tests the search can use for this lineup. */
   searchable: { id: string; name: string }[];
   mix: MixRow[]; focusName: string;
-  resultUrl: string; /** Whether finishing leads to publishing: accounts are set up. */ publishes: boolean;
+  resultUrl: string; publishMode: PublishMode;
   publish: () => void; copy: () => void; copied: boolean; edit: () => void; retry: () => void; openDialog: (kind: "quality") => void;
 };
 
@@ -27,11 +28,11 @@ function ResultNotes({ update, info }: { update: FitUpdate; info: Describe }) {
   </>;
 }
 
-export function FitStage({ order, live, info, scores, update, logs, elapsed, running, complete, error, searchable, mix, focusName, resultUrl, publishes, publish, copy, copied, edit, retry, openDialog }: Props) {
+export function FitStage({ order, live, info, scores, update, logs, elapsed, running, complete, error, searchable, mix, focusName, resultUrl, publishMode, publish, copy, copied, edit, retry, openDialog }: Props) {
   const editButton = (className: string) => <button type="button" className={className} onClick={edit}>{running ? "Stop & reorder" : "Change my order"}</button>;
-  const onward = publishes
+  const onward = publishMode === "account"
     ? <button type="button" className="primary-action" onClick={publish}>Publish &amp; explore <Arrow /></button>
-    : <Link className="primary-action" href={resultUrl as "/builder"} transitionTypes={["nav-forward"]}>Explore this index <Arrow /></Link>;
+    : <Link className="primary-action" href={resultUrl as "/builder"} transitionTypes={["nav-forward"]}>Explore your index <Arrow /></Link>;
   return <main className="ob-fit" data-complete={complete || undefined}>
     <div className="ob-head">
       <StepLine at={2} />
@@ -58,7 +59,8 @@ export function FitStage({ order, live, info, scores, update, logs, elapsed, run
         {complete && update && <div className="ob-result">
           {onward}
           <div className="ob-result-links">
-            {publishes && <Link className="text-control" href={resultUrl as "/builder"} transitionTypes={["nav-forward"]}>Explore privately <Arrow /></Link>}
+            {publishMode === "account" && <Link className="text-control" href={resultUrl as "/builder"} transitionTypes={["nav-forward"]}>Explore privately <Arrow /></Link>}
+            {publishMode === "guest" && <button type="button" className="text-control" onClick={publish}>Share or publish</button>}
             <button type="button" className="text-control ob-copy" onClick={copy}>{copied ? "Link copied ✓" : "Copy index link"}</button>
           </div>
           <div className="ob-result-notes"><ResultNotes update={update} info={info} /></div>

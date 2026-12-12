@@ -99,6 +99,8 @@ try {
   const fresh = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const rank = await fresh.newPage();
   watch(rank);
+  // Automated fits must never cast votes when the smoke walk runs against production.
+  await rank.route("**/api/rank", route => route.fulfill({ status: 204 }));
   await rank.goto(`${BASE}/rank`, { waitUntil: "domcontentloaded" });
   await rank.getByRole("region", { name: "Head-to-head matchups" }).waitFor();
   // The page is server-rendered: a click before hydration does nothing, so retry until the dialog opens.
@@ -121,12 +123,17 @@ try {
   const finish = rank.locator("dialog.ob-finish[open]");
   await finish.waitFor({ timeout: 5000 });
   await finish.locator(".ob-card[aria-busy=false] img").waitFor({ timeout: 30000 });
-  // Publishing is what finishing leads to, where accounts are set up; the other way on is a choice beside it.
-  const step = finish.locator("[data-publish-step]");
-  if (await step.count()) {
-    assert.ok(await step.getByRole("button", { name: /^Publish/ }).isVisible(), "Publish is the main action on the result");
-    await finish.getByRole("link", { name: "Explore privately" }).click();
-  } else await finish.getByRole("link", { name: /Explore your index/ }).click();
+  // A guest can take the main action without an account, even when publishing is configured.
+  const explore = finish.getByRole("link", { name: "Explore your index" });
+  assert.ok(await explore.evaluate(el => el.classList.contains("primary-action")), "the guest action opens the index");
+  assert.equal(await finish.locator("[data-publish-step]").count(), 0);
+  const publish = finish.getByRole("button", { name: "Publish a page" });
+  if (await publish.count()) {
+    await publish.click();
+    await finish.getByRole("button", { name: "Sign in & publish" }).waitFor();
+    await publish.click();
+  }
+  await explore.click();
   await rank.waitForURL(/\/builder\?/);
   await rank.locator(".ranking-list [data-k]").first().waitFor({ timeout: 30000 });
 

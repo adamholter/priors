@@ -3,7 +3,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 
 export const metadata = pageMeta({ title: "Privacy", description: "What Priors stores, what it measures, and how to have your data removed.", path: "/privacy", image: pageCard("privacy", "Privacy at Priors") });
 
-const UPDATED = "November 10, 2026";
+const UPDATED = "December 12, 2026";
 
 export default function PrivacyPage() {
   return (
@@ -17,7 +17,9 @@ export default function PrivacyPage() {
         <p>Priors (mypriors.com) lets you weight AI benchmarks into your own index. You can use it without an account. This page explains what we collect and why.</p>
         <section className="grid gap-2">
           <h2 className="text-[22px] text-ink">Without an account</h2>
-          <p>Your indices live in the page address and in your browser&rsquo;s local storage (your lineup, focus, and chart preferences). When you finish the ranking experiment we record the lineup, focus, fitted benchmark weights and fit score, with no name, email, or account attached, to improve the starting mixes for everyone.</p>
+          <p>Your indices live in the page address and in your browser&rsquo;s local storage (your lineup, focus, and chart preferences). You can rank, explore and share without signing in.</p>
+          <p>We use completed rankings to improve starting mixes and score PriorsBench. We store the model order, focus, benchmark weights and fit. The public voting data includes the order, focus and time. We keep names, email addresses and accounts off these records.</p>
+          <p>To limit repeat votes, we set a random cookie for 24 hours. We keep a hash of that cookie and a daily hash of your network address in a separate table for 24 hours. We don&rsquo;t save your IP address with your vote.</p>
         </section>
         <section className="grid gap-2">
           <h2 className="text-[22px] text-ink">With an account</h2>

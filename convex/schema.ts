@@ -42,6 +42,10 @@ export default defineSchema({
   /** Mix assistant requests per signed-in user per UTC day. */
   agentUsers: defineTable({ userId: v.string(), day: v.string(), requests: v.number(), spentUsd: v.number() }).index("by_user_day", ["userId", "day"]),
 
+  /** Anonymous anti-spam receipts. No link to an account or ranking. Deleted after 24 hours. */
+  lineupLimits: defineTable({ browser: v.string(), network: v.string() })
+    .index("by_browser", ["browser"]).index("by_network", ["network"]),
+
   /** Completed onboarding lineups — anonymous, feeds the precomputed mix library. */
   lineups: defineTable({
     focus: v.string(),

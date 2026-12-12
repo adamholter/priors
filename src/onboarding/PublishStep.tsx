@@ -1,6 +1,6 @@
 "use client";
 /**
- * What finishing a ranking leads to: publishing it and exploring the numbers on the page it makes. Signed out, the visitor names the page here and signs in once; `/claim` then publishes what they
+ * Optional publication after ranking. Signed out, the visitor names the page here and signs in once; `/claim` then publishes what they
  * asked for without asking again. Signed in, it publishes on the spot. Nothing is public until Publish is pressed, and exploring it privately is one
  * press beside it.
  */
@@ -59,7 +59,7 @@ export function PublishStep({ index }: { index: IndexConfig }) {
     {!mine && <label className="publish-name"><span className="num">mypriors.com/</span>
       <input value={handle} onChange={(e) => { setTyped(cleanHandle(e.target.value)); setError(""); }} aria-label="Your page's name" placeholder="yourname" autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} data-1p-ignore="" data-lpignore="true" />
     </label>}
-    <button type="submit" className="primary-action publish-go" disabled={busy || waiting}>{busy ? "Publishing…" : replaces ? "Update & explore" : "Publish & explore"}<IconArrowRight size={18} aria-hidden="true" /></button>
+    <button type="submit" className="primary-action publish-go" disabled={busy || waiting}>{busy ? "Publishing…" : !isSignedIn ? "Sign in & publish" : replaces ? "Update & explore" : "Publish & explore"}<IconArrowRight size={18} aria-hidden="true" /></button>
     {error || (!mine && handle.length >= 2 && free === false)
       // Signed out, a taken name may be their own page: signing in adds the ranking to it.
       ? <p className="publish-note is-bad" role="alert">{error || (isSignedIn ? "That name is taken or not allowed." : "That name is taken. If it’s yours, go on: signing in adds this to it.")}</p>

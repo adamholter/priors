@@ -7,7 +7,7 @@ export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://mypriors.co
 export const HOME_TITLE = "Priors · AI model benchmarks, cost and custom rankings";
 export const SITE_DESCRIPTION = "Priors tracks hundreds of AI benchmarks, model rankings, subscription cost per task, and speed. Weight benchmarks or rank models to build your own index.";
 export const BUILDER_DESCRIPTION = "Build a custom AI model ranking on Priors. Weight benchmarks, compare subscription cost per task and speed, and share your index.";
-export const RANK_DESCRIPTION = "Rank AI models head to head and Priors fits the benchmark weights that match your judgment. Takes about a minute with no sign-in.";
+export const RANK_DESCRIPTION = "Rank AI models head to head, then explore and share your own leaderboard. No sign-in needed. Sign in only to publish a page.";
 /** Fixed public routes in `/sitemap.xml` (`/builder` canonicalizes to `/`, so it stays out). */
 export const SITEMAP_ROUTES: readonly (readonly [string, number])[] = [
   ["/", 1], ["/rank", 0.9], ["/explore", 0.8], ["/priorsbench", 0.8], ["/benchmarks", 0.8], ["/models", 0.8],

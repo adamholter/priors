@@ -28,12 +28,22 @@ function Card({ url, top }: { url: string; top: string[] }) {
   </div>;
 }
 
-export function Finish({ update, info, cardUrl, resultUrl, publicUrl, publishes, reference, referenceLabel = "this page", baseline, baselineLabel, index, onClose }: { update: FitUpdate; info: Describe; cardUrl: string; resultUrl: string; publicUrl: string; /** Whether there is anything to publish to: accounts are set up. */ publishes: boolean; reference?: string[]; referenceLabel?: string; baseline: string[]; baselineLabel: string; /** The fitted index, to publish. */ index: IndexConfig; onClose: () => void }) {
+export type PublishMode = "off" | "guest" | "account";
+
+export function Finish({ update, info, cardUrl, resultUrl, publicUrl, publishMode, reference, referenceLabel = "this page", baseline, baselineLabel, index, onClose }: { update: FitUpdate; info: Describe; cardUrl: string; resultUrl: string; publicUrl: string; publishMode: PublishMode; reference?: string[]; referenceLabel?: string; baseline: string[]; baselineLabel: string; /** The fitted index, to publish. */ index: IndexConfig; onClose: () => void }) {
   const [message, setMessage] = useState("");
+  const [naming, setNaming] = useState(false);
+  const optional = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (naming) optional.current?.scrollIntoView({ block: "nearest" }); }, [naming]);
   const mine = update.ranking.map((r) => r.modelId), name = (id: string) => info(id).name, top = mine.slice(0, 5).map(name);
   const similarity = reference ? rankingSimilarity(mine, reference) : null;
   const take = takeOn(mine, baseline, name, baselineLabel);
   const first = info(mine[0]);
+  const account = publishMode === "account";
+  const explore = <Link className={account ? "finish-private" : "primary-action finish-cta"} href={resultUrl as "/builder"} onClick={() => { clearIntent(); if (account) track("publish_declined", { from: "onboarding" }); }}>
+    {account ? "Explore privately" : "Explore your index"} <Arrow />
+  </Link>;
+  const share = <ShareMenu imageUrl={cardUrl} link={publicUrl} top={top} note={take.hook} label="Share image" from="onboarding" onMessage={setMessage} />;
   return <div className="ob-finish-grid">
     <div className="ob-finish-hero" style={labStyle(first)}>
       <div className="ob-champ"><Mark m={first} size={132} /><p><span>#1</span>{first.name}</p></div>
@@ -44,16 +54,17 @@ export function Finish({ update, info, cardUrl, resultUrl, publicUrl, publishes,
       <Card url={cardUrl} top={top} />
       {similarity !== null && reference && <p className="finish-comparison"><strong>{Math.round(similarity)}% similarity</strong> to {referenceLabel}.{mine[0] !== reference[0] && <> Different #1: {info(reference[0]).name}.</>}</p>}
       {message && <p className="share-status" role="status">{message}</p>}
-      {publishes ? <>
+      {account ? <>
         <PublishStep index={index} />
-        <div className="finish-more">
-          <ShareMenu imageUrl={cardUrl} link={publicUrl} top={top} note={take.hook} label="Share image" from="onboarding" onMessage={setMessage} />
-          <Link className="finish-private" href={resultUrl as "/builder"} onClick={() => { clearIntent(); track("publish_declined", { from: "onboarding" }); }}>Explore privately <Arrow /></Link>
-        </div>
-      </> : <div className="finish-actions">
-        <ShareMenu imageUrl={cardUrl} link={publicUrl} top={top} note={take.hook} label="Share your ranking" from="onboarding" onMessage={setMessage} />
-        <Link className="primary-action finish-cta" href={resultUrl as "/builder"}>Explore your index <Arrow /></Link>
-      </div>}
+        <div className="finish-more">{share}{explore}</div>
+      </> : <>
+        <div className="finish-actions">{explore}{share}</div>
+        {publishMode === "guest" && <div ref={optional} className="ob-optional-publish">
+          <button type="button" className="text-control" aria-expanded={naming} onClick={() => setNaming(!naming)}>Publish a page <span aria-hidden="true">{naming ? "−" : "+"}</span></button>
+          <span>Requires sign-in</span>
+          {naming && <PublishStep index={index} />}
+        </div>}
+      </>}
     </div>
     <CloseButton onClose={onClose} label="Close result" />
   </div>;

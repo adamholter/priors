@@ -36,6 +36,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <details className="max-w-[720px] text-[14px] leading-[1.7] text-ink-2">
           <summary className="disclosure text-ink w-fit hit">How it&rsquo;s scored</summary>
           <ul className="mt-3 grid gap-1.5 list-disc pl-5">
+            <li>You can <Link href="/rank" className="text-indigo hover:underline">rank without signing in</Link>. We count one submission per browser per day, limit votes from shared networks and let you redo your personal ranking as often as you like.</li>
             <li>Each ranking counts every higher model as beating every lower one, fitted with Bradley-Terry on the Elo scale (400 points apart means placed higher 10 times in 11).</li>
             <li>Recent rankings count more: weight halves every {HALF_LIFE_DAYS} days. A model needs {MIN_RANKINGS} rankings.</li>
             <li>Rank range comes from 95% intervals over 100 resamples. A repeated lineup within a day counts once, and no day counts more than three times a typical day.</li>
