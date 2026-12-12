@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { storageHosts } from "./src/lib/avatar";
 
 const nextConfig: NextConfig = {
   allowedDevOrigins: ["127.0.0.1", "localhost"],
@@ -10,7 +11,13 @@ const nextConfig: NextConfig = {
     turbopack: { resolveAlias: { "@/lib/rasterize": "./src/lib/rasterize-cloudflare.ts" } },
   } : {}),
   // Profile photos stored in Convex, for `avatarSrc` (src/lib/avatar.ts). Only our own deployments: the resizer must not fetch anyone's images.
-  images: { remotePatterns: [...new Set(["small-eel-326.convex.cloud", ...(process.env.NEXT_PUBLIC_CONVEX_URL ? [new URL(process.env.NEXT_PUBLIC_CONVEX_URL).hostname] : [])])].map((hostname) => ({ protocol: "https" as const, hostname, pathname: "/api/storage/**" })), /* a deleted photo is gone within the hour */ minimumCacheTTL: 3600 },
+  images: {
+    remotePatterns: storageHosts().map(hostname => ({ protocol: "https" as const, hostname, port: "", pathname: "/api/storage/*", search: "" })),
+    maximumRedirects: 0,
+    maximumResponseBody: 8 * 1024 * 1024, // Match the upload limit in convex/http.ts.
+    minimumCacheTTL: 3600,
+  },
+  poweredByHeader: false,
   devIndicators: false,
   // PostHog posts to trailing-slash endpoints through /ingest (src/app/ingest); don't redirect them.
   skipTrailingSlashRedirect: true,
@@ -32,9 +39,20 @@ const nextConfig: NextConfig = {
     // The same for every visitor, so the CDN keeps them: a copy up to an hour old is served at once while the next is made, and a data publish drops
     // it (the tag). /explore and /models are asked for again right after a publish (scripts/ops/daily-scrape.sh), so visitors do not wait for the first render.
     const kept = (fresh: number) => [{ key: "Vercel-CDN-Cache-Control", value: `public, s-maxage=${fresh}, stale-while-revalidate=3600` }, { key: "Vercel-Cache-Tag", value: "priors-data" }];
-    // Every page: no framing by other sites (clickjacking the editor or account menu), no MIME sniffing, and no full URLs sent to other origins.
-    const site = [{ key: "Content-Security-Policy", value: "frame-ancestors 'self'" }, { key: "X-Frame-Options", value: "SAMEORIGIN" }, { key: "X-Content-Type-Options", value: "nosniff" }, { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" }];
-    return [{ source: "/:path*", headers: site }, { source: "/subsidies", headers: kept(300) }, { source: "/explore", headers: kept(60) }, { source: "/models", headers: kept(60) }, { source: "/benchmarks", headers: kept(60) }, { source: "/sitemap", headers: kept(300) }, { source: "/logos/:file([a-z0-9-]+\\.(?:png|svg))", headers: [{ key: "Cache-Control", value: "public, max-age=86400, s-maxage=604800" }] }, { source: "/intro/:file([a-z0-9-]+\\.png)", headers: [{ key: "X-Content-Type-Options", value: "nosniff" }, { key: "Cache-Control", value: "public, max-age=300, s-maxage=300" }] }];
+    const site = [
+      { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'none'; object-src 'none'" },
+      { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+      { key: "X-Frame-Options", value: "SAMEORIGIN" },
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+    ];
+    // Include error responses. The public GET /api/tools catalog and data feeds keep their own caching.
+    const privateRoutes = ["/admin", "/sign-in/:path*", "/claim", "/api/admin", "/api/agent", "/api/assistant/:path*", "/api/chart-agent", "/api/feedback", "/api/tools/:tool", "/mcp"];
+    const noStore = privateRoutes.map(source => ({ source, headers: [
+      { key: "Cache-Control", value: "private, no-store" },
+      { key: "Referrer-Policy", value: "no-referrer" },
+    ] }));
+    return [{ source: "/:path*", headers: site }, ...noStore, { source: "/subsidies", headers: kept(300) }, { source: "/explore", headers: kept(60) }, { source: "/models", headers: kept(60) }, { source: "/benchmarks", headers: kept(60) }, { source: "/sitemap", headers: kept(300) }, { source: "/logos/:file([a-z0-9-]+\\.(?:png|svg))", headers: [{ key: "Cache-Control", value: "public, max-age=86400, s-maxage=604800" }] }, { source: "/intro/:file([a-z0-9-]+\\.png)", headers: [{ key: "X-Content-Type-Options", value: "nosniff" }, { key: "Cache-Control", value: "public, max-age=300, s-maxage=300" }] }];
   },
   outputFileTracingIncludes: {
     // Page cards draw lab logos and the support page's photo (src/lib/og-kit.ts, og-pages.ts).

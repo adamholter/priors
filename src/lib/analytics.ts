@@ -40,15 +40,31 @@ export function isNoiseException(props: Record<string, unknown> | undefined): bo
 }
 /** Controls people click fast on purpose. `.ph-no-rageclick` is PostHog's own default, kept for one-off opt-outs. */
 export const RAGECLICK_IGNORE = ['input[type="checkbox"]', 'label:has(> input[type="checkbox"])', "button[aria-expanded]", "button[aria-pressed]", "summary", '[role="switch"]', ".ph-no-rageclick"];
+// Never start capture on account callbacks, even when they land on a public page.
+// Check the fragment too. OAuth clients can return values there instead of in the query.
+const PRIVATE_PARAMS = ["code", "access_token", "id_token", "refresh_token", "token", "ticket", "password", "api_key", "session_token", "__clerk_ticket", "__clerk_handshake"];
+const privateKeys = new Set(PRIVATE_PARAMS);
+export function privateAnalyticsLocation({ pathname, search, hash }: Pick<Location, "pathname" | "search" | "hash">) {
+  if (/^\/(admin|sign-in|sign-up)(\/|$)/.test(pathname)) return true;
+  for (const part of [search, hash]) {
+    if (!part.includes("=")) continue;
+    for (const key of new URLSearchParams(part.slice(1)).keys()) {
+      const lower = key.toLowerCase();
+      if (lower.startsWith("__clerk_") || privateKeys.has(lower)) return true;
+    }
+  }
+  return false;
+}
+
 let loading: Promise<PostHog> | null = null;
 
 /** PostHog is over 300 KB and nothing on screen depends on it, so it downloads after the page has settled, or at the first event. Off without a key, and never on localhost. */
 export function startAnalytics(): Promise<PostHog> | null {
-  if (typeof window === "undefined" || !key || /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)) return null;
+  if (typeof window === "undefined" || !key || privateAnalyticsLocation(window.location) || /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)) return null;
   return loading ??= import("posthog-js").then(({ default: posthog }) => {
     let recording = false;
     const enableReplay = () => {
-      if (recording) return;
+      if (recording || privateAnalyticsLocation(window.location)) return;
       recording = true;
       posthog.startSessionRecording(true);
     };
@@ -60,7 +76,9 @@ export function startAnalytics(): Promise<PostHog> | null {
       person_profiles: "identified_only",
       // Sampled client-side (15% after 8s, or on a crash or a rageclick outside RAGECLICK_IGNORE) to avoid recording short bounces and 100% of traffic.
       disable_session_recording: true,
-      session_recording: { maskAllInputs: true },
+      session_recording: { maskAllInputs: true, recordHeaders: false, recordBody: false },
+      mask_personal_data_properties: true,
+      custom_personal_data_properties: [...PRIVATE_PARAMS, "email", "redirect_url"],
       capture_dead_clicks: true,
       // Ticking several models, or opening and closing rows and panels quickly, is three clicks in a second, not frustration, and each
       // rageclick starts a recording: these toggles were most of the rageclicks in early December.
@@ -70,6 +88,8 @@ export function startAnalytics(): Promise<PostHog> | null {
       // No surveys run here, and their script is 48 KB on every page.
       disable_surveys: true,
       before_send: (event) => {
+        // The app can navigate here after the SDK loaded on a different route.
+        if (privateAnalyticsLocation(window.location)) return null;
         if (event?.event === "$exception" && isNoiseException(event.properties)) return null;
         if (event?.event === "$exception" || event?.event === "$rageclick") enableReplay();
         return event;

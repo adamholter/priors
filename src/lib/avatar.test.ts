@@ -27,3 +27,13 @@ describe("serverAvatar", () => {
       expect(serverAvatar(url)).toBeUndefined();
   });
 });
+
+it("uses the same storage policy for profile resizes and share cards", () => {
+  const photo = "https://small-eel-326.convex.cloud/api/storage/public-photo";
+  expect(avatarSrc(photo, 36)).toBe(`/_next/image?url=${encodeURIComponent(photo)}&w=96&q=75`);
+  expect(serverAvatar(photo)).toBe(photo);
+  for (const url of [photo.replace("small-eel-326", "another-deployment"), photo.replace("/api/storage/", "/other/"), photo + "/extra", photo + "?key=example"]) {
+    expect(serverAvatar(url)).toBeUndefined();
+    expect(avatarSrc(url, 36)).not.toContain("/_next/image?");
+  }
+});

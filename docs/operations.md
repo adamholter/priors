@@ -17,7 +17,16 @@ Environment variables:
 - Convex has `CLERK_JWT_ISSUER_DOMAIN` (prod: `clerk.mypriors.com`), `AGENT_SERVER_SECRET`, `CLAIMS_TOKEN` and `CLAIMS_WEBHOOK_URL` (claim reviews, docs/pages-and-sharing.md), `REQUESTS_TOKEN` (see Requests below), and optionally `AGENT_DAILY_USD_CAP`, `AGENT_PREMIUM_DAILY_USD`, `AGENT_USER_DAILY_REQUESTS` and `REQUESTS_DAILY_CAP`.
 - When adding a Vercel variable from a shell, use `printf`, not `echo`: a trailing newline breaks it.
 
+## Browser and API defaults
+
+`next.config.ts` sets the browser policies for every route. Priors permits same-origin framing, blocks document base changes and object embeds, and disables camera, microphone and location access. Creator widgets still run in their sandboxed frames. Account pages and private API routes request no storage or referrer disclosure. The public tool catalog and data feeds keep their caching rules. The smoke walk checks the headers on rendered pages.
+
+Cloudflare serves static assets at their exact paths. Keep `html_handling` and `not_found_handling` at `none` when building the OpenNext adapter.
+
 ## Checks and deploys
+
+- CI has read-only repository access. Both workflows pin actions to commit hashes and leave checkout credentials out of the working tree. For action upgrades, verify the release commit in the publisher's repository and update both workflows.
+- Changes to the npm manifest or lockfile run `npm audit --package-lock-only --ignore-scripts --audit-level=high` on GitHub for production and development packages. Review the full report with `npm audit`. The Terser override keeps the Cloudflare minifier and Vite on the same patched release.
 
 - `npm run ci` runs `next typegen`, Vitest, `tsc` (including `convex/`) and ESLint. `npm run validate` adds a production build.
 - **Tests read the checked-in snapshot everywhere** (`SNAPSHOT_BASE_URL: ""` in `vitest.config.ts`). On Vercel `loadSnapshot` reads data-live, so before this the deploy gate tested whatever data was live that minute and could fail where the local run passed.
@@ -119,6 +128,8 @@ Visitors report a bug or ask for a feature, a benchmark or anything else on `/re
 - Clerk's free plan ends every session after 7 days. `ResumeSignIn` (mounted in `providers.tsx`, logic in `src/lib/resume-sign-in.ts`) keeps a signed-in Google user's Google account id in `localStorage["priors:resume"]`. On a signed-out arrival it asks Google once with `prompt=none` and that id, and returns to the same URL. One try per expiry. The header's sign-out stores a mark for that session, so a deliberate sign-out stays signed out. Password users sign in by hand.
 
 ## Analytics
+
+Sign-in and admin pages, Clerk returns and URLs with authentication codes or tokens skip analytics startup. The send hook also skips events on these routes after client-side navigation. Private UI such as assistant chats, sign-in fields, admin content, claim details and request forms uses `ph-no-capture`. The recording config masks inputs and disables network header and body collection. The analytics proxy forwards the origin without the referring page URL.
 
 PostHog (US), proxied through `/ingest`. It downloads after the page's load event, once the browser is idle (at the latest 2 seconds after that), or at the first `track()`. A visitor who leaves before then is not counted. Events go through `track()` in `src/lib/analytics.ts`. Session replay is sampled client-side (`REPLAY_SAMPLE_RATE` 15% of sessions that stay at least 8 seconds, plus any session that hits a crash or rageclick), and `capture_dead_clicks` is enabled. Signed-in events carry the Clerk user id and name, never the email. `scripts/ops/posthog-dashboard.mjs <project_id>` recreates the dashboard; keys come from the macOS keychain.
 

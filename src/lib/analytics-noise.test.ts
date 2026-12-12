@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isNoiseException, REPLAY_SAMPLE_RATE, shouldSampleReplay } from "./analytics";
+import { privateAnalyticsLocation, isNoiseException, REPLAY_SAMPLE_RATE, shouldSampleReplay } from "./analytics";
 import { DOM_GUARD_SCRIPT } from "./dom-guard";
 
 describe("error tracking noise", () => {
@@ -44,5 +44,18 @@ describe("page-translation guard", () => {
       expect(() => parent.removeChild(stray)).not.toThrow();
       expect(parent.removeChild({ parentNode: parent })).toBeTruthy();
     } finally { g.Node = saved.Node; g.window = saved.window; }
+  });
+});
+
+describe("private analytics locations", () => {
+  it("skips account pages and sign-in returns on any route", () => {
+    for (const path of ["/admin", "/sign-in/sso-callback", "/claim?__clerk_status=complete", "/?code=sample", "/#access_token=sample", "/?q=abc&ID_TOKEN=sample"]) {
+      expect(privateAnalyticsLocation(new URL(path, "https://example.org"))).toBe(true);
+    }
+  });
+  it("leaves chart links, usernames and ordinary search queries alone", () => {
+    for (const path of ["/administrator", "/?c=time-per-task&scheme=light#time-per-task", "/models?q=code", "/adamholter?hi=aa-ii"]) {
+      expect(privateAnalyticsLocation(new URL(path, "https://example.org"))).toBe(false);
+    }
   });
 });

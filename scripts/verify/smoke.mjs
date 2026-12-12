@@ -50,6 +50,10 @@ try {
   for (const [path, landmark] of routes) {
     const res = await page.goto(BASE + path, { waitUntil: "domcontentloaded" });
     assert.equal(res.status(), 200, `${path} status`);
+    const headers = res.headers();
+    assert.match(headers["content-security-policy"] ?? "", /frame-ancestors 'self'/, `${path} frame policy`);
+    assert.equal(headers["x-content-type-options"], "nosniff", `${path} content type policy`);
+    assert.match(headers["permissions-policy"] ?? "", /camera=\(\)/, `${path} device permissions`);
     await landmark().waitFor({ timeout: 30000 });
     // Every header carries the same light/dark button, published pages included. Themes are on /settings, in no menu.
     assert.ok(await page.locator("[data-theme-toggle]").first().isVisible(), `${path} has the light/dark button`);

@@ -1,3 +1,17 @@
+/** Shared by the optimizer and share cards. A local or preview build can also display its own uploads. */
+export function storageHosts(deployment = process.env.NEXT_PUBLIC_CONVEX_URL) {
+  const hosts = new Set(["small-eel-326.convex.cloud"]);
+  if (deployment) {
+    const url = new URL(deployment);
+    if (url.protocol === "https:" && !url.port && !url.username && !url.password) hosts.add(url.hostname);
+  }
+  return [...hosts];
+}
+
+const storage = new Set(storageHosts());
+const storagePhoto = (u: URL) => u.protocol === "https:" && !u.username && !u.password && !u.port && !u.search &&
+  storage.has(u.hostname) && /^\/api\/storage\/[a-zA-Z0-9_-]+$/.test(u.pathname);
+
 /** The widths `/_next/image` makes (Next's defaults) that a photo is shown at. */
 const WIDTHS = [32, 48, 64, 96, 128, 256, 384];
 
@@ -6,7 +20,7 @@ const WIDTHS = [32, 48, 64, 96, 128, 256, 384];
 export function avatarSrc(url: string, shownPx: number): string {
   try {
     const u = new URL(url);
-    if (u.hostname.endsWith(".convex.cloud") && u.pathname.startsWith("/api/storage/")) return `/_next/image?url=${encodeURIComponent(url)}&w=${WIDTHS.find((w) => w >= shownPx * 2) ?? 384}&q=75`;
+    if (storagePhoto(u)) return `/_next/image?url=${encodeURIComponent(url)}&w=${WIDTHS.find((w) => w >= shownPx * 2) ?? 384}&q=75`;
     if (u.hostname !== "img.clerk.com") return url;
     u.searchParams.set("width", String(shownPx * 2));
     u.searchParams.set("height", String(shownPx * 2));
@@ -15,8 +29,8 @@ export function avatarSrc(url: string, shownPx: number): string {
   } catch { return url; }
 }
 
-/** Hosts a page photo comes from: Clerk sign-in photos, Google account photos and uploads in Convex storage. */
-const AVATAR_HOSTS = [/^img\.clerk\.com$/, /^images\.clerk\.dev$/, /^lh\d\.googleusercontent\.com$/, /^[a-z0-9-]+\.convex\.cloud$/];
+/** Hosts of Clerk sign-in photos and Google account photos. */
+const SIGN_IN_HOSTS = [/^img\.clerk\.com$/, /^images\.clerk\.dev$/, /^lh\d\.googleusercontent\.com$/];
 
 /**
  * A page's photo when the server is to fetch it (share cards draw it with next/og, which downloads the image): https on a known photo
@@ -26,7 +40,8 @@ export function serverAvatar(url: string | undefined): string | undefined {
   if (!url) return undefined;
   try {
     const u = new URL(url);
-    return u.protocol === "https:" && !u.username && !u.password && !u.port && AVATAR_HOSTS.some((h) => h.test(u.hostname)) ? u.toString() : undefined;
+    if (u.protocol !== "https:" || u.username || u.password || u.port) return undefined;
+    return storagePhoto(u) || SIGN_IN_HOSTS.some((h) => h.test(u.hostname)) ? u.toString() : undefined;
   } catch { return undefined; }
 }
 

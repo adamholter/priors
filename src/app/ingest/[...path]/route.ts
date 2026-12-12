@@ -1,9 +1,9 @@
 /**
  * Same-origin PostHog proxy (/ingest/* → PostHog US) so blockers don't drop analytics.
  * A route handler rather than a rewrite: rewrites forward every request header, including the
- * Clerk session cookie. Only the headers PostHog needs are passed through.
+ * Clerk session cookie. Send the origin without a page path or query string.
  */
-const FORWARD = ["content-type", "content-encoding", "user-agent", "accept", "accept-language", "origin", "referer"];
+const FORWARD = ["content-type", "content-encoding", "user-agent", "accept", "accept-language", "origin"];
 
 async function proxy(req: Request, { params }: { params: Promise<{ path: string[] }> }) {
   const { path } = await params;

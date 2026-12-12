@@ -248,7 +248,7 @@ function Inner({ config, onApply, date, handle }: { config: IndexConfig; onApply
         </>}
         <button type="button" className={`assistant-icon ${turns.length ? "" : "ml-auto"}`} onClick={() => { setOpen(false); requestAnimationFrame(() => fab.current?.focus()); }} aria-label="Close the assistant" title="Close (Esc)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
       </div>
-      {(turns.length > 0 || busy) && <div className="assistant-body" ref={scroller}>
+      {(turns.length > 0 || busy) && <div className="assistant-body ph-no-capture" ref={scroller}>
         {turns.map((t, i) => t.role === "user"
           ? <p key={i} className="assistant-user">{t.content}</p>
           : <div key={i} className={`assistant-reply ${t.error ? "is-error" : ""}`}>
@@ -262,7 +262,7 @@ function Inner({ config, onApply, date, handle }: { config: IndexConfig; onApply
           </div>)}
         {busy && <div className="assistant-steps" role="status">{(steps.length ? steps : ["Thinking"]).map((s, i, a) => <Step key={i} text={s} live={i === a.length - 1} />)}</div>}
       </div>}
-      {isSignedIn ? <form className="assistant-composer" onSubmit={submit}>
+      {isSignedIn ? <form className="assistant-composer ph-no-capture" onSubmit={submit}>
         <textarea ref={input} rows={1} value={draft} placeholder={hint} aria-label="Ask about the data, or adjust this ranking"
           onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(draft); } }} />
         {busy ? <button type="button" className="assistant-send" onClick={() => abort.current?.abort()} aria-label="Stop">■</button> : <button type="submit" className="assistant-send" disabled={!draft.trim()} aria-label="Send"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6" /></svg></button>}

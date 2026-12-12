@@ -65,7 +65,7 @@ function Yours({ items, mine, open }: { items: ClaimItem[]; mine: Mine; /** The 
   const waits = mine?.waiting.filter((w) => w.benchmarkId !== open) ?? [];
   if (!mine || !(mine.editable.length + waits.length)) return null;
   const name = (id: string) => items.find((x) => x.id === id)?.name ?? id;
-  return <section aria-label="Your benchmarks" data-claim-yours>
+  return <section className="ph-no-capture" aria-label="Your benchmarks" data-claim-yours>
     <h2 className="text-[22px] mb-2">Yours</h2>
     <ul className="claim-yours">
       {mine.editable.map((id) => <li key={id}><Link href={benchmarkPath(id) as "/"} className="claim-yours-name">{name(id)}</Link><Link href={`${benchmarkPath(id)}?edit=1` as "/"} className="btn inline-flex items-center gap-1.5"><IconPencil size={15} stroke={1.6} aria-hidden="true" />Edit page</Link></li>)}
@@ -145,7 +145,7 @@ function ClaimForm({ item, send, mine, onChange }: { item: ClaimItem; send: Send
   const reach = via === "x" ? cleanXHandle(contact) : cleanEmail(contact);
   const mineAlready = mine?.editable.includes(item.id), waiting = mine?.waiting.find((w) => w.benchmarkId === item.id);
 
-  return <section className="claim-card" data-claim-card>
+  return <section className="claim-card ph-no-capture" data-claim-card>
     {/* The benchmark's own share card: the same picture its page is shared with. */}
     <a href={benchmarkPath(item.id)} className="claim-shot" tabIndex={-1} aria-hidden="true">
       {/* eslint-disable-next-line @next/next/no-img-element */}

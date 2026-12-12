@@ -3,7 +3,7 @@ import { markColor, LIGHT_PALETTE } from "@/components/chart/theme-tokens";
 import { escapeSvg } from "@/components/chart/export-frame";
 import { textWidth, wrapText } from "@/components/chart/radar-labels";
 import { readRuntimeFile } from "./runtime-files";
-import { rasterize } from "./rasterize";
+import { rasterize } from "@/lib/rasterize";
 
 /**
  * Parts every page's share card is drawn from (1200×630, as SVG, rasterized by resvg): the site's light tokens, lab logos as they

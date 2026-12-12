@@ -108,7 +108,7 @@ function Claim() {
 
   return (
     <main className="min-h-screen grid place-items-center p-8">
-      <form className="grid gap-5 w-full max-w-[380px]" onSubmit={(e) => { e.preventDefault(); void publish(handle);
+      <form className="ph-no-capture grid gap-5 w-full max-w-[380px]" onSubmit={(e) => { e.preventDefault(); void publish(handle);
       }}>
         <Wordmark size={30} />
         <h1 className="text-[28px]">Publish your ranking</h1>

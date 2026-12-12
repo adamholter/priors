@@ -25,7 +25,7 @@ async function upload(file: File, client: string | undefined): Promise<Id<"reque
 /** What the form adds to a bug report by itself, so the sender does not have to describe their setup. */
 function bugContext(): string {
   let from = "";
-  try { const r = new URL(document.referrer); if (r.origin === location.origin) from = ` · from ${r.pathname}${r.search}`; } catch { /* no referrer */ }
+  try { const r = new URL(document.referrer); if (r.origin === location.origin) from = ` · from ${r.pathname}`; } catch { /* no referrer */ }
   return `${navigator.userAgent} · ${innerWidth}x${innerHeight}${matchMedia("(prefers-color-scheme: dark)").matches ? " · dark" : ""}${from}`;
 }
 
@@ -96,7 +96,7 @@ function Form({ send, note }: { send: Send | null; note?: ReactNode }) {
 
   const copy = COPY[kind];
   return (
-    <form className="grid gap-5 bg-white border hairline rounded-md p-5" noValidate data-backend={send ? "on" : "off"}
+    <form className="ph-no-capture grid gap-5 bg-white border hairline rounded-md p-5" noValidate data-backend={send ? "on" : "off"}
       onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); addFiles(e.clipboardData.files); } }}
       onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
       onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); addFiles(e.dataTransfer.files); } }}

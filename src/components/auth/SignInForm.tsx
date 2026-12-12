@@ -17,5 +17,5 @@ export function SignInForm({ forceRedirectUrl, signUpForceRedirectUrl }: { force
     if (node.current) setSignInSlot({ node: node.current, forceRedirectUrl, signUpForceRedirectUrl, hideSocial });
     return () => setSignInSlot(null);
   }, [forceRedirectUrl, signUpForceRedirectUrl, hideSocial]);
-  return <>{inApp && <InAppNotice browser={inApp} />}<div ref={node} /></>;
+  return <>{inApp && <InAppNotice browser={inApp} />}<div ref={node} className="ph-no-capture" /></>;
 }
