@@ -32,7 +32,10 @@ export function makeContext(sourceId: string, log = (m: string) => console.log(`
         // An answer the job already had (fetch-record.ts `replay`) would be the same on every try.
         if (res.headers.has("x-priors-replayed")) { last = new Error(`${res.status} ${url}`); break; }
         if (res.status === 429 || res.status >= 500) { last = new Error(`${res.status} ${url}`); await sleep(800 * (i + 1)); continue; }
-        throw new Error(`${res.status} ${url}`);
+        // Not found or gone answers the same on every try (a source may read it as "not published yet"): waiting 3.6 s for two more cost Artificial Analysis a 404 on every read.
+        last = new Error(`${res.status} ${url}`);
+        if (res.status === 404 || res.status === 410) break;
+        throw last;
       } catch (e) { last = e; await sleep(600 * (i + 1)); }
     }
     throw last instanceof Error ? last : new Error(String(last));

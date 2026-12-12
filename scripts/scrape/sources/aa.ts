@@ -133,7 +133,7 @@ const EVALS: EvalDef[] = [
   { field: "math500", slug: "math-500", name: "MATH-500", unit: "percent", category: "math", scale: 100, description: "MATH-500: competition math subset; accuracy." },
   { field: "mmluPro", slug: "mmlu-pro", name: "MMLU-Pro", unit: "percent", category: "knowledge", scale: 100, description: "MMLU-Pro: broad knowledge multiple choice; accuracy." },
   { field: "globalMmluLiteScore", slug: "global-mmlu-lite", name: "Global-MMLU-Lite", unit: "percent", category: "knowledge", scale: 100, description: "Global-MMLU-Lite: multilingual MMLU subset; accuracy." },
-  { field: "cweBench", slug: "cwe-bench", name: "CWE-Bench", unit: "percent", category: "safety", scale: 100, description: "CWE-Bench: security-weakness detection; score." },
+  { field: "cweBench", slug: "cwe-bench", page: "cwe-bench-aa", name: "CWE-Bench", unit: "percent", category: "safety", scale: 100, description: "CWE-Bench: security-weakness detection; score." },
   { field: "code2videoElo", breakdown: "code2videoBreakdown", normalization: { kind: "linear", min: 500, max: 2500 }, slug: "code2video-aa", name: "Code2Video-AA", unit: "elo", category: "creative", description: "Code2Video-AA: AA's run of HeyGen's Code2Video Bench. Models turn 114 design briefs into short product and brand videos in HyperFrames HTML; Elo from blind pairwise votes.", ciFrom: ci95("code2videoBreakdown") },
   { field: "aa3dElo", breakdown: "aa3dBreakdown", harness: "Stirrup", slug: "aa-3d", name: "AA-3D", unit: "elo", category: "creative", description: "AA-3D: agents in an offline sandbox turn a written brief into an interactive three.js scene; Elo from blind pairwise votes by AA's recruited panel.", ciFrom: ci95("aa3dCi") },
   { field: "frontierCode", harness: "Stirrup", slug: "frontiercode", name: "FrontierCode 1.1-AA", unit: "percent", category: "coding", scale: 100, description: "AA's run of Cognition's FrontierCode 1.1 Main (100 private tasks, three attempts each, 250-turn cap): would a repository's maintainers merge the change? Mean score; an attempt failing a blocking check scores 0. Separate from Cognition's own leaderboard, which uses different harnesses.", navName: /-AA$/ },
@@ -380,12 +380,13 @@ const source: Source = {
     const raw: Record<string, string> = {};
     const notes: string[] = [];
 
-    // 1. /models page: model table + host table manifests, II version text
-    const modelsHtml = await ctx.fetchText(`${ORIGIN}/models`);
-    raw["models.html"] = modelsHtml;
-    // 2. Intelligence Index evaluation page: shared evaluations manifest
+    // 1. /models page: model table + host table manifests, II version text; 2. the Intelligence Index evaluation page.
+    // Read together, with the articles list (used last) already on its way: one after another they cost a second or two a read.
     const iiUrl = `${ORIGIN}/evaluations/artificial-analysis-intelligence-index`;
-    const iiHtml = await ctx.fetchText(iiUrl);
+    const articles = ctx.fetchText(`${ORIGIN}/articles`);
+    articles.catch(() => {}); // awaited below, where a failure only skips the article check
+    const [modelsHtml, iiHtml] = await Promise.all([ctx.fetchText(`${ORIGIN}/models`), ctx.fetchText(iiUrl)]);
+    raw["models.html"] = modelsHtml;
     raw["evaluations-intelligence-index.html"] = iiHtml;
 
     // Discover evaluation pages from the live benchmark navigation. Deduplicate their shared
@@ -493,7 +494,7 @@ const source: Source = {
     for (const m of evalModels) for (const [k, v] of Object.entries(m)) if (isNum(v) && !mappedFields.has(k) && !NON_BENCHMARK_FIELDS.has(k) && !/RefusalRate$|^price1mBlended/.test(k)) fieldCounts.set(k, (fieldCounts.get(k) ?? 0) + 1);
     for (const [k, n] of fieldCounts) discoveries.push(`AA data field "${k}" (${n} models)`);
     try {
-      const articlesHtml = await ctx.fetchText(`${ORIGIN}/articles`);
+      const articlesHtml = await articles;
       raw["articles.html"] = articlesHtml;
       for (const m of articlesHtml.matchAll(/href="\/articles\/([a-z0-9-]+)".*?<h3[^>]*>([^<]+)<\/h3>/g)) {
         const [slug, title] = [m[1], decode(m[2])];
