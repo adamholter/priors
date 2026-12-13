@@ -58,6 +58,9 @@ export function parseNoahBench(html: string): { rows: RawRow[]; tasks: Partial<R
 
 const source: Source = {
   id: "noahbench", name: "NoahBench", url: PAGE,
+  // The header says how long ago the last push was ("Updated <b>22h ago</b>"), so the page differs every few hours with nothing new.
+  // The push's own time (`title="Last push 11/12/2026, 23:22:22 UTC"`) stays compared.
+  strip: String.raw`>Updated <b>[^<]*</b>`,
   async scrape(ctx) {
     const html = await ctx.fetchText(PAGE);
     const { rows, tasks, skipped, unknown } = parseNoahBench(html);

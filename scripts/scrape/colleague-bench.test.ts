@@ -18,6 +18,14 @@ describe("Colleague-bench", () => {
     const unknown = parseColleagueBench(html).filter((r) => !normalizeLabel(r.modelLabel, r.effort).ok).map((r) => r.modelLabel);
     expect(unknown).toEqual([]);
   });
+  it("reads the 2026-12-12 markup: pass rates from the row's data attributes, turns from the cost table", () => {
+    const rows = parseColleagueBench(readFileSync(new URL("./fixtures/colleague-bench/page-2026-12-13.html", import.meta.url), "utf8"));
+    expect(rows).toHaveLength(24);
+    expect(rows[0]).toMatchObject({ modelLabel: "GPT-6.3 Astra", value: 62.1, costUsd: 0.91, details: { passPct: 67.5, passBothPct: 61, passAnyPct: 74, ci95Pct: [58.3, 65.8], outputTokensPerTask: 5100, turnsPerTask: 68, toolCallsPerTask: 129 } });
+    // Same model, same numbers as on 2026-12-01's page.
+    expect(rows[1]).toMatchObject({ modelLabel: "GPT-6.2 Astra", value: 61.7, costUsd: 0.65, details: { passPct: 65, turnsPerTask: 48 } });
+    expect(rows.filter((r) => !normalizeLabel(r.modelLabel, r.effort).ok).map((r) => r.modelLabel)).toEqual([]);
+  });
   it("throws on a changed page", () => {
     expect(() => parseColleagueBench("<html></html>")).toThrow(/no results board/);
   });

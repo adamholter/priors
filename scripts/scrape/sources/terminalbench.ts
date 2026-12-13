@@ -9,7 +9,7 @@
  */
 import type { Source, ScrapeResult, RawRow, Benchmark } from "../../../src/data/types";
 import { num, ci as parseCi } from "../harness";
-import { rscText, extractKeyed } from "./_rsc";
+import { rscText, extractKeyed, balancedJson } from "./_rsc";
 import frozen40 from "./frozen/terminalbench-4.0.json";
 
 const SITE = "https://www.tbench.ai/";
@@ -28,7 +28,7 @@ interface TbRow {
   };
   status?: string;
 }
-interface TbState { leaderboard: { name: string; title: string; description?: string }; rows: TbRow[] }
+export interface TbState { leaderboard: { name: string; title: string; description?: string }; rows: TbRow[] }
 
 const TASKS_4 = "66 professional computer-work tasks in a terminal (5 trials per task, 8-hour timeout). Rows are harness+model pairs.";
 /** Versions tbench.ai has shown as its main board: id, the version it supersedes, what it is. */
@@ -62,6 +62,21 @@ function boardRows(state: TbState, benchmarkId: string, sourceUrl: string): RawR
   });
 }
 
+/**
+ * The board's state in tbench.ai's RSC payload: until 2026-12-12 under react-query's dehydrated `"data":` key, since then as its own chunk
+ * (`28:{"leaderboard":{...},"rows":[...]}`).
+ */
+export function findBoardState(text: string): TbState | undefined {
+  const ok = (d: TbState | undefined) => !!d?.leaderboard?.name && Array.isArray(d.rows);
+  const keyed = extractKeyed<TbState>(text, "data").find(ok);
+  if (keyed) return keyed;
+  for (let i = text.indexOf('{"leaderboard":{'); i >= 0; i = text.indexOf('{"leaderboard":{', i + 1)) {
+    const body = balancedJson(text, i);
+    try { const d = body ? JSON.parse(body) as TbState : undefined; if (ok(d)) return d; } catch { /* not this one */ }
+  }
+  return undefined;
+}
+
 /** Boards tbench.ai has replaced, kept from their last published state. */
 const FROZEN: { version: string; state: TbState; url: string }[] = [
   { version: "4.0", state: frozen40 as unknown as TbState, url: "https://web.archive.org/web/20261104231714/https://www.tbench.ai/" },
@@ -90,7 +105,7 @@ const source: Source = {
     const html = await ctx.fetchText(SITE);
     raw["tbench-main.html"] = html;
     const text = rscText(html);
-    const state = extractKeyed<TbState>(text, "data").find((d) => d?.leaderboard?.name && Array.isArray(d.rows));
+    const state = findBoardState(text);
     if (!state) throw new Error("Terminal-Bench: no dehydrated leaderboard state found");
     raw["tbench-main-state.json"] = JSON.stringify(state, null, 2);
     const title = state.leaderboard.title; // "Terminal-Bench 4.1"
