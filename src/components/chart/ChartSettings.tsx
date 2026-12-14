@@ -12,7 +12,7 @@ import type { ScatterView } from "./ScoreScatter";
 import { labelScale } from "./label-size";
 import { chartLinkUrl } from "@/lib/highlight-link";
 import { FormulaEditor, type FormulaSettings } from "./formula-chart";
-import { PlanReadingSwitch, PlanSection, type PlanOptions } from "./PlanPicker";
+import { PlanReadingSwitch, PlanSection, PlanTiers, type PlanOptions } from "./PlanPicker";
 import { ChartComposer, type ChartChanges } from "./ChartComposer";
 import { usePlanAdjustments } from "@/lib/subscription-plans-pref";
 import { useChartPalette } from "./palette-context";
@@ -139,7 +139,7 @@ export function ChartSettings({ freeTiers, planReading, speedTiers, label, mode,
   </div>;
   const reading = costBasis?.value === "subscription" ? planReading : undefined, readingDefault = reading && reading.value === reading.options[0].id;
   const readingRow = reading && <PlanReadingSwitch reading={reading} />;
-  const tracked = plans && costBasis && { plans: { ...plans, onChange: (lab: string, plan?: string) => { note("plan", `${lab}:${plan ?? "default"}`); plans.onChange(lab, plan); }, onReset: () => { note("plan", "reset"); plans.onReset(); } }, basis: { ...costBasis, onChange: (b: CostBasis) => { if (b !== costBasis.value) note("pricing", b); costBasis.onChange(b); } } };
+  const tracked = plans && costBasis && { plans: { ...plans, onChange: (lab: string, plan?: string) => { note("plan", `${lab}:${plan ?? "default"}`); plans.onChange(lab, plan); }, onReset: () => { note("plan", "reset"); plans.onReset(); }, onTier: (tier: number) => { note("plan", `tier:${tier}`); plans.onTier(tier); } }, basis: { ...costBasis, onChange: (b: CostBasis) => { if (b !== costBasis.value) note("pricing", b); costBasis.onChange(b); } } };
   const planSection = tracked && <PlanSection id={id} plans={tracked.plans} basis={tracked.basis} reading={reading} extra={[resets?.value && "resets on", free && free.value === "off" && "no free tiers", free && free.value === "limited" && "rate-limited free tiers", reading && !readingDefault && reading.options.find((r) => r.id === reading.value)?.name.toLowerCase()].filter(Boolean).join(", ") || undefined}>{freeRow}{resetsRow}</PlanSection>;
   const formulaSection = formula && view && onView && <details className={styles.sub} open={formulaOpen} onToggle={e => setFormulaOpen(e.currentTarget.open)}>
     <summary className="disclosure">Custom formula<span className={view.formula?.trim() ? styles.formulaOn : undefined}>{view.formula?.trim() || "Off"}</span></summary>
@@ -164,6 +164,7 @@ export function ChartSettings({ freeTiers, planReading, speedTiers, label, mode,
       {onChangeReleased && <div className={styles.dataField}><label htmlFor={`${id}-release`}>Released</label><select aria-label={`${label} release window`} id={`${id}-release`} value={releaseValue} onChange={e => onChangeReleased?.(e.target.value === "all" ? "" : releaseDate(+e.target.value))}><option value="6">Last 6 months</option><option value="12">Last year</option><option value="24">Last 2 years</option><option value="all">All time</option>{releaseValue === "custom" && <option value="custom" disabled>Custom</option>}</select></div>}
     </div>}
     {costBasis && <div className={styles.row}><span id={`${id}-basis-label`}>Pricing</span><div className={styles.choice} role="group" aria-labelledby={`${id}-basis-label`}>{COST_BASES.map(b => <button key={b.id} type="button" aria-pressed={costBasis.value === b.id} onClick={() => { if (costBasis.value !== b.id) note("pricing", b.id); costBasis.onChange(b.id); }}>{b.name}</button>)}</div></div>}
+    {tracked && costBasis?.value === "subscription" && tracked.plans.tiers.length > 0 && <PlanTiers id={id} plans={tracked.plans} />}
     {efforts && <div className={styles.effortRow}><span id={`${id}-efforts-label`}>Reasoning effort</span><div role="group" aria-labelledby={`${id}-efforts-label`}>{EFFORT_CHOICES.map(e => { const on = efforts.value.includes(e); return <button key={e} type="button" aria-pressed={on} data-effort={e} title={e === "none" ? "Models run with no reasoning" : undefined} onClick={() => { const next = EFFORT_CHOICES.filter(x => x === e ? !on : efforts.value.includes(x)); note("efforts", next.join(",") || "none"); efforts.onChange(next); }}>{EFFORT_LABELS[e]}</button>; })}</div></div>}
     {(!efforts || efforts.withMode) && <div className={styles.row}><label htmlFor={`${id}-effort`}>{efforts ? "Show" : "Reasoning efforts"}</label><select aria-label={`${label} reasoning efforts`} id={`${id}-effort`} value={mode} onChange={e => { note("mode", e.target.value); onChange(e.target.value as "all" | "best"); }}><option value="all">All efforts</option><option value="best">Best per model</option></select></div>}
     {taskColumns && <div className={styles.checks}>{check("Cost and time per task", taskColumns.value, taskColumns.onChange, "Adds each row's cost per task and time per task beside its score")}</div>}

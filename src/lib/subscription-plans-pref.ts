@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useSyncExternalStore } from "react";
 import { currentPlanName, subscriptionPlanOptions } from "@/data/subscription";
-import { adjustSnapshot, labPlanMultiples, validAdjustment, type PlanAdjustment } from "@/data/plan-defaults";
+import { adjustSnapshot, labPlanMultiples, plansAtTier, validAdjustment, type PlanAdjustment } from "@/data/plan-defaults";
 import type { Snapshot } from "@/data/types";
 
 /**
@@ -26,16 +26,19 @@ function read(): Record<string, string> {
   return lastValue;
 }
 
-export function setSubscriptionPlanPref(labId: string, plan: string | undefined) {
-  const next = { ...read() };
-  if (plan) next[labId] = plan; else delete next[labId];
+function writePlans(next: Record<string, string>) {
   try { if (Object.keys(next).length) localStorage.setItem(SUBSCRIPTION_PLANS_KEY, JSON.stringify(next)); else localStorage.removeItem(SUBSCRIPTION_PLANS_KEY); } catch { /* storage blocked: the choice still applies this visit */ }
   window.dispatchEvent(new Event(EVENT));
 }
 
+export function setSubscriptionPlanPref(labId: string, plan: string | undefined) {
+  const next = { ...read() };
+  if (plan) next[labId] = plan; else delete next[labId];
+  writePlans(next);
+}
+
 export function clearSubscriptionPlansPref() {
-  try { localStorage.removeItem(SUBSCRIPTION_PLANS_KEY); } catch { /* storage blocked */ }
-  window.dispatchEvent(new Event(EVENT));
+  writePlans(EMPTY);
 }
 
 function subscribe(cb: () => void) {
@@ -89,19 +92,31 @@ export function useAdjustedSnapshot(snapshot: Snapshot): Snapshot {
   return useMemo(() => adjustSnapshot(snapshot, adjustments), [snapshot, adjustments]);
 }
 
-const optionsCache = new WeakMap<Snapshot, (Omit<ReturnType<typeof subscriptionPlanOptions>[number], "plans"> & { name: string; plans: { plan: string; feeUsd?: number; models: number; multiple?: number }[] })[]>();
+const tiers = [20, 100, 200] as const;
+function planOptions(snapshot: Snapshot) {
+  const multiples = labPlanMultiples(snapshot);
+  const labs = subscriptionPlanOptions(snapshot).map((l) => ({ ...l, name: snapshot.labs.find((x) => x.id === l.labId)?.name ?? l.labId, plans: l.plans.map((p) => ({ ...p, multiple: multiples.get(l.labId)?.get(p.plan) })) }));
+  const presets = tiers.map((tier) => ({ tier, plans: plansAtTier(labs, tier) }));
+  return { labs, presets };
+}
+const optionsCache = new WeakMap<Snapshot, ReturnType<typeof planOptions>>();
 /** Advanced → Subscription plans: the labs with more than one plan, named, and the plan each is priced at. `update` stores the change on the index (this view, or the page being edited). */
 export function planPicker(snapshot: Snapshot, config: { subscriptionPlans?: Record<string, string> }, pref: Record<string, string>, update: (plans: Record<string, string> | undefined) => void) {
-  let labs = optionsCache.get(snapshot);
-  if (!labs) {
-    // Each plan's subsidy for the lab's models (median), so the picker can draw it and list the biggest first.
-    const multiples = labPlanMultiples(snapshot);
-    labs = subscriptionPlanOptions(snapshot).map((l) => ({ ...l, name: snapshot.labs.find((x) => x.id === l.labId)?.name ?? l.labId, plans: l.plans.map((p) => ({ ...p, multiple: multiples.get(l.labId)?.get(p.plan) })) }));
-    optionsCache.set(snapshot, labs);
-  }
+  let options = optionsCache.get(snapshot);
+  if (!options) { options = planOptions(snapshot); optionsCache.set(snapshot, options); }
+  const { labs, presets } = options;
   const value = Object.fromEntries(Object.entries(withPlansPref(config, pref).subscriptionPlans ?? {}).map(([lab, plan]) => [lab, currentPlanName(plan)]));
+  // Shared links and manual edits use the same picks. There is no second setting to fall out of sync.
+  const activeTier = presets.find(({ plans }) => Object.keys(plans).length && labs.every(({ labId }) => plans[labId] === value[labId]))?.tier;
   return {
-    labs, value,
+    labs, value, tiers, activeTier,
+    onTier: (tier: number) => {
+      const plans = presets.find((p) => p.tier === tier)?.plans;
+      if (!plans || !Object.keys(plans).length) return;
+      // Apply all labs together so later callbacks cannot overwrite the earlier picks.
+      writePlans(plans);
+      update({ ...plans });
+    },
     onChange: (labId: string, plan?: string) => {
       setSubscriptionPlanPref(labId, plan);
       const next = { ...config.subscriptionPlans };

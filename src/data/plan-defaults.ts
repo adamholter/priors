@@ -12,7 +12,7 @@
  * Adjustments (`adjustSnapshot`, in the browser): a plan's allowance or a model's cost scaled by a factor, which the chart
  * settings agent writes when a visitor says they get more than the data knows (bonus credits, a discount).
  */
-import { blendedApiPrice, listPrices, planDisplayName, SUBSCRIPTION_BENCHMARK, type SubscriptionDetails } from "./subscription";
+import { blendedApiPrice, currentPlanName, listPrices, planDisplayName, SUBSCRIPTION_BENCHMARK, type SubscriptionDetails } from "./subscription";
 import type { Observation, Snapshot } from "./types";
 
 const OWN: Record<string, RegExp> = {
@@ -36,6 +36,21 @@ export function isCommonPlan(plan: string, labId: string, siblings: readonly str
   // MiniMax sells a China plan and a global one under one name; the global one is the one most people can buy.
   if (labId === "minimax" && !/\(Global\)$/.test(name) && siblings.some((s) => planDisplayName(s) === `${name} (Global)`)) return false;
   return true;
+}
+
+/** Choose each lab's highest regular first-party plan within the monthly budget. Ties favor wider model coverage. */
+export function plansAtTier(labs: { labId: string; plans: { plan: string; feeUsd?: number; models: number }[] }[], tier: number): Record<string, string> {
+  const picks: Record<string, string> = {};
+  for (const { labId, plans } of labs) {
+    const siblings = plans.map((p) => p.plan);
+    let best: typeof plans[number] | undefined;
+    for (const p of plans) {
+      if (!positive(p.feeUsd) || p.feeUsd > tier || !OWN[labId]?.test(planDisplayName(p.plan)) || !isCommonPlan(p.plan, labId, siblings)) continue;
+      if (!best || p.feeUsd > best.feeUsd! || (p.feeUsd === best.feeUsd && p.models > best.models)) best = p;
+    }
+    if (best) picks[labId] = currentPlanName(best.plan);
+  }
+  return picks;
 }
 
 type Plan = SubscriptionDetails["plans"][number];

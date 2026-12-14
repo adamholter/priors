@@ -10,13 +10,14 @@ import "./plan-picker.css";
 
 /** `multiple`: how many times the fee in API value the lab's models get on the plan (median), when measured. */
 type Lab = { labId: string; name: string; plans: { plan: string; feeUsd?: number; models: number; multiple?: number }[]; median: { plan: string; models: number }[] };
-export interface PlanOptions { labs: Lab[]; value: Record<string, string>; onChange: (labId: string, plan?: string) => void; onReset: () => void }
+/** `tiers`: monthly budgets per lab ($20, $100, $200); `activeTier`: the one the current picks match exactly, if any. */
+export interface PlanOptions { labs: Lab[]; value: Record<string, string>; onChange: (labId: string, plan?: string) => void; onReset: () => void; tiers: readonly number[]; activeTier: number | undefined; onTier: (tier: number) => void }
 /** Two readings of a model's plan rate (Fable), from `planReadingSettings`. */
 export type PlanReading = { models: { name: string }[]; options: { id: string; name: string; note: string }[]; value: string; onChange: (id: string) => void };
 interface Props { id: string; plans: PlanOptions; basis: { value: CostBasis; onChange: (basis: CostBasis) => void } }
 
 export const picked = ({ labs, value }: PlanOptions) => labs.filter((l) => value[l.labId]).length;
-const planStatus = ({ plans, basis }: Pick<Props, "plans" | "basis">) => basis.value !== "subscription" ? "API pricing" : picked(plans) ? `${picked(plans)} picked` : "Best common plan";
+const planStatus = ({ plans, basis }: Pick<Props, "plans" | "basis">) => basis.value !== "subscription" ? "API pricing" : plans.activeTier != null ? `Up to $${plans.activeTier}/mo` : picked(plans) ? `${picked(plans)} picked` : "Best common plan";
 const fee = (v?: number) => v == null ? "" : `$${Number.isInteger(v) ? v : v.toFixed(2)}/mo`;
 const times = (m: number) => `${m >= 10 ? Math.round(m) : m.toFixed(1)}x`;
 
@@ -27,6 +28,24 @@ function Logo({ lab, name }: { lab: string; name: string }) {
 function Note({ plans, basis }: Pick<Props, "plans" | "basis">) {
   if (basis.value !== "subscription") return <p className={styles.planNote}><span>Plans only apply to subscription pricing.</span><button type="button" onClick={() => basis.onChange("subscription")}>Use subscription</button></p>;
   return <p className={styles.planNote}><span>Each lab starts on its best common plan. Lines show API value per dollar.</span>{picked(plans) > 0 && <button type="button" onClick={plans.onReset}>Reset</button>}</p>;
+}
+
+/**
+ * The Data tab's budget switch under Pricing: Default (each lab's best common plan) or a monthly budget per lab, which picks each
+ * lab's highest regular first-party plan up to that fee. Picks that match no budget read as Custom, with Reset back to Default.
+ */
+export function PlanTiers({ id, plans }: { id: string; plans: PlanOptions }) {
+  const n = picked(plans), tier = plans.activeTier, custom = tier == null && n > 0;
+  return <div className={`${styles.row} ${styles.stack}`}>
+    <span id={`${id}-tier-label`}>Plan budget per lab</span>
+    <div className={styles.choice} role="group" aria-labelledby={`${id}-tier-label`}>
+      <button type="button" aria-pressed={!n && tier == null} title="Each lab's best common plan" onClick={() => { if (n) plans.onReset(); }}>Default</button>
+      {plans.tiers.map((t) => <button key={t} type="button" aria-pressed={tier === t} title={`Each lab's highest regular plan up to $${t}/mo`} onClick={() => { if (tier !== t) plans.onTier(t); }}>${t}</button>)}
+    </div>
+    <p className={styles.planNote}><span>{custom ? `Custom: ${n} ${n === 1 ? "lab" : "labs"} picked by hand under Subscription plans.`
+      : tier != null ? `Each lab is on its highest regular first-party plan up to $${tier}/mo. Models with no such plan keep default pricing.`
+      : "Each lab is on its best common plan. A budget picks each lab's highest regular first-party plan up to that price."}</span>{custom && <button type="button" onClick={plans.onReset}>Reset</button>}</p>
+  </div>;
 }
 
 /** A picked student option: what the offer is, who can claim it, and the lab's own page. */

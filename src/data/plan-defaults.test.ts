@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adjustSnapshot, commonLabDefaults, isCommonPlan, labPlanMultiples, naturalPlanName, validAdjustment, withCommonDefaults } from "./plan-defaults";
+import { adjustSnapshot, commonLabDefaults, isCommonPlan, labPlanMultiples, naturalPlanName, plansAtTier, validAdjustment, withCommonDefaults } from "./plan-defaults";
 import { SUBSCRIPTION_BENCHMARK, subscriptionPrices } from "./subscription";
 import type { Snapshot } from "./types";
 
@@ -21,6 +21,21 @@ const snapshot = (models: { id: string; lab: string; released: string; plans: P[
 const planOf = (s: Snapshot, id: string) => subscriptionPrices(s).get(id)?.plan;
 
 describe("common plans", () => {
+  it("matches monthly budgets to first-party tiers without opting into special rates or exceeding the tier", () => {
+    const plan = (plan: string, feeUsd?: number, models = 2) => ({ plan, feeUsd, models });
+    const labs = [
+      { labId: "openai", plans: [plan("ChatGPT Pro 20x", 200), plan("ChatGPT Plus", 20), plan("ChatGPT Pro 10x", 100), plan("ChatGPT Pro 500", 500)] },
+      { labId: "anthropic", plans: [plan("Claude Pro", 20), plan("Claude Max 5x", 100), plan("Claude Max 20x", 200)] },
+      { labId: "google", plans: [plan("Google AI Ultra 20x", 199.99), plan("Google AI Pro", 19.99), plan("Google AI Ultra 5x", 99.99), plan("Google AI Ultra (Student)", 20)] },
+      { labId: "moonshot", plans: [plan("Kimi Plus", 19), plan("Ollama Pro", 20), plan("Kimi Max", 99), plan("Kimi legacy", 100), plan("Kimi Team", 200)] },
+      { labId: "minimax", plans: [plan("MiniMax Token Plan Plus", 10), plan("MiniMax Token Plan Plus (Global)", 22), plan("MiniMax Special")] },
+      { labId: "deepseek", plans: [plan("OpenCode Go", 10), plan("Cursor Ultra", 200)] },
+    ];
+    expect(plansAtTier(labs, 20)).toEqual({ openai: "ChatGPT Plus", anthropic: "Claude Pro", google: "Google AI Pro", moonshot: "Kimi Plus" });
+    expect(plansAtTier(labs, 100)).toEqual({ openai: "ChatGPT Pro 10x", anthropic: "Claude Max 5x", google: "Google AI Ultra 5x", moonshot: "Kimi Max", minimax: "MiniMax Token Plan Plus (Global)" });
+    expect(plansAtTier(labs, 200)).toEqual({ openai: "ChatGPT Pro 20x", anthropic: "Claude Ultra", google: "Google AI Ultra 20x", moonshot: "Kimi Max", minimax: "MiniMax Token Plan Plus (Global)" });
+  });
+
   it("counts a lab's own current plans and widely used resellers, not legacy, peak, team, student or unpopular ones", () => {
     expect(isCommonPlan("Claude Max 5x", "anthropic")).toBe(true);
     expect(isCommonPlan("OpenCode Go", "zhipu")).toBe(true);
