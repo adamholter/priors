@@ -1,0 +1,620 @@
+{
+ "id": "gamefeel-v1.5.1",
+ "version": "1.5.1",
+ "frozenAt": "2026-11-19",
+ "benchmark": {
+  "sourceId": "gamefeel",
+  "url": "https://kodasdream.github.io/gamefeel-benchmark/",
+  "unit": "score",
+  "higherIsBetter": true,
+  "category": "creative",
+  "normalization": {
+   "kind": "linear",
+   "min": 0,
+   "max": 100
+  },
+  "eligibleForDefault": false,
+  "defaultWeight": 0,
+  "lastUpdated": "2026-11-18",
+  "version": "1.5.1",
+  "id": "gamefeel-v1.5.1",
+  "name": "GameFeel Benchmark v1.5.1",
+  "shortName": "GameFeel v1.5.1",
+  "description": "The GameFeel Benchmark: each model adds 30 to 100 items, mechanics and balance changes of its own choosing to 12 unpublished game projects. Score: the board's Overall, the mean of its seven subcategories (creating, bug fixing, gamefeel, ideas, visuals, audio and reverse evaluation), out of 100. Gamefeel itself, how well the additions keep each game balanced, is rated 1 to 10 per task by human evaluators. All seven subcategory scores are kept in each row's details. These are the final v1.5.1 results; the publisher has since moved to a newer version, listed separately.",
+  "versionPolicy": {
+   "kind": "fresh",
+   "supersedes": "gamefeel-v1.5"
+  },
+  "categories": [
+   "creative"
+  ]
+ },
+ "rows": [
+  {
+   "value": 22.9,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "create": 35,
+    "bugfix": 30,
+    "gamefeel": 30,
+    "ideas": 30,
+    "visuals": 20,
+    "audio": 20,
+    "re": 4.411,
+    "pricePerTaskUsd": 0.03,
+    "billing": "sub",
+    "minutesPerTask": 15
+   },
+   "note": "create 35 · bugfix 30 · gamefeel 30 · ideas 30 · visuals 20 · audio 20 · RE 4.411; frozen at v1.5.1",
+   "benchmarkId": "gamefeel-v1.5.1",
+   "modelLabel": "Qwen 3.7 Plus",
+   "labHint": "alibaba",
+   "effort": "medium"
+  },
+  {
+   "value": 20.5,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "create": 20,
+    "bugfix": 63,
+    "gamefeel": 0,
+    "ideas": 10,
+    "visuals": 30,
+    "audio": 30,
+    "re": 0.473,
+    "pricePerTaskUsd": 0.4,
+    "billing": "api",
+    "minutesPerTask": 135
+   },
+   "note": "create 20 · bugfix 63 · gamefeel 0 · ideas 10 · visuals 30 · audio 30 · RE 0.473; frozen at v1.5.1",
+   "benchmarkId": "gamefeel-v1.5.1",
+   "modelLabel": "MiniMax M3.1",
+   "labHint": "minimax",
+   "effort": "max"
+  },
+  {
+   "value": 21.8,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "create": 33,
+    "bugfix": 50,
+    "gamefeel": 15,
+    "ideas": 15,
+    "visuals": 25,
+    "audio": 25,
+    "re": 0.429,
+    "pricePerTaskUsd": 0.8,
+    "billing": "api",
+    "minutesPerTask": 90
+   },
+   "note": "create 33 · bugfix 50 · gamefeel 15 · ideas 15 · visuals 25 · audio 25 · RE 0.429; frozen at v1.5.1",
+   "benchmarkId": "gamefeel-v1.5.1",
+   "modelLabel": "Muse Spark 1.3",
+   "labHint": "meta",
+   "effort": "medium"
+  },
+  {
+   "value": 31.7,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "create": 55,
+    "bugfix": 55,
+    "gamefeel": 20,
+    "ideas": 30,
+    "visuals": 37,
+    "audio": 39,
+    "re": 1.023,
+    "pricePerTaskUsd": 0.8,
+    "billing": "api",
+    "minutesPerTask": 75
+   },
+   "note": "create 55 · bugfix 55 · gamefeel 20 · ideas 30 · visuals 37 · audio 39 · RE 1.023; frozen at v1.5.1",
+   "benchmarkId": "gamefeel-v1.5.1",
+   "modelLabel": "Gemini 3.8 Flash",
+   "labHint": "google",
+   "effort": "max"
+  },
+  {
+   "value": 35.5,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "create": 56,
+    "bugfix": 40,
+    "gamefeel": 47,
+    "ideas": 41,
+    "visuals": 30,
+    "audio": 42,
+    "re": 6.82,
+    "pricePerTaskUsd": 0.75,
+    "billing": "sub",
+    "minutesPerTask": 15
+   },
+   "note": "create 56 · bugfix 40 · gamefeel 47 · ideas 41 · visuals 30 · audio 42 · RE 6.82; frozen at v1.5.1",
+   "benchmarkId": "gamefeel-v1.5.1",
+   "modelLabel": "Qwen 3.8 Max",
+   "labHint": "alibaba",
+   "effort": "xhigh"
+  },
+  {
+   "value": 37.2,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "create": 62,
+    "bugfix": 57,
+    "gamefeel": 45,
+    "ideas": 34,
+    "visuals": 35,
+    "audio": 43,
+    "re": 1.87,
+    "pricePerTaskUsd": 0.2,
+    "billing": "api",
+    "minutesPerTask": 45
+   },
+   "note": "create 62 · bugfix 57 · gamefeel 45 · ideas 34 · visuals 35 · audio 43 · RE 1.87; frozen at v1.5.1",
+   "benchmarkId": "gamefeel-v1.5.1",
+   "modelLabel": "DeepSeek V4.1 Flash",
+   "labHint": "deepseek",
+   "effort": "max"
+  },
+  {
+   "value": 37.5,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "create": 52,
+    "bugfix": 65,
+    "gamefeel": 35,
+    "ideas": 38,
+    "visuals": 47,
+    "audio": 41,
+    "re": 2.31,
+    "pricePerTaskUsd": 1.2,
+    "billing": "sub",
+    "minutesPerTask": 80
+   },
+   "note": "create 52 · bugfix 65 · gamefeel 35 · ideas 38 · visuals 47 · audio 41 · RE 2.31; frozen at v1.5.1",
+   "benchmarkId": "gamefeel-v1.5.1",
+   "modelLabel": "MiMo V2.6 Pro",
+   "labHint": "xiaomi",
+   "effort": "max"
+  },
+  {
+   "value": 44.5,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "create": 65,
+    "bugfix": 65,
+    "gamefeel": 50,
+    "ideas": 41,
+    "visuals": 63,
+    "audio": 25,
+    "re": 16.3775,
+    "pricePerTaskUsd": 2.6,
+    "billing": "sub",
+    "minutesPerTask": 90
+   },
+   "note": "create 65 · bugfix 65 · gamefeel 50 · ideas 41 · visuals 63 · audio 25 · RE 16.3775; frozen at v1.5.1",
+   "benchmarkId": "gamefeel-v1.5.1",
+   "modelLabel": "Opus 5.5",
+   "labHint": "anthropic",
+   "effort": "xhigh"
+  },
+  {
+   "value": 39.6,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "create": 63,
+    "bugfix": 62,
+    "gamefeel": 48,
+    "ideas": 39,
+    "visuals": 53,
+    "audio": 20,
+    "re": 7.832,
+    "pricePerTaskUsd": 3.2,
+    "billing": "sub",
+    "minutesPerTask": 90
+   },
+   "note": "create 63 · bugfix 62 · gamefeel 48 · ideas 39 · visuals 53 · audio 20 · RE 7.832; frozen at v1.5.1",
+   "benchmarkId": "gamefeel-v1.5.1",
+   "modelLabel": "Sonnet 5.5",
+   "labHint": "anthropic",
+   "effort": "xhigh"
+  },
+  {
+   "value": 36,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "create": 62,
+    "bugfix": 61,
+    "gamefeel": 40,
+    "ideas": 35,
+    "visuals": 49,
+    "audio": 15,
+    "re": 5.093,
+    "pricePerTaskUsd": 0.75,
+    "billing": "sub",
+    "minutesPerTask": 30
+   },
+   "note": "create 62 · bugfix 61 · gamefeel 40 · ideas 35 · visuals 49 · audio 15 · RE 5.093; frozen at v1.5.1",
+   "benchmarkId": "gamefeel-v1.5.1",
+   "modelLabel": "Sonnet 5.5",
+   "labHint": "anthropic",
+   "effort": "medium"
+  },
+  {
+   "value": 16.4,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "create": 50,
+    "bugfix": 15,
+    "gamefeel": 0,
+    "ideas": 15,
+    "visuals": 28,
+    "audio": 15,
+    "re": 0.0884,
+    "pricePerTaskUsd": 0.34,
+    "billing": "sub",
+    "minutesPerTask": 96
+   },
+   "note": "create 50 · bugfix 15 · gamefeel 0 · ideas 15 · visuals 28 · audio 15 · RE 0.0884; frozen at v1.5.1",
+   "benchmarkId": "gamefeel-v1.5.1",
+   "modelLabel": "GPT-6 Luna",
+   "labHint": "openai",
+   "effort": "xhigh"
+  },
+  {
+   "value": 39.1,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "create": 63,
+    "bugfix": 58,
+    "gamefeel": 46,
+    "ideas": 39,
+    "visuals": 55,
+    "audio": 20,
+    "re": 8.371,
+    "pricePerTaskUsd": 0.88,
+    "billing": "sub",
+    "minutesPerTask": 210
+   },
+   "note": "create 63 · bugfix 58 · gamefeel 46 · ideas 39 · visuals 55 · audio 20 · RE 8.371; frozen at v1.5.1",
+   "benchmarkId": "gamefeel-v1.5.1",
+   "modelLabel": "Opus 5.5",
+   "labHint": "anthropic",
+   "effort": "medium"
+  },
+  {
+   "value": 28.9,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "create": 57,
+    "bugfix": 62,
+    "gamefeel": 32,
+    "ideas": 25,
+    "visuals": 18,
+    "audio": 22,
+    "re": 0.396,
+    "pricePerTaskUsd": 0.58,
+    "billing": "sub",
+    "minutesPerTask": 270
+   },
+   "note": "create 57 · bugfix 62 · gamefeel 32 · ideas 25 · visuals 18 · audio 22 · RE 0.396; frozen at v1.5.1",
+   "benchmarkId": "gamefeel-v1.5.1",
+   "modelLabel": "GLM 5.3 Flash",
+   "labHint": "zhipu",
+   "effort": "max"
+  },
+  {
+   "value": 37.3,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "create": 55,
+    "bugfix": 55,
+    "gamefeel": 50,
+    "ideas": 42,
+    "visuals": 27,
+    "audio": 40,
+    "re": 6.997,
+    "pricePerTaskUsd": 0.02,
+    "billing": "sub",
+    "minutesPerTask": 15
+   },
+   "note": "create 55 · bugfix 55 · gamefeel 50 · ideas 42 · visuals 27 · audio 40 · RE 6.997; frozen at v1.5.1",
+   "benchmarkId": "gamefeel-v1.5.1",
+   "modelLabel": "Qwen 3.8 Flash",
+   "labHint": "alibaba",
+   "effort": "xhigh"
+  },
+  {
+   "value": 33.3,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "create": 56,
+    "bugfix": 50,
+    "gamefeel": 43,
+    "ideas": 31,
+    "visuals": 48,
+    "audio": 19,
+    "re": 1.683,
+    "pricePerTaskUsd": 0.12,
+    "billing": "sub",
+    "minutesPerTask": 22
+   },
+   "note": "create 56 · bugfix 50 · gamefeel 43 · ideas 31 · visuals 48 · audio 19 · RE 1.683; frozen at v1.5.1",
+   "benchmarkId": "gamefeel-v1.5.1",
+   "modelLabel": "Haiku 5.5",
+   "labHint": "anthropic",
+   "effort": "max"
+  },
+  {
+   "value": 40.5,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "create": 65,
+    "bugfix": 54,
+    "gamefeel": 37,
+    "ideas": 32,
+    "visuals": 55,
+    "audio": 50,
+    "re": 7.112,
+    "pricePerTaskUsd": 0.85,
+    "billing": "api",
+    "minutesPerTask": 85
+   },
+   "note": "create 65 · bugfix 54 · gamefeel 37 · ideas 32 · visuals 55 · audio 50 · RE 7.112; frozen at v1.5.1",
+   "benchmarkId": "gamefeel-v1.5.1",
+   "modelLabel": "DeepSeek V4.1 Flash 1017",
+   "labHint": "deepseek",
+   "effort": "max"
+  },
+  {
+   "value": 38.5,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "create": 63,
+    "bugfix": 55,
+    "gamefeel": 35,
+    "ideas": 30,
+    "visuals": 65,
+    "audio": 30,
+    "re": 7.359,
+    "pricePerTaskUsd": 4.6,
+    "billing": "sub",
+    "minutesPerTask": 35
+   },
+   "note": "create 63 · bugfix 55 · gamefeel 35 · ideas 30 · visuals 65 · audio 30 · RE 7.359; frozen at v1.5.1",
+   "benchmarkId": "gamefeel-v1.5.1",
+   "modelLabel": "Gemini 4 Argon",
+   "labHint": "google",
+   "effort": "high"
+  },
+  {
+   "value": 29.3,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "create": 40,
+    "bugfix": 45,
+    "gamefeel": 30,
+    "ideas": 30,
+    "visuals": 40,
+    "audio": 32,
+    "re": 1.65,
+    "pricePerTaskUsd": 0.88,
+    "billing": "api",
+    "minutesPerTask": 48
+   },
+   "note": "create 40 · bugfix 45 · gamefeel 30 · ideas 30 · visuals 40 · audio 32 · RE 1.65; frozen at v1.5.1",
+   "benchmarkId": "gamefeel-v1.5.1",
+   "modelLabel": "Ling 3.2 Flash",
+   "labHint": "ant-group",
+   "effort": "max"
+  },
+  {
+   "value": 16,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "create": 9,
+    "bugfix": 2,
+    "gamefeel": 27,
+    "ideas": 25,
+    "visuals": 25,
+    "audio": 25,
+    "re": 4.752,
+    "pricePerTaskUsd": 0.01,
+    "billing": "api",
+    "minutesPerTask": 9
+   },
+   "note": "create 9 · bugfix 2 · gamefeel 27 · ideas 25 · visuals 25 · audio 25 · RE 4.752; frozen at v1.5.1",
+   "benchmarkId": "gamefeel-v1.5.1",
+   "modelLabel": "Nemotron 3.5 Super VL",
+   "labHint": "nvidia",
+   "effort": "max"
+  },
+  {
+   "value": 29.5,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "create": 63,
+    "bugfix": 55,
+    "gamefeel": 10,
+    "ideas": 10,
+    "visuals": 45,
+    "audio": 27,
+    "re": 7.329,
+    "pricePerTaskUsd": 2.1,
+    "billing": "api",
+    "minutesPerTask": 77
+   },
+   "note": "create 63 · bugfix 55 · gamefeel 10 · ideas 10 · visuals 45 · audio 27 · RE 7.329; frozen at v1.5.1",
+   "benchmarkId": "gamefeel-v1.5.1",
+   "modelLabel": "Kimi K3.1",
+   "labHint": "moonshot",
+   "effort": "max"
+  },
+  {
+   "value": 41.1,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "create": 65,
+    "bugfix": 65,
+    "gamefeel": 48,
+    "ideas": 39,
+    "visuals": 54,
+    "audio": 21,
+    "re": 10.802,
+    "pricePerTaskUsd": 7.8,
+    "billing": "sub",
+    "minutesPerTask": 90
+   },
+   "note": "create 65 · bugfix 65 · gamefeel 48 · ideas 39 · visuals 54 · audio 21 · RE 10.802; frozen at v1.5.1",
+   "benchmarkId": "gamefeel-v1.5.1",
+   "modelLabel": "Sonnet 5.5",
+   "labHint": "anthropic",
+   "effort": "max"
+  },
+  {
+   "value": 50.1,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "create": 64,
+    "bugfix": 56,
+    "gamefeel": 51,
+    "ideas": 47,
+    "visuals": 67,
+    "audio": 33,
+    "re": 38.42,
+    "pricePerTaskUsd": 8.8,
+    "billing": "api",
+    "minutesPerTask": 48
+   },
+   "note": "create 64 · bugfix 56 · gamefeel 51 · ideas 47 · visuals 67 · audio 33 · RE 38.42; frozen at v1.5.1",
+   "benchmarkId": "gamefeel-v1.5.1",
+   "modelLabel": "Gemini 4 Carbon",
+   "labHint": "google",
+   "effort": "high"
+  },
+  {
+   "value": 48.2,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "create": 71,
+    "bugfix": 69,
+    "gamefeel": 51,
+    "ideas": 42,
+    "visuals": 64,
+    "audio": 31,
+    "re": 22.22,
+    "pricePerTaskUsd": 7.2,
+    "billing": "sub",
+    "minutesPerTask": 102
+   },
+   "note": "create 71 · bugfix 69 · gamefeel 51 · ideas 42 · visuals 64 · audio 31 · RE 22.22; frozen at v1.5.1",
+   "benchmarkId": "gamefeel-v1.5.1",
+   "modelLabel": "Fable 5.2",
+   "labHint": "anthropic",
+   "effort": "max"
+  },
+  {
+   "value": 47.6,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "create": 66,
+    "bugfix": 66,
+    "gamefeel": 51,
+    "ideas": 42,
+    "visuals": 64,
+    "audio": 30,
+    "re": 25.234,
+    "pricePerTaskUsd": 0.93,
+    "billing": "sub",
+    "minutesPerTask": 51
+   },
+   "note": "create 66 · bugfix 66 · gamefeel 51 · ideas 42 · visuals 64 · audio 30 · RE 25.234; frozen at v1.5.1",
+   "benchmarkId": "gamefeel-v1.5.1",
+   "modelLabel": "Fable 5.2",
+   "labHint": "anthropic",
+   "effort": "medium"
+  },
+  {
+   "value": 52.2,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "create": 69,
+    "bugfix": 67,
+    "gamefeel": 51,
+    "ideas": 42,
+    "visuals": 64,
+    "audio": 30,
+    "re": 45.45,
+    "pricePerTaskUsd": 3.16,
+    "billing": "sub"
+   },
+   "note": "create 69 · bugfix 67 · gamefeel 51 · ideas 42 · visuals 64 · audio 30 · RE 45.45; frozen at v1.5.1",
+   "benchmarkId": "gamefeel-v1.5.1",
+   "modelLabel": "Fable 5.2",
+   "labHint": "anthropic",
+   "effort": "high"
+  },
+  {
+   "value": 41.2,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "create": 64,
+    "bugfix": 55,
+    "gamefeel": 45,
+    "ideas": 36,
+    "visuals": 56,
+    "audio": 44,
+    "re": 5.837,
+    "pricePerTaskUsd": 0.3,
+    "billing": "api"
+   },
+   "note": "create 64 · bugfix 55 · gamefeel 45 · ideas 36 · visuals 56 · audio 44 · RE 5.837; frozen at v1.5.1",
+   "benchmarkId": "gamefeel-v1.5.1",
+   "modelLabel": "ERNIE 5.5 Flash Preview",
+   "labHint": "baidu",
+   "effort": "max"
+  },
+  {
+   "value": 48.6,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "create": 63,
+    "bugfix": 59,
+    "gamefeel": 54,
+    "ideas": 50,
+    "visuals": 65,
+    "audio": 32,
+    "re": 27.47,
+    "pricePerTaskUsd": 0.94,
+    "billing": "api",
+    "minutesPerTask": 24
+   },
+   "note": "create 63 · bugfix 59 · gamefeel 54 · ideas 50 · visuals 65 · audio 32 · RE 27.47; frozen at v1.5.1",
+   "benchmarkId": "gamefeel-v1.5.1",
+   "modelLabel": "Gemini 4 Hydrogen",
+   "labHint": "google",
+   "effort": "high"
+  },
+  {
+   "value": 49.8,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "create": 65,
+    "bugfix": 66,
+    "gamefeel": 50,
+    "ideas": 41,
+    "visuals": 63,
+    "audio": 26,
+    "re": 41.433,
+    "pricePerTaskUsd": 6.93,
+    "billing": "sub",
+    "minutesPerTask": 90
+   },
+   "note": "create 65 · bugfix 66 · gamefeel 50 · ideas 41 · visuals 63 · audio 26 · RE 41.433; frozen at v1.5.1",
+   "benchmarkId": "gamefeel-v1.5.1",
+   "modelLabel": "Opus 5.5",
+   "labHint": "anthropic",
+   "effort": "max"
+  }
+ ]
+}

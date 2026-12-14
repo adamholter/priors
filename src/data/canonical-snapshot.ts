@@ -1,6 +1,7 @@
 import { normalizeLabel } from "./normalize";
 import { isBaselineVariant } from "./variant-identity";
 import { withFamilies } from "./benchmark-families";
+import { chainVersions } from "./benchmark-versions";
 import type { Snapshot, Variant } from "./types";
 
 /** Repair the source-scoped alias regression in both old snapshots and new scrape output.
@@ -90,7 +91,7 @@ export function canonicalizeSnapshot(snapshot: Snapshot): Snapshot {
     };
   }).sort((a, b) => a.id.localeCompare(b.id));
   const remap = (id: string) => ids.get(id) ?? id;
-  return { ...snapshot, variants, ...(snapshot.benchmarks ? { benchmarks: withFamilies(snapshot.benchmarks) } : {}),
+  return { ...snapshot, variants, ...(snapshot.benchmarks ? { benchmarks: withFamilies(chainVersions(snapshot.benchmarks)) } : {}),
     observations: snapshot.observations.map(o => { const id = remap(o.variantId); return id === o.variantId ? o : { ...o, variantId: id }; }),
     series: snapshot.series.map(s => ({ ...s, variantId: remap(s.variantId) })),
     ...(snapshot.estimates ? { estimates: snapshot.estimates.map(e => ({ ...e, variantId: remap(e.variantId), ...(e.sourceVariantId ? { sourceVariantId: remap(e.sourceVariantId) } : {}) })) } : {}),

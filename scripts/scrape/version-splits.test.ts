@@ -28,6 +28,15 @@ describe("benchmark version splits", () => {
     const again = { benchmarks: [bench("1.5")], rows: [row("Model A", 21)] };
     expect(applyVersionSplits("src", again, frozen, { ...prev, benchmarks: [bench("1.4"), bench("1.5", { id: "board-v1.5" })] }, "2026-11-14").created).toEqual([]);
     expect(again.benchmarks.map((b) => b.id)).toEqual(["board-v1.5", "board"]);
+    // A second change must freeze the last live id too, or it expires as a dropped board.
+    const next = { benchmarks: [bench("1.5.2")], rows: [row("Model A", 15)] };
+    const last = { ...prev, benchmarks: again.benchmarks, observations: [{ ...prev.observations[0], benchmarkId: "board-v1.5", value: 21 }] };
+    expect(applyVersionSplits("src", next, frozen, last, "2026-11-19").created.map((f) => f.id)).toEqual(["board-v1.5"]);
+    expect(next.benchmarks[0].versionPolicy).toEqual({ kind: "fresh", supersedes: "board-v1.5" });
+    expect(next.rows.map((x) => [x.benchmarkId, x.value])).toEqual([["board-v1.5.2", 15], ["board", 40], ["board-v1.5", 21]]);
+    const replay = { benchmarks: [bench("1.5.2")], rows: [row("Model A", 16)] };
+    expect(applyVersionSplits("src", replay, frozen, undefined, "2026-11-20").created).toEqual([]);
+    expect(replay.benchmarks).toEqual(next.benchmarks);
   });
   it("leaves a benchmark alone while its version holds, and ignores sources without versions", () => {
     const r = { benchmarks: [bench("1.5"), { ...bench("1"), id: "other", version: undefined }], rows: [row("A", 1), row("A", 2, "other")] };

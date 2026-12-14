@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { computeIndex } from "@/engine";
 import { loadSnapshot } from "@/data/load";
+import { benchmarkRelatives } from "./benchmark-metrics";
+import { newestVersions } from "./version-notices";
 import { subscriptionPrices } from "@/data/subscription";
 import { benchmarkQuality } from "@/onboarding/quality";
 import { benchmarkIndex, benchmarkSnapshot, benchmarkView, directoryItems, hasOwnCost } from "./benchmark-page";
@@ -8,6 +10,26 @@ import { benchmarkIndex, benchmarkSnapshot, benchmarkView, directoryItems, hasOw
 describe("benchmark pages", async () => {
   const snap = (await loadSnapshot())!;
   const id = "frontiercode-1.1-main";
+
+  it("repairs GameFeel's forked release histories in the first v1.5.3 snapshot", async () => {
+    const s = (await loadSnapshot("2026-11-27"))!;
+    const quality = new Map(benchmarkQuality(s).map((q) => [q.id, q]));
+    const items = directoryItems(s, quality, { stars: {}, uses: new Map() }).filter((b) => b.sourceId === "gamefeel");
+    const newest = newestVersions(s.benchmarks);
+    for (const root of ["gamefeel", "gamefeel-re"]) {
+      const latest = root + "-v1.5.3";
+      const ids = [latest, root + "-v1.5.2", root + "-v1.5.1", ...(root === "gamefeel" ? ["gamefeel-v1.5"] : []), root];
+      const family = items.filter((b) => ids.includes(b.id));
+      expect(family.filter((b) => !b.superseded).map((b) => b.id)).toEqual([latest]);
+      expect(family.filter((b) => b.recommended).map((b) => b.id)).toEqual([latest]);
+      expect(quality.get(latest)?.factors.find((f) => f.id === "size")?.summary).toBe(root === "gamefeel" ? "70,000 tasks" : "18,000 tasks");
+      for (const id of ids) {
+        const board = s.benchmarks.find((b) => b.id === id)!;
+        expect(benchmarkRelatives(s, board).versions.map((v) => v.id)).toEqual(ids);
+        if (id !== latest) expect(newest.get(id)).toBe(latest);
+      }
+    }
+  });
 
   it("names the directory's top model from published scores, lowest first where lower is better, never an estimate", () => {
     const [a, b] = snap.models, variant = (m: typeof a) => `${m.id}@default`;

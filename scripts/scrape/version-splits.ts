@@ -12,16 +12,13 @@
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Benchmark, Model, Observation, RawRow, ScrapeResult, Variant } from "../../src/data/types";
+import { chainVersions, cleanVersion, splitBase, versionedId } from "../../src/data/benchmark-versions";
+export { cleanVersion, versionedId };
 
 export interface FrozenVersion { id: string; version: string; frozenAt: string; benchmark: Benchmark; rows: RawRow[] }
 
 export const FROZEN_DIRS = [path.resolve("scripts/scrape/sources/frozen/versions"), path.resolve("data/frozen-versions")];
 const RUNTIME_DIR = FROZEN_DIRS[1];
-
-/** "v1.5" and "1.5" are the same version. */
-export const cleanVersion = (v: string) => v.trim().replace(/^v(?=\d)/i, "");
-/** `gamefeel` at 1.5 is `gamefeel-v1.5`; an id that already ends in a version has it replaced. */
-export const versionedId = (id: string, version: string) => `${id.replace(/-v\d+(?:\.\d+)*$/, "")}-v${cleanVersion(version).replace(/[^0-9a-z.]+/gi, "-").toLowerCase()}`;
 
 export async function loadFrozen(dirs = FROZEN_DIRS): Promise<Map<string, FrozenVersion>> {
   const out = new Map<string, FrozenVersion>();
@@ -67,13 +64,16 @@ export function applyVersionSplits(
   const created: FrozenVersion[] = [], moved: string[] = [];
   for (const b of [...r.benchmarks]) {
     if (!b.version) continue;
-    let f = frozen.get(b.id);
-    const old = prev?.benchmarks.find((p) => p.id === b.id && p.sourceId === sourceId);
-    if (!f && old?.version && cleanVersion(old.version) !== cleanVersion(b.version)) {
-      f = freeze(old, prev!.observations.filter((o) => o.benchmarkId === b.id), prev!.variants, prev!.models, date);
-      frozen.set(b.id, f);
-      created.push(f);
+    // After the first split the live scores have a versioned id. Freeze those too, including
+    // any older releases that previous scrapes only kept under the 21-day carry rule.
+    if (prev) for (const old of prev.benchmarks) {
+      if (old.sourceId !== sourceId || !old.version || frozen.has(old.id) || cleanVersion(old.version) === cleanVersion(b.version)) continue;
+      if (old.id !== b.id && !(splitBase(old) && versionedId(b.id, old.version) === old.id)) continue;
+      const archived = freeze(old, prev.observations.filter((o) => o.benchmarkId === old.id), prev.variants, prev.models, date);
+      frozen.set(old.id, archived);
+      created.push(archived);
     }
+    const f = frozen.get(b.id);
     if (!f || f.version === cleanVersion(b.version)) continue;
     const id = versionedId(b.id, b.version), v = cleanVersion(b.version);
     for (const row of r.rows) if (row.benchmarkId === b.id) row.benchmarkId = id;
@@ -85,6 +85,7 @@ export function applyVersionSplits(
     r.benchmarks.push(f.benchmark);
     r.rows.push(...f.rows.map((row) => ({ ...row })));
   }
+  if (moved.length) r.benchmarks = chainVersions(r.benchmarks);
   return { created, moved };
 }
 

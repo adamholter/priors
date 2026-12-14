@@ -1,0 +1,446 @@
+{
+ "id": "gamefeel-re",
+ "version": "1.5",
+ "frozenAt": "2026-11-16",
+ "benchmark": {
+  "sourceId": "gamefeel",
+  "url": "https://kodasdream.github.io/gamefeel-benchmark/",
+  "unit": "score",
+  "higherIsBetter": true,
+  "category": "creative",
+  "normalization": {
+   "kind": "linear",
+   "min": 0,
+   "max": 100
+  },
+  "eligibleForDefault": false,
+  "defaultWeight": 0,
+  "lastUpdated": "2026-11-14",
+  "version": "1.5",
+  "id": "gamefeel-re",
+  "name": "GameFeel Reverse Evaluation v1.5",
+  "shortName": "GameFeel RE v1.5",
+  "description": "How well a model gives feedback on proposed changes to unpublished games, especially on balance. GameFeel's reverse evaluation, made much harder in v1.5: two thirds runs with no help, one third runs where the model first sees 39 worked examples. Out of 100. These are the final v1.5 results; the publisher has since moved to a newer version, listed separately.",
+  "categories": [
+   "creative",
+   "games"
+  ]
+ },
+ "rows": [
+  {
+   "value": 3.9699,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 4.01
+   },
+   "note": "blind 4.01; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "Qwen 3.7 Plus",
+   "labHint": "alibaba",
+   "effort": "medium"
+  },
+  {
+   "value": 0.4257,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 0.43
+   },
+   "note": "blind 0.43; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "MiniMax M3.1",
+   "labHint": "minimax",
+   "effort": "max"
+  },
+  {
+   "value": 0.3861,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 0.39
+   },
+   "note": "blind 0.39; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "Muse Spark 1.3",
+   "labHint": "meta",
+   "effort": "medium"
+  },
+  {
+   "value": 0.9207,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 0.93
+   },
+   "note": "blind 0.93; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "Gemini 3.8 Flash",
+   "labHint": "google",
+   "effort": "max"
+  },
+  {
+   "value": 6.138,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 6.2
+   },
+   "note": "blind 6.2; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "Qwen 3.8 Max",
+   "labHint": "alibaba",
+   "effort": "xhigh"
+  },
+  {
+   "value": 1.683,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 1.7
+   },
+   "note": "blind 1.7; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "DeepSeek V4.1 Flash",
+   "labHint": "deepseek",
+   "effort": "max"
+  },
+  {
+   "value": 2.079,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 2.1
+   },
+   "note": "blind 2.1; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "MiMo V2.6 Pro",
+   "labHint": "xiaomi",
+   "effort": "max"
+  },
+  {
+   "value": 13.2264,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 13.36
+   },
+   "note": "blind 13.36; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "Opus 5.5",
+   "labHint": "anthropic",
+   "effort": "xhigh"
+  },
+  {
+   "value": 7.0488,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 7.12
+   },
+   "note": "blind 7.12; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "Sonnet 5.5",
+   "labHint": "anthropic",
+   "effort": "xhigh"
+  },
+  {
+   "value": 4.5837,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 4.63
+   },
+   "note": "blind 4.63; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "Sonnet 5.5",
+   "labHint": "anthropic",
+   "effort": "medium"
+  },
+  {
+   "value": 0.0858,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 0,
+    "assisted": 0.26
+   },
+   "note": "blind 0 · assisted 0.26; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "GPT-6 Luna",
+   "labHint": "openai",
+   "effort": "xhigh"
+  },
+  {
+   "value": 7.5339,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 7.61
+   },
+   "note": "blind 7.61; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "Opus 5.5",
+   "labHint": "anthropic",
+   "effort": "medium"
+  },
+  {
+   "value": 0.3564,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 0.36
+   },
+   "note": "blind 0.36; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "GLM 5.3 Flash",
+   "labHint": "zhipu",
+   "effort": "max"
+  },
+  {
+   "value": 6.3954,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 6.46
+   },
+   "note": "blind 6.46; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "Qwen 3.8 Flash",
+   "labHint": "alibaba",
+   "effort": "xhigh"
+  },
+  {
+   "value": 1.5147,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 1.53
+   },
+   "note": "blind 1.53; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "Haiku 5.5",
+   "labHint": "anthropic",
+   "effort": "max"
+  },
+  {
+   "value": 2.8215,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 2.85
+   },
+   "note": "blind 2.85; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "DeepSeek V4.1 Flash 1017",
+   "labHint": "deepseek",
+   "effort": "max"
+  },
+  {
+   "value": 6.6231,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 6.69
+   },
+   "note": "blind 6.69; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "Gemini 4 Argon",
+   "labHint": "google",
+   "effort": "high"
+  },
+  {
+   "value": 1.485,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 1.5
+   },
+   "note": "blind 1.5; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "Ling 3.2 Flash",
+   "labHint": "ant-group",
+   "effort": "max"
+  },
+  {
+   "value": 0.099,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 0.1
+   },
+   "note": "blind 0.1; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "Kimi K3.1",
+   "labHint": "moonshot",
+   "effort": "max"
+  },
+  {
+   "value": 9.7218,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 9.82
+   },
+   "note": "blind 9.82; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "Sonnet 5.5",
+   "labHint": "anthropic",
+   "effort": "max"
+  },
+  {
+   "value": 3.8907,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 3.93
+   },
+   "note": "blind 3.93 · Semi-private subset of the RE test, 748 tasks; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "GPT-6.1 Sol",
+   "labHint": "openai",
+   "effort": "xhigh"
+  },
+  {
+   "value": 3.6729,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 3.71
+   },
+   "note": "blind 3.71 · Semi-private subset of the RE test, 748 tasks; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "GPT-6.1 Terra",
+   "labHint": "openai",
+   "effort": "xhigh"
+  },
+  {
+   "value": 39.6429,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 32.81,
+    "assisted": 54.51
+   },
+   "note": "blind 32.81 · assisted 54.51; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "Gemini 4 Carbon",
+   "labHint": "google",
+   "effort": "high"
+  },
+  {
+   "value": 19.998,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 20.2
+   },
+   "note": "blind 20.2; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "Fable 5.2",
+   "labHint": "anthropic",
+   "effort": "max"
+  },
+  {
+   "value": 22.7106,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 22.94
+   },
+   "note": "blind 22.94; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "Fable 5.2",
+   "labHint": "anthropic",
+   "effort": "medium"
+  },
+  {
+   "value": 0,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 0
+   },
+   "note": "blind 0; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "Muse Ember",
+   "labHint": "meta",
+   "effort": "max"
+  },
+  {
+   "value": 0.4752,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 0.48
+   },
+   "note": "blind 0.48; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "Muse Wonder",
+   "labHint": "meta",
+   "effort": "max"
+  },
+  {
+   "value": 0.0198,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 0.02
+   },
+   "note": "blind 0.02; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "Qwen 3.8 27B",
+   "labHint": "alibaba",
+   "effort": "xhigh"
+  },
+  {
+   "value": 24.9744,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 11.24,
+    "assisted": 53.2
+   },
+   "note": "blind 11.24 · assisted 53.2; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "Gemini 4 Carbon",
+   "labHint": "google",
+   "effort": "low"
+  },
+  {
+   "value": 37.7652,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 30.25,
+    "assisted": 53.94
+   },
+   "note": "blind 30.25 · assisted 53.94; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "Gemini 4 Carbon",
+   "labHint": "google",
+   "effort": "medium"
+  },
+  {
+   "value": 44.1408,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 22.84,
+    "assisted": 88.08
+   },
+   "note": "blind 22.84 · assisted 88.08; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "Fable 5.2",
+   "labHint": "anthropic",
+   "effort": "high"
+  },
+  {
+   "value": 0.8811,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 0.89
+   },
+   "note": "blind 0.89; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "Nemotron 3 Ultra",
+   "labHint": "nvidia",
+   "effort": "max"
+  },
+  {
+   "value": 23.6709,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 7.55,
+    "assisted": 56.63
+   },
+   "note": "blind 7.55 · assisted 56.63; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "Gemini 4 Hydrogen",
+   "labHint": "google",
+   "effort": "high"
+  },
+  {
+   "value": 41.5602,
+   "sourceUrl": "https://kodasdream.github.io/gamefeel-benchmark/",
+   "details": {
+    "blind": 13.42,
+    "assisted": 99.1
+   },
+   "note": "blind 13.42 · assisted 99.1; frozen at v1.5",
+   "benchmarkId": "gamefeel-re",
+   "modelLabel": "Opus 5.5",
+   "labHint": "anthropic",
+   "effort": "max"
+  }
+ ]
+}
