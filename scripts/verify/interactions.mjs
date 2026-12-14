@@ -623,10 +623,16 @@ try {
     for (let i = 0; i < 3; i++) { await menu.locator("[class*=model] input[type=checkbox]").nth(i).click(); await page.waitForTimeout(150); }
     await close(); await same("three models unticked");
     const again = await openSettings("Pareto settings");
+    const { total } = await selected(again);
     await again.getByRole("button", { name: "None", exact: true }).click();
     await close();
     // With nothing shown the card has no chart to describe and falls back to an image, never a populated chart.
     assert.deepEqual(await costChart().getAttribute("data-points").catch(() => ""), "", "no models: the chart is empty");
+    // The chart can redraw before the builder writes its debounced URL. Request the card for the new selection.
+    await page.waitForURL((url) => {
+      const excluded = url.searchParams.get("i")?.split("|").find((part) => part.startsWith("ex="));
+      return excluded?.slice(3).split(",").filter(Boolean).length === total;
+    }, { timeout: 10000 });
     const empty = new URL("/og", BASE);
     for (const [k, v] of new URL(page.url()).searchParams) empty.searchParams.append(k, v);
     empty.searchParams.set("c", "cost"); empty.searchParams.set("debug", "points");
