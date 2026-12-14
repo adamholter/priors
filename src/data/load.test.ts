@@ -136,12 +136,22 @@ describe("data-live pointer", () => {
 
 describe("bundled snapshots only", () => {
   beforeEach(() => { vi.stubEnv("SNAPSHOT_BASE_URL", ""); });
-  afterEach(() => { vi.unstubAllEnvs(); });
-  it("answers latest's own date with latest when that day has no dated file yet, and nothing for a missing other day", async () => {
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
+  it("falls back to each latest file only for its own date when dated files are absent", async () => {
     const { loadSnapshot, loadMixLibrary } = await fresh();
-    const live = (await loadSnapshot())!;
-    expect((await loadSnapshot(live.date))?.generatedAt).toBe(live.generatedAt);
+    // The mix library rebuilds on lineup changes and can lag the daily snapshot.
+    // Exercise the fallback even on days when both dated files are checked in.
+    const files = await import("@/lib/runtime-files");
+    const read = files.readRuntimeFile;
+    vi.spyOn(files, "readRuntimeFile").mockImplementation(async file => {
+      if (file.startsWith("data/snapshots/latest.")) return read(file);
+      throw new Error("No dated file");
+    });
+    const snapshot = (await loadSnapshot())!;
+    const library = (await loadMixLibrary())!;
+    expect((await loadSnapshot(snapshot.date))?.generatedAt).toBe(snapshot.generatedAt);
     expect(await loadSnapshot("1999-01-01")).toBeNull();
-    expect((await loadMixLibrary(live.date))?.date).toBe(live.date);
+    expect((await loadMixLibrary(library.date))?.date).toBe(library.date);
+    expect(await loadMixLibrary("1999-01-01")).toBeNull();
   });
 });
