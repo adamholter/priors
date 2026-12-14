@@ -28,18 +28,18 @@ export function ModelDetail({ r, snapshot, result, onClose }: { r: RankedVariant
       {r.variant.sourceModel && <p className="text-[12px] text-ink-2 mb-3"><a href={r.variant.sourceModel.url} target="_blank" rel="noreferrer" className="text-indigo underline">{r.variant.sourceModel.name}</a></p>}
       {r.mixedEfforts && <p className="text-[12px] text-indigo mb-3">This score includes effort-adjusted estimates. Cost and speed remain measured at {r.variant.effort}.</p>}
       <div className="grid grid-cols-1 xl:grid-cols-[1.35fr_1fr] gap-x-10 gap-y-4 text-[12.5px]">
-        <div className="md-rows">
+        <div className="md-detail-rows">
           <span className="cap">benchmark</span><span className="cap text-right">source</span><span className="cap">0 to 100</span><span className="cap text-right">share</span>
           {r.values.map((v) => {
             const b = benches.get(v.benchmarkId)!, share = result.benchmarks.find((x) => x.benchmark.id === v.benchmarkId)!.share;
             const note = v.estimated ? (v.effortFactor != null ? `${v.sourceVariantId?.split("@")[1] ?? "Another effort"} → ${r.variant.effort}, ×${v.effortFactor.toFixed(3)}` : peerNote(v, donorName) ?? "Estimated") : null;
-            return <div key={v.benchmarkId} className="md-row" data-estimated={v.estimated || undefined}>
+            return <div key={v.benchmarkId} className="md-detail-row" data-estimated={v.estimated || undefined}>
               <span className="min-w-0" title={b.description}>
                 <span className="block">{b.name}</span>
-                {note && <span className="md-note">{note}{v.evidence?.length ? <details><summary>from {v.evidence.length} benchmark{v.evidence.length === 1 ? "" : "s"}</summary><span>{v.evidence.map((id) => benches.get(id)?.name ?? id).join(", ")}</span></details> : null}</span>}
+                {note && <span className="md-detail-note">{note}{v.evidence?.length ? <details><summary>from {v.evidence.length} benchmark{v.evidence.length === 1 ? "" : "s"}</summary><span>{v.evidence.map((id) => benches.get(id)?.name ?? id).join(", ")}</span></details> : null}</span>}
               </span>
               <span className="num text-right text-ink-2">{!v.estimated && v.raw != null ? fmt(v.raw, b.unit) : "est."}</span>
-              <span className="md-bar"><i style={{ width: `${Math.max(0, Math.min(100, v.value))}%` }} /><b className="num">{v.value.toFixed(1)}</b></span>
+              <span className="md-detail-bar"><i style={{ width: `${Math.max(0, Math.min(100, v.value))}%` }} /><b className="num">{v.value.toFixed(1)}</b></span>
               <span className="num text-right text-ink-2">{share.toFixed(0)}%</span>
             </div>;
           })}

@@ -1,5 +1,5 @@
 "use client";
-import { categoryName, categoryOrder, normalizeCategory } from "@/data/categories";
+import { categoryName, categoryOrder } from "@/data/categories";
 import { startTransition, useCallback, useDeferredValue, useId, useMemo, useOptimistic, useRef, useState } from "react";
 import type { Benchmark, Snapshot } from "@/data/types";
 import type { IndexConfig, IndexResult } from "@/engine";
@@ -10,7 +10,7 @@ import { fromSlider, SLIDER_MAX, SLIDER_TOP, sliderUnit, toSlider } from "@/lib/
 import { searchBenchmarks } from "@/lib/benchmark-search";
 import { BenchmarkInfo, InfoIcon } from "./BenchmarkInfo";
 import { useLabColor } from "./chart/echarts";
-import { groupBySource, tierBenchmarks } from "@/lib/benchmark-groups";
+import { groupBySource, groupByTopic, tierBenchmarks } from "@/lib/benchmark-groups";
 import { benchmarkFamilies } from "@/lib/benchmark-family";
 import { FamilyGear } from "./FamilyGear";
 import { benchmarkQuality, type BenchmarkQuality } from "@/onboarding/quality";
@@ -71,16 +71,14 @@ export function WeightsPanel({ snapshot, config: saved, onChange: save }: { snap
   const terms = listed.trim().split(/\s+/).filter(Boolean);
   const inactive = (terms.length ? searchable : listable).filter((b) => !pinnedIds.has(b.id));
   // Names rank first, then other fields, then descriptions (src/lib/benchmark-search.ts). A search shows one list, best match first; browsing groups by category.
-  const catName = categoryName;
-  const matches = searchBenchmarks(inactive, listed, catName);
-  const pinned = searchBenchmarks(searchable.filter((b) => pinnedIds.has(b.id)), listed, catName);
+  const matches = searchBenchmarks(inactive, listed, categoryName);
+  const pinned = searchBenchmarks(searchable.filter((b) => pinnedIds.has(b.id)), listed, categoryName);
   /** The best match for what is typed now, not for the list still on screen. */
-  const addBest = () => { const best = query.trim() && searchBenchmarks(searchable.filter((b) => !pinnedIds.has(b.id)), query, catName)[0]; if (best) addBenchmark(best.id); };
+  const addBest = () => { const best = query.trim() && searchBenchmarks(searchable.filter((b) => !pinnedIds.has(b.id)), query, categoryName)[0]; if (best) addBenchmark(best.id); };
   const unpinned = (l: Benchmark[]) => l.filter((b) => !pinnedIds.has(b.id));
   const mainList = unpinned(tiers.main), popularList = unpinned(tiers.popular), oldList = unpinned(tiers.old);
-  const sections: [string, Benchmark[]][] = by === "source" ? groupBySource(mainList) : Object.entries(mainList.reduce<Record<string, Benchmark[]>>((acc, b) => ((acc[normalizeCategory(b.category)] ??= []).push(b), acc), {})).map(([c, l]) => [catName(c), l]);
+  const sections = !open || terms.length ? [] : by === "source" ? groupBySource(mainList) : groupByTopic([...popularList, ...mainList]);
   const row = (b: Benchmark) => <BenchRow key={b.id} b={b} on={config.weights[b.id] > 0} models={coverage(b.id)} fresh={recent === b.id} quality={quality.get(b.id)} leader={leaders.get(b.id)} labColor={labs.get(leaders.get(b.id)?.labId ?? "")} gear={gear(b, "add")} onToggle={() => toggle(b.id)} onInfo={() => setInfo(b.id)} />;
-  const groups = terms.length ? { "Best matches": matches } : matches.reduce<Record<string, Benchmark[]>>((acc, b) => ((acc[normalizeCategory(b.category)] ??= []).push(b), acc), {});
   // Adding keeps the list open and the query intact: people often add several while browsing.
   const toggle = (id: string) => { const on = config.weights[id] > 0; setW(id, on ? 0 : added); setRecent(on ? null : id); };
   const addBenchmark = (id: string) => { setW(id, added); setRecent(id); };
@@ -142,7 +140,7 @@ export function WeightsPanel({ snapshot, config: saved, onChange: save }: { snap
               {pinned.length > 0 && <BenchGroup label="In your mix">{pinned.map(row)}</BenchGroup>}
               {!matches.length && !pinned.length && <p className="cap py-2" role="status">No matching benchmarks.</p>}
               {terms.length
-                ? Object.entries(groups).map(([cat, list]) => <BenchGroup key={cat} label={cat}>{list.map(row)}</BenchGroup>)
+                ? matches.length > 0 && <BenchGroup label="Best matches">{matches.map(row)}</BenchGroup>
                 : <>
                   {popularList.length > 0 && <BenchGroup label="Highest quality">{popularList.map(row)}</BenchGroup>}
                   <div className="flex items-center justify-between gap-3 border-t hairline pt-3">

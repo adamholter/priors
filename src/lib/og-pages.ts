@@ -30,7 +30,7 @@ function markup(el: unknown): string {
 /** A Tabler icon (the site's icon set) as SVG placed at (x, y). Its component is a forwardRef, rendered here without React DOM. */
 const icon = (I: Icon, x: number, y: number, size: number, color: string = K.accent, stroke = 1.6) => markup((I as unknown as { render: (p: object, r: null) => unknown }).render({ size, stroke, color }, null)).replace("<svg", `<svg x="${x}" y="${y}"`);
 
-/** The ranking the home page opens on: the default mix, the models near the cost frontier. */
+/** The ranking the home page opens on: the default mix, the cost frontier and lab leaders. */
 function homeRows(snapshot: Snapshot, n = 11): (Column & { cost?: number })[] {
   const mix = aaIndexMix(snapshot), colors = new Map(snapshot.labs.map((l) => [l.id, l.color]));
   return rankingRows(computeIndex(snapshot, { ...mix, variants: "all" }, DATA_PAGE_VIEW).ranked, mix).slice(0, n)

@@ -152,7 +152,7 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   // A chart's "Hide model" (and its Undo) sets the same list the model picker does.
   const setModelHidden = useCallback((id: string, hide: boolean) => startTransition(() => setIndices((list) => list.map((i) => i.id !== shownId || hiddenIds(i, pickerIds, result.autoHidden).has(id) === hide ? i : { ...i, ...toggleVisibility(i, id, pickerIds, result.autoHidden) }))), [shownId, setIndices, pickerIds, result.autoHidden]);
   // Legacy allowlists are converted when the user changes model visibility.
-  // Back to the default view (models near the cost frontier) after "Show all"; any other choice of models stays the visitor's.
+  // Back to the default view (cost frontier and lab leaders) after "Show all"; any other choice of models stays the visitor's.
   const defaultModels = active.excludeModels?.length === 0 && active.onlyModels === undefined ? () => setVisibility({ excludeModels: undefined, onlyModels: undefined }) : undefined;
   const modelPicker = { models: pickerModels, excluded: excludedIds, onToggleModel: toggleModel, onShowAllModels: () => setVisibility(SHOW_ALL), onHideAllModels: () => setVisibility({ excludeModels: pickerIds, onlyModels: undefined }), onShowOnly: (ids: string[]) => setVisibility({ excludeModels: pickerIds.filter((id) => !ids.includes(id)), onlyModels: undefined }) };
   const [paretoView, setParetoView] = useScatterView("pareto");
@@ -327,11 +327,11 @@ export function MixEditor({ b, onHide, closeButton }: { b: BuilderModel; onHide?
   </>;
 }
 
-/** Under the ranking, while the default view keeps to the models near the cost frontier: how many it shows, and the way to all of them. */
+/** Under the ranking, while the default view keeps to the cost frontier and lab leaders: how many it shows, and the way to all of them. */
 function NearFrontier({ b }: { b: BuilderModel }) {
   const shown = new Set(b.rankingRows.map((r) => r.model.id)).size, hidden = b.result.autoHidden.length;
-  if (hidden) return <p className="cap dp-near">The {shown} models near the cost frontier. <button type="button" className="hit underline underline-offset-2 hover:text-ink" onClick={b.modelPicker.onShowAllModels}>Show all {shown + hidden}</button></p>;
-  if (b.defaultModels) return <p className="cap dp-near"><button type="button" className="hit underline underline-offset-2 hover:text-ink" onClick={b.defaultModels}>Only the models near the cost frontier</button></p>;
+  if (hidden) return <p className="cap dp-near">{shown} models{b.result.ranked.some((r) => r.costUsd != null) && !b.active.highlight?.length ? " on the cost frontier or leading one of the top three labs" : " shown"}. <button type="button" className="hit underline underline-offset-2 hover:text-ink" onClick={b.modelPicker.onShowAllModels}>Show all {shown + hidden}</button></p>;
+  if (b.defaultModels) return <p className="cap dp-near"><button type="button" className="hit underline underline-offset-2 hover:text-ink" onClick={b.defaultModels}>Show default models</button></p>;
   return null;
 }
 

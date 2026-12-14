@@ -1,3 +1,4 @@
+import { frontierOf } from "../../lib/chart-focus";
 import { INDEX_SCORE_AXIS, scoreRange, type ScoreAxis } from "./score-scale";
 import type { EChartsOption } from "echarts";
 import type { Lab } from "../../data/types";
@@ -94,13 +95,7 @@ export function guidePoints(pts: ScatterPoint[], highlight?: Highlight): Scatter
   return highlight?.guides && highlight.items.length ? featuredPoints(pts, highlight.items).slice(0, 8) : [];
 }
 
-/** Non-dominated marks: nothing is both better on x and higher on score. */
-export function frontierOf(pts: ScatterPoint[], better: "lower" | "higher") {
-  const sorted = [...pts].sort((a, b) => (better === "lower" ? a.x - b.x : b.x - a.x) || b.r.score - a.r.score);
-  const out: ScatterPoint[] = []; let best = -Infinity;
-  for (const p of sorted) if (p.r.score > best) { out.push(p); best = p.r.score; }
-  return out.sort((a, b) => a.x - b.x);
-}
+export { frontierOf };
 
 function escapeHtml(s: string) { return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!)); }
 

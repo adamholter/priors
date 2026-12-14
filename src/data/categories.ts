@@ -2,8 +2,8 @@ import type { Benchmark, BenchmarkCategory } from "./types";
 
 /**
  * What a benchmark tests, as a reader would file it. A benchmark can sit in several
- * (`Benchmark.categories`); the first is its main one (`Benchmark.category`), which groups it in
- * pickers and on charts. Order here is the display order.
+ * (`Benchmark.categories`); the first is its main one (`Benchmark.category`), which groups it on
+ * charts that divide the score. Order here is the display order.
  */
 export const CATEGORIES: { id: BenchmarkCategory; name: string; blurb: string }[] = [
   { id: "coding", name: "Coding", blurb: "Writing, fixing and shipping software" },

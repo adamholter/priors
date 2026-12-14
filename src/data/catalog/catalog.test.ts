@@ -24,6 +24,9 @@ describe("benchmark catalog", () => {
     expect(b.description).toMatch(/^The 40 hardest CritPt v2 problems: research-level physics/);
   });
   it("writes a family's descriptions from its pattern", () => {
+    for (const id of ["arena-agent", "arena-agent-steerability"]) {
+      expect(categoriesOf(withCatalog(bench({ id })))).toEqual(["agentic", "preference", "behavior"]);
+    }
     expect(withCatalog(bench({ id: "arena-text-chinese", name: "Arena Text · Chinese" }))).toMatchObject({ category: "preference", categories: ["preference", "multilingual"] });
     expect(withCatalog(bench({ id: "bh-matharena-arxivmath-2027-01", name: "ArXivMath 01/2027 (MathArena)" })).description).toContain("arXiv papers of January 2027");
     expect(withCatalog(bench({ id: "aa-omniscience-v1-1-law" })).categories).toEqual(["knowledge", "professional"]);

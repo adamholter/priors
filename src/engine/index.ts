@@ -1,6 +1,7 @@
 import { planResetBoosts, resetBoostFor } from "../data/plan-resets";
 import { effectiveBasis, subscriptionPrices, type CostBasis, type SubscriptionPrice } from "../data/subscription";
-import { outclassedModelIds, supersededModelIds } from "./superseded";
+import { supersededModelIds } from "./superseded";
+import { focusModelIds } from "../lib/chart-focus";
 import { progressEstimates, type ScoreEstimate } from "./progress-estimate";
 import { costSourceOf, taskMetricData, taskMetricDescription, timeSourceOf, type TaskMetricSource } from "../data/task-metrics";
 import type { Benchmark, FocusId, Model, Observation, Snapshot, SpeedTierId, Variant } from "../data/types";
@@ -214,7 +215,7 @@ export interface IndexResult {
   excluded: { variant: Variant; model: Model; missing: string[]; reason: "required" | "coverage"; measuredShare: number }[];
   /** modelIds that pass every filter except the user's model visibility picks (for the model picker) */
   candidateModelIds: string[];
-  /** Older versions of a model line that a default view leaves out (see `supersededModelIds`); empty when it was applied. */
+  /** Model ids omitted by this default view. An explicit selection overrides it. */
   autoHidden: string[];
   /** Models left out for coverage, with a score estimated from AA's Progress Index: the release-date chart draws them, nothing ranks them. A default view drops superseded ones as it does for `ranked`. */
   estimated: RankedVariant[];
@@ -348,12 +349,24 @@ export interface ViewOptions {
   peerMethod?: "blend" | "mix";
   /** Price cost per task from this benchmark's own measured cost (its observations' `costUsd`) instead of the index's task-metric source. A benchmark's page sets it; it is not part of a stored index. */
   costBenchmark?: string;
-  /** With `defaultView`, an uncurated index also leaves out models beaten on score and cost by two or more others (`outclassedModelIds`). The data page's own view. */
-  nearFrontier?: boolean;
+  /** Match the cost chart's default model selection on the data page. */
+  costFocus?: boolean;
 }
 export const PAGE_VIEW: ViewOptions = { defaultView: true };
-/** The data page (home and /builder): the default view, kept to the models near the cost frontier. */
-export const DATA_PAGE_VIEW: ViewOptions = { defaultView: true, nearFrontier: true };
+export const DATA_PAGE_VIEW: ViewOptions = { defaultView: true, costFocus: true };
+
+function defaultHidden(rows: RankedVariant[], config: IndexConfig, costFocus: boolean, keep: string[]): Set<string> {
+  if (costFocus) {
+    // Compare only tasks priced by the selected source. An effort qualifies the entire model.
+    const priced = filterEfforts(rows, config.efforts).flatMap((r) => r.costUsd != null && r.costUsd >= 0 ? [{ r, x: r.costUsd }] : []);
+    if (priced.length) {
+      const shown = focusModelIds(priced, "lower", keep);
+      return new Set(rows.map((r) => r.model.id).filter((id) => !shown.has(id)));
+    }
+  }
+  // An index with no comparable costs can still show a ranking.
+  return supersededModelIds(rows, keep);
+}
 
 export function computeIndex(snapshot: Snapshot, config: IndexConfig, view: ViewOptions = {}): IndexResult {
   const c = columnsOf(snapshot);
@@ -374,19 +387,15 @@ export function computeIndex(snapshot: Snapshot, config: IndexConfig, view: View
   const excluded = detail.excluded;
   let out = ordered(ranked, config);
   markFrontier(out);
-  // A view nobody has curated leaves out superseded, off-frontier versions. Scores are unchanged: the models still shaped the normalization.
+  // Apply display defaults after scoring so hidden models still shape normalization.
   const keep = (config.highlight ?? []).map((h) => h.split("@")[0]);
   const curated = !view.defaultView || config.excludeModels !== undefined || config.onlyModels !== undefined;
-  const superseded = view.defaultView ? supersededModelIds(out, keep) : new Set<string>();
-  if (view.nearFrontier && !curated) {
-    const aa = taskMetricData(snapshot, "aa", "cost");
-    for (const id of outclassedModelIds(out, (r) => aa.get(r.variant.id)?.value, keep)) superseded.add(id);
-  }
+  const hidden = curated ? new Set<string>() : defaultHidden(out, config, !!view.costFocus, keep);
   let estimated = progressEstimates(snapshot, ranked, excluded, config.variants === "best");
   // Estimates never change which ranked models a view drops; they only go when a newer version replaces them.
   if (!curated && estimated.length) { const gone = supersededModelIds([...out, ...estimated], keep); estimated = estimated.filter((r) => !gone.has(r.model.id)); }
-  if (!curated && superseded.size) { out = out.filter((r) => !superseded.has(r.model.id)); out.forEach((r, i) => (r.rank = i + 1)); }
-  return { config, benchmarks: shares, ranked: out, excluded, costSource, timeSource: timeSourceOf(snapshot, config.timeSource, ranked), candidateModelIds: detail.candidateModelIds, autoHidden: curated ? [] : [...superseded], estimated, ...(detail.fit ? { fit: detail.fit } : {}) };
+  if (hidden.size) { out = out.filter((r) => !hidden.has(r.model.id)); out.forEach((r, i) => (r.rank = i + 1)); }
+  return { config, benchmarks: shares, ranked: out, excluded, costSource, timeSource: timeSourceOf(snapshot, config.timeSource, ranked), candidateModelIds: detail.candidateModelIds, autoHidden: [...hidden], estimated, ...(detail.fit ? { fit: detail.fit } : {}) };
 }
 
 /** Scores alone, for a walk over many dates: rows carry no per-benchmark values, costs or exclusions. The same arithmetic as `computeIndex`. */

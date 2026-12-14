@@ -1,4 +1,5 @@
 import type { Benchmark } from "@/data/types";
+import { categoriesOf, categoryName } from "@/data/categories";
 import { SUPERSEDED, type BenchmarkQuality } from "@/onboarding/quality";
 
 /** Published before this, a benchmark is of an earlier generation (HellaSwag, GSM8K, MMLU): frontier models all but max it out. */
@@ -26,6 +27,16 @@ export function tierBenchmarks(list: Benchmark[], quality: Map<string, Benchmark
   const old = list.filter((b) => isOldOrNiche(b, quality.get(b.id), leaderReleased.get(b.id), today)).sort((a, b) => a.name.localeCompare(b.name));
   const current = list.filter((b) => !old.includes(b)).sort(byQuality);
   return { popular: current.slice(0, POPULAR), main: current.slice(POPULAR), old };
+}
+
+/** A topic is another way to pick the same benchmark. All its rows share one weight by id. */
+export function groupByTopic(list: Benchmark[]): [string, Benchmark[]][] {
+  const groups = new Map<string, Benchmark[]>();
+  for (const b of list) for (const c of categoriesOf(b)) {
+    const name = categoryName(c);
+    (groups.get(name) ?? groups.set(name, []).get(name)!).push(b);
+  }
+  return [...groups];
 }
 
 /** The publisher a benchmark comes from, as people know it. */

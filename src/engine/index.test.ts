@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../data/types";
 import { LABS } from "../data/normalize";
-import { computeIndex, isBenchmarkRequired, selectVariants, chartVariantMode, shrinkEffortFactor, type IndexConfig } from "./index";
+import { computeIndex, DATA_PAGE_VIEW, isBenchmarkRequired, selectVariants, chartVariantMode, shrinkEffortFactor, type IndexConfig } from "./index";
 
 function snap(): Snapshot {
   const models = [
@@ -38,6 +38,31 @@ function snap(): Snapshot {
 const base: IndexConfig = { id: "t", name: "t", weights: { swe: 40, term: 40, elo: 20 }, required: [], cutoff: 5, estimateMissing: true, variants: "all", effortMatching: "strict" };
 
 describe("computeIndex", () => {
+  it("keeps the ranking usable when the selected cost source has no coverage", () => {
+    const config: IndexConfig = { ...base, weights: { swe: 100 }, costSource: "t3-code" };
+    const s = snap();
+    expect(computeIndex(s, config, DATA_PAGE_VIEW).ranked).toEqual(computeIndex(s, config).ranked);
+  });
+
+  it("keeps whole frontier models and lab leaders without admitting runners-up or mixing price sources", () => {
+    const config: IndexConfig = { ...base, weights: { swe: 100 }, costSource: "t3-code" };
+    for (const price of [4.5, undefined]) {
+      const s = snap();
+      s.benchmarks.push({ ...s.benchmarks[0], id: "t3-turn-time" });
+      // D is cheapest on AA. On T3 only A at high beats it, or D has no price at all.
+      for (const o of s.observations.filter((x) => x.benchmarkId === "aa-cost-per-task-index")) {
+        const costUsd = o.variantId === "d@default" ? price : o.value;
+        if (costUsd != null) s.observations.push({ ...o, benchmarkId: "t3-turn-time", costUsd });
+      }
+      const page = computeIndex(s, config, DATA_PAGE_VIEW);
+      expect(page.autoHidden).toEqual(["d"]);
+      expect(page.ranked.map((r) => r.variant.id)).toEqual(["a@max", "b@xhigh", "a@high", "c@default"]);
+      for (const override of [{ highlight: ["d@default"] }, { excludeModels: [] }]) {
+        expect(computeIndex(s, { ...config, ...override }, DATA_PAGE_VIEW).ranked.some((r) => r.model.id === "d")).toBe(true);
+      }
+    }
+  });
+
   it("reduces missing lower-effort scores using paired results from other benchmarks", () => {
     const s = snap();
     s.observations = s.observations.filter((o) => !(o.benchmarkId === "term" && o.variantId === "a@high"));
