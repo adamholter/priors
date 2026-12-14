@@ -3,7 +3,7 @@ import { ConvexHttpClient } from "convex/browser";
 import { framedSize, linkFrame } from "@/lib/og-chart";
 import { RADAR_PARAM_KEYS } from "@/components/chart/radar-view";
 import { cache } from "react";
-import { notFound, permanentRedirect } from "next/navigation";
+import { notFound, permanentRedirect, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { api } from "../../../convex/_generated/api";
 import { loadSnapshot } from "@/data/load";
@@ -24,6 +24,12 @@ import { resolveProfileChart } from "@/lib/profile-chart";
 import { isPreviewBot, PreviewPage } from "@/lib/link-preview";
 
 export const dynamic = "force-dynamic";
+
+// These guesses reached the 404 page. A published profile has priority, including one claimed later.
+const aliases = new Map([
+  ["subsidy", "subsidies"], ["subscription", "subsidies"], ["plan", "subsidies"], ["plans", "subsidies"], ["pricing", "subsidies"],
+  ["data", "builder"], ["charts", "builder"], ["cost", "builder"], ["home", ""], ["api", "tools"],
+]);
 
 const getProfile = cache(async function getProfile(handle: string): Promise<Profile | null> {
   const url = process.env.NEXT_PUBLIC_CONVEX_URL;
@@ -94,7 +100,11 @@ export default async function Page({ params, searchParams }: PageProps<"/[handle
   const { handle } = await params;
   const sp = await searchParams;
   const saved = await getProfile(handle);
-  if (!saved) notFound();
+  if (!saved) {
+    const name = handle.toLowerCase(), alias = aliases.get(name);
+    if (alias !== undefined) redirect((fullHandleHref(alias, sp) + (name === "cost" ? "#cost" : "")) as "/");
+    notFound();
+  }
   // Canonicalize mixed-case handles (e.g. /AdamHolter -> /adamholter) so SEO and analytics stay unified.
   if (saved.handle !== handle) permanentRedirect(fullHandleHref(saved.handle, sp) as "/");
   const p = profileWithLink(saved, sp);

@@ -133,6 +133,8 @@ Sign-in and admin pages, Clerk returns and URLs with authentication codes or tok
 
 PostHog (US), proxied through `/ingest`. It downloads after the page's load event, once the browser is idle (at the latest 2 seconds after that), or at the first `track()`. A visitor who leaves before then is not counted. Events go through `track()` in `src/lib/analytics.ts`. Session replay is sampled client-side (`REPLAY_SAMPLE_RATE` 15% of sessions that stay at least 8 seconds, plus any session that hits a crash or rageclick), and `capture_dead_clicks` is enabled. Signed-in events carry the Clerk user id and name, never the email. `scripts/ops/posthog-dashboard.mjs <project_id>` recreates the dashboard; keys come from the macOS keychain.
 
+Missing pages send `page_not_found` when the missing-page view mounts, including streamed responses with status 200. Group by the standard `$pathname`. The event adds no URL fields.
+
 Errors: `capture_exceptions` sends uncaught errors to PostHog error tracking, and `src/app/error.tsx` and `global-error.tsx` report what React catches (`reportError`). Errors before PostHog has loaded are only caught if a boundary shows them.
 
 ## Browser storage
