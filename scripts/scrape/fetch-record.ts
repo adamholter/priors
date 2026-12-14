@@ -91,6 +91,21 @@ export interface Recording {
  * probe said "changed" and the result stayed the same, so the part that varies can be named in the source (`strip`).
  */
 export function firstDifference(was: Buffer, now: Buffer, strip?: string): string | undefined {
+  // A Next.js page is compared as the probe hashes it (`flightRows`): its build's file names and row numbers already do not
+  // count, so the bytes would only point at them. Show the first row of the old page that the new one lacks, beside its
+  // closest row in the new page.
+  if (was.includes(FLIGHT_MARK) && now.includes(FLIGHT_MARK)) {
+    const rows = (b: Buffer) => { let t = b.toString("utf8"); if (strip) t = t.replace(new RegExp(strip, "g"), ""); return flightRows(t); };
+    const ra = rows(was), rb = rows(now);
+    if (ra !== undefined && rb !== undefined) {
+      if (ra === rb) return undefined;
+      const setA = ra.split("\n"), setB = new Set(rb.split("\n")), gone = setA.filter((r) => !setB.has(r)), seen = new Set(setA), added = [...setB].filter((r) => !seen.has(r));
+      const prefix = (x: string, y: string) => { let i = 0; while (i < x.length && i < y.length && x[i] === y[i]) i++; return i; };
+      const row = gone[0] ?? "", near = added.reduce((best, r) => (prefix(row, r) > prefix(row, best) ? r : best), added[0] ?? "");
+      const tail = `(rows: ${gone.length} gone, ${added.length} new)`;
+      return `${firstDifference(Buffer.from(row, "latin1"), Buffer.from(near, "latin1"))?.replace(/ \(\d+ of \d+ bytes replaced by \d+\)$/, "") ?? "rows reordered"} ${tail}`;
+    }
+  }
   const cut = (b: Buffer) => { const t = b.toString("latin1"); return strip ? t.replace(new RegExp(strip, "g"), "") : t; };
   const a = cut(was), b = cut(now), n = Math.min(a.length, b.length);
   let i = 0; while (i < n && a.charCodeAt(i) === b.charCodeAt(i)) i++;

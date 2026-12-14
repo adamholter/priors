@@ -310,6 +310,12 @@ describe("a scrape that follows a probe", () => {
     expect(firstDifference(m.was, m.now, 'data-visit="[a-z0-9]+"')).toBeUndefined();
     expect(firstDifference(Buffer.from("abc"), Buffer.from("abcd"))).toBe('after "abc": "" -> "d" (0 of 3 bytes replaced by 1)');
   });
+  it("names the Next.js row that differs, not the build's file names", () => {
+    const page = (chunk: string, score: string) => Buffer.from(`<script src="/_next/static/chunks/${chunk}.js"></script><script>self.__next_f.push([1,${JSON.stringify(`1:I[123,["/_next/static/chunks/${chunk}.js"],"Board"]\n2:{"model":"m1","speed":${score}}\n`)}])</script>`);
+    // Another build with the same data: nothing the probe counts differs.
+    expect(firstDifference(page("aaa", "12.5"), page("bbb", "12.5"))).toBeUndefined();
+    expect(firstDifference(page("aaa", "12.5"), page("bbb", "13.1"))).toBe('after "{\\"model\\":\\"m1\\",\\"speed\\":1": "2.5" -> "3.1" (rows: 1 gone, 1 new)');
+  });
   it("a probe keeps the new body of an address that changed, and only of that", async () => {
     const p = new Prober(undefined, async (u) => ({ status: 200, headers: { "content-type": "text/plain", etag: '"n"' }, body: Buffer.from(u.pathname === "/moved" ? "new" : "same") }));
     const moved: Input = { url: "https://a.test/moved", hash: sha("old"), bytes: 3 }, still: Input = { url: "https://a.test/still", hash: sha("same"), bytes: 4 };
