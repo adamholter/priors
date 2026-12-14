@@ -27,8 +27,9 @@ export const dynamic = "force-dynamic";
 
 // These guesses reached the 404 page. A published profile has priority, including one claimed later.
 const aliases = new Map([
-  ["subsidy", "subsidies"], ["subscription", "subsidies"], ["plan", "subsidies"], ["plans", "subsidies"], ["pricing", "subsidies"],
+  ...["subsidy", "subsidies**", "subsidization", "subsidisation", "subsidized", "subsidize", "subscription", "plan", "plans", "plan-subsidies", "pricing"].map((s) => [s, "subsidies"] as const),
   ["data", "builder"], ["charts", "builder"], ["cost", "builder"], ["home", ""], ["api", "tools"],
+  ["methods", "methods/scoring"], ["methodology", "methods/scoring"], ["priorbench", "priorsbench"],
 ]);
 
 const getProfile = cache(async function getProfile(handle: string): Promise<Profile | null> {

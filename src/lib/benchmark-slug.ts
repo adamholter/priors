@@ -15,6 +15,13 @@ export function resolveBenchmark(benchmarks: Benchmark[], slug: string): { bench
   if (exact) return { benchmark: exact, canonical: true };
   const key = squash(slug);
   if (!key) return undefined;
+  // The retired 4.3.2 link and the unversioned index should land on the latest score board.
+  // A prefix search by name alone can instead pick "AA Intelligence Index Cost per Task".
+  if (key === "aaintelligenceindex" || slug === "aa-intelligence-index-v4.3.2") {
+    const latest = benchmarks.filter((b) => /^aa-intelligence-index-v\d+(?:\.\d+)*$/.test(b.id))
+      .sort((a, b) => b.id.localeCompare(a.id, "en", { numeric: true }))[0];
+    if (latest) return { benchmark: latest, canonical: false };
+  }
   const superseded = new Set(benchmarks.map((b) => b.versionPolicy?.kind === "fresh" ? b.versionPolicy.supersedes : undefined).filter(Boolean));
   const rank = (b: Benchmark) => [superseded.has(b.id) ? 1 : 0, b.variantOf ? 1 : 0, b.id.length] as const;
   const best = (list: Benchmark[]) => [...list].sort((a, b) => { const x = rank(a), y = rank(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || b.id.localeCompare(a.id, undefined, { numeric: true }); })[0];

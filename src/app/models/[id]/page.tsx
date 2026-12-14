@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { loadSnapshot } from "@/data/load";
 import { ModelLoader } from "@/components/model/ModelLoader";
@@ -15,6 +15,7 @@ import { modelAvailability } from "@/lib/model-availability";
 import { pageMeta } from "@/lib/site-meta";
 import { modelDescription, modelStanding } from "@/lib/og-model";
 import { modelTab } from "@/lib/model-tabs";
+import { modelAlias } from "@/lib/model-slug";
 
 export const dynamic = "force-dynamic";
 
@@ -32,10 +33,15 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { id } = await params;
-  const { r, tab } = await searchParams;
+  const sp = await searchParams, { r, tab } = sp;
   const snapshot = await loadSnapshot();
   const m = snapshot?.models.find((x) => x.id === id);
-  if (!snapshot || !m) notFound();
+  if (!snapshot || !m) {
+    const alias = snapshot && modelAlias(snapshot.models, id);
+    if (!alias) notFound();
+    const query = new URLSearchParams(Object.entries(sp).flatMap(([k, v]) => [v].flat().filter((x): x is string => typeof x === "string").map((x) => [k, x])));
+    redirect(`/models/${encodeURIComponent(alias)}${query.size ? `?${query}` : ""}` as "/");
+  }
   if (await isPreviewBot()) {
     // Link-preview crawlers cap response size — give them the tags plus a tiny body, not the app.
     const s = modelStanding(snapshot, id);
