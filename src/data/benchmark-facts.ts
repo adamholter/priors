@@ -425,6 +425,11 @@ const OVERRIDES: Record<string, BenchmarkFacts> = {
   "vals-time-horizon-ksp": { grading: "automatic" },
   "bh-ugi-writing": { grading: "automatic" },
   "aa-ttft": { grading: "automatic" },
+  tifinaghbench: {
+    test: "private", testNote: "Itri Cloud Labs publishes the code and run summaries. The dictionary entries and individual questions are withheld pending permission.",
+    testUrl: "https://github.com/Itri-Cloud-Labs/TifinaghBench#readme",
+    grading: "mixed", gradingNote: "A model judge checks English answers that miss an exact match and can award half credit. Tifinagh answers must match an accepted spelling after normalization.",
+  },
   hearingbench: { grading: "mixed", gradingNote: "Word and sentence clips are scored by rule; the other tiers are read and scored by Claude Opus 5.5." },
   // Added 2026-11-30: Adam's observational sycophancy bench from real agent logs; conversations stay private, counts are public.
   yesman: { test: "private", testNote: "The conversations are private agent logs (Adam Holter's and consenting Wrapped by Adam sharers); only the per-model counts, the judge instructions and the code are public.", testUrl: "https://github.com/adamholter/yesman-bench", released: "2026-11-30", grading: "llm-judge", gradingNote: "Claude Haiku 5.5 and GPT-6 Luna judge each exchange blind; a moment counts only when both see pushback, and the two scores are averaged." },

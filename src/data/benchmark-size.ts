@@ -281,6 +281,8 @@ const RESEARCHED: Record<string, BenchmarkSize> = {
 
 /** Hand corrections. Each Artificial Analysis personality board scores one trait: 30 of the 900 questions. */
 const OVERRIDES: Record<string, BenchmarkSize | null> = {
+  // Both translation directions for 1,000 Standard Moroccan Amazigh, 993 Tarifit and 997 Kabyle entries. The separate script test adds no points.
+  tifinaghbench: { tasks: 5_980, runs: 1, url: "https://tifinaghbench.ic-labs.cloud/en/models/opencode-go-gemini-4-argon-high" },
   ...Object.fromEntries(["informativeness", "transparency", "organization", "warmth", "conviction", "expressiveness"].map((t) => [`aa-personality-${t}`, { tasks: 30, url: "https://artificialanalysis.ai/evaluations/personality" }])),
   "aa-intelligence-index-v5.0": null,
   // Eight tasks, one 10-hour run per model and task (the blog's protocol section).
