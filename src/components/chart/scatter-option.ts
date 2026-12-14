@@ -1,8 +1,9 @@
 import { INDEX_SCORE_AXIS, scoreRange, type ScoreAxis } from "./score-scale";
 import type { EChartsOption } from "echarts";
 import type { Lab } from "../../data/types";
+import { effortRank } from "../../data/columns";
 import type { RankedVariant } from "../../engine";
-import { CONTAIN_AXIS_LABELS, dimColor, markColor, markFill, markLabel, markSize, textSize, type ChartPalette } from "./theme-tokens";
+import { CONTAIN_AXIS_LABELS, dimColor, markColor, markFill, markLabel, markSize, paretoNameColor, SANS_STATIC, textSize, type ChartPalette } from "./theme-tokens";
 import { scatterLabelLayout } from "./scatter-label-layout";
 import { chartLabel, modelLabel } from "../../lib/metrics";
 import { baseModelId, tierModelIds } from "../../data/speed-tiers";
@@ -16,7 +17,7 @@ export interface ScatterView {
   /** Screenshot controls count distinct models, independently of the page's effort-weighted density. */
   nameFraction?: number;
   zoomBox?: ZoomBox;
-  /** Screenshot editor: names placed, hidden, shown or resized by hand, by variant id. */ names?: Record<string, LabelPlace>; /** Screenshot editor: no transitions, so a dropped name stays where it was dropped. */ still?: boolean; /** Desktop screenshot editor: the text size of a scaled picture, whose chart keeps no empty room to its right. */ text?: number; labelScale?: number; /** Lab: dot and line size multipliers (1 = default). */ dotScale?: number; lineScale?: number; scale?: "log" | "linear"; density: number; frontier: boolean; links: boolean; /** The user explicitly toggled the frontier rather than saving an old default. */ frontierChosen?: boolean; /** Screenshot editor, cost and time per task in a tall picture: one panel per leading lab and one for the rest (split-svg.ts). */ split?: boolean; /** Dashed axis guides for highlighted efforts (default on). */ guides?: boolean; kind?: "scatter" | "bars"; /** The user picked `kind` (vs. the chart default). */ kindChosen?: boolean; /** Advanced: a custom formula that replaces the chart's metric (src/lib/formula.ts), and which direction is better. */ formula?: string; formulaBetter?: "higher" | "lower"; /** Every model on the chart, instead of the frontier and current flagships (src/lib/chart-focus.ts). */ allModels?: boolean; /** Advanced: only the models on the Pareto frontier, as the chart's pricing draws it (so API and subscription pricing can differ). */ paretoOnly?: boolean; /** Advanced: hide real-use points (T3 Code) resting on fewer users than this. */ minUsers?: number }
+  /** Screenshot editor: names placed, hidden, shown or resized by hand, by variant id. */ names?: Record<string, LabelPlace>; /** Screenshot editor: no transitions, so a dropped name stays where it was dropped. */ still?: boolean; /** Desktop screenshot editor: the text size of a scaled picture, whose chart keeps no empty room to its right. */ text?: number; labelScale?: number; /** Lab: dot and line size multipliers (1 = default). */ dotScale?: number; lineScale?: number; scale?: "log" | "linear"; density: number; frontier: boolean; links: boolean; /** The user explicitly toggled the frontier rather than saving an old default. */ frontierChosen?: boolean; /** Screenshot editor, cost and time per task in a tall picture: one panel per leading lab and one for the rest (split-svg.ts). */ split?: boolean; /** Dashed axis guides for highlighted efforts (default on). */ guides?: boolean; kind?: "scatter" | "bars"; /** The user picked `kind` (vs. the chart default). */ kindChosen?: boolean; /** Advanced: a custom formula that replaces the chart's metric (src/lib/formula.ts), and which direction is better. */ formula?: string; formulaBetter?: "higher" | "lower"; /** Every model on the chart, instead of the frontier and top three lab leaders (src/lib/chart-focus.ts). */ allModels?: boolean; /** Advanced: only the points on the Pareto frontier, as the chart's pricing draws it (so API and subscription pricing can differ). */ paretoOnly?: boolean; /** Advanced: hide real-use points (T3 Code) resting on fewer users than this. */ minUsers?: number }
 /**
  * Emphasis for chosen models. `items` are model ids (feature that model's best effort) or variant ids
  * (feature exactly that effort); a model may have several featured efforts. Everything else recedes
@@ -39,8 +40,8 @@ export const highlightedModels = (items: string[]) => new Set(items.flatMap((it)
 /** Dot size and line width multipliers: 0.5 to 3, unset at the default. */
 export const markScale = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v !== 1 ? Math.max(0.5, Math.min(3, v)) : undefined;
 /** The thin line from a name that sits away from its own dot back to it, so a crowded or hand-placed name still says which point it names. */
-export function leaderLine(dot: number[], at: { x: number; y: number; align: "left" | "right" }, stroke: string) {
-  if (Math.hypot(at.x - dot[0], at.y - dot[1]) < 15) return null;
+export function leaderLine(dot: number[], at: { x: number; y: number; align: "left" | "right"; nearby?: boolean }, stroke: string) {
+  if (at.nearby || Math.hypot(at.x - dot[0], at.y - dot[1]) < 15) return null;
   return { type: "line" as const, shape: { x1: Math.round(dot[0]), y1: Math.round(dot[1]), x2: Math.round(at.x + (at.align === "left" ? -3 : 3)), y2: Math.round(at.y) }, style: { stroke, lineWidth: 0.8, opacity: 0.7 }, z: 3, silent: true };
 }
 export const DEFAULT_VIEW: ScatterView = { density: 0.45, frontier: true, links: true, kind: "scatter" };
@@ -58,9 +59,9 @@ export function restoreScatterView(kind: "bars" | "scatter" = "scatter", frontie
 }
 
 /**
- * Stable label priority, one label per model: each model is named at its best-placed effort, closest to
- * the frontier first. There is no gap cutoff: increasing density eventually covers weak models too, and All
- * names every model. Set insertion order is priority order, also used when resolving label collisions.
+ * Rank one representative per model by proximity to the frontier. Set order sets
+ * placement priority. Once we know the pixel coordinates, a different effort
+ * of a selected model may have the clearest spot for its name.
  */
 export function pickLabels(pts: ScatterPoint[], better: "lower" | "higher", density: number, nameFraction?: number, pinned?: ReadonlySet<string>): Set<string> {
   if (!pts.length) return new Set();
@@ -147,6 +148,22 @@ export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", sc
   const labeled = pickLabels(pts, better, narrow || view.text ? view.density ** 2 : view.density, view.nameFraction, hl);
   const byModel = new Map<string, ScatterPoint[]>();
   for (const p of pts) (byModel.get(p.r.model.id) ?? byModel.set(p.r.model.id, []).get(p.r.model.id)!).push(p);
+  // The label budget selects models. Give each eligible effort a candidate so
+  // ECharts attaches hover, click and screenshot editing to the winning dot.
+  const pareto = scale !== "time";
+  const candidates = new Set<string>();
+  if (pareto && dots) for (const group of byModel.values()) {
+    if (hl.has(group[0].r.model.id)) continue;
+    const chosen = group.find(p => labeled.has(p.r.variant.id));
+    if (!chosen) continue;
+    const saved = group.find(p => originalLabels?.has(p.r.variant.id) || view.names?.[p.r.variant.id]);
+    if (saved || originalLabels) {
+      labeled.delete(chosen.r.variant.id);
+      if (saved) labeled.add(saved.r.variant.id);
+      continue;
+    }
+    for (const p of group) if (!fallen?.has(p.r.variant.id) && modelLabel(p.r) === modelLabel(chosen.r)) candidates.add(p.r.variant.id);
+  }
   // Zoomed, a model's effort line keeps its efforts outside the window, so it runs off the edge instead of stopping short.
   if (zoom) for (const p of zoom.context) { const v = byModel.get(p.r.model.id); if (v && !v.includes(p)) v.push(p); }
   const links = view.links && !fallen?.size ? [...byModel.values()].filter((v) => v.length > 1).map((v) => [...v].sort((a, b) => a.x - b.x)) : [];
@@ -170,8 +187,9 @@ export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", sc
     if (fallen?.has(id)) return { itemStyle: { opacity: 0 }, symbolSize: 0, label: { show: false }, silent: true };
     // An estimated score (RankedVariant.scoreEstimate) draws as a ring: placed, not measured.
     const est = !!p.r.scoreEstimate;
-    if (!on) { const show = labeled.has(id); return { itemStyle: { color: est ? pal.bg : c && markFill(c, pal, "dot"), borderColor: est ? c : front ? pal.ink : pal.bg, borderWidth: est ? 1.6 : 1.5, opacity: show || front ? 1 : 0.8 }, symbolSize: (front ? 11 : 9) * m, label: { show, formatter: modelLabel(p.r) } }; }
-    if (!hl.has(p.r.model.id)) return { itemStyle: { color: est ? pal.bg : dimColor(c, pal), borderColor: est ? dimColor(c, pal) : pal.bg, borderWidth: est ? 1.2 : 1, opacity: pal.dark ? 0.55 : 0.6 }, symbolSize: 7 * m, label: { show: view.nameFraction != null && labeled.has(id), formatter: modelLabel(p.r) }, emphasis: { label: { show: true } } };
+    const nameColor = pareto ? paretoNameColor(c, pal) : pal.ink;
+    if (!on) { const show = labeled.has(id); return { itemStyle: { color: est ? pal.bg : c && markFill(c, pal, "dot"), borderColor: est ? c : front ? pal.ink : pal.bg, borderWidth: est ? 1.6 : 1.5, opacity: show || front ? 1 : 0.8 }, symbolSize: (front ? 11 : 9) * m, label: { show: show || candidates.has(id), formatter: modelLabel(p.r), color: nameColor } }; }
+    if (!hl.has(p.r.model.id)) return { itemStyle: { color: est ? pal.bg : dimColor(c, pal), borderColor: est ? dimColor(c, pal) : pal.bg, borderWidth: est ? 1.2 : 1, opacity: pal.dark ? 0.55 : 0.6 }, symbolSize: 7 * m, label: { show: view.nameFraction != null && (labeled.has(id) || candidates.has(id)), formatter: modelLabel(p.r), color: nameColor }, emphasis: { label: { show: true } } };
     const isBest = featured.has(p.r.variant.id);
     const label = isBest
       ? { show: true, fontWeight: 600, color: pal.ink }
@@ -200,15 +218,22 @@ export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", sc
   const pinAt = (i: number) => { const o = view.names?.[marks[i]?.id]; return o && !o.hidden && o.dx != null ? { dx: o.dx, dy: o.dy ?? 0 } : undefined; };
   // The room the hand-placed names take, so the automatic ones keep out of it.
   const pins = view.names ? { at: pinAt, reserved: () => { const all = dots?.(); if (!all) return []; const at = new Map(placedOrder.map((p, i) => [p.r.variant.id, all[i]])); return marks.flatMap((m, i) => { const o = pinAt(i), d = at.get(m.id); if (!o || !d) return []; const w = ((m.label as { formatter?: string }).formatter ?? m.name).length * fontOf(i) * 0.6 + 8, h = fontOf(i) + 8; return [{ x: d.x + o.dx - w / 2, y: d.y + o.dy - h / 2, width: w, height: h }]; }); } } : undefined;
+  const visible = marks.map(p => !!(p.label as { show?: boolean }).show);
+  const dotIndex = new Map(pts.map((p, i) => [p, i]));
+  const anchors = pareto && dots && !originalLabels ? marks.map(({ extra: p, symbolSize, id }) => ({
+    dot: dotIndex.get(p)!, score: p.r.score, rank: effortRank(p.r.variant.effort), radius: symbolSize / 2,
+    group: candidates.has(id) ? p.r.model.id : undefined,
+  })) : undefined;
+  const tint = pareto && !pal.style?.frontierColor;
   const series: EChartsOption["series"] = [
     ...links.map((v) => { const mine = hl.has(v[0].r.model.id), c = color.get(v[0].r.model.labId); return { type: "line" as const, id: `link-${v[0].r.model.id}`, data: v.map((p) => ({ id: p.r.variant.id, value: [p.x, p.r.score] })), showSymbol: false, lineStyle: { color: on && !mine ? dimColor(c, pal) : c, width: (mine ? 2 : 1) * lw, opacity: mine ? 1 : on ? 0.25 : pal.dark ? 0.45 : 0.35 }, silent: true, animationDuration: 500, z: mine ? 4 : 1 }; }),
-    ...(view.frontier && frontier.length > 1 ? [{ type: "line" as const, id: "frontier", data: frontier.map((p) => ({ id: p.r.variant.id, value: [p.x, p.r.score] })), showSymbol: false, lineStyle: { color: pal.style?.frontierColor ?? pal.ink, width: (pal.style?.frontier === "dotted" ? 1.6 : 1.4) * lw, type: (pal.style?.frontier === "dotted" ? [2, 3] : "solid") as number[] | "solid", opacity: on ? 0.3 : 1 }, silent: true, animationDuration: 500, z: 2 }] : []),
+    ...(view.frontier && frontier.length > 1 ? [{ type: "line" as const, id: "frontier", data: frontier.map((p) => ({ id: p.r.variant.id, value: [p.x, p.r.score] })), showSymbol: false, lineStyle: { color: tint ? pal.ink2 : pal.style?.frontierColor ?? pal.ink, width: (pal.style?.frontier === "dotted" ? 1.6 : 1.4) * lw, type: (pal.style?.frontier === "dotted" ? [2, 3] : "solid") as number[] | "solid", opacity: on ? 0.3 : tint ? 0.72 : 1 }, silent: true, animationDuration: 500, z: 2 }] : []),
     {
       // Keep marks and their label backgrounds above highlighted effort links (z: 4).
       type: "scatter", id: "marks", z: 5,
       data: marks,
       label: { ...markLabel(pal), fontSize: (narrow ? 10.5 : 11.5) * fontScale },
-      labelLayout: scatterLabelLayout(width ?? (() => undefined), height ?? (() => undefined), marks.map(p => !!(p.label as { show?: boolean }).show), line, marks.map((_, i) => fontOf(i)), onLabel && ((i, at) => onLabel(marks[i].id, at)), pins, originalLabels && ((i) => originalLabels.get(marks[i].id))),
+      labelLayout: scatterLabelLayout(width ?? (() => undefined), height ?? (() => undefined), visible, line, marks.map((_, i) => fontOf(i)), onLabel && ((i, at) => onLabel(marks[i].id, at)), pins, originalLabels && ((i) => originalLabels.get(marks[i].id)), anchors && { anchors, font: pal.fonts?.sans ?? SANS_STATIC }),
       emphasis: { scale: 1.4, label: { show: true, fontWeight: 600, formatter: "{b}" } },
       clip: true, universalTransition: { enabled: false },
       // AA-style themes shade the better corner: better-than-median metric and above-median score.

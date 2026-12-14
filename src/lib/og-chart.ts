@@ -30,7 +30,7 @@ export interface ChartSpec {
   title: string;
   chart: MetricChart;
   pts: ScatterPoint[];
-  /** Vertical bars use chart-local defaults; scatter keeps the full index-filtered set. */
+  /** Vertical bars have separate model defaults from the scatter chart. */
   barPts?: ScatterPoint[];
   hasTitle: boolean;
   /** Highlighted model ids or exact variant ids from the shared index URL. */
@@ -62,7 +62,7 @@ export function metricSpec(chart: MetricChart, ranked: RankedVariant[], index: I
   ranked = filterEfforts(ranked, index.efforts);
   const mode = o.cm === "best" || o.cm === "all" ? o.cm : chartVariantMode(index, "pareto"), hidden = o.hidden ?? EMPTY_HIDDEN;
   const metricPoints = chart.points(ranked), defaults = defaultBarModels(metricPoints, chart.better, ranked);
-  // As ScoreScatter does: before anyone picks models, the frontier and current flagships only.
+  // Match the default frontier and lab leaders in ScoreScatter.
   const trimmed = chart.scale !== "time" && !o.allModels && index.excludeModels === undefined && index.onlyModels === undefined;
   const picked = pickPoints(chart, ranked, mode), shown = trimmed ? focusPoints(picked, chart.better, index.highlight ?? []) : picked;
   return {

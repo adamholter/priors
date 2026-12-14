@@ -196,7 +196,7 @@ export function ScoreScatter(props: ScatterProps) {
   const xShort = scale === "linear" ? baseXShort?.replace(/, log| \(log\)/g, "") : baseXShort;
   const wrapRef = useRef<HTMLDivElement>(null);
   const [plotW, setPlotW] = useState(0), [plotH, setPlotH] = useState(height);
-  // Before anyone picks models, a Pareto chart shows its frontier and the current flagships only (src/lib/chart-focus.ts); "All models" in its settings shows the rest.
+  // Keep all enabled efforts of frontier models and the top model from each of the three leading labs.
   const hl = useHighlight();
   const canTrim = defaultScale !== "time" && !hl?.curated, trimmed = canTrim && !view.allModels;
   const keepKey = (hl?.items ?? []).join(",");
@@ -545,7 +545,7 @@ export function ScoreScatter(props: ScatterProps) {
           formatX,
           showLinks: view.links,
           showFrontier: view.frontier,
-          labeledIds: pickLabels(shown, better, view.density),
+          labeledIds: new Set(labelAt.current.keys()),
           width: next.width,
           height: next.height,
           grid: next.grid,

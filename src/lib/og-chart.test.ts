@@ -31,14 +31,18 @@ const index = (highlight: string[]): IndexConfig => ({
 });
 
 describe("share-card chart highlights", () => {
-  it("applies metric-bar defaults at model level while scatter specs retain all eligible points", () => {
+  it("uses frontier models and lab leaders for scatter previews independently of metric bars", () => {
     const candidates = [
       ranked("best", "Best", "anthropic", "high", 100, 0.12), ranked("best", "Best", "anthropic", "low", 90, 0.08),
       ranked("second", "Second", "openai", "high", 95, 0.14), ranked("third", "Third", "openai", "high", 90, 0.16),
       ranked("frontier", "Frontier", "anthropic", "high", 80, 0.02), ranked("hidden", "Hidden", "openai", "high", 60, 0.3),
     ];
     const spec = scatterSpec({} as Snapshot, candidates, index([]), "cost", "all")!;
-    expect(spec.pts).toHaveLength(6);
+    expect(spec.pts.map((p) => p.r.variant.id)).toEqual(["best@high", "best@low", "second@high", "frontier@high"]);
+    const all = scatterSpec({} as Snapshot, candidates, index([]), "cost", "all", undefined, undefined, undefined, true)!;
+    expect(all.pts).toHaveLength(6);
+    const curated = scatterSpec({} as Snapshot, candidates, { ...index([]), excludeModels: [] }, "cost")!;
+    expect(curated.pts).toEqual(all.pts);
     expect(spec.barPts?.map((p) => p.r.variant.id)).toEqual([
       "best@high", "best@low", "second@high", "third@high", "frontier@high",
     ]);
@@ -46,7 +50,8 @@ describe("share-card chart highlights", () => {
 
   it("renders dense charts without passing clipped labels to the PNG renderer", async () => {
     const dense = Array.from({ length: 80 }, (_, i) => ranked(`model-${i}`, `Model ${i}`, "anthropic", "high", 80, 0.1));
-    const spec = scatterSpec({} as Snapshot, dense, index([]), "cost", "all")!;
+    const spec = scatterSpec({} as Snapshot, dense, index([]), "cost", "all", undefined, undefined, undefined, true)!;
+    expect(spec.pts).toHaveLength(80);
     const image = await renderChartPng(spec, labs, LIGHT_PALETTE);
     expect(image?.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
   });
@@ -86,11 +91,13 @@ describe("link previews follow the page theme", () => {
 describe("share-card chart follows the page's reasoning efforts", () => {
   const withEfforts = (efforts?: string[]): IndexConfig => ({ ...index([]), efforts });
   const ids = (efforts?: string[]) => scatterSpec({} as Snapshot, points, withEfforts(efforts), "cost")!.pts.map((p) => p.r.variant.id).sort();
-  it("shows every effort except none by default", () => {
+  it("filters out none before selecting the frontier and lab leaders", () => {
     const withNone = [...points, ranked("alpha", "Alpha", "anthropic", "none", 60, 0.01)];
     const spec = scatterSpec({} as Snapshot, withNone, withEfforts(), "cost")!;
     expect(spec.pts.map((p) => p.r.variant.id)).not.toContain("alpha@none");
-    expect(spec.pts).toHaveLength(4);
+    expect(spec.pts.map((p) => p.r.variant.id)).toEqual(["alpha@high", "alpha@low", "beta@high", "beta@low"]);
+    const all = scatterSpec({} as Snapshot, withNone, withEfforts(), "cost", "all", undefined, undefined, undefined, true)!;
+    expect(all.pts.map((p) => p.r.variant.id)).toEqual(points.map((p) => p.variant.id));
   });
   it("draws exactly the chosen efforts", () => {
     expect(ids(["low"])).toEqual(["alpha@low", "beta@low"]);

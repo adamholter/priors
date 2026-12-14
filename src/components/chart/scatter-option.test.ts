@@ -11,6 +11,37 @@ const point = (id: string, month: number, score: number): ScatterPoint => ({
 describe("label priorities", () => {
   const effort = (model: string, mode: string, x: number, score: number) => ({ ...point(model, 1, score), x, r: { ...point(model, 1, score).r, variant: { id: `${model}@${mode}`, modelId: model, effort: mode } } }) as ScatterPoint;
 
+  it("attaches a model name to the best clear visible effort, including after a resize", () => {
+    // Projection order is deliberately different from label priority. Sonnet crowds
+    // Terra's best effort but has no label of its own at this density.
+    const pts = [effort("sonnet", "high", 4, 40), effort("terra", "low", 1, 45), effort("terra", "max", 3, 60)];
+    const pixels = [{ x: 299, y: 101 }, { x: 90, y: 230 }, { x: 300, y: 100 }];
+    const names = new Map<string, { x: number; y: number; align: "left" | "right" }>();
+    const render = (view: typeof DEFAULT_VIEW, originalLabels?: typeof names) => {
+      const option = scatterOption({ pts, labs: [], better: "lower", xName: "Cost", formatX: String, view,
+        narrow: false, pal: LIGHT_PALETTE, width: () => 550, height: () => 360, dots: () => pixels,
+        onLabel: (id, at) => { if (at) names.set(id, at); else names.delete(id); }, originalLabels });
+      const series = (option.series as { id: string; data: { id: string }[]; labelLayout: (p: object) => { x?: number } }[]).find(s => s.id === "marks")!;
+      return () => series.data.flatMap(({ id }, dataIndex) => {
+        const { x, y } = pixels[pts.findIndex(p => p.r.variant.id === id)];
+        const at = series.labelLayout({ dataIndex, rect: { x: x - 5, y: y - 5, width: 10, height: 10 }, labelRect: { x, y, width: 60, height: 14 } });
+        return at.x != null && at.x > 0 ? [id] : [];
+      });
+    };
+    const view = { ...DEFAULT_VIEW, density: 0 };
+    const layout = render(view);
+    expect(layout()).toEqual(["terra@low"]);
+    expect([...names.keys()]).toEqual(["terra@low"]);
+    const page = new Map(names);
+    pixels[0] = { x: 450, y: 160 };
+    expect(layout()).toEqual(["terra@max"]);
+    expect([...names.keys()]).toEqual(["terra@max"]);
+    expect(render(view, page)()).toEqual(["terra@low"]);
+    expect(names).toEqual(page);
+    expect(render({ ...view, names: { "terra@low": { hidden: true } } })()).toEqual([]);
+    expect(render({ ...view, names: { "terra@low": { dx: -32, dy: -20 } } })()).toEqual(["terra@low"]);
+  });
+
   it("matches the page on entry, then counts distinct unpinned models in the editor", () => {
     const pts = ["a", "b", "c", "d"].flatMap((id, i) => ["low", "high", "max"].map((mode, j) => effort(id, mode, i + j + 1, 50 - i + j)));
     const page = pickLabels(pts, "lower", 0.45);

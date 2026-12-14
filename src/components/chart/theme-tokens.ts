@@ -28,6 +28,10 @@ export function insideLabels(width: () => number | undefined, opts: { moveOverla
 /** HearingBench's magma ends: the cool purple a spectrogram starts from and the warm peach it peaks at. */
 const SPECTRO_COOL = "#8F2A81", SPECTRO_HOT = "#FDB07B";
 const mixHex = (a: string, b: string, t: number) => { const p = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), x = p(a), y = p(b); return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join(""); };
+/** Match the dot's hue while keeping small text legible on the chart background. */
+export const paretoNameColor = (c: string | undefined, pal: ChartPalette) =>
+  c && /^#[0-9a-f]{6}$/i.test(c) && /^#[0-9a-f]{6}$/i.test(pal.ink) ? mixHex(c, pal.ink, 0.3) : pal.ink;
+
 export type MarkFill = string | { type: "linear"; x: number; y: number; x2: number; y2: number; colorStops: { offset: number; color: string }[] } | { type: "radial"; x: number; y: number; r: number; colorStops: { offset: number; color: string }[] };
 /**
  * A mark's fill. Flat lab color by default; under `fill: "spectrogram"` (HearingBench) the lab color

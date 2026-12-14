@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { Lab } from "../../data/types";
 import { modelLabel } from "../../lib/metrics";
-import { MONO_STATIC, SANS_STATIC, markColor, markFill, markSize, textSize, type ChartPalette, type MarkFill } from "./theme-tokens";
+import { MONO_STATIC, SANS_STATIC, markColor, markFill, markSize, paretoNameColor, textSize, type ChartPalette, type MarkFill } from "./theme-tokens";
 import type { ScatterPoint } from "./scatter-option";
 
 export interface ScaleMorphProps {
@@ -18,7 +18,7 @@ export interface ScaleMorphProps {
   formatX: (x: number) => string;
   showLinks: boolean;
   showFrontier: boolean;
-  /** Variant ids that carry a name label, in priority order (pickLabels). */
+  /** Variant ids that own the standing labels on the destination plot. */
   labeledIds: Set<string>;
   width: number;
   height: number;
@@ -238,12 +238,14 @@ export default function ScaleMorphLayer(props: ScaleMorphProps) {
       // Pareto frontier: the same vertices as the marks, so the curve flexes with them.
       if (showFrontier && frontierSorted.length > 1) {
         const dotted = pal.style?.frontier === "dotted";
-        ctx.strokeStyle = pal.style?.frontierColor ?? pal.ink;
+        ctx.strokeStyle = pal.style?.frontierColor ?? pal.ink2;
+        ctx.globalAlpha = pal.style?.frontierColor ? 1 : 0.72;
         ctx.lineWidth = dotted ? 1.6 : 1.4;
         ctx.setLineDash(dotted ? [2, 3] : []);
         ctx.beginPath();
         frontierSorted.forEach((q, i) => { const a = pos.get(q.r.variant.id)!; if (i) ctx.lineTo(a.x, a.y); else ctx.moveTo(a.x, a.y); });
         ctx.stroke();
+        ctx.globalAlpha = 1;
         ctx.setLineDash([]);
       }
 
@@ -279,7 +281,7 @@ export default function ScaleMorphLayer(props: ScaleMorphProps) {
         ctx.lineWidth = 3; ctx.lineJoin = "round"; ctx.strokeStyle = pal.bg;
         const tx = pick === right ? right.l : left.r;
         ctx.strokeText(text, tx, a.y);
-        ctx.fillStyle = pal.ink;
+        ctx.fillStyle = paretoNameColor(colorFor(pt), pal);
         ctx.fillText(text, tx, a.y);
       }
     };

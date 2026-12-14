@@ -82,3 +82,48 @@ describe("scatter label placement around marks", () => {
     expect(heard.get(1)).toMatchObject({ align: "right", x: 159.5 });
   });
 });
+
+describe("automatic Pareto names", () => {
+  const layoutFor = (points: [string, number, number, number][]) => {
+    const anchors = points.map(([group, , y, rank], dot) => ({ group, dot, score: 400 - y, radius: 5, rank }));
+    return scatterLabelLayout(() => 620, () => 400, points.map(() => true), () => points.map(([, x, y]) => ({ x, y })),
+      undefined, undefined, undefined, undefined, { anchors, font: "Inter" });
+  };
+
+  it("prefers the higher effort for equal scores, regardless of which label ECharts visits first", () => {
+    const layout = layoutFor([["terra", 120, 100, 1], ["terra", 310, 100, 5]]);
+    expect(layout(mark(0, 120)).x).toBeLessThan(0);
+    expect(layout(mark(1, 310)).x).toBeGreaterThan(310);
+    expect(layout(mark(1, 310)).x).toBeGreaterThan(310);
+    expect(layout(mark(0, 120)).x).toBeLessThan(0);
+  });
+
+  it("leaves coincident dots unnamed when no other effort is available", () => {
+    const layout = layoutFor([["sonnet", 300, 100, 1], ["terra", 300, 100, 1]]);
+    expect(layout(mark(0, 300)).x).toBeLessThan(0);
+    expect(layout(mark(1, 300)).x).toBeLessThan(0);
+  });
+
+  it("keeps each name and its dot mutually closest by both text edge and center", () => {
+    const pts: [string, number, number, number][] = [
+      ["opus", 345, 100, 3], ["terra", 310, 126, 3], ["sonnet", 314, 132, 3],
+      ["terra", 240, 165, 2], ["sonnet", 176, 212, 2], ["opus", 251, 152, 2],
+    ];
+    const layout = layoutFor(pts);
+    const labels = pts.flatMap(([, x, y], i) => {
+      const a = layout(mark(i, x, y));
+      if (a.x == null || a.x < 0) return [];
+      return [{ owner: i, cx: a.x + (a.align === "right" ? -45 : 45), cy: a.y! }];
+    });
+    expect(labels).toHaveLength(3);
+    for (const center of [false, true]) {
+      const dist = (index: number, b: typeof labels[number]) =>
+        Math.hypot(Math.max(0, Math.abs(pts[index][1] - b.cx) - (center ? 0 : 45)), Math.max(0, Math.abs(pts[index][2] - b.cy) - (center ? 0 : 9)));
+      for (const b of labels) {
+        const own = dist(b.owner, b);
+        for (let i = 0; i < pts.length; i++) if (i !== b.owner) expect(dist(i, b)).toBeGreaterThan(own);
+        for (const other of labels) if (other !== b) expect(dist(b.owner, other)).toBeGreaterThan(own);
+      }
+    }
+  });
+});

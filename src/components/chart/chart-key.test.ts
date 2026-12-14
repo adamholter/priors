@@ -49,6 +49,12 @@ describe("chart key data", () => {
     expect(k.defaultOut).toBe(1);
     expect(keyData(base({ trimmed: false, allModels: false, canTrim: false })).defaultOut).toBe(0);
   });
+  it("does not count a dominated effort of a frontier model as a hidden model", () => {
+    const chartPoints = [a, aLow, b, c, d];
+    const all = keyData(base({ chartPoints, allPoints: chartPoints, pts: chartPoints, trimmed: false, allModels: true }));
+    expect(all.defaultOut).toBe(0);
+    expect(all.on.find((m) => m.id === "a")?.points).toEqual([a, aLow]);
+  });
   it("lists a removed model whole and one removed effort of a model that stays", () => {
     const k = keyData(base({ pts: [a, c, d], allPoints: [a, aLow, b, c, d], hidden: { models: ["b"], efforts: ["a@low", "b@high"] } }));
     expect(k.removed.map((r) => r.key)).toEqual(["m:b", "e:a@low"]);

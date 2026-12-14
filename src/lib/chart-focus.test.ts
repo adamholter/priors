@@ -1,32 +1,46 @@
 import { describe, expect, it } from "vitest";
-import { currentFlagships, focusModelIds } from "./chart-focus";
 import type { ScatterPoint } from "@/components/chart/scatter-option";
+import { focusPoints } from "./chart-focus";
 
-const m = (id: string, name: string, labId: string, releaseDate: string) => ({ id, name, labId, releaseDate });
-const MODELS = [
-  m("opus-5.5", "Opus 5.5", "anthropic", "2026-09-22"), m("opus-5", "Opus 5", "anthropic", "2026-06-01"), m("opus-4.8", "Opus 4.8", "anthropic", "2026-04-01"),
-  m("sonnet-5.5", "Sonnet 5.5", "anthropic", "2026-09-28"), m("haiku-5.5", "Haiku 5.5", "anthropic", "2026-10-07"), m("fable-5.1", "Fable 5.1", "anthropic", "2026-08-01"),
-  m("gpt-6.1-sol", "GPT-6.1 Sol", "openai", "2026-09-29"), m("gpt-6-sol", "GPT-6 Sol", "openai", "2026-08-01"), m("gpt-5.6-sol", "GPT-5.6 Sol", "openai", "2026-06-01"),
-  m("gpt-6-astra", "GPT-6 Astra", "openai", "2026-09-03"), m("gpt-6-luna", "GPT-6 Luna", "openai", "2026-08-15"), m("gpt-6.1-terra", "GPT-6.1 Terra", "openai", "2026-10-26"),
-  m("gpt-5.5", "GPT-5.5", "openai", "2026-05-01"), m("gpt-5.5-instant", "GPT-5.5 Instant", "openai", "2026-05-01"),
-  m("gemini-4", "Gemini 4", "google", "2026-09-30"), m("gemini-3.8-flash", "Gemini 3.8 Flash", "google", "2026-08-20"), m("gemma-4-31b", "Gemma 4 31B", "google", "2026-09-01"),
-  m("grok-4.7", "Grok 4.7", "xai", "2026-09-10"), m("grok-4.1-fast", "Grok 4.1 Fast", "xai", "2025-11-19"),
-  m("muse-wonder", "Muse Wonder (Max)", "meta", "2026-10-12"), m("muse-spark", "Muse Spark", "meta", "2026-04-01"), m("muse-spark-1.3", "Muse Spark 1.3", "meta", "2026-09-02"), m("llama-4", "Llama 4 Maverick", "meta", "2025-04-05"),
-  m("mistral-large-4", "Mistral Large 4", "mistral", "2026-09-01"), m("glm-5.3", "GLM 5.3", "zhipu", "2026-09-01"),
-];
+const point = (labId: string, id: string, score: number, x: number, effort = "high"): ScatterPoint => ({
+  x, r: { model: { id, labId, name: id }, variant: { id: id + "@" + effort, effort }, score } as ScatterPoint["r"],
+});
 
-describe("Pareto chart focus", () => {
-  it("keeps the current model of each flagship-lab line and drops older versions, older generations and other labs", () => {
-    expect([...currentFlagships(MODELS)].sort()).toEqual(["fable-5.1", "gemini-4", "gpt-6-astra", "gpt-6-luna", "gpt-6.1-sol", "gpt-6.1-terra", "grok-4.7", "haiku-5.5", "muse-spark-1.3", "muse-wonder", "opus-5.5", "sonnet-5.5"]);
+describe("Pareto chart defaults", () => {
+  it("takes frontier models plus one leader per top-three lab, regardless of rank order or brand", () => {
+    const top = point("alpha", "a", 90, 3), sibling = point("alpha", "a2", 89, 6);
+    const second = point("beta", "b", 88, 9), third = point("gamma", "c", 87, 7);
+    const fourth = point("openai", "gpt", 86, 8), cheapest = point("delta", "d", 50, 1);
+    const pts = [fourth, third, cheapest, sibling, second, top];
+    expect(focusPoints(pts, "lower")).toEqual([third, cheapest, second, top]);
   });
-  it("keeps any model on the chart's frontier and anything highlighted", () => {
-    const at = (id: string, x: number, score: number): ScatterPoint => { const model = MODELS.find((q) => q.id === id)!; return { x, r: { model: { ...model, kind: "llm", reasoning: true, aliases: [] }, variant: { id: `${id}@max`, modelId: id, effort: "max" }, score } } as unknown as ScatterPoint; };
-    const pts = [at("opus-5.5", 1, 50), at("glm-5.3", 0.01, 30), at("mistral-large-4", 2, 20), at("opus-5", 3, 40), at("gpt-5.5", 4, 35)];
-    const ids = focusModelIds(pts, "lower", ["gpt-5.5@max"]);
-    expect(ids.has("glm-5.3")).toBe(true); // cheapest: on the frontier
-    expect(ids.has("opus-5.5")).toBe(true);
-    expect(ids.has("gpt-5.5")).toBe(true); // highlighted
-    expect(ids.has("mistral-large-4")).toBe(false);
-    expect(ids.has("opus-5")).toBe(false);
+
+  it("keeps every enabled effort of both frontier models and off-frontier lab leaders", () => {
+    const top = point("alpha", "a", 90, 3), second = point("beta", "b", 87, 7);
+    const secondLow = point("beta", "b", 45, 5, "low"), third = point("gamma", "c", 83, 8);
+    const cheap = point("delta", "d", 50, 1, "low"), dominated = point("delta", "d", 65, 4);
+    const excluded = point("delta", "e", 80, 9);
+    const pts = [secondLow, excluded, top, cheap, second, third, dominated];
+    expect(focusPoints(pts, "lower")).toEqual([secondLow, top, cheap, second, third, dominated]);
+  });
+
+  it("keeps both models tied at a frontier coordinate without drawing the line twice", () => {
+    const top = point("alpha", "a", 90, 3);
+    const tied = point("alpha", "b", 90, 3), worse = point("alpha", "c", 89, 3);
+    expect(focusPoints([top, tied, worse], "lower")).toEqual([top, tied]);
+  });
+
+  it("respects higher-is-better metrics and breaks a score tie by the better x value", () => {
+    const fast = point("a", "fast", 60, 250), slow = point("a", "slow", 60, 50);
+    const top = point("b", "top", 80, 300), tiny = point("b", "tiny", 40, 1000);
+    expect(focusPoints([slow, top, tiny, fast], "higher")).toEqual([top, tiny, fast]);
+    expect(focusPoints([slow, top, tiny, fast], "lower")).toEqual([slow, top]);
+  });
+
+  it("keeps explicitly highlighted models and their other efforts without using a lab slot", () => {
+    const a = point("a", "a", 90, 1), b = point("b", "b", 88, 4), c = point("c", "c", 80, 6);
+    const d = point("d", "d", 70, 8), e = point("d", "d", 30, 2, "low");
+    expect(focusPoints([a, b, c, d, e], "lower", ["d@low"])).toEqual([a, b, c, d, e]);
+    expect(focusPoints([], "lower")).toEqual([]);
   });
 });

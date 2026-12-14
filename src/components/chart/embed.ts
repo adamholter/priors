@@ -1,4 +1,6 @@
 /** Standalone, interactive HTML exports: ECharts from a pinned CDN build plus the chart's data baked in. */
+import { effortRank } from "../../data/columns";
+import { DARK_PALETTE, LIGHT_PALETTE, paretoNameColor } from "./theme-tokens";
 import { scatterLabelLayout } from "./scatter-label-layout";
 import { barLayout } from "./bars-option";
 
@@ -61,7 +63,13 @@ export type ScatterSpec = {
 };
 
 export function scatterHtml(spec: ScatterSpec) {
-  return page(spec.title, spec.date ?? "", `const S=${json({ ...spec, labelScale: labelScale(spec.labelScale) })};
+  const pareto = spec.scale !== "time";
+  const names = new Map(spec.points.filter(p => p.s).map(p => [p.m, p.l ?? p.n]));
+  const points = spec.points.map(p => pareto ? {
+    ...p, s: names.get(p.m) === (p.l ?? p.n), rank: effortRank(p.e),
+    lightName: paretoNameColor(p.c, LIGHT_PALETTE), darkName: paretoNameColor(p.d, DARK_PALETTE),
+  } : p);
+  return page(spec.title, spec.date ?? "", `const S=${json({ ...spec, points, labelScale: labelScale(spec.labelScale) })};
 const fontScale=S.labelScale;
 const fmt=compact(S.unit);
 const active=S.highlight.length>0,dim=(o)=>D?o.dd:o.dc;
@@ -83,13 +91,14 @@ const key=JSON.stringify(children);if(key===last)return;last=key;chart.setOption
 };
 let last="";onFinish=guides;
 const order=[...S.points].sort((a,b)=>Number(a.h)-Number(b.h));
-const scatterLabels=(${scatterLabelLayout.toString()})(()=>chart.getWidth(),()=>chart.getHeight(),order.map(p=>active?(p.a||(p.h&&p.e!=="default")):p.s),()=>{try{return order.map((p)=>{const q=chart.convertToPixel({xAxisIndex:0,yAxisIndex:0},p.v);return{x:q[0],y:q[1]}})}catch(e){return undefined}});
+const automatic=S.scale==="time"||active?undefined:{font:"Inter,system-ui,sans-serif",anchors:order.map((p,dot)=>({dot,score:p.v[1],rank:p.rank,radius:p.f?5.5:4.5,group:p.s?p.m:undefined}))};
+const scatterLabels=(${scatterLabelLayout.toString()})(()=>chart.getWidth(),()=>chart.getHeight(),order.map(p=>active?(p.a||(p.h&&p.e!=="default")):p.s),()=>{try{return order.map((p)=>{const q=chart.convertToPixel({xAxisIndex:0,yAxisIndex:0},p.v);return{x:q[0],y:q[1]}})}catch(e){return undefined}},order.map(()=>11.5*fontScale),undefined,undefined,undefined,automatic);
 chart.setOption({textStyle:{fontFamily:"Inter,system-ui,sans-serif",color:P.ink},grid:{left:48,right:130,top:30,bottom:44,...CONTAIN},tooltip:{...tip,trigger:"item",formatter:(p)=>p.data&&p.data.t||""},
 xAxis:{...axis,type:S.scale==="linear"?"value":S.scale,scale:S.scale==="linear",name:S.xName,nameLocation:"end",nameGap:8,nameTextStyle:{color:GREY,fontSize:11,align:"right",verticalAlign:"top",padding:[26,0,0,0]},axisLabel:{...axis.axisLabel,hideOverlap:true,showMinLabel:S.scale==="linear",showMaxLabel:S.scale==="linear",...(S.scale==="time"?{}:{formatter:fmt})},...(S.scale==="log"?{min:(e)=>e.min/1.5,max:(e)=>e.max*1.8}:{})},
 yAxis:{...axis,type:"value",name:S.yName||"Index score",min:S.yMin,max:S.yMax,nameTextStyle:{color:GREY,fontSize:11,align:"left",padding:[0,0,0,-30]}},
 series:[...S.links.map((l)=>({type:"line",data:l.p,showSymbol:false,silent:true,lineStyle:{color:active&&!l.h?dim(l):lab(l),width:l.h?2:1,opacity:l.h?1:active ? .25 : D ? .45 : .35},z:l.h?4:1})),
-...(S.frontier.length>1?[{type:"line",data:S.frontier,showSymbol:false,silent:true,lineStyle:{color:P.ink,width:1.4,opacity:active ? .3 : 1},z:2}]:[]),
-{type:"scatter",id:"marks",z:5,data:order.map((p)=>({value:p.v,name:p.n,id:p.id,t:p.t,symbolSize:active?(p.a?12:9):(p.f?11:9),itemStyle:{color:active&&!p.h?dim(p):lab(p),borderColor:active?(p.h?P.ink:P.bg):(p.f?P.ink:P.bg),borderWidth:active?(p.h?(p.a?1.8:1.2):1):(p.f?1.5:1.5),opacity:active&&!p.h?(D ? .55 : .6):(active||p.s||p.f?1:.8)},label:active?(p.a?{show:true,formatter:p.n,fontWeight:600,color:P.ink}:{show:p.h&&p.e!=="default",formatter:p.e.toUpperCase(),fontSize:9*fontScale,color:P.grey,backgroundColor:"transparent",textBorderColor:P.bg,textBorderWidth:3,distance:5}):{show:p.s,formatter:p.l??p.n}})),
+...(S.frontier.length>1?[{type:"line",data:S.frontier,showSymbol:false,silent:true,lineStyle:{color:S.scale==="time"?P.ink:P.ink2,width:1.4,opacity:active ? .3 : S.scale==="time"?1:.72},z:2}]:[]),
+{type:"scatter",id:"marks",z:5,data:order.map((p)=>({value:p.v,name:p.n,id:p.id,t:p.t,symbolSize:active?(p.a?12:9):(p.f?11:9),itemStyle:{color:active&&!p.h?dim(p):lab(p),borderColor:active?(p.h?P.ink:P.bg):(p.f?P.ink:P.bg),borderWidth:active?(p.h?(p.a?1.8:1.2):1):(p.f?1.5:1.5),opacity:active&&!p.h?(D ? .55 : .6):(active||p.s||p.f?1:.8)},label:active?(p.a?{show:true,formatter:p.n,fontWeight:600,color:P.ink}:{show:p.h&&p.e!=="default",formatter:p.e.toUpperCase(),fontSize:9*fontScale,color:P.grey,backgroundColor:"transparent",textBorderColor:P.bg,textBorderWidth:3,distance:5}):{show:p.s,formatter:p.l??p.n,color:(D?p.darkName:p.lightName)??P.ink}})),
 label:{position:"right",formatter:"{b}",fontSize:11.5*fontScale,color:P.ink,distance:7,textBorderColor:P.bg,textBorderWidth:3},labelLayout:scatterLabels,emphasis:{scale:1.4,label:{show:true,fontWeight:600,formatter:"{b}"}}}]},true);
 guides();`, 520, spec.grid !== false);
 }
