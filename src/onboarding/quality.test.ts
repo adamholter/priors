@@ -35,9 +35,10 @@ describe("benchmarkQuality", () => {
     expect(benchmarkQuality(snapshot([{ ...b, unit: "elo" }], [[b.id, "a", 1300]]))[0].saturation).toBe(50);
   });
 
-  it("dates TifinaghBench by its published results and identifies both automated grading steps", () => {
+  it("dates TifinaghBench by its public launch and identifies both automated grading steps", () => {
     const q = benchmarkQuality(snapshot([benchmark("tifinaghbench")], [], "2026-12-15"))[0];
-    expect(q).toMatchObject({ releaseDate: "2026-10-20", dateConfidence: "verified", recency: 100, objectivity: 70 });
+    expect(q).toMatchObject({ releaseDate: "2026-10-24", sourceUrl: "https://x.com/ItriCloudLabs/status/2113807147272225224", dateConfidence: "verified", recency: 100, objectivity: 70 });
+    expect(q.factors.find((f) => f.id === "recency")?.summary).toBe("52 days old");
     expect(q.factors.find((f) => f.id === "objectivity")?.summary).toBe("Automated checks + AI judge");
   });
 

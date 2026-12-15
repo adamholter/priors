@@ -159,7 +159,7 @@ const RELEASES: Record<string, { date: string; url: string }> = {
   "aa-frontiercode": { date: "2026-07-07", url: "https://cognition.com/blog/frontier-code-1.1" },
   "aa-harvey-lab-aa": { date: "2026-10-08", url: "https://artificialanalysis.ai/articles/harvey-lab-aa-v1-1" },
   "aa-robotics": { date: "2026-10-14", url: "https://artificialanalysis.ai/articles/aa-robotics" },
-  tifinaghbench: { date: "2026-10-20", url: "https://github.com/Itri-Cloud-Labs/TifinaghBench/commit/3a2d0f9b497f4c69083dd159a973f32a48bcf1a2" },
+  tifinaghbench: { date: "2026-10-24", url: "https://x.com/ItriCloudLabs/status/2113807147272225224" },
 };
 
 const SOURCE_URLS: Record<string, string> = {
