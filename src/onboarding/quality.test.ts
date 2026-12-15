@@ -20,6 +20,27 @@ function snapshot(benchmarks: Benchmark[], values: Array<[string, string, number
 }
 
 describe("benchmarkQuality", () => {
+  it("loses more headroom going from 80 to 90 than from 10 to 30 at the same spread", () => {
+    const score = (top: number) => benchmarkQuality(snapshot([benchmark("test")], [["test", "a", top - 10], ["test", "b", top]]))[0].saturation;
+    expect(score(80) - score(90)).toBeGreaterThan(score(10) - score(30));
+    expect([10, 30, 80, 90].map(score)).toEqual([77, 71, 30, 17]);
+  });
+
+  it("applies the curve to the mean of the best quarter after normalization", () => {
+    const b = { ...benchmark("loss"), higherIsBetter: false };
+    const q = benchmarkQuality(snapshot([b], [10, 30, 40, 50, 50, 60, 65, 70].map((v, i) => [b.id, String(i), v])))[0];
+    // The top two average 80. Room scores 36 and spread scores 60.
+    expect(q.saturation).toBe(42);
+    expect(q.factors[0].detail).toContain("36");
+    expect(benchmarkQuality(snapshot([{ ...b, unit: "elo" }], [[b.id, "a", 1300]]))[0].saturation).toBe(50);
+  });
+
+  it("dates TifinaghBench by its published results and identifies both automated grading steps", () => {
+    const q = benchmarkQuality(snapshot([benchmark("tifinaghbench")], [], "2026-12-15"))[0];
+    expect(q).toMatchObject({ releaseDate: "2026-10-20", dateConfidence: "verified", recency: 100, objectivity: 70 });
+    expect(q.factors.find((f) => f.id === "objectivity")?.summary).toBe("Automated checks + AI judge");
+  });
+
   it("does not let duplicate effort rows inflate headroom and spread", () => {
     const b = benchmark("simplebench");
     const base = benchmarkQuality(snapshot([b], [[b.id, "a@high", 40], [b.id, "b@low", 60]]))[0];

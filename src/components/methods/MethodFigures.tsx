@@ -132,10 +132,10 @@ export function RuleFigure({ id, rules, b }: { id: Part["id"]; rules: RuleData; 
   if (curve) body = <CurveRule id={id} rule={curve} values={rules[id as "recency"]} mark={factor?.x != null ? { x: factor.x, score: factor.score } : undefined} />;
   else if (id === "testSet") body = <Bars label="Test set scores: public 30, unknown 50, partly private 70, private 100. Sets replaced on a schedule: public 65, partly private 85."
     items={([["public", 30, 65], ["unknown", 50, undefined], ["partial", 70, 85], ["private", 100, undefined]] as const).map(([t, value, more]) => ({ name: pretty(t), value, more, on: b?.testSet === t && !(b.refreshed && more), moreOn: b?.testSet === t && !!b.refreshed && !!more, note: `${rules.testSet[t]}` }))} />;
-  else if (id === "objectivity") body = <Bars label="Grading scores: votes 40, one person 50, a panel of people 55, model judges 60, exact answers and tests 85." line={factor?.score}
-    items={[{ name: "Votes", value: 40 }, { name: "1 person", value: 50 }, { name: "Panel", value: 55 }, { name: "Model", value: 60 }, { name: "Tests", value: 85 }]} />;
+  else if (id === "objectivity") body = <Bars label="Grading scores for votes 40, one person 50, a panel of people 55, model judges 60, mixed methods 70, exact answers and tests 85." line={factor?.score}
+    items={[{ name: "Votes", value: 40 }, { name: "1 person", value: 50 }, { name: "Panel", value: 55 }, { name: "Model", value: 60 }, { name: "Mixed", value: 70 }, { name: "Tests", value: 85 }]} />;
   else return <div className="mfig mth-rule">{b ? (b.scores ? <Headroom b={b} /> : <p className="mth-note">{factor?.detail}</p>) : <>{rules.headroom.full && <Headroom b={rules.headroom.full} />}{rules.headroom.open && <Headroom b={rules.headroom.open} />}</>}</div>;
-  return <div className="mfig mth-rule">{body}{id === "testSet" && <p className="mth-note">Dashed: replaced on a schedule. Numbers under each: benchmarks of that kind.</p>}{id === "objectivity" && <p className="mth-note">Scores the labs report themselves lose 10. A few are set by hand.</p>}</div>;
+  return <div className="mfig mth-rule">{body}{id === "testSet" && <p className="mth-note">Dashed: replaced on a schedule. Numbers under each: benchmarks of that kind.</p>}</div>;
 }
 
 /** A part's rule at a glance, the size of a line of text. */

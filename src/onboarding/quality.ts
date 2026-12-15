@@ -47,10 +47,10 @@ export function sizeScore(size: BenchmarkSize | undefined): number {
  * answers, the line a benchmark page shows under its name.
  */
 export const QUALITY_FACTORS: { id: QualityFactorId; name: string; ask: string; how: string }[] = [
-  { id: "saturation", name: "Headroom", ask: "Can top models still improve on it?", how: "Room left at the top and spread between models. A benchmark near its ceiling, or where every model scores the same, tells little." },
+  { id: "saturation", name: "Headroom", ask: "Can top models still improve on it?", how: "We take each model's best score on a 0 to 100 scale and average the top quarter. For an average of m, room to improve scores 100 − m² / 100. A rise from 80 to 90 uses up more room than a rise from 10 to 30. Room counts for 75% and the gap between best and worst for 25%. A gap under 5 caps headroom at 35. Without a known scale or scores, we give 50." },
   { id: "testSet", name: "Test set", ask: "Could labs train on the questions?", how: `Whether the scored tasks are public. Private scores ${TEST_SET_SCORE.private}, partly private ${TEST_SET_SCORE.partial}, public ${TEST_SET_SCORE.public}, unknown ${TEST_SET_SCORE.unknown}. A set whose questions are replaced on a schedule scores higher (public ${REFRESHED_SCORE.public}, partly private ${REFRESHED_SCORE.partial}).` },
-  { id: "recency", name: "Recency", ask: "How new is it?", how: "How recently the benchmark was released. Full credit for 90 days, then falling to zero by about two years. Unknown dates score 50." },
-  { id: "objectivity", name: "Grading", ask: "How are answers scored?", how: `How objective the grading is: exact answers and tests score high (${GRADING_SCORE.automatic}), model judges ${GRADING_SCORE["llm-judge"]}, a panel of people ${GRADING_SCORE["human-judge"]}, one person alone ${GRADING_SCORE["author-judge"]}, votes ${GRADING_SCORE["human-votes"]}. Scores the labs report themselves lose ${-SELF_REPORTED}. A few are set by hand.` },
+  { id: "recency", name: "Recency", ask: "When did the benchmark come out?", how: "Time since this version came out estimates how long labs have had to optimize for it. The age of the subject matter has no effect. Full credit for 90 days, then falling to zero by about two years. Unknown dates score 50." },
+  { id: "objectivity", name: "Grading", ask: "How are answers scored?", how: `Exact answers and tests score ${GRADING_SCORE.automatic}, mixed methods ${GRADING_SCORE.mixed}, model judges ${GRADING_SCORE["llm-judge"]}, a panel of people ${GRADING_SCORE["human-judge"]}, one person alone ${GRADING_SCORE["author-judge"]}, votes ${GRADING_SCORE["human-votes"]}. Automated grading can still involve judgment when a model decides which answers count. Scores the labs report themselves lose ${-SELF_REPORTED}. A few are set by hand.` },
   { id: "frontier", name: "New models", ask: "How fast does it test new releases?", how: `How quickly it scores new models, measured from Priors' daily history: full credit for a model scored within ${FAST_DAYS} days of release, none after ${SLOW_DAYS} or never, with widely tested models counting most. Where too few new models have come out to tell, the share of today's 10 default lineup models it has measured.` },
   { id: "size", name: "Size", ask: "How many tasks is the score built on?", how: `How many tasks the leaderboard scores, and how many times each is run. A score on 30 questions moves a lot with luck; one on 1,000 does not. On a log scale: ${SIZE_NONE_AT} tasks score 0, 100 score 50, ${SIZE_FULL_AT.toLocaleString("en-US")} or more score 100. Repeat runs count less than new tasks (four runs per task count as twice the tasks), and arena votes count a tenth each. Unknown sizes score 50.` },
   { id: "efforts", name: "Efforts", ask: "Does it test each model at several reasoning efforts?", how: `Of the models it measured that come in more than one reasoning effort, the share it measured at two or more. Full credit at ${EFFORTS_FULL_AT}%; a benchmark with too few such models scores 50.` },
@@ -159,6 +159,7 @@ const RELEASES: Record<string, { date: string; url: string }> = {
   "aa-frontiercode": { date: "2026-07-07", url: "https://cognition.com/blog/frontier-code-1.1" },
   "aa-harvey-lab-aa": { date: "2026-10-08", url: "https://artificialanalysis.ai/articles/harvey-lab-aa-v1-1" },
   "aa-robotics": { date: "2026-10-14", url: "https://artificialanalysis.ai/articles/aa-robotics" },
+  tifinaghbench: { date: "2026-10-20", url: "https://github.com/Itri-Cloud-Labs/TifinaghBench/commit/3a2d0f9b497f4c69083dd159a973f32a48bcf1a2" },
 };
 
 const SOURCE_URLS: Record<string, string> = {
@@ -221,14 +222,6 @@ function normalizedValue(benchmark: Benchmark, value: number): number | undefine
 
 type QualityRow = { modelId: string; value: number; effort?: string };
 
-/** The mean normalized score of the top quarter of models, one score per model, or undefined when the unit cannot be normalized. */
-function topQuarter(benchmark: Benchmark, rows: QualityRow[]): number | undefined {
-  const byModel = new Map<string, number>();
-  for (const row of rows) { const v = normalizedValue(benchmark, row.value); if (v != null) byModel.set(row.modelId, Math.max(v, byModel.get(row.modelId) ?? -Infinity)); }
-  const scores = [...byModel.values()].sort((a, b) => a - b), top = scores.slice(Math.floor(scores.length * 0.75));
-  return top.length ? top.reduce((a, b) => a + b, 0) / top.length : undefined;
-}
-
 /** Reasoning efforts, as opposed to a model's one unnamed setting ("default"). */
 const isEffort = (e?: string) => !!e && e !== "default";
 
@@ -240,7 +233,7 @@ function effortsCoverage(rows: QualityRow[], multiEffort: Set<string>): { models
   return { models: seen.size, several, score: seen.size < 3 ? 50 : rounded((100 * several / seen.size) * (100 / EFFORTS_FULL_AT)) };
 }
 
-function saturationScore(benchmark: Benchmark, rows: QualityRow[]): number {
+function headroom(benchmark: Benchmark, rows: QualityRow[]): Pick<QualityFactor, "score" | "summary" | "detail"> {
   // Multiple effort/config rows for one model must not make the benchmark look more saturated.
   const byModel = new Map<string, number>();
   for (const row of rows) {
@@ -249,16 +242,21 @@ function saturationScore(benchmark: Benchmark, rows: QualityRow[]): number {
     byModel.set(row.modelId, Math.max(value, byModel.get(row.modelId) ?? -Infinity));
   }
   const scores = [...byModel.values()].sort((a, b) => a - b);
-  if (!scores.length) return 50;
-  // Saturation concerns the frontier cluster. Scores at or below 50 retain full discrimination credit.
+  if (!scores.length) return { score: 50, summary: "Unknown headroom", detail: "No scores on a known scale, so headroom stays at 50." };
   const frontier = scores.slice(Math.floor(scores.length * 0.75));
   const frontierMean = frontier.reduce((sum, value) => sum + value, 0) / frontier.length;
-  const headroom = 100 - frontierMean;
+  // A point near the ceiling consumes more room than a point near the floor.
+  const room = 100 - frontierMean ** 2 / 100;
   const spread = scores.length > 1 ? scores.at(-1)! - scores[0] : 0;
   // Mostly reward remaining headroom, but reserve credit for observed separation. A flat floor is
   // difficult rather than discriminative, while a flat ceiling is both saturated and flat.
-  const combined = headroom * 0.75 + spread * 0.25;
-  return rounded(spread < 5 ? Math.min(combined, 35) : combined);
+  const combined = room * 0.75 + spread * 0.25;
+  const show = (n: number) => Math.round(n * 10) / 10;
+  return {
+    score: rounded(spread < 5 ? Math.min(combined, 35) : combined),
+    summary: `Top quarter averages ${show(frontierMean)} of 100`,
+    detail: `We use each model's best score. The top quarter averages ${show(frontierMean)}. The formula 100 − average² / 100 gives ${show(room)} for room to improve, worth 75%. The ${show(spread)}-point gap between best and worst counts for 25%.${spread < 5 ? " A gap under 5 caps headroom at 35." : ""}`,
+  };
 }
 
 function objectivityScore(benchmark: Benchmark): number {
@@ -271,8 +269,8 @@ function objectivityScore(benchmark: Benchmark): number {
   return benchmark.unit === "percent" ? 80 : 65;
 }
 
-const GRADING_WORDS = { automatic: "Graded automatically (exact answers, tests or a programmatic check)", mixed: "Graded partly automatically and partly by judges", "llm-judge": "Graded by a model judge", "human-judge": "Graded by a panel of people", "author-judge": "Graded by hand by one person, the benchmark's author", "human-votes": "Ranked by people's votes" } as const;
-const GRADING_SHORT = { automatic: "Checked automatically", mixed: "Partly automatic", "llm-judge": "A model judges", "human-judge": "People judge", "author-judge": "One person judges", "human-votes": "People vote" } as const;
+const GRADING_WORDS = { automatic: "Graded automatically (exact answers, tests or a programmatic check)", mixed: "Uses a mix of grading methods", "llm-judge": "Graded by a model judge", "human-judge": "Graded by a panel of people", "author-judge": "Graded by hand by one person, the benchmark's author", "human-votes": "Ranked by people's votes" } as const;
+const GRADING_SHORT = { automatic: "Checked automatically", mixed: "Mixed methods", "llm-judge": "A model judges", "human-judge": "People judge", "author-judge": "One person judges", "human-votes": "People vote" } as const;
 const TEST_SET_NAME = { private: "Private", partial: "Partly private", public: "Public", unknown: "Unknown" } as const;
 const TEST_SET_WORDS = { private: "Private test set", partial: "Partly private test set", public: "Public test set", unknown: "Not known whether the test set is public" } as const;
 /** A researched date may be a month: the 15th stands in for the day. */
@@ -320,7 +318,7 @@ export function benchmarkQuality(snapshot: Snapshot, cohort: string[] = defaultL
     const facts = factsOf(benchmark), verified = RELEASES[benchmark.id], researched = verified ? undefined : fullDate(facts.released);
     const releaseDate = verified?.date ?? researched;
     const recency = recencyScore(snapshot.date, releaseDate);
-    const saturation = saturationScore(benchmark, rows);
+    const room = headroom(benchmark, rows), saturation = room.score;
     const objectivity = objectivityScore(benchmark);
     const testSet = facts.test ?? "unknown", testSetScore = (facts.refreshed ? REFRESHED_SCORE : TEST_SET_SCORE)[testSet];
     const measured = modelsMeasured(rows, llms);
@@ -337,26 +335,26 @@ export function benchmarkQuality(snapshot: Snapshot, cohort: string[] = defaultL
     const dateConfidence = verified ? "verified" as const : researched ? "researched" as const : "unknown" as const;
     // A board that averages efforts tested them, though only one score per model reaches the rows.
     const averaged = benchmark.effortBasis === "averaged";
-    const efforts = averaged ? { models: 0, several: 0, score: 100 } : effortsCoverage(rows, multiEffort), top = topQuarter(benchmark, rows);
+    const efforts = averaged ? { models: 0, several: 0, score: 100 } : effortsCoverage(rows, multiEffort);
     const size = sizeOf(benchmark), sizeValue = sizeScore(size), many = (n: number) => n.toLocaleString("en-US");
     const released = releaseDate ? new Date(`${releaseDate}T12:00:00Z`) : undefined, ageDays = released ? Math.round((Date.parse(snapshot.date) - released.getTime()) / 86_400_000) : undefined;
     const summaries: Record<QualityFactorId, string> = {
-      saturation: top != null ? `Top models average ${Math.round(top)} of 100` : saturation >= 70 ? "Plenty of room" : saturation >= 40 ? "Some room left" : "Little room left",
+      saturation: room.summary,
       testSet: `${TEST_SET_NAME[testSet]}${facts.refreshed ? ", refreshed" : ""}`,
       recency: released ? `${ageDays != null && ageDays < 60 ? `${Math.max(0, ageDays)} day${ageDays === 1 ? "" : "s"} old` : ageDays != null && ageDays < 730 ? `${Math.round(ageDays / 30.4)} months old` : `${Math.round((ageDays ?? 0) / 365)} years old`}` : "Release date unknown",
-      objectivity: OBJECTIVITY[benchmark.id] != null ? (objectivity >= 85 ? "Exact answers or tests" : objectivity >= 70 ? "Mostly checked automatically" : "Partly judged") : facts.grading ? GRADING_SHORT[facts.grading] : "Not researched",
+      objectivity: OBJECTIVITY[benchmark.id] != null ? (objectivity >= 85 ? "Exact answers or tests" : objectivity >= 70 ? "Mostly checked automatically" : "Partly judged") : facts.grading ? facts.gradingSummary ?? GRADING_SHORT[facts.grading] : "Not researched",
       frontier: added ? `${added.added} of ${added.of} new models${added.medianDays != null ? `, ${added.medianDays === 0 ? "same day" : `~${added.medianDays}d`}` : ""}` : frontier.total ? `${frontier.measured} of ${frontier.total} top models` : `${measured} models`,
-      size: !size ? "Size not known" : size.votes ? `${many(size.tasks)} votes` : `${many(size.tasks)} task${size.tasks === 1 ? "" : "s"}${size.runs ? ` × ${size.runs} runs` : ""}`,
+      size: !size ? "Size not known" : size.votes ? `${many(size.tasks)} votes` : `${many(size.tasks)} task${size.tasks === 1 ? "" : "s"}${size.runs ? ` × ${size.runs} run${size.runs === 1 ? "" : "s"}` : ""}`,
       efforts: averaged ? "Averages several efforts" : efforts.models < 3 ? "Too few models to tell" : efforts.several ? `${efforts.several} of ${efforts.models} models at 2+ efforts` : "One effort per model",
       breadth: `${measured} model${measured === 1 ? "" : "s"}`,
     };
     const details: Record<QualityFactorId, [score: number, detail: string]> = {
-      saturation: [saturation, "From the spread of published scores and the room left above the top quarter of models, one score per model."],
+      saturation: [saturation, room.detail],
       testSet: [testSetScore, `${TEST_SET_WORDS[testSet]}${facts.refreshed ? ", with questions replaced on a schedule" : ""}.${facts.testNote ? ` ${facts.testNote}` : ""}`],
       recency: [recency, releaseDate ? `Released ${facts.released && !verified && /^\d{4}-\d{2}$/.test(facts.released) ? facts.released : releaseDate}${dateConfidence === "researched" ? " (from the publisher's pages, not yet checked by hand)" : ""}.` : "Release date not known, so recency is held at 50."],
       objectivity: [objectivity, OBJECTIVITY[benchmark.id] != null ? "Set by hand from how answers are graded." : facts.grading ? `${facts.gradingNote ? facts.gradingNote.replace(/\.$/, "") : GRADING_WORDS[facts.grading]}${facts.selfReported ? "; labs report their own scores" : ""}.` : "Judged from its unit and description; the grading method has not been researched."],
       frontier: [frontierScore, added ? `Scored ${added.added} of the ${added.of} notable models released since Priors began watching it${added.medianDays != null ? `, typically ${added.medianDays === 0 ? "on release day" : `${added.medianDays} day${added.medianDays === 1 ? "" : "s"} after release`}` : ""}.` : frontier.total ? `Has measured ${frontier.measured} of today's ${frontier.total} default lineup models. Too few new models to time how quickly it adds them.` : `${measured} models measured.`],
-      size: [sizeValue, !size ? "How many tasks it scores has not been found, so this is held at 50." : size.votes ? `Built on ${many(size.tasks)} votes, counted as ${many(Math.round(size.tasks * SIZE_VOTE))} tasks.` : `Scores ${many(size.tasks)} task${size.tasks === 1 ? "" : "s"}${size.runs ? `, each run ${size.runs} times and averaged` : ""}.`],
+      size: [sizeValue, !size ? "How many tasks it scores has not been found, so this is held at 50." : size.votes ? `Built on ${many(size.tasks)} votes, counted as ${many(Math.round(size.tasks * SIZE_VOTE))} tasks.` : `Scores ${many(size.tasks)} task${size.tasks === 1 ? "" : "s"}${size.runs === 1 ? ", each run once" : size.runs ? `, each run ${size.runs} times and averaged` : ""}.`],
       efforts: [efforts.score, averaged ? "Runs each model at several reasoning efforts and publishes their average as one score." : efforts.models < 3 ? "Fewer than three of its models come in more than one reasoning effort, so this is held at 50." : `Measured ${efforts.several} of the ${efforts.models} models that come in more than one reasoning effort at two or more of them.`],
       breadth: [coverage, `${measured} model${measured === 1 ? "" : "s"} measured.`],
     };

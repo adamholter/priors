@@ -23,6 +23,8 @@ export interface BenchmarkFacts {
   /** First public release of this version, YYYY-MM-DD or YYYY-MM. `RELEASES` in quality.ts (hand-verified) wins over this. */
   released?: string;
   grading?: Grading;
+  /** Short label when the grading category alone would misdescribe the scoring process. */
+  gradingSummary?: string;
   /** One plain sentence on how answers are scored, shown in place of the generic wording when "mixed" or "automatic" would mislead. */
   gradingNote?: string;
   /** Labs report their own scores instead of the publisher running every model. */
@@ -429,7 +431,8 @@ const OVERRIDES: Record<string, BenchmarkFacts> = {
   tifinaghbench: {
     test: "private", testNote: "Itri Cloud Labs publishes the code and run summaries. The dictionary entries and individual questions are withheld pending permission.",
     testUrl: "https://github.com/Itri-Cloud-Labs/TifinaghBench#readme",
-    grading: "mixed", gradingNote: "A model judge checks English answers that miss an exact match and can award half credit. Tifinagh answers must match an accepted spelling after normalization.",
+    grading: "mixed", gradingSummary: "Automated checks + AI judge",
+    gradingNote: "All scoring is automatic. Tifinagh answers must match an accepted spelling after normalization. A model judge checks nonempty English answers that miss an exact match and can award half credit.",
   },
   hearingbench: { grading: "mixed", gradingNote: "Word and sentence clips are scored by rule; the other tiers are read and scored by Claude Opus 5.5." },
   // Added 2026-11-30: Adam's observational sycophancy bench from real agent logs; conversations stay private, counts are public.
