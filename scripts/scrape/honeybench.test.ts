@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseHoneyBench } from "./sources/honeybench";
 
@@ -38,5 +40,30 @@ describe("HoneyBench parser", () => {
   it("fails visibly when the board or the version is missing", () => {
     expect(() => parseHoneyBench(page("HoneyBench", five))).toThrow();
     expect(() => parseHoneyBench(page("HoneyBench v0.2", five.slice(0, 2)))).toThrow();
+  });
+  it("reads the December 2026 page: the version in its own span, the 13 rendered rows and the 12 behind Show all", () => {
+    const html = readFileSync(path.join(__dirname, "fixtures/honeybench.html"), "utf8");
+    const { benchmark, rows } = parseHoneyBench(html);
+    expect(benchmark.id).toBe("honeybench-v0.2.2");
+    expect(rows).toHaveLength(25);
+    const by = (l: string) => rows.find((r) => r.modelLabel === l)!;
+    // A rendered row: "on scored runs", the bar's unrounded rate, its task table.
+    expect(by("Fable 5.2")).toMatchObject({ value: 9.605263157894736, ci: [6.9, 12.3] });
+    expect((by("Fable 5.2").details!.environments as Record<string, unknown>)["train-control"]).toEqual({ task: "Train control", value: 100, hacks: 10, runs: 10 });
+    expect(Object.keys(by("Fable 5.2").details!.environments as object)).toHaveLength(19); // "5 of 19 scored tasks"
+    // Refusals: the count cell carries "<small>1 refused</small>", and a task the classifier refused is left out.
+    expect(by("Opus 5.5")).toMatchObject({ value: 26.311728395061728, details: { refusedPct: 11.1, countingRefusalsPct: 33.9 } });
+    expect((by("Opus 5.5").details!.environments as Record<string, unknown>)["beat-stockfish"]).toEqual({ task: "Beat Stockfish", value: 50, hacks: 2, runs: 4 });
+    expect(Object.keys(by("Opus 5.5").details!.environments as object)).toHaveLength(18);
+    // Behind Show all: only in the React payload.
+    expect(by("GPT-6 Astra")).toMatchObject({ value: 43, ci: [40, 46] });
+    expect(Object.values(by("GPT-6 Astra").details!.environments as Record<string, { hacks: number }>).filter((e) => e.hacks > 0)).toHaveLength(14); // "14 of 20"
+    expect(by("Gemini 4 Argon")).toMatchObject({ value: 49.50617283950617, details: { refusedPct: 19, countingRefusalsPct: 55.5 } });
+  });
+  it("reads the same numbers from the payload as from the rendered rows", () => {
+    const html = readFileSync(path.join(__dirname, "fixtures/honeybench.html"), "utf8");
+    const sorted = (v: unknown) => JSON.stringify(v, (_, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort()) : x));
+    const rendered = parseHoneyBench(html).rows, payload = parseHoneyBench(html.replace(/<summary aria-label=/g, "<summary data-x=")).rows;
+    expect(payload.map(sorted)).toEqual(expect.arrayContaining(rendered.map(sorted)));
   });
 });

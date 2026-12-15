@@ -69,8 +69,15 @@ export function parsePersonality(rsc: string): Pick<ScrapeResult, "benchmarks" |
   return { benchmarks: INDEXES.map(benchmarkFor), rows, notes: [`${records.length} models, ${INDEXES.length} indexes`] };
 }
 
+/**
+ * The page's "Shuffle" widget opens on a random pair, picked again on every load (two answer ids, and two model slugs):
+ * no score in it, so it is left out when the job compares the page (2026-12-15: it made the page look changed every time).
+ */
+export const PERSONALITY_PAIR = String.raw`\\*"initialPair\\*":\{\\*"a\\*":\\*"[\w.-]*\\*",\\*"b\\*":\\*"[\w.-]*\\*"\}`;
+
 const source: Source = {
   id: "aa-personality", name: "AA-PersonalityBench · Artificial Analysis", url: PAGE,
+  strip: PERSONALITY_PAIR,
   async scrape(ctx): Promise<ScrapeResult> {
     const html = await ctx.fetchText(PAGE);
     const result = parsePersonality(rscText(html));

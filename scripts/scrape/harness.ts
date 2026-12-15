@@ -8,6 +8,11 @@ const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (
 
 export const RAW_DIR = path.resolve(process.cwd(), "data/raw");
 
+/** The most a page read may take, loading included (the load alone may take 90 s). */
+export const PAGE_MS = 180_000;
+/** How long a page's recording waits, after the source has read the page, for response bodies still coming. */
+const BODIES_MS = 15_000;
+
 let browserPromise: Promise<import("playwright").Browser> | undefined;
 function sharedBrowser(): Promise<import("playwright").Browser> {
   browserPromise ??= import("playwright").then(({ chromium }) => chromium.launch());
@@ -58,14 +63,27 @@ export function makeContext(sourceId: string, log = (m: string) => console.log(`
             recordPageResponse(rec, { url: res.url(), method: req.method(), type: req.resourceType(), status: res.status(), requestHeaders, responseHeaders, body: () => res.body() }, url)).catch(() => {}));
         });
       }
+      // Some Playwright calls have no timeout of their own (a response body, page.evaluate). On 2026-12-15 one body on
+      // Terminal-Bench's page never came, and the run waited 8 hours with launchd starting no other. Closing the context
+      // rejects whatever is still waiting, so a stuck page fails its source instead.
+      let stuck = false;
+      const deadline = setTimeout(() => { stuck = true; context.close().catch(() => {}); }, PAGE_MS);
       try {
         const page = await context.newPage();
         if (rec) page.on("websocket", (ws) => { try { rec.unprobeable.add(`page stream from ${new URL(ws.url()).host}`); } catch { /* not a URL */ } });
         await page.goto(url, { waitUntil: opts?.waitUntil ?? "networkidle", timeout: 90_000 });
         const out = await fn(page);
-        await Promise.all(seen);
+        // A source that caught the closing itself may hold half a page: never use it.
+        if (stuck) throw new Error("closed");
+        // The recording waits a short while for bodies still coming; one that never comes is left out, like a response the page dropped.
+        let wait: NodeJS.Timeout | undefined;
+        await Promise.race([Promise.all(seen), new Promise((r) => { wait = setTimeout(r, BODIES_MS); })]);
+        clearTimeout(wait);
         return out;
-      } finally { await context.close(); }
+      } catch (e) {
+        if (stuck) throw new Error(`page still open after ${PAGE_MS / 1000}s: ${url}`);
+        throw e;
+      } finally { clearTimeout(deadline); await context.close(); }
     },
   };
 }

@@ -25,6 +25,7 @@ import type { Benchmark, BenchmarkCategory, BenchmarkUnit, RawRow, ScrapeContext
 import { fitIndexWeights } from "../aa-weights";
 import { resolveAAIdentity } from "../aa-identity";
 import { pendingPreviews } from "../aa-preview";
+import { PERSONALITY_PAIR } from "./aa-personality";
 import { aaProviderRows } from "../../../src/data/providers";
 
 const ORIGIN = "https://artificialanalysis.ai";
@@ -376,6 +377,8 @@ const source: Source = {
   id: "aa",
   name: "Artificial Analysis",
   url: `${ORIGIN}/models`,
+  // It reads the AA-PersonalityBench page too, whose opening pair is picked again on every load (sources/aa-personality.ts).
+  strip: PERSONALITY_PAIR,
   async scrape(ctx: ScrapeContext): Promise<ScrapeResult> {
     const raw: Record<string, string> = {};
     const notes: string[] = [];

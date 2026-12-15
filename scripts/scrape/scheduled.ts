@@ -18,6 +18,8 @@ import { cacheDir } from "./source-cache";
 export const NEEDS_SHELL = 75;
 /** The shell's part of an ordinary run before this process starts (measured: bash, cd, two tests), counted in the run's time. */
 const WRAPPER_MS = 25;
+/** No run takes this long (the longest real one, a first run of the day that published, took 6.5 min): one that does is stuck. */
+const STUCK_MS = 30 * 60_000;
 
 const read = (file: string) => { try { return readFileSync(file, "utf8"); } catch { return ""; } };
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -95,6 +97,13 @@ export async function scheduled(args: string[]): Promise<number> {
   console.log(`== ${isoLocal(now)} scrape ${date}${only?.length ? ` (${only.join(",")})` : ""}`);
   const lines: string[] = [], print = console.log;
   console.log = (...a: unknown[]) => { const l = a.join(" "); lines.push(l); print(l); };
+  // launchd starts no run while one is going, so a stuck run stops the scrape until someone notices (2026-12-15: 8 hours).
+  const stuck = setTimeout(() => {
+    print(`The run failed: still going after ${STUCK_MS / 60_000} min, so it was stopped for the next run to start.`);
+    notify(`Priors scrape for ${date} was stuck and was stopped — see logs/scrape.log`);
+    process.exit(1);
+  }, STUCK_MS);
+  stuck.unref();
   const { runJob } = await import("./job");
   let exit = 1, quiet = "";
   try {
@@ -115,6 +124,7 @@ export async function scheduled(args: string[]): Promise<number> {
     print(`The run failed: ${e instanceof Error ? e.stack ?? e.message : e}`);
     notify(`Priors scrape failed for ${date} — see logs/scrape.log`);
   }
+  clearTimeout(stuck);
   console.log = print;
   console.log(`== done ${isoLocal()}${quiet}`);
   return exit;
