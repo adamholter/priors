@@ -1,3 +1,5 @@
+import { matchesETag } from "./etag";
+
 const SHARED_MAX_AGE = /(?:^|[,\s])s-maxage=(\d+)/i, STALE = /stale-while-revalidate=(\d+)/i;
 
 /** Pages rendered the same for every anonymous visitor. Their HTML goes through the edge too; the rest answers to its own cache headers. */
@@ -29,7 +31,7 @@ function forVisitor(response: Response, state: "hit" | "stale" | "miss"): Respon
 /** The browser already holds this version: answer without the body. */
 function revalidated(request: Request, response: Response): Response {
   const tag = response.headers.get("etag");
-  return tag && request.headers.get("if-none-match") === tag ? new Response(null, { status: 304, headers: response.headers }) : response;
+  return tag && matchesETag(request, tag) ? new Response(null, { status: 304, headers: response.headers }) : response;
 }
 
 /** A copy for the Cache API, or nothing when the response isn't shareable. `fresh` seconds serve as they are, `stale` more serve while a new copy is fetched. */

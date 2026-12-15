@@ -1,3 +1,4 @@
+import { observationsOf } from "../data/columns";
 import type { CostBasis } from "../data/subscription";
 import { defaultTimeSource, taskMetricData, taskMetricDescription, type TaskMetricSource } from "../data/task-metrics";
 import { onAaPerformanceV3 } from "../data/series-breaks";
@@ -68,14 +69,13 @@ export function modelLabel(r: RankedVariant) {
 /** Gallery panel definitions — shared between the client gallery and share cards.
  *  `estimated` (IndexResult.estimated, effort-filtered like `ranked`) joins the release-date chart only: models the index cannot score, placed in time on an estimated score. */
 export function metricPanels(snapshot: Snapshot, ranked: RankedVariant[], timeSource: TaskMetricSource = defaultTimeSource(snapshot), estimated: RankedVariant[] = []): MetricPanel[] {
-  const obs = new Map<string, Map<string, Observation>>();
-  for (const o of snapshot.observations) {
-    const b = obs.get(o.benchmarkId) ?? obs.set(o.benchmarkId, new Map()).get(o.benchmarkId)!;
-    b.set(o.variantId, o);
-  }
-
-  const at = (benchId: string, pick: (o: Observation) => number | undefined = (o) => o.value) => (rows: RankedVariant[]): MetricPoint[] =>
-    rows.flatMap((r) => { const o = obs.get(benchId)?.get(r.variant.id); const x = o && pick(o); return x != null && Number.isFinite(x) && x > 0 ? [{ x, r }] : []; });
+  const at = (benchId: string, pick: (o: Observation) => number | undefined = (o) => o.value) => {
+    // Keep the last reading per variant, in scrape order, just for the panels we draw.
+    const obs = new Map<string, Observation>();
+    for (const o of observationsOf(snapshot, benchId)) obs.set(o.variantId, o);
+    return (rows: RankedVariant[]): MetricPoint[] =>
+      rows.flatMap((r) => { const o = obs.get(r.variant.id); const x = o && pick(o); return x != null && Number.isFinite(x) && x > 0 ? [{ x, r }] : []; });
+  };
 
   const panels: MetricPanel[] = [];
   const iiId = snapshot.benchmarks.filter((b) => b.id.startsWith("aa-intelligence-index")).sort((a, b) => b.id.localeCompare(a.id))[0]?.id;
@@ -110,9 +110,10 @@ export function metricPanels(snapshot: Snapshot, ranked: RankedVariant[], timeSo
     panels.push({ id: "uptime", title: "Uptime", desc: "OpenRouter provider uptime, trailing 7 days", chart: { better: "higher", points: nines, xLabel: "", xName: "Uptime (%)", formatX: (t) => `${parseFloat((100 - 10 ** -t).toFixed(3))}%`, formatValue: fmt("%"), aria: "Index score versus OpenRouter uptime", defaultKind: "bars", zoomAxis: true } });
   }
   // Model-level (no effort): one point per model, on its best-scoring ranked variant.
+  const shares = observationsOf(snapshot, "t3-usage-share");
   const usageByModel = new Map<string, number>();
   const variantModel = new Map(snapshot.variants.map((v) => [v.id, v.modelId]));
-  for (const o of snapshot.observations) if (o.benchmarkId === "t3-usage-share" && o.value > 0) { const m = variantModel.get(o.variantId) ?? o.variantId.split("@")[0]; usageByModel.set(m, Math.max(usageByModel.get(m) ?? 0, o.value)); }
+  for (const o of shares) if (o.value > 0) { const m = variantModel.get(o.variantId) ?? o.variantId.split("@")[0]; usageByModel.set(m, Math.max(usageByModel.get(m) ?? 0, o.value)); }
   const usage = (rows: RankedVariant[]): MetricPoint[] => {
     const best = new Map<string, RankedVariant>();
     for (const r of rows) if (usageByModel.has(r.model.id) && (!best.has(r.model.id) || r.score > best.get(r.model.id)!.score)) best.set(r.model.id, r);
@@ -120,7 +121,7 @@ export function metricPanels(snapshot: Snapshot, ranked: RankedVariant[], timeSo
   };
   if (has(usage)) {
     const pct = (x: number) => `${x >= 10 ? x.toFixed(0) : x >= 0.1 ? x.toFixed(1) : x.toFixed(2)}%`;
-    const window = snapshot.observations.find((o) => o.benchmarkId === "t3-usage-share")?.details?.window;
+    const window = shares[0]?.details?.window;
     panels.push({ id: "usage", title: "Usage", desc: `share of turns sent in T3 Code${typeof window === "string" ? `, ${window}` : ""} · T3 Code's telemetry`, chart: { better: "higher", points: usage, xLabel: "%", xName: "Share of T3 Code turns (%)", scale: "log", formatX: pct, formatValue: pct, aria: "Index score versus T3 Code usage share", defaultKind: "bars" } });
   }
   return panels;

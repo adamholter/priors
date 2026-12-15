@@ -29,7 +29,7 @@ describe("edgeCached", () => {
     t.origin.mockImplementation(async () => new Response("body", { headers: { "cache-control": "public, max-age=0, s-maxage=60", etag: '"v1"' } }));
     await t.go("https://x.test/api/snapshot?view=core");
     await Promise.all(t.work);
-    const same = await t.go("https://x.test/api/snapshot?view=core", { headers: { "user-agent": CHROME, "if-none-match": '"v1"' } });
+    const same = await t.go("https://x.test/api/snapshot?view=core", { headers: { "user-agent": CHROME, "if-none-match": 'W/"v1"' } });
     expect(same.status).toBe(304);
     expect(same.headers.get("etag")).toBe('"v1"');
     expect(await same.text()).toBe("");

@@ -5,13 +5,27 @@ import { NextResponse } from "next/server";
 import { loadSnapshot } from "@/data/load";
 import { clientSnapshot, coreSnapshot } from "@/data/client-snapshot";
 import { packSnapshot } from "@/data/packed-snapshot";
+import type { Snapshot } from "@/data/types";
 import { DATA_TAG_HEADER } from "@/lib/data-cache-tag";
+import { matchesETag } from "@/lib/etag";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const run = promisify(execFile);
 const state = globalThis as typeof globalThis & { priorsRefresh?: Promise<void> };
 const localRefresh = process.env.NODE_ENV === "development" && !process.env.VERCEL;
+
+// loadSnapshot shares immutable objects until the data changes. Reuse the encoded bytes
+// while that object lives, with a fresh response stream (and CDN compression) per request.
+const packedBodies = new WeakMap<Snapshot, ArrayBuffer>();
+function packedBody(snapshot: Snapshot) {
+  let bytes = packedBodies.get(snapshot);
+  if (!bytes) {
+    bytes = new TextEncoder().encode(JSON.stringify({ snapshot: packSnapshot(coreSnapshot(snapshot)) })).buffer;
+    packedBodies.set(snapshot, bytes);
+  }
+  return bytes;
+}
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -28,8 +42,10 @@ export async function GET(req: Request) {
     const packed = url.searchParams.get("packed") === "2", cache = "public, max-age=0, s-maxage=60, stale-while-revalidate=300";
     // The same data as last time costs a returning visitor nothing but this answer.
     const etag = `"${snapshot.generatedAt}${packed ? "-p2" : ""}"`;
-    if (req.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers: { ETag: etag, "Cache-Control": cache, ...DATA_TAG_HEADER } });
-    return NextResponse.json({ snapshot: packed ? packSnapshot(coreSnapshot(snapshot)) : clientSnapshot(snapshot) }, { headers: { ETag: etag, "Cache-Control": cache, ...DATA_TAG_HEADER } });
+    const headers = { ETag: etag, "Cache-Control": cache, ...DATA_TAG_HEADER };
+    if (matchesETag(req, etag)) return new Response(null, { status: 304, headers });
+    if (packed) return new Response(packedBody(snapshot), { headers: { ...headers, "Content-Type": "application/json" } });
+    return NextResponse.json({ snapshot: clientSnapshot(snapshot) }, { headers });
   }
   return NextResponse.json({ snapshot, refreshing: !!state.priorsRefresh, canRefresh: localRefresh }, { headers: { "Cache-Control": "no-store" } });
 }

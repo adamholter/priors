@@ -1,3 +1,4 @@
+import type { Snapshot } from "@/data/types";
 import { preload } from "react-dom";
 import type { Metadata } from "next";
 import { framedSize, linkFrame } from "@/lib/og-chart";
@@ -52,12 +53,17 @@ export async function generateMetadata({ searchParams }: PageProps<"/builder">):
 }
 
 /** The top of the default ranking, in the HTML: on slow 4G the dataset takes about 8 seconds, and this is most of what a first visit came for. */
+const previews = new WeakMap<Snapshot, RankingPreview>();
 async function rankingPreview(): Promise<RankingPreview | undefined> {
   const snapshot = await loadSnapshot();
   if (!snapshot) return undefined;
+  const cached = previews.get(snapshot);
+  if (cached) return cached;
   const mix = aaIndexMix(snapshot), color = new Map(snapshot.labs.map((l) => [l.id, l.color]));
   const rows = rankingRows(computeIndex(snapshot, { ...mix, variants: "all" }, DATA_PAGE_VIEW).ranked, mix).slice(0, 20);
-  return { name: mix.name, rows: rows.map((r) => ({ id: r.model.id, rank: r.rank, name: r.model.name, score: r.score, color: color.get(r.model.labId) ?? "var(--grey)" })) };
+  const preview = { name: mix.name, rows: rows.map((r) => ({ id: r.model.id, rank: r.rank, name: r.model.name, score: r.score, color: color.get(r.model.labId) ?? "var(--grey)" })) };
+  previews.set(snapshot, preview);
+  return preview;
 }
 
 export default async function Home({ searchParams }: PageProps<"/builder">) {

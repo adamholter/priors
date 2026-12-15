@@ -36,13 +36,18 @@ function useInk(texts: string[], sizes: number[]) {
   useLayoutEffect(() => {
     const el = probe.current;
     if (!el) return;
-    const line = document.createElement("span");
-    line.className = "cl-rule";
-    line.append(...texts.map((text) => { const word = document.createElement("span"); word.textContent = text; return word; }));
-    el.after(line);
+    // Insert every size together so the first width read lays out the whole batch.
+    const lines = sizes.map((size) => {
+      const line = document.createElement("span");
+      line.className = "cl-rule";
+      line.style.fontSize = size + "px";
+      line.append(...texts.map((text) => { const word = document.createElement("span"); word.textContent = text; return word; }));
+      return line;
+    });
+    el.after(...lines);
     const at = new Map<string, number>();
-    for (const size of sizes) { line.style.fontSize = `${size}px`; [...line.children].forEach((c, i) => at.set(`${size}|${texts[i]}`, c.getBoundingClientRect().width)); }
-    line.remove();
+    lines.forEach((line, n) => [...line.children].forEach((c, i) => at.set(`${sizes[n]}|${texts[i]}`, c.getBoundingClientRect().width)));
+    lines.forEach((line) => line.remove());
     setInk((was) => ({ stamp: was.stamp + 1, at }));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key holds the texts and the sizes
   }, [key]);
