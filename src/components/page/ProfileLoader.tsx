@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { readCoreSnapshot } from "@/data/packed-snapshot";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { Snapshot } from "@/data/types";
 import { mergeImports } from "@/lib/import-merge";
 import { findTab } from "@/lib/page-layout";
@@ -10,7 +10,7 @@ import { useTheme } from "../Theme";
 import { SettingsButton } from "../SiteSettings";
 import { Wordmark } from "../Wordmark";
 import { IndexPage, VisitorBanner, type Profile } from "./IndexPage";
-import { snapshotVersionChanged } from "./profile-version";
+import { watchSnapshot } from "../snapshot-sync";
 import { avatarSrc } from "@/lib/avatar";
 
 /** Render the profile identity immediately, then load calculation rows for its charts. */
@@ -22,7 +22,6 @@ export function ProfileLoader({ profile, version, edit, tab, linkedHighlight, li
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
-  const currentVersion = useRef(version);
   useEffect(() => {
     const controller = new AbortController();
     fetch(`/api/snapshot?view=core&packed=2&version=${encodeURIComponent(version)}`, { signal: controller.signal })
@@ -41,41 +40,14 @@ export function ProfileLoader({ profile, version, edit, tab, linkedHighlight, li
       .catch((cause) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Could not load benchmark data."); });
     return () => controller.abort();
   }, [version, profile.imports, retry]);
+  const loadedVersion = snapshot?.generatedAt;
   useEffect(() => {
-    let checking = false;
-    let loading = false;
-    let disposed = false;
-    let controller: AbortController | undefined;
-    const loadLatest = async () => {
-      if (loading || disposed) return;
-      loading = true;
-      controller = new AbortController();
-      try {
-        const response = await fetch("/api/snapshot?view=core&packed=2", { signal: controller.signal, cache: "no-store" });
-        if (!response.ok) return;
-        const latest = await readCoreSnapshot(response);
-        if (!controller.signal.aborted && snapshotVersionChanged(currentVersion.current, latest.generatedAt)) {
-          currentVersion.current = latest.generatedAt;
-          setSnapshot(mergeImports(latest, profile.imports ?? []).snapshot);
-        }
-      } catch { /* Keep the current page if a background refresh fails. */ }
-      finally { loading = false; }
-    };
-    const checkVersion = async () => {
-      if (document.visibilityState !== "visible" || checking || disposed) return;
-      checking = true;
-      try {
-        const response = await fetch("/api/snapshot?view=meta", { cache: "no-store" });
-        if (!response.ok) return;
-        const meta = await response.json();
-        if (snapshotVersionChanged(currentVersion.current, meta.generatedAt)) await loadLatest();
-      } catch { /* A later visibility or timer check can retry. */ }
-      finally { checking = false; }
-    };
-    const interval = window.setInterval(checkVersion, 30 * 60 * 1000);
-    document.addEventListener("visibilitychange", checkVersion);
-    return () => { disposed = true; window.clearInterval(interval); document.removeEventListener("visibilitychange", checkVersion); controller?.abort(); };
-  }, [version, profile.imports]);
+    if (!loadedVersion) return;
+    return watchSnapshot({
+      version: loadedVersion, interval: 30 * 60_000, immediate: false,
+      onSnapshot: fresh => setSnapshot(mergeImports(fresh, profile.imports ?? []).snapshot),
+    });
+  }, [loadedVersion, profile.imports]);
   if (snapshot) return <IndexPage profile={profile} snapshot={snapshot} edit={edit} tab={tab} linkedHighlight={linkedHighlight} linkedView={linkedView} />;
   const preset = resolvePreset(profile.theme, siteDark);
   const surface = preset.bg;
