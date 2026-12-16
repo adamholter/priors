@@ -28,7 +28,7 @@ The harness simulates page visibility and navigator connectivity, advances one s
 ## Behavior
 
 - The builder checks once a minute when visible and online. Profiles keep their 30-minute schedule and pinned initial request. Both check on becoming visible or reconnecting.
-- Concurrent metadata requests in a tab share one promise. Refreshes in a tab share a promise per version. A successful update replaces the five-minute navigation cache. The client treats generation timestamps as increasing and ignores older results.
+- Concurrent metadata requests in a tab share one promise. Refreshes in a tab share a promise per version. A successful update replaces the five-minute navigation cache. A different server version triggers an update even if its timestamp is earlier. Request order protects the tab cache from late responses.
 - Across same-origin tabs, a Web Lock serializes refreshes. Cache Storage holds a single public packed response. A tab can reuse it for five minutes after the server confirms the exact version. The entry may remain on disk until overwritten or evicted. BroadcastChannel sends a timestamp hint, never a user's custom data.
 - If locks or storage are unavailable, each tab can fetch independently. Without BroadcastChannel, scheduled checks and return events still work. In-flight requests may finish while hidden.
 - Failed background checks retry after approximately one minute, doubling with jitter up to ten minutes. Returning or reconnecting triggers an immediate check. The last successful ranking remains displayed.
@@ -69,3 +69,9 @@ Both experiments retained 16 metadata attempts and one update download in the th
 | Lower dataset preload priority | 6 | /builder | 560 → 594 | 2253 → 2518.5 |
 
 The split reduced JavaScript referenced by the initial HTML from 464 to 244 KiB but delayed the first interactive ranking row. Lower preload priority delayed the dataset by roughly half a second on both routes. Compare each experiment only with its concurrent sync control.
+
+## Rollback verification
+
+A separate Chromium check (`node scripts/verify/profile-refresh.mjs`) uses a published profile served from a local Convex fixture. It verified the pinned initial request, a scheduled update after 30 minutes, and a return to the original version after a second tab announced a rollback. The profile checked metadata before requesting the older version. Its imported source remained present at each step. This covers the public profile view. It does not exercise sign-in or editing.
+
+A unit regression test also verified that a delayed response cannot undo a completed rollback. The three-tab builder scenario was repeated once after this fix with the same counts as above.

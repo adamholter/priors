@@ -2,7 +2,7 @@
 
 ## Routes
 
-Published profiles keep their version-pinned initial load. While visible and online they check the snapshot every 30 minutes, on return, on reconnect and when another tab announces a newer version. After a successful refresh the page reapplies its own imports. An unsuccessful refresh leaves the existing page in place.
+Published profiles keep their version-pinned initial load. While visible and online they check the snapshot every 30 minutes, on return, on reconnect and when another tab announces a different version. The server confirms version changes in either direction, including rollbacks. After a successful refresh the page reapplies its own imports. An unsuccessful refresh leaves the existing page in place.
 
 | Route | What it is |
 | --- | --- |

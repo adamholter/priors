@@ -5,14 +5,16 @@ const CORE = "/api/snapshot?view=core&packed=2";
 const CHANNEL = "priors:core-p2";
 const FRESH_MS = 5 * 60_000;
 type Meta = { generatedAt: string; refreshing: boolean; canRefresh: boolean };
-let cached: { at: number; snapshot: Snapshot } | undefined;
+let sequence = 0;
+let cached: { order: number; at: number; snapshot: Snapshot } | undefined;
 const pending = new Map<string, Promise<Snapshot>>();
 let checking: Promise<Meta> | undefined;
 
 // Only raw public snapshots belong here. Imports and pricing overrides stay in the page.
-export function rememberSnapshot(snapshot: Snapshot) {
-  if (cached && Date.parse(cached.snapshot.generatedAt) > Date.parse(snapshot.generatedAt)) return cached.snapshot;
-  cached = { at: Date.now(), snapshot };
+// A rollback changes the version backwards. Order writes by request start, not dataset date.
+export function rememberSnapshot(snapshot: Snapshot, order = ++sequence) {
+  if (cached && cached.order > order) return cached.snapshot;
+  cached = { order, at: Date.now(), snapshot };
   return snapshot;
 }
 
@@ -68,11 +70,12 @@ export function loadCoreSnapshot(version = ""): Promise<Snapshot> {
     return Promise.resolve(cached.snapshot);
   const existing = pending.get(version);
   if (existing) return existing;
+  const order = ++sequence;
   const request = version ? coordinatedUpdate(version) : fetch(CORE).then(r => {
     if (!r.ok) throw Error("Could not load benchmark data.");
     return readCoreSnapshot(r);
   });
-  const result = request.then(rememberSnapshot).finally(() => pending.delete(version));
+  const result = request.then(snapshot => rememberSnapshot(snapshot, order)).finally(() => pending.delete(version));
   pending.set(version, result);
   return result;
 }
@@ -100,7 +103,7 @@ export function watchSnapshot({ version, interval, immediate, onSnapshot, onMeta
       const meta = await metadata();
       if (!active()) return;
       onMeta?.(meta);
-      if (Date.parse(meta.generatedAt) > Date.parse(version)) {
+      if (meta.generatedAt !== version) {
         const fresh = await loadCoreSnapshot(meta.generatedAt);
         if (!active()) return;
         version = fresh.generatedAt;
@@ -114,7 +117,7 @@ export function watchSnapshot({ version, interval, immediate, onSnapshot, onMeta
   try {
     channel = new BroadcastChannel(CHANNEL);
     channel.onmessage = ({ data }) => {
-      if (typeof data === "string" && Date.parse(data) > Date.parse(version)) void check();
+      if (typeof data === "string" && data !== version && Number.isFinite(Date.parse(data))) void check();
     };
   } catch { /* Polling works without cross-tab notifications. */ }
   document.addEventListener("visibilitychange", check);

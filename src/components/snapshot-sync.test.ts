@@ -126,3 +126,17 @@ it("falls back to a normal fetch if cross-tab storage is blocked", async () => {
   expect((await sync.loadCoreSnapshot(second)).generatedAt).toBe(second);
   expect(request).toHaveBeenCalledTimes(1);
 });
+
+it("accepts a server-confirmed rollback and ignores a late response from before it", async () => {
+  sync.rememberSnapshot({ generatedAt: second } as Snapshot);
+  const slow = Promise.withResolvers<Response>();
+  request.mockImplementation(async url => String(url).includes("view=meta") ? meta(first) : String(url).includes(encodeURIComponent(third)) ? slow.promise : core(first));
+  const earlier = sync.loadCoreSnapshot(third);
+  const changed = vi.fn();
+  stop = sync.watchSnapshot({ version: second, interval: 60000, immediate: true, onSnapshot: changed });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(changed).toHaveBeenCalledWith({ generatedAt: first });
+  slow.resolve(core(third));
+  expect((await earlier).generatedAt).toBe(first);
+  expect((await sync.loadCoreSnapshot()).generatedAt).toBe(first);
+});
