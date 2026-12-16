@@ -139,6 +139,10 @@ Errors: `capture_exceptions` sends uncaught errors to PostHog error tracking, an
 
 ## Browser storage
 
+On a live snapshot change, same-origin tabs use a Web Lock and one Cache Storage entry (`priors:core-p2`) for the public packed response. Tabs can reuse it for five minutes after checking the version against server metadata. The entry is overwritten on the next download and may remain on disk until replaced or evicted. BroadcastChannel messages contain only the generation timestamp. Unavailable storage or locks fall back to per-tab downloads. Initial page loads retain their existing preload and fetch paths. Local imports, profile imports and pricing preferences are applied after loading.
+
+To test published profile refreshes, run `node scripts/verify/profile-refresh.mjs` after a production build made without `NEXT_PUBLIC_CONVEX_URL`. It starts the app and a local Convex query fixture on ephemeral loopback ports. Chromium checks the pinned load, 30-minute refresh, rollback notification and imported source on a public profile. No sign-in is required.
+
 The ranking cookie `__Host-priors-rank` lasts 24 hours. The server signs it with `AGENT_SERVER_SECRET`. The same secret must be set on both hosts. If the signing key, cookie or host address header is absent, no public vote is recorded. The personal ranking still works.
 
 Local storage keys are prefixed `priors:`.
