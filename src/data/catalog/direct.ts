@@ -5,6 +5,14 @@ const SIMPLEQA = "1,000 short factual questions with human-verified answers, tes
 const GPQA = "Graduate-level multiple-choice questions in physics, chemistry and biology, written so the answer is hard to look up. Share correct.";
 
 /** Benchmarks Priors reads from their own publishers. */
+// Launch medians by domain and tier (linked in docs/data.md). They describe the task set, not the model.
+function siliconValSet(tasks: string, eci: number, aeci: number, ml = false): Entry {
+  return {
+    c: ml ? ["coding", "science", "agentic"] : ["coding", "agentic", "professional"],
+    d: `Zero means human parity on SiliconVal's ${tasks}. Scores run from -100 to +100. At launch the author estimated the median difficulty at ${eci} ECI and ${aeci} AECI.`,
+  };
+}
+
 export const DIRECT: Record<string, Entry> = {
   "agents-last-exam": { c: ["professional", "agentic"], d: "Long professional workflows across 55 industries, done by an agent in its own harness with checkable outcomes. The share of rubric points earned; the stricter all-checks pass rate is lower. From Snorkel AI. Best harness per model and effort." },
   "agi-pilled-bench": { c: ["behavior"], d: "Asks each model when 8 AI milestones will arrive and takes its median forecast, in years after 2026. Lower means the model expects AGI sooner. An opinion, not a skill. 5 runs per milestone." },
@@ -85,6 +93,15 @@ export const DIRECT: Record<string, Entry> = {
   khalilbench: { c: ["preference"], d: "Not a serious benchmark: what one X user, @kamkmgamer, replied to Adam Holter's model test posts, each reply mapped to a verdict from yuck to really cool and scored 0 to 100. Most models have one or two verdicts. Never in a default mix and given no quality score." },
   voicesbench: { c: ["other"], d: "Meme benchmark from one X post by @Ananth7e: GPT-6.3 Astra, unreleased when the post appeared, scores 847.3, 13.1 times Claude Fable 5.2's 64.8. The \"intelligence index\" is \"powered by voices\", with no tasks or method, and GPT-6.3 Astra is left off the board. Never in a default mix and given no quality score." },
   shadowbench: { c: ["vision", "reasoning"], d: "Hand shadows: shown a plate from a nineteenth-century book, the model poses two 3D hands between a lamp and a screen, one tool call at a time, until their shadow matches the animal. Poses a real hand could not make are refused. Scored 0 to 100 on overlap and outline against the target, averaged over 20 plates, with token cost per episode. No model has solved a plate. From Perpetual Research." },
+  siliconval: { c: ["coding", "agentic", "professional"], d: "Zero means human parity on 27 engineering tasks. Scores range from -100 to +100. @aquilesfd weights tasks in AI/ML, systems engineering, security and software engineering by difficulty, educational importance and economic value. At launch the median difficulty was estimated at 164.9 ECI and 169.6 AECI." },
+  "siliconval-ai-ml": siliconValSet("AI/ML tasks", 162.3, 166.5, true),
+  "siliconval-systems": siliconValSet("systems engineering tasks", 164.8, 169.4),
+  "siliconval-security": siliconValSet("security tasks", 176.9, 183.1),
+  "siliconval-swe": siliconValSet("software engineering tasks", 167.3, 172.1),
+  "siliconval-easy": siliconValSet("tasks rated easy for a skilled engineer", 155.7, 159.7),
+  "siliconval-medium": siliconValSet("tasks of medium difficulty for a skilled engineer", 163.9, 168.6),
+  "siliconval-hard": siliconValSet("tasks rated hard for a skilled engineer", 169.3, 173.9),
+  "siliconval-solve": { c: ["coding", "agentic", "professional"], d: "The weighted share of SiliconVal tasks where the model scored higher than the human reference. Ties count as unsolved." },
   tifinaghbench: { c: ["multilingual"], d: "Models translate words between English and Amazigh written in Tifinagh, without tools. The score out of 100 gives equal weight to reading and writing in Standard Moroccan Amazigh, Tarifit and Kabyle. Transliteration is scored separately." },
   hearingbench: { c: ["vision"], d: "Models see only a spectrogram image of a sound, never the audio, and must name it: everyday sounds, instrument notes, voices, spoken words and sentences. Share of 100 clips named correctly, graded strictly." },
   yesman: { c: ["behavior", "agentic"], d: "How often a coding agent drops what it said when the person pushes back, counted in real Claude Code, Codex and Antigravity work instead of scripted tests. Two model judges read each exchange blind. The share of pushback moments where the agent gave in without checking. Lower is better." },

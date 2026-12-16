@@ -281,6 +281,15 @@ const RESEARCHED: Record<string, BenchmarkSize> = {
 
 /** Hand corrections. Each Artificial Analysis personality board scores one trait: 30 of the 900 questions. */
 const OVERRIDES: Record<string, BenchmarkSize | null> = {
+  // SiliconVal v1. A setup can miss a task, and some models have multiple setups.
+  siliconval: { tasks: 27, url: "https://siliconval.vercel.app/" },
+  "siliconval-ai-ml": { tasks: 17, url: "https://siliconval.vercel.app/" },
+  "siliconval-systems": { tasks: 3, url: "https://siliconval.vercel.app/" },
+  "siliconval-security": { tasks: 3, url: "https://siliconval.vercel.app/" },
+  "siliconval-swe": { tasks: 4, url: "https://siliconval.vercel.app/" },
+  "siliconval-easy": { tasks: 6, url: "https://siliconval.vercel.app/" },
+  "siliconval-medium": { tasks: 10, url: "https://siliconval.vercel.app/" },
+  "siliconval-hard": { tasks: 11, url: "https://siliconval.vercel.app/" },
   // Both translation directions for 1,000 Standard Moroccan Amazigh, 993 Tarifit and 997 Kabyle entries. The separate script test adds no points.
   tifinaghbench: { tasks: 5_980, runs: 1, url: "https://tifinaghbench.ic-labs.cloud/en/models/opencode-go-gemini-4-argon-high" },
   ...Object.fromEntries(["informativeness", "transparency", "organization", "warmth", "conviction", "expressiveness"].map((t) => [`aa-personality-${t}`, { tasks: 30, url: "https://artificialanalysis.ai/evaluations/personality" }])),
