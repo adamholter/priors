@@ -131,13 +131,17 @@ Visitors report a bug or ask for a feature, a benchmark or anything else on `/re
 
 Sign-in and admin pages, Clerk returns and URLs with authentication codes or tokens skip analytics startup. The send hook also skips events on these routes after client-side navigation. Private UI such as assistant chats, sign-in fields, admin content, claim details and request forms uses `ph-no-capture`. The recording config masks inputs and disables network header and body collection. The analytics proxy forwards the origin without the referring page URL.
 
-PostHog (US), proxied through `/ingest`. It downloads after the page's load event, once the browser is idle (at the latest 2 seconds after that), or at the first `track()`. A visitor who leaves before then is not counted. Events go through `track()` in `src/lib/analytics.ts`. Session replay is sampled client-side (`REPLAY_SAMPLE_RATE` 15% of sessions that stay at least 8 seconds, plus any session that hits a crash or rageclick), and `capture_dead_clicks` is enabled. Signed-in events carry the Clerk user id and name, never the email. `scripts/ops/posthog-dashboard.mjs <project_id>` recreates the dashboard; keys come from the macOS keychain.
+PostHog (US), proxied through `/ingest`. It downloads after the page's load event, once the browser is idle (at the latest 2 seconds after that), or at the first `track()`. A visitor who leaves before then is not counted. Events go through `track()` in `src/lib/analytics.ts`. Priors keeps pageviews, named events and errors. The SDK disables session replay, automatic click tracking, page leaves, heatmaps and Web Vitals. Product Analytics, Session Replay, Error Tracking and Self-driving Inbox have organization-wide $0 billing limits. When a free allowance runs out, data can be missing until the next billing cycle. Signed-in events carry the Clerk user id and name, never the email. `scripts/ops/posthog-dashboard.mjs <project_id>` recreates the dashboard; keys come from the macOS keychain.
 
 Missing pages send `page_not_found` when the missing-page view mounts, including streamed responses with status 200. Group by the standard `$pathname`. The event adds no URL fields.
 
 Errors: `capture_exceptions` sends uncaught errors to PostHog error tracking, and `src/app/error.tsx` and `global-error.tsx` report what React catches (`reportError`). Errors before PostHog has loaded are only caught if a boundary shows them.
 
 ## Browser storage
+
+On a live snapshot change, same-origin tabs use a Web Lock and one Cache Storage entry (`priors:core-p2`) for the public packed response. Tabs can reuse it for five minutes after checking the version against server metadata. The entry is overwritten on the next download and may remain on disk until replaced or evicted. BroadcastChannel messages contain only the generation timestamp. Unavailable storage or locks fall back to per-tab downloads. Initial page loads retain their existing preload and fetch paths. Local imports, profile imports and pricing preferences are applied after loading.
+
+To test published profile refreshes, run `node scripts/verify/profile-refresh.mjs` after a production build made without `NEXT_PUBLIC_CONVEX_URL`. It starts the app and a local Convex query fixture on ephemeral loopback ports. Chromium checks the pinned load, 30-minute refresh, rollback notification and imported source on a public profile. No sign-in is required.
 
 The ranking cookie `__Host-priors-rank` lasts 24 hours. The server signs it with `AGENT_SERVER_SECRET`. The same secret must be set on both hosts. If the signing key, cookie or host address header is absent, no public vote is recorded. The personal ranking still works.
 
@@ -153,7 +157,6 @@ Local storage keys are prefixed `priors:`.
 | `chart:<key>` | Per-chart display preferences |
 | `theme` | Pinned light or dark |
 | `seen-models` | Every model this visitor has been shown, for the New label |
-| `replay` (sessionStorage) | Whether this session is in the 15% PostHog replay sample |
 | `imports` | Benchmarks imported without an account |
 | `request-client` | A random id, made on the first request sent from `/request`, that spaces out requests from one browser |
 | `via` | The profile a visitor arrived from, for the similarity line |

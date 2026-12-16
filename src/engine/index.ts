@@ -1,3 +1,4 @@
+import { publishedSI } from "../data/singularity";
 import { planResetBoosts, resetBoostFor } from "../data/plan-resets";
 import { effectiveBasis, subscriptionPrices, type CostBasis, type SubscriptionPrice } from "../data/subscription";
 import { supersededModelIds } from "./superseded";
@@ -357,7 +358,7 @@ export const DATA_PAGE_VIEW: ViewOptions = { defaultView: true, costFocus: true 
 
 function defaultHidden(rows: RankedVariant[], config: IndexConfig, costFocus: boolean, keep: string[]): Set<string> {
   if (costFocus) {
-    // Compare only tasks priced by the selected source. An effort qualifies the entire model.
+    // Use the selected source plus known free tiers. An effort qualifies the entire model.
     const priced = filterEfforts(rows, config.efforts).flatMap((r) => r.costUsd != null && r.costUsd >= 0 ? [{ r, x: r.costUsd }] : []);
     if (priced.length) {
       const shown = focusModelIds(priced, "lower", keep);
@@ -705,6 +706,9 @@ function rankVariants(c: Columns, config: IndexConfig, shares: IndexResult["benc
   // a variant is ranked only when observed or effort-substituted values cover at
   // least strictness% of the index's weight. Peer-estimated values do not count.
   const ranked: RankedVariant[] = [];
+  // SI is already a published capability score, not a percentage. Keep normalized cells for
+  // mixed weights and alternate scoring methods, and the original units for SI on its own.
+  const useSI = publishedSI(config);
   const floor = minMeasuredShare(config);
   const speedBench = c.benchIndex.get(SPEED_BENCHMARK);
   for (let pp = 0; pp < P; pp++) {
@@ -741,7 +745,7 @@ function rankVariants(c: Columns, config: IndexConfig, shares: IndexResult["benc
     if (den <= 0) continue;
     const model = models[vModel[pos]];
     const coverage = Math.min(1, Math.round(covered * 1e4) / 1e6);
-    let score = num / den, method: MethodScore | undefined;
+    let score = useSI ? raw[t0] : num / den, method: MethodScore | undefined;
     if (scoreBy) { const m = scoreBy(pp); method = { method: config.scoring!, average: score, range: m.range, theta: m.theta, se: m.se, used: m.used }; score = m.score; }
     if (!detail) { ranked.push({ variant: v, model, score, coverage, measuredShare, values, onFrontier: false, rank: 0, ...(method ? { method } : {}) }); continue; }
     const measuredCost = detail.costData.get(v.id);
@@ -756,14 +760,18 @@ function rankVariants(c: Columns, config: IndexConfig, shares: IndexResult["benc
       }
     }
     const viewCost = view.costBenchmark ? c.bench[c.benchIndex.get(view.costBenchmark) ?? -1] : undefined;
-    const cost = weightedAaCost != null ? { usd: weightedAaCost, source: "AA measured task costs, weighted by this mix" } : measuredCost ? { usd: measuredCost.value, source: (view.costBenchmark ? `${viewCost?.name ?? view.costBenchmark} · measured cost per task` : taskMetricDescription(detail.costSource, "cost")) + (measuredCost.observation.harness ? ` · ${measuredCost.observation.harness}` : "") } : undefined;
+    let cost = weightedAaCost != null ? { usd: weightedAaCost, source: "AA measured task costs, weighted by this mix" } : measuredCost ? { usd: measuredCost.value, source: (view.costBenchmark ? `${viewCost?.name ?? view.costBenchmark} · measured cost per task` : taskMetricDescription(detail.costSource, "cost")) + (measuredCost.observation.harness ? ` · ${measuredCost.observation.harness}` : "") } : undefined;
     // Subscription basis: the measured API cost scaled by the share of API price the plan works out to.
     // Models without a first-party plan keep their API cost — that is what they cost to use.
     // Limit resets (src/data/plan-resets.ts) give the plan's subscribers extra usage, so its share of API price falls by that factor.
     // A Claude Fable grant refills Fable's own cap, so Fable 5.2 gets its own (larger) boost (resetBoostFor).
-    const listed = cost && detail.plans?.get(model.id), reset = listed && listed.ratio > 0 ? detail.resetBoosts?.get(model.labId) : undefined, boost = resetBoostFor(reset, model.id);
+    // A free tier needs no token measurement. A paid plan still needs the selected source's cost.
+    const offer = detail.plans?.get(model.id);
+    const listed = (cost || offer?.ratio === 0) ? offer : undefined;
+    const reset = listed && listed.ratio > 0 ? detail.resetBoosts?.get(model.labId) : undefined, boost = resetBoostFor(reset, model.id);
     const plan = listed && boost > 1 ? { ...listed, ratio: listed.ratio / boost, ...(listed.aaCostRatio ? { aaCostRatio: listed.aaCostRatio / boost } : {}) } : listed;
     if (cost && plan) { cost.usd *= (!view.costBenchmark && detail.costSource === "aa" ? plan.aaCostRatio : undefined) ?? plan.ratio; cost.source += plan.ratio === 0 ? ` · free on ${plan.plan}` : ` · ${plan.plan}, ${subscriptionShare(plan.ratio)} of API price at full use${reset && boost > 1 ? `, with ${reset.resets} limit resets in 30 days${reset.banked ? ` (${reset.banked} banked)` : ""}` : ""}`; }
+    else if (plan?.ratio === 0) cost = { usd: 0, source: `Free on ${plan.plan}` };
     const speedRow = speedBench === undefined ? -1 : at[vi * nb + speedBench];
     ranked.push({ variant: v, model, score, ...(method ? { method } : {}), coverage, measuredShare, values, mixedEfforts: values.some((value) => value.estimateKind === "effort"), costUsd: cost?.usd, costSource: cost?.source, costPlan: plan || undefined, speed: speedRow >= 0 && value[speedRow] > 0 ? value[speedRow] : undefined, onFrontier: false, rank: 0 });
   }

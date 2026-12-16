@@ -3,7 +3,7 @@ import { IconBook2, IconBrain, IconBriefcase, IconChartPie, IconChess, IconCode,
 import type { Benchmark, Snapshot } from "@/data/types";
 import { categoriesOf, categoryName } from "@/data/categories";
 import { computeIndex, DATA_PAGE_VIEW, rankingRows } from "@/engine";
-import { aaIndexMix } from "@/onboarding/defaults";
+import { defaultScoreMix } from "@/onboarding/defaults";
 import { benchmarkQuality } from "@/onboarding/quality";
 import { modelDirectory } from "./model-directory";
 import { labDirectory, labPage } from "./lab-page";
@@ -32,7 +32,7 @@ const icon = (I: Icon, x: number, y: number, size: number, color: string = K.acc
 
 /** The ranking the home page opens on: the default mix, the cost frontier and lab leaders. */
 function homeRows(snapshot: Snapshot, n = 11): (Column & { cost?: number })[] {
-  const mix = aaIndexMix(snapshot), colors = new Map(snapshot.labs.map((l) => [l.id, l.color]));
+  const mix = defaultScoreMix(snapshot), colors = new Map(snapshot.labs.map((l) => [l.id, l.color]));
   return rankingRows(computeIndex(snapshot, { ...mix, variants: "all" }, DATA_PAGE_VIEW).ranked, mix).slice(0, n)
     .map((r) => ({ id: r.variant.id, name: r.model.name, labId: r.model.labId, color: colors.get(r.model.labId), value: r.score, cost: r.costUsd }));
 }

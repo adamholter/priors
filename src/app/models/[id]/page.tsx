@@ -1,3 +1,4 @@
+import { hasSingularity } from "@/data/singularity";
 import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { loadSnapshot } from "@/data/load";
@@ -48,7 +49,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     return <PreviewPage title={`${m.name} benchmarks and cost`} description={s ? modelDescription(s) : `How ${m.name} scores on every benchmark Priors tracks, by reasoning effort.`} href={`/models/${id}`} />;
   }
   // Everything on the page is in the response, worked out here. The visitor's browser needs the full dataset only for rankings of their own (`ModelLoader`).
-  const costConfig = defaultConfig(snapshot), named = r === "aa" || r === "general";
+  const costConfig = defaultConfig(snapshot), named = r === "aa" || r === "general" || (r === "si" && hasSingularity(snapshot));
   let key = named ? `preset:${r}` : defaultPreset(snapshot, id), config = presetConfig(snapshot, key);
   let view = modelView(snapshot, id, config, costConfig);
   // A model no standard ranking places is ranked on its own benchmarks, selected for it unless the link names a standard ranking.
@@ -59,6 +60,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // The picker lists where the model stands in each ranking on offer; the one on screen is read from its view.
   const here = view.mine.length ? { rank: view.place + 1, of: view.models, loose: view.loose } : null;
   const listed: [string, IndexConfig][] = [["preset:general", presetConfig(snapshot, "preset:general")], ["preset:aa", presetConfig(snapshot, "preset:aa")], ...(own ? [[OWN_KEY, own.config] as [string, IndexConfig]] : [])];
+  if (hasSingularity(snapshot)) listed.push(["preset:si", presetConfig(snapshot, "preset:si")]);
   const ranks = Object.fromEntries(listed.map(([k, c]): [string, RankSummary] => [k, k === key ? { ...sizeOf(c), standing: here } : summarize(snapshot, c, id)]));
   const standing = modelStanding(snapshot, id);
   const desc = standing ? modelDescription(standing) : `How ${m.name} scores on every benchmark Priors tracks, by reasoning effort.`;

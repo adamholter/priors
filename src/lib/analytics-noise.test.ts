@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { privateAnalyticsLocation, isNoiseException, REPLAY_SAMPLE_RATE, shouldSampleReplay } from "./analytics";
+import { describe, expect, it, vi } from "vitest";
+import { privateAnalyticsLocation, isNoiseException } from "./analytics";
 import { DOM_GUARD_SCRIPT } from "./dom-guard";
 
 describe("error tracking noise", () => {
@@ -13,21 +13,33 @@ describe("error tracking noise", () => {
   });
 });
 
-describe("session replay sampling", () => {
-  it("samples at the configured rate and persists per session", () => {
-    const store = new Map<string, string>();
-    const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); } };
-    expect(shouldSampleReplay(storage, () => REPLAY_SAMPLE_RATE - 0.01)).toBe(true);
-    // Subsequent checks in the same session keep the persisted decision regardless of rng.
-    expect(shouldSampleReplay(storage, () => 0.99)).toBe(true);
-    store.clear();
-    expect(shouldSampleReplay(storage, () => REPLAY_SAMPLE_RATE + 0.01)).toBe(false);
-    expect(shouldSampleReplay(storage, () => 0)).toBe(false);
-    // Falls back cleanly if storage throws.
-    const broken = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
-    expect(shouldSampleReplay(broken, () => 0.01)).toBe(true);
-    expect(shouldSampleReplay(broken, () => 0.99)).toBe(false);
-  });
+it("keeps pageviews, ranking events and errors without recording sessions or every interaction", async () => {
+  vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "test");
+  vi.stubGlobal("window", { location: new URL("https://mypriors.com/rank"), addEventListener: vi.fn() });
+  const sdk = { init: vi.fn(), capture: vi.fn(), captureException: vi.fn(), startSessionRecording: vi.fn() };
+  vi.doMock("posthog-js", () => ({ default: sdk }));
+  vi.resetModules();
+  try {
+    const { startAnalytics, reportError, track } = await import("./analytics");
+    await startAnalytics();
+    expect(sdk.init).toHaveBeenCalledWith("test", expect.objectContaining({
+      capture_pageview: "history_change", capture_pageleave: false, autocapture: false,
+      capture_dead_clicks: false, rageclick: false, capture_performance: false, disable_session_recording: true,
+    }));
+    const { before_send: send } = sdk.init.mock.calls[0][1];
+    expect(send({ event: "$exception", properties: { $exception_values: ["TypeError"] } })).toBeTruthy();
+    track("onboarding_completed");
+    reportError(new Error("example"), "page");
+    await Promise.resolve();
+    expect(sdk.capture.mock.calls[0][0]).toBe("onboarding_completed");
+    expect(sdk.captureException).toHaveBeenCalledOnce();
+    expect(sdk.startSessionRecording).not.toHaveBeenCalled();
+  } finally {
+    vi.doUnmock("posthog-js");
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  }
 });
 
 describe("page-translation guard", () => {

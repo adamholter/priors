@@ -1,3 +1,4 @@
+import { publishedSI, SI_NAME } from "../data/singularity";
 import { defaultConfig, type IndexConfig } from "../engine";
 import type { Snapshot } from "../data/types";
 import { AA_INDEX_SETTINGS } from "../onboarding/defaults";
@@ -17,9 +18,16 @@ export function isAAWeights(i: IndexConfig): boolean {
   return on.length === 1 && on[0][0].startsWith("aa-intelligence-index-");
 }
 
-/** True for the index every visitor starts with (AA's index, at any version), untouched. Anything edited, renamed or fitted is theirs. */
+/** Keep both published sources recognizable even after a URL round trip drops the internal id. */
+export function scoreSource(i: IndexConfig): "si" | "aa" | undefined {
+  if (i.focus || i.scoring || i.required.length) return;
+  if (i.name === SI_NAME && publishedSI(i)) return "si";
+  if (/^Artificial Analysis Index( v[\d.]+)?$/.test(i.name) && isAAWeights(i)) return "aa";
+}
+
+/** Unedited published defaults should not displace a visitor's own work. */
 export function isPristineDefault(i: IndexConfig): boolean {
-  return i.id !== REFERENCE_ID && /^Artificial Analysis Index( v[\d.]+)?$/.test(i.name) && isAAWeights(i) && signature(i) === signature({ ...AA_INDEX_SETTINGS, name: i.name, weights: i.weights });
+  return i.id !== REFERENCE_ID && !!scoreSource(i) && signature(i) === signature({ ...AA_INDEX_SETTINGS, name: i.name, weights: i.weights });
 }
 
 /** The old opening mix, saved in the browser of anyone who visited before AA's index became the default. Nobody chose it. */
@@ -40,7 +48,7 @@ export const restorable = <T extends IndexConfig>(list: T[]): T[] => list.filter
 
 /** What a tab is, in words: whose it is and where it came from. */
 export function indexNote(i: IndexConfig, whose: "yours" | string): string | undefined {
-  if (i.id === REFERENCE_ID || isPristineDefault(i)) return "As published by Artificial Analysis.";
+  if (i.id === REFERENCE_ID || isPristineDefault(i)) return publishedSI(i) ? "As published by Singularity Index." : "As published by Artificial Analysis.";
   if (i.focus) return whose === "yours" ? "Fitted from your comparisons. Every weight is open to edit." : `Fitted from ${whose}'s comparisons.`;
   return undefined;
 }

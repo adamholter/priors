@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
 import type { RankedVariant } from "../../engine";
-import { DEFAULT_VIEW, frontierOf, pickLabels, restoreScatterView, scatterOption, type ScatterPoint } from "./scatter-option";
+import { DEFAULT_VIEW, frontierOf, guideXLabel, pickLabels, restoreScatterView, scatterOption, type ScatterPoint } from "./scatter-option";
 import { LIGHT_PALETTE } from "./theme";
 
 const point = (id: string, month: number, score: number): ScatterPoint => ({
   x: Date.UTC(2026, month - 1, 1),
   r: { model: { id, name: id, labId: "lab" }, variant: { id: `${id}@high`, effort: "high" }, score } as RankedVariant,
+});
+
+it("never prints a free point's log-axis position as a price", () => {
+  const p = { ...point("flash", 1, 40.6), x: 0.0006 };
+  const money = (x: number) => `$${x}`;
+  expect(guideXLabel({ ...p, raw: 0, free: true }, money)).toBe("free");
+  expect(guideXLabel(p, money)).toBe("$0.0006");
 });
 
 describe("label priorities", () => {

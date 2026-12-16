@@ -1,6 +1,6 @@
 import type { PostHog } from "posthog-js";
 
-/** Named product events. Autocapture already records clicks and pageviews; these add meaning. */
+/** Named product events supplement pageviews. Automatic interaction capture stays off. */
 export type AnalyticsEvent =
   | "onboarding_completed" | "index_changed" | "profile_claimed" | "assistant_asked" | "assistant_saved"
   | "page_not_found" | "chart_exported" | "custom_theme_added" | "share_card_opened" | "share_card_shared"
@@ -8,23 +8,6 @@ export type AnalyticsEvent =
   | "share_menu_opened" | "remix_clicked" | "explore_x_clicked"
   | "dom_guarded" | "support_clicked" | "site_search_opened" | "site_search_query" | "rank_cta_clicked" | "compare_opened" | "compare_link_copied" | "compare_changed" | "request_sent" | "benchmark_claimed" | "version_notice" | "benchmark_star"
   | "chart_tab_changed" | "chart_setting_changed" | "subsidies_interacted" | "priorsbench_explored" | "threed_view_changed";
-
-/** Record 15% of sessions that stay at least 8s, plus any session that hits a crash or rageclick. */
-export const REPLAY_SAMPLE_RATE = 0.15;
-export const REPLAY_MIN_MS = 8000;
-const REPLAY_KEY = "priors:replay";
-
-export function shouldSampleReplay(storage?: Pick<Storage, "getItem" | "setItem"> | null, rng: () => number = Math.random): boolean {
-  try {
-    const saved = storage?.getItem(REPLAY_KEY);
-    if (saved === "1" || saved === "0") return saved === "1";
-    const picked = rng() < REPLAY_SAMPLE_RATE;
-    storage?.setItem(REPLAY_KEY, picked ? "1" : "0");
-    return picked;
-  } catch {
-    return rng() < REPLAY_SAMPLE_RATE;
-  }
-}
 
 const key = process.env.NEXT_PUBLIC_POSTHOG_KEY?.trim();
 
@@ -38,8 +21,6 @@ export function isNoiseException(props: Record<string, unknown> | undefined): bo
   const values = (props?.$exception_values as unknown[] | undefined) ?? (props?.$exception_list as { value?: unknown }[] | undefined)?.map((e) => e?.value);
   return !!values?.length && values.every((v) => typeof v === "string" && EXCEPTION_NOISE.test(v));
 }
-/** Controls people click fast on purpose. `.ph-no-rageclick` is PostHog's own default, kept for one-off opt-outs. */
-export const RAGECLICK_IGNORE = ['input[type="checkbox"]', 'label:has(> input[type="checkbox"])', "button[aria-expanded]", "button[aria-pressed]", "summary", '[role="switch"]', ".ph-no-rageclick"];
 // Never start capture on account callbacks, even when they land on a public page.
 // Check the fragment too. OAuth clients can return values there instead of in the query.
 const PRIVATE_PARAMS = ["code", "access_token", "id_token", "refresh_token", "token", "ticket", "password", "api_key", "session_token", "__clerk_ticket", "__clerk_handshake"];
@@ -62,27 +43,24 @@ let loading: Promise<PostHog> | null = null;
 export function startAnalytics(): Promise<PostHog> | null {
   if (typeof window === "undefined" || !key || privateAnalyticsLocation(window.location) || /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)) return null;
   return loading ??= import("posthog-js").then(({ default: posthog }) => {
-    let recording = false;
-    const enableReplay = () => {
-      if (recording || privateAnalyticsLocation(window.location)) return;
-      recording = true;
-      posthog.startSessionRecording(true);
-    };
     posthog.init(key, {
       api_host: "/ingest",
       ui_host: "https://us.posthog.com",
       defaults: "2026-08-30",
       // Anonymous visitors are counted without person profiles; signed-in users get one (see AnalyticsIdentity).
       person_profiles: "identified_only",
-      // Sampled client-side (15% after 8s, or on a crash or a rageclick outside RAGECLICK_IGNORE) to avoid recording short bounces and 100% of traffic.
+      // Keep pageviews and our named events. Replay and automatic collection used most of the allowance.
+      capture_pageview: "history_change",
+      capture_pageleave: false,
+      autocapture: false,
+      capture_dead_clicks: false,
+      rageclick: false,
+      capture_performance: false,
+      enable_heatmaps: false,
       disable_session_recording: true,
-      session_recording: { maskAllInputs: true, recordHeaders: false, recordBody: false },
+      advanced_disable_feature_flags: true,
       mask_personal_data_properties: true,
       custom_personal_data_properties: [...PRIVATE_PARAMS, "email", "redirect_url"],
-      capture_dead_clicks: true,
-      // Ticking several models, or opening and closing rows and panels quickly, is three clicks in a second, not frustration, and each
-      // rageclick starts a recording: these toggles were most of the rageclicks in early December.
-      rageclick: { css_selector_ignorelist: RAGECLICK_IGNORE },
       // Uncaught errors reach error tracking; error.tsx and global-error.tsx report the ones React catches.
       capture_exceptions: true,
       // No surveys run here, and their script is 48 KB on every page.
@@ -91,13 +69,9 @@ export function startAnalytics(): Promise<PostHog> | null {
         // The app can navigate here after the SDK loaded on a different route.
         if (privateAnalyticsLocation(window.location)) return null;
         if (event?.event === "$exception" && isNoiseException(event.properties)) return null;
-        if (event?.event === "$exception" || event?.event === "$rageclick") enableReplay();
         return event;
       },
     });
-    if (shouldSampleReplay(window.sessionStorage)) {
-      window.setTimeout(() => { if (document.visibilityState !== "hidden") enableReplay(); }, REPLAY_MIN_MS);
-    }
     // The page-translation guard (DOM_GUARD_SCRIPT) stepped in: count it, with the languages, once per page.
     let guarded = false;
     window.addEventListener("priors:dom-guard", () => {
@@ -118,7 +92,6 @@ export function whenAnalytics(run: (posthog: PostHog) => void): () => void {
 /** A crash an error boundary caught, so it still gets reported. */
 export function reportError(error: Error & { digest?: string }, boundary: "page" | "root") {
   whenAnalytics((posthog) => {
-    posthog.startSessionRecording(true);
     posthog.captureException(error, { boundary, digest: error.digest });
   });
 }

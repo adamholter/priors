@@ -598,16 +598,21 @@ try {
   await check("not counting free tiers moves free models off the free line, and the card follows", async () => {
     const menu = await settings();
     await menu.locator("summary", { hasText: "Subscription plans" }).click();
-    const box = menu.getByLabel("Count free tiers");
-    if (!await box.count()) { await close(); return; } // nothing is free in this snapshot
-    assert.equal(await box.isChecked(), true, "free tiers count by default");
-    await box.uncheck();
+    const choices = menu.getByRole("group", { name: "Free tiers", exact: true });
+    if (!await choices.count()) {
+      // Older snapshots can lack offers. Never skip a chart that draws the free line.
+      assert.equal(await costChart().getByText("free", { exact: true }).count(), 0, "a free line needs a tier selector");
+      await close(); return;
+    }
+    assert.equal(await choices.getByRole("button", { name: "Generous" }).getAttribute("aria-pressed"), "true", "generous free tiers count by default");
+    await choices.getByRole("button", { name: "None", exact: true }).click();
     await close(); await page.waitForTimeout(800);
     assert.match(page.url(), /free=off/, "the choice is in the link");
     await same("free tiers off");
+    assert.equal(await costChart().getByText("free", { exact: true }).count(), 0, "the free line disappears");
     const back = await settings();
     await back.locator("summary", { hasText: "Subscription plans" }).click();
-    await back.getByLabel("Count free tiers").check();
+    await back.getByRole("group", { name: "Free tiers", exact: true }).getByRole("button", { name: "Generous" }).click();
     await close(); await page.waitForTimeout(800);
     assert.doesNotMatch(page.url(), /free=off/, "turning it back on leaves the link clean");
   });
@@ -717,13 +722,13 @@ try {
     await menu.getByRole("menuitem", { name: "Reset to the default mix" }).click();
     await open();
     assert.equal(await radios.count(), 1, "the builder never has zero mixes");
-    assert.match(await radios.first().innerText(), /^Artificial Analysis/, "the default is back");
+    assert.match(await radios.first().innerText(), await page.locator(".score-source").count() ? /^Singularity Index/ : /^Artificial Analysis/, "the default is back");
     await page.keyboard.press("Escape");
     await page.locator(".ranking-list [data-k]").first().waitFor({ timeout: 30000 });
   });
   sharedPage = false;
 
-  await check("home: opens straight on the data, on AA's index, with the ranking in the HTML and making your own second", async () => {
+  await check("home: opens on the latest default, switches published scores and restores custom mixes", async () => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const h = await ctx.newPage();
     h.on("pageerror", (e) => errors.push(`${h.url()}: ${e.message}`));
@@ -731,12 +736,16 @@ try {
       const ua = { "user-agent": "Mozilla/5.0 AppleWebKit/537.36 Chrome/140 Safari/537.36" };
       const html = await (await h.request.get(`${BASE}/`, { headers: ua })).text();
       assert.match(html, /data-ranking-preview/, "the first rows come with the page");
-      assert.match(html, /Artificial Analysis Index v\d/, "the HTML names the index");
+      const core = await h.request.get(`${BASE}/api/snapshot?view=core`);
+      assert.ok(core.ok());
+      const si = (await core.text()).includes('"singularity-index"');
+      const title = si ? /Singularity Index/ : /Artificial Analysis Index v\d/;
+      assert.match(html, title, "the HTML names the index");
       assert.ok(html.length < 450_000, `home HTML is ${Math.round(html.length / 1024)} KB`);
       await h.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
       const row = h.locator(".ranking-list [data-k]").first();
       await row.waitFor({ timeout: 30000 });
-      assert.match(await h.getByRole("heading", { level: 1 }).innerText(), /^Artificial Analysis Index v\d/);
+      assert.match(await h.getByRole("heading", { level: 1 }).innerText(), title);
       assert.equal(await h.locator(".ob-half").count(), 0, "no ranking game first");
       assert.equal(await h.locator("#mix input[aria-label$=weight]").count(), 0, "the mix starts closed");
       assert.equal(await h.getByRole("link", { name: "Publish to Explore" }).count(), 0, "nothing to publish yet");
@@ -747,7 +756,19 @@ try {
       assert.equal(await h.getByRole("link", { name: "Rank models", exact: true }).last().getAttribute("href"), "/rank");
       // Under the title one line says whose scores these are and how old; making your own is in the title's menu.
       await h.locator(".dp-board .source-line time").waitFor({ timeout: 30000 });
-      assert.match(await h.locator(".dp-board .source-line").innerText(), /^Artificial Analysis, updated /, "the source line");
+      assert.match(await h.locator(".dp-board .source-line").innerText(), si ? /^Source, updated / : /^Artificial Analysis, updated /, "the source line");
+      if (si) {
+        const select = h.getByRole("group", { name: "Score source" });
+        const singularity = select.getByRole("button", { name: "Singularity Index" });
+        assert.equal(await singularity.getAttribute("aria-pressed"), "true");
+        await select.getByRole("button", { name: "Artificial Analysis" }).click();
+        await h.waitForFunction(() => location.search.includes("aa-intelligence-index"));
+        await h.reload({ waitUntil: "domcontentloaded" });
+        await select.getByRole("button", { name: "Artificial Analysis", pressed: true }).waitFor();
+        assert.match(await row.getAttribute("href"), /[?]r=aa$/);
+        await singularity.click();
+        await h.waitForFunction(() => !new URL(location.href).searchParams.has("i"));
+      }
       await mixTitle(h).click();
       assert.equal(await h.getByRole("menuitem", { name: "Rank models" }).getAttribute("href"), "/rank", "Rank models is in the title menu");
       await h.keyboard.press("Escape");
@@ -756,17 +777,17 @@ try {
       assert.equal(await h.locator("#mix input[aria-label$=weight]").count(), 1, "one benchmark at 100%");
       await h.getByRole("button", { name: "Close your mix", exact: true }).click();
       assert.equal(await h.locator("#mix input[aria-label$=weight]").count(), 0, "the mix closes again");
-      // A row opens that model, on AA's ranking.
+      // A row opens that model on the chosen ranking.
       await row.click();
-      await h.waitForURL(/\/models\/[^/?]+\?r=aa$/, { timeout: 30000 });
+      await h.waitForURL(si ? /\/models\/[^/?]+\?r=si$/ : /\/models\/[^/?]+\?r=aa$/, { timeout: 30000 });
       await h.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
       await row.waitFor({ timeout: 30000 });
-      // Someone who saved the old default gets AA's index; someone with their own mix keeps it.
+      // Someone who saved the old default gets today's default; someone with their own mix keeps it.
       await h.evaluate(() => localStorage.setItem("priors:indices", JSON.stringify(["General%20frontier|aa-terminalbench-science:15,aa-briefcase:15,aa-automationbench-aa:5,aa-terminalbench-v4-0:10,aa-frontiercode-2-0:15,aa-omniscience-v1-1-accuracy:10,aa-omniscience-v1-1-non-hallucination:5,aa-gdp-pdf:5,aa-hle-diamond:10,aa-critpt-v2-hard:10|strict=50|var=best"])));
       await h.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
       await row.waitFor({ timeout: 30000 });
       await h.waitForTimeout(300);
-      assert.match(await h.getByRole("heading", { level: 1 }).innerText(), /^Artificial Analysis Index/, "the old default is not restored");
+      assert.match(await h.getByRole("heading", { level: 1 }).innerText(), title, "the old default is not restored");
       await h.evaluate(() => localStorage.setItem("priors:indices", JSON.stringify(["My%20mix|aa-briefcase:60,aa-hle-diamond:40"])));
       await h.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
       await h.getByRole("heading", { level: 1, name: "My mix" }).waitFor({ timeout: 30000 });

@@ -8,6 +8,12 @@ const options = [
 ];
 
 describe("ranking in the model page address", () => {
+  it("offers SI for covered models and preserves AA links", () => {
+    const available = rankingOptions(null, [], undefined, true);
+    expect(findRanking(available, "si")?.label).toBe("Singularity Index");
+    expect(findRanking(available, "aa")?.label).toBe("Artificial Analysis");
+    expect(findRanking(rankingOptions(null, []), "si")).toBeUndefined();
+  });
   it("names presets plainly and the visitor's own rankings by group and title, not by position", () => {
     expect(options.map(rankParam)).toEqual(["page-aa-ii", "page-webdev-index", "builder-aa-ii", "builder-adam-s-capabilities-index", "general", "aa"]);
     expect(new Set(options.map(rankParam)).size).toBe(options.length);

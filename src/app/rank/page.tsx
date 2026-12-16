@@ -10,7 +10,7 @@ import { rankingEvidence } from "@/onboarding/evidence";
 import { Onboarding } from "@/onboarding/Onboarding";
 import { PageTransition } from "@/components/PageTransition";
 import { onboardingSnapshot } from "@/data/client-snapshot";
-import { aaIndexMix, defaultLineup, PRIORS_MIX_COOKIE, savedMix } from "@/onboarding/defaults";
+import { defaultScoreMix, defaultLineup, PRIORS_MIX_COOKIE, savedMix } from "@/onboarding/defaults";
 import { benchmarkQuality } from "@/onboarding/quality";
 import { defaultConfig } from "@/engine";
 import { pageCard, pageMeta, RANK_DESCRIPTION } from "@/lib/site-meta";
@@ -45,8 +45,8 @@ export default async function Rank() {
   const library = await loadMixLibrary(snapshot.date);
   const evidence = rankingEvidence(snapshot, library, lineup);
   const variantModels = new Map(snapshot.variants.map((v) => [v.id, v.modelId]));
-  // Skipping the ranking opens the data on Artificial Analysis' index, the default.
-  const skipHref = `/builder?${prettyQuery(encodeIndices([aaIndexMix(snapshot)]))}`;
+  // Skipping the ranking opens the default score view.
+  const skipHref = `/builder?${prettyQuery(encodeIndices([defaultScoreMix(snapshot)]))}`;
   // Best first, as /models lists them: the order "Choose models" offers them in.
   const observedModelIds = idsByScore([...new Set(snapshot.observations.map((o) => variantModels.get(o.variantId)).filter((id): id is string => !!id))], modelDirectory(snapshot).items);
   const introWeights = Object.entries(defaultConfig(snapshot).weights).sort((a, b) => b[1] - a[1]).slice(0, 4);

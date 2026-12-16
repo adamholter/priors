@@ -15,6 +15,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const snapshot = await loadSnapshot();
   if (!snapshot?.models.some((m) => m.id === id)) return NextResponse.json({ error: "Model not found." }, { status: 404 });
   const r = new URL(req.url).searchParams.get("r");
-  const mix = (r === OWN_PARAM ? ownRanking(snapshot, id)?.config : undefined) ?? presetConfig(snapshot, r === "aa" ? "preset:aa" : "preset:general");
+  const mix = (r === OWN_PARAM ? ownRanking(snapshot, id)?.config : undefined) ?? presetConfig(snapshot, r === "si" || r === "aa" ? `preset:${r}` : "preset:general");
   return NextResponse.json(otherField(snapshot, id, mix, defaultConfig(snapshot)), { headers: { "Cache-Control": "public, max-age=0, s-maxage=60, stale-while-revalidate=300", ...DATA_TAG_HEADER } });
 }

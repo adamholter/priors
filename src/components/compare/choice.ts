@@ -1,5 +1,6 @@
 import { computeIndex, defaultConfig, PAGE_VIEW, type IndexConfig } from "../../engine";
-import { defaultPriorsMix } from "../../onboarding/defaults";
+import { hasSingularity } from "../../data/singularity";
+import { defaultPriorsMix, singularityMix } from "../../onboarding/defaults";
 import { featuredMixes } from "../../lib/featured-mixes";
 import type { Snapshot } from "../../data/types";
 import { mergeImports } from "../../lib/import-merge";
@@ -60,6 +61,6 @@ export function rankSide(snapshot: Snapshot, choice: Choice): Side {
 
 /** A named starting point, built on today's data. */
 export function choiceFromPreset(snapshot: Snapshot, id: string): Choice | undefined {
-  const config = id === "aa" ? defaultPriorsMix(snapshot) : id === "general" ? defaultConfig(snapshot, "general", "General frontier") : featuredMixes(snapshot).find((m) => m.id === `featured-${id}`);
+  const config = id === "si" && hasSingularity(snapshot) ? singularityMix() : id === "aa" ? defaultPriorsMix(snapshot) : id === "general" ? defaultConfig(snapshot, "general", "General frontier") : featuredMixes(snapshot).find((m) => m.id === `featured-${id}`);
   return config && { ref: { kind: "preset", id }, title: config.name, short: config.name, sub: "Preset mix", config };
 }

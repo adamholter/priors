@@ -1,3 +1,4 @@
+import { publishedSI } from "../data/singularity";
 import type { IndexConfig } from "@/engine";
 import { isAAWeights } from "./default-index";
 
@@ -11,7 +12,7 @@ export function derivedMixName(snapshot: Named, config: IndexConfig, taken: Iter
   const on = Object.entries(config.weights).filter(([, w]) => w > 0).sort((a, b) => b[1] - a[1]);
   let base: string;
   if (!on.length) base = "New mix";
-  else if (isAAWeights(config)) base = "My mix";
+  else if (isAAWeights(config) || publishedSI(config)) base = "My mix";
   else {
     const names = on.map(([id]) => { const b = snapshot.benchmarks.find((x) => x.id === id); return b ? (b.shortName ?? b.name) : id; });
     base = names.length <= 3 ? names.join(" + ") : `${names[0]} + ${names.length - 1} more`;

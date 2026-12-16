@@ -1,3 +1,4 @@
+import { SI_ID, SI_NAME, hasSingularity } from "../data/singularity";
 import type { Snapshot } from "../data/types";
 import { computeIndex, selectVariants, type IndexConfig } from "../engine";
 import { decodeIndex } from "../lib/url";
@@ -38,12 +39,21 @@ void _focus;
 export { AA_INDEX_SETTINGS };
 
 /**
- * What the data page opens on: AA's published composite, at 100%. Its scores match AA's site exactly. A mix rebuilt
+ * AA's published composite, at 100%. Its scores match AA's site exactly. A mix rebuilt
  * from the evaluations at AA's weights does not: on Nov 4 2026 it was up to 0.27 off and swapped ranks 4 and 5.
  */
 export function aaIndexMix(snapshot: Pick<Snapshot, "benchmarks">): IndexConfig {
   const latest = latestAAIndex(snapshot);
   return { ...AA_INDEX_SETTINGS, name: aaIndexName(snapshot), weights: latest ? { [latest.id]: 100 } : {} };
+}
+
+export function singularityMix(): IndexConfig {
+  return { ...AA_INDEX_SETTINGS, id: SI_ID, name: SI_NAME, weights: { [SI_ID]: 100 } };
+}
+
+/** Use the published index when available. Historical and bundled snapshots can predate SI. */
+export function defaultScoreMix(snapshot: Pick<Snapshot, "benchmarks">): IndexConfig {
+  return hasSingularity(snapshot) ? singularityMix() : aaIndexMix(snapshot);
 }
 
 const lineupCache = new WeakMap<Snapshot, string[]>();

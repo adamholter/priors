@@ -1,3 +1,4 @@
+import { publishedSI } from "../data/singularity";
 import { computeIndex, PAGE_VIEW, rankingRows, type IndexConfig } from "../engine";
 import { aaComponentWeights, compositeParts, latestAAIndex } from "../data/aa-index";
 import type { Snapshot } from "../data/types";
@@ -56,7 +57,7 @@ export const xHandle = (socials?: { url: string }[]) => socials?.map((l) => l.ur
 
 /** True for a copy of AA's index: its composite alone, or its evaluations at AA's own weights (within half a point each). */
 export function isDefaultMix(snapshot: Pick<Snapshot, "benchmarks">, index: IndexConfig): boolean {
-  if (isAAWeights(index)) return true;
+  if (isAAWeights(index) || publishedSI(index)) return true;
   const parts = aaComponentWeights(snapshot), mine = Object.entries(index.weights).filter(([, w]) => w > 0);
   if (!parts || mine.length !== Object.keys(parts).length) return false;
   const total = mine.reduce((t, [, w]) => t + w, 0), want = Object.values(parts).reduce((t, w) => t + w, 0) || 1;

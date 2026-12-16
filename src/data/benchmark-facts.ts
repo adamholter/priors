@@ -428,6 +428,10 @@ const OVERRIDES: Record<string, BenchmarkFacts> = {
   "vals-time-horizon-ksp": { grading: "automatic" },
   "bh-ugi-writing": { grading: "automatic" },
   "aa-ttft": { grading: "automatic" },
+  // https://x.com/follistatindev/status/2133261981293420923
+  "singularity-index": { released: "2026-12-16", test: "partial", testNote: "The underlying benchmarks include both public and private tasks.", testUrl: "https://singularityindex.xyz/#method" },
+  // https://x.com/aquilesfd/status/2133251795463934234
+  siliconval: { released: "2026-12-16" },
   tifinaghbench: {
     test: "private", testNote: "Itri Cloud Labs publishes the code and run summaries. The dictionary entries and individual questions are withheld pending permission.",
     testUrl: "https://github.com/Itri-Cloud-Labs/TifinaghBench#readme",

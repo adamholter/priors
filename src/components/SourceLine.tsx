@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import type { Snapshot } from "@/data/types";
 import type { IndexConfig } from "@/engine";
-import { latestAAIndex } from "@/data/aa-index";
+import { SI_ID, SI_NAME, publishedSI } from "@/data/singularity";
 import { benchmarkPath } from "@/lib/benchmark-slug";
 import { isAAWeights } from "@/lib/default-index";
 import { ago, exactTime, oldestFetch, shortTime, sourcesFor, STALE_AFTER } from "@/lib/freshness";
@@ -11,7 +11,7 @@ import { useNow } from "@/lib/use-now";
 import { useDismiss, useKeepOnScreen } from "./use-popover";
 import "./source-line.css";
 
-const SOURCE_NAMES: Record<string, string> = { aa: "Artificial Analysis", openrouter: "OpenRouter" };
+const SOURCE_NAMES: Record<string, string> = { [SI_ID]: SI_NAME, aa: "Artificial Analysis", openrouter: "OpenRouter" };
 
 /** What a mix is scored from and how old that is: the sources, the oldest scrape, and the clock. */
 function useFreshness(snapshot: Snapshot, config: IndexConfig) {
@@ -55,12 +55,14 @@ function Stamp({ snapshot, config }: { snapshot: Snapshot; config: IndexConfig }
 }
 
 /** "Artificial Analysis, updated 15 h ago": the credit (AA's own mix) or the benchmark count (yours), then the stamp. */
-export function SourceLine({ snapshot, config }: { snapshot: Snapshot; config: IndexConfig }) {
+export function SourceLine({ snapshot, config, compact }: { snapshot: Snapshot; config: IndexConfig; compact?: boolean }) {
+  const si = publishedSI(config);
+  const id = si ? SI_ID : isAAWeights(config) ? Object.keys(config.weights).find((id) => config.weights[id] > 0) : undefined;
   const n = Object.values(config.weights).filter((w) => w > 0).length;
   if (!n) return <div className="source-line">No benchmarks</div>;
   return <div className="source-line">
-    {isAAWeights(config)
-      ? <span className="source-credit"><Link href={benchmarkPath(latestAAIndex(snapshot)?.id ?? "") as "/"} className="source-link hit" transitionTypes={["nav-forward"]}>Artificial Analysis</Link></span>
+    {id
+      ? <span className="source-credit"><Link href={benchmarkPath(id) as "/"} className="source-link hit" transitionTypes={["nav-forward"]}>{compact ? "Source" : si ? SI_NAME : "Artificial Analysis"}</Link></span>
       : <span className="source-credit">{n} benchmark{n === 1 ? "" : "s"}</span>}, <Stamp snapshot={snapshot} config={config} />
   </div>;
 }
