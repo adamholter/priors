@@ -81,6 +81,8 @@ const MONTHS = "January|February|March|April|May|June|July|August|September|Octo
 
 const source: Source = {
   id: COLLEAGUE_ID, name: "Colleague-bench", url: PAGE,
+  // Zavo stamps each deploy of its site into the page head (build-number, build-version): a redeploy is not a new result.
+  strip: String.raw`<meta name="build-(?:number|version)" content="[^"]*">`,
   async scrape(ctx) {
     const html = await ctx.fetchText(PAGE);
     const rows = parseColleagueBench(html);

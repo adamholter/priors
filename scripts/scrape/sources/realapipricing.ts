@@ -292,8 +292,9 @@ const source: Source = {
   id: "realapipricing",
   name: "Real API Pricing (subscription token prices)",
   url: SITE,
-  // OpenCode's model list gives every model a "created" time of the moment it was asked.
-  strip: String.raw`"created":\d+`,
+  // OpenCode's model list gives every model a "created" time of the moment it was asked, and its "zdr" flags differ
+  // between the servers that answer (seen flipping true/false load to load, Dec 2026); neither is read.
+  strip: String.raw`"created":\d+|"zdr":(?:true|false)`,
   async scrape(ctx): Promise<ScrapeResult> {
     const [points, conventions, channels] = await Promise.all([
       ctx.fetchText(`${RAW}/derived/points.json`), ctx.fetchText(`${RAW}/data/conventions.json`), ctx.fetchText(`${RAW}/config/channel-colors.json`),
