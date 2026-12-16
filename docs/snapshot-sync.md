@@ -47,3 +47,25 @@ Medians from five paired runs with fresh Chromium contexts after one warm-up rou
 The landmark is the first ranking row on home and builder and the first h1 elsewhere. The script sums the portion of each long task beyond 50 ms through the observation window. DOM presence can precede paint. See `scripts/verify/performance.mjs`.
 
 Builder first paint increased by 64 ms (12.3%) and home by 24 ms (4.5%). The first ranking row appeared 56–57 ms earlier on those pages. Timings varied even on the comparison routes. Five runs do not establish a causal change in load speed. The repeatable benefit was fewer background requests.
+
+## First paint follow-up
+
+The earlier first-paint slowdown did not repeat consistently. We kept the synchronization code at `cb9bc1ca` unchanged. The table shows medians in milliseconds across 15 fresh rounds per route, separate from the earlier five. Each round included the original build, the sync build and one experiment, with rotating build order. The same browser, viewport and dataset were used throughout. The two batches used different waits after the ranking appeared (1.5 s and 100 ms), so only timings up to that point are combined.
+
+| Route | Original FCP | Sync FCP | Sync painted sooner | Original first row | Sync first row |
+|---|---:|---:|---:|---:|---:|
+| / | 576 | 560 | 9 of 15 | 2329 | 2303 |
+| /builder | 600 | 564 | 8 of 15 | 2332 | 2336 |
+
+Within each round, the median paired change in FCP was −12 ms on home and −4 ms on builder. The middle half of paired differences ranged from −128 to +44 ms and −104 to +60 ms respectively. These local runs support no consistent first-paint penalty or speedup. The original five-run observation remains above.
+
+Both experiments retained 16 metadata attempts and one update download in the three-tab scenario. Neither was shipped.
+
+| Experiment | Rounds | Route | Sync FCP → trial | Sync first row → trial |
+|---|---:|---|---:|---:|
+| Load the interactive builder separately | 9 | / | 596 → 584 | 2340 → 3228 |
+| Load the interactive builder separately | 9 | /builder | 600 → 532 | 2407 → 2993 |
+| Lower dataset preload priority | 6 | / | 512 → 610 | 2224.5 → 2393.5 |
+| Lower dataset preload priority | 6 | /builder | 560 → 594 | 2253 → 2518.5 |
+
+The split reduced JavaScript referenced by the initial HTML from 464 to 244 KiB but delayed the first interactive ranking row. Lower preload priority delayed the dataset by roughly half a second on both routes. Compare each experiment only with its concurrent sync control.
