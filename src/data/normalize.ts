@@ -169,6 +169,7 @@ const FAMILIES: { re: RegExp; id: (m: RegExpMatchArray) => string; name: (m: Reg
   // Meta
   { re: /\bnemotron[\s-]*(\d+(?:\.\d+)?)[\s-]*(ultra|lightning)\b/, id: (m) => `nemotron-${m[1]}-${m[2]}`, name: (m) => `Nemotron ${m[1]} ${cap(m[2])}`, lab: "nvidia" },
   { re: /\bmuse[\s-]*spark[\s-]*(\d+(?:\.\d+)?)\b/, id: (m) => `muse-spark-${m[1]}`, name: (m) => `Muse Spark ${m[1]}`, lab: "meta", reasoning: true },
+  { re: /\bmuse[\s-]*ember[\s-]*1\.1\b/, id: () => "muse-ember-1.1", name: () => "Muse Ember 1.1", lab: "meta", reasoning: true },
   // Muse Wonder's and Muse Ember's efforts are efforts: AA's "Muse Wonder (High)" and "Muse Ember (Xhigh)" were their own models, so the cost chart labeled each name twice. The ids stay as AA first made them.
   { re: /\bmuse[\s-]*(wonder|ember)(?:[\s-]*\d+(?:\.\d+)?)?(?:[\s-]*(full))?\b/, id: (m) => `aa-muse-${m[1]}${m[2] ? "-full" : ""}`, name: (m) => `Muse ${cap(m[1])}${m[2] ? " Full" : ""}`, lab: "meta", reasoning: true },
   // A generation number is a new model, never noise: "Inkling 2 Small" (594B) is not the original 975B Inkling.
@@ -282,6 +283,7 @@ const VALS_PUBLISHED_MODELS: Record<string, { id: string; name: string; lab: str
   "muse wonder": { id: "aa-muse-wonder", name: "Muse Wonder", lab: "meta", reasoning: true },
   "muse wonder 1.0": { id: "aa-muse-wonder", name: "Muse Wonder", lab: "meta", reasoning: true },
   "muse wonder full": { id: "aa-muse-wonder-full", name: "Muse Wonder Full", lab: "meta", reasoning: true },
+  "ember 1.1": { id: "muse-ember-1.1", name: "Muse Ember 1.1", lab: "meta", reasoning: true },
   // Vals lists Meta's models without the brand ("meta/muse-wonder-full" shows as "Wonder Full").
   "wonder": { id: "aa-muse-wonder", name: "Muse Wonder", lab: "meta", reasoning: true },
   "wonder full": { id: "aa-muse-wonder-full", name: "Muse Wonder Full", lab: "meta", reasoning: true },

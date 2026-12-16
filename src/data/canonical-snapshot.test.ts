@@ -106,3 +106,22 @@ describe("canonical snapshot identities", () => {
     expect(after.observations).toEqual(s.observations);
   });
 });
+it("separates archived Muse Ember 1.1 measurements without reassigning the original", () => {
+  const snapshot = {
+    models: [{ id: "aa-muse-ember", name: "Muse Ember", aliases: ["muse ember", "muse ember 1.1"] }],
+    variants: [
+      { id: "aa-muse-ember@max", modelId: "aa-muse-ember", effort: "max" },
+      { id: "aa-muse-ember@max~aa", modelId: "aa-muse-ember", effort: "max", sourceModel: {
+        id: "77d3633a", slug: "muse-ember-1-1", name: "Muse Ember 1.1 (Max)", url: "https://artificialanalysis.ai/models/muse-ember-1-1" } },
+    ],
+    observations: [
+      { benchmarkId: "aa", variantId: "aa-muse-ember@max", value: 62 },
+      { benchmarkId: "aa", variantId: "aa-muse-ember@max~aa", value: 68 },
+      { benchmarkId: "bughunt", variantId: "aa-muse-ember@max", details: { sourceRow: "Muse Ember 1.1 (max effort)" }, value: 33 },
+    ], series: [],
+  } as unknown as Snapshot;
+  const fixed = canonicalizeSnapshot(snapshot);
+  expect(fixed.observations.map(o => o.variantId)).toEqual(["aa-muse-ember@max", "muse-ember-1.1@max", "muse-ember-1.1@max"]);
+  expect(fixed.models.find(m => m.id === "aa-muse-ember")?.aliases).toEqual(["muse ember"]);
+  expect(canonicalizeSnapshot(fixed)).toEqual(fixed);
+});

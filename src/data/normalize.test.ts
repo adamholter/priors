@@ -70,6 +70,10 @@ const cases: Record<string, [string, string, string | undefined][]> = {
     ["Muse Wonder Full (Max)", "aa-muse-wonder-full", "max"],
     ["Muse Ember (Xhigh)", "aa-muse-ember", "xhigh"],
     ["muse-ember-1.0", "aa-muse-ember", undefined],
+    ["Muse Ember 1.1 (Max)", "muse-ember-1.1", "max"],
+    ["meta/muse-ember-1-1", "muse-ember-1.1", undefined],
+    ["Ember 1.1", "muse-ember-1.1", undefined],
+    ["muse-ember-1.1-high", "muse-ember-1.1", "high"],
     // Vals drops Meta's brand: its "Wonder Full" landed on an orphan model instead of Muse Wonder Full.
     ["Wonder Full", "aa-muse-wonder-full", undefined],
     ["Wonder", "aa-muse-wonder", undefined],
