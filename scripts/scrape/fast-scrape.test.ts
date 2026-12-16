@@ -506,6 +506,7 @@ describe("source cache", () => {
     expect(stableResultHash({ ...a, notes: ["other"], raw: {} })).toBe(stableResultHash(a));
     expect(stableResultHash(result(["x"], 2))).not.toBe(stableResultHash(a));
     expect(stableResultHash({ ...a, discoveries: ["new board"] })).not.toBe(stableResultHash(a));
+    expect(stableResultHash({ ...a, scoreCurves: [{ benchmarkId: "b", slope: 1, difficulty: 2, scaleMax: 100, weight: 1 }] })).not.toBe(stableResultHash(a));
     expect(freshIn(a, { ...result(["x"], 1, "b2"), discoveries: ["a new eval page"] })).toEqual({ labels: [], benchmarks: ["b2"], discoveries: ["a new eval page"] });
   });
   it("carries the first cache format over, and survives a save and load", () => {

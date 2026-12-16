@@ -131,7 +131,7 @@ export const writeJson = (name: string, value: unknown) => atomicWrite(path.join
 
 /** Everything in a result that reaches the snapshot or the job's notifications. Notes and raw files only reach the log. */
 export function stableResultHash(r: ScrapeResult): string {
-  return sha(JSON.stringify([r.benchmarks, r.rows, r.series ?? [], r.modelMeta ?? [], r.modelFlags ?? [], r.discoveries ?? []]));
+  return sha(JSON.stringify([r.benchmarks, r.rows, r.series ?? [], r.modelMeta ?? [], r.modelFlags ?? [], r.discoveries ?? [], ...(r.scoreCurves ? [r.scoreCurves] : [])]));
 }
 
 /** What a scrape added that its source did not have before: model labels, benchmarks, and things it announced. */

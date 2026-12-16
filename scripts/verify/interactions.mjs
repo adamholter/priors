@@ -897,6 +897,8 @@ try {
       await c.getByRole("button", { name: /^Ranking to place this model in/ }).click();
       await c.getByRole("menuitemradio", { name: /Artificial Analysis/ }).click();
       await c.locator("button[aria-haspopup=menu][aria-busy=false]", { hasText: "Artificial Analysis" }).waitFor({ timeout: 30000 });
+      // The score counts from the last ranking's to this one's: read it once it stops.
+      await c.waitForFunction(() => { const t = document.querySelector("main").innerText, still = window.__t === t; window.__t = t; return still; }, null, { polling: 400 });
       const fromBrowser = await c.locator("main").first().innerText();
       assert.match(c.url(), /r=aa/);
       await c.goto(`${BASE}/models/claude-opus-5.5?r=aa`, { waitUntil: "networkidle" });
