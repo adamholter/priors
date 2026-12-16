@@ -13,7 +13,7 @@
 import type { Source, ScrapeResult, RawRow } from "../../../src/data/types";
 import { normalizeLabel } from "../../../src/data/normalize";
 import { blendedApiPrice, offPeakOf, planDisplayName, SUBSCRIPTION_BENCHMARK, type PlanCaveat, type SubscriptionDetails, type TokenMix } from "../../../src/data/subscription";
-import { BUDGET_PLANS, FABLE_HALF_CAP, LEGACY_PLANS, type BudgetRates, LIST_PRICES_UNTIL, PLAN_CHANGES, PLAN_MULTIPLES, SUBSIDY_ASSUMPTIONS, SUBSIDY_OVERRIDES, planUsageEstimates } from "./subscription-overrides";
+import { BUDGET_PLANS, FABLE_HALF_CAP, LEGACY_PLANS, type BudgetRates, LIST_PRICES, LIST_PRICES_UNTIL, PLAN_CHANGES, PLAN_MULTIPLES, SUBSIDY_ASSUMPTIONS, SUBSIDY_OVERRIDES, planUsageEstimates } from "./subscription-overrides";
 
 const SITE = "https://realapipricing.com";
 const REPO = "https://github.com/FeiZhuLulu/real-api-pricing";
@@ -29,7 +29,7 @@ type Point = {
   halfCap?: true;
 };
 export type Points = { generatedAt: string; points: Point[] };
-export type Conventions = { usdPerCny: number; standardTokenMix: TokenMix; lowCacheTokenMix: TokenMix; anthropicTokenMix: { cache: number; cacheWrite: number; output: number } };
+export type Conventions = { usdPerCny: number; standardTokenMix: TokenMix; lowCacheTokenMix: TokenMix; geminiTokenMix?: TokenMix; anthropicTokenMix: { cache: number; cacheWrite: number; output: number } };
 export type Channels = { channels: [string, string][] };
 
 const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -96,6 +96,8 @@ export function parseSubscriptions(json: Points, conventions: Conventions, chann
   const channelOf = (id: string) => budgetOf(id)?.channel ?? channels.channels.find(([prefix]) => id.startsWith(prefix))?.[1];
   const mixOf = (workload?: string): TokenMix => workload === "anthropic"
     ? { cache: conventions.anthropicTokenMix.cache, input: 0, cacheWrite: conventions.anthropicTokenMix.cacheWrite, output: conventions.anthropicTokenMix.output }
+    // Google's own plans, 94% cache reads. Read at the standard 97% they looked about 15% worse than measured (2026-11-24 to 2026-12-16).
+    : workload === "gemini" && conventions.geminiTokenMix ? pickMix(conventions.geminiTokenMix)
     : workload === "lowCache" ? pickMix(conventions.lowCacheTokenMix) : pickMix(conventions.standardTokenMix);
   const byModel = new Map<string, Point[]>(), resold = new Map<string, Point[]>();
   const budgets = budgetPoints(conventions, now).filter((b) => budgetOf(b.id)?.supersedes || !json.points.some((p) => p.id === b.id));
@@ -139,7 +141,9 @@ export function parseSubscriptions(json: Points, conventions: Conventions, chann
     const rate = list?.currency === "CNY" ? conventions.usdPerCny : 1;
     // The engine divides a picked plan's token price by the row's list price at the row's mix. A list-only plan is priced at that mix, so its share of API price holds.
     const rowApi = list ? blendedApiPrice({ cached: list.cached / rate, input: list.input / rate, output: list.output / rate }, mixOf(pick.workload)) : 0;
-    const priceOf = (p: Point) => budgetOf(p.id)?.listOnly && rowApi > 0 ? shareOf(all, p) * rowApi : p.real_usd_per_mtok;
+    // Google's plans are measured at their own mix and resellers of its models at another: a reseller's price moves to the row's mix the same way.
+    const ref = list ?? LIST_PRICES[all[0].model], remix = (p: Point) => ref && (p.workload === "gemini") !== (pick.workload === "gemini") ? p.real_usd_per_mtok * blendedApiPrice(ref, mixOf(pick.workload)) / blendedApiPrice(ref, mixOf(p.workload)) : p.real_usd_per_mtok;
+    const priceOf = (p: Point) => budgetOf(p.id)?.listOnly && rowApi > 0 ? shareOf(all, p) * rowApi : remix(p);
     const details: SubscriptionDetails = {
       plan: name(pick), feeUsd: pick.price_usd ?? undefined, confidence: pick.confidence, mix: mixOf(pick.workload), dataDate: pick.data_date ?? undefined, ...(pick.preliminary ? { preliminary: pick.preliminary } : {}),
       ...(list ? { listPrice: { cached: list.cached / rate, input: list.input / rate, output: list.output / rate } } : {}), ...(until ? { listUntil: until.until } : {}),
@@ -218,8 +222,10 @@ export function parseSubscriptions(json: Points, conventions: Conventions, chann
     d.plans = [...d.plans.filter((x) => x.plan !== name(p)), { plan: name(p), feeUsd: p.price_usd ?? undefined, usdPerMtok: shareOf([p], p) * blendedApiPrice(d.listPrice, d.mix), confidence: p.confidence }].sort((a, b) => a.usdPerMtok - b.usdPerMtok);
   }
   // What subscribers report getting from a plan joins the model's plans, marked preliminary, and becomes its price when it is the biggest subsidy.
+  // It steps aside, caveat and all, once Real API Pricing has measured the model on that plan (Gemini 4 Neon's November samples outlived that by three weeks).
   for (const e of planUsageEstimates()) {
     const at = rows.findIndex((r) => idOf(r) === e.modelId), from = at >= 0 ? rows[at] : undefined, row = from?.details as unknown as SubscriptionDetails | undefined, own = row?.free ? row.paid : row;
+    if (own?.plans?.some((p) => p.plan === e.plan && p.confidence !== "low" && !p.preliminary)) continue;
     const mix = own?.mix ?? pickMix(conventions.standardTokenMix), listPrice = own?.listPrice ?? e.listPrice, usdPerMtok = e.ratio * blendedApiPrice(listPrice, mix);
     const entry = { plan: e.plan, feeUsd: e.feeUsd, usdPerMtok, confidence: "preliminary", preliminary: e.preliminary };
     const current = own ? own.ratio ?? (from && !row?.free ? from.value : (own as { value?: number }).value ?? 0) / blendedApiPrice(listPrice, mix) : Infinity;

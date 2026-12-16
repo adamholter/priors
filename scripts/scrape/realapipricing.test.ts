@@ -197,14 +197,24 @@ describe("Real API Pricing subscriptions", () => {
     expect(rows.filter((r) => r.modelLabel.startsWith("Gemini 4 Argon"))).toHaveLength(1);
     expect(row("Gemini 4 Argon")).toMatchObject({ value: 0.303, details: { plan: "Google AI Pro", confidence: "low", mix: { cache: 0.85, input: 0.145, output: 0.005 } } });
   });
-  it("prices Gemini 4 Neon from preliminary user readings on Pro and Ultra 20x and extrapolates Ultra 5x, defaulting to Ultra 20x", () => {
-    const neon = parseSubscriptions(payload, conventions, channels).find((r) => r.modelLabel === "Gemini 4 Neon (xhigh)")!;
-    const d = neon.details as unknown as SubscriptionDetails;
-    expect(d).toMatchObject({ plan: "Google AI Ultra 20x", feeUsd: 199.99, confidence: "preliminary", preliminary: { label: "Preliminary, 1 user", credit: "Pyrmi" } });
-    expect(1 / (neon.value / blendedApiPrice(d.listPrice!, d.mix))).toBeCloseTo(48.0, 1);
-    expect(d.plans.map((p) => p.plan)).toEqual(["Google AI Ultra 20x", "Google AI Ultra 5x", "Google AI Pro"]);
-    expect(d.plans.find((p) => p.plan === "Google AI Ultra 5x")!.preliminary!.label).toBe("Extrapolated from 20x plan");
-    expect(d.preliminary!.short).toMatch(/pending larger-scale data/i);
+  it("prices Google's plans at Real API Pricing's Gemini mix, a reseller's share unchanged beside them", () => {
+    const list = { cached: 0.15, input: 3, output: 15, currency: "USD" }, gemini = { ...conventions, geminiTokenMix: { cache: 0.94, input: 0.055, output: 0.005 } };
+    const neon = (id: string, plan: string, real: number, extra: Partial<Points["points"][number]>) => point(`${id}::gemini-4-neon`, plan, "Google", real, { model_display: "Gemini 4 Neon", list_price: list, workload: "gemini", ...extra });
+    const got = parseSubscriptions({ ...payload, points: [
+      neon("google_ai_ultra_20x_us", "Google AI Ultra 20x", 0.010874, { price_usd: 199.99 }), neon("google_ai_ultra_5x_us", "Google AI Ultra 5x", 0.017763, { price_usd: 99.99, confidence: "high" }),
+      neon("droid_max", "Droid Max", 0.02955, { price_usd: 200, workload: "standard" }),
+      point("google_ai_pro_us::gemini-3.8-flash", "Google AI Pro", "Google", 0.005284, { model_display: "Gemini 3.8 Flash", workload: "gemini", confidence: "high" }), point("command_code_goat::gemini-3.8-flash", "Command Code GOAT", "Google", 0.055125, { model_display: "Gemini 3.8 Flash" }),
+    ] }, gemini, channels);
+    const times = (label: string, prices = list as { cached: number; input: number; output: number }) => { const d = got.find((r) => r.modelLabel === label)!.details as unknown as SubscriptionDetails; return Object.fromEntries(d.plans.map((p) => [p.plan, +(blendedApiPrice(prices, d.mix) / p.usdPerMtok).toFixed(1)])); };
+    expect(times("Gemini 4 Neon")).toMatchObject({ "Google AI Ultra 20x": 35, "Google AI Ultra 5x": 21.4, "Droid Max": 10 });
+    expect((got.find((r) => r.modelLabel === "Gemini 4 Neon")!.details as unknown as SubscriptionDetails)).toMatchObject({ plan: "Google AI Ultra 20x", confidence: "medium" });
+    // The source gives Flash no list price.
+    expect(times("Gemini 3.8 Flash", { cached: 0.075, input: 0.75, output: 3.75 })).toMatchObject({ "Google AI Pro": 24.7, "Command Code GOAT": 2 });
+  });
+  it("drops a subscriber's reading once the source has measured the model on that plan, not for a low-confidence row", () => {
+    const standard = (confidence: string) => { const row = parseSubscriptions({ ...payload, points: [...payload.points, point("qwen_token_plan_standard::qwen4-max", "Qwen Token Plan Standard", "Qwen", 0.04, { model_display: "Qwen4 Max", price_usd: 18, confidence, list_price: { cached: 0.075, input: 1.5, output: 4.5, currency: "USD" } })] }, conventions, channels).find((r) => /^Qwen ?4 Max/.test(r.modelLabel))!; return (row.details as unknown as SubscriptionDetails).plans.filter((p) => p.plan === "Qwen Token Plan Standard"); };
+    expect(standard("medium")).toEqual([{ plan: "Qwen Token Plan Standard", feeUsd: 18, usdPerMtok: 0.04, confidence: "medium" }]);
+    expect(standard("low")).toMatchObject([{ confidence: "preliminary", preliminary: { label: "Preliminary, 1 user" } }]);
   });
   it("makes a user's plan usage the model's price, labeled preliminary with credit, and keeps its other plans", () => {
     const go = point("opencode_go::qwen4-max", "OpenCode Go", "Qwen", 0.09, { model_display: "Qwen4 Max", price_usd: 10, list_price: { cached: 0.075, input: 1.5, output: 4.5, currency: "USD" } });
@@ -350,7 +360,7 @@ describe("Real API Pricing subscriptions", () => {
     const ctx = { fetchText: async (url: string) => JSON.stringify(files[url.split("/").pop()!]) } as unknown as Parameters<typeof source.scrape>[0];
     const r = await source.scrape(ctx);
     expect(r.benchmarks[0]).toMatchObject({ id: SUBSCRIPTION_BENCHMARK, unit: "usd", proxy: true, defaultWeight: 0, eligibleForDefault: false, lastUpdated: "2026-10-08" });
-    expect(r.rows.filter((x) => !(x.details as unknown as SubscriptionDetails | undefined)?.listOnly)).toHaveLength(8 + 7 + 2 + 1 + 3 + 2 + 3 + 1); // + Grok 4.7, 4.6 and 4.5 on the X Subscription budgets. + Gemini 4 Neon and the Qwen plan usage rows, added even before a plan row exists. // Carbon is absent without a Flash Ultra measurement. + Mistral Vibe Pro's rows (four Mistral models, GLM 5.2, GLM 5.3 Flash, DeepSeek V4.1 Flash 1017), Tencent Token Plan's Hy4 and Hy4 preview, Fable 5.2's measured share, GPT-6.2 Astra and Sol on ChatGPT plans (measured for Priors), GPT-6.3 Astra at OpenAI's 3x of GPT-6.2 Astra. Hydrogen is absent without a Flash shared-pool measurement
+    expect(r.rows.filter((x) => !(x.details as unknown as SubscriptionDetails | undefined)?.listOnly)).toHaveLength(8 + 7 + 2 + 1 + 3 + 2 + 3); // + Grok 4.7, 4.6 and 4.5 on the X Subscription budgets. + the Qwen plan usage rows, added even before a plan row exists. // Carbon is absent without a Flash Ultra measurement. + Mistral Vibe Pro's rows (four Mistral models, GLM 5.2, GLM 5.3 Flash, DeepSeek V4.1 Flash 1017), Tencent Token Plan's Hy4 and Hy4 preview, Fable 5.2's measured share, GPT-6.2 Astra and Sol on ChatGPT plans (measured for Priors), GPT-6.3 Astra at OpenAI's 3x of GPT-6.2 Astra. Hydrogen is absent without a Flash shared-pool measurement
     expect(Object.keys(r.raw)).toEqual(["points.json", "conventions.json", "channel-colors.json"]);
   });
 });

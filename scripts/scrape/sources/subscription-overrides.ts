@@ -141,8 +141,6 @@ export interface PlanUsageSample {
   by: string;
   /** Public post URL, omitted for data shared privately. */
   source?: string;
-  /** Reference URL for reported API rates when `source` is omitted. */
-  priceSource?: string;
   period: string;
   checked: string;
   /** Part of the usage could not be read, so the true figure is at least this. */
@@ -157,32 +155,8 @@ export interface PlanUsageContext { modelId: string; plan: string; by: string; s
 
 const QWEN_STANDARD = { plan: "Qwen Token Plan Standard", feeUsd: 18, checked: "2026-11-18" }, STANDARD_CREDITS = 80_000;
 const QWEN_38_MAX = { ...QWEN_STANDARD, modelId: "qwen-3.8-max", label: "Qwen 3.8 Max (max)", listPrice: { cached: 0.25, input: 2, output: 6, cacheWrite: 2.5 }, caveat: "Usage from August 2026, rescaled to today's quotas." };
-const NEON_BASE = {
-  modelId: "gemini-4-neon", label: "Gemini 4 Neon (xhigh)", listPrice: { cached: 0.15, input: 3, output: 15 }, checked: "2026-11-18",
-  priceSource: "https://www.testingcatalog.com/google-prepares-to-release-gemini-4-neon-model-on-apis/",
-  caveat: "At reported $3/$15 API rates; 4-week monthly pool.",
-};
 
 export const PLAN_USAGE_SAMPLES: PlanUsageSample[] = [
-  // Gemini 4 Neon: isolated agy CLI probes on Google AI Pro and Ultra 20x plus real ~95%-cached Pro usage (@Bolmercl),
-  // November 18, 2026. Every probe ran a Gemini 3.8 Flash control on the same pool and matched 1.00x per list-price dollar ($105/wk on Pro,
-  // also confirmed by two more Pro Flash controls from Pacote and an agy 1.5.12 run; $2,400/wk on Ultra 20x). Ultra 5x is extrapolated from 20x below.
-  // Weekly pool deltas are divided by 4 to match Real API Pricing's 4-week monthly convention.
-  {
-    ...NEON_BASE, plan: "Google AI Pro", feeUsd: 19.99, apiUsd: 0.110001, usedShare: 0.001048 / 4,
-    tokens: { cached: 0, input: 36_432, output: 47 }, by: "Ash", period: "November 18, 2026",
-    note: "uncached gemini-4-neon-medium probe in agy CLI, 0.1048% of the weekly Gemini pool ($105/week, $30/5h); a Gemini 3.8 Flash control on the same account read $105/week (1.00x parity), also matched by two more Pro Flash controls ($105.0/week from Pacote and an agy 1.5.12 run)",
-  },
-  {
-    ...NEON_BASE, plan: "Google AI Pro", feeUsd: 19.99, apiUsd: 33.70, usedShare: (0.71 * (33.70 / 72.91)) / 4,
-    tokens: { cached: 88_260_400, input: 4_469_422, output: 470_178 }, by: "@Bolmercl", period: "November 18, 2026",
-    note: "real-world 94.7%-cached usage (93.2M Neon tokens for $33.70 plus $39.21 of Gemini 4 Hydrogen, $72.91 combined across 71% of the weekly Gemini pool = $102.7/week; uncached input/output split inferred from $0.36/1M blended rate)",
-  },
-  {
-    ...NEON_BASE, plan: "Google AI Ultra 20x", feeUsd: 199.99, apiUsd: 0.12798, usedShare: 0.0000532865524292 / 4,
-    tokens: { cached: 0, input: 42_440, output: 44 }, by: "Pyrmi", period: "November 18, 2026",
-    note: "uncached gemini-4-neon-high probe in agy CLI, 0.00533% of the weekly Gemini pool ($2,402/week, $600/5h); a Gemini 3.8 Flash control on the same account read $2,397/week (1.00x parity)",
-  },
   // @SSHCodes used all 80,000 credits of the $18 plan with Qwen4-Max in T3 Code, 2,094 responses. 731.6M cached x $0.075 + 15.1M input x $1.50 + 2.26M output x $4.50 per 1M is $87.69
   // from the rounded counts; his logs give $87.76. Alibaba's plan page confirms $18 and 80,000 credits a month.
   {
@@ -213,41 +187,17 @@ export const PLAN_USAGE_CONTEXT: PlanUsageContext[] = [
   },
 ];
 
-/** A preliminary plan figure scaled from another measured plan on the same model when no direct sample exists yet. */
-export interface PlanUsageExtrapolation {
-  modelId: string;
-  fromPlan: string;
-  plan: string;
-  feeUsd: number;
-  /** Allowance as a share of `fromPlan`'s (0.25 = 4x less usage). */
-  usageFactor: number;
-  label: string;
-  note: string;
-}
-
-export const PLAN_USAGE_EXTRAPOLATIONS: PlanUsageExtrapolation[] = [
-  {
-    modelId: "gemini-4-neon",
-    fromPlan: "Google AI Ultra 20x",
-    plan: "Google AI Ultra 5x",
-    feeUsd: 99.99,
-    usageFactor: 0.25,
-    label: "Extrapolated from 20x plan",
-    note: "assumes 4x less usage than Google AI Ultra 20x at half the fee (half the subsidy)",
-  },
-];
-
 export interface PlanUsageEstimate { modelId: string; label: string; plan: string; feeUsd: number; ratio: number; listPrice: PlanUsageSample["listPrice"]; source: string; checked: string; preliminary: PlanCaveat }
 
 const times = (n: number) => `${n.toFixed(1)} times`;
 /** One estimate per model and plan: the median person's API value for a full allowance, as a share paid of it. */
-export function planUsageEstimates(samples: PlanUsageSample[] = PLAN_USAGE_SAMPLES, context: PlanUsageContext[] = PLAN_USAGE_CONTEXT, extrapolations: PlanUsageExtrapolation[] = PLAN_USAGE_EXTRAPOLATIONS): PlanUsageEstimate[] {
+export function planUsageEstimates(samples: PlanUsageSample[] = PLAN_USAGE_SAMPLES, context: PlanUsageContext[] = PLAN_USAGE_CONTEXT): PlanUsageEstimate[] {
   const groups = new Map<string, PlanUsageSample[]>(), key = (s: { modelId: string; plan: string }) => `${s.modelId}|${s.plan}`;
   for (const s of samples) if (s.apiUsd > 0 && s.usedShare > 0 && s.feeUsd > 0) (groups.get(key(s)) ?? groups.set(key(s), []).get(key(s))!).push(s);
-  const estimates: PlanUsageEstimate[] = [...groups.values()].map((list) => {
+  return [...groups.values()].map((list) => {
     const value = (s: PlanUsageSample) => s.apiUsd / s.usedShare / s.feeUsd, multiples = list.map(value).sort((a, b) => a - b), mid = multiples.length >> 1, multiple = multiples.length % 2 ? multiples[mid] : (multiples[mid - 1] + multiples[mid]) / 2;
     const first = list[0], people = [...new Set(list.map((s) => s.by))], who = people.join(", "), n = people.length, latest = list.map((s) => s.checked).sort().at(-1)!, caveat = [...new Set(list.flatMap((s) => s.caveat ?? []))].join(" "), related = context.filter((c) => key(c) === key(first));
-    const source = first.source ?? first.priceSource ?? "";
+    const source = first.source ?? "";
     const base = `From ${n === 1 ? "one user's" : `${n} users'`} data (${who})`;
     const about = list.map((s) => `${s.by}: ${s.atLeast ? "at least " : ""}${times(value(s))}, ${s.period}${s.note ? ` (${s.note})` : ""}`).join("; ");
     return {
@@ -259,24 +209,6 @@ export function planUsageEstimates(samples: PlanUsageSample[] = PLAN_USAGE_SAMPL
       },
     };
   });
-  for (const x of extrapolations) {
-    if (estimates.some((e) => e.modelId === x.modelId && e.plan === x.plan)) continue;
-    const base = estimates.find((e) => e.modelId === x.modelId && e.plan === x.fromPlan);
-    if (!base) continue;
-    const ratio = base.ratio * (x.feeUsd / base.feeUsd) / x.usageFactor, multiple = 1 / ratio;
-    const baseCaveat = [...new Set((groups.get(key({ modelId: x.modelId, plan: x.fromPlan })) ?? []).flatMap((s) => s.caveat ?? []))].join(" ");
-    estimates.push({
-      modelId: base.modelId, label: base.label, plan: x.plan, feeUsd: x.feeUsd, ratio, listPrice: base.listPrice, source: base.source, checked: base.checked,
-      preliminary: {
-        label: x.label,
-        short: `${x.label}${base.preliminary.credit ? ` (${base.preliminary.credit})` : ""}; ${x.note}.${baseCaveat ? ` ${baseCaveat}` : ""} Pending direct data.`,
-        note: `${times(multiple)} the fee in API value, ${x.label.toLowerCase()} (${x.note}). Base reading on ${x.fromPlan}: ${base.preliminary.note}`,
-        ...(base.preliminary.credit ? { credit: base.preliminary.credit } : {}),
-        ...(base.source ? { source: base.source } : {}),
-      },
-    });
-  }
-  return estimates;
 }
 
 /**
@@ -326,6 +258,12 @@ export const PLAN_CHANGES: PlanChange[] = [
  */
 // SuperGrok (Lite, $30, Plus, Heavy) gave way to the X Subscription on 2026-10-12 for new customers (BUDGET_PLANS below). "supergrok::" so the prefix does not match the other SuperGrok ids.
 export const LEGACY_PLANS = ["cursor_", "kimi_andante", "kimi_moderato", "kimi_allegretto", "kimi_allegro", "supergrok::", "supergrok_lite", "supergrok_plus", "supergrok_heavy"];
+
+/** API list prices (USD per 1M) of models Real API Pricing gives none for, used only to move a plan's token price from one workload to another. */
+export const LIST_PRICES: Record<string, { cached: number; input: number; output: number }> = {
+  // ai.google.dev/gemini-api/docs/pricing, checked 2026-12-16. Every rate doubles on January 1, 2027, which leaves the workloads' ratio as it is.
+  "gemini-3.8-flash": { cached: 0.075, input: 0.75, output: 3.75 },
+};
 
 /**
  * A lab's API price for a stated period, when Artificial Analysis lists the price that follows it and Real API Pricing publishes none.
