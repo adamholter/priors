@@ -1,10 +1,10 @@
 # Snapshot refresh benchmark
 
-Baseline commit `5fdebcdd2dc6316e2a662f850575ee61bfccf0a9`. Both versions used the checked-in snapshot generated at 2026-12-16T04:52:20.757Z. The test ran against local production builds using Node 24.19.0 and Playwright Chromium 156.0.8078.4 with anonymous sessions.
+The original measurements below used the [IC Labs baseline](https://github.com/Itri-Cloud-Labs/priors/commit/5fdebcdd2dc6316e2a662f850575ee61bfccf0a9), which precompresses the dataset. Upstream relies on CDN compression. Both versions used the checked-in snapshot generated at 2026-12-16T04:52:20.757Z. The test ran against local production builds using Node 24.19.0 and Playwright Chromium 156.0.8078.4 with anonymous sessions.
 
 ## Requests across three tabs
 
-Five paired runs, alternating build order. Every run had the same counts. All three tabs rendered the updated source marker in both builds.
+Five paired runs, alternating build order. Every run had the same counts. All three tabs rendered the updated source marker in both builds. A separate paired run against upstream `c59623b1` and this change reproduced every count below.
 
 | Scenario | Request | Before | After |
 |---|---|---:|---:|
@@ -44,7 +44,7 @@ Medians from five paired runs with fresh Chromium contexts after one warm-up rou
 | /benchmarks | 672 → 680 | 511 → 513 | 202 → 244 | 293 → 293 |
 | /explore | 556 → 496 | 337 → 302 | 248 → 209 | 245 → 245 |
 
-The landmark is the first ranking row on home and builder and the first h1 elsewhere. The script sums the portion of each long task beyond 50 ms through the observation window. DOM presence can precede paint. See `scripts/verify/performance.mjs`.
+The landmark is the first ranking row on home and builder and the first h1 elsewhere. The script sums the portion of each long task beyond 50 ms through the observation window. DOM presence can precede paint. See the [cold-load script](https://github.com/Itri-Cloud-Labs/priors/blob/5fdebcdd2dc6316e2a662f850575ee61bfccf0a9/scripts/verify/performance.mjs).
 
 Builder first paint increased by 64 ms (12.3%) and home by 24 ms (4.5%). The first ranking row appeared 56–57 ms earlier on those pages. Timings varied even on the comparison routes. Five runs do not establish a causal change in load speed. The repeatable benefit was fewer background requests.
 
