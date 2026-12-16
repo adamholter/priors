@@ -43,8 +43,11 @@ export function withoutPristineDefault<T extends IndexConfig>(list: T[]): T[] {
   return kept.length ? kept : list;
 }
 
-/** What to restore from this browser: the visitor's own indices only, so a saved default never pins someone to an old index. */
-export const restorable = <T extends IndexConfig>(list: T[]): T[] => list.filter((i) => !isPristineDefault(i) && !isOldDefault(i));
+/**
+ * What to restore from this browser: the visitor's own indices, so a saved default never pins someone to an old index.
+ * Singularity Index counts as theirs: nobody opens on it without picking it.
+ */
+export const restorable = <T extends IndexConfig>(list: T[]): T[] => list.filter((i) => (!isPristineDefault(i) || scoreSource(i) === "si") && !isOldDefault(i));
 
 /** What a tab is, in words: whose it is and where it came from. */
 export function indexNote(i: IndexConfig, whose: "yours" | string): string | undefined {

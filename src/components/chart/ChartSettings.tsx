@@ -4,6 +4,7 @@ import { IconAdjustmentsHorizontal, IconStar, IconStarFilled, IconX } from "@tab
 import { COST_BASES, type CostBasis } from "@/data/subscription";
 import { SPEED_TIERS } from "@/data/speed-tiers";
 import type { TaskMetricSource } from "@/data/task-metrics";
+import { useDragSelect } from "@/lib/useDragSelect";
 import { useLightDismiss } from "@/lib/useLightDismiss";
 import { EFFORT_CHOICES } from "@/engine";
 import { isHighlighted, toggleModel, useHighlight } from "./highlight";
@@ -99,9 +100,15 @@ export function ChartSettings({ freeTiers, planReading, speedTiers, label, mode,
   const [ticked, tick] = useOptimistic(excluded, (now, { ids, show }: { ids: string[]; show: boolean }) => { const next = new Set(now); for (const id of ids) if (show) next.delete(id); else next.add(id); return next; });
   const toggleTick = (id: string) => startTransition(() => { tick({ ids: [id], show: !!ticked?.has(id) }); onToggleModel?.(id); });
   const labRows = useMemo(() => { const by = new Map<string, { lab: string; color?: string; ids: string[] }>(); for (const m of models) if (m.lab) { const row = by.get(m.lab) ?? by.set(m.lab, { lab: m.lab, color: m.color, ids: [] }).get(m.lab)!; row.ids.push(m.id); } return [...by.values()]; }, [models]);
-  const setLab = (ids: string[], on: boolean) => { const shown = new Set(models.map((m) => m.id).filter((id) => !ticked?.has(id))); for (const id of ids) if (on) shown.add(id); else shown.delete(id); startTransition(() => { tick({ ids, show: on }); onShowOnly?.([...shown]); }); };
+  const setModels = (ids: string[], on: boolean) => { const shown = new Set(models.map((m) => m.id).filter((id) => !ticked?.has(id))); for (const id of ids) if (on) shown.add(id); else shown.delete(id); startTransition(() => { tick({ ids, show: on }); onShowOnly?.([...shown]); }); };
   /** A setting someone chose by hand (never per keystroke or slider step). */
   const note = (setting: string, value: unknown) => track("chart_setting_changed", { chart: label, setting, value });
+  const drag = useDragSelect((id) => !ticked?.has(id), (ids, on) => {
+    if (onShowOnly) setModels(ids, on); else startTransition(() => { tick({ ids, show: on }); for (const id of ids) onToggleModel?.(id); });
+    note("models", "drag");
+  });
+  const labOn = (ids: string[]) => ids.filter(drag.on).length;
+  const dragLabs = useDragSelect((lab) => { const ids = labRows.find((r) => r.lab === lab)!.ids; return labOn(ids) === ids.length; }, (labs, on) => { setModels(labRows.filter((r) => labs.includes(r.lab)).flatMap((r) => r.ids), on); note("models", "drag"); });
   // The bulk buttons tick every box at once, then the charts follow: called directly they froze the menu while every chart redrew (Dec 2026: over 1,100 rageclicks on None and the boxes).
   const bulk = (preset: "all" | "none" | "open" | "closed" | "only", show: string[], apply: () => void) => {
     const on = new Set(show), ids = models.map((m) => m.id);
@@ -110,14 +117,14 @@ export function ChartSettings({ freeTiers, planReading, speedTiers, label, mode,
   };
   const ofWeights = (open: boolean) => models.filter((m) => m.open === open).map((m) => m.id);
   const modelPanel = <>
-    <div className={styles.modelCount}><span>{models.filter(m => !ticked?.has(m.id)).length} of {models.length} selected</span>{onShowAllModels && <button type="button" onClick={() => bulk("all", models.map((m) => m.id), onShowAllModels)}>All</button>}{onHideAllModels && <button type="button" onClick={() => bulk("none", [], onHideAllModels)}>None</button>}{onShowOnly && models.some((m) => m.open !== undefined) && <>
+    <div className={styles.modelCount}><span>{models.filter(m => drag.on(m.id)).length} of {models.length} selected</span>{onShowAllModels && <button type="button" onClick={() => bulk("all", models.map((m) => m.id), onShowAllModels)}>All</button>}{onHideAllModels && <button type="button" onClick={() => bulk("none", [], onHideAllModels)}>None</button>}{onShowOnly && models.some((m) => m.open !== undefined) && <>
       <button type="button" onClick={() => bulk("open", ofWeights(true), () => onShowOnly(ofWeights(true)))} title="Show only models whose weights can be downloaded">Open</button>
       <button type="button" onClick={() => bulk("closed", ofWeights(false), () => onShowOnly(ofWeights(false)))} title="Show only models with closed weights">Closed</button></>}</div>
-    {onShowOnly && labRows.length > 1 && <details className={`${styles.sub} ${styles.labs}`}><summary>Labs<span>{labRows.filter(({ ids }) => ids.some((id) => !ticked?.has(id))).length} of {labRows.length} labs</span></summary><div className={styles.labRows} role="group" aria-label="Models by lab">{labRows.map(({ lab, color, ids }) => { const on = ids.filter((id) => !ticked?.has(id)).length; return <label key={lab}><input type="checkbox" checked={on === ids.length} ref={(el) => { if (el) el.indeterminate = on > 0 && on < ids.length; }} onChange={() => setLab(ids, on !== ids.length)} />{color && <i aria-hidden="true" style={{ background: color }} />}<span>{lab}</span></label>; })}</div></details>}
+    {onShowOnly && labRows.length > 1 && <details className={`${styles.sub} ${styles.labs}`}><summary>Labs<span>{labRows.filter(({ ids }) => labOn(ids) > 0).length} of {labRows.length} labs</span></summary><div className={styles.labRows} role="group" aria-label="Models by lab" {...dragLabs.list}>{labRows.map(({ lab, color, ids }) => { const on = labOn(ids), row = dragLabs.row(lab), dragged = row["data-drag-over"] !== undefined, all = dragged ? dragLabs.on(lab) : on === ids.length; return <label key={lab} {...row}><span className={styles.box} data-drag-box><input type="checkbox" checked={all} ref={(el) => { if (el) el.indeterminate = !dragged && on > 0 && on < ids.length; }} onChange={() => setModels(ids, on !== ids.length)} /></span>{color && <i aria-hidden="true" style={{ background: color }} />}<span>{lab}</span></label>; })}</div></details>}
     <input type="search" className={styles.search} aria-label="Search models" placeholder="Search models" value={query} onChange={e => setQuery(e.target.value)} />
-    <div className={styles.modelList}>{filtered.map(m => {
+    <div className={styles.modelList} {...drag.list}>{filtered.map(m => {
       const star = !!hl && isHighlighted(hl.items, m.id);
-      return <div key={m.id} className={styles.model}><label><input type="checkbox" checked={!ticked?.has(m.id)} onChange={() => toggleTick(m.id)} />{m.color && <i aria-hidden="true" style={{ background: m.color }} />}<span>{m.name}</span></label>{onShowOnly && <button type="button" className={styles.only} aria-label={`Show only ${m.name}`} title={`Show only ${m.name}`} onClick={() => bulk("only", [m.id], () => onShowOnly([m.id]))}>Only</button>}{hl && <button type="button" className={star ? styles.starred : undefined} aria-label={`${star ? "Unstar" : "Star"} ${m.name}`} aria-pressed={star} onClick={() => { if (!hl) return; if (!star && excluded?.has(m.id)) onToggleModel?.(m.id); hl.set(toggleModel(hl.items, m.id)); }}>{star ? <IconStarFilled size={15} aria-hidden="true" /> : <IconStar size={15} stroke={1.5} aria-hidden="true" />}</button>}</div>;
+      return <div key={m.id} className={styles.model} {...drag.row(m.id)}><label><span className={styles.box} data-drag-box><input type="checkbox" checked={drag.on(m.id)} onChange={() => toggleTick(m.id)} /></span>{m.color && <i aria-hidden="true" style={{ background: m.color }} />}<span>{m.name}</span></label>{onShowOnly && <button type="button" className={styles.only} aria-label={`Show only ${m.name}`} title={`Show only ${m.name}`} onClick={() => bulk("only", [m.id], () => onShowOnly([m.id]))}>Only</button>}{hl && <button type="button" className={star ? styles.starred : undefined} aria-label={`${star ? "Unstar" : "Star"} ${m.name}`} aria-pressed={star} onClick={() => { if (!hl) return; if (!star && excluded?.has(m.id)) onToggleModel?.(m.id); hl.set(toggleModel(hl.items, m.id)); }}>{star ? <IconStarFilled size={15} aria-hidden="true" /> : <IconStar size={15} stroke={1.5} aria-hidden="true" />}</button>}</div>;
     })}{!filtered.length && <p>No matching models.</p>}</div>
   </>;
   const resets = costBasis?.value === "subscription" ? planResets : undefined;

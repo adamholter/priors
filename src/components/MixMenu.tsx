@@ -9,10 +9,14 @@ import { usePlanResetsOn, withResetsPref } from "@/lib/plan-resets-pref";
 import { useSubscriptionPlansPref, withPlansPref } from "@/lib/subscription-plans-pref";
 import { LabLogo } from "./LabLogo";
 import { openCopyOf, tabPageKey, type PageMixes } from "@/lib/page-mixes";
+import { PREFERRED } from "@/onboarding/quality";
+import { Recommended } from "./IndexTip";
 import { useDismiss, useKeepOnScreen } from "./use-popover";
 import "./mix-menu.css";
 
 type Top = { labId: string; name: string };
+/** A published index on the Priors Recommended list. A mix that only weights one is the visitor's own. */
+const isRecommended = (i: IndexConfig) => !!scoreSource(i) && PREFERRED.some((id) => i.weights[id] > 0);
 const NO_MIXES: IndexConfig[] = [];
 
 /** The three leading labs of each mix, worked out after the menu has opened and only when there is more than one mix to compare. */
@@ -47,7 +51,7 @@ type MenuProps = {
 function MixPanel({ snapshot, indices, active, mixOpen, openMix, published = NO_MIXES, onPublished, onSelect, onAdd, onRename, onRemove, page, onOpenPage, onClose, anchor }: MenuProps & { onClose: (restoreFocus: boolean) => void; anchor: RefObject<HTMLElement | null> }) {
   const [renaming, setRenaming] = useState(false), [draft, setDraft] = useState("");
   const panel = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null);
-  // Singularity Index first, then Artificial Analysis, then the visitor's own, whichever is open: switching never reorders the list.
+  // Singularity Index (recommended) first, then Artificial Analysis, then the visitor's own, whichever is open: switching never reorders the list.
   const rows = useMemo(() => {
     const place = (i: IndexConfig) => ({ si: 0, aa: 1 })[scoreSource(i)!] ?? 2;
     return [...indices, ...published].sort((a, b) => place(a) - place(b));
@@ -92,7 +96,7 @@ function MixPanel({ snapshot, indices, active, mixOpen, openMix, published = NO_
           <input ref={input} autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={() => commit()} aria-label="Mix name" maxLength={80} />
         </form>
         : <button key={i.id} type="button" role="menuitemradio" aria-checked={i.id === active.id} tabIndex={-1} title={i.name} onClick={() => { if (published.includes(i)) onPublished?.(i); else onSelect(i.id); close(true); }} className="mix-menu-item">
-          <span className="mix-menu-name">{i.name}</span>
+          <span className="mix-menu-main"><span className="mix-menu-name">{i.name}</span>{isRecommended(i) && <Recommended />}</span>
           {varied && <span className="mix-menu-tops" role="img" aria-label={tops[i.id]?.length ? `Top 3: ${tops[i.id].map((t) => t.name).join(", ")}` : "No ranking"}>
             {(tops[i.id] ?? []).map((t, k) => { const lab = snapshot.labs.find((l) => l.id === t.labId); return <LabLogo key={k} lab={t.labId} name={lab?.name ?? t.labId} color={lab?.color} size={14} />; })}
           </span>}
@@ -122,12 +126,12 @@ function MixPanel({ snapshot, indices, active, mixOpen, openMix, published = NO_
  * the mixes saved on your page that are not open yet, renaming this one in place, closing it (or resetting the only one), and the two ways to make your own: Rank models and Change the mix.
  * From Faye Quepeerzade's header mockups (November 2026).
  */
-export function MixMenu(props: MenuProps) {
+export function MixMenu({ onOpen, ...props }: MenuProps & { onOpen?: () => void }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null);
   const name = props.active.name, cut = name.lastIndexOf(" ") + 1, head = name.slice(0, cut), tail = name.slice(cut);
   return <div ref={box} className="relative inline-block max-w-full">
-    <button ref={trigger} type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}
+    <button ref={trigger} type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => { setOpen(!open); onOpen?.(); }}
       className="mix-menu-trigger" title="Switch index, or rename or add a mix">
       {/* The chevron stays on the line with the name's last word, however the title wraps. */}
       {head}<span className="whitespace-nowrap">{tail}<span className="mix-menu-chevron"><IconChevronDown size={18} stroke={2} aria-hidden="true" /></span></span>

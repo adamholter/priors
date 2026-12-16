@@ -345,8 +345,8 @@ function ranksModel(snapshot: Snapshot, config: IndexConfig, modelId: string): b
 
 /** The standard ranking a visitor with no rankings of their own sees: the first that ranks this model. */
 export function defaultPreset(snapshot: Snapshot, modelId: string): string {
-  if (hasSingularity(snapshot) && ranksModel(snapshot, singularityMix(), modelId)) return "preset:si";
-  return ["preset:general", "preset:aa"].find((key) => ranksModel(snapshot, presetConfig(snapshot, key), modelId)) ?? "preset:general";
+  const keys = ["preset:general", "preset:aa", ...(hasSingularity(snapshot) ? ["preset:si"] : [])];
+  return keys.find((key) => ranksModel(snapshot, presetConfig(snapshot, key), modelId)) ?? "preset:general";
 }
 
 /** The page's view for a visitor's own situation: the picked ranking, else the first of their rankings that ranks this model. */

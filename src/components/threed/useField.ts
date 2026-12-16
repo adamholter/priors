@@ -27,7 +27,7 @@ export function useField({ initial, wantMine, axes: fromLink, efforts, radar: ra
   const [picked, setPicked] = useState(initial);
   const mineReady = wantMine && handle !== undefined && builderReady && (!handle || page !== undefined);
   const mine = useMemo(() => (page ? choiceFromPage(page, undefined, true) : builder[0] ? choiceFromIndex(builder[0], { title: "You", short: "you", mine: true }) : undefined), [page, builder]);
-  const choice = picked ?? (mineReady ? mine ?? (snapshot ? choiceFromPreset(snapshot, "si") ?? choiceFromPreset(snapshot, "aa") : undefined) : undefined);
+  const choice = picked ?? (mineReady ? mine ?? (snapshot ? choiceFromPreset(snapshot, "aa") : undefined) : undefined);
   const sources = useMemo<Sources>(() => ({ page: page ?? undefined, builder, published, loadPage, presets: snapshot ? PICKER_PRESETS.map((id) => choiceFromPreset(snapshot, id)).filter((c): c is Choice => !!c) : [] }), [page, builder, published, snapshot]);
 
   const [wanted, setWanted] = useState<Tri<string>>(() => { const p = fromLink?.split(".") ?? []; return p.length === 3 ? [p[0], p[1], p[2]] : DEFAULT_AXES; });

@@ -4,14 +4,22 @@ import type { RankedVariant } from "@/engine";
 import { defaultBarModels, filterBarModels } from "./bars-option";
 import type { ScatterPoint } from "./scatter-option";
 
-export type BarModelOption = { id: string; name: string; color?: string };
+export type BarModelOption = { id: string; name: string; color?: string; open?: boolean; lab?: string };
 export type BarModelPicker = {
   models: BarModelOption[];
   excluded: Set<string>;
   onToggleModel: (id: string) => void;
   onShowAllModels: () => void;
   onHideAllModels: () => void;
+  /** Exactly these models, on this chart alone. Without it the lab, weights and Only buttons of a chart's menu fell through to the whole index. */
+  onShowOnly: (ids: string[]) => void;
 };
+
+/** The overrides that leave exactly `ids` drawn, over the models a chart draws by default. */
+export function only(models: string[], defaults: ReadonlySet<string>, ids: string[]) {
+  const want = new Set(ids);
+  return { shown: ids.filter((id) => !defaults.has(id)), hidden: models.filter((id) => !want.has(id)) };
+}
 
 /** Per-chart model selection for vertical metric bars. Scatter and index visibility stay independent. */
 export function useBarModelVisibility({ metricPoints, points, better, ranked, modelOptions = [] }: {
@@ -40,8 +48,9 @@ export function useBarModelVisibility({ metricPoints, points, better, ranked, mo
     : { shown: [...new Set([...current.shown, id])], hidden: current.hidden.filter((modelId) => modelId !== id) }), [visibleModels]);
   const onShowAllModels = useCallback(() => setOverrides({ shown: models.filter((model) => !defaults.has(model.id)).map((model) => model.id), hidden: [] }), [models, defaults]);
   const onHideAllModels = useCallback(() => setOverrides({ shown: [], hidden: models.map((model) => model.id) }), [models]);
+  const onShowOnly = useCallback((ids: string[]) => setOverrides(only(models.map((m) => m.id), defaults, ids)), [models, defaults]);
   return {
     points: useMemo(() => filterBarModels(points, visibleModels), [points, visibleModels]),
-    picker: { models, excluded, onToggleModel, onShowAllModels, onHideAllModels },
+    picker: { models, excluded, onToggleModel, onShowAllModels, onHideAllModels, onShowOnly },
   };
 }

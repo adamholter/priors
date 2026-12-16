@@ -10,7 +10,7 @@ export interface Unranked { reason: "release" | "coverage"; /** Share of the ran
 /** What the picker's row says about a ranking: its size, and what it requires. */
 export function describeRanking(summary: RankSummary | undefined, own: boolean): string {
   if (!summary?.benchmarks) return "";
-  return `${summary.benchmarks} benchmarks${own ? ", equal weights" : summary.allRequired ? ", all required" : ""}`;
+  return `${summary.benchmarks} benchmark${summary.benchmarks === 1 ? "" : "s"}${own ? ", equal weights" : summary.allRequired ? ", all required" : ""}`;
 }
 
 export const pct = (x: number) => `${Math.round(x * 100)}%`;

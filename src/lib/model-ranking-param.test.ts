@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { findRanking, OWN_KEY, OWN_PARAM, rankingOptions, rankParam } from "./model-ranking-param";
+import { singularityMix } from "@/onboarding/defaults";
 
 const options = [
   { key: "page:0", label: "AA-II (your page)" }, { key: "page:1", label: "WebDev Index" },
@@ -13,6 +14,11 @@ describe("ranking in the model page address", () => {
     expect(findRanking(available, "si")?.label).toBe("Singularity Index");
     expect(findRanking(available, "aa")?.label).toBe("Artificial Analysis");
     expect(findRanking(rankingOptions(null, []), "si")).toBeUndefined();
+  });
+  it("lists SI once, last unless the visitor picked it in their builder", () => {
+    const mine = { ...singularityMix(), id: "i1", name: "Mine", weights: { a: 1 } };
+    expect(rankingOptions(null, [mine], undefined, true).map((o) => o.key)).toEqual(["builder:0", "preset:general", "preset:aa", "preset:si"]);
+    expect(rankingOptions(null, [singularityMix(), mine], undefined, true).map((o) => o.key)).toEqual(["builder:1", "preset:si", "preset:general", "preset:aa"]);
   });
   it("names presets plainly and the visitor's own rankings by group and title, not by position", () => {
     expect(options.map(rankParam)).toEqual(["page-aa-ii", "page-webdev-index", "builder-aa-ii", "builder-adam-s-capabilities-index", "general", "aa"]);

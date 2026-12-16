@@ -7,7 +7,7 @@ export type AnalyticsEvent =
   | "onboarding_started" | "onboarding_bracket_done" | "onboarding_compare_more" | "onboarding_skipped" | "onboarding_fit_started" | "publish_clicked" | "publish_declined"
   | "share_menu_opened" | "remix_clicked" | "explore_x_clicked"
   | "dom_guarded" | "support_clicked" | "site_search_opened" | "site_search_query" | "rank_cta_clicked" | "compare_opened" | "compare_link_copied" | "compare_changed" | "request_sent" | "benchmark_claimed" | "version_notice" | "benchmark_star"
-  | "chart_tab_changed" | "chart_setting_changed" | "subsidies_interacted" | "priorsbench_explored" | "threed_view_changed";
+  | "chart_tab_changed" | "index_tip" | "chart_setting_changed" | "subsidies_interacted" | "priorsbench_explored" | "threed_view_changed";
 
 const key = process.env.NEXT_PUBLIC_POSTHOG_KEY?.trim();
 

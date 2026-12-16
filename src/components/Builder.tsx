@@ -13,7 +13,7 @@ import type { Snapshot } from "@/data/types";
 import { chartVariantMode, computeIndex, DATA_PAGE_VIEW, DEFAULT_EFFORTS, EFFORT_CHOICES, filterEfforts, rankingRows as rankingRowsOf, type IndexConfig, type RankedVariant } from "@/engine";
 import { ShareCards } from "./ShareCards";
 import { encodeIndex, encodeIndices, decodeIndices, prettyQuery } from "@/lib/url";
-import { publishedSI, hasSingularity } from "@/data/singularity";
+import { publishedSI, hasSingularity, SI_NAME } from "@/data/singularity";
 import { latestAAIndex } from "@/data/aa-index";
 import { aaIndexMix, defaultScoreMix, singularityMix, PRIORS_MIX_COOKIE } from "@/onboarding/defaults";
 import { compositeParts } from "@/data/aa-index";
@@ -34,6 +34,7 @@ import { Wordmark } from "./Wordmark";
 import { SiteFooter } from "./SiteFooter";
 import { PhoneTabs, SiteNav } from "./SiteNav";
 import { MixMenu } from "./MixMenu";
+import { IndexTip, useIndexTip } from "./IndexTip";
 import { usePageMixes } from "./use-page-mixes";
 import { openCopyOf, openedFromPage, tabPageKey } from "@/lib/page-mixes";
 import { SourceLine } from "./SourceLine";
@@ -121,7 +122,10 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   const mixOpen = mixChoice === true;
   const pristine = indices.length === 1 && isPristineDefault(active);
   const canSwitch = hasSingularity(snapshot) && !!latestAAIndex(snapshot);
-  const plain = pristine && (!canSwitch || publishedSI(active));
+  // The default itself needs no address and no saved copy. Another published index does: it is the visitor's pick.
+  const plain = pristine && scoreSource(active) === scoreSource(defaultScoreMix(snapshot));
+  /** Worth pointing at the other index: only on the untouched default, and not beside the open mix. */
+  const suggestSI = canSwitch && plain && !mixOpen;
   const openMix = () => setMixChoice(true);
   // AA's composite is one number, so Strengths draws the evaluations behind it.
   const strengths = useMemo(() => {
@@ -219,6 +223,8 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
       try {
         if (plain) { localStorage.removeItem("priors:indices"); return; }
         localStorage.setItem("priors:indices", JSON.stringify(p.getAll("i")));
+        // A published index is not a mix they made: the ranking flow still starts them at the beginning.
+        if (isPristineDefault(active)) return;
         // The saved mix seeds the ranking flow and model pages, which score with the weighted average: the method stays with the builder and its links.
         const encoded = encodeIndex({ ...active, onlyModels: undefined, excludeModels: undefined, scoring: undefined });
         if (encoded.length <= 2048) document.cookie = `${PRIORS_MIX_COOKIE}=${encodeURIComponent(encoded)}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
@@ -271,7 +277,7 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   };
   const remove = (id: string) => { setIndices((l) => { const n = l.filter((i) => i.id !== id); if (!n.length) n.push(defaultScoreMix(snapshot)); if (active.id === id) setActiveId(n[0].id); return n; }); };
 
-  return { snapshot, sourceSnapshot, receiveSnapshot, indices, active, update, defaultModels, undoEdit, canUndo, removalToast, result, versions, rankingMode, paretoMode, rankingRows, mixChoice, setMixChoice, mixOpen, openMix, pristine, strengths, palette, pickerModels, modelPicker, paretoView, setParetoView, topNames, shareHint, setShareHint, effortProps, metricRanked, metricEstimated, costRanked, speedRanked, speedTiers, tierPlans, releaseProps, resetsOn, plansPref, phone, fresh, scoreAxis, mixEmpty, highlightState, add, addReference, switchScore, published, page, openPageMix, remove, setActiveId, notices };
+  return { snapshot, sourceSnapshot, receiveSnapshot, indices, active, update, defaultModels, undoEdit, canUndo, removalToast, result, versions, rankingMode, paretoMode, rankingRows, mixChoice, setMixChoice, mixOpen, openMix, pristine, strengths, palette, pickerModels, modelPicker, paretoView, setParetoView, topNames, shareHint, setShareHint, effortProps, metricRanked, metricEstimated, costRanked, speedRanked, speedTiers, tierPlans, releaseProps, resetsOn, plansPref, phone, fresh, scoreAxis, mixEmpty, highlightState, add, addReference, switchScore, suggestSI, published, page, openPageMix, remove, setActiveId, notices };
 }
 export type BuilderModel = ReturnType<typeof useBuilder>;
 /** What the charts read: the data page's model, or one index of a profile page (IndexPage builds it). */
@@ -305,9 +311,10 @@ export function BuilderFrame({ b, className, children }: { b: BuilderModel; clas
   );
 }
 
-/** The ranking's title: the mix's name, which opens the mix menu. */
+/** The ranking's title: the mix's name, which opens the mix menu, and the one-time pointer to it. */
 export function MixTitle({ b, className = "text-[26px] leading-tight" }: { b: BuilderModel; className?: string }) {
-  return <h1 className={className}><MixMenu snapshot={b.snapshot} indices={b.indices} active={b.active} published={b.published} onPublished={(i) => b.switchScore(scoreSource(i)!)} mixOpen={b.mixOpen} openMix={b.openMix} onSelect={b.setActiveId} onAdd={b.add} onRename={(id, name) => b.update({ ...b.indices.find((i) => i.id === id)!, name })} onRemove={b.remove} page={b.page} onOpenPage={b.openPageMix} /></h1>;
+  const [tip, closeTip] = useIndexTip(b.suggestSI);
+  return <div className="relative"><h1 className={className}><MixMenu onOpen={closeTip} snapshot={b.snapshot} indices={b.indices} active={b.active} published={b.published} onPublished={(i) => b.switchScore(scoreSource(i)!)} mixOpen={b.mixOpen} openMix={b.openMix} onSelect={b.setActiveId} onAdd={b.add} onRename={(id, name) => b.update({ ...b.indices.find((i) => i.id === id)!, name })} onRemove={b.remove} page={b.page} onOpenPage={b.openPageMix} /></h1>{tip && <IndexTip name={SI_NAME} onTry={() => b.switchScore("si")} onClose={closeTip} />}</div>;
 }
 
 /** The leaderboard's own settings. `columns` off leaves the cost and time switch out, for a layout that always shows them. */

@@ -1,4 +1,4 @@
-import { SI_NAME } from "@/data/singularity";
+import { publishedSI, SI_NAME } from "@/data/singularity";
 import type { IndexConfig } from "@/engine";
 import { pageIndex } from "./compare-ref";
 import type { mergeImports } from "./import";
@@ -17,10 +17,13 @@ export function rankingOptions(page: { indices: IndexConfig[]; imports?: Ranking
     const main = pageIndex(page.indices);
     page.indices.forEach((c, i) => out.push({ key: `page:${i}`, label: i === 0 || c === main ? `${c.name} (your page)` : c.name, group: "Your page", config: c, imports: page.imports }));
   }
-  builder.forEach((c, i) => out.push({ key: `builder:${i}`, label: c.name, group: "In your builder", config: c }));
-  if (includeSI) out.push({ key: "preset:si", label: SI_NAME, group: "Standard" });
+  // Singularity Index open in the builder is the standard one, so it is listed once, first among them: the visitor picked it.
+  const si = { key: "preset:si", label: SI_NAME, group: "Standard" }, theirs = includeSI ? builder.find((c) => c.name === SI_NAME && publishedSI(c)) : undefined;
+  builder.forEach((c, i) => { if (c !== theirs) out.push({ key: `builder:${i}`, label: c.name, group: "In your builder", config: c }); });
+  if (theirs) out.push({ ...si, config: { ...theirs, onlyModels: undefined, excludeModels: undefined } });
   out.push({ key: "preset:general", label: "General frontier", group: "Standard" });
   out.push({ key: "preset:aa", label: "Artificial Analysis", group: "Standard" });
+  if (includeSI && !theirs) out.push(si);
   if (own) out.push({ key: OWN_KEY, label: OWN_LABEL, group: OWN_GROUP, config: own });
   return out;
 }

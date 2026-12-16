@@ -7,6 +7,7 @@ import { IconAdjustmentsHorizontal, IconX } from "@tabler/icons-react";
 import type { Lab, Snapshot } from "@/data/types";
 import type { IndexConfig, IndexResult, RankedVariant } from "@/engine";
 import { benchmarkBlurb } from "@/lib/benchmark-blurb";
+import { useDragSelect } from "@/lib/useDragSelect";
 import { useLightDismiss } from "@/lib/useLightDismiss";
 import { BenchmarkInfo } from "../BenchmarkInfo";
 import { DARK_PALETTE, LIGHT_PALETTE, markColor, useChartPalette, useLabColor } from "./echarts";
@@ -78,15 +79,11 @@ export function StrengthsRadar({ ranked, benchmarks, labs, snapshot, config, anc
   const seriesFor = useCallback((dark: boolean, color: (labId: string) => string) => radarSeries(models, selected, colors, dark, color, slotOf), [models, selected, colors, slotOf]);
   const series = useMemo(() => seriesFor(pal.dark, (id) => labColor(id, labOf.get(id)?.color)), [seriesFor, pal.dark, labColor, labOf]);
 
-  const toggle = useCallback((id: string) => {
-    const base = settings.models ? slots : Object.fromEntries(selected.map((x, i) => [x, i]));
-    if (selected.includes(id)) {
-      const next = { ...base }; delete next[id];
-      setSlots(next); update({ models: selected.filter((x) => x !== id) });
-    } else {
-      const used = new Set(Object.values(base)); let slot = 0; while (used.has(slot)) slot++;
-      setSlots({ ...base, [id]: slot }); update({ models: [...selected, id] });
-    }
+  const pick = useCallback((ids: string[], on: boolean) => {
+    const next: Record<string, number> = { ...(settings.models ? slots : Object.fromEntries(selected.map((x, i) => [x, i]))) };
+    if (!on) for (const id of ids) delete next[id];
+    else for (const id of ids) { const used = new Set(Object.values(next)); let slot = 0; while (used.has(slot)) slot++; next[id] = slot; }
+    setSlots(next); update({ models: on ? [...selected, ...ids] : selected.filter((x) => !ids.includes(x)) });
   }, [settings.models, slots, selected]);
   const setAll = (ids: string[] | undefined) => { setSlots({}); update({ models: ids }); };
 
@@ -131,7 +128,7 @@ export function StrengthsRadar({ ranked, benchmarks, labs, snapshot, config, anc
       <button type="button" aria-pressed={view === "radar"} title="Radar" onClick={() => update({ view: "radar" })}><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" aria-hidden="true"><path d="M8 1.5 14 6l-2.3 7.5H4.3L2 6z" /><path d="M8 5.5 10.6 7.4 9.6 10.5H6.4l-1-3.1z" /></svg></button>
       <button type="button" aria-pressed={view === "bars"} title={byCategory ? "A bar chart per category" : "A bar chart per benchmark"} onClick={() => update({ view: "bars" })}><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="2" y="3" width="3" height="11" /><rect x="6.5" y="6" width="3" height="8" /><rect x="11" y="9" width="3" height="5" /></svg></button>
     </div>
-    <RadarSettingsMenu view={view} top={view === "bars" ? `Top ${BARS_TOP}` : `Top ${RADAR_TOP_LABS} labs`} models={models} series={series} selected={selected} onToggle={toggle} onTop={() => setAll(undefined)} onNone={() => setAll([])} labColor={colorOfLab}
+    <RadarSettingsMenu view={view} top={view === "bars" ? `Top ${BARS_TOP}` : `Top ${RADAR_TOP_LABS} labs`} models={models} series={series} selected={selected} onPick={pick} onTop={() => setAll(undefined)} onNone={() => setAll([])} labColor={colorOfLab}
       norm={norm} onNorm={(n) => update({ norm: n })} colorMode={colors} onColorMode={(c) => update({ colors: c })} showMedian={showMedian} onShowMedian={(v) => update({ median: v })} compare={compare} onCompare={(c) => update({ compare: c })} spokes={spokes} canGroup={canGroup} onSpokes={(s) => update({ spokes: s })} />
   </>;
   const exportRows = () => series.flatMap((s) => { const m = byId.get(s.id)!; return axes.map((a, i) => ({ model: s.name, rank: m.rank, index_score: +m.score.toFixed(2), benchmark: a.name, share_pct: +a.share.toFixed(1), value: m.points[i].value == null ? null : +(m.points[i].raw ?? m.points[i].value!).toFixed(3), radius: m.points[i].r == null ? null : +m.points[i].r!.toFixed(3), estimated: m.points[i].estimated })); });
@@ -200,9 +197,9 @@ function RadarPlot({ draw, svgRef }: { draw: (pal: ReturnType<typeof useChartPal
   return <div data-testid="svg-shot" style={{ lineHeight: 0 }} dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
-function RadarSettingsMenu({ view, top, models, series, selected, onToggle, onTop, onNone, labColor, norm, onNorm, colorMode, onColorMode, showMedian, onShowMedian, compare, onCompare, spokes, canGroup, onSpokes }: {
+function RadarSettingsMenu({ view, top, models, series, selected, onPick, onTop, onNone, labColor, norm, onNorm, colorMode, onColorMode, showMedian, onShowMedian, compare, onCompare, spokes, canGroup, onSpokes }: {
   view: RadarView; top: string;
-  models: RadarModel[]; series: RadarSeries[]; selected: string[]; onToggle: (id: string) => void; onTop: () => void; onNone: () => void; labColor: (m: RadarModel) => string;
+  models: RadarModel[]; series: RadarSeries[]; selected: string[]; onPick: (ids: string[], on: boolean) => void; onTop: () => void; onNone: () => void; labColor: (m: RadarModel) => string;
   norm: RadarNorm; onNorm: (n: RadarNorm) => void; colorMode: RadarColors; onColorMode: (c: RadarColors) => void;
   showMedian: boolean; onShowMedian: (v: boolean) => void; compare: RadarCompare; onCompare: (v: RadarCompare) => void;
   spokes: RadarSpokes; canGroup: boolean; onSpokes: (s: RadarSpokes) => void;
@@ -215,6 +212,7 @@ function RadarSettingsMenu({ view, top, models, series, selected, onToggle, onTo
   // Selected models pin to the top, then index rank.
   const list = models.filter((m) => m.name.toLowerCase().includes(q)).sort((a, b) => Number(selected.includes(b.id)) - Number(selected.includes(a.id)));
   const seriesOf = new Map(series.map((s) => [s.id, s]));
+  const drag = useDragSelect((x) => seriesOf.has(x), onPick);
   return <details ref={root} open={open} className={styles.picker} name="chart-settings">
     <summary ref={trigger} aria-label="Strengths settings" title="Strengths settings" onClick={(e) => { e.preventDefault(); setOpen(!open); }}><IconAdjustmentsHorizontal size={16} stroke={1.5} aria-hidden="true" /></summary>
     {/* Built only while open, like ChartSettings: its model list is every ranked model. */}
@@ -228,8 +226,8 @@ function RadarSettingsMenu({ view, top, models, series, selected, onToggle, onTo
           <div className={styles.modelCount}><span>{selected.length} of {models.length} {view === "bars" ? "charted" : "on the radar"}</span><button type="button" onClick={onTop}>{top}</button><button type="button" onClick={onNone}>None</button></div>
           <input type="search" className={styles.search} aria-label="Search models" placeholder="Search models" value={query} onChange={(e) => setQuery(e.target.value)} />
           {view === "radar" && selected.length > 6 && <p className="rl-menu-warn">More than 6 overlaid shapes get hard to read. The small radars still show each one.</p>}
-          <div className={styles.modelList}>{list.map((m) => { const s = seriesOf.get(m.id);
-            return <div key={m.id} className={styles.model}><label><input type="checkbox" checked={!!s} onChange={() => onToggle(m.id)} />
+          <div className={styles.modelList} {...drag.list}>{list.map((m) => { const s = seriesOf.get(m.id);
+            return <div key={m.id} className={styles.model} {...drag.row(m.id)}><label><span className={styles.box} data-drag-box><input type="checkbox" checked={drag.on(m.id)} onChange={() => onPick([m.id], !s)} /></span>
               {s ? <RadarSwatch color={s.color} dash={s.dash} /> : <i aria-hidden="true" style={{ background: labColor(m) }} />}
               <span>{m.name}</span><span className="cap rl-menu-rank">#{m.rank}</span></label></div>; })}
             {!list.length && <p>No matching models.</p>}</div>

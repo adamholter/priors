@@ -11,6 +11,13 @@ import { chromium } from "playwright";
 
 const BASE = process.env.BASE ?? "http://localhost:48740";
 const browser = await chromium.launch();
+// The one-time index tip is on screen for a first visit only. Every check but the one about it starts as a return visit, so the tip never sits over a button.
+const newContext = browser.newContext.bind(browser);
+browser.newContext = async ({ firstVisit, ...options } = {}) => {
+  const context = await newContext(options);
+  if (!firstVisit) await context.addInitScript(() => { try { localStorage.setItem("priors:index-tip", "1"); } catch { /* blocked */ } });
+  return context;
+};
 const errors = [];
 const checks = [];
 // One run reports every failure: stopping at the first let each red check hide the next for days.
@@ -365,6 +372,34 @@ try {
     });
   }
 
+  await check("dragging down the model list sets every row passed, once, and Escape drops it", async () => {
+    const menu = await openSettings("Pareto settings"), start = await selected(menu), rows = menu.locator("[class*=modelList] [data-drag-id]"), boxes = rows.locator("input[type=checkbox]");
+    const ticks = () => boxes.evaluateAll((all) => all.slice(0, 8).map((b) => b.checked)), before = await ticks();
+    const at = async (i) => { const r = await rows.nth(i).boundingBox(); return [r.x + 90, r.y + r.height / 2]; };
+    await menu.locator("[class*=modelList]").scrollIntoViewIfNeeded();
+    const drag = async (from, ...to) => { await page.mouse.move(...await at(from)); await page.mouse.down(); for (const i of to) await page.mouse.move(...await at(i), { steps: 4 }); };
+    await drag(1, 6, 4);
+    assert.deepEqual(await ticks(), before.map((on, i) => i >= 1 && i <= 4 ? !before[1] : on), "the rows between follow the first; rows backed out of do not");
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    assert.deepEqual(await ticks(), before.map((on, i) => i >= 1 && i <= 4 ? !before[1] : on), "the release keeps them");
+    await drag(1, 4);
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    assert.equal((await ticks()).slice(1, 5).every((on) => on === before[1]), true, "dragging again sets them back");
+    const held = await ticks();
+    await drag(0, 5);
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await page.waitForTimeout(200);
+    assert.deepEqual(await ticks(), held, "Escape drops the drag");
+    assert.ok(await menu.isVisible(), "and leaves the menu open");
+    assert.equal((await selected(menu)).total, start.total);
+    await menu.getByRole("button", { name: "All", exact: true }).click();
+    await page.waitForTimeout(300);
+    await close();
+  });
+
   await check("None, All and the weights shortcuts change the whole list", async () => {
     const menu = await openSettings("Pareto settings");
     await menu.getByRole("button", { name: "None", exact: true }).click();
@@ -696,6 +731,7 @@ try {
     } finally { await fresh.context().close(); }
     await changeTheMix(page);
     const menu = page.getByRole("menu", { name: "Mixes" }), radios = menu.getByRole("menuitemradio");
+    const theDefault = menu.getByRole("menuitemradio", { name: /^Artificial Analysis/ });
     const open = async () => { await mixTitle(page).click(); await menu.waitFor(); };
     await open();
     const before = await radios.count();
@@ -714,7 +750,7 @@ try {
     await menu.getByRole("menuitem", { name: "New mix" }).click();
     await page.keyboard.press("Enter");
     await open();
-    await radios.first().click();
+    await theDefault.click();
     await open();
     await menu.getByRole("menuitem", { name: "Close this mix" }).click();
     await open();
@@ -724,15 +760,14 @@ try {
     await menu.getByRole("menuitem", { name: "Reset to the default mix" }).click();
     await open();
     assert.equal(await radios.count(), before, "the copy is gone");
-    assert.equal(await radios.first().getAttribute("aria-checked"), "true", "the default is open again");
-    assert.match(await radios.first().innerText(), /^(Singularity Index|Artificial Analysis)/, "the default is back");
+    assert.equal(await theDefault.getAttribute("aria-checked"), "true", "the default is open again");
     await page.keyboard.press("Escape");
     await page.locator(".ranking-list [data-k]").first().waitFor({ timeout: 30000 });
   });
   sharedPage = false;
 
-  await check("home: opens on the latest default, switches published scores and restores custom mixes", async () => {
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await check("home: opens on AA's index, points at the other one once, remembers the pick and restores custom mixes", async () => {
+    const ctx = await browser.newContext({ firstVisit: true, viewport: { width: 1440, height: 900 } });
     const h = await ctx.newPage();
     h.on("pageerror", (e) => errors.push(`${h.url()}: ${e.message}`));
     try {
@@ -742,7 +777,7 @@ try {
       const core = await h.request.get(`${BASE}/api/snapshot?view=core`);
       assert.ok(core.ok());
       const si = (await core.text()).includes('"singularity-index"');
-      const title = si ? /Singularity Index/ : /Artificial Analysis Index v\d/;
+      const title = /Artificial Analysis Index v\d/;
       assert.match(html, title, "the HTML names the index");
       assert.ok(html.length < 450_000, `home HTML is ${Math.round(html.length / 1024)} KB`);
       await h.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
@@ -759,20 +794,27 @@ try {
       assert.equal(await h.getByRole("link", { name: "Rank models", exact: true }).last().getAttribute("href"), "/rank");
       // Under the title one line says whose scores these are and how old; making your own is in the title's menu.
       await h.locator(".dp-board .source-line time").waitFor({ timeout: 30000 });
-      assert.match(await h.locator(".dp-board .source-line").innerText(), si ? /^By @follistatindev, (lower efforts estimated, )?updated / : /^Artificial Analysis, updated /, "the source line");
+      assert.match(await h.locator(".dp-board .source-line").innerText(), /^Artificial Analysis, updated /, "the source line");
       const models = () => h.locator(".dp-board .ranking-list [data-k]").evaluateAll((rows) => new Set(rows.map((r) => r.getAttribute("href"))).size);
       assert.ok(await models() >= 10, `the default list is not cut to a handful: ${await models()} models`);
       if (si) {
-        const pick = async (name, checked) => { await mixTitle(h).click(); const item = h.getByRole("menuitemradio", { name }); assert.equal(await item.getAttribute("aria-checked"), checked); await item.click(); };
-        await pick(/^Artificial Analysis/, "false");
-        await h.waitForFunction(() => location.search.includes("aa-intelligence-index"));
-        await h.reload({ waitUntil: "domcontentloaded" });
-        await h.getByRole("heading", { level: 1, name: /Artificial Analysis/ }).waitFor();
-        await row.waitFor({ timeout: 30000 });
-        assert.match(await row.getAttribute("href"), /[?]r=aa$/);
-        await pick(/^Singularity Index/, "false");
+        const pick = async (name) => { await mixTitle(h).click(); const item = h.getByRole("menuitemradio", { name }); assert.equal(await item.getAttribute("aria-checked"), "false"); await item.click(); };
+        const tip = h.getByRole("dialog", { name: "Switch the index" });
+        await tip.getByRole("button", { name: "Try Singularity Index" }).click();
+        await h.waitForFunction(() => location.search.includes("singularity-index"));
+        assert.equal(await tip.count(), 0, "the tip goes once it is used");
+        assert.match(await h.locator(".dp-board .source-line").innerText(), /^By @follistatindev, (lower efforts estimated, )?updated /, "SI's source line");
+        assert.match(await row.getAttribute("href"), /[?]r=si$/);
+        await h.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
+        await h.getByRole("heading", { level: 1, name: /Singularity Index/ }).waitFor({ timeout: 30000 });
+        await h.waitForFunction(() => new URL(location.href).searchParams.has("i"));
+        await pick(/^Artificial Analysis/);
         await h.waitForFunction(() => !new URL(location.href).searchParams.has("i"));
-        await h.getByRole("heading", { level: 1, name: /Singularity Index/ }).waitFor();
+        await h.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
+        await row.waitFor({ timeout: 30000 });
+        await h.waitForTimeout(1500);
+        assert.match(await h.getByRole("heading", { level: 1 }).innerText(), title, "back on the default");
+        assert.equal(await tip.count(), 0, "the tip never comes back");
       }
       await mixTitle(h).click();
       assert.equal(await h.getByRole("menuitem", { name: "Rank models" }).getAttribute("href"), "/rank", "Rank models is in the title menu");
@@ -784,7 +826,7 @@ try {
       assert.equal(await h.locator("#mix input[aria-label$=weight]").count(), 0, "the mix closes again");
       // A row opens that model on the chosen ranking.
       await row.click();
-      await h.waitForURL(si ? /\/models\/[^/?]+\?r=si$/ : /\/models\/[^/?]+\?r=aa$/, { timeout: 30000 });
+      await h.waitForURL(/\/models\/[^/?]+\?r=aa$/, { timeout: 30000 });
       await h.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
       await row.waitFor({ timeout: 30000 });
       // Someone who saved the old default gets today's default; someone with their own mix keeps it.

@@ -1,4 +1,4 @@
-import { SI_ID, SI_NAME, hasSingularity } from "../data/singularity";
+import { SI_ID, SI_NAME } from "../data/singularity";
 import type { Snapshot } from "../data/types";
 import { computeIndex, selectVariants, type IndexConfig } from "../engine";
 import { decodeIndex } from "../lib/url";
@@ -51,10 +51,8 @@ export function singularityMix(): IndexConfig {
   return { ...AA_INDEX_SETTINGS, id: SI_ID, name: SI_NAME, weights: { [SI_ID]: 100 } };
 }
 
-/** Use the published index when available. Historical and bundled snapshots can predate SI. */
-export function defaultScoreMix(snapshot: Pick<Snapshot, "benchmarks">): IndexConfig {
-  return hasSingularity(snapshot) ? singularityMix() : aaIndexMix(snapshot);
-}
+/** The index every page opens on. Singularity Index held this place for an afternoon (2026-12-16); now the title's menu and a one-time tip point to it. */
+export const defaultScoreMix = aaIndexMix;
 
 const lineupCache = new WeakMap<Snapshot, string[]>();
 /** Top n distinct models, using the saved mix's eligibility and strictness unchanged. */

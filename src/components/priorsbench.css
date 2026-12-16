@@ -28,7 +28,9 @@
 .pb-picker[data-align="right"] { left: auto; right: 0; }
 .pb-picker-list { max-height: 270px; overflow-y: auto; display: grid; gap: 1px; }
 .pb-picker-item { display: grid; grid-template-columns: 16px 16px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 4px; font-size: 13px; color: var(--ink); cursor: pointer; }
-.pb-picker-item:hover { background: var(--hair-2); }
+.pb-picker-item:hover, .pb-picker-item[data-drag-over] { background: var(--hair-2); }
+.pb-picker-item { user-select: none; -webkit-user-select: none; }
+.pb-picker-item input { touch-action: none; }
 
 .pb-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12px; color: var(--ink-2); }
 .pb-legend-item { display: inline-flex; align-items: center; gap: 5px; }

@@ -6,6 +6,7 @@ import { LabLogo } from "./LabLogo";
 import { CONTAIN_AXIS_LABELS, insideLabels, markColor, textSize, useChartPalette, useEChart, type ChartPalette } from "./chart/echarts";
 import { step } from "./chart/UsageStream";
 import type { BoardData, BoardRow, BoardSeries, BoardView, ModelRef } from "@/lib/priorsbench-board";
+import { useDragSelect } from "@/lib/useDragSelect";
 import { beliefGap, dailyRanks, sliceHistory, type ChartTab, type HistoryPreset, type RangeKey } from "@/lib/priorsbench-explore";
 
 const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
@@ -54,10 +55,8 @@ export function ModelPicker({ label, models, selected, max, onChange, onPreset }
   const set = useMemo(() => new Set(selected), [selected]);
   const needle = q.trim().toLowerCase();
   const filtered = useMemo(() => needle ? models.filter((m) => m.name.toLowerCase().includes(needle) || m.labName.toLowerCase().includes(needle)) : models, [models, needle]);
-  const toggle = (id: string) => {
-    if (set.has(id)) onChange(selected.filter((x) => x !== id));
-    else if (!max || selected.length < max) onChange([...selected, id]);
-  };
+  const pick = (ids: string[], on: boolean) => onChange(on ? [...selected, ...ids].slice(0, max) : selected.filter((x) => !ids.includes(x)));
+  const drag = useDragSelect((id) => set.has(id), pick);
 
   return (
     <div ref={wrap} className="pb-picker-wrap">
@@ -80,13 +79,13 @@ export function ModelPicker({ label, models, selected, max, onChange, onPreset }
               <button type="button" className="hover:text-ink underline" onClick={() => onChange([])}>Clear</button>
             </span>
           </div>
-          <div className="pb-picker-list">
+          <div className="pb-picker-list" {...drag.list}>
             {filtered.map((m) => {
               const checked = set.has(m.id);
               const capped = !checked && !!max && selected.length >= max;
               return (
-                <label key={m.id} className={`pb-picker-item ${capped ? "opacity-45" : ""}`}>
-                  <input type="checkbox" checked={checked} disabled={capped} onChange={() => toggle(m.id)} className="accent-[var(--indigo)]" />
+                <label key={m.id} {...(capped ? {} : drag.row(m.id))} className={`pb-picker-item ${capped ? "opacity-45" : ""}`}>
+                  <input type="checkbox" data-drag-box checked={drag.on(m.id)} disabled={capped} onChange={() => pick([m.id], !checked)} className="accent-[var(--indigo)]" />
                   <LabLogo lab={m.labId} name={m.labName} color={m.color} size={15} />
                   <span className="truncate">{m.name}</span>
                   {m.rating != null && <span className="font-mono text-[11.5px] text-grey tabular-nums">{fmt(m.rating)}</span>}

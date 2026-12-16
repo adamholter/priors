@@ -3,7 +3,7 @@ import type { Snapshot } from "../data/types";
 import { SI_ID, SI_NAME } from "../data/singularity";
 import { indexScoreAxis } from "../components/chart/score-scale";
 import { isPristineDefault, restorable } from "../lib/default-index";
-import { aaIndexMix, defaultScoreMix, DEFAULT_PRIORS_MIX, defaultPriorsMix, LEGACY_DEFAULTS, defaultLineup, savedLineup, savedMix } from "./defaults";
+import { aaIndexMix, defaultScoreMix, singularityMix, DEFAULT_PRIORS_MIX, defaultPriorsMix, LEGACY_DEFAULTS, defaultLineup, savedLineup, savedMix } from "./defaults";
 import { encodeIndex } from "../lib/url";
 import { computeIndex, PAGE_VIEW, rankingRows } from "../engine";
 import { loadSnapshot } from "../data/load";
@@ -25,21 +25,20 @@ function snapshot(n: number): Snapshot {
 }
 
 describe("default score source", () => {
-  it("uses AA on older snapshots and preserves published SI scores on the new ones", () => {
+  it("opens on AA with or without SI, shows SI's published scores, and remembers a visitor who picked SI", () => {
     const s = snapshot(3);
-    expect(defaultScoreMix(s)).toEqual(aaIndexMix(s));
     s.benchmarks.push({ ...s.benchmarks[0], id: SI_ID, name: SI_NAME, unit: "score", category: "composite" });
     const scores = [212.34, 172.08, 155.6];
     s.observations.push(...scores.map((value, i) => ({ ...s.observations[0], variantId: s.variants[i].id, benchmarkId: SI_ID, value })));
-    const si = defaultScoreMix(s);
-    expect(si.weights).toEqual({ [SI_ID]: 100 });
+    expect(defaultScoreMix(s)).toEqual(aaIndexMix(s));
+    const si = singularityMix();
     expect(computeIndex(s, si).ranked.map((r) => r.score)).toEqual(scores);
     expect(indexScoreAxis(si).fit).toBe(true);
     expect(isPristineDefault(si)).toBe(true);
     const mixed = { ...si, weights: { [SI_ID]: 50, [benchmarkIds[0]]: 50 } };
     expect(indexScoreAxis(mixed).fit).toBe(false);
     expect(computeIndex(s, mixed).ranked[0].score).toBeLessThanOrEqual(100);
-    expect(restorable([si, aaIndexMix(s), mixed])).toEqual([mixed]);
+    expect(restorable([si, aaIndexMix(s), mixed])).toEqual([si, mixed]);
   });
 });
 
