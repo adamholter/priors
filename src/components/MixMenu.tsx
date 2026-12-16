@@ -4,7 +4,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEv
 import { IconArrowsSort, IconChartPie, IconCheck, IconChevronDown, IconPencil, IconPlus, IconRestore, IconX } from "@tabler/icons-react";
 import type { Snapshot } from "@/data/types";
 import { computeIndex, PAGE_VIEW, rankingRows, type IndexConfig } from "@/engine";
-import { isPristineDefault } from "@/lib/default-index";
+import { isPristineDefault, scoreSource } from "@/lib/default-index";
 import { usePlanResetsOn, withResetsPref } from "@/lib/plan-resets-pref";
 import { useSubscriptionPlansPref, withPlansPref } from "@/lib/subscription-plans-pref";
 import { LabLogo } from "./LabLogo";
@@ -35,6 +35,8 @@ function useTopThree(snapshot: Snapshot, indices: IndexConfig[]) {
 
 type MenuProps = {
   snapshot: Snapshot; indices: IndexConfig[]; active: IndexConfig; mixOpen: boolean; openMix: () => void;
+  /** Published indexes that are not open: picking one switches to it. They are always one click away, so they sit in the same list as the open mixes. */
+  published?: IndexConfig[]; onPublished?: (index: IndexConfig) => void;
   onSelect: (id: string) => void; onRename: (id: string, name: string) => void; onRemove: (id: string) => void;
   /** Adds a copy of the active mix, named from its benchmarks, selects it and returns it. */
   onAdd: () => { id: string; name: string };
@@ -42,13 +44,18 @@ type MenuProps = {
   page?: PageMixes | null; onOpenPage?: (mix: IndexConfig) => void;
 };
 
-function MixPanel({ snapshot, indices, active, mixOpen, openMix, onSelect, onAdd, onRename, onRemove, page, onOpenPage, onClose, anchor }: MenuProps & { onClose: (restoreFocus: boolean) => void; anchor: RefObject<HTMLElement | null> }) {
+function MixPanel({ snapshot, indices, active, mixOpen, openMix, published = NO_MIXES, onPublished, onSelect, onAdd, onRename, onRemove, page, onOpenPage, onClose, anchor }: MenuProps & { onClose: (restoreFocus: boolean) => void; anchor: RefObject<HTMLElement | null> }) {
   const [renaming, setRenaming] = useState(false), [draft, setDraft] = useState("");
   const panel = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null);
-  const tops = useTopThree(snapshot, indices);
+  // Singularity Index first, then Artificial Analysis, then the visitor's own, whichever is open: switching never reorders the list.
+  const rows = useMemo(() => {
+    const place = (i: IndexConfig) => ({ si: 0, aa: 1 })[scoreSource(i)!] ?? 2;
+    return [...indices, ...published].sort((a, b) => place(a) - place(b));
+  }, [indices, published]);
+  const tops = useTopThree(snapshot, rows);
   // Leaders say something only where the mixes disagree about them: the same three logos on every row would be noise.
   const leaders = (id: string) => (tops[id] ?? []).map((t) => t.labId).join();
-  const varied = indices.length > 1 && new Set(indices.map((i) => leaders(i.id))).size > 1;
+  const varied = rows.length > 1 && new Set(rows.map((i) => leaders(i.id))).size > 1;
   useDismiss(true, [panel, anchor], () => onClose(false), () => onClose(true));
   useKeepOnScreen(true, panel);
   useEffect(() => {
@@ -80,11 +87,11 @@ function MixPanel({ snapshot, indices, active, mixOpen, openMix, onSelect, onAdd
   const icon = { size: 16, stroke: 1.75, "aria-hidden": true } as const;
   return <div ref={panel} role="menu" aria-label="Mixes" className="mix-menu-panel" onKeyDown={keys}>
     <div className="mix-menu-list">
-      {indices.map((i) => i.id === active.id && renaming
+      {rows.map((i) => i.id === active.id && renaming
         ? <form key={i.id} className="mix-menu-rename" onSubmit={(e) => { e.preventDefault(); commit(true); }}>
           <input ref={input} autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={() => commit()} aria-label="Mix name" maxLength={80} />
         </form>
-        : <button key={i.id} type="button" role="menuitemradio" aria-checked={i.id === active.id} tabIndex={-1} title={i.name} onClick={() => { onSelect(i.id); close(true); }} className="mix-menu-item">
+        : <button key={i.id} type="button" role="menuitemradio" aria-checked={i.id === active.id} tabIndex={-1} title={i.name} onClick={() => { if (published.includes(i)) onPublished?.(i); else onSelect(i.id); close(true); }} className="mix-menu-item">
           <span className="mix-menu-name">{i.name}</span>
           {varied && <span className="mix-menu-tops" role="img" aria-label={tops[i.id]?.length ? `Top 3: ${tops[i.id].map((t) => t.name).join(", ")}` : "No ranking"}>
             {(tops[i.id] ?? []).map((t, k) => { const lab = snapshot.labs.find((l) => l.id === t.labId); return <LabLogo key={k} lab={t.labId} name={lab?.name ?? t.labId} color={lab?.color} size={14} />; })}
@@ -121,9 +128,9 @@ export function MixMenu(props: MenuProps) {
   const name = props.active.name, cut = name.lastIndexOf(" ") + 1, head = name.slice(0, cut), tail = name.slice(cut);
   return <div ref={box} className="relative inline-block max-w-full">
     <button ref={trigger} type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}
-      className="mix-menu-trigger -mx-2 px-2 py-0.5 rounded-md hover:bg-hair-2 text-left" title="Switch, rename or add a mix">
+      className="mix-menu-trigger" title="Switch index, or rename or add a mix">
       {/* The chevron stays on the line with the name's last word, however the title wraps. */}
-      {head}<span className="whitespace-nowrap">{tail}<IconChevronDown size={18} stroke={1.75} aria-hidden="true" className="ml-1.5 text-grey" style={{ display: "inline-block", verticalAlign: "middle" }} /></span>
+      {head}<span className="whitespace-nowrap">{tail}<span className="mix-menu-chevron"><IconChevronDown size={18} stroke={2} aria-hidden="true" /></span></span>
     </button>
     {open && <MixPanel {...props} anchor={box} onClose={(restore) => { setOpen(false); if (restore) trigger.current?.focus(); }} />}
   </div>;

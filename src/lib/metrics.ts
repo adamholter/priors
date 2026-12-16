@@ -60,6 +60,8 @@ export function chartLabel(r: RankedVariant) {
   const label = /no fallback|without fallback/i.test(source) ? `${name}, no fallback` : /fallback/i.test(source) && !/default fallback/i.test(source) ? `${name}, fallback` : name;
   return `${r.scoreEstimate ? `${label}, est.` : label}${r.speedTier?.apiRates ? ", API rates" : ""}`;
 }
+/** Drawn as a ring: an index Priors had to estimate, or one effort of an index published per model. */
+export const isEstimated = (r: RankedVariant) => !!(r.scoreEstimate || r.effortFit);
 /** A scatter mark's standing label: the model alone. Its efforts are joined by a line, and hovering a mark names its effort (`chartLabel`). */
 export function modelLabel(r: RankedVariant) {
   const name = r.model.name.replace(/\s*\((?:none|minimal|low|medium|high|xhigh|max|persistent)\)$/i, "");

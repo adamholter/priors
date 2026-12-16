@@ -3,6 +3,9 @@ import type { IndexConfig } from "../engine";
 
 export const SI_ID = "singularity-index";
 export const SI_NAME = "Singularity Index";
+export const SI_URL = "https://singularityindex.xyz/";
+/** Who makes it. */
+export const SI_AUTHOR = { handle: "@follistatindev", url: "https://x.com/follistatindev" };
 
 /** Historical snapshots can predate the index. */
 export const hasSingularity = (s: Pick<Snapshot, "benchmarks">) => s.benchmarks.some((b) => b.id === SI_ID);

@@ -62,7 +62,7 @@ export function metricSpec(chart: MetricChart, ranked: RankedVariant[], index: I
   ranked = filterEfforts(ranked, index.efforts);
   const mode = o.cm === "best" || o.cm === "all" ? o.cm : chartVariantMode(index, "pareto"), hidden = o.hidden ?? EMPTY_HIDDEN;
   const metricPoints = chart.points(ranked), defaults = defaultBarModels(metricPoints, chart.better, ranked);
-  // Match the default frontier and lab leaders in ScoreScatter.
+  // Match the default selection in ScoreScatter (chart-focus.ts).
   const trimmed = chart.scale !== "time" && !o.allModels && index.excludeModels === undefined && index.onlyModels === undefined;
   const picked = pickPoints(chart, ranked, mode), shown = trimmed ? focusPoints(picked, chart.better, index.highlight ?? []) : picked;
   return {

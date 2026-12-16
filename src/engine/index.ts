@@ -2,7 +2,7 @@ import { publishedSI } from "../data/singularity";
 import { planResetBoosts, resetBoostFor } from "../data/plan-resets";
 import { effectiveBasis, subscriptionPrices, type CostBasis, type SubscriptionPrice } from "../data/subscription";
 import { supersededModelIds } from "./superseded";
-import { focusModelIds } from "../lib/chart-focus";
+import { fillModels, qualifyingModelIds } from "../lib/chart-focus";
 import { progressEstimates, type ScoreEstimate } from "./progress-estimate";
 import { costSourceOf, taskMetricData, taskMetricDescription, timeSourceOf, type TaskMetricSource } from "../data/task-metrics";
 import type { Benchmark, FocusId, Model, Observation, Snapshot, SpeedTierId, Variant } from "../data/types";
@@ -190,6 +190,10 @@ export interface RankedVariant {
   rank: number;
   /** Not ranked: the index could not score this model, so its score is estimated (see `progressEstimates`). */
   scoreEstimate?: ScoreEstimate;
+  /** A published per-model index scored at this effort by Priors (`scripts/scrape/si-efforts.ts`): the benchmarks it rests on and its 90% range. */
+  effortFit?: { pairs: number; range?: [number, number] };
+  /** The score is Singularity Index's own, on the ECI scale: bars start at 100, as they do for the ECI-style method. */
+  eciScale?: boolean;
   /** Set when `score` comes from a scoring method other than the weighted average (`IndexConfig.scoring`): its interval, and the average it replaced. */
   method?: MethodScore;
   /** A chart row for this model on a speed tier (`src/data/speed-tiers.ts`), not a row the index ranked. */
@@ -236,7 +240,8 @@ export function inferredObservation(o: Observation) {
 }
 
 // Plain locals: the loops below read these millions of times, and tsx (the scrape, the library) turns an import into a getter.
-const { ROW_ASSUMED_TOP, ROW_CROSS_EFFORT, ROW_INFERRED, ROW_NOTE_ESTIMATED, ROW_PERFORMANCE } = ROW_FLAGS;
+const { ROW_ASSUMED_TOP, ROW_CROSS_EFFORT, ROW_EFFORT_FIT, ROW_INFERRED, ROW_NOTE_ESTIMATED, ROW_PERFORMANCE } = ROW_FLAGS;
+const ROW_EFFORT = ROW_CROSS_EFFORT | ROW_EFFORT_FIT;
 // Where the last lookup landed: the benchmark holding the row, whose variant it is, and the conversion if it took one.
 let foundBench = 0, foundVariant = 0, foundValue = 0, foundRoute: EstimationRoute | undefined;
 
@@ -357,16 +362,19 @@ export const PAGE_VIEW: ViewOptions = { defaultView: true };
 export const DATA_PAGE_VIEW: ViewOptions = { defaultView: true, costFocus: true };
 
 function defaultHidden(rows: RankedVariant[], config: IndexConfig, costFocus: boolean, keep: string[]): Set<string> {
+  const superseded = supersededModelIds(rows, keep);
   if (costFocus) {
     // Use the selected source plus known free tiers. An effort qualifies the entire model.
-    const priced = filterEfforts(rows, config.efforts).flatMap((r) => r.costUsd != null && r.costUsd >= 0 ? [{ r, x: r.costUsd }] : []);
+    const current = rows.filter((r) => !superseded.has(r.model.id));
+    const priced = filterEfforts(current, config.efforts).flatMap((r) => r.costUsd != null && r.costUsd >= 0 ? [{ r, x: r.costUsd }] : []);
     if (priced.length) {
-      const shown = focusModelIds(priced, "lower", keep);
+      // A high score belongs on the leaderboard whether or not anyone has priced the model.
+      const shown = fillModels(qualifyingModelIds(priced, "lower", keep), current);
       return new Set(rows.map((r) => r.model.id).filter((id) => !shown.has(id)));
     }
   }
   // An index with no comparable costs can still show a ranking.
-  return supersededModelIds(rows, keep);
+  return superseded;
 }
 
 export function computeIndex(snapshot: Snapshot, config: IndexConfig, view: ViewOptions = {}): IndexResult {
@@ -547,7 +555,7 @@ function rankVariants(c: Columns, config: IndexConfig, shares: IndexResult["benc
         if (cellEvidence) { const list: number[] = []; for (let i = 0; i < pairs; i++) { const g = family[pairBench[i]]; if (g !== f1 && g !== f2) list.push(pairBench[i]); } cellEvidence.set(k, list); }
       }
       cell[k] = CELL_PRESENT | (substituted || estimated ? CELL_SUBSTITUTED : 0) | (estimated ? CELL_ESTIMATED : 0)
-        | ((estimated ? f & ROW_CROSS_EFFORT : substituted) ? CELL_EFFORT : 0);
+        | ((estimated ? f & ROW_EFFORT : substituted) ? CELL_EFFORT : 0);
       raw[k] = route ? foundValue : value[row];
       norm[k] = factor;
       if (detail) { cellRow![k] = row; cellBench![k] = from; cellVariant![k] = donor; cellFactor![k] = factor; if (route) cellRoute!.set(k, route); }
@@ -772,17 +780,23 @@ function rankVariants(c: Columns, config: IndexConfig, shares: IndexResult["benc
     const plan = listed && boost > 1 ? { ...listed, ratio: listed.ratio / boost, ...(listed.aaCostRatio ? { aaCostRatio: listed.aaCostRatio / boost } : {}) } : listed;
     if (cost && plan) { cost.usd *= (!view.costBenchmark && detail.costSource === "aa" ? plan.aaCostRatio : undefined) ?? plan.ratio; cost.source += plan.ratio === 0 ? ` · free on ${plan.plan}` : ` · ${plan.plan}, ${subscriptionShare(plan.ratio)} of API price at full use${reset && boost > 1 ? `, with ${reset.resets} limit resets in 30 days${reset.banked ? ` (${reset.banked} banked)` : ""}` : ""}`; }
     else if (plan?.ratio === 0) cost = { usd: 0, source: `Free on ${plan.plan}` };
+    const fit = useSI ? fittedEffort(c.rows[cellRow![t0]]) : undefined;
     const speedRow = speedBench === undefined ? -1 : at[vi * nb + speedBench];
-    ranked.push({ variant: v, model, score, ...(method ? { method } : {}), coverage, measuredShare, values, mixedEfforts: values.some((value) => value.estimateKind === "effort"), costUsd: cost?.usd, costSource: cost?.source, costPlan: plan || undefined, speed: speedRow >= 0 && value[speedRow] > 0 ? value[speedRow] : undefined, onFrontier: false, rank: 0 });
+    ranked.push({ variant: v, model, score, ...(method ? { method } : {}), ...(useSI ? { eciScale: true } : {}), ...(fit ? { effortFit: fit } : {}), coverage, measuredShare, values, mixedEfforts: values.some((value) => value.estimateKind === "effort"), costUsd: cost?.usd, costSource: cost?.source, costPlan: plan || undefined, speed: speedRow >= 0 && value[speedRow] > 0 ? value[speedRow] : undefined, onFrontier: false, rank: 0 });
   }
   return ranked;
+}
+
+function fittedEffort(o: Observation): RankedVariant["effortFit"] {
+  const e = o.details?.priorsEstimate as NonNullable<Snapshot["estimates"]>[number] | undefined;
+  return e?.estimateKind === "effort-fit" ? { pairs: e.pairs ?? 0, range: e.range } : undefined;
 }
 
 /** A resolved cell as the charts and the model detail read it. */
 function benchValue(c: Columns, benchmarkId: string, f: number, normalized: number, raw: number, row: number, from: number, substituted: boolean, factor: number, route: EstimationRoute | undefined, evidence: number[] | undefined, variantId: string): BenchValue {
   const o = c.rows[row], explicit = o.details?.priorsEstimate as { sourceBenchmarkId?: string; sourceVariantId?: string; evidence?: string[] } | undefined;
   const estimated = (f & CELL_ESTIMATED) !== 0, rf = c.flags[row];
-  const kind: BenchValue["estimateKind"] = estimated ? (rf & ROW_CROSS_EFFORT ? "effort" : rf & ROW_PERFORMANCE ? "performance" : "calibrated-fallback") : substituted ? "effort" : undefined;
+  const kind: BenchValue["estimateKind"] = estimated ? (rf & ROW_EFFORT ? "effort" : rf & ROW_PERFORMANCE ? "performance" : "calibrated-fallback") : substituted ? "effort" : undefined;
   const found = route ? [route.evidenceId, ...(route.variantFactors?.[variantId] == null ? [] : ["Release-specific paired calibration"]), ...(route.pairedCount == null ? [] : [`${route.pairedCount} paired configurations`])]
     : substituted ? undefined : explicit?.evidence ?? (rf & ROW_ASSUMED_TOP ? ["Real Index Top-effort assumption; native effort not published"] : undefined);
   const list = found ? [...found] : [];

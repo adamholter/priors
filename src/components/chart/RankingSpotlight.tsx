@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, type RefObject } from "react";
 import type { ECharts } from "echarts";
-import { chartLabel, modelLabel } from "@/lib/metrics";
+import { chartLabel, isEstimated, modelLabel } from "@/lib/metrics";
 import type { Lab } from "@/data/types";
 import { marginLabel, spotlightLines, spotlights } from "./spotlight-marks";
 import { gridRect, pxOf, textWidth } from "./chart-key-geometry";
@@ -74,7 +74,7 @@ export function RankingSpotlight({ chart, points, labs, pal, links, bars, dotSca
     <g fill={pal.bg} opacity={0.84}><path d={wash} fillRule="evenodd" />{outside.map((box, i) => <rect key={i} {...box} />)}</g>
     {links && spotlightLines(dots).map((group) => <polyline key={group[0].p.r.model.id} points={group.map((d) => `${d.x},${d.y}`).join(" ")} stroke={color} strokeWidth={1.8} fill="none" />)}
     {leader && <line {...leader} stroke={color} strokeWidth={1} />}
-    {dots.map(({ x, y, p }) => <circle key={p.r.variant.id} cx={x} cy={y} r={5 * markSize(pal) * dotScale} fill={p.r.scoreEstimate ? pal.bg : color} stroke={p.r.scoreEstimate ? color : pal.ink} strokeWidth={1.5} />)}
+    {dots.map(({ x, y, p }) => <circle key={p.r.variant.id} cx={x} cy={y} r={5 * markSize(pal) * dotScale} fill={isEstimated(p.r) ? pal.bg : color} stroke={isEstimated(p.r) ? color : pal.ink} strokeWidth={1.5} />)}
     <text x={Math.max(w / 2 + 4, Math.min(W - w / 2 - 4, x))} y={Math.max(size + 2, Math.min(H - 4, y))} textAnchor="middle" fontFamily={pal.fonts?.sans} fontSize={size} fontWeight={600} fill={pal.ink} stroke={pal.bg} strokeWidth={4} paintOrder="stroke">{name}</text>
   </svg>;
 }

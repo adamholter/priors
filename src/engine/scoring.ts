@@ -25,8 +25,8 @@ export const scoringLabel = (method: ScoringMethod | undefined) => (method ? SCO
 
 /** Zero means nothing on the ECI scale and the models people compare sit within a few points of each other, so bars under it start here instead of at 0. */
 const ECI_BAR_BASE = 100;
-type Scored = { score: number; method?: { method: ScoringMethod; range: [number, number] } };
-export const scoreBarBase = (r: Scored | undefined) => (r?.method?.method === "eci" ? ECI_BAR_BASE : 0);
+type Scored = { score: number; /** A published score already on the ECI scale (Singularity Index). */ eciScale?: boolean; method?: { method: ScoringMethod; range: [number, number] } };
+export const scoreBarBase = (r: Scored | undefined) => (r?.eciScale || r?.method?.method === "eci" ? ECI_BAR_BASE : 0);
 /** A ranking bar's length as a share of the longest one's (`max` is the top score). */
 export function barShare(r: Scored, max: number): number {
   const base = scoreBarBase(r);

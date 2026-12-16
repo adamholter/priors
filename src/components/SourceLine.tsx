@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import type { Snapshot } from "@/data/types";
 import type { IndexConfig } from "@/engine";
-import { SI_ID, SI_NAME, publishedSI } from "@/data/singularity";
+import { SI_AUTHOR, SI_ID, SI_NAME, SI_URL, publishedSI } from "@/data/singularity";
 import { benchmarkPath } from "@/lib/benchmark-slug";
 import { isAAWeights } from "@/lib/default-index";
 import { ago, exactTime, oldestFetch, shortTime, sourcesFor, STALE_AFTER } from "@/lib/freshness";
@@ -54,15 +54,32 @@ function Stamp({ snapshot, config }: { snapshot: Snapshot; config: IndexConfig }
   </span>;
 }
 
-/** "Artificial Analysis, updated 15 h ago": the credit (AA's own mix) or the benchmark count (yours), then the stamp. */
-export function SourceLine({ snapshot, config, compact }: { snapshot: Snapshot; config: IndexConfig; compact?: boolean }) {
+/** The published index has one score per model. Its lower efforts are Priors' own, so the line says so and opens on how. */
+function EffortNote() {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLSpanElement>(null), btn = useRef<HTMLButtonElement>(null), pop = useRef<HTMLDivElement>(null);
+  useDismiss(open, [box], () => setOpen(false), () => btn.current?.focus());
+  useKeepOnScreen(open, pop);
+  return <span ref={box} className="source-host">
+    <button ref={btn} type="button" className="source-stamp source-ask hit" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)}>lower efforts estimated</button>
+    {open && <div ref={pop} role="dialog" aria-label="How lower efforts are estimated" className="source-pop">
+      <p>{SI_NAME} publishes one score per model. Priors shows it at the model&rsquo;s top effort and estimates the rest.</p>
+      <p>Each estimate uses the index&rsquo;s own curves on the benchmarks that ran both efforts. Those are fewer, so the range is wider.</p>
+      <a href={`${SI_URL}#method`} target="_blank" rel="noreferrer" className="source-link w-fit">How {SI_NAME} scores</a>
+    </div>}
+  </span>;
+}
+
+/** "Artificial Analysis, updated 15 h ago": the credit (a published index) or the benchmark count (yours), then the stamp. */
+export function SourceLine({ snapshot, config }: { snapshot: Snapshot; config: IndexConfig }) {
   const si = publishedSI(config);
-  const id = si ? SI_ID : isAAWeights(config) ? Object.keys(config.weights).find((id) => config.weights[id] > 0) : undefined;
+  const id = isAAWeights(config) ? Object.keys(config.weights).find((id) => config.weights[id] > 0) : undefined;
   const n = Object.values(config.weights).filter((w) => w > 0).length;
+  const estimated = useMemo(() => si && !!snapshot.estimates?.some((e) => e.benchmarkId === SI_ID), [si, snapshot]);
   if (!n) return <div className="source-line">No benchmarks</div>;
   return <div className="source-line">
-    {id
-      ? <span className="source-credit"><Link href={benchmarkPath(id) as "/"} className="source-link hit" transitionTypes={["nav-forward"]}>{compact ? "Source" : si ? SI_NAME : "Artificial Analysis"}</Link></span>
-      : <span className="source-credit">{n} benchmark{n === 1 ? "" : "s"}</span>}, <Stamp snapshot={snapshot} config={config} />
+    <span className="source-credit">{si ? <>By <a href={SI_AUTHOR.url} target="_blank" rel="noreferrer" className="source-link hit">{SI_AUTHOR.handle}</a></>
+      : id ? <Link href={benchmarkPath(id) as "/"} className="source-link hit" transitionTypes={["nav-forward"]}>Artificial Analysis</Link>
+      : `${n} benchmark${n === 1 ? "" : "s"}`}</span>, {estimated && <><EffortNote />, </>}<Stamp snapshot={snapshot} config={config} />
   </div>;
 }

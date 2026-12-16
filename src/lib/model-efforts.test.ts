@@ -4,10 +4,10 @@ import { buildEfforts, byEffortDesc, bestValue, cardRows, effortIdx } from "./mo
 
 const mine = (rows: [string, string, number, number?][]): ModelView["mine"] => rows.map(([id, effort, score, measuredShare = 1], i) => ({ id, effort, score, rank: i + 1, measuredShare }));
 const view = (m: ModelView["mine"], cost: Record<string, Partial<ModelView["cost"]["rows"][number]>> = {}, extra: Partial<ModelView> = {}) => ({
-  model: { id: "m", name: "M" }, mine: m, total: 90, loose: false, costBasis: "api",
+  model: { id: "m", name: "M" }, mine: m, total: 90, loose: false, costBasis: "api", bar: [0, 100],
   cost: { rows: m.map((r) => ({ id: r.id, modelId: "m", name: "M", effort: r.effort, score: r.score, ...cost[r.id] })), floor: 0, hasFree: false, models: 1 },
   ...extra,
-}) as Pick<ModelView, "mine" | "total" | "cost" | "model" | "loose" | "costBasis">;
+}) as Pick<ModelView, "mine" | "total" | "cost" | "model" | "loose" | "costBasis" | "bar">;
 
 describe("effort order", () => {
   it("runs from default to max and puts unknown labels last", () => {
@@ -24,6 +24,11 @@ describe("best value", () => {
   it("is the top effort when nothing cheaper is close, and breaks cost ties toward the lower effort", () => {
     expect(bestValue([r("a", "max", 80, 1), r("b", "low", 50, 0.1)])).toBe("a");
     expect(bestValue([r("a", "max", 80, 0.5), r("b", "high", 79, 0.5)])).toBe("b");
+  });
+  it("counts the 5% from where the scale's bars start", () => {
+    const opus = [r("a", "max", 168.9, 1), r("b", "xhigh", 166.4, 0.6), r("c", "low", 161.1, 0.1)];
+    expect(bestValue(opus)).toBe("c");
+    expect(bestValue(opus, 100)).toBe("b");
   });
 });
 
@@ -48,6 +53,11 @@ describe("effort rows", () => {
     const d = buildEfforts(view(m, {}, { loose: true, costBasis: "subscription" }));
     expect(d.list.map((r) => r.est)).toEqual([true, false]);
     expect(d.plan).toBe(true);
+  });
+  it("marks an effort the index publishes no score for", () => {
+    const m = mine([["a", "max", 168.9], ["b", "low", 161.1]]);
+    m[1].estimated = true;
+    expect(buildEfforts(view(m, {}, { bar: [100, 173.4] })).list.map((r) => r.est)).toEqual([false, true]);
   });
 });
 

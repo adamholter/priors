@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Lab, Snapshot } from "../data/types";
 import type { IndexConfig, RankedVariant } from "../engine";
 import { LIGHT_PALETTE } from "../components/chart/theme";
+import { MIN_MODELS } from "./chart-focus";
 import { cardPreset, renderChartPng, scatterSpec } from "./og-chart";
 
 const labs: Lab[] = [
@@ -31,16 +32,18 @@ const index = (highlight: string[]): IndexConfig => ({
 });
 
 describe("share-card chart highlights", () => {
-  it("uses frontier models and lab leaders for scatter previews independently of metric bars", () => {
+  it("uses the default chart models for scatter previews independently of metric bars", () => {
+    const next = Array.from({ length: MIN_MODELS - 4 }, (_, i) => `next-${i}@high`);
     const candidates = [
       ranked("best", "Best", "anthropic", "high", 100, 0.12), ranked("best", "Best", "anthropic", "low", 90, 0.08),
       ranked("second", "Second", "openai", "high", 95, 0.14), ranked("third", "Third", "openai", "high", 90, 0.16),
-      ranked("frontier", "Frontier", "anthropic", "high", 80, 0.02), ranked("hidden", "Hidden", "openai", "high", 60, 0.3),
+      ranked("frontier", "Frontier", "anthropic", "high", 80, 0.02),
+      ...Array.from({ length: MIN_MODELS - 4 }, (_, i) => ranked(`next-${i}`, `Next ${i}`, "openai", "high", 70 - i, 0.3)), ranked("hidden", "Hidden", "openai", "high", 60, 0.3),
     ];
     const spec = scatterSpec({} as Snapshot, candidates, index([]), "cost", "all")!;
-    expect(spec.pts.map((p) => p.r.variant.id)).toEqual(["best@high", "best@low", "second@high", "frontier@high"]);
+    expect(spec.pts.map((p) => p.r.variant.id)).toEqual(["best@high", "best@low", "second@high", "third@high", "frontier@high", ...next]);
     const all = scatterSpec({} as Snapshot, candidates, index([]), "cost", "all", undefined, undefined, undefined, true)!;
-    expect(all.pts).toHaveLength(6);
+    expect(all.pts).toHaveLength(6 + next.length);
     const curated = scatterSpec({} as Snapshot, candidates, { ...index([]), excludeModels: [] }, "cost")!;
     expect(curated.pts).toEqual(all.pts);
     expect(spec.barPts?.map((p) => p.r.variant.id)).toEqual([

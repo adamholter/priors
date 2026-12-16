@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../data/types";
 import { LABS } from "../data/normalize";
+import { MIN_MODELS } from "../lib/chart-focus";
 import { computeIndex, DATA_PAGE_VIEW, isBenchmarkRequired, selectVariants, chartVariantMode, shrinkEffortFactor, type IndexConfig } from "./index";
 
 function snap(): Snapshot {
@@ -53,7 +54,6 @@ describe("computeIndex", () => {
     expect(page.ranked.find((r) => r.model.id === "c")).toMatchObject({
       costUsd: 0, costPlan: { plan: "OpenCode Zen free tier", ratio: 0 }, costSource: "Free on OpenCode Zen free tier", onFrontier: true,
     });
-    expect(page.autoHidden).toContain("d");
     // An otherwise missing API measurement stays missing for paid options.
     for (const edit of [{ costBasis: "api" as const }, { freeTiers: false }, { subscriptionPlans: { google: "OpenCode Go" } }]) {
       const row = computeIndex(s, { ...config, ...edit }).ranked.find((r) => r.model.id === "c")!;
@@ -68,7 +68,7 @@ describe("computeIndex", () => {
     expect(computeIndex(s, config, DATA_PAGE_VIEW).ranked).toEqual(computeIndex(s, config).ranked);
   });
 
-  it("keeps whole frontier models and lab leaders without admitting runners-up or mixing price sources", () => {
+  it("fills a short cost frontier with the best scores, priced or not, without mixing price sources", () => {
     const config: IndexConfig = { ...base, weights: { swe: 100 }, costSource: "t3-code" };
     for (const price of [4.5, undefined]) {
       const s = snap();
@@ -78,9 +78,15 @@ describe("computeIndex", () => {
         const costUsd = o.variantId === "d@default" ? price : o.value;
         if (costUsd != null) s.observations.push({ ...o, benchmarkId: "t3-turn-time", costUsd });
       }
+      expect(computeIndex(s, config, DATA_PAGE_VIEW).autoHidden).toEqual([]);
+      // Enough better scores to fill the view, none of them priced.
+      for (let i = 0; i < MIN_MODELS; i++) {
+        s.models.push({ ...s.models[3], id: `n${i}`, name: `N${i}` });
+        s.variants.push({ id: `n${i}@default`, modelId: `n${i}`, effort: "default" });
+        s.observations.push({ benchmarkId: "swe", variantId: `n${i}@default`, value: 55 - i / 10, observedAt: "", sourceUrl: "" });
+      }
       const page = computeIndex(s, config, DATA_PAGE_VIEW);
-      expect(page.autoHidden).toEqual(["d"]);
-      expect(page.ranked.map((r) => r.variant.id)).toEqual(["a@max", "b@xhigh", "a@high", "c@default"]);
+      expect(page.ranked.map((r) => r.variant.id)).toEqual(["a@max", "b@xhigh", "a@high", "c@default", ...Array.from({ length: MIN_MODELS - 3 }, (_, i) => `n${i}@default`)]);
       for (const override of [{ highlight: ["d@default"] }, { excludeModels: [] }]) {
         expect(computeIndex(s, { ...config, ...override }, DATA_PAGE_VIEW).ranked.some((r) => r.model.id === "d")).toBe(true);
       }

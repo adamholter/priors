@@ -70,7 +70,7 @@ export function RankingList({ ranked, labs, rows, limit, expanded, onToggle, sho
       {rows.map((r, i) => {
         const lab = labById.get(r.model.labId), extra = task?.of(r);
         return <Row key={showEffort ? r.variant.id : r.model.id} r={r} index={i} showEffort={showEffort} tie={ties.get(r.variant.id)} labName={labTitle(lab?.name, r.model.labId)} labColor={lab?.color}
-          fill={fills.get(r.model.labId) ?? plain} logo={logo} share={barShare({ score: shownScore(r.score, formatted), method: r.method }, topShown)} text={text(r)} cost={extra?.[0]} time={extra?.[1]}
+          fill={fills.get(r.model.labId) ?? plain} logo={logo} share={barShare({ score: shownScore(r.score, formatted), method: r.method, eciScale: r.eciScale }, topShown)} text={text(r)} cost={extra?.[0]} time={extra?.[1]}
           fresh={!!fresh?.has(r.model.id)} selected={selected === r.variant.id} onPick={onSelect ? pick : undefined} href={onSelect ? undefined : href?.(r)} />;
       })}
       {rows[0] && <span className="sr-only">{variantLabel(rows[0])}</span>}

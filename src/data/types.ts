@@ -194,7 +194,10 @@ export interface Snapshot {
     benchmarkId: string;
     variantId: string;
     value: number;
-    estimateKind: "scaled" | "cross-effort" | "performance";
+    /** "effort-fit": a published per-model score refitted at one reasoning effort (`scripts/scrape/si-efforts.ts`), from `pairs` benchmarks, with its 90% `range`. */
+    estimateKind: "scaled" | "cross-effort" | "performance" | "effort-fit";
+    pairs?: number;
+    range?: [number, number];
     sourceBenchmarkId?: string;
     sourceVariantId?: string;
     sourceUrl?: string;
@@ -258,6 +261,9 @@ export interface RawSeries {
   sourceUrl: string;
 }
 
+/** A benchmark's place on the Singularity Index scale: a model of capability `c` is expected to score 1 / (1 + e^(-slope × (c - difficulty))) of `scaleMax`. `weight` is its say in a model's fit. */
+export interface ScoreCurve { benchmarkId: string; slope: number; difficulty: number; scaleMax: number; weight: number }
+
 export interface ScrapeResult {
   benchmarks: Benchmark[]; // definitions this source owns (may be several)
   rows: RawRow[];
@@ -266,6 +272,8 @@ export interface ScrapeResult {
   modelMeta?: { modelLabel: string; labHint?: string; releaseDateHint?: string; kind?: Model["kind"]; identity?: RawRow["identity"]; modelMetadata?: Record<string, unknown> }[];
   /** Whether each model's weights are open, where the source records it (Epoch ECI, Benchmark Heaven). */
   modelFlags?: { modelLabel: string; labHint?: string; openWeights: boolean }[];
+  /** The curves behind a published index, so the build can score each reasoning effort the same way (`scripts/scrape/si-efforts.ts`). */
+  scoreCurves?: ScoreCurve[];
   /** Raw artifacts to persist for audit (filename -> content). */
   raw: Record<string, string>;
   /** Free-form notes for the run log. */

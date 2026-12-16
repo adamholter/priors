@@ -27,6 +27,7 @@ import { fetchPlanResets } from "./plan-resets";
 import { fetchSpeedTiers } from "./speed-tiers";
 import { labelCollisions, swallowedTiers } from "./label-collisions";
 import { applyLaunchClaims } from "./launch-claims";
+import { applySIEfforts } from "./si-efforts";
 import { applyT3Costs } from "./t3-costs";
 import { withCommonDefaults } from "../../src/data/plan-defaults";
 import { newModelStats, withToday } from "../../src/data/new-models";
@@ -103,6 +104,7 @@ export async function buildSnapshot(o: BuildOptions): Promise<BuildResult> {
   const rawSeries: (RawSeries & { sourceId: string })[] = [];
   const meta = new Map<string, NonNullable<ScrapeResult["modelMeta"]>[number]>();
   const weightFlags: NonNullable<ScrapeResult["modelFlags"]> = [];
+  let siCurves: ScrapeResult["scoreCurves"];
 
   // Side fetches that need no source result start now and run beside the sources (awaited where they are used).
   const wantFree = !only || only.includes("realapipricing") || only.includes("free-tiers");
@@ -196,6 +198,7 @@ export async function buildSnapshot(o: BuildOptions): Promise<BuildResult> {
     res.series?.forEach((x) => rawSeries.push({ ...x, sourceId: id }));
     res.modelMeta?.forEach((m) => meta.set(m.modelLabel.toLowerCase(), m));
     res.modelFlags?.forEach((f) => weightFlags.push(f));
+    if (id === SI_ID) siCurves = res.scoreCurves;
   }
   if (useCache) console.log(`CACHE ${cachedCount} of ${sources.length} sources from the cache, ${sources.length - cachedCount} scraped now`);
   if (timings.size) console.log(`TIMING sources ${((Date.now() - scrapeStart) / 1000).toFixed(0)}s wall: ${[...timings].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([id, ms]) => `${id} ${(ms / 1000).toFixed(0)}s`).join(", ")}`);
@@ -468,6 +471,8 @@ export async function buildSnapshot(o: BuildOptions): Promise<BuildResult> {
   snap.benchmarks = snap.benchmarks.filter((x) => observed.has(x.id) || snap.series.some((s) => s.benchmarkId === x.id));
 
   snap = canonicalizeSnapshot(snap);
+  // Singularity Index publishes one score per model: each reasoning effort is fitted on SI's own curves from the results above.
+  { const si = applySIEfforts(snap, siCurves, lastSnap); console.log(`SI_EFFORTS ${si.estimates} estimates on ${si.models} models${siCurves ? "" : " (carried)"}${si.moved.length ? `; published score moved: ${si.moved.join(", ")}` : ""}`); }
   // T3 Code turns priced at today's list prices: T3's ClickHouse rows per effort where they carry tokens, else Slopalytics' model-level rows.
   { const t3 = applyT3Costs(snap); if (t3.priced.length) console.log(`T3_COSTS priced ${t3.priced.length} models at list price${t3.perEffort ? ` (${t3.perEffort} model-efforts from T3's ClickHouse)` : " (Slopalytics, model-level)"}`); if (t3.held.length) console.log(`T3_COSTS held ${t3.held.join(", ")}: new, and cost per turn does not yet rise with effort`); }
   // Each model's default subscription plan: the best simple, common one (src/data/plan-defaults.ts), not the single biggest subsidy.

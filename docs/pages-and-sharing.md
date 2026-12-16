@@ -8,7 +8,7 @@ Published profiles keep their version-pinned initial load. While visible and onl
 | --- | --- |
 | `/` | The data page, same as `/builder`, on Artificial Analysis' index. Links that carry an index go to `/builder`. |
 | `/rank` | The onboarding, how a visitor makes their own index. See `docs/onboarding.md`. |
-| `/builder` | The data page: the ranking as columns, then one chart at a time, with the mix in a drawer that opens when asked (`docs/design.md`). An uncurated index shows only the cost frontier and lab leaders (`DATA_PAGE_VIEW`, `docs/data.md`). The first columns come in the HTML (`rankingPreview`). State lives in the URL, except the untouched default, which needs none. |
+| `/builder` | The data page: the ranking as columns, then one chart at a time, with the mix in a drawer that opens when asked (`docs/design.md`). An uncurated index shows the cost frontier and lab leaders, filled to 12 models by score (`DATA_PAGE_VIEW`, `docs/data.md`). The first columns come in the HTML (`rankingPreview`). State lives in the URL, except the untouched default, which needs none. |
 | `/[handle]` | A published page. Mixed-case handles redirect permanently (`308`) to the canonical lowercase handle, keeping query params. |
 | Unclaimed aliases | `/subsidy`, `/subscription`, `/plan`, `/plans` and `/pricing` open `/subsidies`. `/data` and `/charts` open `/builder`, `/cost` opens its cost chart, `/api` opens `/tools`, and `/home` opens `/`. Common subsidy spellings also open the plans page. `/methods` and `/methodology` lead to `/methods/scoring`, and `/priorbench` to `/priorsbench`. These temporary redirects preserve query parameters and yield to published handles. |
 | `/explore` | Published pages. |

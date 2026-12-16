@@ -6,7 +6,7 @@ import { effortRank } from "../../data/columns";
 import type { RankedVariant } from "../../engine";
 import { CONTAIN_AXIS_LABELS, dimColor, markColor, markFill, markLabel, markSize, paretoNameColor, SANS_STATIC, textSize, type ChartPalette } from "./theme-tokens";
 import { scatterLabelLayout } from "./scatter-label-layout";
-import { chartLabel, modelLabel } from "../../lib/metrics";
+import { chartLabel, isEstimated, modelLabel } from "../../lib/metrics";
 import { baseModelId, tierModelIds } from "../../data/speed-tiers";
 import { labelScale } from "./label-size";
 import { logTicks, type ZoomBox } from "./chart-zoom";
@@ -185,8 +185,8 @@ export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", sc
   const markOf = (p: ScatterPoint) => {
     const id = p.r.variant.id, c = color.get(p.r.model.labId), front = view.frontier && onFrontier.has(id);
     if (fallen?.has(id)) return { itemStyle: { opacity: 0 }, symbolSize: 0, label: { show: false }, silent: true };
-    // An estimated score (RankedVariant.scoreEstimate) draws as a ring: placed, not measured.
-    const est = !!p.r.scoreEstimate;
+    // An estimated score draws as a ring: placed, not measured.
+    const est = isEstimated(p.r);
     const nameColor = pareto ? paretoNameColor(c, pal) : pal.ink;
     if (!on) { const show = labeled.has(id); return { itemStyle: { color: est ? pal.bg : c && markFill(c, pal, "dot"), borderColor: est ? c : front ? pal.ink : pal.bg, borderWidth: est ? 1.6 : 1.5, opacity: show || front ? 1 : 0.8 }, symbolSize: (front ? 11 : 9) * m, label: { show: show || candidates.has(id), formatter: modelLabel(p.r), color: nameColor } }; }
     if (!hl.has(p.r.model.id)) return { itemStyle: { color: est ? pal.bg : dimColor(c, pal), borderColor: est ? dimColor(c, pal) : pal.bg, borderWidth: est ? 1.2 : 1, opacity: pal.dark ? 0.55 : 0.6 }, symbolSize: 7 * m, label: { show: view.nameFraction != null && (labeled.has(id) || candidates.has(id)), formatter: modelLabel(p.r), color: nameColor }, emphasis: { label: { show: true } } };
@@ -259,7 +259,7 @@ export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", sc
       ...(zoom ? { nameMoveOverlap: false, axisLine: { onZero: false }, min: zoom.range.x[0], max: zoom.range.x[1], ...(scale === "log" ? { axisTick: { customValues: logTicks(zoom.range.x[0], zoom.range.x[1]) } } : {}) } : scale === "log" ? { min: (e: { min: number }) => e.min / 1.5, max: (e: { max: number }) => e.max * 1.8 } : {}),
     } as EChartsOption["xAxis"],
     // A zoomed window's edges are not round numbers, so their labels are left off and the round ticks inside carry the scale.
-    yAxis: { type: "value", name: axis.name, ...(axis.fit || zoom ? { axisLabel: { ...(axis.fit ? { formatter: (v: number) => axis.format(v) } : {}), ...(zoom ? { showMinLabel: false, showMaxLabel: false } : {}) } } : {}), nameTextStyle: { color: pal.grey, fontSize: 11 * t, align: "left", padding: [0, 0, 0, (narrow ? -22 : -30) * t] }, min: yMin, max: yMax },
+    yAxis: { type: "value", name: axis.name, ...(axis.fit || zoom ? { axisLabel: { ...(axis.fit ? { formatter: (v: number) => (axis.tick ?? axis.format)(v) } : {}), ...(zoom ? { showMinLabel: false, showMaxLabel: false } : {}) } } : {}), nameTextStyle: { color: pal.grey, fontSize: 11 * t, align: "left", padding: [0, 0, 0, (narrow ? -22 : -30) * t] }, min: yMin, max: yMax },
     // The point's details are a card in the chart's corner (ScoreScatter), so nothing floats beside the mark and covers its neighbours.
     tooltip: { show: false },
     series,

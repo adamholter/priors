@@ -1,9 +1,9 @@
 import { EFFORT_ORDER, type Benchmark, type Model, type Observation, type Snapshot, type Variant } from "./types";
 
 /** What a row's observation says about itself, as bits, so the engine never opens `details` or `note`. */
-export const ROW_ESTIMATE = 1, ROW_ASSUMED_TOP = 2, ROW_CROSS_EFFORT = 4, ROW_PERFORMANCE = 8, ROW_NOTE_ESTIMATED = 16, ROW_COUNTED = 32;
+export const ROW_ESTIMATE = 1, ROW_ASSUMED_TOP = 2, ROW_CROSS_EFFORT = 4, ROW_PERFORMANCE = 8, ROW_NOTE_ESTIMATED = 16, ROW_COUNTED = 32, ROW_EFFORT_FIT = 64;
 export const ROW_INFERRED = ROW_ESTIMATE | ROW_ASSUMED_TOP;
-export const ROW_FLAGS = { ROW_ASSUMED_TOP, ROW_CROSS_EFFORT, ROW_INFERRED, ROW_NOTE_ESTIMATED, ROW_PERFORMANCE };
+export const ROW_FLAGS = { ROW_ASSUMED_TOP, ROW_CROSS_EFFORT, ROW_EFFORT_FIT, ROW_INFERRED, ROW_NOTE_ESTIMATED, ROW_PERFORMANCE };
 
 /** Efforts by strength: the nearest measured one stands in for a missing one. */
 const EFFORTS = [...EFFORT_ORDER, "default"];
@@ -162,7 +162,7 @@ function rowFlags(o: Observation) {
   const estimate = d?.priorsEstimate as { estimateKind?: string } | undefined;
   return (estimate ? ROW_ESTIMATE : ROW_COUNTED)
     | ((d?.realIndex as { effortAttribution?: string } | undefined)?.effortAttribution === "assumed-top" ? ROW_ASSUMED_TOP : 0)
-    | (estimate?.estimateKind === "cross-effort" ? ROW_CROSS_EFFORT : estimate?.estimateKind === "performance" ? ROW_PERFORMANCE : 0)
+    | (estimate?.estimateKind === "cross-effort" ? ROW_CROSS_EFFORT : estimate?.estimateKind === "performance" ? ROW_PERFORMANCE : estimate?.estimateKind === "effort-fit" ? ROW_EFFORT_FIT : 0)
     | (o.note && /estimated/i.test(o.note) ? ROW_NOTE_ESTIMATED : 0);
 }
 

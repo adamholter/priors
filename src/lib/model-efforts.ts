@@ -9,12 +9,13 @@ export const byEffortDesc = <T extends { effort: string }>(list: T[]) => [...lis
 
 /** An effort is the best value when it costs the least among those scoring within this share of the top score. */
 export const BEST_VALUE_TOL = 0.05;
-export const BEST_VALUE_NOTE = "Indigo is the cheapest effort within 5% of the best score.";
+/** On a scale that does not start at 0 the 5% is counted from where its bars start. */
+export const bestValueNote = (base: number) => `Indigo is the cheapest effort within 5% of the best score${base ? `, counted from ${base}` : ""}.`;
 export const BEST_VALUE_TITLE = "Best value: the cheapest effort within 5% of the top score";
 
 export interface Eff {
   id: string; effort: string; score: number; rank: number;
-  /** Scored with estimates: the ranking is loose and this effort is not fully measured. */
+  /** Scored with estimates: the ranking is loose and this effort is not fully measured, or the index publishes no score for this effort. */
   est: boolean;
   cost?: number; tpt?: number; tokens?: number;
   /** Displayed score minus the displayed score of the effort below; null on the lowest effort. */
@@ -31,30 +32,32 @@ export interface EffortsData {
   plan: boolean;
   /** Variants in the ranking, the denominator of each rank. */
   total: number;
+  /** Where the score bars start and end (`ModelView.bar`). */
+  bar: [number, number];
 }
 
 /** The cheapest effort with a cost whose score is within BEST_VALUE_TOL of the top score. Ties go to the lower effort; none when fewer than two efforts have a cost. */
-export function bestValue(list: { id: string; effort: string; score: number; cost?: number }[]): string | null {
+export function bestValue(list: { id: string; effort: string; score: number; cost?: number }[], base = 0): string | null {
   const priced = list.filter((r) => r.cost != null && r.cost >= 0);
   if (priced.length < 2) return null;
   const top = Math.max(...list.map((r) => r.score));
-  const near = priced.filter((r) => r.score >= (1 - BEST_VALUE_TOL) * top).sort((a, b) => a.cost! - b.cost! || effortIdx(a.effort) - effortIdx(b.effort));
+  const near = priced.filter((r) => r.score - base >= (1 - BEST_VALUE_TOL) * (top - base)).sort((a, b) => a.cost! - b.cost! || effortIdx(a.effort) - effortIdx(b.effort));
   return near[0]?.id ?? null;
 }
 
 const tenths = (v: number) => Math.round(Number(v.toFixed(1)) * 10);
 
 /** The efforts section's rows: this model's efforts in the ranking joined with cost, time and tokens, in fixed order. */
-export function buildEfforts(view: Pick<ModelView, "mine" | "total" | "cost" | "model" | "loose" | "costBasis">): EffortsData {
+export function buildEfforts(view: Pick<ModelView, "mine" | "total" | "cost" | "model" | "loose" | "costBasis" | "bar">): EffortsData {
   const cost = new Map(view.cost.rows.filter((r) => r.modelId === view.model.id).map((r) => [r.id, r]));
   const rows = view.mine.map((m) => {
     const c = cost.get(m.id);
-    return { id: m.id, effort: m.effort, score: m.score, rank: m.rank, est: view.loose && m.measuredShare < 1, cost: c?.costUsd != null && c.costUsd >= 0 ? c.costUsd : undefined, tpt: c?.tpt, tokens: c?.tokens };
+    return { id: m.id, effort: m.effort, score: m.score, rank: m.rank, est: !!m.estimated || (view.loose && m.measuredShare < 1), cost: c?.costUsd != null && c.costUsd >= 0 ? c.costUsd : undefined, tpt: c?.tpt, tokens: c?.tokens };
   });
-  const best = bestValue(rows);
+  const best = bestValue(rows, view.bar[0]);
   const asc = [...rows].sort((a, b) => effortIdx(a.effort) - effortIdx(b.effort));
   const list: Eff[] = asc.map((r, i) => ({ ...r, best: r.id === best, step: i ? (tenths(r.score) - tenths(asc[i - 1].score)) / 10 : null })).reverse();
-  return { list, best, hasCost: rows.some((r) => r.cost != null), hasTime: rows.some((r) => r.tpt != null), hasTokens: rows.some((r) => r.tokens != null), plan: view.costBasis === "subscription", total: view.total };
+  return { list, best, hasCost: rows.some((r) => r.cost != null), hasTime: rows.some((r) => r.tpt != null), hasTokens: rows.some((r) => r.tokens != null), plan: view.costBasis === "subscription", total: view.total, bar: view.bar };
 }
 
 /* ---------- formatters ---------- */

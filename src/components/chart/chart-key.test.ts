@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Lab } from "@/data/types";
 import type { RankedVariant } from "@/engine";
+import { MIN_MODELS } from "@/lib/chart-focus";
 import { groupModels, keyData, type KeyDataInput } from "./chart-key";
 import { EMPTY_HIDDEN } from "./chart-visibility";
 import { LIGHT_PALETTE } from "./palette";
@@ -44,7 +45,8 @@ describe("chart key data", () => {
     expect(k.removed).toEqual([]);
   });
   it("leaves nothing out when the trim is off, but still counts what it would hold back", () => {
-    const k = keyData(base({ trimmed: false, allModels: true, allPoints: [a, aLow, b, c, d, old], pts: [a, aLow, b, c, d, old] }));
+    const more = Array.from({ length: MIN_MODELS - 4 }, (_, i) => point(`n${i}`, "high", 29 - i / 10, 9)), every = [a, aLow, b, c, d, ...more, old];
+    const k = keyData(base({ trimmed: false, allModels: true, chartPoints: every, allPoints: every, pts: every }));
     expect(k.trimmedModels).toEqual([]);
     expect(k.defaultOut).toBe(1);
     expect(keyData(base({ trimmed: false, allModels: false, canTrim: false })).defaultOut).toBe(0);

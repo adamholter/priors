@@ -718,11 +718,14 @@ try {
     await open();
     await menu.getByRole("menuitem", { name: "Close this mix" }).click();
     await open();
-    assert.equal(await radios.count(), 1);
+    // Where the menu offers the published indexes, the one just closed goes back on offer beside the copy.
+    const offered = /Singularity Index/.test(await menu.innerText()) ? 1 : 0;
+    assert.equal(await radios.count(), before + offered, "only the open mix was closed");
     await menu.getByRole("menuitem", { name: "Reset to the default mix" }).click();
     await open();
-    assert.equal(await radios.count(), 1, "the builder never has zero mixes");
-    assert.match(await radios.first().innerText(), await page.locator(".score-source").count() ? /^Singularity Index/ : /^Artificial Analysis/, "the default is back");
+    assert.equal(await radios.count(), before, "the copy is gone");
+    assert.equal(await radios.first().getAttribute("aria-checked"), "true", "the default is open again");
+    assert.match(await radios.first().innerText(), /^(Singularity Index|Artificial Analysis)/, "the default is back");
     await page.keyboard.press("Escape");
     await page.locator(".ranking-list [data-k]").first().waitFor({ timeout: 30000 });
   });
@@ -756,18 +759,20 @@ try {
       assert.equal(await h.getByRole("link", { name: "Rank models", exact: true }).last().getAttribute("href"), "/rank");
       // Under the title one line says whose scores these are and how old; making your own is in the title's menu.
       await h.locator(".dp-board .source-line time").waitFor({ timeout: 30000 });
-      assert.match(await h.locator(".dp-board .source-line").innerText(), si ? /^Source, updated / : /^Artificial Analysis, updated /, "the source line");
+      assert.match(await h.locator(".dp-board .source-line").innerText(), si ? /^By @follistatindev, (lower efforts estimated, )?updated / : /^Artificial Analysis, updated /, "the source line");
+      const models = () => h.locator(".dp-board .ranking-list [data-k]").evaluateAll((rows) => new Set(rows.map((r) => r.getAttribute("href"))).size);
+      assert.ok(await models() >= 10, `the default list is not cut to a handful: ${await models()} models`);
       if (si) {
-        const select = h.getByRole("group", { name: "Score source" });
-        const singularity = select.getByRole("button", { name: "Singularity Index" });
-        assert.equal(await singularity.getAttribute("aria-pressed"), "true");
-        await select.getByRole("button", { name: "Artificial Analysis" }).click();
+        const pick = async (name, checked) => { await mixTitle(h).click(); const item = h.getByRole("menuitemradio", { name }); assert.equal(await item.getAttribute("aria-checked"), checked); await item.click(); };
+        await pick(/^Artificial Analysis/, "false");
         await h.waitForFunction(() => location.search.includes("aa-intelligence-index"));
         await h.reload({ waitUntil: "domcontentloaded" });
-        await select.getByRole("button", { name: "Artificial Analysis", pressed: true }).waitFor();
+        await h.getByRole("heading", { level: 1, name: /Artificial Analysis/ }).waitFor();
+        await row.waitFor({ timeout: 30000 });
         assert.match(await row.getAttribute("href"), /[?]r=aa$/);
-        await singularity.click();
+        await pick(/^Singularity Index/, "false");
         await h.waitForFunction(() => !new URL(location.href).searchParams.has("i"));
+        await h.getByRole("heading", { level: 1, name: /Singularity Index/ }).waitFor();
       }
       await mixTitle(h).click();
       assert.equal(await h.getByRole("menuitem", { name: "Rank models" }).getAttribute("href"), "/rank", "Rank models is in the title menu");
@@ -881,6 +886,8 @@ try {
       assert.equal(data(), 0, "the score's note downloads the dataset");
       await c.keyboard.press("Escape");
       // A benchmark's details do need the dataset (a benchmark's "About <name>" button, not the page's own notes: the header's score and ranking, the efforts' best value).
+      // A ranking of one published index has no strengths chart to carry one, so the charts do.
+      await c.getByRole("group", { name: "Shown as" }).getByRole("button", { name: "Charts" }).click();
       await c.getByRole("button", { name: /^About (?!(this (score|ranking)|these categories|best value)$)/ }).first().click();
       await c.locator("dialog.bench-dialog[open] h3", { hasText: "Top models" }).waitFor({ timeout: 30000 });
       assert.equal(data(), 1, "the details load the dataset once");

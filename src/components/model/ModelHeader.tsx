@@ -97,7 +97,7 @@ function ScoreInfo({ view, ranking, align }: { view: ModelView; ranking?: string
   const share = view.mine[0]?.measuredShare ?? 0;
   return (
     <InfoPop label="About this score" align={align}>
-      <span className="block">{view.outOf100 ? "A score out of 100: the" : "The"} weighted mean of {view.weighted} benchmarks in {ranking}.{view.loose && ` ${pct(share)} of the mix is measured for this model, the rest is estimated.`}</span>
+      <span className="block">{view.weighted === 1 ? <>This model&apos;s published score on {ranking}.</> : <>{view.outOf100 ? "A score out of 100: the" : "The"} weighted mean of {view.weighted} benchmarks in {ranking}.</>}{view.loose && ` ${pct(share)} of the mix is measured for this model, the rest is estimated.`}</span>
       <a href={view.builderHref} className="model-head-link mt-2 inline-block text-ink">See the mix in the builder</a>
     </InfoPop>
   );

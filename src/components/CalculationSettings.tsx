@@ -124,7 +124,7 @@ export function CalculationSettings({ trigger = true, config, result, snapshot, 
         <div {...panel("sources")} className="calc-panel">
           {hasSingularity(snapshot) && <section className="grid gap-1.5 max-w-[68ch]">
             <h3>Singularity Index</h3>
-            <p>Priors shows the published score on the ECI scale. Each model has one score across settings. Cost and time come from the highest recorded reasoning effort. When you combine SI with other benchmarks, Priors puts it on the same 0 to 100 scale as the rest of the mix.</p>
+            <p>Priors shows the published score on the ECI scale at each model&rsquo;s top effort. Scores at lower efforts are Priors&rsquo; estimates: the same curves, fitted on the benchmarks that ran both efforts, with a wider range. When you combine SI with other benchmarks, Priors puts it on the same 0 to 100 scale as the rest of the mix.</p>
             <a href="https://singularityindex.xyz/#method" target="_blank" rel="noreferrer" className="text-indigo underline w-fit">Singularity Index methodology</a>
           </section>}
           <section className="grid gap-1.5 max-w-[68ch]">

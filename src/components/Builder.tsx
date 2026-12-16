@@ -13,7 +13,7 @@ import type { Snapshot } from "@/data/types";
 import { chartVariantMode, computeIndex, DATA_PAGE_VIEW, DEFAULT_EFFORTS, EFFORT_CHOICES, filterEfforts, rankingRows as rankingRowsOf, type IndexConfig, type RankedVariant } from "@/engine";
 import { ShareCards } from "./ShareCards";
 import { encodeIndex, encodeIndices, decodeIndices, prettyQuery } from "@/lib/url";
-import { publishedSI, hasSingularity, SI_NAME } from "@/data/singularity";
+import { publishedSI, hasSingularity } from "@/data/singularity";
 import { latestAAIndex } from "@/data/aa-index";
 import { aaIndexMix, defaultScoreMix, singularityMix, PRIORS_MIX_COOKIE } from "@/onboarding/defaults";
 import { compositeParts } from "@/data/aa-index";
@@ -160,7 +160,7 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   // A chart's "Hide model" (and its Undo) sets the same list the model picker does.
   const setModelHidden = useCallback((id: string, hide: boolean) => startTransition(() => setIndices((list) => list.map((i) => i.id !== shownId || hiddenIds(i, pickerIds, result.autoHidden).has(id) === hide ? i : { ...i, ...toggleVisibility(i, id, pickerIds, result.autoHidden) }))), [shownId, setIndices, pickerIds, result.autoHidden]);
   // Legacy allowlists are converted when the user changes model visibility.
-  // Back to the default view (cost frontier and lab leaders) after "Show all"; any other choice of models stays the visitor's.
+  // Back to the default view (top scores and cost frontier) after "Show all"; any other choice of models stays the visitor's.
   const defaultModels = active.excludeModels?.length === 0 && active.onlyModels === undefined ? () => setVisibility({ excludeModels: undefined, onlyModels: undefined }) : undefined;
   const modelPicker = { models: pickerModels, excluded: excludedIds, onToggleModel: toggleModel, onShowAllModels: () => setVisibility(SHOW_ALL), onHideAllModels: () => setVisibility({ excludeModels: pickerIds, onlyModels: undefined }), onShowOnly: (ids: string[]) => setVisibility({ excludeModels: pickerIds.filter((id) => !ids.includes(id)), onlyModels: undefined }) };
   const [paretoView, setParetoView] = useScatterView("pareto");
@@ -256,6 +256,8 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
     setIndices((list) => [...list, { ...next, id }]);
     setActiveId(id);
   };
+  /** The published indexes not open right now, for the title's menu. */
+  const published = useMemo(() => canSwitch ? [singularityMix(), aaIndexMix(snapshot)].filter((p) => !indices.some((i) => scoreSource(i) === scoreSource(p))).map((p) => ({ ...p, id: `published-${p.id}` })) : [], [canSwitch, snapshot, indices]);
   const addReference = () => switchScore("aa");
   // A mix from your page opens beside the others (or is switched to, when a copy is already open), tied to the page so saving updates it.
   const page = usePageMixes();
@@ -269,7 +271,7 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   };
   const remove = (id: string) => { setIndices((l) => { const n = l.filter((i) => i.id !== id); if (!n.length) n.push(defaultScoreMix(snapshot)); if (active.id === id) setActiveId(n[0].id); return n; }); };
 
-  return { snapshot, sourceSnapshot, receiveSnapshot, indices, active, update, defaultModels, undoEdit, canUndo, removalToast, result, versions, rankingMode, paretoMode, rankingRows, mixChoice, setMixChoice, mixOpen, openMix, pristine, strengths, palette, pickerModels, modelPicker, paretoView, setParetoView, topNames, shareHint, setShareHint, effortProps, metricRanked, metricEstimated, costRanked, speedRanked, speedTiers, tierPlans, releaseProps, resetsOn, plansPref, phone, fresh, scoreAxis, mixEmpty, highlightState, add, addReference, switchScore, canSwitch, page, openPageMix, remove, setActiveId, notices };
+  return { snapshot, sourceSnapshot, receiveSnapshot, indices, active, update, defaultModels, undoEdit, canUndo, removalToast, result, versions, rankingMode, paretoMode, rankingRows, mixChoice, setMixChoice, mixOpen, openMix, pristine, strengths, palette, pickerModels, modelPicker, paretoView, setParetoView, topNames, shareHint, setShareHint, effortProps, metricRanked, metricEstimated, costRanked, speedRanked, speedTiers, tierPlans, releaseProps, resetsOn, plansPref, phone, fresh, scoreAxis, mixEmpty, highlightState, add, addReference, switchScore, published, page, openPageMix, remove, setActiveId, notices };
 }
 export type BuilderModel = ReturnType<typeof useBuilder>;
 /** What the charts read: the data page's model, or one index of a profile page (IndexPage builds it). */
@@ -305,7 +307,7 @@ export function BuilderFrame({ b, className, children }: { b: BuilderModel; clas
 
 /** The ranking's title: the mix's name, which opens the mix menu. */
 export function MixTitle({ b, className = "text-[26px] leading-tight" }: { b: BuilderModel; className?: string }) {
-  return <h1 className={className}><MixMenu snapshot={b.snapshot} indices={b.indices} active={b.active} mixOpen={b.mixOpen} openMix={b.openMix} onSelect={b.setActiveId} onAdd={b.add} onRename={(id, name) => b.update({ ...b.indices.find((i) => i.id === id)!, name })} onRemove={b.remove} page={b.page} onOpenPage={b.openPageMix} /></h1>;
+  return <h1 className={className}><MixMenu snapshot={b.snapshot} indices={b.indices} active={b.active} published={b.published} onPublished={(i) => b.switchScore(scoreSource(i)!)} mixOpen={b.mixOpen} openMix={b.openMix} onSelect={b.setActiveId} onAdd={b.add} onRename={(id, name) => b.update({ ...b.indices.find((i) => i.id === id)!, name })} onRemove={b.remove} page={b.page} onOpenPage={b.openPageMix} /></h1>;
 }
 
 /** The leaderboard's own settings. `columns` off leaves the cost and time switch out, for a layout that always shows them. */
@@ -317,18 +319,10 @@ export function RankingSettings({ b, columns = true }: { b: BuilderModel; column
 /** Where a leaderboard row goes: the model's page. */
 export const rankingHref = (b: BuilderModel) => (r: RankedVariant) => `/models/${encodeURIComponent(r.model.id)}${publishedSI(b.active) ? "?r=si" : isAAWeights(b.active) ? "?r=aa" : ""}`;
 
-function ScoreSource({ b }: { b: BuilderModel }) {
-  const current = scoreSource(b.active);
-  return <div role="group" aria-label="Score source" className="score-source">
-    <button type="button" aria-pressed={current === "si"} onClick={() => b.switchScore("si")}>{SI_NAME}</button>
-    <button type="button" aria-pressed={current === "aa"} onClick={() => b.switchScore("aa")}>Artificial Analysis</button>
-  </div>;
-}
-
 /** The leaderboard, wired to the mix. A layout may change its heading line, its length or how its rows are drawn. */
 export function Leaderboard({ b, ...props }: { b: BuilderModel } & Partial<ComponentProps<typeof Rankings>>) {
   const { snapshot, active, mixOpen, openMix, rankingMode, result } = b;
-  return <Rankings anchor="rankings" imageTitle={active.name} fresh={b.fresh} empty={b.mixEmpty ? "Your mix is empty. Add a benchmark to rank models." : undefined} limit={b.phone ? 10 : 20} title={<MixTitle b={b} />} subtitle={<div className="builder-source">{b.canSwitch && <ScoreSource b={b} />}<SourceLine snapshot={snapshot} config={active} compact={b.canSwitch} />{!mixOpen && <button type="button" className="builder-change hit" onClick={openMix}>Change the mix</button>}</div>} task={indexTask(snapshot, active, rankingMode === "all", result.ranked)} actions={<RankingSettings b={b} />} href={rankingHref(b)} ranked={b.rankingRows} labs={snapshot.labs} showEffort={rankingMode === "all"} {...props} />;
+  return <Rankings anchor="rankings" imageTitle={active.name} fresh={b.fresh} empty={b.mixEmpty ? "Your mix is empty. Add a benchmark to rank models." : undefined} limit={b.phone ? 10 : 20} title={<MixTitle b={b} />} subtitle={<div className="builder-source"><SourceLine snapshot={snapshot} config={active} />{!mixOpen && <button type="button" className="builder-change hit" onClick={openMix}>Change the mix</button>}</div>} task={indexTask(snapshot, active, rankingMode === "all", result.ranked)} actions={<RankingSettings b={b} />} href={rankingHref(b)} ranked={b.rankingRows} labs={snapshot.labs} showEffort={rankingMode === "all"} {...props} />;
 }
 
 /** Score against cost per task, with its settings. */
@@ -357,10 +351,10 @@ export function MixEditor({ b, onHide, closeButton }: { b: BuilderModel; onHide?
   </>;
 }
 
-/** Under the ranking, while the default view keeps to the cost frontier and lab leaders: how many it shows, and the way to all of them. */
+/** Under the ranking, while the default view keeps to the top scores and the cost frontier: how many it shows, and the way to all of them. */
 function NearFrontier({ b }: { b: BuilderModel }) {
   const shown = new Set(b.rankingRows.map((r) => r.model.id)).size, hidden = b.result.autoHidden.length;
-  if (hidden) return <p className="cap dp-near">{shown} models{b.result.ranked.some((r) => r.costUsd != null) && !b.active.highlight?.length ? " on the cost frontier or leading one of the top three labs" : " shown"}. <button type="button" className="hit underline underline-offset-2 hover:text-ink" onClick={b.modelPicker.onShowAllModels}>Show all {shown + hidden}</button></p>;
+  if (hidden) return <p className="cap dp-near">{shown} models{b.result.ranked.some((r) => r.costUsd != null) && !b.active.highlight?.length ? ", the best by score and by cost" : " shown"}. <button type="button" className="hit underline underline-offset-2 hover:text-ink" onClick={b.modelPicker.onShowAllModels}>Show all {shown + hidden}</button></p>;
   if (b.defaultModels) return <p className="cap dp-near"><button type="button" className="hit underline underline-offset-2 hover:text-ink" onClick={b.defaultModels}>Show default models</button></p>;
   return null;
 }

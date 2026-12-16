@@ -118,7 +118,7 @@ export function RankColumns({ ranked, rows, labs, limit, expanded, onToggle, sho
     setFeet((f) => (found.some(([k, [n, r]]) => f[k]?.[0] !== n || f[k]?.[1] !== r) ? { ...f, ...Object.fromEntries(found) } : f));
   }, [drawn, listRef]);
   const best = shownScore(Math.max(...ranked.map((r) => r.score), 1), false);
-  const share = (r: RankedVariant) => barShare({ score: shownScore(r.score, false), method: r.method }, best);
+  const share = (r: RankedVariant) => barShare({ score: shownScore(r.score, false), method: r.method, eciScale: r.eciScale }, best);
   const nameHeight = Math.max(0, ...rows.map((r) => feet[r.variant.id]?.[0] ?? Math.ceil(nameSize * 2.5)));
   const rest = Math.max(0, ...rows.map((r) => feet[r.variant.id]?.[1] ?? Math.round((phone ? 52 : 57) * t) + (showEffort ? 15 : 0) + (task ? 32 : 0)));
   const usual = phone ? 148 : width < 900 ? 250 : Math.round(300 * t);

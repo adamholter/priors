@@ -1,5 +1,5 @@
 import { taskMetricDescription, timeSourceOf } from "@/data/task-metrics";
-import { computeIndex, defaultConfig, type IndexConfig, type IndexResult, type RankedVariant } from "@/engine";
+import { computeIndex, defaultConfig, scoreBarBase, type IndexConfig, type IndexResult, type RankedVariant } from "@/engine";
 import { hasSingularity } from "@/data/singularity";
 import { defaultPriorsMix, singularityMix } from "@/onboarding/defaults";
 import { effectiveBasis, tokenPrice, type CostBasis, type TokenPrice } from "@/data/subscription";
@@ -28,7 +28,7 @@ export interface ModelView {
   builderHref: string;
   measured: number;
   /** This model's efforts, best first. Empty when this ranking does not rank it. */
-  mine: { id: string; effort: string; score: number; rank: number; measuredShare: number }[];
+  mine: { id: string; effort: string; score: number; rank: number; measuredShare: number; /** Priors worked the score out from this effort's own benchmarks: the index publishes one score per model. */ estimated?: true }[];
   /** Variants and models in this ranking; `place` is among models. */
   total: number; models: number; place: number;
   /** Too little measured data at the ranking's strictness, so it ranks with estimates. */
@@ -36,6 +36,8 @@ export interface ModelView {
   weighted: number;
   /** The score is out of 100 (an open-ended scale, like Epoch's ECI, has no ceiling). */
   outOf100: boolean;
+  /** Where a score bar starts and ends: 0 to 100, or on the ECI scale from its base to the ranking's top score. */
+  bar: [number, number];
   /** Why this ranking leaves the model out, when it does (`mine` is empty). */
   unranked?: Unranked;
   /** This ranking's benchmarks. */
@@ -69,7 +71,7 @@ export interface ViewBenchmark extends Pick<Benchmark, "id" | "name" | "category
   /** Results, best first: an index into `variants` and the score. */
   v: number[]; value: number[];
 }
-export interface CostRow { id: string; modelId: string; name: string; effort: string; score: number; costUsd?: number; speed?: number; tpt?: number; latency?: number; tokens?: number }
+export interface CostRow { id: string; modelId: string; name: string; effort: string; score: number; /** As in `mine`. */ estimated?: true; costUsd?: number; speed?: number; tpt?: number; latency?: number; tokens?: number }
 
 /** One result of a benchmark, as its card draws it. */
 export interface BenchRow { variantId: string; modelId: string; effort: string; value: number; cost?: number; rank: number }
@@ -122,7 +124,7 @@ function costSide(snapshot: Snapshot, modelId: string, ranked: RankedVariant[], 
   for (const r of ranked) {
     let keep = r.model.id === modelId;
     metrics.forEach((of, i) => { if (of(r) != null && !taken[i].has(r.model.id)) { taken[i].add(r.model.id); keep = true; } });
-    if (keep) rows.push({ id: r.variant.id, modelId: r.model.id, name: r.model.name, effort: r.variant.effort, score: r.score, costUsd: r.costUsd, speed: r.speed, tpt: tpt(r), latency: latency(r), tokens: tokens(r) });
+    if (keep) rows.push({ id: r.variant.id, modelId: r.model.id, name: r.model.name, effort: r.variant.effort, score: r.score, ...(r.effortFit ? { estimated: true as const } : {}), costUsd: r.costUsd, speed: r.speed, tpt: tpt(r), latency: latency(r), tokens: tokens(r) });
   }
   return { rows, floor: freeFloor(ranked.flatMap((r) => (r.costUsd ? [r.costUsd] : []))), hasFree: ranked.some((r) => r.costUsd === 0), models: new Set(ranked.map((r) => r.model.id)).size, token: tokenPrice(snapshot, modelId, mix.subscriptionPlans), timeNote: taskMetricDescription(timeSourceOf(snapshot, mix.timeSource), "time", snapshot.date), apiDefaultEffort: snapshot.variants.find((v) => v.modelId === modelId && v.apiDefaultEffort && v.effort !== "default")?.effort };
 }
@@ -260,7 +262,7 @@ export function modelView(snapshot: Snapshot, modelId: string, mix: IndexConfig,
   const radar = () => (strict ? shared.radar ??= radarModelsFor(radarRows(snapshot, mix, shown.ranked, shown.benchmarks), shown.benchmarks, "field") : radarModelsFor(radarRows(snapshot, mix, shown.ranked, shown.benchmarks), shown.benchmarks, "field"));
   const inField = best.some((r) => r.model.id === modelId), fieldIds = () => new Set([...best.map((r) => r.model.id), modelId]);
   const table = strict && inField ? shared.standing ??= standing(snapshot, perBench, fieldIds()) : standing(snapshot, perBench, fieldIds());
-  const first = best[0]?.model;
+  const first = best[0]?.model, barBase = scoreBarBase(shown.ranked[0]);
   const panels = () => (strict ? shared.panels ??= panelValues(snapshot, shown.ranked, mix) : panelValues(snapshot, shown.ranked, mix));
   return {
     model: { id: model.id, name: model.name, releaseDate: model.releaseDate, ...(model.openWeights ? { openWeights: true } : {}) },
@@ -268,11 +270,12 @@ export function modelView(snapshot: Snapshot, modelId: string, mix: IndexConfig,
     labColors: Object.fromEntries(snapshot.labs.map((l) => [l.id, l.color])),
     builderHref: `/builder?${prettyQuery(encodeIndices([mix]))}`,
     measured: measured.length,
-    mine: mine.map((r) => ({ id: r.variant.id, effort: r.variant.effort, score: r.score, rank: shown.ranked.indexOf(r) + 1, measuredShare: r.measuredShare })),
+    mine: mine.map((r) => ({ id: r.variant.id, effort: r.variant.effort, score: r.score, rank: shown.ranked.indexOf(r) + 1, measuredShare: r.measuredShare, ...(r.effortFit ? { estimated: true as const } : {}) })),
     total: shown.ranked.length, models: best.length, place: best.findIndex((r) => r.model.id === modelId),
     loose: !strict,
     weighted: Object.values(mix.weights).filter((w) => w > 0).length,
-    outOf100: mix.scoring !== "eci",
+    outOf100: !barBase,
+    bar: [barBase, barBase ? Math.max(barBase + 1, shown.ranked[0].score) : 100],
     unranked: mine.length ? undefined : whyUnranked(mix, inMix.map((b) => b.id), model.releaseDate, snapshot.date),
     field: fieldOf(snapshot, inMix, perBench),
     others: others.length, otherField: inlineOthers ? fieldOf(snapshot, others, perBench) : undefined,

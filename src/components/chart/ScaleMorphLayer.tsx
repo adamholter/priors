@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { Lab } from "../../data/types";
-import { modelLabel } from "../../lib/metrics";
+import { isEstimated, modelLabel } from "../../lib/metrics";
 import { MONO_STATIC, SANS_STATIC, markColor, markFill, markSize, paretoNameColor, textSize, type ChartPalette, type MarkFill } from "./theme-tokens";
 import type { ScatterPoint } from "./scatter-option";
 
@@ -252,7 +252,7 @@ export default function ScaleMorphLayer(props: ScaleMorphProps) {
       // Marks: off-frontier first so frontier dots sit on top, as ScoreScatter draws them.
       const ordered = [...pts].sort((a, b) => Number(frontierIds.has(a.r.variant.id)) - Number(frontierIds.has(b.r.variant.id)));
       for (const pt of ordered) {
-        const id = pt.r.variant.id, a = pos.get(id)!, onFrontier = frontierIds.has(id), est = !!pt.r.scoreEstimate;
+        const id = pt.r.variant.id, a = pos.get(id)!, onFrontier = frontierIds.has(id), est = isEstimated(pt.r);
         const c = colorFor(pt), radius = ((onFrontier ? 11 : 9) * m) / 2;
         ctx.beginPath(); ctx.arc(a.x, a.y, radius, 0, Math.PI * 2);
         // An estimated score draws as a ring: placed, not measured.

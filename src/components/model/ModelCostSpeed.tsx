@@ -84,7 +84,7 @@ function ScoreCost({ rows, floor, hasFree, modelId, color }: { rows: CostRow[]; 
     for (const r of rows) if (r.modelId !== modelId && x.has(r.id) && !seen.has(r.modelId)) { seen.add(r.modelId); rest.push(r); }
     const mine = rows.filter((r) => r.modelId === modelId && x.has(r.id)).sort((a, b) => a.costUsd! - b.costUsd!);
     // Tooltips are HTML; model names and efforts come from scraped sources, so they are escaped.
-    const tip = (r: CostRow) => `<b>${esc(r.name)}${effortOf(r) ? ` ${esc(effortOf(r))}` : ""}</b><br/><span style="font-family:var(--font-jetbrains)">index ${r.score.toFixed(1)} · ${r.costUsd === 0 ? "free" : `${money(r.costUsd!)}/task`}</span>`;
+    const tip = (r: CostRow) => `<b>${esc(r.name)}${effortOf(r) ? ` ${esc(effortOf(r))}` : ""}</b><br/><span style="font-family:var(--font-jetbrains)">index ${r.score.toFixed(1)}${r.estimated ? " est." : ""} · ${r.costUsd === 0 ? "free" : `${money(r.costUsd!)}/task`}</span>`;
     return {
       grid: { left: 40, right: 70, top: 14, bottom: 36, ...CONTAIN_AXIS_LABELS },
       xAxis: { type: "log", name: "$ / task", nameLocation: "end", nameGap: 6, nameTextStyle: { color: pal.grey, fontSize: 10, align: "right", verticalAlign: "top", padding: [24, 0, 0, 0] }, axisLabel: { formatter: (v: number) => money(v), hideOverlap: true, showMinLabel: false, showMaxLabel: false }, min: (e: { min: number }) => e.min / 1.5, max: (e: { max: number }) => e.max * 1.5 },
@@ -94,7 +94,7 @@ function ScoreCost({ rows, floor, hasFree, modelId, color }: { rows: CostRow[]; 
         { type: "scatter", id: "ghost", symbolSize: 7, data: rest.map((r) => ({ value: [x.get(r.id), r.score], r })), itemStyle: { color: pal.grey, opacity: pal.dark ? 0.35 : 0.32 }, emphasis: { itemStyle: { opacity: 0.9 } }, z: 1,
           ...(hasFree ? { markLine: { silent: true, symbol: "none", lineStyle: { color: pal.grey, type: "dashed" as const, width: 1, opacity: 0.7 }, label: { show: true, position: "end" as const, formatter: "free", color: pal.grey, fontSize: 10 }, data: [[{ xAxis: floor, yAxis: "min" }, { xAxis: floor, yAxis: "max" }]] } } : {}) },
         { type: "line", id: "mine-line", data: mine.map((r) => [x.get(r.id), r.score]), showSymbol: false, lineStyle: { color, width: 1.4, opacity: 0.7 }, silent: true, z: 2 },
-        { type: "scatter", id: "mine", symbolSize: 12, data: mine.map((r) => ({ value: [x.get(r.id), r.score], r, name: effortOf(r) })), itemStyle: { color, borderColor: pal.ink, borderWidth: 1.2 }, label: { show: true, position: "right", formatter: "{b}", fontSize: 11, color: pal.ink, distance: 6, textBorderColor: pal.bg, textBorderWidth: 3 }, labelLayout: insideLabels(() => plotW || undefined, { moveOverlap: true }), z: 3 },
+        { type: "scatter", id: "mine", symbolSize: 12, data: mine.map((r) => ({ value: [x.get(r.id), r.score], r, name: effortOf(r), ...(r.estimated ? { symbolSize: 10, itemStyle: { color: pal.bg, borderColor: color, borderWidth: 2 } } : {}) })), itemStyle: { color, borderColor: pal.ink, borderWidth: 1.2 }, label: { show: true, position: "right", formatter: "{b}", fontSize: 11, color: pal.ink, distance: 6, textBorderColor: pal.bg, textBorderWidth: 3 }, labelLayout: insideLabels(() => plotW || undefined, { moveOverlap: true }), z: 3 },
       ],
     };
   }, [rows, floor, hasFree, modelId, color, pal, plotW]);

@@ -8,11 +8,16 @@ const model = z.object({
   id: z.string().min(1), name: z.string().min(1), lab: z.string().min(1),
   n: z.number().int().min(5), si: z.number(), siLo: z.number().nullish(), siHi: z.number().nullish(),
 });
-const feed = z.object({ date: z.iso.date(), models: z.array(z.object({ ranked: z.boolean() }).passthrough()) });
+/** Only the benchmarks SI fits on carry a curve. */
+const curve = z.object({ id: z.string().min(1), slope: z.number().positive(), eci: z.number(), scaleMax: z.number().positive(), siWeight: z.number().positive() });
+const feed = z.object({
+  date: z.iso.date(), models: z.array(z.object({ ranked: z.boolean() }).passthrough()),
+  benchmarks: z.array(z.object({ included: z.boolean().optional() }).passthrough()).default([]),
+});
 
 /** The model directory ranks five or more results. The 20-result cutoff applies only to the frontier over time. */
 export function parseSingularity(data: unknown): ScrapeResult {
-  const { date, models } = feed.parse(data);
+  const { date, models, benchmarks } = feed.parse(data);
   const rows: RawRow[] = [], seen = new Set<string>();
   for (const m of models) {
     if (!m.ranked) continue;
@@ -34,7 +39,8 @@ export function parseSingularity(data: unknown): ScrapeResult {
       effortBasis: "best-measured", unit: "score", higherIsBetter: true, category: "composite",
       eligibleForDefault: false, defaultWeight: 0,
     }],
-    rows, raw: { "index.json": JSON.stringify(data) },
+    rows, scoreCurves: benchmarks.filter((b) => b.included).map((b) => { const c = curve.parse(b); return { benchmarkId: c.id, slope: c.slope, difficulty: c.eci, scaleMax: c.scaleMax, weight: c.siWeight }; }),
+    raw: { "index.json": JSON.stringify(data) },
   };
 }
 

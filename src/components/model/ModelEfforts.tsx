@@ -3,7 +3,7 @@ import { createContext, memo, useCallback, useContext, useEffect, useMemo, useSt
 import { IconClock, IconCoin, IconLetterCase } from "@tabler/icons-react";
 import { EFFORT_BASIS } from "@/data/effort-basis";
 import type { BenchRow, ViewBenchmark } from "@/lib/model-view";
-import { BEST_VALUE_NOTE, BEST_VALUE_TITLE, cardRows, fmtStep, placeOf, secs, tokens, usd, type Eff, type EffortsData } from "@/lib/model-efforts";
+import { bestValueNote, BEST_VALUE_TITLE, cardRows, fmtStep, placeOf, secs, tokens, usd, type Eff, type EffortsData } from "@/lib/model-efforts";
 import { InfoIcon } from "../BenchmarkInfo";
 import "./model-efforts.css";
 
@@ -45,7 +45,7 @@ export function ModelEfforts({ data, color, pending }: { data: EffortsData; colo
           <h2 className="text-[26px]">Reasoning effort</h2>
           {best && <span className="inline-flex"><InfoIcon name="best value" onClick={() => setNote((o) => !o)} expanded={note} controls="eff-note" /></span>}
         </div>
-        <div id="eff-note" className="eff-note" data-open={note} inert={!note}><div><p role="note">{BEST_VALUE_NOTE}</p></div></div>
+        <div id="eff-note" className="eff-note" data-open={note} inert={!note}><div><p role="note">{bestValueNote(data.bar[0])}</p></div></div>
       </div>
       <div className="eff-ladder" style={style}>
         <div className="eff-cap" aria-hidden="true">
@@ -64,13 +64,13 @@ export function ModelEfforts({ data, color, pending }: { data: EffortsData; colo
 const detail = (r: Eff) => [r.step != null ? `${fmtStep(r.step)} pts` : null, r.tpt != null ? secs(r.tpt) : null, r.tokens != null ? `${tokens(r.tokens)} tokens` : null].filter(Boolean).join(", ");
 
 const EffortRow = memo(function EffortRow({ r, i, below, color, total, data, phone, open, toggle }: { r: Eff; i: number; below?: Eff; color: string; total: number; data: EffortsData; phone: boolean; open: boolean; toggle: (id: string) => void }) {
-  const sub = detail(r);
+  const sub = detail(r), [from, to] = data.bar;
   const inner = (
     <>
       <span className="eff-word" data-best={r.best}>{r.effort}</span>
-      <span className="eff-track"><i className="eff-fill" style={{ width: `${Math.max(0, Math.min(100, r.score))}%`, background: color, opacity: r.est ? 0.55 : 1, "--i": i } as CSSProperties} /></span>
+      <span className="eff-track"><i className="eff-fill" style={{ width: `${Math.max(0, Math.min(100, ((r.score - from) / (to - from)) * 100))}%`, background: color, opacity: r.est ? 0.55 : 1, "--i": i } as CSSProperties} /></span>
       <span className="eff-scorecell">
-        <span className="num eff-score" title={`#${r.rank} of ${total} variants`}><span className="sr-only">score </span>{r.score.toFixed(1)}</span>
+        <span className="num eff-score" title={`#${r.rank} of ${total} variants${r.est ? ", estimated" : ""}`}><span className="sr-only">score </span>{r.score.toFixed(1)}</span>
         <span className="num eff-opt eff-step" title={r.step != null && below ? `${fmtStep(r.step)} points over ${below.effort}` : undefined}>{r.step == null ? "" : <><span className="sr-only">step </span>{fmtStep(r.step)}</>}</span>
       </span>
       {data.hasCost && <span className="num" title={r.cost != null ? `$${r.cost.toFixed(4)} per task` : undefined}><span className="sr-only">cost </span>{r.cost != null ? usd(r.cost) : <Nil />}</span>}

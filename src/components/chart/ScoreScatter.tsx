@@ -165,6 +165,7 @@ function PointCard({ history = [], previous, point, labs, pal, onFrontier, forma
       {history.some((p) => isThinScore(p.r)) && <div>~ estimated, this index has little data on it</div>}
       {history.some((p) => !isPlaced(p)) && <div>* no value on this chart, so not drawn</div>}
     </div>}
+    {r.effortFit && <div className="border-t px-3 py-1.5" style={{ borderColor: pal.hair, color: pal.grey, fontSize: 11 }}>Estimated from {r.effortFit.pairs} benchmarks{r.effortFit.range && <>, likely <span className="font-mono">{axis.format(r.effortFit.range[0])}</span> to <span className="font-mono">{axis.format(r.effortFit.range[1])}</span></>}</div>}
     {r.scoreEstimate && <div className="px-3 pb-2" style={{ color: pal.grey, fontSize: 11 }}>Estimated: the index lacks its evaluations. From AA Progress Index {Math.round(r.scoreEstimate.progress)}, fit on {r.scoreEstimate.pairs} scored efforts (R² {r.scoreEstimate.r2.toFixed(2)}).</div>}
   </div>;
 }

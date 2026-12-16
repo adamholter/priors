@@ -14,7 +14,7 @@ import { isHighlighted, type HighlightState } from "./highlight";
 import { markColor, type ChartPalette } from "./palette";
 import { SANS } from "./theme-tokens";
 import type { ScatterPoint, ScatterView } from "./scatter-option";
-import { chartLabel } from "@/lib/metrics";
+import { chartLabel, isEstimated } from "@/lib/metrics";
 import "./chart-key.css";
 
 /**
@@ -298,7 +298,7 @@ export function ChartKeyReading() {
   if (!k) return null;
   const { chart: { pal, view, pts, frontier, hl }, model } = k;
   const lab = model.labRows[0]?.color ?? pal.ink2, many = model.on.some((m) => m.points.length > 1);
-  const free = pts.some((p) => p.free), est = pts.some((p) => p.r.scoreEstimate), hasFrontier = view.frontier && frontier.length > 1, tags = !!hl?.items.length;
+  const free = pts.some((p) => p.free), est = pts.some((p) => isEstimated(p.r)), hasFrontier = view.frontier && frontier.length > 1, tags = !!hl?.items.length;
   const swatch = (children: ReactNode) => <svg width="30" height="18" viewBox="0 0 30 18" aria-hidden="true" className="shrink-0">{children}</svg>;
   const rows: { key: string; art: ReactNode; text: string }[] = [];
   if (hasFrontier) rows.push({ key: "frontier", text: "Best score at each price", art: swatch(<><line x1="7" y1="12.5" x2="23" y2="5.5" stroke={pal.ink} strokeWidth="1.5" /><circle cx="7" cy="12.5" r="4" fill={lab} stroke={pal.ink} strokeWidth="1.5" /><circle cx="23" cy="5.5" r="4" fill={lab} stroke={pal.ink} strokeWidth="1.5" /></>) });
