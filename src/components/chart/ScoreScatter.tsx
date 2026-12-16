@@ -22,7 +22,7 @@ import type { ChartLinkParams } from "./ChartLink";
 import { useChartExpand } from "./ChartExpand";
 import { chartLabel, modelLabel } from "@/lib/metrics";
 import { speedTierNote } from "@/data/speed-tiers";
-import { scatterOption, leaderLine, frontierOf, featuredPoints, guidePoints, highlightedModels, pickLabels, DEFAULT_VIEW, restoreScatterView, type Highlight, type ScatterPoint, type ScatterView } from "./scatter-option";
+import { scatterOption, leaderLine, frontierOf, featuredPoints, guidePoints, guideXLabel, highlightedModels, pickLabels, DEFAULT_VIEW, restoreScatterView, type Highlight, type ScatterPoint, type ScatterView } from "./scatter-option";
 import { dimColor, textSize, type ChartPalette } from "./theme-tokens";
 import { IconX } from "@tabler/icons-react";
 import { labelScale } from "./label-size";
@@ -408,7 +408,7 @@ export function ScoreScatter(props: ScatterProps) {
       // one row under the axis, y badges in one column left of it, each still tinted like its line.
       const placed = guides.map((p) => ({ p, px: c.convertToPixel({ seriesId: "marks" }, [p.x, p.r.score]) as unknown as number[] | undefined })).filter((g): g is { p: ScatterPoint; px: number[] } => !!g.px && Number.isFinite(g.px[0]) && Number.isFinite(g.px[1]));
       const W = c.getWidth();
-      const xs = placed.map(({ p, px }) => { const text = formatX(p.x); return { text, at: px[0], size: text.length * 6.6 + 10 }; });
+      const xs = placed.map(({ p, px }) => { const text = guideXLabel(p, formatX); return { text, at: px[0], size: text.length * 6.6 + 10 }; });
       const ys = placed.map(({ p, px }) => ({ text: axis.format(p.r.score), at: px[1], size: 16 }));
       const spread = (items: { at: number; size: number }[], lo: number, hi: number) => {
         const order = items.map((it, i) => i).sort((i, j) => items[i].at - items[j].at), pos = items.map((it) => it.at);
@@ -582,7 +582,7 @@ export function ScoreScatter(props: ScatterProps) {
         const light = markColor(color.get(p.r.model.labId), LIGHT_PALETTE, p.r.model.labId), dark = markColor(color.get(p.r.model.labId), DARK_PALETTE, p.r.model.labId);
         return { v: [p.x, p.r.score], c: light, d: dark, dc: dimColor(light, LIGHT_PALETTE), dd: dimColor(dark, DARK_PALETTE),
           m: p.r.model.id, id: p.r.variant.id, e: p.r.variant.effort, h: focusedModels.has(p.r.model.id), a: featured.has(p.r.variant.id), g: guides.has(p.r.variant.id),
-          gx: guides.has(p.r.variant.id) ? formatX(p.x) : undefined,
+          gx: guides.has(p.r.variant.id) ? guideXLabel(p, formatX) : undefined,
           n: chartLabel(p.r), l: modelLabel(p.r), s: labeled.has(p.r.variant.id), f: view.frontier && onFrontierIds.has(p.r.variant.id),
           t: `<b>${escapeHtml(p.r.variant.sourceModel?.name ?? chartLabel(p.r))}</b><div style="font-family:'JetBrains Mono',monospace;margin-top:4px">${escapeHtml(axis.format(p.r.score))} · ${escapeHtml((formatValue ?? formatX)(p.raw ?? p.x))}${xUnit ? ` ${escapeHtml(xUnit)}` : ""}</div>` };
       }),

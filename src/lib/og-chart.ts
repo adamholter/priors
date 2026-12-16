@@ -6,7 +6,7 @@ import { timeSourceOf } from "../data/task-metrics";
 import type { RankedVariant, IndexConfig } from "../engine";
 import { chartVariantMode, filterEfforts } from "../engine";
 import { echarts, themeFor, paletteFor, markColor, DARK_PALETTE, SANS_STATIC, MONO_STATIC, type ChartPalette } from "../components/chart/theme";
-import { featuredPoints, leaderLine, scatterOption, DEFAULT_VIEW, frontierOf, guidePoints, type Highlight, type ScatterPoint, type ScatterView } from "../components/chart/scatter-option";
+import { featuredPoints, leaderLine, scatterOption, DEFAULT_VIEW, frontierOf, guidePoints, guideXLabel, type Highlight, type ScatterPoint, type ScatterView } from "../components/chart/scatter-option";
 import { EDITOR_MAX, EDITOR_MIN, clampSize, decodeEditor, plotZoom, readViewParam, type EditorView } from "./export-editor";
 import { barsOption, defaultBarModels, filterBarModels, selectBars } from "../components/chart/bars-option";
 import { FRAME_H, FRAME_W, frameSvg, scaleSvg, previewCanvas, type ImagePlace } from "../components/chart/export-frame";
@@ -124,7 +124,7 @@ function addHighlightGuides(chart: ReturnType<typeof echarts.init>, pts: Scatter
 
   const width = chart.getWidth();
   // The server renderer sizes badge boxes wider than the browser does (about 10px a character), so the spread allows for that.
-  const xs = placed.map(({ p, px }) => { const text = formatX(p.x); return { text, at: px[0], size: text.length * 10 + 8 }; });
+  const xs = placed.map(({ p, px }) => { const text = guideXLabel(p, formatX); return { text, at: px[0], size: text.length * 10 + 8 }; });
   const ys = placed.map(({ p, px }) => ({ text: formatY(p.r.score), at: px[1], size: 18 }));
   const spread = (items: { at: number; size: number }[], lo: number, hi: number) => {
     const order = items.map((_, i) => i).sort((i, j) => items[i].at - items[j].at), pos = items.map((item) => item.at);

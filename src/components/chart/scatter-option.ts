@@ -90,6 +90,11 @@ export function pickLabels(pts: ScatterPoint[], better: "lower" | "higher", dens
   return new Set(firsts.slice(0, budget).map(p => p.r.variant.id));
 }
 
+/** The log axis places free points at a positive x that isn't a price. */
+export function guideXLabel(point: ScatterPoint, formatX: (x: number) => string): string {
+  return point.free ? "free" : formatX(point.x);
+}
+
 /** The marks that get axis guide lines (when the chart's guides setting is on). */
 export function guidePoints(pts: ScatterPoint[], highlight?: Highlight): ScatterPoint[] {
   return highlight?.guides && highlight.items.length ? featuredPoints(pts, highlight.items).slice(0, 8) : [];

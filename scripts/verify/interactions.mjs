@@ -598,16 +598,21 @@ try {
   await check("not counting free tiers moves free models off the free line, and the card follows", async () => {
     const menu = await settings();
     await menu.locator("summary", { hasText: "Subscription plans" }).click();
-    const box = menu.getByLabel("Count free tiers");
-    if (!await box.count()) { await close(); return; } // nothing is free in this snapshot
-    assert.equal(await box.isChecked(), true, "free tiers count by default");
-    await box.uncheck();
+    const choices = menu.getByRole("group", { name: "Free tiers", exact: true });
+    if (!await choices.count()) {
+      // Older snapshots can lack offers. Never skip a chart that draws the free line.
+      assert.equal(await costChart().getByText("free", { exact: true }).count(), 0, "a free line needs a tier selector");
+      await close(); return;
+    }
+    assert.equal(await choices.getByRole("button", { name: "Generous" }).getAttribute("aria-pressed"), "true", "generous free tiers count by default");
+    await choices.getByRole("button", { name: "None", exact: true }).click();
     await close(); await page.waitForTimeout(800);
     assert.match(page.url(), /free=off/, "the choice is in the link");
     await same("free tiers off");
+    assert.equal(await costChart().getByText("free", { exact: true }).count(), 0, "the free line disappears");
     const back = await settings();
     await back.locator("summary", { hasText: "Subscription plans" }).click();
-    await back.getByLabel("Count free tiers").check();
+    await back.getByRole("group", { name: "Free tiers", exact: true }).getByRole("button", { name: "Generous" }).click();
     await close(); await page.waitForTimeout(800);
     assert.doesNotMatch(page.url(), /free=off/, "turning it back on leaves the link clean");
   });
