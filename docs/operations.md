@@ -143,8 +143,6 @@ On a live snapshot change, same-origin tabs use a Web Lock and one Cache Storage
 
 To test published profile refreshes, run `node scripts/verify/profile-refresh.mjs` after a production build made without `NEXT_PUBLIC_CONVEX_URL`. It starts the app and a local Convex query fixture on ephemeral loopback ports. Chromium checks the pinned load, 30-minute refresh, rollback notification and imported source on a public profile. No sign-in is required.
 
-To measure refresh traffic, run `BASE=http://127.0.0.1:48802 OUT=/tmp/refresh.json node scripts/verify/snapshot-sync.mjs` against each production build. Playwright opens three tabs in one context, advances the clock and simulates visibility, connectivity and a timestamp change. It counts attempted metadata and update requests, excludes initial data downloads and verifies the updated source marker in all three tabs. This measures application behavior without real background timer throttling or network failures.
-
 The ranking cookie `__Host-priors-rank` lasts 24 hours. The server signs it with `AGENT_SERVER_SECRET`. The same secret must be set on both hosts. If the signing key, cookie or host address header is absent, no public vote is recorded. The personal ranking still works.
 
 Local storage keys are prefixed `priors:`.
