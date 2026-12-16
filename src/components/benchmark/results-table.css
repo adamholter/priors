@@ -68,6 +68,7 @@
 @media (pointer: coarse) { .results-name { padding-block: 9px; margin-block: -9px; } }
 .results-name:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--hair-3); }
 .results-launch { display: inline-grid; flex: none; color: var(--grey); }
+.results-est { flex: none; }
 .results-rank { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
 .results-rn { font-size: 12px; color: var(--grey); min-width: 20px; text-align: right; }
 .results-star { display: grid; place-items: center; width: 20px; height: 20px; border: 0; background: none; color: var(--grey); opacity: 0; transition: opacity .12s, color .12s; border-radius: 4px; }
@@ -96,6 +97,8 @@ button:hover > .results-chev, .results-row:hover .results-chev { color: var(--in
 .results-bar > u { position: absolute; top: 0; bottom: 0; width: 8px; margin-left: -4px; text-decoration: none; cursor: default; transition: left 450ms cubic-bezier(.2,.7,.2,1); }
 .results-bar > u::after { content: ""; position: absolute; left: 3px; top: 0; bottom: 0; width: 2px; background: var(--bone); }
 .results-row:hover .results-bar > u::after { background: var(--white); }
+/* an estimate above the model's best run sits on the empty track */
+.results-bar > u[data-past]::after, .results-row:hover .results-bar > u[data-past]::after { background: currentColor; }
 .results-bar > u:hover::after { background: color-mix(in oklab, var(--ink) 55%, var(--bone)); }
 /* a bar that does not start at zero says so with a slanted gap near its left end */
 .results-bar[data-break]::before { content: ""; position: absolute; z-index: 2; left: 5px; top: -2px; bottom: -2px; width: 2px; background: var(--bone); transform: skewX(-24deg); }

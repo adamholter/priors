@@ -26,6 +26,8 @@ export type Row = {
   score: number; text: string;
   half?: string; intervalTitle?: string; note?: string; planTitle?: string;
   launch: boolean;
+  /** The author estimated this score instead of running it. */
+  estimated: boolean;
   v: Partial<Record<MeasureKey, number>>;
   harness?: string;
 };
@@ -64,7 +66,7 @@ export function buildResults({ table, b, hasCost, basis, apiObs, ci, harness, st
       score: raw ?? r.score, text: raw != null ? formatBenchValue(b, raw) : r.score.toFixed(1),
       half: half != null ? formatBenchValue(b, half).replace("%", "") : undefined,
       intervalTitle: interval ? `interval ${formatBenchValue(b, interval[0])} to ${formatBenchValue(b, interval[1])}` : undefined,
-      note: o?.note, launch: o?.details?.launchClaim != null, v, harness: o?.harness,
+      note: o?.note, launch: o?.details?.launchClaim != null, estimated: !!r.authorEstimate, v, harness: o?.harness,
       planTitle: r.costPlan ? `${r.costPlan.plan}: ${subscriptionShare(r.costPlan.ratio)} of API price${r.costPlan.preliminary ? `. ${r.costPlan.preliminary.label}: ${r.costPlan.preliminary.short}` : ""}` : undefined,
     };
   });
@@ -76,14 +78,15 @@ export function buildResults({ table, b, hasCost, basis, apiObs, ci, harness, st
 
 /* ---------- one row per model ---------- */
 
-/** A model's results: its best first, then its other efforts in the table's order. */
+/** A model's results in the table's order. `best` is its best run: an author's estimate leads only when nothing was run. */
 export type Group = { id: string; rows: Row[]; best: Row; /** 1 for the best model. */ rank: number };
 
-/** Rows (best first) folded into one group per model, in the order each model first appears. */
+/** Rows (best first) folded into one group per model, in the order of each model's best. */
 export function groupModels(rows: Row[]): Group[] {
   const by = new Map<string, Row[]>();
   for (const r of rows) { const list = by.get(r.modelId); if (list) list.push(r); else by.set(r.modelId, [r]); }
-  return [...by].map(([id, list], i) => ({ id, rows: list, best: list[0], rank: i + 1 }));
+  const at = new Map(rows.map((r, i) => [r, i]));
+  return [...by].map(([id, list]) => ({ id, rows: list, best: list.find((r) => !r.estimated) ?? list[0] })).sort((a, b) => at.get(a.best)! - at.get(b.best)!).map((g, i) => ({ ...g, rank: i + 1 }));
 }
 
 /** Every word typed has to be in the model's name, its id or one effort. */
@@ -172,6 +175,6 @@ export const axisPct = (a: Axis, v: number) => Math.max(0.012, Math.min(1, a.pos
 export function notches(g: Group, a: Axis): { row: Row; x: number }[] {
   const out: { row: Row; x: number }[] = [];
   let last = axisPct(a, g.best.score);
-  for (const r of g.rows.slice(1)) { const x = axisPct(a, r.score); if (Math.abs(last - x) < 1.5) continue; last = x; out.push({ row: r, x }); }
+  for (const r of g.rows) if (r !== g.best) { const x = axisPct(a, r.score); if (Math.abs(last - x) < 1.5) continue; last = x; out.push({ row: r, x }); }
   return out;
 }

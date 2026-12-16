@@ -227,9 +227,10 @@ function Who({ g, view, tabbable }: { g: Group; view: View; tabbable: boolean })
   return <span className="results-who">
     <LabLogo lab={r.labId} name={r.name} size={16} color={view.labColor(r.labId)} />
     <Link href={`/models/${r.modelId}` as "/"} tabIndex={tabbable ? 0 : -1} className="results-name" title={r.name} onClick={(e) => e.stopPropagation()}>{r.name}</Link>
-    {r.launch && <Launch />}
+    {r.launch && <Launch />}{r.estimated && <Est />}
   </span>;
 }
+const Est = () => <span className="cap results-est" title="Estimated by the benchmark’s author, not run">est.</span>;
 const Launch = () => <span className="results-launch" title="Launch figure, announced at release, until this benchmark's own data scores the model" data-launch-claim><IconRocket size={12} stroke={1.6} aria-label="Launch claim" /></span>;
 
 /** A model's bar: its best effort filled, its other efforts as notches. Hovering a notch names it (state is this bar's own). */
@@ -239,7 +240,7 @@ function ModelBar({ g, view }: { g: Group; view: View }) {
   return <span className="results-bw" aria-hidden="true">
     <span className="results-bar" data-break={brk ? "" : undefined}>
       <i style={{ width: `${axisPct(axis, g.best.score)}%`, background: view.barColor(g.best.labId) }} />
-      {notches(g, axis).map(({ row, x }) => <u key={row.id} style={{ left: `${x}%` }} onPointerEnter={() => setHover({ x, text: `${row.effortLabel} ${row.text}` })} onPointerLeave={() => setHover(null)} />)}
+      {notches(g, axis).map(({ row, x }) => <u key={row.id} data-past={x > axisPct(axis, g.best.score) || undefined} style={{ left: `${x}%`, color: view.barColor(g.best.labId) }} onPointerEnter={() => setHover({ x, text: `${row.effortLabel} ${row.text}${row.estimated ? " est." : ""}` })} onPointerLeave={() => setHover(null)} />)}
     </span>
     {hover && <span className="cap results-nc" style={{ left: `clamp(34px, ${hover.x}%, calc(100% - 34px))` }}>{hover.text}</span>}
   </span>;
@@ -318,7 +319,7 @@ function DesktopPanel({ g, view }: { g: Group; view: View }) {
       <span className="results-subcell" style={{ gridTemplateColumns: view.subCols }}><span />{extra.map((x) => <span key={x.key} className="results-right">{x.label}</span>)}</span></div>}
     {g.rows.map((r) => <div key={r.id} className="results-subrow">
       <span />
-      <span className="cap results-subeff">{r.effortLabel}{r.launch && <Launch />}</span>
+      <span className="cap results-subeff">{r.effortLabel}{r.launch && <Launch />}{r.estimated && " est."}</span>
       <span className="results-subcell" style={{ gridTemplateColumns: view.subCols }}>
         <span className="results-bar results-bar-thin" data-break={brk ? "" : undefined}><i style={{ width: `${axisPct(axis, r.score)}%`, background: view.barColor(r.labId) }} /></span>
         {extra.map((x) => <span key={x.key} className="results-n" data-grey={x.key === "api" ? "" : undefined} data-best={r.v[x.key] != null && bestOf(g, x.key, m.flip) === r.v[x.key] ? "" : undefined}>{r.v[x.key] != null ? x.fmt(r.v[x.key]!) : ""}</span>)}
@@ -335,7 +336,7 @@ function DesktopPanel({ g, view }: { g: Group; view: View }) {
 function PhonePanel({ g, view }: { g: Group; view: View }) {
   const { m } = view;
   return <div className="results-psub">{g.rows.map((r) => <div key={r.id}>
-    <div className="results-l1"><span className="cap results-peff">{r.effortLabel}</span><span className="num results-pscore" title={r.intervalTitle ?? r.note}>{r.text}</span>{r.half != null && <span className="cap">±{r.half}</span>}{r.launch && <Launch />}</div>
+    <div className="results-l1"><span className="cap results-peff">{r.effortLabel}</span><span className="num results-pscore" title={r.intervalTitle ?? r.note}>{r.text}</span>{r.half != null && <span className="cap">±{r.half}</span>}{r.launch && <Launch />}{r.estimated && <Est />}</div>
     <div className="results-meas">{m.measures.map((x) => <Measured key={x.key} meas={x} row={r} />)}{m.harnessVaries && r.harness && <span className="results-mi">{r.harness}</span>}</div>
   </div>)}</div>;
 }

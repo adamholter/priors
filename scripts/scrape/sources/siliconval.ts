@@ -12,11 +12,15 @@ const board = z.object({
   tasks: z.array(z.tuple([index, index, z.number().positive(), score])).min(1), // domain, tier, weight, human
   entries: z.array(z.object({
     name: z.string().min(1), group: z.string().min(1), org: z.string(), effort: z.string().optional(),
-    basis: z.enum(["logged", "estimated"]), eci: z.number().nullish(),
+    basis: z.enum(["logged", "priced", "estimated"]), eci: z.number().nullish(),
   })).min(1),
   runs: z.array(z.tuple([index, index, score, metric, metric])).min(1), // entry, task, score, API dollars, seconds
 });
 type Board = z.infer<typeof board>;
+// By model group: the effort its runs used, and the author's estimates for the others. `est` is [score, margin], `cost` and
+// `time` are multiples of the runs' own.
+const multiples = z.record(z.string(), z.number().positive());
+const efforts = z.record(z.string(), z.object({ base: z.string(), ladder: z.array(z.string()).min(1), est: z.record(z.string(), z.tuple([z.number().min(-100).max(100), z.number().nonnegative()])), cost: multiples, time: multiples }));
 type Run = Board["runs"][number];
 type Entry = Board["entries"][number] & { runs: Map<number, Run> };
 
@@ -36,13 +40,18 @@ function mean(values: (number | undefined)[]) {
   return present.length ? present.reduce((s, v) => s + v, 0) / present.length : undefined;
 }
 
+/** Room above and below the human reference, the lengths of the scale's two halves. */
+type Room = { above: number; below: number };
+const toPoints = (v: number, r: Room) => v * (v >= 0 ? r.above : r.below) / 100;
+const toScore = (points: number, r: Room) => Math.max(-100, Math.min(100, points * 100 / (points >= 0 ? r.above : r.below)));
+
 // The scale uses every task in the slice, even when an entry is missing a run.
 // Each metric then averages only its own available observations.
 function scorer(tasks: { id: number; weight: number; human: number }[]) {
   const total = tasks.reduce((s, t) => s + t.weight, 0);
   const above = tasks.reduce((s, t) => s + t.weight * (100 - t.human), 0) / total;
   const below = tasks.reduce((s, t) => s + t.weight * t.human, 0) / total;
-  return ({ runs }: Entry) => {
+  return { room: { above, below }, stats: ({ runs }: Entry) => {
     let n = 0, w = 0, diff = 0, wins = 0, cost = 0, cw = 0, seconds = 0, sw = 0;
     for (const { id, weight, human } of tasks) {
       const run = runs.get(id);
@@ -58,7 +67,7 @@ function scorer(tasks: { id: number; weight: number; human: number }[]) {
     if (!w) return;
     const adjusted = diff === 0 ? 0 : diff / w * 100 / (diff > 0 ? above : below);
     return { adjusted, solve: wins / w * 100, cost: cw ? cost / cw : undefined, seconds: sw ? seconds / sw : undefined, n };
-  };
+  } };
 }
 
 export function parseSiliconVal(html: string): ScrapeResult {
@@ -70,6 +79,9 @@ export function parseSiliconVal(html: string): ScrapeResult {
     if (!data.cats[c] || !data.tiers[t]) throw new Error("SiliconVal: invalid task classification");
     return { id, domain: data.cats[c], tier: data.tiers[t], weight, human };
   });
+  const published = html.match(/\bconst\s+EST\s*=\s*(\{[\s\S]*?\})\s*;/)?.[1];
+  if (!published) throw new Error("SiliconVal: missing reasoning efforts");
+  const ladders = efforts.parse(JSON.parse(published));
   const entries = data.entries.map((e) => ({ ...e, runs: new Map<number, Run>() }));
   for (const run of data.runs) {
     const [e, t] = run;
@@ -77,6 +89,8 @@ export function parseSiliconVal(html: string): ScrapeResult {
     entries[e].runs.set(t, run);
   }
   const groups = Map.groupBy(entries, (e) => e.group);
+  const stray = Object.keys(ladders).find((name) => !groups.has(name));
+  if (stray) throw new Error(`SiliconVal: efforts for an unknown model, ${stray}`);
   const version = html.match(/<title>SiliconVal v([\d.]+)<\/title>/i)?.[1];
   const benchmarks: Benchmark[] = [], rows: RawRow[] = [];
   for (const { id, label, tier, domain } of views) {
@@ -88,31 +102,34 @@ export function parseSiliconVal(html: string): ScrapeResult {
       ...(label ? { variantOf: ID, variantLabel: label } : {}),
       description: solve ? "Weighted share of tasks where the model beat the human reference."
         : `Human-adjusted performance on ${set.length} engineering tasks. Zero means human parity.`,
-      notice: "The cost chart uses logged API charges only. SiliconVal lists estimates for other models on its site.",
+      notice: id === ID ? "SiliconVal ran each model at one reasoning effort. Scores, costs and times marked est. are the author's estimates for the others. Costs are logged API charges where it has them, else tokens at list price."
+        : "Costs are logged API charges where SiliconVal has them, else tokens at list price.",
       category: "coding", unit: solve ? "percent" : "score", higherIsBetter: true,
       normalization: { kind: "linear", min: solve ? 0 : -100, max: 100 },
       eligibleForDefault: false, defaultWeight: 0,
     });
-    const stats = scorer(set);
+    const { room, stats } = scorer(set);
     for (const [modelLabel, group] of groups) {
       // Average after adjusting each setup separately. Neon and Inkling have multiple harnesses.
       const results = group.map(stats).filter((r) => r != null);
       if (!results.length) continue;
       const solveRate = mean(results.map((r) => r.solve))!;
       const cost = mean(results.map((r) => r.cost));
-      const logged = group.every((e) => e.basis === "logged");
-      const mode = group[0].effort;
-      const effort = mode && group.every((e) => e.effort === mode) ? EFFORT_WORDS[mode] : undefined;
+      const logged = group.every((e) => e.basis === "logged"), priced = group.every((e) => e.basis !== "estimated");
+      const ladder = ladders[modelLabel];
+      // The page labels a model with the ladder's effort. An entry's own field is older and disagrees for Qwen4-Max and Step 5.
+      const mode = ladder?.base ?? group[0].effort;
+      const effort = mode && (ladder || group.every((e) => e.effort === mode)) ? EFFORT_WORDS[mode] : undefined;
       const row: RawRow = {
         modelLabel, benchmarkId: id, sourceUrl: SITE, labHint: group[0].org,
         ...(effort ? { effort } : { effortUnstated: true }),
         value: solve ? solveRate : mean(results.map((r) => r.adjusted))!,
         durationSec: mean(results.map((r) => r.seconds)),
-        ...(logged && cost != null ? { costUsd: cost } : {}),
+        ...(priced && cost != null ? { costUsd: cost } : {}),
         details: {
           tasks: set.length, scoredTasks: Math.min(...results.map((r) => r.n)), solveRate,
           entries: group.map((e) => e.name), eci: group.find((e) => e.eci != null)?.eci,
-          costBasis: logged ? "logged" : "estimated", apiCostPerTaskUsd: cost,
+          costBasis: logged ? "logged" : priced ? "priced" : "estimated", apiCostPerTaskUsd: cost,
         },
       };
       // This board lists the released Step 5 alongside Step 5 Preview (aa-step-5).
@@ -121,6 +138,24 @@ export function parseSiliconVal(html: string): ScrapeResult {
           variantId: `step-5@${effort ?? "default"}`, sourceModelId: "stepfun/step-5", sourceSlug: "stepfun/step-5" };
       }
       rows.push(row);
+      // Estimates exist for the overall score only: the page's category views repeat the same shift, and solve rate has none.
+      if (id !== ID || !ladder) continue;
+      const base = toPoints(ladder.est[ladder.base][0], room);
+      for (const level of ladder.ladder) {
+        if (level === ladder.base) continue;
+        const at = EFFORT_WORDS[level], [estimate, margin] = ladder.est[level];
+        if (!at) throw new Error(`SiliconVal: unknown effort ${level}`);
+        // As the page does it: the estimate's distance from the model's own rounded score, in task points, added to the unrounded one.
+        const costUsd = row.costUsd != null ? row.costUsd * ladder.cost[level] / ladder.cost[ladder.base] : undefined;
+        const seconds = row.durationSec != null ? row.durationSec * ladder.time[level] / ladder.time[ladder.base] : undefined;
+        rows.push({
+          modelLabel, benchmarkId: id, sourceUrl: SITE, labHint: row.labHint, effort: at,
+          estimated: true, note: `score estimated by the author from its runs at ${ladder.base}, ±${margin}`,
+          value: toScore(toPoints(row.value, room) + toPoints(estimate, room) - base, room),
+          ...(costUsd != null ? { costUsd } : {}), ...(seconds != null ? { durationSec: seconds } : {}),
+          ...(row.identity ? { identity: { ...row.identity, effort: at, variantId: `${row.identity.modelId}@${at}` } } : {}),
+        });
+      }
     }
   }
   return { benchmarks, rows, raw: { "page.html": html } };

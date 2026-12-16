@@ -51,6 +51,11 @@ describe("one row per model", () => {
   it("groups by model in order of first appearance, best effort first, with sequential ranks", () => {
     expect(groups.map((g) => [g.id, g.rank, g.best.variant.id, g.rows.length])).toEqual([["a", 1, "a@xhigh", 3], ["b", 2, "b@high", 2]]);
   });
+  it("ranks a model on its best run, not on a higher score its author estimated", () => {
+    const row = (m: string, e: string, score: number, est = false) => ({ ...ranked(m, e, score, { raw: score }), ...(est ? { authorEstimate: true } : {}) }) as RankedVariant;
+    const list = groupModels(buildResults(input([row("a", "xhigh", 9, true), row("b", "max", 8), row("a", "high", 7), row("c", "max", 6, true)])).rows);
+    expect(list.map((g) => [g.rank, g.best.variant.id, g.rows.length])).toEqual([[1, "b@max", 1], [2, "a@high", 2], [3, "c@max", 1]]);
+  });
   it("searches names, ids and efforts, every word having to match", () => {
     expect(searchGroups(groups, "").length).toBe(2);
     expect(searchGroups(groups, "A").map((g) => g.id)).toEqual(["a"]);

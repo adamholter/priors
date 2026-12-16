@@ -18,6 +18,10 @@ export function benchmarkSnapshot(snapshot: Snapshot, benchmarkId: string): Snap
   // Only what this benchmark itself published: no rows Priors estimated, and (below) no fallback to an older
   // version or calibrated route from another benchmark. Older versions are their own pages.
   const observations = snapshot.observations.filter((o) => keep.has(o.benchmarkId) && !(o.benchmarkId === benchmarkId && inferredObservation(o)));
+  // What its author estimated is published too. The note is how the engine and the results table tell it from a run (AUTHOR_ESTIMATE).
+  const ran = new Set(observations.map((o) => `${o.benchmarkId}|${o.variantId}`));
+  for (const e of snapshot.estimates ?? []) if (e.benchmarkId === benchmarkId && e.estimateKind === "author" && !ran.has(`${e.benchmarkId}|${e.variantId}`))
+    observations.push({ benchmarkId, variantId: e.variantId, value: e.value, costUsd: e.costUsd, durationSec: e.durationSec, observedAt: "", sourceUrl: e.sourceUrl ?? "", note: e.evidence[0] ?? "score estimated by the author" });
   const variantIds = new Set(observations.map((o) => o.variantId.split("~")[0]));
   const series = snapshot.series.filter((x) => x.benchmarkId === benchmarkId);
   for (const x of series) variantIds.add(x.variantId);

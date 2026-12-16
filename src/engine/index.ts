@@ -110,8 +110,10 @@ export function rankingRows(ranked: RankedVariant[], config: IndexConfig): Ranke
 
 export function selectVariants(ranked: RankedVariant[], mode: "all" | "best"): RankedVariant[] {
   const seen = new Set<string>();
+  // A model ranks on what was run: its author's estimates lead only when there is nothing else.
+  const ran = mode === "best" && ranked.some((r) => r.authorEstimate) ? new Set(ranked.flatMap((r) => r.authorEstimate ? [] : [r.model.id])) : undefined;
   const out = ranked.filter((r) => {
-    if (mode === "best" && seen.has(r.model.id)) return false;
+    if (mode === "best" && (seen.has(r.model.id) || (r.authorEstimate && ran?.has(r.model.id)))) return false;
     seen.add(r.model.id);
     return true;
   }).map((r, i) => ({ ...r, rank: i + 1, onFrontier: false }));
@@ -192,6 +194,8 @@ export interface RankedVariant {
   scoreEstimate?: ScoreEstimate;
   /** A published per-model index scored at this effort by Priors (`scripts/scrape/si-efforts.ts`): the benchmarks it rests on and its 90% range. */
   effortFit?: { pairs: number; range?: [number, number] };
+  /** On one benchmark alone: its author estimated this score rather than running it (the row's note says so). */
+  authorEstimate?: true;
   /** The score is Singularity Index's own, on the ECI scale: bars start at 100, as they do for the ECI-style method. */
   eciScale?: boolean;
   /** Set when `score` comes from a scoring method other than the weighted average (`IndexConfig.scoring`): its interval, and the average it replaced. */
@@ -781,11 +785,15 @@ function rankVariants(c: Columns, config: IndexConfig, shares: IndexResult["benc
     if (cost && plan) { cost.usd *= (!view.costBenchmark && detail.costSource === "aa" ? plan.aaCostRatio : undefined) ?? plan.ratio; cost.source += plan.ratio === 0 ? ` · free on ${plan.plan}` : ` · ${plan.plan}, ${subscriptionShare(plan.ratio)} of API price at full use${reset && boost > 1 ? `, with ${reset.resets} limit resets in 30 days${reset.banked ? ` (${reset.banked} banked)` : ""}` : ""}`; }
     else if (plan?.ratio === 0) cost = { usd: 0, source: `Free on ${plan.plan}` };
     const fit = useSI ? fittedEffort(c.rows[cellRow![t0]]) : undefined;
+    const only = S === 1 ? at[vi * nb + shareBench[0]] : -1, guessed = only >= 0 && (c.flags[only] & ROW_NOTE_ESTIMATED) !== 0 && AUTHOR_ESTIMATE.test(c.rows[only].note ?? "");
     const speedRow = speedBench === undefined ? -1 : at[vi * nb + speedBench];
-    ranked.push({ variant: v, model, score, ...(method ? { method } : {}), ...(useSI ? { eciScale: true } : {}), ...(fit ? { effortFit: fit } : {}), coverage, measuredShare, values, mixedEfforts: values.some((value) => value.estimateKind === "effort"), costUsd: cost?.usd, costSource: cost?.source, costPlan: plan || undefined, speed: speedRow >= 0 && value[speedRow] > 0 ? value[speedRow] : undefined, onFrontier: false, rank: 0 });
+    ranked.push({ variant: v, model, score, ...(method ? { method } : {}), ...(useSI ? { eciScale: true } : {}), ...(fit ? { effortFit: fit } : {}), ...(guessed ? { authorEstimate: true as const } : {}), coverage, measuredShare, values, mixedEfforts: values.some((value) => value.estimateKind === "effort"), costUsd: cost?.usd, costSource: cost?.source, costPlan: plan || undefined, speed: speedRow >= 0 && value[speedRow] > 0 ? value[speedRow] : undefined, onFrontier: false, rank: 0 });
   }
   return ranked;
 }
+
+/** How a source notes a score its benchmark's author estimated (SiliconVal's other efforts, LLM2014's "~Estimated" rows). */
+export const AUTHOR_ESTIMATE = /\bestimated by the author\b/;
 
 function fittedEffort(o: Observation): RankedVariant["effortFit"] {
   const e = o.details?.priorsEstimate as NonNullable<Snapshot["estimates"]>[number] | undefined;

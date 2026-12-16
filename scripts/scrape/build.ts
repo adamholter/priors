@@ -262,7 +262,7 @@ export async function buildSnapshot(o: BuildOptions): Promise<BuildResult> {
 
   // ---- resolve variants. Unspecified effort -> max effort seen for that model, else "default".
   const effortsSeen = new Map<string, Set<Effort>>();
-  pending.forEach((p) => { if (p.effort) (effortsSeen.get(p.modelId) ?? effortsSeen.set(p.modelId, new Set()).get(p.modelId)!).add(p.effort); });
+  pending.forEach((p) => { if (p.effort && !p.row.estimated) (effortsSeen.get(p.modelId) ?? effortsSeen.set(p.modelId, new Set()).get(p.modelId)!).add(p.effort); });
   // Partial (--only) runs never see the skipped sources' rows, so seed effort
   // knowledge from the previous snapshot's variants before resolving.
   if (only) {
@@ -282,6 +282,8 @@ export async function buildSnapshot(o: BuildOptions): Promise<BuildResult> {
   const variants = new Map<string, Variant>();
   const observations: Observation[] = [];
   const labeled: Parameters<typeof labelCollisions>[0] = [];
+  /** What a benchmark's author estimated rather than ran. */
+  const authored: NonNullable<Snapshot["estimates"]> = [];
   for (const p of pending) {
     const effort = resolveEffort(p.modelId, p.effort);
     // Retain VALS keys until the final canonicalization pass can check all records
@@ -298,6 +300,11 @@ export async function buildSnapshot(o: BuildOptions): Promise<BuildResult> {
       sourceModel: { id: p.row.sourceModelId!, slug: p.row.sourceModelId!, name: p.row.modelLabel,
         url: p.row.sourceUrl, metadata: p.row.modelMetadata },
     } : {}) });
+    if (p.row.estimated) {
+      const { benchmarkId, value, costUsd, durationSec, sourceUrl, note } = p.row;
+      authored.push({ benchmarkId, variantId: vid, value, estimateKind: "author", ...(costUsd != null ? { costUsd } : {}), ...(durationSec != null ? { durationSec } : {}), sourceUrl, evidence: note ? [note] : [] });
+      continue;
+    }
     const { modelLabel, identity: _identity, modelMetadata: _metadata, effort: _e, labHint: _l, releaseDateHint: _r, sourceId: _s, ...rest } = p.row;
     void _identity; void _metadata; void modelLabel; void _e; void _l; void _r; void _s;
     labeled.push({ benchmarkId: p.row.benchmarkId, variantId: vid, harness: rest.harness, label: p.row.modelLabel, value: p.row.value });
@@ -340,7 +347,7 @@ export async function buildSnapshot(o: BuildOptions): Promise<BuildResult> {
     models: [...models.values()].filter((m) => catalogModelIds.has(m.id) || scored(m.id)).sort((a, b) => a.id.localeCompare(b.id)),
     variants: [...variants.values()].sort((a, b) => a.id.localeCompare(b.id)),
     benchmarks: [...benchmarks.values()].sort((a, b) => a.id.localeCompare(b.id)),
-    observations: deduped, series, sources: runs,
+    observations: deduped, ...(authored.length ? { estimates: authored } : {}), series, sources: runs,
   };
 
   // merge with previous snapshot for failed sources so one outage doesn't blank a benchmark
@@ -360,6 +367,8 @@ export async function buildSnapshot(o: BuildOptions): Promise<BuildResult> {
       // The first carry date stays: appending one per run grew a note to 60 repeats and hid when the scores were last fresh.
       prev.observations.filter((o) => ids.has(o.benchmarkId)).forEach((o) => snap.observations.push({ ...o, note: (only && unselected.includes(r)) || o.note?.includes("carried from") ? firstCarry(o.note) : [o.note, `carried from ${prev.date}`].filter(Boolean).join("; ") }));
       prev.series.filter((s) => ids.has(s.benchmarkId)).forEach((s) => snap.series.push(s));
+      const guesses = (prev.estimates ?? []).filter((e) => e.estimateKind === "author" && ids.has(e.benchmarkId));
+      if (guesses.length) snap.estimates = [...(snap.estimates ?? []), ...guesses];
       r.note = `carried forward from ${prev.date}`;
     }
     // A source that succeeded but stopped returning a benchmark it returned before (a board blocked or

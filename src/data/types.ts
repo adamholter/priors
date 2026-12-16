@@ -194,8 +194,10 @@ export interface Snapshot {
     benchmarkId: string;
     variantId: string;
     value: number;
-    /** "effort-fit": a published per-model score refitted at one reasoning effort (`scripts/scrape/si-efforts.ts`), from `pairs` benchmarks, with its 90% `range`. */
-    estimateKind: "scaled" | "cross-effort" | "performance" | "effort-fit";
+    /** "effort-fit": a published per-model score refitted at one reasoning effort (`scripts/scrape/si-efforts.ts`), from `pairs` benchmarks, with its 90% `range`. "author": the benchmark's own author estimated it (`RawRow.estimated`); `evidence` says how. */
+    estimateKind: "scaled" | "cross-effort" | "performance" | "effort-fit" | "author";
+    /** "author" only: what the author estimates one task costs and takes. */
+    costUsd?: number; durationSec?: number;
     pairs?: number;
     range?: [number, number];
     sourceBenchmarkId?: string;
@@ -234,6 +236,11 @@ export interface RawRow {
    * put a high-effort score on max.
    */
   effortUnstated?: boolean;
+  /**
+   * The benchmark's author estimated this result instead of running it. It goes to the snapshot's `estimates`, not its observations:
+   * the benchmark's own page draws it, marked, and nothing else counts it as a measurement. `note` says how it was estimated.
+   */
+  estimated?: true;
   value: number;
   ci?: [number, number];
   costUsd?: number;

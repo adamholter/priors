@@ -96,6 +96,19 @@ describe("benchmark pages", async () => {
     expect(small.observations.every((o) => o.benchmarkId !== fb!.id || !o.details?.priorsEstimate)).toBe(true);
   });
 
+  it("shows the author's own estimates on the benchmark's page only, marked and never as runs", () => {
+    const ran = snap.observations.find((o) => o.benchmarkId === id)!, base = ran.variantId.split("@")[0];
+    const free = snap.variants.find((v) => v.modelId === base && !snap.observations.some((o) => o.benchmarkId === id && o.variantId === v.id)) ?? { ...snap.variants.find((v) => v.id === ran.variantId)!, id: `${base}@minimal`, effort: "minimal" as const };
+    const estimate = { benchmarkId: id, variantId: free.id, value: 1, estimateKind: "author" as const, sourceUrl: "", evidence: ["score estimated by the author from its runs at high, ±2"] };
+    const withAuthor = { ...snap, variants: [...snap.variants.filter((v) => v.id !== free.id), free], estimates: [...(snap.estimates ?? []), estimate] };
+    const own = benchmarkSnapshot(withAuthor, id).observations.filter((o) => o.benchmarkId === id && o.variantId === free.id);
+    expect(own).toMatchObject([{ value: 1, note: estimate.evidence[0] }]);
+    const other = snap.benchmarks.find((b) => b.id !== id && snap.observations.some((o) => o.benchmarkId === b.id))!.id;
+    expect(benchmarkSnapshot(withAuthor, other).observations.some((o) => o.benchmarkId === id && o.variantId === free.id)).toBe(false);
+    const quality = (s: typeof snap) => benchmarkQuality(s).find((q) => q.id === id);
+    expect(quality(withAuthor)).toEqual(quality(snap));
+  });
+
   it("keeps the benchmark's series and full details, which the shared client snapshot drops", () => {
     const withSeries = { ...snap, series: [{ benchmarkId: id, variantId: snap.observations.find((o) => o.benchmarkId === id)!.variantId, x: [1, 2], y: [3, 4], xLabel: "Day", yLabel: "Balance", sourceUrl: "" }] };
     expect(benchmarkSnapshot(withSeries, id).series).toHaveLength(1);

@@ -11,7 +11,9 @@ const data = {
   runs: [[0, 0, 60, 2, 12], [0, 1, 40, 6, null], [1, 0, 0, 8, 36], [1, 1, 80, null, 12],
     [2, 0, 20, 0, null], [2, 1, 80, 4, 10], [2, 2, 20, null, 0], [2, 3, 20, null, null]],
 };
-const page = (runs = data.runs) => `<title>SiliconVal v1</title><script>const D=${JSON.stringify({ ...data, runs })};</script>`;
+// Step 5's own field says max. The page shows the ladder's effort.
+const EST = { "Step 5": { base: "xhigh", ladder: ["high", "xhigh"], est: { high: [-15, 7.3], xhigh: [0, 0] }, cost: { high: 0.5, xhigh: 1 }, time: { high: 0.4, xhigh: 1 } } };
+const page = (runs = data.runs, est: object = EST, entries: object[] = data.entries) => `<title>SiliconVal v1</title><script>const D=${JSON.stringify({ ...data, runs, entries })};\nconst EST=${JSON.stringify(est)};</script>`;
 
 describe("SiliconVal", () => {
   it("scales each setup against the whole slice before averaging, with separate denominators for missing metrics", () => {
@@ -35,8 +37,29 @@ describe("SiliconVal", () => {
   it("keeps parity, zero-dollar runs and the released Step 5 separate from Preview", () => {
     const { rows } = parseSiliconVal(page());
     expect(rows.find((r) => r.modelLabel === "Step 5" && r.benchmarkId === "siliconval")).toMatchObject({
-      value: 0, identity: { variantId: "step-5@max" }, costUsd: 1, durationSec: 5, details: { solveRate: 0 },
+      value: 0, effort: "xhigh", identity: { variantId: "step-5@xhigh" }, costUsd: 1, durationSec: 5, details: { solveRate: 0 },
     });
+  });
+
+  it("adds the author's estimates for the efforts it did not run, on the overall score only", () => {
+    const step = parseSiliconVal(page()).rows.filter((r) => r.modelLabel === "Step 5" && r.effort === "high");
+    expect(step).toHaveLength(1);
+    expect(step[0]).toMatchObject({ benchmarkId: "siliconval", identity: { variantId: "step-5@high" }, costUsd: 0.5, durationSec: 2, estimated: true, note: "score estimated by the author from its runs at xhigh, ±7.3" });
+    expect(step[0].value).toBeCloseTo(-15);
+  });
+
+  it("moves an estimate in task points, so it can cross human parity", () => {
+    const est = { "Gemini 4 Neon": { base: "high", ladder: ["high", "xhigh"], est: { high: [-10.7, 0], xhigh: [10, 4] }, cost: { high: 1, xhigh: 2 }, time: { high: 1, xhigh: 2 } } };
+    const neon = parseSiliconVal(page(data.runs, est, data.entries.map((e) => ({ ...e, basis: "priced" })))).rows.filter((r) => r.benchmarkId === "siliconval" && r.modelLabel === "Gemini 4 Neon");
+    // 70 points above parity, 30 below: the gap is 10% of 70 plus 10.7% of 30.
+    expect(neon[0]).toMatchObject({ effort: "high", costUsd: 5.5, details: { costBasis: "priced" } });
+    expect(neon[1].value).toBeCloseTo((neon[0].value * 0.3 + 7 + 3.21) / 0.7);
+    expect(neon[1].costUsd).toBe(11);
+  });
+
+  it("rejects a page without efforts, or with efforts for a model it does not list", () => {
+    expect(() => parseSiliconVal(page().replace("EST", "X"))).toThrow(/missing reasoning efforts/);
+    expect(() => parseSiliconVal(page(data.runs, { Other: EST["Step 5"] }))).toThrow(/unknown model, Other/);
   });
 
   it("rejects a missing payload, duplicate runs and invalid references", () => {

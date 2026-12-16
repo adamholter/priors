@@ -162,7 +162,7 @@ function rowFlags(o: Observation) {
   const estimate = d?.priorsEstimate as { estimateKind?: string } | undefined;
   return (estimate ? ROW_ESTIMATE : ROW_COUNTED)
     | ((d?.realIndex as { effortAttribution?: string } | undefined)?.effortAttribution === "assumed-top" ? ROW_ASSUMED_TOP : 0)
-    | (estimate?.estimateKind === "cross-effort" ? ROW_CROSS_EFFORT : estimate?.estimateKind === "performance" ? ROW_PERFORMANCE : estimate?.estimateKind === "effort-fit" ? ROW_EFFORT_FIT : 0)
+    | (estimate?.estimateKind === "cross-effort" ? ROW_CROSS_EFFORT : estimate?.estimateKind === "performance" ? ROW_PERFORMANCE : estimate?.estimateKind === "effort-fit" || estimate?.estimateKind === "author" ? ROW_EFFORT_FIT : 0)
     | (o.note && /estimated/i.test(o.note) ? ROW_NOTE_ESTIMATED : 0);
 }
 
