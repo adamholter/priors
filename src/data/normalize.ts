@@ -422,3 +422,19 @@ export function normalizeLabel(label: string, effortHint?: string): Normalized |
 export function variantId(modelId: string, effort: Effort) {
   return `${modelId}@${effort}`;
 }
+
+// Persistent is opt-in. A provider-specific label on another board (e.g. "max")
+// cannot establish a native thinking level for a board that omits it.
+// https://docs.cloud.google.com/gemini/platform/models/gemini/choosing-a-model#tune_reasoning_depth
+const GENERAL: Effort[] = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
+const GEMINI_HIGH: Effort[] = ["low", "medium", "high"];
+const GEMINI_XHIGH: Effort[] = [...GEMINI_HIGH, "xhigh"];
+const inferenceLevels = new Map<string, Effort[]>([
+  ["gemini-4", GEMINI_HIGH], ["gemini-4-carbon", GEMINI_HIGH],
+  ["gemini-4-neon", GEMINI_XHIGH], ["gemini-4-hydrogen", GEMINI_XHIGH],
+]);
+
+export function inferredEffort(modelId: string, seen?: ReadonlySet<Effort>): Effort {
+  if (!seen?.size) return "default";
+  return (inferenceLevels.get(modelId) ?? GENERAL).findLast((level) => seen.has(level)) ?? "default";
+}

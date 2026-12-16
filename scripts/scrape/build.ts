@@ -12,7 +12,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import type { Benchmark, Effort, Model, Observation, PlanResets, RawRow, RawSeries, Series, Snapshot, Source, SourceRun, ScrapeResult, Variant } from "../../src/data/types";
-import { EFFORT_WORDS, LABS, normalizeLabel, variantId } from "../../src/data/normalize";
+import { EFFORT_WORDS, LABS, inferredEffort, normalizeLabel, variantId } from "../../src/data/normalize";
 import { closeBrowser, makeContext, saveRaw, sleep } from "./harness";
 import { loadResult, loadState, saveState, type CacheState } from "./source-cache";
 import { gzipChunks } from "./chunked-gzip";
@@ -256,14 +256,7 @@ export async function buildSnapshot(o: BuildOptions): Promise<BuildResult> {
       for (const v of prev.variants) if (v.effort !== "default") (effortsSeen.get(v.modelId) ?? effortsSeen.set(v.modelId, new Set()).get(v.modelId)!).add(v.effort);
     } catch { /* no previous snapshot */ }
   }
-  // Persistent is opt-in. A board that omits the effort cannot be credited to it.
-  const ORDER: Effort[] = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
-  const resolveEffort = (modelId: string, e?: Effort): Effort => {
-    if (e) return e;
-    const seen = effortsSeen.get(modelId);
-    if (!seen?.size) return "default";
-    return ORDER.findLast((level) => seen.has(level)) ?? "default";
-  };
+  const resolveEffort = (modelId: string, e?: Effort) => e ?? inferredEffort(modelId, effortsSeen.get(modelId));
   const variants = new Map<string, Variant>();
   const observations: Observation[] = [];
   const labeled: Parameters<typeof labelCollisions>[0] = [];
@@ -286,7 +279,7 @@ export async function buildSnapshot(o: BuildOptions): Promise<BuildResult> {
     const { modelLabel, identity: _identity, modelMetadata: _metadata, effort: _e, labHint: _l, releaseDateHint: _r, sourceId: _s, ...rest } = p.row;
     void _identity; void _metadata; void modelLabel; void _e; void _l; void _r; void _s;
     labeled.push({ benchmarkId: p.row.benchmarkId, variantId: vid, harness: rest.harness, label: p.row.modelLabel, value: p.row.value });
-    observations.push({ ...rest, variantId: vid, observedAt: date, note: rest.note ?? (p.effort ? undefined : effort !== "default" ? "effort unspecified; attributed to max" : undefined) });
+    observations.push({ ...rest, variantId: vid, observedAt: date, note: rest.note ?? (p.effort ? undefined : effort !== "default" ? `effort unspecified; attributed to ${effort}` : undefined) });
   }
   // Keep authoritative AA catalog entries even when no evaluation is measured yet.
   // computeIndex still requires an observed selected benchmark, so they cannot rank.
