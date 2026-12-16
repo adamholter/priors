@@ -1,4 +1,5 @@
 "use client";
+import { hasSingularity } from "@/data/singularity";
 import { useId, useRef, useState, useEffect, type KeyboardEvent, type ReactNode } from "react";
 import { IconInfoCircle, IconX } from "@tabler/icons-react";
 import type { Snapshot } from "@/data/types";
@@ -121,9 +122,14 @@ export function CalculationSettings({ trigger = true, config, result, snapshot, 
         </div>
 
         <div {...panel("sources")} className="calc-panel">
+          {hasSingularity(snapshot) && <section className="grid gap-1.5 max-w-[68ch]">
+            <h3>Singularity Index</h3>
+            <p>Priors shows the published score on the ECI scale. Each model has one score across settings. Cost and time come from the highest recorded reasoning effort. When you combine SI with other benchmarks, Priors puts it on the same 0 to 100 scale as the rest of the mix.</p>
+            <a href="https://singularityindex.xyz/#method" target="_blank" rel="noreferrer" className="text-indigo underline w-fit">Singularity Index methodology</a>
+          </section>}
           <section className="grid gap-1.5 max-w-[68ch]">
             <h3>Artificial Analysis Index</h3>
-            <p>The page opens on AA&rsquo;s published index score, unchanged. A mix rebuilt from its evaluations at AA&rsquo;s weights can land a few tenths away, because AA freezes Elo when adding models. Omniscience has two components, accuracy and non-hallucination. Briefcase and GDPval use a fixed 500 to 2500 Elo scale.</p>
+            <p>The Artificial Analysis option uses AA&rsquo;s published index score. A mix rebuilt from its evaluations at AA&rsquo;s weights can land a few tenths away, because AA freezes Elo when adding models. Omniscience has two components, accuracy and non-hallucination. Briefcase and GDPval use a fixed 500 to 2500 Elo scale.</p>
             <a href={AA_METHODOLOGY_URL} target="_blank" rel="noreferrer" className="text-indigo underline w-fit">Artificial Analysis methodology</a>
           </section>
           {children}

@@ -1,3 +1,4 @@
+import { publishedSI } from "../data/singularity";
 import { planResetBoosts, resetBoostFor } from "../data/plan-resets";
 import { effectiveBasis, subscriptionPrices, type CostBasis, type SubscriptionPrice } from "../data/subscription";
 import { supersededModelIds } from "./superseded";
@@ -705,6 +706,9 @@ function rankVariants(c: Columns, config: IndexConfig, shares: IndexResult["benc
   // a variant is ranked only when observed or effort-substituted values cover at
   // least strictness% of the index's weight. Peer-estimated values do not count.
   const ranked: RankedVariant[] = [];
+  // SI is already a published capability score, not a percentage. Keep normalized cells for
+  // mixed weights and alternate scoring methods, and the original units for SI on its own.
+  const useSI = publishedSI(config);
   const floor = minMeasuredShare(config);
   const speedBench = c.benchIndex.get(SPEED_BENCHMARK);
   for (let pp = 0; pp < P; pp++) {
@@ -741,7 +745,7 @@ function rankVariants(c: Columns, config: IndexConfig, shares: IndexResult["benc
     if (den <= 0) continue;
     const model = models[vModel[pos]];
     const coverage = Math.min(1, Math.round(covered * 1e4) / 1e6);
-    let score = num / den, method: MethodScore | undefined;
+    let score = useSI ? raw[t0] : num / den, method: MethodScore | undefined;
     if (scoreBy) { const m = scoreBy(pp); method = { method: config.scoring!, average: score, range: m.range, theta: m.theta, se: m.se, used: m.used }; score = m.score; }
     if (!detail) { ranked.push({ variant: v, model, score, coverage, measuredShare, values, onFrontier: false, rank: 0, ...(method ? { method } : {}) }); continue; }
     const measuredCost = detail.costData.get(v.id);

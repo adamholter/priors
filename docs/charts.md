@@ -1,5 +1,7 @@
 # Charts and rankings
 
+The home and builder score switcher opens on Singularity Index when the snapshot carries it. Artificial Analysis stays one click away and is the fallback on older snapshots. The switch keeps chart filters and opens a separate ranking beside a custom mix. A shared link names the selected ranking first. Standalone SI uses the publisher's ECI scale with a fitted chart axis. Blending it with another benchmark uses the usual normalized scores.
+
 All charts are ECharts with the `priors` theme, set up in `src/components/chart/echarts.ts`. Pure option builders (`scatter-option.ts`, `bars-option.ts`, `radar-view.ts`) are shared by the page, exports, embeds and share-card renders, so a chart looks the same everywhere.
 
 ## Rankings

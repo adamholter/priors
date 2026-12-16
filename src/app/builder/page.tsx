@@ -1,10 +1,11 @@
+import { publishedSI } from "@/data/singularity";
 import type { Snapshot } from "@/data/types";
 import { preload } from "react-dom";
 import type { Metadata } from "next";
 import { framedSize, linkFrame } from "@/lib/og-chart";
 import { BuilderLoader, type RankingPreview } from "@/components/BuilderLoader";
 import { computeIndex, DATA_PAGE_VIEW, rankingRows } from "@/engine";
-import { aaIndexMix } from "@/onboarding/defaults";
+import { defaultScoreMix } from "@/onboarding/defaults";
 import { PageTransition } from "@/components/PageTransition";
 import { loadSnapshot } from "@/data/load";
 import { decodeIndices, prettyQuery } from "@/lib/url";
@@ -59,9 +60,9 @@ async function rankingPreview(): Promise<RankingPreview | undefined> {
   if (!snapshot) return undefined;
   const cached = previews.get(snapshot);
   if (cached) return cached;
-  const mix = aaIndexMix(snapshot), color = new Map(snapshot.labs.map((l) => [l.id, l.color]));
+  const mix = defaultScoreMix(snapshot), color = new Map(snapshot.labs.map((l) => [l.id, l.color]));
   const rows = rankingRows(computeIndex(snapshot, { ...mix, variants: "all" }, DATA_PAGE_VIEW).ranked, mix).slice(0, 20);
-  const preview = { name: mix.name, rows: rows.map((r) => ({ id: r.model.id, rank: r.rank, name: r.model.name, score: r.score, color: color.get(r.model.labId) ?? "var(--grey)" })) };
+  const preview = { name: mix.name, si: publishedSI(mix), rows: rows.map((r) => ({ id: r.model.id, rank: r.rank, name: r.model.name, score: r.score, color: color.get(r.model.labId) ?? "var(--grey)" })) };
   previews.set(snapshot, preview);
   return preview;
 }

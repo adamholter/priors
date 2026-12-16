@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 // The layout's title template skips pages in its own segment, and HOME_TITLE already leads with Priors.
 export const metadata = pageMeta({ title: HOME_TITLE, absoluteTitle: true, description: SITE_DESCRIPTION, path: "/", image: SITE_IMAGE });
 
-/** Entry point: the data, on Artificial Analysis' index. Links carrying an index go to the builder's address. Ranking stays at /rank. */
+/** Entry point: the data, on the current default index. Links carrying an index go to the builder's address. Ranking stays at /rank. */
 export default async function Home({ searchParams }: PageProps<"/">) {
   const sp = await searchParams;
   const query = new URLSearchParams();

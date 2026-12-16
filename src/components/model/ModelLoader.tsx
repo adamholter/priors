@@ -25,7 +25,7 @@ const rankingQuery = (key: string) => (key === OWN_KEY ? OWN_PARAM : key.slice("
  */
 export function ModelLoader({ view: serverView, availability, rankingKey, modelId, rank, tab, summary, ranks: serverRanks, own }: { view: ModelView; availability?: ModelAvailability; rankingKey: string; modelId: string; rank?: string; tab: ModelTab; summary?: string; ranks: Record<string, RankSummary>; own?: OwnRanking }) {
   const mine = useMyRankings();
-  const options = useMemo(() => rankingOptions(mine.page, mine.builder, own?.config), [mine.page, mine.builder, own]);
+  const options = useMemo(() => rankingOptions(mine.page, mine.builder, own?.config, !!serverRanks["preset:si"]), [mine.page, mine.builder, own, serverRanks]);
   // The ranking in the address (`?r=`), so a shared link opens in it; kept as the param, because a visitor's own rankings only load after mount.
   const [picked, setPicked] = useState<string | null>(rank ?? null);
   const pickedOption = findRanking(options, picked);

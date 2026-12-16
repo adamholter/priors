@@ -48,7 +48,7 @@ import { anchorOf } from "../chart/ChartLink";
 import { ChartPaletteContext, markColor, paletteFor } from "../chart/echarts";
 import { HighlightContext, type HighlightModel } from "../chart/highlight";
 import { STAR_CAP } from "../chart/star-menu";
-import { methodScoreAxis, ScoreAxisContext } from "../chart/score-axis";
+import { indexScoreAxis, ScoreAxisContext } from "../chart/score-axis";
 import { setHighlightParams, viewParam } from "@/lib/highlight-link";
 import "./page-themes.css";
 import { VIA_KEY } from "@/lib/share";
@@ -251,7 +251,7 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
           // A chart's "Hide model" and its Undo set this list, as the model picker does.
           const setModelHidden = (id: string, hide: boolean) => { if (excludedIds.has(id) !== hide) toggleModel(id); };
           const modelPicker = { models: pickerModels, excluded: excludedIds, onToggleModel: toggleModel, onShowAllModels: () => updateIndex(SHOW_ALL), onHideAllModels: () => updateIndex({ excludeModels: pickerIds, onlyModels: undefined }), onShowOnly: (ids: string[]) => updateIndex({ excludeModels: pickerIds.filter((id) => !ids.includes(id)), onlyModels: undefined }) };
-          const wrap = (inner: React.ReactNode) => { const el = idx.scoring ? <ScoreAxisContext.Provider value={methodScoreAxis(idx.scoring)}>{inner}</ScoreAxisContext.Provider> : inner; return <HighlightContext.Provider key={s.id} value={{ items: idx.highlight ?? [], indexId: tabKey(p.indices, idx), view: viewParam(idx, savedViews.get(idx.id)), set: (h) => {
+          const wrap = (inner: React.ReactNode) => { const el = <ScoreAxisContext.Provider value={indexScoreAxis(idx)}>{inner}</ScoreAxisContext.Provider>; return <HighlightContext.Provider key={s.id} value={{ items: idx.highlight ?? [], indexId: tabKey(p.indices, idx), view: viewParam(idx, savedViews.get(idx.id)), set: (h) => {
             h = h.slice(0, STAR_CAP);
             updateIndex({ highlight: h.length ? h : undefined });
             window.history.replaceState(null, "", setHighlightParams(new URL(window.location.href), tabKey(p.indices, idx), h).toString());

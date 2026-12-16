@@ -1,6 +1,7 @@
 import { taskMetricDescription, timeSourceOf } from "@/data/task-metrics";
 import { computeIndex, defaultConfig, type IndexConfig, type IndexResult, type RankedVariant } from "@/engine";
-import { defaultPriorsMix } from "@/onboarding/defaults";
+import { hasSingularity } from "@/data/singularity";
+import { defaultPriorsMix, singularityMix } from "@/onboarding/defaults";
 import { effectiveBasis, tokenPrice, type CostBasis, type TokenPrice } from "@/data/subscription";
 import { hasSubscriptionPrices } from "@/data/task-metrics";
 import type { Benchmark, Snapshot } from "@/data/types";
@@ -329,7 +330,7 @@ export function compareView(snapshot: Snapshot, aId: string, bId: string | undef
   return { mixName: mix.name, models: best.length, costBasis: effectiveBasis(costConfig.costBasis, hasSubscriptionPrices(snapshot)), a, b, domains: table && b ? domains(aId, table, { id: b.id, name: b.name, labId: b.lab?.id ?? "" }, best.length) : undefined, benches, options: [...shared.options, ...extra], labColors: Object.fromEntries(snapshot.labs.map((l) => [l.id, l.color])) };
 }
 
-export const presetConfig = (snapshot: Snapshot, key: string): IndexConfig => key === "preset:aa" ? defaultPriorsMix(snapshot) : defaultConfig(snapshot);
+export const presetConfig = (snapshot: Snapshot, key: string): IndexConfig => key === "preset:si" && hasSingularity(snapshot) ? singularityMix() : key === "preset:aa" ? defaultPriorsMix(snapshot) : defaultConfig(snapshot);
 
 const rankedSets = new WeakMap<Snapshot, Map<string, Set<string>>>();
 function ranksModel(snapshot: Snapshot, config: IndexConfig, modelId: string): boolean {
@@ -341,6 +342,7 @@ function ranksModel(snapshot: Snapshot, config: IndexConfig, modelId: string): b
 
 /** The standard ranking a visitor with no rankings of their own sees: the first that ranks this model. */
 export function defaultPreset(snapshot: Snapshot, modelId: string): string {
+  if (hasSingularity(snapshot) && ranksModel(snapshot, singularityMix(), modelId)) return "preset:si";
   return ["preset:general", "preset:aa"].find((key) => ranksModel(snapshot, presetConfig(snapshot, key), modelId)) ?? "preset:general";
 }
 

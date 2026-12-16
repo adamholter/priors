@@ -9,7 +9,7 @@ import { decodeIndex, encodeIndex, prettyQuery } from "./url";
  */
 export type Ref = { kind: "me" } | { kind: "preset"; id: string } | { kind: "page"; handle: string; tab?: string } | { kind: "index"; config: IndexConfig };
 /** Starting points a side can be set to by name (`preset:aa`): Artificial Analysis' composite, the featured mixes, and the General frontier mix of older links. */
-export const PRESET_IDS = ["aa", "coding", "knowledge-work", "science-reasoning", "general"] as const;
+export const PRESET_IDS = ["si", "aa", "coding", "knowledge-work", "science-reasoning", "general"] as const;
 /** The ones a picker offers. "general" ranks the same as "aa", so only a link still names it. */
 export const PICKER_PRESETS = PRESET_IDS.filter((id) => id !== "general");
 

@@ -13,7 +13,9 @@ import type { Snapshot } from "@/data/types";
 import { chartVariantMode, computeIndex, DATA_PAGE_VIEW, DEFAULT_EFFORTS, EFFORT_CHOICES, filterEfforts, rankingRows as rankingRowsOf, type IndexConfig, type RankedVariant } from "@/engine";
 import { ShareCards } from "./ShareCards";
 import { encodeIndex, encodeIndices, decodeIndices, prettyQuery } from "@/lib/url";
-import { aaIndexMix, PRIORS_MIX_COOKIE } from "@/onboarding/defaults";
+import { publishedSI, hasSingularity, SI_NAME } from "@/data/singularity";
+import { latestAAIndex } from "@/data/aa-index";
+import { aaIndexMix, defaultScoreMix, singularityMix, PRIORS_MIX_COOKIE } from "@/onboarding/defaults";
 import { compositeParts } from "@/data/aa-index";
 import Link from "next/link";
 import { IconX } from "@tabler/icons-react";
@@ -36,9 +38,9 @@ import { usePageMixes } from "./use-page-mixes";
 import { openCopyOf, openedFromPage, tabPageKey } from "@/lib/page-mixes";
 import { SourceLine } from "./SourceLine";
 import { derivedMixName } from "@/lib/mix-name";
-import { REFERENCE_ID, REFERENCE_LABEL, indexNote, isAAWeights, isPristineDefault, restorable, withoutPristineDefault } from "@/lib/default-index";
+import { REFERENCE_ID, REFERENCE_LABEL, indexNote, isAAWeights, isPristineDefault, scoreSource, restorable, withoutPristineDefault } from "@/lib/default-index";
 import { CalculationSettings } from "./CalculationSettings";
-import { methodScoreAxis, ScoreAxisContext } from "./chart/score-axis";
+import { indexScoreAxis, ScoreAxisContext } from "./chart/score-axis";
 import { ChartSettings } from "./chart/ChartSettings";
 import { HeaderAuth } from "./HeaderAuth";
 import { mergeImports } from "@/lib/import-merge";
@@ -78,7 +80,11 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   // The visitor's plan adjustments (bonus credits and the like, from a chart's settings agent) price every chart.
   const snapshot = useAdjustedSnapshot(merged);
   // URL is the source of truth for anonymous builds; multiple `i` params = multiple indices.
-  const { value: indices, set: setIndices, load: loadIndices, undo, canUndo } = useUndoable<IndexConfig[]>(() => (initialIndices.length ? withoutPristineDefault(initialIndices) : [aaIndexMix(base)]));
+  const { value: indices, set: setIndices, load: loadIndices, undo, canUndo } = useUndoable<IndexConfig[]>(() => {
+    if (!initialIndices.length) return [defaultScoreMix(base)];
+    // The first ranking in a shared link is the one the sender selected, even beside a custom mix.
+    return scoreSource(initialIndices[0]) ? initialIndices : withoutPristineDefault(initialIndices);
+  });
   // Restore the last edited indices when the URL carries none, and persist
   // edits so returning to /builder picks up where you left off.
   useEffect(() => {
@@ -114,6 +120,8 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   const [mixChoice, setMixChoice] = useState<boolean | null>(null);
   const mixOpen = mixChoice === true;
   const pristine = indices.length === 1 && isPristineDefault(active);
+  const canSwitch = hasSingularity(snapshot) && !!latestAAIndex(snapshot);
+  const plain = pristine && (!canSwitch || publishedSI(active));
   const openMix = () => setMixChoice(true);
   // AA's composite is one number, so Strengths draws the evaluations behind it.
   const strengths = useMemo(() => {
@@ -203,7 +211,6 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
     t.current = window.setTimeout(() => {
       const p = encodeIndices([active, ...indices.filter((i) => i.id !== active.id)], true); const url = new URL(window.location.href);
       // The untouched default needs no state: the address stays mypriors.com, and a later visit gets whatever index is newest then.
-      const plain = indices.length === 1 && isPristineDefault(active);
       url.searchParams.delete("i");
       if (!plain) p.getAll("i").forEach((value) => url.searchParams.append("i", value));
       url.searchParams.delete("date");
@@ -218,11 +225,11 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
       } catch { /* ignore */ }
     }, 150);
     return () => { if (t.current) window.clearTimeout(t.current); };
-  }, [indices, active]);
+  }, [indices, active, plain]);
 
   const update = useCallback((c: IndexConfig) => setIndices((list) => list.map((i) => (i.id === c.id ? c : i))), [setIndices]);
   const phone = usePhone(), fresh = useNewModels(snapshot.models);
-  const scoreAxis = useMemo(() => methodScoreAxis(active.scoring), [active.scoring]);
+  const scoreAxis = useMemo(() => indexScoreAxis(active), [active]);
   const mixEmpty = !Object.values(active.weights).some((w) => w > 0);
   const highlightState = useMemo(() => ({ items: active.highlight ?? [], set: (h: string[]) => update({ ...active, highlight: h.length ? h.slice(0, STAR_CAP) : undefined }), models: pickerModels, ranked: rankedCount, linkIndices: [active, ...indices.filter((i) => i.id !== active.id)], curated: active.excludeModels !== undefined || active.onlyModels !== undefined, setModelHidden }), [active, indices, update, pickerModels, rankedCount, setModelHidden]);
   // New mix copies the index you are viewing (weights, filters, highlights), so a variation never starts from a blank mix. It is named for what it holds.
@@ -233,8 +240,23 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
     setActiveId(id);
     return { id, name };
   };
-  // AA's index is one click away, as a reference to compare against, but not a tab nobody asked for.
-  const addReference = () => { setIndices((l) => (l.some((i) => i.id === REFERENCE_ID) ? l : [...l, { ...aaIndexMix(snapshot), id: REFERENCE_ID }])); setActiveId(REFERENCE_ID); };
+  // Switch published scores in place, retaining chart settings. A personal mix gets a
+  // separate reference instead, so switching back never has to reconstruct its weights.
+  const switchScore = (source: "si" | "aa") => {
+    const next = source === "si" ? singularityMix() : aaIndexMix(snapshot);
+    const current = scoreSource(active);
+    if (current === source) return;
+    const existing = indices.find((i) => scoreSource(i) === source);
+    if (existing) { setActiveId(existing.id); return; }
+    if (current && !("page" in active && active.page)) {
+      update({ ...active, name: next.name, weights: next.weights });
+      return;
+    }
+    const id = indices.some((i) => i.id === REFERENCE_ID) ? `i${Date.now().toString(36)}` : REFERENCE_ID;
+    setIndices((list) => [...list, { ...next, id }]);
+    setActiveId(id);
+  };
+  const addReference = () => switchScore("aa");
   // A mix from your page opens beside the others (or is switched to, when a copy is already open), tied to the page so saving updates it.
   const page = usePageMixes();
   const openPageMix = (mix: IndexConfig) => {
@@ -245,9 +267,9 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
     setIndices((l) => [...l, next]);
     setActiveId(next.id);
   };
-  const remove = (id: string) => { setIndices((l) => { const n = l.filter((i) => i.id !== id); if (!n.length) n.push(aaIndexMix(snapshot)); if (active.id === id) setActiveId(n[0].id); return n; }); };
+  const remove = (id: string) => { setIndices((l) => { const n = l.filter((i) => i.id !== id); if (!n.length) n.push(defaultScoreMix(snapshot)); if (active.id === id) setActiveId(n[0].id); return n; }); };
 
-  return { snapshot, sourceSnapshot, receiveSnapshot, indices, active, update, defaultModels, undoEdit, canUndo, removalToast, result, versions, rankingMode, paretoMode, rankingRows, mixChoice, setMixChoice, mixOpen, openMix, pristine, strengths, palette, pickerModels, modelPicker, paretoView, setParetoView, topNames, shareHint, setShareHint, effortProps, metricRanked, metricEstimated, costRanked, speedRanked, speedTiers, tierPlans, releaseProps, resetsOn, plansPref, phone, fresh, scoreAxis, mixEmpty, highlightState, add, addReference, page, openPageMix, remove, setActiveId, notices };
+  return { snapshot, sourceSnapshot, receiveSnapshot, indices, active, update, defaultModels, undoEdit, canUndo, removalToast, result, versions, rankingMode, paretoMode, rankingRows, mixChoice, setMixChoice, mixOpen, openMix, pristine, strengths, palette, pickerModels, modelPicker, paretoView, setParetoView, topNames, shareHint, setShareHint, effortProps, metricRanked, metricEstimated, costRanked, speedRanked, speedTiers, tierPlans, releaseProps, resetsOn, plansPref, phone, fresh, scoreAxis, mixEmpty, highlightState, add, addReference, switchScore, canSwitch, page, openPageMix, remove, setActiveId, notices };
 }
 export type BuilderModel = ReturnType<typeof useBuilder>;
 /** What the charts read: the data page's model, or one index of a profile page (IndexPage builds it). */
@@ -293,12 +315,20 @@ export function RankingSettings({ b, columns = true }: { b: BuilderModel; column
 }
 
 /** Where a leaderboard row goes: the model's page. */
-export const rankingHref = (b: BuilderModel) => (r: RankedVariant) => `/models/${encodeURIComponent(r.model.id)}${isAAWeights(b.active) ? "?r=aa" : ""}`;
+export const rankingHref = (b: BuilderModel) => (r: RankedVariant) => `/models/${encodeURIComponent(r.model.id)}${publishedSI(b.active) ? "?r=si" : isAAWeights(b.active) ? "?r=aa" : ""}`;
+
+function ScoreSource({ b }: { b: BuilderModel }) {
+  const current = scoreSource(b.active);
+  return <div role="group" aria-label="Score source" className="score-source">
+    <button type="button" aria-pressed={current === "si"} onClick={() => b.switchScore("si")}>{SI_NAME}</button>
+    <button type="button" aria-pressed={current === "aa"} onClick={() => b.switchScore("aa")}>Artificial Analysis</button>
+  </div>;
+}
 
 /** The leaderboard, wired to the mix. A layout may change its heading line, its length or how its rows are drawn. */
 export function Leaderboard({ b, ...props }: { b: BuilderModel } & Partial<ComponentProps<typeof Rankings>>) {
   const { snapshot, active, mixOpen, openMix, rankingMode, result } = b;
-  return <Rankings anchor="rankings" imageTitle={active.name} fresh={b.fresh} empty={b.mixEmpty ? "Your mix is empty. Add a benchmark to rank models." : undefined} limit={b.phone ? 10 : 20} title={<MixTitle b={b} />} subtitle={<div className="builder-source"><SourceLine snapshot={snapshot} config={active} />{!mixOpen && <button type="button" className="builder-change hit" onClick={openMix}>Change the mix</button>}</div>} task={indexTask(snapshot, active, rankingMode === "all", result.ranked)} actions={<RankingSettings b={b} />} href={rankingHref(b)} ranked={b.rankingRows} labs={snapshot.labs} showEffort={rankingMode === "all"} {...props} />;
+  return <Rankings anchor="rankings" imageTitle={active.name} fresh={b.fresh} empty={b.mixEmpty ? "Your mix is empty. Add a benchmark to rank models." : undefined} limit={b.phone ? 10 : 20} title={<MixTitle b={b} />} subtitle={<div className="builder-source">{b.canSwitch && <ScoreSource b={b} />}<SourceLine snapshot={snapshot} config={active} compact={b.canSwitch} />{!mixOpen && <button type="button" className="builder-change hit" onClick={openMix}>Change the mix</button>}</div>} task={indexTask(snapshot, active, rankingMode === "all", result.ranked)} actions={<RankingSettings b={b} />} href={rankingHref(b)} ranked={b.rankingRows} labs={snapshot.labs} showEffort={rankingMode === "all"} {...props} />;
 }
 
 /** Score against cost per task, with its settings. */
@@ -316,8 +346,8 @@ export function MixEditor({ b, onHide, closeButton }: { b: BuilderModel; onHide?
     {mixOpen && <>
     <div className="flex items-baseline justify-between gap-3 mb-1"><h2 className="text-[22px]">Your mix</h2><span className="flex items-baseline gap-3 text-[12px]">{!closeButton && <button type="button" className="hit text-ink-2 hover:text-ink" onClick={hide}>Hide</button>}{canUndo && <button type="button" className="hit text-indigo hover:underline" onClick={undoEdit}>Undo</button>}{!mixEmpty && <button type="button" className="hit text-ink-2 hover:text-ink" onClick={() => update({ ...active, weights: {}, required: [], optional: undefined })}>Clear all</button>}{closeButton && <button type="button" className="mix-close" aria-label="Close your mix" title="Close (Esc)" onClick={hide}><IconX size={18} stroke={1.75} aria-hidden="true" /></button>}</span></div>
     <p className="cap mb-1">{result.benchmarks.length} benchmark{result.benchmarks.length === 1 ? "" : "s"} · {new Set(result.ranked.map((r) => r.model.id)).size} models<span className="sm:hidden"> · data as of {snapshot.date}</span></p>
-    {indices.length === 1 && !isAAWeights(active) && <button type="button" onClick={b.addReference} className="cap block underline underline-offset-2 mb-1">{REFERENCE_LABEL}</button>}
-    {!isAAWeights(active) && indexNote(active, "yours") ? <p className="cap mb-4 text-ink-2">{indexNote(active, "yours")}</p> : <div className="mb-4" />}
+    {indices.length === 1 && !isAAWeights(active) && !publishedSI(active) && <button type="button" onClick={b.addReference} className="cap block underline underline-offset-2 mb-1">{REFERENCE_LABEL}</button>}
+    {!isAAWeights(active) && !publishedSI(active) && indexNote(active, "yours") ? <p className="cap mb-4 text-ink-2">{indexNote(active, "yours")}</p> : <div className="mb-4" />}
     <WeightsPanel snapshot={snapshot} config={active} result={result} onChange={update} />
     <p className="cap mt-3">Or <Link href="/rank" className="underline underline-offset-2 hover:text-ink" transitionTypes={["nav-forward"]}>rank a few models</Link> and let Priors fit the weights.</p>
     </>}

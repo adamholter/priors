@@ -1,3 +1,4 @@
+import { SI_NAME } from "@/data/singularity";
 import type { IndexConfig } from "@/engine";
 import { pageIndex } from "./compare-ref";
 import type { mergeImports } from "./import";
@@ -10,13 +11,14 @@ export interface RankingOption { key: string; label: string; group: string; conf
 export const OWN_KEY = "own:its", OWN_LABEL = "This model's benchmarks", OWN_GROUP = "For this model", OWN_PARAM = "own";
 
 /** Everything the visitor could rank a model in, best guess first: their page, their builder, then the standard mixes, then the model's own ranking when it needs one. */
-export function rankingOptions(page: { indices: IndexConfig[]; imports?: RankingOption["imports"] } | null | undefined, builder: IndexConfig[], own?: IndexConfig): RankingOption[] {
+export function rankingOptions(page: { indices: IndexConfig[]; imports?: RankingOption["imports"] } | null | undefined, builder: IndexConfig[], own?: IndexConfig, includeSI = false): RankingOption[] {
   const out: RankingOption[] = [];
   if (page) {
     const main = pageIndex(page.indices);
     page.indices.forEach((c, i) => out.push({ key: `page:${i}`, label: i === 0 || c === main ? `${c.name} (your page)` : c.name, group: "Your page", config: c, imports: page.imports }));
   }
   builder.forEach((c, i) => out.push({ key: `builder:${i}`, label: c.name, group: "In your builder", config: c }));
+  if (includeSI) out.push({ key: "preset:si", label: SI_NAME, group: "Standard" });
   out.push({ key: "preset:general", label: "General frontier", group: "Standard" });
   out.push({ key: "preset:aa", label: "Artificial Analysis", group: "Standard" });
   if (own) out.push({ key: OWN_KEY, label: OWN_LABEL, group: OWN_GROUP, config: own });

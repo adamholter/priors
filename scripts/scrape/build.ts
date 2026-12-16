@@ -12,6 +12,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import type { Benchmark, Effort, Model, Observation, PlanResets, RawRow, RawSeries, Series, Snapshot, Source, SourceRun, ScrapeResult, Variant } from "../../src/data/types";
+import { SI_ID } from "../../src/data/singularity";
 import { EFFORT_WORDS, LABS, normalizeLabel, variantId } from "../../src/data/normalize";
 import { closeBrowser, makeContext, saveRaw, sleep } from "./harness";
 import { loadResult, loadState, saveState, type CacheState } from "./source-cache";
@@ -218,7 +219,18 @@ export async function buildSnapshot(o: BuildOptions): Promise<BuildResult> {
     if (n.effort) m.reasoning = true;
     models.set(m.id, m);
   };
+  // SI reuses Priors model ids, including aliases that a name alone cannot distinguish.
+  // Join to a known model but leave effort resolution to the same pass as other best-measured boards.
+  const previousModels = new Map(lastSnap?.models.map((m) => [m.id, m]));
   for (const row of rows) {
+    if (row.sourceId === SI_ID && row.sourceModelId) {
+      const m = models.get(row.sourceModelId) ?? previousModels.get(row.sourceModelId);
+      if (m && (m.name === row.modelLabel || m.aliases.includes(row.modelLabel.toLowerCase()))) {
+        if (!models.has(m.id)) models.set(m.id, { ...m, aliases: [...m.aliases] });
+        pending.push({ row, modelId: m.id });
+        continue;
+      }
+    }
     let n = row.identity ? { ok: true as const, ...row.identity, reasoningFamily: row.identity.effort !== "none", cleaned: row.modelLabel } : normalize(row.modelLabel, row.effort);
     if (!n.ok) {
       (unknownBySource.get(row.sourceId) ?? unknownBySource.set(row.sourceId, new Set()).get(row.sourceId)!).add(row.modelLabel);

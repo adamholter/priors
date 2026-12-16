@@ -1,3 +1,6 @@
+import { publishedSI, SI_NAME } from "../../data/singularity";
+import type { IndexConfig } from "../../engine";
+
 /**
  * What a score chart's vertical axis shows. Everywhere else it is the index score (0 to 100); a benchmark's own page
  * plots the benchmark's published value instead (a dollar balance, an Elo), so the axis is named for it and fits the data.
@@ -12,6 +15,11 @@ export const INDEX_SCORE_AXIS: ScoreAxis = { name: "Index score", format: (v) =>
  */
 export function methodScoreAxis(method: "irt" | "eci" | undefined): ScoreAxis {
   return method === "eci" ? { name: "ECI-style score", format: (v) => v.toFixed(1), fit: true } : method === "irt" ? { ...INDEX_SCORE_AXIS, name: "Index score (IRT ability)" } : INDEX_SCORE_AXIS;
+}
+
+/** The same units on the live chart, a saved page and its shared image. */
+export function indexScoreAxis(index: Pick<IndexConfig, "weights" | "scoring">): ScoreAxis {
+  return publishedSI(index) ? { name: SI_NAME, format: (v) => v.toFixed(2), fit: true } : methodScoreAxis(index.scoring);
 }
 
 /** Axis bounds: the index score keeps its 0 to 100 frame; a published value gets a padded range around its data. */

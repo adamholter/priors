@@ -24,6 +24,25 @@
   .source-link, .source-stamp { transition: none; }
 }
 
-.builder-source { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
+.builder-source { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
 .builder-change { font-size: 13px; color: var(--indigo); white-space: nowrap; }
 .builder-change:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* The published score choices stay visible beside the source and mix controls. */
+.score-source { display: inline-flex; align-self: center; border: 1px solid var(--hair-3); border-radius: 4px; }
+.score-source button { min-height: 34px; padding: 5px 13px; color: var(--ink-2); font: 500 13px/1.35 var(--font-sans); }
+.score-source button:first-child { border-radius: 3px 0 0 3px; }
+.score-source button:last-child { border-radius: 0 3px 3px 0; }
+.score-source button[aria-pressed="true"] { background: var(--indigo); color: var(--bone); }
+.score-source button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; z-index: 1; }
+@media (hover: hover) {
+  .score-source button[aria-pressed="false"]:hover { color: var(--ink); background: var(--hair-2); }
+}
+@media (min-width: 640px) and (max-width: 850px) {
+  .builder-source:has(.score-source) { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; }
+  .builder-source .score-source { grid-row: 1 / 3; }
+}
+@media (max-width: 639.98px) {
+  .score-source { grid-column: 1 / -1; margin: 3px 0 6px; }
+  .score-source button { flex: 1; min-width: 0; min-height: 42px; padding-inline: 4px; }
+}
