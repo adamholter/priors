@@ -50,7 +50,7 @@ export function Ring({ lead }: { lead: string }) {
             <i className="sp-swatch" aria-hidden="true" /><span className="sp-line-name">{c.name}</span><span className="sp-line-usd">{c.note}</span><span className="sp-line-detail">{c.detail}</span>
           </button>
         </li>)}</ul>
-        <p className="sp-growth">Hosting and analytics grow with traffic, so the bill rises as more people use Priors.</p>
+        <p className="sp-growth">Hosting costs rise with traffic.</p>
       </div>
     </section>
     <section className="sp-card spr-pledge">

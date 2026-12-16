@@ -38,6 +38,30 @@ function snap(): Snapshot {
 const base: IndexConfig = { id: "t", name: "t", weights: { swe: 40, term: 40, elo: 20 }, required: [], cutoff: 5, estimateMissing: true, variants: "all", effortMatching: "strict" };
 
 describe("computeIndex", () => {
+  it("puts the best free model on the subscription frontier without inventing a T3 measurement", () => {
+    const s = snap();
+    const config: IndexConfig = { ...base, weights: { swe: 100 }, costSource: "t3-code" };
+    s.benchmarks.push({ ...s.benchmarks[0], id: "t3-turn-time" });
+    s.observations.push({ benchmarkId: "t3-turn-time", variantId: "a@max", value: 60, costUsd: 1, observedAt: "", sourceUrl: "" });
+    s.observations.push({ benchmarkId: "t3-turn-time", variantId: "b@xhigh", value: 40, costUsd: 0.5, observedAt: "", sourceUrl: "" });
+    for (const variantId of ["c@default", "d@default"]) {
+      s.observations.push({ benchmarkId: "subscription-token-price", variantId, value: 0, observedAt: "", sourceUrl: "",
+        details: { free: true, ratio: 0, plan: "OpenCode Zen free tier", paid: { plan: "OpenCode Go", value: 0.1, ratio: 0.1, plans: [{ plan: "OpenCode Go", feeUsd: 10, usdPerMtok: 0.1 }] } } });
+    }
+    const page = computeIndex(s, config, DATA_PAGE_VIEW);
+    expect(page.costSource).toBe("t3-code");
+    expect(page.ranked.find((r) => r.model.id === "c")).toMatchObject({
+      costUsd: 0, costPlan: { plan: "OpenCode Zen free tier", ratio: 0 }, costSource: "Free on OpenCode Zen free tier", onFrontier: true,
+    });
+    expect(page.autoHidden).toContain("d");
+    // An otherwise missing API measurement stays missing for paid options.
+    for (const edit of [{ costBasis: "api" as const }, { freeTiers: false }, { subscriptionPlans: { google: "OpenCode Go" } }]) {
+      const row = computeIndex(s, { ...config, ...edit }).ranked.find((r) => r.model.id === "c")!;
+      expect(row.costUsd).toBeUndefined();
+      expect(row.costPlan).toBeUndefined();
+    }
+  });
+
   it("keeps the ranking usable when the selected cost source has no coverage", () => {
     const config: IndexConfig = { ...base, weights: { swe: 100 }, costSource: "t3-code" };
     const s = snap();
