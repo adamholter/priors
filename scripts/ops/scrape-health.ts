@@ -5,9 +5,11 @@
  * nothing secret.
  *   npm run scrape:health [-- --json] [-- --hours 24]
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
+import type { Snapshot } from "../../src/data/types";
+import { coverage, coverageChanges } from "./coverage";
 import type { Ledger } from "../scrape/job";
 import { BUDGET_MS, cadence, everyRun, kindOf, laneOf, noisy, spent24 } from "../scrape/schedule";
 import { cacheDir, loadState, type Lane } from "../scrape/source-cache";
@@ -51,13 +53,28 @@ export function readLedger(): Ledger[] {
   try { return readFileSync(path.join(cacheDir(), "ledger.jsonl"), "utf8").split("\n").filter(Boolean).flatMap((l) => { try { return [JSON.parse(l) as Ledger]; } catch { return []; } }); } catch { return []; }
 }
 
+const readSnapshot = (file: string): Snapshot => JSON.parse(gunzipSync(readFileSync(path.join("data/snapshots", file))).toString("utf8"));
+
+function compareCoverage(latest: Snapshot) {
+  // On main, latest is also archived under its own date. Never compare it with itself.
+  const prior = readdirSync("data/snapshots").filter(f => /^\d{4}-\d{2}-\d{2}\.json\.gz$/.test(f) && f.slice(0, 10) < latest.date).sort().pop();
+  if (!prior) return null;
+  const previous = readSnapshot(prior);
+  return { from: previous.date, to: latest.date, changes: coverageChanges(coverage(previous), coverage(latest)) };
+}
+
 if (process.argv[1]?.endsWith("scrape-health.ts")) {
   const now = Date.now(), args = process.argv.slice(2);
   const hours = Number(args[args.indexOf("--hours") + 1]) || 24;
   const state = loadState();
   const sources = Object.values(state.sources);
   let published = new Map<string, number>();
-  try { published = snapshotFailingSince(JSON.parse(gunzipSync(readFileSync("data/snapshots/latest.json.gz")).toString("utf8"))); } catch { /* not in a checkout */ }
+  let comparison: ReturnType<typeof compareCoverage> = null;
+  try {
+    const latest = readSnapshot("latest.json.gz");
+    published = snapshotFailingSince(latest);
+    comparison = compareCoverage(latest);
+  } catch { /* Missing or unreadable local archive. The cache and ledger are still useful. */ }
   const since = (s: (typeof sources)[number]) => Math.min(s.failingSince ?? s.at, published.get(s.id) ?? Infinity);
   const failing = sources.filter((s) => !s.ok).sort((a, b) => since(a) - since(b))
     .map((s) => ({ id: s.id, file: s.file, since: new Date(since(s)).toISOString(), for: ago(now - since(s)), tries: s.fails ?? 1, error: (s.error ?? "").slice(0, 160) }));
@@ -78,7 +95,7 @@ if (process.argv[1]?.endsWith("scrape-health.ts")) {
   const day = summarize(readLedger(), now - hours * HOUR);
   const scale = 24 / hours, x = (before: number, after: number) => (after > 0 ? `${(before / (after * scale)).toFixed(0)}x` : "n/a");
   const lastBuild = state.lastBuildAt ? ago(now - state.lastBuildAt) : "never", lastPublish = state.lastPublishAt ? ago(now - state.lastPublishAt) : "never";
-  if (args.includes("--json")) { console.log(JSON.stringify({ sources: sources.length, failing, overdue, noisy: noisySources, held, lanes, kinds, cadence: c, lastBuild, lastPublish, day, before: BEFORE })); process.exit(0); }
+  if (args.includes("--json")) { console.log(JSON.stringify({ sources: sources.length, failing, overdue, noisy: noisySources, held, coverage: comparison, lanes, kinds, cadence: c, lastBuild, lastPublish, day, before: BEFORE })); process.exit(0); }
   console.log(`${sources.length} sources in the cache; last build ${lastBuild} ago, last publish ${lastPublish} ago.`);
   console.log(`Checked every 15 min: ${lanes.fast}. Every ${ago(c.sweepMs)}: ${lanes.sweep}. Every ${ago(c.slowMs)}: ${lanes.slow}. Every ${ago(c.heavyMs)}: ${lanes.heavy}. Live (read every ${ago(c.liveMs)}): ${kinds.live}. Of these ${kinds.scrape} are checked by scraping.${c.stretch > 1 ? ` Cadence stretched x${c.stretch} to stay on budget.` : ""}`);
   console.log(failing.length ? `Failing (${failing.length}):\n${failing.map((f) => `  ${f.id.padEnd(22)} for ${f.for.padEnd(9)} (${f.tries} tries, file ${f.file}): ${f.error}`).join("\n")}` : "No source is failing.");
@@ -89,6 +106,14 @@ if (process.argv[1]?.endsWith("scrape-health.ts")) {
     if (kept.length) console.log(`Pages that differ on every load but stay on 15-minute checks, read after each change (${kept.length}): ${kept.join(", ")}.`);
   }
   if (held.length) console.log(`Reads held back because they lost benchmarks (${held.length}): ${held.map((h) => `${h.id} (${h.lost.slice(0, 3).join(", ")}${h.lost.length > 3 ? ", ..." : ""}; ${h.since})`).join("; ")}`);
+  if (!comparison) console.log("Coverage comparison unavailable. Need two readable snapshot dates.");
+  else if (comparison.changes.length) {
+    console.log(`Coverage changes to review (${comparison.from} → ${comparison.to}, details in --json):`);
+    for (const [source, changes] of Map.groupBy(comparison.changes, c => c.source)) {
+      const sample = changes.slice(0, 3).map(c => `${c.benchmark ? c.benchmark + " " : ""}${c.metric} ${c.before} → ${c.after}`);
+      console.log(`  ${source}: ${sample.join(", ")}${changes.length > 3 ? " (+" + (changes.length - 3) + " more)" : ""}`);
+    }
+  }
   if (day.misses.length) console.log(`Changes its page did not announce (now checked by scraping): ${day.misses.join(", ")}`);
   if (!day.runs) console.log(`No scheduled runs in the ledger for the last ${hours} h.`);
   else {
