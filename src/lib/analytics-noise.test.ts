@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { privateAnalyticsLocation, isNoiseException, REPLAY_SAMPLE_RATE, shouldSampleReplay } from "./analytics";
 import { DOM_GUARD_SCRIPT } from "./dom-guard";
 
@@ -28,6 +28,33 @@ describe("session replay sampling", () => {
     expect(shouldSampleReplay(broken, () => 0.01)).toBe(true);
     expect(shouldSampleReplay(broken, () => 0.99)).toBe(false);
   });
+});
+
+it("stops recording on private pages and starts again after them", async () => {
+  vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "test");
+  const page = { location: new URL("https://mypriors.com/rank"), addEventListener: vi.fn(), setTimeout: vi.fn(), sessionStorage: { getItem: () => "0", setItem: vi.fn() } };
+  vi.stubGlobal("window", page);
+  const sdk = { init: vi.fn(), startSessionRecording: vi.fn(), stopSessionRecording: vi.fn() };
+  vi.doMock("posthog-js", () => ({ default: sdk }));
+  vi.resetModules();
+  try {
+    await (await import("./analytics")).startAnalytics();
+    const { before_send: send } = sdk.init.mock.calls[0][1];
+    send({ event: "$rageclick" });
+    expect(sdk.startSessionRecording).toHaveBeenCalledTimes(1);
+    page.location = new URL("https://mypriors.com/sign-in");
+    expect(send({ event: "$pageview" })).toBeNull();
+    expect(send({ event: "$snapshot" })).toBeNull();
+    expect(sdk.stopSessionRecording).toHaveBeenCalledTimes(1);
+    page.location = new URL("https://mypriors.com/rank");
+    expect(send({ event: "$pageview" })).toBeTruthy();
+    expect(sdk.startSessionRecording).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.doUnmock("posthog-js");
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  }
 });
 
 describe("page-translation guard", () => {

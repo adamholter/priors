@@ -65,7 +65,7 @@ let loading: Promise<PostHog> | null = null;
 export function startAnalytics(): Promise<PostHog> | null {
   if (typeof window === "undefined" || !key || privateAnalyticsLocation(window.location) || /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)) return null;
   return loading ??= import("posthog-js").then(({ default: posthog }) => {
-    let recording = false;
+    let recording = false, paused = false;
     const enableReplay = () => {
       if (recording || privateAnalyticsLocation(window.location)) return;
       recording = true;
@@ -91,8 +91,13 @@ export function startAnalytics(): Promise<PostHog> | null {
       // No surveys run here, and their script is 48 KB on every page.
       disable_surveys: true,
       before_send: (event) => {
-        // The app can navigate here after the SDK loaded on a different route.
-        if (privateAnalyticsLocation(window.location)) return null;
+        // The app can navigate here after the SDK loaded on a different route. The pageview of that navigation stops the recorder, so
+        // nothing on a private page waits in its buffer to be sent from the next public one, where it starts again.
+        if (privateAnalyticsLocation(window.location)) {
+          if (recording) { recording = false; paused = true; posthog.stopSessionRecording(); }
+          return null;
+        }
+        if (paused) { paused = false; enableReplay(); }
         if (event?.event === "$exception" && isNoiseException(event.properties)) return null;
         if (event?.event === "$exception" || event?.event === "$rageclick") enableReplay();
         return event;
