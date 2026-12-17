@@ -2,8 +2,7 @@ import { internalMutation, mutation, query, type QueryCtx } from "./_generated/s
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { requestKind, requestStatus } from "./validators";
-import { claimCode } from "./claimRules";
-import { internal } from "./_generated/api";
+import { grantIfAllowed } from "./claims";
 import { cleanRequest, clientKey, DAILY_CAP, fileLimitOf, FILES_DAILY_CAP, isAccountKey, LIMIT_MESSAGE, limitOf, MAX_FILE_BYTES, MAX_FILES, tokenMatches } from "./requestRules";
 
 /**
@@ -62,8 +61,9 @@ export const submit = mutation({
     const claim = cleaned.value.kind === "claim";
     const about = cleaned.value.kind === "bug" ? cleaned.value.benchmarkId : undefined;
     const creator = !!about && !!profile && (await ctx.db.query("benchmarkCreators").withIndex("by_profile", (q) => q.eq("profileId", profile._id)).collect()).some((g) => g.benchmarkId === about);
-    const requestId = await ctx.db.insert("requests", { ...(creator ? { creator } : {}), ...cleaned.value, handle: profile?.handle, client: key, createdAt: now, status: "new", ...(claim && profile ? { code: claimCode(profile.handle) } : {}) });
-    if (claim) await ctx.scheduler.runAfter(0, internal.claims.ring, {});
+    const requestId = await ctx.db.insert("requests", { ...(creator ? { creator } : {}), ...cleaned.value, handle: profile?.handle, client: key, createdAt: now, status: "new" });
+    // A claim from an account with a page is granted now, unless Adam has said no to it before.
+    if (claim) { const r = await ctx.db.get(requestId); if (r) await grantIfAllowed(ctx, r); }
     for (const id of fileIds) await ctx.db.patch(id, { requestId });
     return { ok: true as const };
   },

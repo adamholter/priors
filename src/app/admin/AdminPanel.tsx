@@ -103,13 +103,12 @@ function ClaimCard({ c, name, site, send }: { c: Claim; name: string; site?: str
       <dt>Sent from</dt><dd>{c.sentBy ? <Link href={`/${c.sentBy}` as "/"}>mypriors.com/{c.sentBy}</Link> : "No account"}</dd>
       {c.text && <><dt>Their words</dt><dd className="whitespace-pre-wrap break-words">{c.text}</dd></>}
       {c.url && <><dt>Proof link</dt><dd className="break-all"><Out url={c.url}>{c.url}</Out></dd></>}
-      <dt>Review</dt><dd>{c.review ? <><b className="font-medium">{c.review.codeFound ? "Code found" : "Code not found"} · {SAYS[c.review.verdict]}</b><br />{c.review.notes}</> : "Not reviewed yet"}</dd>
+      {c.review && <><dt>Review</dt><dd><b className="font-medium">{c.review.codeFound ? "Code found" : "Code not found"} · {SAYS[c.review.verdict]}</b><br />{c.review.notes}</dd></>}
     </dl>
     <div className="admin-acts">
       <label className="admin-to"><span>Give access to mypriors.com/</span><input className="inp" aria-label="Priors page to give access to" value={handle} onChange={(e) => setHandle(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30))} placeholder="handle" autoCapitalize="none" spellCheck={false} /></label>
       <Sure className="btn" label={<span className="inline-flex items-center gap-1.5"><IconCheck size={15} stroke={1.8} aria-hidden="true" />Approve</span>} sure={handle ? `Give ${handle} this page` : "Type a handle first"} onDo={() => { if (handle) void send({ do: "approve", id: c.id, handle }); }} />
       <Sure label={<span className="inline-flex items-center gap-1.5"><IconX size={15} stroke={1.8} aria-hidden="true" />Decline</span>} sure="Decline it" onDo={() => void send({ do: "decline", id: c.id })} />
-      <button type="button" className="btn-quiet" onClick={() => send({ do: "recheck", id: c.id })}>Review again</button>
     </div>
   </article>;
 }

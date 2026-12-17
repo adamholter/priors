@@ -92,7 +92,7 @@ export const mine = query({
     const grants = me ? await ctx.db.query("benchmarkCreators").withIndex("by_profile", (q) => q.eq("profileId", me._id)).collect() : [];
     const sent = await ctx.db.query("requests").withIndex("by_client", (q) => q.eq("client", `u:${identity.subject}`)).order("desc").take(50);
     const editable = grants.map((g) => g.benchmarkId);
-    const waiting = sent.flatMap((r) => (r.kind === "claim" && r.status !== "done" && r.benchmarkId && !editable.includes(r.benchmarkId) ? [{ benchmarkId: r.benchmarkId, code: r.code ?? null, url: r.url ?? null, checking: !!r.proofAt && (!r.review || r.proofAt > r.review.at), /** Looked at since the link was given, and left for Adam. */ checked: !!r.review && !!r.proofAt && r.review.at >= r.proofAt, codeFound: r.review?.codeFound ?? false }] : []))
+    const waiting = sent.flatMap((r) => (r.kind === "claim" && r.status !== "done" && r.benchmarkId && !editable.includes(r.benchmarkId) ? [{ benchmarkId: r.benchmarkId }] : []))
       .filter((x, i, all) => all.findIndex((y) => y.benchmarkId === x.benchmarkId) === i);
     return { handle: me?.handle ?? null, editable, waiting };
   },

@@ -20,7 +20,6 @@ export async function POST(req: Request) {
   const id = str(b?.id) as Id<"requests">, handle = str(b?.handle, 40), benchmarkId = str(b?.benchmarkId, 120), status = str(b?.status);
   const act = b?.do === "approve" && id && handle ? { do: "approve" as const, id, handle }
     : b?.do === "decline" && id ? { do: "decline" as const, id }
-    : b?.do === "recheck" && id ? { do: "recheck" as const, id }
     : b?.do === "grant" && benchmarkId && handle ? { do: "grant" as const, benchmarkId, handle }
     : b?.do === "revoke" && benchmarkId && handle ? { do: "revoke" as const, benchmarkId, handle }
     : b?.do === "clear" && benchmarkId ? { do: "clear" as const, benchmarkId }
