@@ -281,6 +281,11 @@ const RESEARCHED: Record<string, BenchmarkSize> = {
 
 /** Hand corrections. Each Artificial Analysis personality board scores one trait: 30 of the 900 questions. */
 const OVERRIDES: Record<string, BenchmarkSize | null> = {
+  // Workability Bench v1: one run per model per scenario.
+  workability: { tasks: 40, runs: 1, url: "https://workabilitybench.com/method.html" },
+  "workability-coding": { tasks: 16, runs: 1, url: "https://workabilitybench.com/method.html" },
+  "workability-knowledge": { tasks: 20, runs: 1, url: "https://workabilitybench.com/method.html" },
+  "workability-writing": { tasks: 4, runs: 1, url: "https://workabilitybench.com/method.html" },
   // SiliconVal v1. A setup can miss a task, and some models have multiple setups.
   siliconval: { tasks: 27, url: "https://siliconval.vercel.app/" },
   "siliconval-ai-ml": { tasks: 17, url: "https://siliconval.vercel.app/" },

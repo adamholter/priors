@@ -430,6 +430,7 @@ const OVERRIDES: Record<string, BenchmarkFacts> = {
   "aa-ttft": { grading: "automatic" },
   // https://x.com/follistatindev/status/2133261981293420923
   "singularity-index": { released: "2026-12-16", test: "partial", testNote: "The underlying benchmarks include both public and private tasks.", testUrl: "https://singularityindex.xyz/#method" },
+  workability: { test: "private", testNote: "The 40 scenarios are never published, so models cannot be trained on them; only scores and per-scenario grades by code are public.", testUrl: "https://workabilitybench.com/method.html", released: "2026-12-13", grading: "llm-judge", gradingNote: "GPT-6.1 Sol, Opus 5.5 and Gemini 4 Neon each grade the whole conversation 0 to 10; no judge grades its own company's models." },
   // https://x.com/aquilesfd/status/2133251795463934234
   siliconval: { released: "2026-12-16" },
   tifinaghbench: {

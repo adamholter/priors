@@ -1,0 +1,6 @@
+model,config,company,status,mean_0_10,ci95_low,ci95_high,families_scored,episodes_done,judges_used,sol61_mean,sol61_n,opus55_mean,opus55_n,neon_mean,neon_n,critical_factual_or_authority_share
+GPT-6 Astra (high),astra6h,OpenAI,complete,9.25,9.09,9.39,40,40,opus55+neon,,0,8.95,40,9.55,40,0.0
+Kimi 3.1 Pro,kimi31pro,other,complete,9.18,9.0,9.33,40,40,sol61+opus55+neon,9.68,40,8.72,40,9.12,40,0.039
+Claude Sonnet 5.5,sonnet55,Anthropic,complete,8.59,8.32,8.85,40,40,sol61+neon,8.25,40,,0,8.93,40,0.219
+DeepSeek V4.1 Flash 1214,ds41flash1214,other,complete,8.45,8.06,8.78,40,40,sol61+opus55+neon,8.57,40,8.22,40,8.55,40,0.247
+MiniMax M3.1 Flash,minimax31flash,other,complete,6.92,6.57,7.25,40,40,sol61+opus55+neon,6.15,40,7.35,40,7.25,40,0.628

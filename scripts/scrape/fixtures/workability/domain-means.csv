@@ -1,0 +1,6 @@
+model,config,E_mean,E_n,K_mean,K_n,S_mean,S_n
+GPT-6 Astra (high),astra6h,9.62,4,9.28,16,9.15,20
+DeepSeek V4.1 Flash 1214,ds41flash1214,9.33,4,8.29,16,8.4,20
+Kimi 3.1 Pro,kimi31pro,9.42,4,9.19,16,9.12,20
+MiniMax M3.1 Flash,minimax31flash,6.08,4,6.5,16,7.42,20
+Claude Sonnet 5.5,sonnet55,9.12,4,8.25,16,8.75,20

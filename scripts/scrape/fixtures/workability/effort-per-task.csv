@@ -1,0 +1,6 @@
+model,config,tasks,output_tokens_mean,output_tokens_median,model_calls_mean,tool_calls_mean
+GPT-6 Astra (high),astra6h,40,2915,2020,8.2,5.3
+Kimi 3.1 Pro,kimi31pro,40,5714,4201,8.9,8.7
+Claude Sonnet 5.5,sonnet55,40,6155,4932,8.7,5.7
+DeepSeek V4.1 Flash 1214,ds41flash1214,40,12899,6208,14.4,14.8
+MiniMax M3.1 Flash,minimax31flash,40,25521,21090,25.7,28.2
