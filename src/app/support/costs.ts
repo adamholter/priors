@@ -7,6 +7,6 @@ export const COSTS: { id: CostId; name: string; usd: number; note: string; detai
   { id: "hosting", name: "Hosting (Vercel)", usd: HOSTING, note: "$70", detail: "Servers and the work of rebuilding the site" },
   { id: "signin", name: "Sign-in (Clerk Pro)", usd: CLERK_PRO, note: "$25", detail: "Keeps you signed in for months instead of 7 days. Funded by supporters" },
   { id: "small", name: "Domain and AI assistant", usd: SMALL, note: "$1", detail: "mypriors.com plus about ten cents of AI" },
-  { id: "analytics", name: "Analytics (PostHog)", usd: POSTHOG, note: "$0", detail: "Page views, selected actions and errors within the free allowance" },
+  { id: "analytics", name: "Analytics (PostHog)", usd: POSTHOG, note: "$0", detail: "Usage stats, errors and some session replays, within the free allowance" },
   { id: "database", name: "Database (Convex)", usd: 0, note: "Free", detail: "On Convex's free plan" },
 ];

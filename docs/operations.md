@@ -131,7 +131,7 @@ Visitors report a bug or ask for a feature, a benchmark or anything else on `/re
 
 Sign-in and admin pages, Clerk returns and URLs with authentication codes or tokens skip analytics startup. The send hook also skips events on these routes after client-side navigation. Private UI such as assistant chats, sign-in fields, admin content, claim details and request forms uses `ph-no-capture`. The recording config masks inputs and disables network header and body collection. The analytics proxy forwards the origin without the referring page URL.
 
-PostHog (US), proxied through `/ingest`. It downloads after the page's load event, once the browser is idle (at the latest 2 seconds after that), or at the first `track()`. A visitor who leaves before then is not counted. Events go through `track()` in `src/lib/analytics.ts`. Priors keeps pageviews, named events and errors. The SDK disables session replay, automatic click tracking, page leaves, heatmaps and Web Vitals. Product Analytics, Session Replay, Error Tracking and Self-driving Inbox have organization-wide $0 billing limits. When a free allowance runs out, data can be missing until the next billing cycle. Signed-in events carry the Clerk user id and name, never the email. `scripts/ops/posthog-dashboard.mjs <project_id>` recreates the dashboard; keys come from the macOS keychain.
+PostHog (US), proxied through `/ingest`. It downloads after the page's load event, once the browser is idle (at the latest 2 seconds after that), or at the first `track()`. A visitor who leaves before then is not counted. Events go through `track()` in `src/lib/analytics.ts`. It collects pageviews, page leaves, clicks, dead clicks, rageclicks, Web Vitals, named events and errors. Session replay is sampled client-side (`REPLAY_SAMPLE_RATE`, 12% of sessions that stay at least 8 seconds, plus any session that hits a crash or rageclick). All of it fits PostHog's free allowance: 1M events and 5,000 recordings a month. From Nov 16 to Dec 16, 2026 the site sent about 862,000 events, which cost nothing, and 25,137 recordings; the bill was recordings past 5,000 ($86) and the Self-driving Inbox ($27). Product Analytics, Session Replay, Error Tracking and Self-driving Inbox have organization-wide $0 billing limits, so if an allowance runs out, that data stops until the next cycle (the 16th). To cut cost, lower the replay rate; turning events off saves nothing. Signed-in events carry the Clerk user id and name, never the email. `scripts/ops/posthog-dashboard.mjs <project_id>` recreates the dashboard; keys come from the macOS keychain.
 
 Missing pages send `page_not_found` when the missing-page view mounts, including streamed responses with status 200. Group by the standard `$pathname`. The event adds no URL fields.
 
@@ -157,6 +157,7 @@ Local storage keys are prefixed `priors:`.
 | `chart:<key>` | Per-chart display preferences |
 | `theme` | Pinned light or dark |
 | `seen-models` | Every model this visitor has been shown, for the New label |
+| `replay` (sessionStorage) | Whether this session is in the PostHog replay sample |
 | `imports` | Benchmarks imported without an account |
 | `request-client` | A random id, made on the first request sent from `/request`, that spaces out requests from one browser |
 | `via` | The profile a visitor arrived from, for the similarity line |
