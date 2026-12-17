@@ -78,14 +78,18 @@ export function replayFrom(s: SourceState, answer: (i: Input) => ProbeResult | u
     // A wall that refused the scraper is not asked again here (probe.ts `refused`): the next full scrape tries it.
     const wall = i.hash.match(/^status (401|403)$/)?.[1];
     if (wall) return { status: Number(wall), body: Buffer.alloc(0), stored: true };
-    const a = immutable(i.url) ? ({ verdict: "same" } as const) : answer(i);
+    const a: ProbeResult | undefined = immutable(i.url) ? { verdict: "same", ms: 0, bytes: 0 } : answer(i);
     if (!a || a.verdict === "unknown") return undefined;
     if (a.verdict === "changed") return a.body ? { status: 200, body: a.body, etag: a.etag, lastModified: a.lastModified, mime: a.mime } : undefined;
+    // The same, in other bytes it already has: a page that names new keys for sealed files, or a file sealed under one
+    // (sealed.ts). Read as it came now, so pages and files match; the kept copies carry the old keys.
+    if (a.body) return { status: 200, body: a.body, etag: a.etag, lastModified: a.lastModified, mime: a.mime, same: true };
     const status = i.hash.match(/^status (\d+)$/)?.[1];
     if (status) return Number(status) >= 200 && Number(status) <= 599 ? { status: Number(status), body: Buffer.alloc(0), stored: true } : undefined;
     let body: Buffer;
     try { body = readFileSync(bodyFile(dir, key)); } catch { return undefined; }
-    if (bodyHash(body, i.strip) !== i.hash) return undefined;
+    // A sealed file's hash is of what it holds, which takes its page's key to see: a 304 said it is the file kept.
+    if (!i.sealed && bodyHash(body, i.strip) !== i.hash) return undefined;
     return { status: 200, body, etag: i.etag, lastModified: i.lastModified, mime: i.mime, stored: true } satisfies Replayed;
   };
 }

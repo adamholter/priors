@@ -18,14 +18,14 @@
  *    scores (aa-weights.ts). If they cannot be reproduced, the composite ships alone and a discovery is raised.
  *  - /trends carries the Progress Index (one IRT capability scale across model generations) in its own manifest.
  */
-import { createDecipheriv, createHash } from "node:crypto";
-import { gunzipSync } from "node:zlib";
 import type { Benchmark, BenchmarkCategory, BenchmarkUnit, RawRow, ScrapeContext, ScrapeResult, Source } from "../../../src/data/types";
 
 import { fitIndexWeights } from "../aa-weights";
 import { resolveAAIdentity } from "../aa-identity";
 import { pendingPreviews } from "../aa-preview";
 import { PERSONALITY_PAIR } from "./aa-personality";
+import { SEAL_KEY, unseal } from "../sealed";
+import { markSealed } from "../fetch-record";
 import { aaProviderRows } from "../../../src/data/providers";
 
 const ORIGIN = "https://artificialanalysis.ai";
@@ -324,13 +324,10 @@ async function fetchDecrypt(m: Manifest): Promise<{ json: Json; text: string }> 
     try {
       const res = await fetch(ORIGIN + m.path, { signal: AbortSignal.timeout(60_000), headers: { "user-agent": UA, accept: "*/*" } });
       if (!res.ok) throw new Error(`${res.status} ${m.path}`);
-      const buf = Buffer.from(await res.arrayBuffer());
-      const key = Buffer.from(m.key, "hex");
-      const iv = createHash("sha256").update(key).digest().subarray(0, 12);
-      const d = createDecipheriv("aes-256-gcm", key, iv);
-      d.setAuthTag(buf.subarray(buf.length - 16));
-      const pt = Buffer.concat([d.update(buf.subarray(0, buf.length - 16)), d.final()]);
-      const text = gunzipSync(pt).toString("utf8");
+      const content = unseal(Buffer.from(await res.arrayBuffer()), m.key);
+      // Compared by what it holds from now on: each render seals it again under a new key (sealed.ts).
+      markSealed(ORIGIN + m.path, content);
+      const text = content.toString("utf8");
       return { json: JSON.parse(text), text };
     } catch (e) { last = e; await new Promise((r) => setTimeout(r, 700 * (i + 1))); }
   }
@@ -377,8 +374,9 @@ const source: Source = {
   id: "aa",
   name: "Artificial Analysis",
   url: `${ORIGIN}/models`,
-  // It reads the AA-PersonalityBench page too, whose opening pair is picked again on every load (sources/aa-personality.ts).
-  strip: PERSONALITY_PAIR,
+  // It reads the AA-PersonalityBench page too, whose opening pair is picked again on every load (sources/aa-personality.ts),
+  // and each render names new keys for the same data files (sealed.ts).
+  strip: `${PERSONALITY_PAIR}|${SEAL_KEY}`,
   async scrape(ctx: ScrapeContext): Promise<ScrapeResult> {
     const raw: Record<string, string> = {};
     const notes: string[] = [];

@@ -9,7 +9,8 @@
 import type * as Http2 from "node:http2";
 import type * as Https from "node:https";
 import type * as Http from "node:http";
-import { bodyHash, inputKey, type Input } from "./fetch-record";
+import { bodyHash, inputKey, sha, type Input } from "./fetch-record";
+import { SEAL_MARK, sealKeys, unseal } from "./sealed";
 
 // Loaded on first use: a run with nothing in its fast lane, or all of it answered 304, should not pay for what it does not touch.
 const builtin = <T>(name: string) => { let m: T | undefined; return () => (m ??= process.getBuiltinModule(name) as T); };
@@ -21,6 +22,9 @@ export interface ProbeResult {
   verdict: Verdict; ms: number; bytes: number; etag?: string; lastModified?: string; /** The body's hash when one was read. */ hash?: string;
   /** The new body, when the address answered with other bytes: the scrape that follows reads it from here instead of asking again. */
   body?: Buffer; mime?: string;
+  /** Keys to sealed files that the page names now (sealed.ts), when it answered with a body that names any. Such a body is
+   * kept even when it compares the same, so a scrape that follows reads the page that matches the files. */
+  keys?: Map<string, string>;
 }
 export interface SourceVerdict { verdict: Verdict; /** The slowest answer (ms). */ ms: number; bytes: number; quick: number; carried?: number }
 export interface ProbeStats { requests: number; notModified: number; bytes: number; unknown: number; connections: number; resumed: number; /** ms from the first request to the first connection and the first answer. */ firstConnect?: number; firstAnswer?: number; t0?: number }
@@ -97,6 +101,8 @@ const pastDeadline = (status: () => number, drop: () => void) => () => {
 };
 type Send = (url: URL, headers: Record<string, string>, signal: AbortSignal) => Promise<Answer>;
 
+/** HTTP/2 flow-control windows (bytes): how much a server may send on one answer, and on the connection, before it waits for us. */
+const STREAM_WINDOW = 8 << 20, SESSION_WINDOW = 64 << 20;
 /** One site's connection: HTTP/2 when offered, else HTTP/1.1 keep-alive. Made on first use. */
 class Site {
   private h2?: Promise<Http2.ClientHttp2Session | null>;
@@ -122,7 +128,11 @@ class Site {
         this.stats.firstConnect ??= Math.round(performance.now() - (this.stats.t0 ?? 0));
         if (socket.isSessionReused()) this.stats.resumed++;
         if (socket.alpnProtocol !== "h2") { socket.destroy(); return resolve(null); } // an HTTP/1.1 server
-        const s = http2().connect(this.origin, { createConnection: () => socket });
+        // Node's default flow-control window is 64 KB for the connection and for each stream: every request at once on one
+        // connection then shares 64 KB per round trip, and Artificial Analysis's 43 MB of pages took 9 to 14 s (1 s over
+        // separate connections). Windows sized for a whole page let each answer arrive as fast as the line allows.
+        const s = http2().connect(this.origin, { createConnection: () => socket, settings: { initialWindowSize: STREAM_WINDOW } });
+        try { s.setLocalWindowSize(SESSION_WINDOW); } catch { /* an older runtime: the default window */ }
         s.once("error", () => { this.h2 = Promise.resolve(null); });
         s.once("goaway", () => { this.h2 = undefined; });
         resolve(s);
@@ -201,17 +211,21 @@ export class Prober {
     return site.send(url, headers, signal);
   };
 
-  /** Whether this input answers differently now. The same input asked twice in a round is asked once. */
-  probe(input: Input): Promise<ProbeResult> {
+  /**
+   * Whether this input answers differently now. The same input asked twice in a round is asked once. A sealed file
+   * (`Input.sealed`) is opened with `seal.keys`, what its source's pages name now; `seal.blind` says one of those pages
+   * did not answer, so a file without a key is unknown rather than changed.
+   */
+  probe(input: Input, seal?: { keys: Map<string, string>; blind: boolean }): Promise<ProbeResult> {
     const key = inputKey(input);
     let p = this.asked.get(key);
-    if (!p) { this.asked.set(key, p = this.ask(input)); void p.then((r) => this.answers.set(key, r)); }
+    if (!p) { this.asked.set(key, p = this.ask(input, seal)); void p.then((r) => this.answers.set(key, r)); }
     return p;
   }
   /** What an input answered this round, once it has. */
   answer(input: Pick<Input, "url" | "headers">): ProbeResult | undefined { return this.answers.get(inputKey(input)); }
 
-  private async ask(input: Input): Promise<ProbeResult> {
+  private async ask(input: Input, seal?: { keys: Map<string, string>; blind: boolean }): Promise<ProbeResult> {
     const t0 = performance.now(), signal = this.stop.signal;
     const done = (verdict: Verdict, extra: Partial<ProbeResult> = {}): ProbeResult => { if (verdict === "unknown") this.stats.unknown++; return { verdict, ms: Math.round(performance.now() - t0), bytes: 0, ...extra }; };
     if (signal.aborted) return done("unknown");
@@ -251,10 +265,22 @@ export class Prober {
       const body = decode(res.body, Array.isArray(enc) ? enc[0] : enc);
       this.stats.bytes += body.length;
       const etag = res.headers.etag, lm = res.headers["last-modified"];
-      const hash = bodyHash(body, input.strip);
       const mime = res.headers["content-type"];
-      return done(hash === input.hash ? "same" : "changed", { bytes: body.length, hash, ...(typeof etag === "string" ? { etag } : {}), ...(typeof lm === "string" ? { lastModified: lm } : {}),
-        ...(hash === input.hash ? {} : { body, ...(typeof mime === "string" ? { mime } : {}) }) });
+      const tags = { ...(typeof etag === "string" ? { etag } : {}), ...(typeof lm === "string" ? { lastModified: lm } : {}) }, typed = typeof mime === "string" ? { mime } : {};
+      if (input.sealed) {
+        // Opened with the key its page names now; other bytes under a new key are the same file if they hold the same.
+        // The body is kept either way: only it opens with the key the fresh page names.
+        const k = seal?.keys.get(url.pathname);
+        let hash: string | undefined;
+        try { if (k) hash = sha(unseal(body, k)); } catch { /* the key does not open it: changed */ }
+        if (!hash && !k && seal?.blind) return done("unknown");
+        return done(hash === input.hash ? "same" : "changed", { bytes: body.length, hash: hash ?? sha(body), ...tags, body, ...typed });
+      }
+      const hash = bodyHash(body, input.strip);
+      const keys = body.includes(SEAL_MARK) ? sealKeys(body.toString("utf8")) : undefined;
+      const named = keys?.size ? { keys, body, ...typed } : undefined;
+      return done(hash === input.hash ? "same" : "changed", { bytes: body.length, hash, ...tags,
+        ...(hash === input.hash ? named ?? {} : { body, ...typed, ...(named ? { keys } : {}) }) });
     } catch {
       // Past the deadline nothing is known. Before it, a failure is an answer of its own: the same as last time only if last time failed too.
       return done(signal.aborted ? "unknown" : input.hash === "status 0" ? "same" : "changed");
@@ -270,13 +296,19 @@ export class Prober {
   async source(inputs: Input[], opts: { now?: number; carryMs?: number; quickMs?: number } = {}): Promise<SourceVerdict> {
     const live = inputs.filter(askable), now = opts.now ?? Date.now();
     if (!inputs.length) return { verdict: "changed", ms: 0, bytes: 0, quick: 0 };
-    const results = await Promise.all(live.map(async (i) => {
-      const r = await this.probe(i);
+    // Sealed files are asked once the pages that name their keys have answered (sealed.ts).
+    const pages = live.filter((i) => !i.sealed), files = live.filter((i) => i.sealed);
+    const asked = await Promise.all(pages.map((i) => this.probe(i)));
+    const seal = { keys: new Map(asked.flatMap((r) => [...(r.keys ?? [])])), blind: asked.some((r) => r.verdict === "unknown") };
+    const got = new Map<Input, ProbeResult>(pages.map((i, k) => [i, asked[k]]));
+    for (const [k, r] of (await Promise.all(files.map((i) => this.probe(i, seal)))).entries()) got.set(files[k], r);
+    const results = live.map((i) => {
+      const r = got.get(i)!;
       if (r.verdict === "same") { i.sameAt = now; if (r.etag) i.etag = r.etag; if (r.lastModified) i.lastModified = r.lastModified; }
       // A lagging signal that moved is taken as the new baseline now: its source is read later, and must not be read twice for one move.
       else if (r.verdict === "changed" && i.lag && r.hash) { i.hash = r.hash; i.bytes = r.bytes; if (!i.strip) { i.etag = r.etag; i.lastModified = r.lastModified; } }
       return r;
-    }));
+    });
     const late = live.filter((_, k) => results[k].verdict === "unknown");
     const carried = late.length > 0 && late.length <= carryLimit(live.length) && late.every((i) => (i.sameAt ?? 0) >= now - (opts.carryMs ?? 0));
     const verdict: Verdict = results.some((r) => r.verdict === "changed") ? "changed" : !late.length || carried ? "same" : "unknown";

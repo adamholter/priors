@@ -27,6 +27,8 @@ export interface Input {
   lag?: boolean;
   /** The answer's content type, for when its kept body is read again (`Recording.keep`). */
   mime?: string;
+  /** A file sealed with a key its page names (sealed.ts): `hash` is of what it holds, opened with the key the page names now. */
+  sealed?: boolean;
 }
 /** A body's hash as probes compare it. */
 export function bodyHash(body: Buffer, strip?: string): string {
@@ -72,7 +74,7 @@ export function flightRows(text: string): string | undefined {
   return rows.sort().join("\n");
 }
 /** An answer already in hand for a request a source is about to make. `stored` says its body is already in the kept bodies. */
-export interface Replayed { status: number; body: Buffer; etag?: string; lastModified?: string; mime?: string; stored?: boolean }
+export interface Replayed { status: number; body: Buffer; etag?: string; lastModified?: string; mime?: string; stored?: boolean; /** Other bytes that the probe found the same (sealed.ts): no change to explain. */ same?: boolean }
 export interface Recording {
   inputs: Map<string, Input>; unprobeable: Set<string>;
   /** Answers already in hand, by input key: a GET that has one is not sent (source-run.ts `replayFrom`). */
@@ -154,6 +156,13 @@ export async function recording<T>(fn: () => Promise<T>, opts: Pick<Recording, "
 }
 export const currentRecording = () => store.getStore();
 
+/** A file the running source opened with a key its page named (sealed.ts): it is compared by what it holds from now on. */
+export function markSealed(url: string, content: Buffer) {
+  const rec = store.getStore();
+  if (!rec) return;
+  for (const i of rec.inputs.values()) if (i.url === url && !i.hash.startsWith("status ")) { i.hash = sha(content); i.sealed = true; delete i.strip; }
+}
+
 /** Marks the running source as not askable again (a local file, a signed-in dashboard). */
 export function markUnprobeable(reason: string) { store.getStore()?.unprobeable.add(reason); }
 
@@ -216,7 +225,7 @@ function installFetchRecorder() {
         ...(res.headers.get("last-modified") ? { lastModified: res.headers.get("last-modified")! } : {}), ...(mime ? { mime } : {}) });
       if (rec.keep && !hit?.stored) {
         const fs = process.getBuiltinModule("node:fs") as typeof import("node:fs");
-        if (hit && (rec.moved?.size ?? 0) < 3 && body.length <= 4_000_000) { try { (rec.moved ??= new Map()).set(key, { url, was: fs.readFileSync(bodyFile(rec.keep, key)), now: body, ...(strip ? { strip } : {}) }); } catch { /* nothing kept to compare with */ } }
+        if (hit && !hit.same && (rec.moved?.size ?? 0) < 3 && body.length <= 4_000_000) { try { (rec.moved ??= new Map()).set(key, { url, was: fs.readFileSync(bodyFile(rec.keep, key)), now: body, ...(strip ? { strip } : {}) }); } catch { /* nothing kept to compare with */ } }
         try { fs.mkdirSync(rec.keep, { recursive: true }); fs.writeFileSync(bodyFile(rec.keep, key), body); } catch { /* not kept: read from the site next time */ }
       }
     }
