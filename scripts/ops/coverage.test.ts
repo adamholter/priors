@@ -38,3 +38,15 @@ it("reports a spike in unmatched labels only between successful reads", () => {
   expect(coverageChanges(sample(10, { unknown: 7 }), next)).toEqual([]);
   expect(coverageChanges(sample(10, { status: "failed" }), next)).toEqual([]);
 });
+
+it("reports a missing board on a successful read unless a new version replaces it", () => {
+  const sources = [{ sourceId: "lab", status: "ok" as const, unknownLabels: [] }];
+  const missing = { sources, benchmarks: [], observations: [] };
+  expect(coverageChanges(sample(20), coverage(missing))).toEqual([
+    { source: "lab", benchmark: "board", metric: "rows", before: 20, after: 0 },
+  ]);
+  expect(coverageChanges(sample(20), coverage({ ...missing, sources: [] }))).toEqual([]);
+  expect(coverageChanges(sample(20), coverage({ ...missing, benchmarks: [
+    { id: "board-v2", sourceId: "lab", versionPolicy: { kind: "fresh", supersedes: "board" } },
+  ] }))).toEqual([]);
+});
