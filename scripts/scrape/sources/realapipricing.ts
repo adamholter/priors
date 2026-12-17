@@ -7,13 +7,14 @@
  * We publish one model-level proxy: the token price on the plan that subsidizes the model most, whoever
  * sells it (Adam, November 18, 2026): the lab's own plans and resellers or harnesses alike (OpenCode Go, Droid, Command
  * Code, …). Plans no longer sold count only when nothing else is, and graded "low" rows only when nothing better exists.
- * Plans sold as a dollar budget at the seller's API rates (Mistral Vibe) come from `BUDGET_PLANS`. The engine divides this by the API list price at the same workload
+ * SemiAnalysis' published figure for a plan and model replaces any other (`semianalysis-plans.ts`). Plans sold as a dollar budget at the seller's API rates (Mistral Vibe) come from `BUDGET_PLANS`. The engine divides this by the API list price at the same workload
  * to get the share of API cost a subscriber pays (`src/data/subscription.ts`).
  */
 import type { Source, ScrapeResult, RawRow } from "../../../src/data/types";
 import { normalizeLabel } from "../../../src/data/normalize";
 import { blendedApiPrice, offPeakOf, planDisplayName, SUBSCRIPTION_BENCHMARK, type PlanCaveat, type SubscriptionDetails, type TokenMix } from "../../../src/data/subscription";
-import { BUDGET_PLANS, FABLE_HALF_CAP, LEGACY_PLANS, type BudgetRates, LIST_PRICES, LIST_PRICES_UNTIL, PLAN_CHANGES, PLAN_MULTIPLES, SUBSIDY_ASSUMPTIONS, SUBSIDY_OVERRIDES, planUsageEstimates } from "./subscription-overrides";
+import { BUDGET_PLANS, FABLE_HALF_CAP, LEGACY_PLANS, type BudgetRates, LIST_PRICES, LIST_PRICES_UNTIL, PLAN_CHANGES, PLAN_MULTIPLES, SUBSIDY_ASSUMPTIONS, planUsageEstimates } from "./subscription-overrides";
+import { PLAN_MEASUREMENTS, type PlanMeasurement } from "./semianalysis-plans";
 
 const SITE = "https://realapipricing.com";
 const REPO = "https://github.com/FeiZhuLulu/real-api-pricing";
@@ -34,7 +35,7 @@ export type Channels = { channels: [string, string][] };
 
 const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 /** Real API Pricing model slugs whose Priors id differs. Gemini 4 Argon was Gemini 4's first tier, so it keeps the bare id. */
-const PRIORS_IDS: Record<string, string> = { "gemini-4-argon": "gemini-4" };
+const PRIORS_IDS: Record<string, string> = { "gemini-4-argon": "gemini-4", "muse-wonder": "aa-muse-wonder" };
 
 /** OpenCode Go: the docs give each plan's fee, the model list each model's monthly dollar limit on each plan. Real API Pricing lags them, so they replace its rows. */
 export const OPENCODE_GO_DOCS = "https://opencode.ai/v2/docs/console/go";
@@ -91,20 +92,25 @@ export function parseOpenCodeGo(html: string, list: { data?: OpenCodeModel[] }, 
 const cheaper = (a: Point, b: Point) => a.real_usd_per_mtok - b.real_usd_per_mtok || (b.price_usd ?? 0) - (a.price_usd ?? 0);
 
 /** One row per model: the plan with the biggest subsidy, with every plan that sells the model in details. */
-export function parseSubscriptions(json: Points, conventions: Conventions, channels: Channels, now = new Date(), stated: Point[] = []): RawRow[] {
+export function parseSubscriptions(json: Points, conventions: Conventions, channels: Channels, now = new Date(), stated: Point[] = [], measurements: PlanMeasurement[] = PLAN_MEASUREMENTS): RawRow[] {
+  const measured = new Map(measurements.map((m) => [m.id, m]));
   const budgetOf = (id: string) => BUDGET_PLANS.find((b) => b.exactIds ? b.models.some((m) => id === `${b.planId}::${m.model}`) : id.startsWith(`${b.planId}::`));
-  const channelOf = (id: string) => budgetOf(id)?.channel ?? channels.channels.find(([prefix]) => id.startsWith(prefix))?.[1];
+  const channelOf = (id: string) => measured.get(id)?.vendor ?? budgetOf(id)?.channel ?? channels.channels.find(([prefix]) => id.startsWith(prefix))?.[1];
   const mixOf = (workload?: string): TokenMix => workload === "anthropic"
     ? { cache: conventions.anthropicTokenMix.cache, input: 0, cacheWrite: conventions.anthropicTokenMix.cacheWrite, output: conventions.anthropicTokenMix.output }
     // Google's own plans, 94% cache reads. Read at the standard 97% they looked about 15% worse than measured (2026-11-24 to 2026-12-16).
     : workload === "gemini" && conventions.geminiTokenMix ? pickMix(conventions.geminiTokenMix)
     : workload === "lowCache" ? pickMix(conventions.lowCacheTokenMix) : pickMix(conventions.standardTokenMix);
   const byModel = new Map<string, Point[]>(), resold = new Map<string, Point[]>();
-  const budgets = budgetPoints(conventions, now).filter((b) => budgetOf(b.id)?.supersedes || !json.points.some((p) => p.id === b.id));
-  const statedIds = new Set([...stated.map((p) => p.id), ...budgets.filter((b) => budgetOf(b.id)?.supersedes).map((b) => b.id)]);
+  const budgets = budgetPoints(conventions, now).filter((b) => !measured.has(b.id) && (budgetOf(b.id)?.supersedes || !json.points.some((p) => p.id === b.id)));
+  const measuredPoints = measurements.map((m): Point => ({
+    id: m.id, plan: m.plan, plan_en: m.plan, billing: "subscription", model: m.model, model_display: m.display, vendor: m.vendor, workload: m.workload, list_price: { ...m.list, currency: "USD" }, price_usd: m.feeUsd, confidence: m.confidence, data_date: m.checked,
+    real_usd_per_mtok: blendedApiPrice(m.list, mixOf(m.workload)) / m.multiple / (m.halfCap ? 2 : 1), ...(m.preliminary ? { preliminary: m.preliminary } : {}), ...(m.halfCap ? { halfCap: true as const } : {}),
+  }));
+  const statedIds = new Set([...measured.keys(), ...stated.map((p) => p.id), ...budgets.filter((b) => budgetOf(b.id)?.supersedes).map((b) => b.id)]);
   // OpenCode's own list is complete, so a model Real API Pricing still shows on Go but OpenCode dropped goes too.
-  for (const p of [...withMultiples(json.points.filter((p) => !statedIds.has(p.id) && !(stated.length && isOpenCodeGo(p.id))).map(changed).map(onSharedLimit)), ...budgets, ...stated]) {
-    if (p.billing !== "subscription" || p.unmetered || !(p.real_usd_per_mtok > 0)) continue;
+  for (const p of [...withMultiples(json.points.filter((p) => !statedIds.has(p.id) && !(stated.length && isOpenCodeGo(p.id))).map(changed).map(onSharedLimit)).filter((p) => !measured.has(p.id)), ...measuredPoints, ...budgets, ...stated]) {
+    if (NOT_ON_PLAN.test(p.id) || p.billing !== "subscription" || p.unmetered || !(p.real_usd_per_mtok > 0)) continue;
     const group = channelOf(p.id) === p.vendor ? byModel : resold;
     (group.get(p.model) ?? group.set(p.model, []).get(p.model)!).push(p);
   }
@@ -143,14 +149,14 @@ export function parseSubscriptions(json: Points, conventions: Conventions, chann
     const rowApi = list ? blendedApiPrice({ cached: list.cached / rate, input: list.input / rate, output: list.output / rate }, mixOf(pick.workload)) : 0;
     // Google's plans are measured at their own mix and resellers of its models at another: a reseller's price moves to the row's mix the same way.
     const ref = list ?? LIST_PRICES[all[0].model], remix = (p: Point) => ref && (p.workload === "gemini") !== (pick.workload === "gemini") ? p.real_usd_per_mtok * blendedApiPrice(ref, mixOf(pick.workload)) / blendedApiPrice(ref, mixOf(p.workload)) : p.real_usd_per_mtok;
-    const priceOf = (p: Point) => budgetOf(p.id)?.listOnly && rowApi > 0 ? shareOf(all, p) * rowApi : remix(p);
+    const priceOf = (p: Point) => (measured.has(p.id) || budgetOf(p.id)?.listOnly) && rowApi > 0 ? shareOf(all, p) * rowApi : remix(p);
     const details: SubscriptionDetails = {
       plan: name(pick), feeUsd: pick.price_usd ?? undefined, confidence: pick.confidence, mix: mixOf(pick.workload), dataDate: pick.data_date ?? undefined, ...(pick.preliminary ? { preliminary: pick.preliminary } : {}),
       ...(list ? { listPrice: { cached: list.cached / rate, input: list.input / rate, output: list.output / rate } } : {}), ...(until ? { listUntil: until.until } : {}),
       plans: [...all].sort(cheaper).map((p) => ({ plan: name(p), feeUsd: p.price_usd ?? undefined, usdPerMtok: priceOf(p), confidence: p.confidence, ...(p.preliminary ? { preliminary: p.preliminary } : {}), ...(p.halfCap ? { halfCap: true as const } : {}) })),
     };
-    const budget = budgetOf(pick.id);
-    rows.push({ benchmarkId: SUBSCRIPTION_BENCHMARK, modelLabel: label, value: pick.real_usd_per_mtok, sourceUrl: budget?.source ?? SITE, note: `${name(pick)}${pick.price_usd ? `, $${pick.price_usd}/month` : ""}; ${pick.confidence} confidence; ${note}${pick.halfCap ? "; Real API Pricing counts only Fable's half of the weekly limit, priced here on the shared limit like Fable 5.2" : ""}${budget ? `; ${budget.note}` : ""}`, details: details as unknown as Record<string, unknown> });
+    const published = measured.get(pick.id), budget = published ? undefined : budgetOf(pick.id);
+    rows.push({ benchmarkId: SUBSCRIPTION_BENCHMARK, modelLabel: label, value: pick.real_usd_per_mtok, sourceUrl: published?.source ?? budget?.source ?? SITE, note: `${name(pick)}${pick.price_usd ? `, $${pick.price_usd}/month` : ""}; ${pick.confidence} confidence; ${note}${published ? `; SemiAnalysis: ${published.multiple.toFixed(1)} times the fee` : ""}${pick.halfCap ? " on Fable's half of the weekly limit, priced here on the shared limit" : ""}${budget ? `; ${budget.note}` : ""}`, details: details as unknown as Record<string, unknown> });
   };
   // Speed tiers and previews ("-fast", "-flashx", "-preview") normalize onto their base model; a
   // price for one must not be shown as the other's, so the label has to survive normalization whole.
@@ -174,16 +180,6 @@ export function parseSubscriptions(json: Points, conventions: Conventions, chann
     add(all, pick, `biggest subsidy of ${count} reseller plan${count === 1 ? "" : "s"}`);
   }
   const idOf = (r: RawRow) => { if (r.identity) return r.identity.modelId; const n = normalizeLabel(r.modelLabel); return n.ok ? n.modelId : undefined; };
-  // Curated figures from published plan allowances replace anything computed for the same model.
-  for (const o of SUBSIDY_OVERRIDES) {
-    const at = rows.findIndex((r) => idOf(r) === o.modelId);
-    if (at >= 0) rows.splice(at, 1);
-    rows.push({
-      benchmarkId: SUBSCRIPTION_BENCHMARK, modelLabel: o.label, value: o.ratio, sourceUrl: o.source, note: `${o.plan}, $${o.feeUsd}/month: ${o.note}`,
-      ...(o.identity ? { identity: o.identity } : {}),
-      details: { plan: o.plan, feeUsd: o.feeUsd, confidence: o.confidence, ratio: o.ratio, ...(o.readings ? { readings: o.readings } : {}), source: o.source, dataDate: o.checked, plans: [] } as unknown as Record<string, unknown>,
-    });
-  }
   // Models no plan sells yet, assumed to match another model's subsidy. `sameAs` makes the engine use that model's share of API
   // price, so the two stay equal even if their list prices differ; the copied token price and mix give the same share without it.
   for (const a of SUBSIDY_ASSUMPTIONS) {
@@ -243,6 +239,9 @@ export function parseSubscriptions(json: Points, conventions: Conventions, chann
   }
   return rows;
 }
+
+/** Claude Pro does not include Fable (SemiAnalysis, October 2026), whatever a sample priced it at. */
+const NOT_ON_PLAN = /^claude_pro::claude-fable/;
 
 /** A half-capped Fable point on the whole weekly limit: the same fee buys twice the tokens' worth of the shared pool. */
 export function onSharedLimit(p: Point): Point {

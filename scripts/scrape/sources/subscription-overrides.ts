@@ -2,68 +2,12 @@ import type { RawRow } from "../../../src/data/types";
 import type { PlanCaveat } from "../../../src/data/subscription";
 
 /**
- * Subsidy figures read straight from a published plan allowance, for models Real API Pricing does not
- * cover. `ratio` is what a subscriber pays as a share of API list price at full use (fee ÷ usage value),
- * so 6× subsidized is 1/6. Free tiers are not listed here: `scripts/scrape/free-tiers.ts` reads them live from OpenCode Zen and OpenRouter. Only figures at roughly 80% confidence or better belong here: a plan page that
- * states the allowance in dollars of usage, or a published measurement of a whole allowance for a model Real API Pricing has no usable row for, checked on `checked`. Each replaces any computed row for the model.
- */
-export interface SubsidyOverride {
-  /** Canonical model id the figure applies to (checked against computed rows). */
-  modelId: string;
-  /** Label the build normalizes, unless `identity` pins the model. */
-  label: string;
-  identity?: RawRow["identity"];
-  plan: string;
-  feeUsd: number;
-  ratio: number;
-  confidence: "high" | "medium";
-  source: string;
-  checked: string;
-  note: string;
-  /** Two honest ways to read the same measurement. The first is the default and is `ratio`; a viewer can switch (Advanced → Subscription plans → plan rate, `planReading` on an index). */
-  readings?: SubsidyReading[];
-}
-
-/** One reading of a curated share of API price. `id` is what an index stores to pick it (`planReading`). */
-export interface SubsidyReading { id: string; name: string; ratio: number; note: string }
-
-/**
  * Claude's Max plans stop Fable at half the weekly limit, and Real API Pricing counts only that half for Fable 5 and 5.1 (the plan's Opus tokens × 0.5
  * ÷ Fable's weight). Priors prices every Fable model on the shared limit by default, as it does Fable 5.2 (Adam, November 11): the other half goes to
  * other models, so these points' token price is halved. The "own" reading multiplies it back to Real API Pricing's figure. Remove a model here if Real
  * API Pricing stops applying the cap to it.
  */
 export const FABLE_HALF_CAP = /^claude_max_(5x|20x)::claude-fable-5(\.1)?$/;
-
-/** Opus 5.5's share of API price on Claude Ultra, from Real API Pricing's measured row. The Fable 5.2 readings are multiples of it. */
-const OPUS_ULTRA_SHARE = 0.015135;
-const FABLE_READINGS: SubsidyReading[] = [
-  {
-    id: "shared", name: "Shared limit", ratio: OPUS_ULTRA_SHARE * 2.4267,
-    note: "A Fable dollar priced at what it burns of the weekly limit it shares with Opus ($14.1 of Fable vs $34.2 of Opus per 1% of the week): 2.4x Opus' rate. Fable stops at half the limit.",
-  },
-  {
-    id: "own", name: "Fable only", ratio: OPUS_ULTRA_SHARE * (3421 / 705),
-    note: "Only the Fable a plan can buy: Fable stops at half the weekly limit, priced as if the other half went unused ($705 of Fable vs $3,421 of Opus a week): 4.9x Opus' rate.",
-  },
-];
-
-export const SUBSIDY_OVERRIDES: SubsidyOverride[] = [
-  {
-    modelId: "aa-muse-wonder", label: "Muse Wonder (Max)", plan: "Command Code Max 10×", feeUsd: 100, ratio: 100 / 150, confidence: "medium", source: "https://commandcode.ai/pricing", checked: "2026-10-14",
-    note: "Max includes $150 of credits, charged at the model's API rate with no markup: 1.5× the fee. Meta's own Muse Code plans publish prompts per 5 hours, not tokens or dollars, so they cannot be priced.",
-    identity: { modelId: "aa-muse-wonder", modelName: "Muse Wonder (Max)", labId: "meta", effort: "max", variantId: "aa-muse-wonder@max", sourceModelId: "aa-muse-wonder", sourceSlug: "muse-wonder" },
-  },
-  // Fable 5.2 (released November 2026) has no adopted Real API Pricing row. Its share is a multiple of Opus 5.5's (1.5135% on Claude Ultra), read two
-  // ways from the same account (FABLE_READINGS). The default, set by Adam on November 11, is the shared-limit reading: people don't spend a $200 plan
-  // only on Fable, so a Fable dollar is priced at what it burns of the weekly limit. Real API Pricing's first sample (pull request 228, Claude Pro,
-  // 7 points of the week) prices Fable 5.2 as if it could use the whole week; Fable is capped at half the week, so that row stays replaced until Real
-  // API Pricing applies the cap. Revisit this entry when it does.
-  {
-    modelId: "claude-fable-5.2", label: "Claude Fable 5.2", plan: "Claude Ultra", feeUsd: 200, ratio: FABLE_READINGS[0].ratio, readings: FABLE_READINGS, confidence: "medium", source: "https://x.com/theo/status/2119960608816988596", checked: "2026-11-11",
-    note: "Measured on one Max 20x (now Ultra) account, 1.1M requests through November 9, 2026. Fable 5.2 stops at half the weekly limit. 1% of the week buys $14.1 of Fable 5.2 at API prices and $34.2 of Opus 5.5, so a Fable dollar uses 2.4 times as much of the shared limit: 2.4 times Opus 5.5's share of API price, the default. Counting only the Fable a plan can buy ($705 a week in its half, against $3,421 for a full week of Opus 5.5) gives 4.9 times, the other reading. Real API Pricing's first sample (Claude Pro, November 9) gives 2.5 and 5.1 times. A second Ultra account read 1.8 and 3.6 times, but it applied a banked Fable reset in its window, which made Fable look cheaper per point of the week, so it is not evidence for the rate.",
-  },
-];
 
 /**
  * Models no plan sells yet, assumed to get another model's subsidy: the same share of API price, on the same
@@ -98,25 +42,11 @@ export interface SubsidyAssumption {
 }
 
 export const SUBSIDY_ASSUMPTIONS: SubsidyAssumption[] = [
-  // Since 2026-11-23 every Gemini model on Antigravity draws on one Gemini pool on every paid plan: Varun Mohan (x.com/_mohansolo/status/2124960419429458207)
-  // gave paid Pro users Carbon, and in the same thread ended Pro's separate Argon bucket, moving its capacity into the general Gemini bucket "so you
-  // can also just use more Argon, Carbon, and (most importantly) Neon". agy states the pool is "consumed proportionally to the cost of the tokens",
-  // and Flash, Hydrogen and Neon measure at the same rate per list-price dollar. Adam's call (November 23): Argon and Carbon get the same share of API
-  // price as every other Google model. Until 2026-11-23 Carbon was Ultra-only at a third of Flash's share (a community reading of $600 of Flash or
-  // $200 of Argon/Carbon a week on Ultra 5x), and Argon's Pro row measured its own small pool.
+  // Argon lists at Carbon's price and has shared its pool since 2026-11-23, when Google folded Pro's separate Argon bucket into the general one
+  // (x.com/_mohansolo/status/2124960419429458207). SemiAnalysis measured Carbon at a third of Neon's and Hydrogen's value on every Google AI plan.
   {
-    modelId: "gemini-4-carbon", label: "Gemini 4 Carbon (max)", sameAs: "gemini-3.8-flash", sameAsName: "Flash", checked: "2026-11-23",
-    note: "Carbon draws on the Gemini pool every Google AI plan shares, Pro included since November 23, 2026, which is used in proportion to the API cost of the tokens, so it gets Flash's share of API price on whichever Google AI plan Flash is priced at, like Hydrogen.",
-  },
-  {
-    modelId: "gemini-4", label: "Gemini 4 Argon (max)", sameAs: "gemini-3.8-flash", sameAsName: "Flash", replaces: true, checked: "2026-11-23",
-    note: "Since November 23, 2026 Argon has no pool of its own on Google AI Pro: its capacity moved into the Gemini pool every plan shares, which is used in proportion to the API cost of the tokens, so Argon gets Flash's share of API price on each plan. Real API Pricing's Pro row for Argon measured the old separate pool.",
-  },
-  // Hydrogen shares the Gemini pool with Flash (agy's /quota lists both in "Gemini Models"; Pro's Argon pool is separate) and, measured
-  // November 16, uses it at exactly Flash's rate per list-price dollar, so it gets Flash's share of API price on every plan. docs/data.md.
-  {
-    modelId: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen (xhigh)", sameAs: "gemini-3.8-flash", sameAsName: "Flash", confidence: "medium", checked: "2026-11-16",
-    note: "Hydrogen draws on the same weekly Gemini pool as Gemini 3.8 Flash, and at the same rate per dollar of API list price: measured on November 16, 2026, Hydrogen used 0.165% to 0.166% of the weekly pool per dollar in five clean runs and Flash 0.167% in three, as Google's agy CLI states (\"Quota is consumed proportionally to the cost of the tokens\"). So Hydrogen gets Flash's share of API price on every plan. On Google AI Pro that share comes from three full weeks of Flash measurement (about $123 of API value a week; Real API Pricing issue 54): about 25 times the fee per four weeks.",
+    modelId: "gemini-4", label: "Gemini 4 Argon (max)", sameAs: "gemini-4-carbon", sameAsName: "Carbon", replaces: true, checked: "2026-12-03",
+    note: "Argon has Carbon's API price and draws on the same Gemini pool, so it gets the share of API price SemiAnalysis measured for Carbon. Real API Pricing's Pro row for Argon measured a separate pool that ended on November 23, 2026.",
   },
 ];
 
@@ -364,20 +294,18 @@ const tencentTokenPlan = (tier: string, feeUsd: number, credits: number): Budget
   ],
 });
 
-/** GPT-6.2 on ChatGPT plans: API dollars per percent of Pro 10x's weekly limit, measured 27 November 2026 (chatgptGpt62 below). */
-export const G62_PER_PERCENT = { astra: (95.5 + 95.9) / 2 / 25, sol: 121.4 / 25 };
+/** GPT-6.2 Astra on ChatGPT plans: API dollars per percent of Pro 10x's weekly limit, measured 27 November 2026 (`chatgptPlusAstra` below). */
+export const G62_ASTRA_PER_PERCENT = (95.5 + 95.9) / 2 / 25;
 
 /**
  * GPT-6.3 Astra (11 December 2026) keeps GPT-6.2 Astra's API prices, and OpenAI gives it 3 times GPT-6.2 Astra's usage on Plus, Pro and Business
- * (openai.com/index/introducing-gpt-6-3-astra; Codex lead Tibo Sottiaux: "3X usage in the paid plans compared to previous Astra models"). Until it
- * is measured, a percent of the weekly limit buys 3 times the API dollars measured for GPT-6.2 Astra on 27 November.
+ * (openai.com/index/introducing-gpt-6-3-astra). SemiAnalysis measured that on Pro 20x; on Plus no one has.
  */
 const ASTRA_LIST = { input: 8, cached: 0.4, output: 40 };
-export const G63_ASTRA_PER_PERCENT = 3 * G62_PER_PERCENT.astra;
 const G63_ASTRA_CAVEAT: PlanCaveat = {
   label: "Preliminary",
-  short: "OpenAI's stated 3x of GPT-6.2 Astra's measured usage; not measured yet",
-  note: "OpenAI gives GPT-6.3 Astra 3 times GPT-6.2 Astra's usage on ChatGPT Plus, Pro and Business, at the same API prices. Priors measured GPT-6.2 Astra on 27 November 2026; GPT-6.3 Astra's figure is that times 3 until it is measured.",
+  short: "OpenAI's stated 3x of GPT-6.2 Astra's measured usage; not measured on Plus yet",
+  note: "OpenAI gives GPT-6.3 Astra 3 times GPT-6.2 Astra's usage on ChatGPT Plus, Pro and Business, at the same API prices. SemiAnalysis measured about 3 times on Pro 20x.",
 };
 
 /**
@@ -437,34 +365,32 @@ export const BUDGET_PLANS: BudgetPlan[] = [
     note: `${500 * n}M input and ${50 * n}M output tokens a month (${125 * n}M and ${12.5 * n}M per rolling 7 days, which a month's use stays under), from deeprelay.ai/pricing. Cached input counts as input at the model's usage factor (1 for DeepSeek V4.1 Flash 1017), so on the standard workload, 97% cache reads, the input cap runs out first. Past a cap calls continue at pay-as-you-go rates. Budgets and rates here are in millions of tokens.`,
     models: [{ model: "deepseek-v4.1-flash-1017", display: "DeepSeek V4.1 Flash 1017", vendor: "DeepSeek", input: 1, cached: 1, output: 1 }],
   })),
+  {
+    planId: "command_code_max", plan: "Command Code Max 10×", channel: "Command Code", feeUsd: 100, budgetUsd: 150, confidence: "medium", source: "https://commandcode.ai/pricing", checked: "2026-10-14", exactIds: true,
+    note: "Max includes $150 of credits, charged at the model's API rate with no markup.",
+    models: [{ model: "muse-wonder", display: "Muse Wonder", vendor: "Meta", input: 4, cached: 0.2, output: 20, list: { input: 4, cached: 0.2, output: 20 } }],
+  },
   devinMax(),
-  ...chatgptGpt62(),
+  chatgptPlusAstra(),
 ];
 
 /**
- * GPT-6.2 Astra and Sol on ChatGPT plans, measured for Priors on 27 November 2026, after OpenAI's billing fix (26 November). Codex shows only the
- * weekly limit, in whole percents. On Adam's ChatGPT Pro 10x ($100) account: unique prompts at low effort through `codex exec`, and one long
- * app-server thread for cache reads, with tokens from Codex's own usage events. OpenAI's credit rate card (developers.openai.com/codex/pricing:
- * Astra 200 / 10 / 1,000 credits per 1M input / cached / output, Sol 50 / 2.5 / 250, both 25 credits per API dollar) prices the tokens:
- *   Astra, uncached: 25 requests, 1.41M input, 3 drops: 95.5 credits ($3.82 at API prices) per percent.
- *   Astra, cached: 131 turns of one 140k-token thread, 18.6M cache reads, 2 drops: 95.9 credits per percent, so cache reads count at the rate card.
- *   Sol, uncached: 52 requests, 4.80M input, 2 drops (26 requests each): 121.4 credits ($4.86) per percent.
- * Budgets and rates here are in percent of Pro 10x's weekly limit, 4 weeks a month as Real API Pricing counts ChatGPT plans. The other plans scale
- * by OpenAI's multiples of Plus (Pro 10x is 10 times, Pro 20x 20, Pro 500 50). Output is assumed to count at the rate card too.
+ * Astra on ChatGPT Plus, the one current ChatGPT figure SemiAnalysis leaves blank. Measured for Priors on 27 November 2026, after OpenAI's billing fix,
+ * on a ChatGPT Pro 10x ($100) account through `codex exec`, priced on OpenAI's credit rate card (200 / 10 / 1,000 credits per 1M input / cached / output,
+ * 25 credits per API dollar): 25 uncached requests took 95.5 credits per percent of the week, 131 turns of one cached 140k-token thread 95.9.
+ * Budgets and rates here are in percent of Pro 10x's weekly limit, 4 weeks a month; Plus is a tenth of Pro 10x by OpenAI's multiples.
  */
-function chatgptGpt62(): BudgetPlan[] {
-  const rows = [["astra", "Astra", { input: 8, cached: 0.4, output: 40 }], ["sol", "Sol", { input: 2, cached: 0.1, output: 10 }]] as const;
-  const plans = [["chatgpt_plus", "ChatGPT Plus", 20, 1], ["chatgpt_pro_10x", "ChatGPT Pro 10x", 100, 10], ["chatgpt_pro_20x", "ChatGPT Pro 20x", 200, 20], ["chatgpt_pro_500", "ChatGPT Pro 500", 500, 50]] as const;
-  return plans.map(([planId, plan, feeUsd, multiple]): BudgetPlan => ({
-    planId, plan, channel: "OpenAI", feeUsd, budgetUsd: 100 * 4 * multiple / 10, confidence: planId === "chatgpt_pro_10x" ? "high" : "medium", source: "https://developers.openai.com/codex/pricing", checked: "2026-11-27", supersedes: true, exactIds: true,
-    note: `Measured for Priors on 27 November 2026, after OpenAI fixed GPT-6.2's launch billing (26 November): on a ChatGPT Pro 10x account, one percent of the weekly limit took $${G62_PER_PERCENT.astra.toFixed(2)} of GPT-6.2 Astra or $${G62_PER_PERCENT.sol.toFixed(2)} of GPT-6.2 Sol at API prices, uncached or cached alike (cache reads count at OpenAI's published credit rates). That is about as many tokens as Real API Pricing measured for GPT-6 Astra, and about two thirds of what it measured for GPT-6.1 Sol. ${planId === "chatgpt_pro_10x" ? "" : `Scaled from Pro 10x by OpenAI's multiple (${multiple} times Plus). `}Four weeks a month. Each figure is good to about 5%.`,
+function chatgptPlusAstra(): BudgetPlan {
+  const rates = (perPercent: number) => ({ list: ASTRA_LIST, input: ASTRA_LIST.input / perPercent, cached: ASTRA_LIST.cached / perPercent, output: ASTRA_LIST.output / perPercent });
+  return {
+    planId: "chatgpt_plus", plan: "ChatGPT Plus", channel: "OpenAI", feeUsd: 20, budgetUsd: 100 * 4 / 10, confidence: "medium", source: "https://developers.openai.com/codex/pricing", checked: "2026-11-27", supersedes: true, exactIds: true,
+    note: `Measured for Priors on 27 November 2026, after OpenAI fixed GPT-6.2's launch billing (26 November): on a ChatGPT Pro 10x account, one percent of the weekly limit took $${G62_ASTRA_PER_PERCENT.toFixed(2)} of GPT-6.2 Astra at API prices. Plus has a tenth of that allowance. Four weeks a month. Good to about 5%.`,
     models: [
-      ...rows.map(([slug, name, list]) => ({ model: `gpt-6.2-${slug}`, display: `GPT 6.2 ${name}`, vendor: "OpenAI", list, input: list.input / G62_PER_PERCENT[slug], cached: list.cached / G62_PER_PERCENT[slug], output: list.output / G62_PER_PERCENT[slug] })),
-      { model: "gpt-6.3-astra", display: "GPT 6.3 Astra", vendor: "OpenAI", list: ASTRA_LIST, input: ASTRA_LIST.input / G63_ASTRA_PER_PERCENT, cached: ASTRA_LIST.cached / G63_ASTRA_PER_PERCENT, output: ASTRA_LIST.output / G63_ASTRA_PER_PERCENT, preliminary: G63_ASTRA_CAVEAT },
+      { model: "gpt-6.2-astra", display: "GPT 6.2 Astra", vendor: "OpenAI", ...rates(G62_ASTRA_PER_PERCENT) },
+      { model: "gpt-6.3-astra", display: "GPT 6.3 Astra", vendor: "OpenAI", ...rates(3 * G62_ASTRA_PER_PERCENT), preliminary: G63_ASTRA_CAVEAT },
     ],
-  }));
+  };
 }
-
 
 /**
  * Devin Max ($200 a month) has only a weekly quota, shown in whole percents. Measured on 23 November 2026 (~/Projects/devin-quota): each model at
@@ -481,7 +407,7 @@ function devinMax(): BudgetPlan {
     ["claude-fable-5.2", "Claude Fable 5.2", "Anthropic", { input: 8, cached: 0.2, output: 40 }, 0.92, 1.38],
     ["claude-haiku-5.5", "Claude Haiku 5.5", "Anthropic", { input: 0.1, cached: 0.01, output: 0.5 }, 0.99, 1.15],
     ["gemini-4-neon", "Gemini 4 Neon", "Google", { input: 3, cached: 0.15, output: 15 }, 0.93, 1.08],
-    ["muse-wonder", "Muse Wonder", "Muse", { input: 4, cached: 0.2, output: 20 }, 0.85, 1.04],
+    ["muse-wonder", "Muse Wonder", "Meta", { input: 4, cached: 0.2, output: 20 }, 0.85, 1.04],
     ["gpt-6.2-astra", "GPT-6.2 Astra", "OpenAI", { input: 8, cached: 0.4, output: 40 }, 0.70, 1.16],
     ["gpt-6.1-terra", "GPT-6.1 Terra", "OpenAI", { input: 1, cached: 0.05, output: 5 }, 0.86, 1.29],
   ];

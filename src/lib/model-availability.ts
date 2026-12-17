@@ -10,7 +10,7 @@ import { beatenOnPlan, counted, isClosedPlan as closed, type Beaten, type Standi
 const PLAN_LISTINGS_ID = "plan-listed-models";
 
 /** One subscription that sells a model. `ratio` is the share of API price its subscribers pay, absent when no one has measured it. */
-export interface PlanOffer { plan: string; feeUsd?: number; ratio?: number; free?: true; assumed?: true; preliminary?: PlanCaveat }
+export interface PlanOffer { plan: string; feeUsd?: number; ratio?: number; free?: true; assumed?: true; halfLimit?: true; preliminary?: PlanCaveat }
 export interface ModelAvailability extends ModelProviders { plans: PlanOffer[] }
 /** A company selling plans. `plans[0]` is its default: a current plan selling its best-ranked models, then the one most models are priced on. */
 export interface SubsidySeller { id: string; name: string; plans: PlanSubsidy[] }
@@ -18,7 +18,7 @@ export interface SubsidySeller { id: string; name: string; plans: PlanSubsidy[] 
  * `multiple` is absent for a model the plan sells but no one has measured. `beatenBy`: a newer version replaces it, or another model on the plan
  * scores at least as high for no more per task (`beatenOnPlan`), so this one is listed but left out of `median`, the median over the plan's other measured models.
  */
-export interface PlanSubsidy { plan: string; feeUsd?: number; median: number; models: { id: string; name: string; lab: string; multiple?: number; assumed?: true; preliminary?: PlanCaveat; beatenBy?: Omit<Beaten, "by"> & { name: string } }[] }
+export interface PlanSubsidy { plan: string; feeUsd?: number; median: number; models: { id: string; name: string; lab: string; multiple?: number; assumed?: true; halfLimit?: true; preliminary?: PlanCaveat; beatenBy?: Omit<Beaten, "by"> & { name: string } }[] }
 
 const median = (xs: number[]) => { if (!xs.length) return 0; const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 /** Peak-hour and blended rows repeat a plan at other rates, and a student price repeats it at another fee. */
@@ -28,7 +28,7 @@ const listed = (plan: string) => !studentBase(plan) && !["peak", "mixed"].includ
 export function plansOf(m: PlanPriceModel): PlanOffer[] {
   // Each plan carries its own confidence: Devin Max measured on GPT-6.2 Sol is not assumed because Sol's ChatGPT price is.
   const assumedIf = (c?: string) => /^(assumed|estimated)/.test(c ?? "") ? { assumed: true as const } : {}, assumed = assumedIf(m.confidence);
-  const paid = new Map(Object.entries(m.plans ?? {}).map(([plan, p]) => [plan, { plan, ...(p.feeUsd != null ? { feeUsd: p.feeUsd } : {}), ratio: p.listRatio ?? p.ratio, ...(p.preliminary ? { preliminary: p.preliminary } : {}), ...(p.confidence !== undefined ? assumedIf(p.confidence) : assumed) }]));
+  const paid = new Map(Object.entries(m.plans ?? {}).map(([plan, p]) => [plan, { plan, ...(p.feeUsd != null ? { feeUsd: p.feeUsd } : {}), ratio: p.listRatio ?? p.ratio, ...(p.halfLimit ? { halfLimit: true as const } : {}), ...(p.preliminary ? { preliminary: p.preliminary } : {}), ...(p.confidence !== undefined ? assumedIf(p.confidence) : assumed) }]));
   const own = m.free ? m.paid : m, name = own && soldAs(own.plan);
   if (own && name && !paid.has(name) && own.ratio > 0) paid.set(name, { plan: name, ...(own.feeUsd != null ? { feeUsd: own.feeUsd } : {}), ratio: own.listRatio ?? own.ratio, ...(own.preliminary ? { preliminary: own.preliminary } : {}), ...assumed });
   const rows = sortOffers([...paid.values()].filter((p) => listed(p.plan) && p.ratio > 0));
@@ -37,11 +37,14 @@ export function plansOf(m: PlanPriceModel): PlanOffer[] {
 const sortOffers = <T extends PlanOffer>(rows: T[]) => rows.sort((a, b) => (a.feeUsd ?? Infinity) - (b.feeUsd ?? Infinity) || a.plan.localeCompare(b.plan));
 
 const cache = new WeakMap<Snapshot, { prices: PlanPrices; offers: Map<string, PlanOffer[]> }>();
-/** Every model's plans: the measured and assumed figures Priors prices with, plus plans a seller lists for a model with no figure yet. */
+/**
+ * Every model's plans: the measured and assumed figures, plus plans a seller lists for a model with no figure yet. Fable is counted on the half of the
+ * weekly limit it may use, as SemiAnalysis publishes it: what the plan can buy. Cost charts price it on the shared limit by default.
+ */
 function plansData(snapshot: Snapshot) {
   let data = cache.get(snapshot);
   if (data) return data;
-  const prices = planPrices(snapshot), offers = new Map(prices.models.map((m) => [m.id, plansOf(m)])), fees = new Map<string, number>(), modelOf = columnsOf(snapshot).modelOf;
+  const prices = planPrices(snapshot, "own"), offers = new Map(prices.models.map((m) => [m.id, plansOf(m)])), fees = new Map<string, number>(), modelOf = columnsOf(snapshot).modelOf;
   for (const list of offers.values()) for (const p of list) if (p.feeUsd != null && !p.free) fees.set(p.plan, p.feeUsd);
   for (const o of observationsOf(snapshot, PLAN_LISTINGS_ID)) {
     const id = modelOf.get(o.variantId) ?? o.variantId.split("@")[0], own = offers.get(id) ?? [], have = new Set(own.map((p) => p.plan));
@@ -102,7 +105,7 @@ export function planSubsidies(snapshot: Snapshot): PlanSubsidy[] {
     const m = models.get(id);
     if (p.free || !m) continue;
     const row = plans.get(p.plan) ?? plans.set(p.plan, { plan: p.plan, feeUsd: p.feeUsd, models: [] }).get(p.plan)!;
-    row.models.push({ id, name: m.name, lab: m.labId, ...(p.ratio ? { multiple: 1 / p.ratio } : {}), ...(p.assumed ? { assumed: true as const } : {}), ...(p.preliminary ? { preliminary: p.preliminary } : {}) });
+    row.models.push({ id, name: m.name, lab: m.labId, ...(p.ratio ? { multiple: 1 / p.ratio } : {}), ...(p.assumed ? { assumed: true as const } : {}), ...(p.halfLimit ? { halfLimit: true as const } : {}), ...(p.preliminary ? { preliminary: p.preliminary } : {}) });
   }
   for (const p of plans.values()) {
     // An older version a newer one replaces goes first (old models a plan still sells cheaply would lift its figure with multiples nobody picks),
@@ -120,6 +123,7 @@ const SELLERS: { id: string; name: string; plans: RegExp; lab?: string }[] = [
   { id: "anthropic", name: "Anthropic", plans: /^Claude\b/, lab: "anthropic" }, { id: "openai", name: "OpenAI", plans: /^ChatGPT\b/, lab: "openai" }, { id: "google", name: "Google", plans: /^Google AI\b/, lab: "google" }, { id: "xai", name: "xAI", plans: /^(SuperGrok|X (Plus|Premium|Super|Ultra))\b/, lab: "xai" },
   { id: "cursor", name: "Cursor", plans: /^Cursor\b/, lab: "cursor" }, { id: "kimi", name: "Kimi", plans: /^Kimi\b/, lab: "moonshot" }, { id: "zhipu", name: "Z.ai", plans: /^GLM\b/, lab: "zhipu" }, { id: "minimax", name: "MiniMax", plans: /^MiniMax\b/, lab: "minimax" },
   { id: "xiaomi", name: "Xiaomi", plans: /^MiMo\b/, lab: "xiaomi" }, { id: "tencent", name: "Tencent", plans: /^Tencent\b/, lab: "tencent" }, { id: "alibaba", name: "Alibaba", plans: /^(阿里云|Alibaba\b|Qwen\b)/, lab: "alibaba" }, { id: "mistral", name: "Mistral", plans: /^Mistral\b/, lab: "mistral" },
+  { id: "meta", name: "Meta", plans: /^Muse Code\b/, lab: "meta" },
   { id: "opencode", name: "OpenCode", plans: /^OpenCode\b/ }, { id: "commandcode", name: "Command Code", plans: /^Command Code\b/ }, { id: "factory", name: "Factory", plans: /^Droid\b/ }, { id: "ollama", name: "Ollama", plans: /^Ollama\b/ },
   { id: "devin", name: "Devin", plans: /^Devin\b/, lab: "cognition" }, { id: "deeprelay", name: "DeepRelay", plans: /^DeepRelay\b/ }, { id: "opendesign", name: "OpenDesign", plans: /^OpenDesign\b/ },
 ];
@@ -141,7 +145,8 @@ export function subsidySellers(snapshot: Snapshot): SubsidySeller[] {
   const out = [...groups.values()].map(({ seller, lab }) => {
     const ranks = (p: PlanSubsidy) => p.models.flatMap((m) => (m.lab === lab ? place.get(m.id) ?? [] : [])).sort((a, b) => a - b);
     const byFee = (a: PlanSubsidy, b: PlanSubsidy) => Number(closed(a.plan)) - Number(closed(b.plan)) || (a.feeUsd ?? Infinity) - (b.feeUsd ?? Infinity) || a.plan.localeCompare(b.plan);
-    const byDefault = (a: PlanSubsidy, b: PlanSubsidy) => Number(closed(a.plan)) - Number(closed(b.plan)) || earlier(ranks(a), ranks(b)) || (lab ? (defaults.get(b.plan) ?? 0) - (defaults.get(a.plan) ?? 0) : 0) || b.models.length - a.models.length || byFee(a, b);
+    const yuan = (p: PlanSubsidy) => Number(/ ¥\d/.test(p.plan));
+    const byDefault = (a: PlanSubsidy, b: PlanSubsidy) => Number(closed(a.plan)) - Number(closed(b.plan)) || yuan(a) - yuan(b) || earlier(ranks(a), ranks(b)) || (lab ? (defaults.get(b.plan) ?? 0) - (defaults.get(a.plan) ?? 0) : 0) || b.models.length - a.models.length || byFee(a, b);
     // Among models with no figure yet, the seller's own best-ranked come first.
     const order = (p: PlanSubsidy) => ({ ...p, models: [...p.models].sort((a, b) => (b.multiple ?? -1) - (a.multiple ?? -1) || Number(b.lab === lab) - Number(a.lab === lab) || (place.get(a.id) ?? Infinity) - (place.get(b.id) ?? Infinity) || a.name.localeCompare(b.name)) });
     const [first, ...rest] = [...seller.plans].sort(byDefault);

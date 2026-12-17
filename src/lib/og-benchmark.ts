@@ -101,7 +101,7 @@ export async function renderBenchmarkCard(full: Snapshot, benchmarkId: string): 
     const X = (c: number) => c <= 0 ? px0 : fx0 + (Math.log10(Math.max(c, 10 ** lo)) - lo) / (hi - lo) * (px1 - fx0);
     const Y = (v: number) => py1 - (v - (ylo - pad)) / (yhi - ylo + 2 * pad) * (py1 - py0);
     out.push(`<text x="${px0}" y="${py0 - 46}" font-family="Inter" font-weight="500" font-size="22" fill="${pal.ink}">Score vs subscription cost per task</text>`);
-    out.push(`<text x="${px0}" y="${py0 - 20}" font-family="JetBrains Mono" font-size="15" fill="${pal.grey}">plan prices where the lab has one (Real API Pricing)</text>`);
+    out.push(`<text x="${px0}" y="${py0 - 20}" font-family="JetBrains Mono" font-size="15" fill="${pal.grey}">plan prices where the lab has one (SemiAnalysis, Real API Pricing)</text>`);
     out.push(`<line x1="${px0}" y1="${py1}" x2="${px1}" y2="${py1}" stroke="${pal.hair}" stroke-width="1.5"/>`);
     if (free) out.push(`<line x1="${px0}" y1="${py0}" x2="${px0}" y2="${py1}" stroke="${pal.hair}" stroke-dasharray="4 4"/><text x="${px0}" y="${py1 + 24}" text-anchor="middle" font-family="JetBrains Mono" font-size="15" fill="${pal.grey}">free</text>`);
     for (let p = Math.ceil(lo); p <= Math.floor(hi); p++) {

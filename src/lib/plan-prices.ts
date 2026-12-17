@@ -11,7 +11,7 @@ export interface PlanPriceModel extends PlanPrice {
   free?: true;
   paid?: PlanPrice;
   /** The model's share on each plan that sells it, by plan name. */
-  plans?: Record<string, { ratio: number; feeUsd?: number; listRatio?: number; preliminary?: PlanCaveat; /** This plan's own confidence: a plan measured on a model whose main figure is assumed is not assumed. */ confidence?: string }>;
+  plans?: Record<string, { ratio: number; feeUsd?: number; listRatio?: number; preliminary?: PlanCaveat; /** Counts only the half of the plan's weekly limit this model may use (the "own" reading). */ halfLimit?: true; /** This plan's own confidence: a plan measured on a model whose main figure is assumed is not assumed. */ confidence?: string }>;
   /** The share read more than one way (Fable 5.2: the shared weekly limit, or only the Fable a plan can buy). The first is `ratio`. */
   readings?: PlanReading[];
 }
@@ -35,10 +35,10 @@ export const soldAs = (plan: string) => currentPlanName(plan.replace(/\s*\(assum
 /**
  * Every model a first-party plan sells, with the share of API price its subscribers pay: the figures
  * behind the cost charts' Subscription pricing, for tools that reprice someone else's API-priced costs
- * (the AA Plus browser extension reads this at `/api/plan-prices`). Models without a plan are absent.
+ * (the AA Plus browser extension reads this at `/api/plan-prices`). Models without a plan are absent. `reading` picks one of `PlanReading`.
  */
-export function planPrices(snapshot: Snapshot): PlanPrices {
-  const withFree = subscriptionPrices(snapshot), paid = subscriptionPrices(snapshot, {}, { free: false });
+export function planPrices(snapshot: Snapshot, reading?: string): PlanPrices {
+  const withFree = subscriptionPrices(snapshot, {}, { reading }), paid = subscriptionPrices(snapshot, {}, { free: false, reading });
   const modelOf = new Map(snapshot.variants.map((v) => [v.id, v.modelId]));
   const slugs = new Map<string, Set<string>>();
   for (const o of snapshot.observations) {
@@ -56,9 +56,9 @@ export function planPrices(snapshot: Snapshot): PlanPrices {
   // One pass per plan a lab sells: what each of that lab's models costs on it.
   const byPlan = new Map<string, NonNullable<PlanPriceModel["plans"]>>();
   for (const lab of options) for (const { plan } of lab.plans) {
-    for (const [id, p] of subscriptionPrices(snapshot, { [lab.labId]: plan }, { free: false })) {
+    for (const [id, p] of subscriptionPrices(snapshot, { [lab.labId]: plan }, { free: false, reading })) {
       if (labOf.get(id) !== lab.labId || soldAs(p.plan) !== soldAs(plan)) continue;
-      (byPlan.get(id) ?? byPlan.set(id, {}).get(id)!)[currentPlanName(plan)] = { ratio: round(p.aaCostRatio ?? p.ratio), ...(p.feeUsd != null ? { feeUsd: p.feeUsd } : {}), confidence: p.confidence, ...(p.preliminary ? { preliminary: p.preliminary } : {}), ...listRatio(p) };
+      (byPlan.get(id) ?? byPlan.set(id, {}).get(id)!)[currentPlanName(plan)] = { ratio: round(p.aaCostRatio ?? p.ratio), ...(p.feeUsd != null ? { feeUsd: p.feeUsd } : {}), confidence: p.confidence, ...(p.preliminary ? { preliminary: p.preliminary } : {}), ...(p.reading === "own" ? { halfLimit: true as const } : {}), ...listRatio(p) };
     }
   }
   const models = snapshot.models.flatMap((m): PlanPriceModel[] => {

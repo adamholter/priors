@@ -17,7 +17,7 @@ import type { Observation, Snapshot } from "./types";
 
 const OWN: Record<string, RegExp> = {
   anthropic: /^Claude\b/, openai: /^ChatGPT\b/, google: /^Google AI\b/, xai: /^(SuperGrok|X (Plus|Premium|Super|Ultra))\b/, cursor: /^Cursor\b/, moonshot: /^Kimi\b/, zhipu: /^GLM\b/,
-  minimax: /^MiniMax\b/, xiaomi: /^MiMo\b/, tencent: /^Tencent\b/, alibaba: /^(Alibaba\b|Qwen\b)/, mistral: /^Mistral\b/,
+  minimax: /^MiniMax\b/, xiaomi: /^MiMo\b/, tencent: /^Tencent\b/, alibaba: /^(Alibaba\b|Qwen\b)/, mistral: /^Mistral\b/, meta: /^Muse Code\b/,
 };
 const POPULAR_RESELLERS = /^(OpenCode Go|Ollama (Pro|Max)|Cursor (Pro|Pro\+|Ultra))$/;
 const NOT_SIMPLE = /legacy|existing subscribers|\((peak|mixed)\)$|\bTeams?\b|\(Student\)|会员|阿里云/;
@@ -35,6 +35,8 @@ export function isCommonPlan(plan: string, labId: string, siblings: readonly str
   if (!OWN[labId]?.test(name)) return false;
   // MiniMax sells a China plan and a global one under one name; the global one is the one most people can buy.
   if (labId === "minimax" && !/\(Global\)$/.test(name) && siblings.some((s) => planDisplayName(s) === `${name} (Global)`)) return false;
+  // Z.ai too: its dollar plans over the yuan ones.
+  if (labId === "zhipu" && / ¥\d/.test(name) && siblings.some((s) => planDisplayName(s) === name.replace(/ ¥.*$/, ""))) return false;
   return true;
 }
 

@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
-import source, { budgetPoints, changed, parseOpenCodeGo, parseSubscriptions, type Channels, type Conventions, type Points } from "./sources/realapipricing";
+import source, { budgetPoints, changed, parseOpenCodeGo, parseSubscriptions as parseAll, type Channels, type Conventions, type Points } from "./sources/realapipricing";
 import { blendedApiPrice, SUBSCRIPTION_BENCHMARK, type SubscriptionDetails } from "../../src/data/subscription";
-import { BUDGET_PLANS } from "./sources/subscription-overrides";
+import { BUDGET_PLANS, G62_ASTRA_PER_PERCENT } from "./sources/subscription-overrides";
+import { PLAN_MEASUREMENTS } from "./sources/semianalysis-plans";
+import { normalizeLabel } from "../../src/data/normalize";
+
+/** Without SemiAnalysis' figures, which replace most of these points and have tests of their own below. */
+const parseSubscriptions = (json: Points, conv: Conventions, ch: Channels, now?: Date, stated?: Points["points"]) => parseAll(json, conv, ch, now, stated, []);
 
 const conventions: Conventions = {
   usdPerCny: 8, standardTokenMix: { cache: 0.97, input: 0.025, output: 0.005 }, lowCacheTokenMix: { cache: 0.85, input: 0.145, output: 0.005 },
@@ -143,7 +148,7 @@ describe("Real API Pricing subscriptions", () => {
   });
   const computed = rows.filter((r) => !(r.details as { source?: string; sameAs?: string }).source && !(r.details as { sameAs?: string }).sameAs && r.sourceUrl !== VIBE);
   it("keeps one row per model, with no metered APIs or unmetered promos", () => {
-    expect(computed.filter((r) => !(r.details as unknown as SubscriptionDetails).listOnly).map((r) => r.modelLabel)).toEqual(["GPT 5.6 Sol", "Claude Opus 5.5", "Claude Fable 5", "GLM 5.3 FlashX", "Gemini 4 Argon", "Grok 4.7", "Grok 4.6", "Grok 4.5", "Hy4", "Hy4 preview", "GPT 6.2 Astra", "GPT 6.2 Sol", "GPT 6.3 Astra", "Qwen3.7 Max"]);
+    expect(computed.filter((r) => !(r.details as unknown as SubscriptionDetails).listOnly).map((r) => r.modelLabel)).toEqual(["GPT 5.6 Sol", "Claude Opus 5.5", "Claude Fable 5", "GLM 5.3 FlashX", "Gemini 4 Argon", "Grok 4.7", "Grok 4.6", "Grok 4.5", "Hy4", "Hy4 preview", "GPT 6.2 Astra", "GPT 6.3 Astra", "Qwen3.7 Max", "Muse Wonder"]);
     expect(row("GPT 5.6 Sol").details).toMatchObject({ plans: [{ plan: "Cursor Ultra, legacy" }, { plan: "ChatGPT Pro 20x" }, { plan: "ChatGPT Pro 500" }, { plan: "ChatGPT Pro 10x" }, { plan: "ChatGPT Plus" }] });
   });
   it("marks Cursor's old plans as legacy, lists them on other labs' models, and never prices those models on them", () => {
@@ -224,75 +229,15 @@ describe("Real API Pricing subscriptions", () => {
     expect(d.preliminary!.short).toBe("From one user's data (@SSHCodes), pending larger-scale data.");
     expect(d.plans[0].preliminary?.credit).toBe("@SSHCodes");
   });
-  it("since November 23 gives Carbon and Argon Flash's share of the shared Gemini pool on every plan, Pro included, and drops Argon's old Pro-pool row", () => {
-    const flash = (id: string, plan: string, v: number, fee: number) => point(`${id}::gemini-3.8-flash`, plan, "Google", v, { model_display: "Gemini 3.8 Flash", price_usd: fee, workload: "lowCache", confidence: id.includes("ultra") ? "low" : "high" });
-    const points = [...payload.points, flash("google_ai_pro_us", "Google AI Pro", 0.0077, 19.99), flash("google_ai_ultra_5x_us", "Google AI Ultra 5x", 0.0077, 99.99), flash("google_ai_ultra_20x_us", "Google AI Ultra 20x", 0.0039, 199.99)];
-    const found = parseSubscriptions({ ...payload, points }, conventions, channels);
-    const flashRow = found.find((r) => r.modelLabel === "Gemini 3.8 Flash")!;
-    for (const label of ["Gemini 4 Carbon (max)", "Gemini 4 Argon (max)", "Gemini 4 Hydrogen (xhigh)"]) {
-      const r = found.find((x) => x.modelLabel === label)!;
-      // The same token price as Flash's row, and `sameAs` so the engine gives it Flash's share of API price on whatever plan Flash is priced at.
-      expect(r.value).toBe(flashRow.value);
-      expect(r.details).toMatchObject({ sameAs: "gemini-3.8-flash", plans: [] });
-      expect((r.details as { poolRate?: number }).poolRate).toBeUndefined();
-    }
-    // Real API Pricing's Argon row measured Pro's old Argon-only pool: it makes way.
-    expect(found.filter((r) => /^Gemini 4 Argon/.test(r.modelLabel))).toHaveLength(1);
+  it("prices Astra on ChatGPT Plus from Priors' own measurement, GPT-6.3 at OpenAI's stated 3 times it", () => {
+    const api = blendedApiPrice({ input: 8, cached: 0.4, output: 40 }, conventions.standardTokenMix), plus = (label: string) => (parseSubscriptions(payload, conventions, channels).find((r) => r.modelLabel === label)!.details as unknown as SubscriptionDetails).plans.find((p) => p.plan === "ChatGPT Plus")!;
+    expect(plus("GPT 6.2 Astra").usdPerMtok).toBeCloseTo(20 * api / (40 * G62_ASTRA_PER_PERCENT), 9);
+    expect(plus("GPT 6.3 Astra").usdPerMtok).toBeCloseTo(plus("GPT 6.2 Astra").usdPerMtok / 3, 9);
+    expect(plus("GPT 6.3 Astra").preliminary?.label).toBe("Preliminary");
   });
-  it("prices GPT-6.2 on ChatGPT plans from Priors' own post-fix measurement, scaled by OpenAI's plan multiples, replacing any Real API Pricing point", () => {
-    const astra = (id: string, plan: string, v: number, fee: number) => point(`${id}::gpt-6-astra`, plan, "OpenAI", v, { model_display: "GPT 6 Astra", price_usd: fee, confidence: "medium" });
-    const old62 = point("chatgpt_pro_10x::gpt-6.2-astra", "ChatGPT Pro 10x", "OpenAI", 0.2, { model_display: "GPT 6.2 Astra", price_usd: 100, data_date: "2026-11-21" });
-    const points = [...payload.points, astra("chatgpt_pro_10x", "ChatGPT Pro 10x", 0.0629, 100), astra("chatgpt_plus", "ChatGPT Plus", 0.1258, 20), old62];
-    const found = parseSubscriptions({ ...payload, points }, conventions, channels);
-    const row62 = found.find((r) => r.modelLabel === "GPT 6.2 Astra")!, d = row62.details as unknown as SubscriptionDetails;
-    // One percent of Pro 10x's week took $3.83 of Astra at API prices; 400 percent a month (4 weeks) for $100.
-    const perPercent = (95.5 + 95.9) / 2 / 25, api = blendedApiPrice({ input: 8, cached: 0.4, output: 40 }, conventions.standardTokenMix);
-    expect(row62.value).toBeCloseTo(100 * api / (400 * perPercent), 9);
-    expect(d).toMatchObject({ plan: "ChatGPT Pro 10x", feeUsd: 100, confidence: "high", dataDate: "2026-11-27", listPrice: { input: 8, cached: 0.4, output: 40 } });
-    expect((d as { sameAs?: string }).sameAs).toBeUndefined();
-    // Plus gives a tenth for a fifth of the fee; Pro 20x and Pro 500 the same share as Pro 10x. Real API Pricing's older Pro 10x point makes way.
-    expect(d.plans.map((p) => p.plan).sort()).toEqual(["ChatGPT Plus", "ChatGPT Pro 10x", "ChatGPT Pro 20x", "ChatGPT Pro 500", "Devin Max"]);
-    expect(d.plans.find((p) => p.plan === "ChatGPT Plus")!.usdPerMtok / row62.value).toBeCloseTo(2, 9);
-    expect(row62.note).toMatch(/Measured for Priors on 27 November 2026/);
-    // Sol: $4.86 a percent, about two thirds of GPT-6.1 Sol's measured tokens.
-    const sol = found.find((r) => r.modelLabel === "GPT 6.2 Sol")!;
-    expect(sol.value).toBeCloseTo(100 * blendedApiPrice({ input: 2, cached: 0.1, output: 10 }, conventions.standardTokenMix) / (400 * 121.4 / 25), 9);
-    // Real API Pricing's other models on the same plan ids stay theirs, without this plan's note.
-    const old = found.find((r) => r.modelLabel === "GPT 6 Astra")!;
-    expect(old.note).not.toMatch(/Measured for Priors/);
-  });
-  it("prices Hydrogen from the shared Gemini pool, keeping Argon's separate Pro quota out of its estimate", () => {
-    const flash = point("google_ai_pro_us::gemini-3.8-flash", "Google AI Pro", "Google", 0.0077450601, { model_display: "Gemini 3.8 Flash", price_usd: 19.99, workload: "lowCache", confidence: "high" });
-    const points = [...payload.points, flash];
-    const found = parseSubscriptions({ ...payload, points }, conventions, channels);
-    expect(found.find((r) => r.modelLabel.startsWith("Gemini 4 Hydrogen"))).toMatchObject({ value: flash.real_usd_per_mtok, details: { sameAs: "gemini-3.8-flash", confidence: "medium", plan: "Google AI Pro (assumed same as Flash)" } });
-    // Argon's own Pro pool is gone (2026-11-23): Argon follows Flash too.
-    expect(found.find((r) => r.modelLabel.startsWith("Gemini 4 Argon"))!.value).toBe(flash.real_usd_per_mtok);
-    // Without a shared-pool measurement, do not silently substitute Argon's unrelated allowance.
-    expect(rows.some((r) => r.modelLabel.startsWith("Gemini 4 Hydrogen"))).toBe(false);
-    const measured = parseSubscriptions({ ...payload, points: [...points, point("google_ai_pro_us::gemini-4-hydrogen", "Google AI Pro", "Google", 0.009, { model_display: "Gemini 4 Hydrogen", price_usd: 19.99 })] }, conventions, channels);
-    expect(measured.filter((r) => r.modelLabel.startsWith("Gemini 4 Hydrogen"))).toMatchObject([{ value: 0.009, details: { plan: "Google AI Pro", confidence: "medium" } }]);
-  });
-  it("drops the assumption once a plan's measurement for the model exists", () => {
-    const measured = parseSubscriptions({ ...payload, points: [...payload.points, point("google_ai_pro_us::gemini-4-carbon", "Google AI Pro", "Google", 0.5, { model_display: "Gemini 4 Carbon", price_usd: 19.99 })] }, conventions, channels);
-    const carbon = measured.filter((r) => r.modelLabel.startsWith("Gemini 4 Carbon"));
-    expect(carbon).toHaveLength(1);
-    expect(carbon[0]).toMatchObject({ value: 0.5, details: { plan: "Google AI Pro", confidence: "medium" } });
-  });
-  it("lets a curated published allowance replace a computed row, as a direct share of API price", () => {
-    expect(row("Muse Wonder (Max)")).toMatchObject({ identity: { modelId: "aa-muse-wonder" }, details: { ratio: 100 / 150 } });
-  });
-  it("prices Fable 5.2 at 2.4 times Opus 5.5's share on Claude Ultra (shared limit) with 4.85 times as the other reading, over a Real API Pricing row that leaves out the half-week cap", () => {
-    expect(row("Claude Fable 5.2")).toMatchObject({ details: { plan: "Claude Ultra", feeUsd: 200, confidence: "medium", dataDate: "2026-11-11" } });
-    expect(row("Claude Fable 5.2").value).toBeCloseTo(0.03673, 5);
-    const uncapped = parseSubscriptions({ ...payload, points: [...payload.points, point("claude_pro::claude-fable-5.2", "Claude Pro", "Anthropic", 0.025575, { model_display: "Claude Fable 5.2", price_usd: 20, workload: "anthropic" })] }, conventions, channels);
-    const fable = uncapped.filter((r) => r.modelLabel === "Claude Fable 5.2");
-    expect(fable).toHaveLength(1);
-    const details = fable[0].details as { ratio?: number; readings?: { id: string; ratio: number }[] };
-    // Default: the shared-limit reading, 2.4267 times Opus 5.5's 1.5135%. The Fable-only reading (4.85 times) is the alternative.
-    expect(details.ratio).toBeCloseTo(0.03673, 5);
-    expect(details.readings?.map((r) => r.id)).toEqual(["shared", "own"]);
-    expect(details.readings?.[1].ratio).toBeCloseTo(0.0734, 4);
+  it("never prices Fable on Claude Pro, which does not include it", () => {
+    const pro = point("claude_pro::claude-fable-5.2", "Claude Pro", "Anthropic", 0.025575, { model_display: "Claude Fable 5.2", workload: "anthropic" });
+    expect(parseSubscriptions({ ...payload, points: [...payload.points, pro] }, conventions, channels).some((r) => r.modelLabel === "Claude Fable 5.2" && /Claude Pro/.test(r.note ?? ""))).toBe(false);
   });
   it("prices Real API Pricing's half-capped Fable points on the shared weekly limit, and leaves other models and other sellers' Fable alone", () => {
     const rows = parseSubscriptions({ ...payload, points: [...payload.points, point("claude_max_20x::claude-fable-5.1", "Claude Max 20x", "Anthropic", 0.115741, { model_display: "Claude Fable 5.1" }), point("droid_max::claude-fable-5.1", "Droid Max", "Anthropic", 0.197941, { model_display: "Claude Fable 5.1" })] }, conventions, channels);
@@ -360,7 +305,9 @@ describe("Real API Pricing subscriptions", () => {
     const ctx = { fetchText: async (url: string) => JSON.stringify(files[url.split("/").pop()!]) } as unknown as Parameters<typeof source.scrape>[0];
     const r = await source.scrape(ctx);
     expect(r.benchmarks[0]).toMatchObject({ id: SUBSCRIPTION_BENCHMARK, unit: "usd", proxy: true, defaultWeight: 0, eligibleForDefault: false, lastUpdated: "2026-10-08" });
-    expect(r.rows.filter((x) => !(x.details as unknown as SubscriptionDetails | undefined)?.listOnly)).toHaveLength(8 + 7 + 2 + 1 + 3 + 2 + 3); // + Grok 4.7, 4.6 and 4.5 on the X Subscription budgets. + the Qwen plan usage rows, added even before a plan row exists. // Carbon is absent without a Flash Ultra measurement. + Mistral Vibe Pro's rows (four Mistral models, GLM 5.2, GLM 5.3 Flash, DeepSeek V4.1 Flash 1017), Tencent Token Plan's Hy4 and Hy4 preview, Fable 5.2's measured share, GPT-6.2 Astra and Sol on ChatGPT plans (measured for Priors), GPT-6.3 Astra at OpenAI's 3x of GPT-6.2 Astra. Hydrogen is absent without a Flash shared-pool measurement
+    const ids = r.rows.map((x) => { const n = normalizeLabel(x.modelLabel); return n.ok ? n.modelId : x.modelLabel; });
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toEqual(expect.arrayContaining(["claude-opus-5.5", "claude-fable-5.2", "aa-muse-wonder", "kimi-k3.1", "gemini-4-carbon"]));
     expect(Object.keys(r.raw)).toEqual(["points.json", "conventions.json", "channel-colors.json"]);
   });
 });
@@ -410,10 +357,10 @@ describe("Devin Max, measured for Priors", () => {
     expect(1 / share(row)).toBeCloseTo(435 * 1.25 / 200, 6);
     expect((row.details as unknown as SubscriptionDetails).plan).toBe("Claude Max 5x");
   });
-  it("joins the plans of GPT-6.2 Astra beside its measured ChatGPT plans, at its own list price and mix, without changing its price", () => {
-    const found = parseSubscriptions(payload, conventions, channels);
+  it("joins the plans of GPT-6.2 Astra beside its ChatGPT plans, at its own list price and mix, without changing its price", () => {
+    const found = parseAll(payload, conventions, channels);
     const row62 = found.find((r) => r.modelLabel === "GPT 6.2 Astra")!, d = row62.details as unknown as SubscriptionDetails;
-    expect(d.plan).toBe("ChatGPT Pro 10x");
+    expect(d.plan).toBe("ChatGPT Pro 20x");
     // GPT-6.2 Astra: one percent of the week bought $0.70 to $1.16.
     expect(blendedApiPrice(d.listPrice!, d.mix) / d.plans.find((p) => p.plan === "Devin Max")!.usdPerMtok).toBeCloseTo(435 * 0.93 / 200, 6);
     // A model with nothing else gets a row that counts only when Devin Max is picked (GPT-6.1 Terra: one percent bought $0.86 to $1.29).
@@ -445,14 +392,25 @@ describe("The X Subscription", () => {
   });
 });
 
-describe("GPT-6.3 Astra on ChatGPT plans", () => {
-  it("gets 3 times GPT-6.2 Astra's measured usage, marked preliminary", async () => {
-    const { BUDGET_PLANS, G62_PER_PERCENT, G63_ASTRA_PER_PERCENT } = await import("./sources/subscription-overrides");
-    expect(G63_ASTRA_PER_PERCENT).toBeCloseTo(3 * G62_PER_PERCENT.astra, 10);
-    const pro = BUDGET_PLANS.find((p) => p.planId === "chatgpt_pro_10x")!;
-    const m62 = pro.models.find((m) => m.model === "gpt-6.2-astra")!, m63 = pro.models.find((m) => m.model === "gpt-6.3-astra")!;
-    expect(m62.input / m63.input).toBeCloseTo(3, 10);
-    expect(m63.preliminary?.label).toBe("Preliminary");
+describe("SemiAnalysis' published figures", () => {
+  // An upstream point for a plan it covers, a reseller's and a time-of-day yuan plan's beside it.
+  const rows = parseAll({ ...payload, points: [...payload.points.filter((p) => !p.id.startsWith("glm")), point("droid_max::claude-opus-5.5", "Droid Max", "Anthropic", 0.1, { model_display: "Claude Opus 5.5", price_usd: 200 })] }, conventions, channels);
+  const detailsOf = (display: string) => { const n = normalizeLabel(display), id = n.ok && n.modelId; return rows.filter((r) => { const m = normalizeLabel(r.modelLabel); return m.ok && m.modelId === id; }).map((r) => r.details as unknown as SubscriptionDetails); };
+  it("gives every published plan and model exactly its multiple, once", () => {
+    expect(new Set(PLAN_MEASUREMENTS.map((m) => m.id)).size).toBe(PLAN_MEASUREMENTS.length);
+    for (const m of PLAN_MEASUREMENTS) {
+      const found = detailsOf(m.display), plans = found.flatMap((d) => d.plans.filter((p) => p.plan === m.plan));
+      expect([found.length, plans.length], m.id).toEqual([1, 1]);
+      // Fable's price is on the shared weekly limit; counting only the half it may use gives the published figure.
+      expect(blendedApiPrice(found[0].listPrice!, found[0].mix) / plans[0].usdPerMtok / (m.halfCap ? 2 : 1), m.id).toBeCloseTo(m.multiple, 6);
+    }
+  });
+  it("keeps the plans it does not cover", () => expect(detailsOf("Claude Opus 5.5")[0].plans.map((p) => p.plan)).toEqual(expect.arrayContaining(["Claude Team Premium", "Droid Max", "Devin Max"])));
+  it("gives Argon Carbon's share, in place of the Pro pool that ended", () => {
+    expect(rows.filter((r) => /^Gemini 4 Argon/.test(r.modelLabel))).toMatchObject([{ details: { sameAs: "gemini-4-carbon", plans: [] } }]);
+  });
+  it("says where a figure is worked out rather than published", () => {
+    expect(PLAN_MEASUREMENTS.filter((m) => m.preliminary).map((m) => m.id)).toEqual(["chatgpt_pro_10x::gpt-6.3-astra", "chatgpt_pro_500::gpt-6.3-astra", "claude_max_20x::claude-haiku-5.5"]);
   });
 });
 
