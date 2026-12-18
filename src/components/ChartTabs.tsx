@@ -21,8 +21,10 @@ function useCharts(b: ChartsModel, pick?: (entries: Entry[]) => Entry[]) {
   const timeSource = result.timeSource;
   const basis = effectiveBasis(active.costBasis, hasSubscriptionPrices(snapshot));
   const panels = useMemo(() => metricPanels(snapshot, metricRanked, timeSource, metricEstimated), [snapshot, metricRanked, timeSource, metricEstimated]);
-  const radar = useMemo(() => strengths ?? { ranked: metricRanked, benchmarks: result.benchmarks, config: active }, [strengths, metricRanked, result.benchmarks, active]);
+  const scoring = b.scoring ?? active;
+  const radar = useMemo(() => strengths ?? { ranked: metricRanked, benchmarks: result.benchmarks, config: scoring }, [strengths, metricRanked, result.benchmarks, scoring]);
   const hasStrengths = radarReady(radar.benchmarks);
+  const strong = useMemo(() => hasStrengths ? strengthsSummary(radar, snapshot) : null, [hasStrengths, radar, snapshot]);
   const summaries = useMemo(() => {
     const contenders = contendersOf(metricRanked), map = new Map<string, Summary>();
     const cost = metricSummary({ id: "cost", title: "Cost per task", chart: costChartFor(basis), rows: costRanked }, paretoMode, snapshot, contenders);
@@ -31,10 +33,9 @@ function useCharts(b: ChartsModel, pick?: (entries: Entry[]) => Entry[]) {
       const s = metricSummary({ id: p.id, title: p.title, chart: p.chart, speed: p.speed, rows: tierable(p.id, p.speed, timeSource) ? speedRanked : metricRanked }, paretoMode, snapshot, contenders);
       if (s) map.set(p.id, s);
     }
-    const strong = hasStrengths ? strengthsSummary(radar, snapshot) : null;
     if (strong) map.set("strengths", strong);
     return map;
-  }, [panels, metricRanked, costRanked, speedRanked, basis, timeSource, paretoMode, snapshot, hasStrengths, radar]);
+  }, [panels, metricRanked, costRanked, speedRanked, basis, timeSource, paretoMode, snapshot, strong]);
   const entries = useMemo(() => {
     const list: Entry[] = [{ id: "cost", title: "Cost per task", desc: "", anchor: "cost" }, ...panels.map((p) => ({ id: p.id, title: p.title, desc: p.desc, anchor: anchorOf(p.title), panel: p }))];
     if (hasStrengths) list.splice(list.findIndex((e) => e.id === "tpt") + 1, 0, { id: "strengths", title: "Strengths", desc: `each model's shape across the ${radar.benchmarks.length} benchmarks in this index`, anchor: "strengths" });
