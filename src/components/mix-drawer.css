@@ -45,3 +45,9 @@
   .builder .cl-drawer:has(.bench-sheet) { z-index: 46; }
 }
 @media (prefers-reduced-motion: reduce) { .cl-drawer { animation: none; } }
+
+.mix-compare { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 34px; font-size: 13px; color: var(--indigo); touch-action: none; user-select: none; -webkit-touch-callout: none; }
+.mix-compare:disabled { color: var(--grey); cursor: default; }
+.mix-compare[aria-pressed="true"] { color: var(--ink); }
+.mix-compare kbd { font: 11px var(--font-mono); color: var(--ink-2); }
+@media (pointer: coarse) { .mix-compare { min-height: 44px; } .mix-compare kbd { display: none; } }
