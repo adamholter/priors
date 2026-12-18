@@ -17,10 +17,11 @@ const board = z.object({
   runs: z.array(z.tuple([index, index, score, metric, metric])).min(1), // entry, task, score, API dollars, seconds
 });
 type Board = z.infer<typeof board>;
-// By model group: the effort its runs used, and the author's estimates for the others. `est` is [score, margin], `cost` and
-// `time` are multiples of the runs' own.
+// By model group (the page's `EFF`): the effort its runs used, and the author's estimates for the others. `score` is the
+// estimate at each effort on the board's scale, `cost` and `time` are multiples of the runs' own. Until 2026-12-17 the page
+// called it `EST` and gave each score as [score, margin]; the margins are gone.
 const multiples = z.record(z.string(), z.number().positive());
-const efforts = z.record(z.string(), z.object({ base: z.string(), ladder: z.array(z.string()).min(1), est: z.record(z.string(), z.tuple([z.number().min(-100).max(100), z.number().nonnegative()])), cost: multiples, time: multiples }));
+const efforts = z.record(z.string(), z.object({ base: z.string(), ladder: z.array(z.string()).min(1), score: z.record(z.string(), z.number().min(-100).max(100)), cost: multiples, time: multiples }));
 type Run = Board["runs"][number];
 type Entry = Board["entries"][number] & { runs: Map<number, Run> };
 
@@ -79,9 +80,13 @@ export function parseSiliconVal(html: string): ScrapeResult {
     if (!data.cats[c] || !data.tiers[t]) throw new Error("SiliconVal: invalid task classification");
     return { id, domain: data.cats[c], tier: data.tiers[t], weight, human };
   });
-  const published = html.match(/\bconst\s+EST\s*=\s*(\{[\s\S]*?\})\s*;/)?.[1];
+  const published = html.match(/\bconst\s+EFF\s*=\s*(\{[\s\S]*?\})\s*;/)?.[1];
   if (!published) throw new Error("SiliconVal: missing reasoning efforts");
   const ladders = efforts.parse(JSON.parse(published));
+  for (const [name, l] of Object.entries(ladders)) {
+    const gap = [l.base, ...l.ladder].find((k) => l.score[k] == null || l.cost[k] == null || l.time[k] == null);
+    if (gap) throw new Error(`SiliconVal: no estimate for ${name} at ${gap}`);
+  }
   const entries = data.entries.map((e) => ({ ...e, runs: new Map<number, Run>() }));
   for (const run of data.runs) {
     const [e, t] = run;
@@ -140,17 +145,17 @@ export function parseSiliconVal(html: string): ScrapeResult {
       rows.push(row);
       // Estimates exist for the overall score only: the page's category views repeat the same shift, and solve rate has none.
       if (id !== ID || !ladder) continue;
-      const base = toPoints(ladder.est[ladder.base][0], room);
+      const base = toPoints(ladder.score[ladder.base], room);
       for (const level of ladder.ladder) {
         if (level === ladder.base) continue;
-        const at = EFFORT_WORDS[level], [estimate, margin] = ladder.est[level];
+        const at = EFFORT_WORDS[level], estimate = ladder.score[level];
         if (!at) throw new Error(`SiliconVal: unknown effort ${level}`);
         // As the page does it: the estimate's distance from the model's own rounded score, in task points, added to the unrounded one.
         const costUsd = row.costUsd != null ? row.costUsd * ladder.cost[level] / ladder.cost[ladder.base] : undefined;
         const seconds = row.durationSec != null ? row.durationSec * ladder.time[level] / ladder.time[ladder.base] : undefined;
         rows.push({
           modelLabel, benchmarkId: id, sourceUrl: SITE, labHint: row.labHint, effort: at,
-          estimated: true, note: `score estimated by the author from its runs at ${ladder.base}, ±${margin}`,
+          estimated: true, note: `score estimated by the author from its runs at ${ladder.base}`,
           value: toScore(toPoints(row.value, room) + toPoints(estimate, room) - base, room),
           ...(costUsd != null ? { costUsd } : {}), ...(seconds != null ? { durationSec: seconds } : {}),
           ...(row.identity ? { identity: { ...row.identity, effort: at, variantId: `${row.identity.modelId}@${at}` } } : {}),

@@ -1,5 +1,5 @@
 import type { Benchmark, BenchmarkCategory, RawRow, ScrapeResult, Source } from "../../../src/data/types";
-import { fetchValsDisplayNames, loadValsBenchmarkView, parseValsBenchmarkView, valsDisplayName, VALS_ORIGIN } from "./_vals";
+import { fetchValsDisplayNames, loadValsBenchmarkView, parseValsBenchmarkView, valsDisplayName, VALS_ORIGIN, VALS_STRIP } from "./_vals";
 
 const INDEX_URL = `${VALS_ORIGIN}/benchmarks`;
 const SOURCE_ID = "vals-archived";
@@ -253,6 +253,7 @@ const source: Source = {
   id: SOURCE_ID,
   name: "VALS AI archived benchmarks",
   url: INDEX_URL,
+  strip: VALS_STRIP,
   async scrape(ctx): Promise<ScrapeResult> {
     const catalogue = await ctx.fetchText(INDEX_URL);
     const listed = parseBenchmarkCatalogue(catalogue);

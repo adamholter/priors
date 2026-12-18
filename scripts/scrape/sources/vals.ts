@@ -1,5 +1,5 @@
 import type { Benchmark, Effort, RawRow, ScrapeResult, Source } from "../../../src/data/types";
-import { loadValsView, valsConstantsUrl } from "./_vals";
+import { loadValsView, valsConstantsUrl, VALS_STRIP } from "./_vals";
 
 const ORIGIN = "https://www.vals.ai";
 
@@ -263,6 +263,7 @@ const source: Source = {
   id: "vals",
   name: "VALS AI Benchmarks",
   url: ORIGIN + "/benchmarks",
+  strip: VALS_STRIP,
   async scrape(ctx): Promise<ScrapeResult> {
     const pages: { definition: PageDefinition; url: string; html: string; page: ParsedValsPage }[] = [];
     for (let start = 0; start < PAGES.length; start += 4) {

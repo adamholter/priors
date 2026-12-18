@@ -1,3 +1,5 @@
+import { bodyHash, noiseIn } from "../fetch-record";
+import { VALS_STRIP } from "./_vals";
 import { describe, expect, it } from "vitest";
 import type { ScrapeContext } from "../../../src/data/types";
 import source, { parseValsBenchmarkPage } from "./vals";
@@ -157,5 +159,16 @@ describe("VALS benchmark source", () => {
   it("fails when the advertised model count no longer matches overall scores", () => {
     expect(() => parseValsBenchmarkPage(pageHtml("legal_research", { total_models: 3 }), "legal_research"))
       .toThrow(/model count mismatch|overall scores do not cover/);
+  });
+});
+
+describe("Vals deploys", () => {
+  it("compares a page without the script names each deploy renames, but not without its data file or text", () => {
+    const page = (script: string, dpl: string, data = "benchmark_view_ioi.Bz-DZwtu.json", text = "GPT-6.3 Astra 61.5") =>
+      Buffer.from(`<script src="/_astro/page.${script}.js"></script><script src="/_astro/ClientRouter.astro_astro_type_script_index_0_lang.${script}.js?dpl=dpl_${dpl}"></script><x props="&quot;/_astro/${data}"></x><td>${text}</td>`);
+    const before = page("DiUffism", "5fiur7euhv8yeC3ZnT6ttwrdMxrY"), strip = noiseIn(before, VALS_STRIP);
+    expect(bodyHash(page("B-36AOzL", "JCTu4WfygWByxUwowEtGJNenvu1L"), strip)).toBe(bodyHash(before, strip));
+    expect(bodyHash(page("DiUffism", "5fiur7euhv8yeC3ZnT6ttwrdMxrY", "benchmark_view_ioi.Qq1-x9Zz.json"), strip)).not.toBe(bodyHash(before, strip));
+    expect(bodyHash(page("DiUffism", "5fiur7euhv8yeC3ZnT6ttwrdMxrY", undefined, "GPT-6.3 Astra 62.0"), strip)).not.toBe(bodyHash(before, strip));
   });
 });

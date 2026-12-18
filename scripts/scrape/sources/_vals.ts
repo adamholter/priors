@@ -3,6 +3,14 @@ import type { Benchmark, BenchmarkCategory, BenchmarkUnit, RawRow, ScrapeResult,
 
 export const VALS_ORIGIN = "https://www.vals.ai";
 
+/**
+ * Vals redeploys its site several times a day (8 to 10 deploys on 2026-12-17). Each deploy gives its scripts new hashed
+ * names (`/_astro/page.DiUffism.js`), so every Vals page looked changed and was read again though its scores, rows and model
+ * names (all in the page text) were not. The deploy id itself (`dpl_...`) is already in `NOISE`. The data file
+ * (`benchmark_view_*.json`) keeps its hashed name across deploys, so a data change still shows.
+ */
+export const VALS_STRIP = String.raw`\.[A-Za-z0-9_-]{8}\.js\b`;
+
 export interface ValsSourceConfig {
   sourceId: string;
   slug: string;
@@ -375,6 +383,7 @@ export function createValsSource(config: ValsSourceConfig): Source {
     id: config.sourceId,
     name: config.name,
     url,
+    strip: VALS_STRIP,
     async scrape(ctx): Promise<ScrapeResult> {
       const html = await ctx.fetchText(url);
       const view = await loadValsBenchmarkView(html, config.payloadSlug ?? config.slug, (target) => ctx.fetchText(target));
