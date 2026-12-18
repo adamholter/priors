@@ -67,11 +67,20 @@ export type OnboardingModel = Pick<Model, "id" | "name" | "labId" | "kind" | "re
 export type OnboardingBenchmark = Pick<Benchmark, "id" | "name" | "shortName" | "category" | "proxy">;
 export interface OnboardingSnapshot { date: string; generatedAt: string; labs: Lab[]; models: OnboardingModel[]; benchmarks: OnboardingBenchmark[] }
 
+/**
+ * Drops keys with no value. React writes an undefined prop into the page as `"key":"$undefined"`, so the 1,300 models and benchmarks sent to
+ * /rank spent 50 KB on price tiers, proxies and dates they do not have, which took the page past its 450 KB limit on 2026-12-18.
+ */
+export function defined<T extends object>(row: T): T {
+  for (const key in row) if (row[key] === undefined) delete row[key];
+  return row;
+}
+
 export function onboardingSnapshot(snapshot: Snapshot, modelIds: Iterable<string>): OnboardingSnapshot {
   const keep = new Set(modelIds);
   return {
     date: snapshot.date, generatedAt: snapshot.generatedAt, labs: snapshot.labs,
-    models: snapshot.models.filter((m) => keep.has(m.id)).map(({ id, name, labId, kind, releaseDate, priceTier, reasoning }) => ({ id, name, labId, kind, releaseDate, priceTier, reasoning })),
-    benchmarks: snapshot.benchmarks.map(({ id, name, shortName, category, proxy }) => ({ id, name, shortName, category, proxy })),
+    models: snapshot.models.filter((m) => keep.has(m.id)).map(({ id, name, labId, kind, releaseDate, priceTier, reasoning }) => defined({ id, name, labId, kind, releaseDate, priceTier, reasoning })),
+    benchmarks: snapshot.benchmarks.map(({ id, name, shortName, category, proxy }) => defined({ id, name, shortName, category, proxy })),
   };
 }

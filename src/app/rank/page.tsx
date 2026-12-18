@@ -9,7 +9,7 @@ import { loadMixLibrary, loadSnapshot } from "@/data/load";
 import { rankingEvidence } from "@/onboarding/evidence";
 import { Onboarding } from "@/onboarding/Onboarding";
 import { PageTransition } from "@/components/PageTransition";
-import { onboardingSnapshot } from "@/data/client-snapshot";
+import { defined, onboardingSnapshot } from "@/data/client-snapshot";
 import { defaultScoreMix, defaultLineup, PRIORS_MIX_COOKIE, savedMix } from "@/onboarding/defaults";
 import { benchmarkQuality } from "@/onboarding/quality";
 import { defaultConfig } from "@/engine";
@@ -54,5 +54,5 @@ export default async function Rank() {
   const introTotal = introWeights.reduce((sum, [, v]) => sum + v, 0);
   const introMix = introWeights.map(([id, v]) => { const b = snapshot.benchmarks.find((x) => x.id === id); return { name: b?.shortName ?? b?.name ?? id, share: v / introTotal }; });
   // The lineup dialog offers observed models; the saved order it restores is checked against the same list.
-  return <PageTransition><Onboarding introMix={introMix} snapshot={onboardingSnapshot(snapshot, [...observedModelIds, ...lineup])} lineup={lineup} quality={quality.map(({ id, score, recency, saturation, objectivity, preferred, releaseDate, dateConfidence, sourceUrl }) => ({ id, score, recency: Math.round(recency * 10) / 10, saturation: Math.round(saturation * 10) / 10, objectivity: Math.round(objectivity * 10) / 10, ...(preferred && !indexes.has(id) ? { preferred: true as const } : {}), releaseDate, ...(dateConfidence === "unknown" ? { dateUnknown: true as const } : {}), sourceUrl }))} observedModelIds={observedModelIds} hasSavedMix={!!mix} seeds={lineup} evidence={evidence} skipHref={skipHref} /></PageTransition>;
+  return <PageTransition><Onboarding introMix={introMix} snapshot={onboardingSnapshot(snapshot, [...observedModelIds, ...lineup])} lineup={lineup} quality={quality.map(({ id, score, recency, saturation, objectivity, preferred, releaseDate, dateConfidence, sourceUrl }) => defined({ id, score, recency: Math.round(recency * 10) / 10, saturation: Math.round(saturation * 10) / 10, objectivity: Math.round(objectivity * 10) / 10, ...(preferred && !indexes.has(id) ? { preferred: true as const } : {}), releaseDate, ...(dateConfidence === "unknown" ? { dateUnknown: true as const } : {}), sourceUrl }))} observedModelIds={observedModelIds} hasSavedMix={!!mix} seeds={lineup} evidence={evidence} skipHref={skipHref} /></PageTransition>;
 }
