@@ -227,7 +227,8 @@ export async function buildSnapshot(o: BuildOptions): Promise<BuildResult> {
   const previousModels = new Map(lastSnap?.models.map((m) => [m.id, m]));
   for (const row of rows) {
     if (row.sourceId === SI_ID && row.sourceModelId) {
-      const m = models.get(row.sourceModelId) ?? previousModels.get(row.sourceModelId);
+      // An id Priors has since renamed is read by its name instead, or this one row would keep the old model alive beside the new one.
+      const m = RENAMED_IDS.has(row.sourceModelId) ? undefined : models.get(row.sourceModelId) ?? previousModels.get(row.sourceModelId);
       if (m && (m.name === row.modelLabel || m.aliases.includes(row.modelLabel.toLowerCase()))) {
         if (!models.has(m.id)) models.set(m.id, { ...m, aliases: [...m.aliases] });
         pending.push({ row, modelId: m.id });
@@ -534,6 +535,9 @@ export async function buildSnapshot(o: BuildOptions): Promise<BuildResult> {
 }
 
 declare module "../../src/data/types" { interface SourceRun { note?: string } }
+
+/** Model ids Priors used and then renamed, which SI may still quote. `gemini-4-helium` lasted a day (2026-12-18), until Google's name, "Gemini Helium", was read. */
+const RENAMED_IDS = new Set(["gemini-4-helium"]);
 
 /** `npm run scrape`: every source scraped (or, with --cache, read from the source cache except those named), then the snapshot and the library. */
 async function main() {

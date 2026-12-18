@@ -63,7 +63,19 @@ const BLOG_62 = "https://openai.com/index/introducing-gpt-6-2-astra-sol/";
  */
 const ASTRA_63 = { model: "GPT-6.3 Astra", releaseDate: "2026-12-11", by: "OpenAI", url: "https://openai.com/index/introducing-gpt-6-3-astra/", published: "2026-12-11" };
 
+/**
+ * Gemini Helium (Google, 2026-12-18). AA, Vals, Zapier, Cursor, FrontierCode and Surge listed it on launch day, so the launch table adds
+ * one board: Code Arena WebDev, 1,755 at xhigh, Arena's own rating as Google's post quotes it (blog.google, "Introducing Gemini Helium";
+ * arena.ai blocks scripts, and the dataset Priors reads stops at 2026-12-15). Left out: Terminal-Bench 4.1 and Agents' Last Exam v1.1
+ * (Google's own runs: its Hydrogen and Terra references differ from both boards), the Agent Arena Index (1,284; Priors tracks Agent
+ * Arena's dataset score, another measure), and the rows nothing here tracks (SWE-sweep, Video-MME-v2, GraphWalks, TrustyWebBench).
+ */
+const HELIUM = { model: "Gemini Helium", effort: "xhigh" as const, releaseDate: "2026-12-18", published: "2026-12-18" };
+
 export const LAUNCH_CLAIMS: LaunchClaim[] = [{
+  ...HELIUM, by: "Arena", url: "https://arena.ai/leaderboard/code/webdev", fromBoard: true,
+  scores: { "arena-webdev": 1755 },
+}, {
   ...ASTRA_63, effort: "max",
   scores: { "terminalbench-4.1": 67.3 },
 }, {

@@ -53,6 +53,11 @@ const cases: Record<string, [string, string, string | undefined][]> = {
     ["Gemini 4 Carbon (High)", "gemini-4-carbon", "high"],
     ["Gemini 4 Argon (High)", "gemini-4", "high"],
     ["Gemini Neon", "gemini-4-neon", undefined],
+    ["Gemini Helium (Xhigh)", "gemini-helium", "xhigh"],
+    ["google/gemini-helium", "gemini-helium", undefined],
+    ["Gemini 4 Helium (xHigh)", "gemini-helium", "xhigh"],
+    ["gemini-4-helium", "gemini-helium", undefined],
+    ["Google: Gemini Helium Latest", "gemini-helium", undefined],
     ["Gemini Argon", "gemini-4", undefined],
   ],
   // These once all fell on the bare model, or read "2026" as a revision.
