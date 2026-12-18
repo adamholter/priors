@@ -45,7 +45,7 @@ try {
   await page.goto(`${BASE}/builder`, { waitUntil: "domcontentloaded" });
   await page.locator(".ranking-list [data-k]").first().waitFor({ timeout: 30000 });
 
-  await check("one ranking baseline, then drag to zoom and Shift-drag to hide models in one undo step", async () => {
+  await check("one ranking baseline, then drag to zoom and Shift-drag to remove models in one undo step", async () => {
     const p = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: "reduce" });
     try {
       await p.goto(`${BASE}/builder`, { waitUntil: "domcontentloaded" });
@@ -67,7 +67,7 @@ try {
       await p.locator('[data-zoomed="true"]').first().waitFor();
       const before = await plot.getAttribute("data-points");
       await p.keyboard.down("Shift"); await drag(); await p.keyboard.up("Shift");
-      await p.getByRole("menuitem", { name: /^Hide selected model/ }).click();
+      await p.getByRole("menuitem", { name: /^Remove selected model/ }).click();
       await p.waitForFunction(ids => document.querySelector("[data-zoomed]")?.dataset.points !== ids, before);
       await p.keyboard.press("Control+z");
       await p.waitForFunction(ids => document.querySelector('[data-zoomed="true"]')?.dataset.points === ids, before);
