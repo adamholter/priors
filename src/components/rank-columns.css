@@ -10,7 +10,7 @@
 .cl-bar { position: absolute; bottom: 0; left: 50%; translate: -50% 0; width: min(72%, calc(54px * var(--t, 1))); border-radius: 3px 3px 0 0; transition: height 450ms cubic-bezier(.2, .7, .2, 1); }
 .cl-sc { position: absolute; left: 0; right: 0; font-size: calc(13px * var(--t, 1)); font-weight: 500; line-height: 1.3; transition: bottom 450ms cubic-bezier(.2, .7, .2, 1); }
 .cl-foot { display: flex; flex: none; flex-direction: column; align-items: center; align-self: stretch; min-width: 0; }
-.cl-rk { margin-top: 7px; line-height: 1.4; }
+.cl-rk { position: relative; margin-top: 7px; line-height: 1.4; }
 .cl-foot > .lab-logo { margin-top: 4px; }
 /* A name wraps between its words and nowhere else; a word longer than its column breaks only where ColumnRows lets it (after a hyphen or slash, before a bracket). */
 .cl-name { display: block; max-width: 100%; margin-top: 7px; font-size: 12px; line-height: 1.25; text-wrap: balance; }
@@ -37,7 +37,7 @@
 
 @media (prefers-reduced-motion: reduce) { .cl-track, .cl-col, .cl-plot, .cl-bar, .cl-sc { transition: none !important; } }
 
-.cl-move { margin-left: 4px; color: var(--danger); letter-spacing: 0; }
+.cl-move { position: absolute; top: 50%; left: calc(100% + 3px); translate: 0 -50%; white-space: nowrap; font-size: 10px; color: var(--danger); letter-spacing: 0; }
 .cl-move[data-up] { color: var(--good); }
 .cl-move[data-fade] { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) { .cl-move[data-fade] { transition: opacity 280ms; } }
