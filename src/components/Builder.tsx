@@ -10,6 +10,7 @@ import { HighlightContext, type HighlightModel } from "./chart/highlight";
 import { STAR_CAP } from "./chart/star-menu";
 import { SettingsButton } from "./SiteSettings";
 import type { Snapshot } from "@/data/types";
+import { builderInputs } from "./builder-score";
 import { chartVariantMode, computeIndex, DATA_PAGE_VIEW, DEFAULT_EFFORTS, EFFORT_CHOICES, filterEfforts, rankingRows as rankingRowsOf, type IndexConfig, type RankedVariant } from "@/engine";
 import { ShareCards } from "./ShareCards";
 import { encodeIndex, encodeIndices, decodeIndices, prettyQuery } from "@/lib/url";
@@ -112,7 +113,10 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   const { toast: removalToast, undo: undoEdit } = useRemovalToast(active, benchName, undo);
   useTripleD(active ? threeDUrl({ kind: "index", config: active }) : null);
   const resetsOn = usePlanResetsOn(), plansPref = useSubscriptionPlansPref();
-  const result = useMemo(() => computeIndex(snapshot, { ...withPlansPref(withResetsPref(active, resetsOn), plansPref), variants: "all" }, DATA_PAGE_VIEW), [snapshot, active, resetsOn, plansPref]);
+  const [inputs] = useState(builderInputs);
+  const scoring = useMemo(() => inputs(active), [inputs, active]);
+  const scored = useMemo(() => computeIndex(snapshot, { ...withPlansPref(withResetsPref(scoring, resetsOn), plansPref), variants: "all" }, DATA_PAGE_VIEW), [snapshot, scoring, resetsOn, plansPref]);
+  const result = useMemo(() => ({ ...scored, config: { ...active, ...scored.config } }), [scored, active]);
   // Every earlier version, for the model paths Easter egg. Worked out only if someone opens it.
   const versions = useMemo(() => everyVersion(snapshot, { ...withPlansPref(withResetsPref(active, resetsOn), plansPref), variants: "all" }), [snapshot, active, resetsOn, plansPref]);
   const rankingMode = chartVariantMode(active, "ranking"), paretoMode = chartVariantMode(active, "pareto");
@@ -129,11 +133,11 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   const openMix = () => setMixChoice(true);
   // AA's composite is one number, so Strengths draws the evaluations behind it.
   const strengths = useMemo(() => {
-    const parts = compositeParts(snapshot, active.weights);
+    const parts = compositeParts(snapshot, scoring.weights);
     if (!parts) return undefined;
-    const config = { ...active, weights: parts, strictness: 100 }, r = computeIndex(snapshot, { ...withPlansPref(withResetsPref(config, resetsOn), plansPref), variants: "all" }, DATA_PAGE_VIEW);
-    return { ranked: filterEfforts(r.ranked, active.efforts), benchmarks: r.benchmarks, config };
-  }, [snapshot, active, resetsOn, plansPref]);
+    const config = { ...scoring, weights: parts, strictness: 100 }, r = computeIndex(snapshot, { ...withPlansPref(withResetsPref(config, resetsOn), plansPref), variants: "all" }, DATA_PAGE_VIEW);
+    return { ranked: filterEfforts(r.ranked, scoring.efforts), benchmarks: r.benchmarks, config };
+  }, [snapshot, scoring, resetsOn, plansPref]);
   // Settings-gear model picker: ranked models first (rank order), then the rest
   // of the candidate pool, then any excluded ids resolved from the catalog so
   // they can be re-checked.
@@ -277,11 +281,11 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   };
   const remove = (id: string) => { setIndices((l) => { const n = l.filter((i) => i.id !== id); if (!n.length) n.push(defaultScoreMix(snapshot)); if (active.id === id) setActiveId(n[0].id); return n; }); };
 
-  return { snapshot, sourceSnapshot, receiveSnapshot, indices, active, update, defaultModels, undoEdit, canUndo, removalToast, result, versions, rankingMode, paretoMode, rankingRows, mixChoice, setMixChoice, mixOpen, openMix, pristine, strengths, palette, pickerModels, modelPicker, paretoView, setParetoView, topNames, shareHint, setShareHint, effortProps, metricRanked, metricEstimated, costRanked, speedRanked, speedTiers, tierPlans, releaseProps, resetsOn, plansPref, phone, fresh, scoreAxis, mixEmpty, highlightState, add, addReference, switchScore, suggestSI, published, page, openPageMix, remove, setActiveId, notices };
+  return { snapshot, sourceSnapshot, receiveSnapshot, indices, active, scoring, update, defaultModels, undoEdit, canUndo, removalToast, result, versions, rankingMode, paretoMode, rankingRows, mixChoice, setMixChoice, mixOpen, openMix, pristine, strengths, palette, pickerModels, modelPicker, paretoView, setParetoView, topNames, shareHint, setShareHint, effortProps, metricRanked, metricEstimated, costRanked, speedRanked, speedTiers, tierPlans, releaseProps, resetsOn, plansPref, phone, fresh, scoreAxis, mixEmpty, highlightState, add, addReference, switchScore, suggestSI, published, page, openPageMix, remove, setActiveId, notices };
 }
 export type BuilderModel = ReturnType<typeof useBuilder>;
 /** What the charts read: the data page's model, or one index of a profile page (IndexPage builds it). */
-export type ChartsModel = Pick<BuilderModel, "snapshot" | "active" | "update" | "result" | "versions" | "metricRanked" | "metricEstimated" | "costRanked" | "speedRanked" | "paretoMode" | "paretoView" | "setParetoView" | "strengths" | "speedTiers" | "releaseProps" | "effortProps" | "modelPicker" | "plansPref" | "resetsOn">;
+export type ChartsModel = Pick<BuilderModel, "snapshot" | "active" | "update" | "result" | "versions" | "metricRanked" | "metricEstimated" | "costRanked" | "speedRanked" | "paretoMode" | "paretoView" | "setParetoView" | "strengths" | "speedTiers" | "releaseProps" | "effortProps" | "modelPicker" | "plansPref" | "resetsOn"> & { scoring?: IndexConfig };
 
 /** The header, the phone's bar, the footer and everything that floats, around a layout of the data page. */
 export function BuilderFrame({ b, className, children }: { b: BuilderModel; className?: string; children: ReactNode }) {

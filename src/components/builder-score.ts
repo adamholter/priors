@@ -1,0 +1,19 @@
+import type { IndexConfig } from "@/engine";
+
+// Only these fields are applied after scoring. In particular, efforts (unlike
+// rankingEfforts) can affect the cost fit, and highlights change visibility.
+const display = ["taskColumns", "rankingVariants", "rankingEfforts", "paretoVariants", "speedTiers"] as const;
+
+// Keep one set of scoring inputs per Builder. New config fields invalidate by default.
+export function builderInputs() {
+  let last: IndexConfig | undefined;
+  return (config: IndexConfig) => {
+    const next = { ...config };
+    for (const key of display) delete next[key];
+    const keys = Object.keys(next) as (keyof IndexConfig)[];
+    const previous = last;
+    if (previous && keys.length === Object.keys(previous).length && keys.every((key) => Object.hasOwn(previous, key) && Object.is(previous[key], next[key]))) return previous;
+    last = next;
+    return next;
+  };
+}
