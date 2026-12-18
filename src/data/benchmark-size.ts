@@ -33,6 +33,7 @@ const RESEARCHED: Record<string, BenchmarkSize> = {
   "aa-cybergym-e2e": {"tasks":920,"url":"https://rdi.berkeley.edu/blog/cybergym-e2e"},
   "aa-cybergym-e2e-refusal-rate": {"tasks":131,"url":"https://artificialanalysis.ai/methodology/cyber-index"},
   "aa-frontiercode": {"tasks":100,"runs":3,"url":"https://artificialanalysis.ai/evaluations/frontiercode"},
+  "aa-frontierphysics": {"tasks":54,"runs":3,"url":"https://artificialanalysis.ai/evaluations/frontierphysics"},
   "aa-frontiercode-2-0": {"tasks":132,"runs":3,"url":"https://artificialanalysis.ai/evaluations/frontiercode-2-0"},
   "aa-gdp-pdf": {"tasks":100,"runs":5,"url":"https://artificialanalysis.ai/evaluations/gdp-pdf"},
   "aa-gdpval-aa": {"tasks":220,"url":"https://artificialanalysis.ai/evaluations/gdpval-aa"},

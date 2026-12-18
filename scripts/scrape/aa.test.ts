@@ -73,6 +73,21 @@ function snapshotOf(r: Awaited<ReturnType<typeof scrape>>): Snapshot {
 }
 
 describe("Artificial Analysis", () => {
+  it("reads v5.1, where FrontierPhysics-AA takes CritPt v2 Hard's place", async () => {
+    // AA's December 18 v5.1: the same mix with AA's run of FrontierPhysics at CritPt v2 Hard's weight of 10.
+    const v51 = peers.map((m, i) => {
+      const fp = ((i * 53 + 17) % 89) / 100;
+      const evaluations = m.intelligenceIndexCostPerTask.evaluations.map((e) => e.slug === "critpt-v2-hard" ? { ...e, slug: "frontierphysics" } : e);
+      return { ...m, critptAgenticHard: undefined, frontierphysics: fp, intelligenceIndex: m.intelligenceIndex + 10 * (fp - m.critptAgenticHard),
+        intelligenceIndexCostPerTask: { ...m.intelligenceIndexCostPerTask, evaluations } } as unknown as typeof astra;
+    });
+    const r = await scrape(v51, "", V5_TEXT.replace("v5.0 incorporates", "v5.1 incorporates").replace("CritPt v2 (Hard Subset)", "FrontierPhysics"));
+    const { "aa-critpt-v2-hard": _, ...rest } = V5; void _;
+    expect(r.benchmarks.find((b) => b.id === "aa-intelligence-index-v5.1")?.components).toEqual({ ...rest, "aa-frontierphysics": 10 });
+    expect(r.benchmarks.find((b) => b.id === "aa-frontierphysics")).toMatchObject({ name: "FrontierPhysics-AA", unit: "percent", defaultWeight: 10 });
+    expect(r.rows.find((o) => o.benchmarkId === "aa-frontierphysics" && o.sourceModelId === "peer-3")?.value).toBeCloseTo(((3 * 53 + 17) % 89), 6);
+  });
+
   it("detects a new index version and recovers its weights from AA's scores", async () => {
     const r = await scrape();
     const index = r.benchmarks.find((b) => b.id === "aa-intelligence-index-v5.0")!;
