@@ -26,6 +26,7 @@ import { Rankings } from "./Rankings";
 import { ParetoChart } from "./chart/ParetoChart";
 import { ChartPaletteContext, useChartPalette, useLabColor } from "./chart/echarts";
 import { useBuilderSize, useMedia } from "./builder-size";
+import { RankMovement, useRankMovement } from "./rank-movement";
 import { RankColumns } from "./RankColumns";
 import { MixDrawer } from "./MixDrawer";
 import { ChartTabs } from "./ChartTabs";
@@ -121,6 +122,7 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   const versions = useMemo(() => everyVersion(snapshot, { ...withPlansPref(withResetsPref(active, resetsOn), plansPref), variants: "all" }), [snapshot, active, resetsOn, plansPref]);
   const rankingMode = chartVariantMode(active, "ranking"), paretoMode = chartVariantMode(active, "pareto");
   const rankingRows = useMemo(() => rankingRowsOf(result.ranked, active), [result, active]);
+  const movement = useRankMovement(active, rankingRows, rankingMode === "all");
   // The mix is the secondary thing: a drawer (a sheet on phones) that opens when asked, even on a mix of your own, since it narrows or covers the page.
   const [mixChoice, setMixChoice] = useState<boolean | null>(null);
   const mixOpen = mixChoice === true;
@@ -281,7 +283,7 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   };
   const remove = (id: string) => { setIndices((l) => { const n = l.filter((i) => i.id !== id); if (!n.length) n.push(defaultScoreMix(snapshot)); if (active.id === id) setActiveId(n[0].id); return n; }); };
 
-  return { snapshot, sourceSnapshot, receiveSnapshot, indices, active, scoring, update, defaultModels, undoEdit, canUndo, removalToast, result, versions, rankingMode, paretoMode, rankingRows, mixChoice, setMixChoice, mixOpen, openMix, pristine, strengths, palette, pickerModels, modelPicker, paretoView, setParetoView, topNames, shareHint, setShareHint, effortProps, metricRanked, metricEstimated, costRanked, speedRanked, speedTiers, tierPlans, releaseProps, resetsOn, plansPref, phone, fresh, scoreAxis, mixEmpty, highlightState, add, addReference, switchScore, suggestSI, published, page, openPageMix, remove, setActiveId, notices };
+  return { snapshot, sourceSnapshot, movement, receiveSnapshot, indices, active, scoring, update, defaultModels, undoEdit, canUndo, removalToast, result, versions, rankingMode, paretoMode, rankingRows, mixChoice, setMixChoice, mixOpen, openMix, pristine, strengths, palette, pickerModels, modelPicker, paretoView, setParetoView, topNames, shareHint, setShareHint, effortProps, metricRanked, metricEstimated, costRanked, speedRanked, speedTiers, tierPlans, releaseProps, resetsOn, plansPref, phone, fresh, scoreAxis, mixEmpty, highlightState, add, addReference, switchScore, suggestSI, published, page, openPageMix, remove, setActiveId, notices };
 }
 export type BuilderModel = ReturnType<typeof useBuilder>;
 /** What the charts read: the data page's model, or one index of a profile page (IndexPage builds it). */
@@ -353,7 +355,7 @@ export function MixEditor({ b, onHide, closeButton }: { b: BuilderModel; onHide?
     <p className="cap mb-1">{result.benchmarks.length} benchmark{result.benchmarks.length === 1 ? "" : "s"} · {new Set(result.ranked.map((r) => r.model.id)).size} models<span className="sm:hidden"> · data as of {snapshot.date}</span></p>
     {indices.length === 1 && !isAAWeights(active) && !publishedSI(active) && <button type="button" onClick={b.addReference} className="cap block underline underline-offset-2 mb-1">{REFERENCE_LABEL}</button>}
     {!isAAWeights(active) && !publishedSI(active) && indexNote(active, "yours") ? <p className="cap mb-4 text-ink-2">{indexNote(active, "yours")}</p> : <div className="mb-4" />}
-    <WeightsPanel snapshot={snapshot} config={active} result={result} onChange={update} />
+    <WeightsPanel snapshot={snapshot} config={active} result={result} onAdjustStart={b.movement.begin} onChange={(c) => { b.movement.record(c); update(c); }} />
     <p className="cap mt-3">Or <Link href="/rank" className="underline underline-offset-2 hover:text-ink" transitionTypes={["nav-forward"]}>rank a few models</Link> and let Priors fit the weights.</p>
     </>}
     <CalculationSettings trigger={mixOpen} config={active} result={result} snapshot={snapshot} onChange={update}>
@@ -377,7 +379,7 @@ export function Builder({ snapshot: base, initialIndices }: { snapshot: Snapshot
   return (
     <BuilderFrame b={b} className={b.mixOpen ? (wide ? "mix-beside" : "mix-sheet-open") : undefined}>
       <main className="dp-main">
-        <section className="dp-board"><Leaderboard b={b} list={RankColumns} limit={20} /><NearFrontier b={b} /></section>
+        <section className="dp-board"><RankMovement.Provider value={b.movement.value}><Leaderboard b={b} list={RankColumns} limit={20} /></RankMovement.Provider><NearFrontier b={b} /></section>
         <ChartTabs b={b} height={wide ? 580 : 420} />
         <MixDrawer b={b} wide={wide} />
         {b.removalToast}

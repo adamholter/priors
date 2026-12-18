@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { RankMovement } from "./rank-movement";
 import type { ListProps } from "./Rankings";
 import { LabLogo } from "./LabLogo";
 import { useLogoWarmup } from "./use-logo-warmup";
@@ -79,6 +80,7 @@ function useRoom(list: RefObject<HTMLElement | null>) {
 
 /** A single baseline at every width. Shrink names before scrolling the track, never split the ranking. */
 export function RankColumns({ ranked, rows, labs, limit, expanded, onToggle, showEffort, task, fresh, href, listRef }: ListProps) {
+  const movement = useContext(RankMovement);
   const pal = useChartPalette();
   const [measure, width] = useWidth<HTMLDivElement>();
   const attachList = useCallback((el: HTMLDivElement | null) => { listRef.current = el; }, [listRef]);
@@ -128,16 +130,18 @@ export function RankColumns({ ranked, rows, labs, limit, expanded, onToggle, sho
     const lab = labById.get(r.model.labId), name = labTitle(lab?.name, r.model.labId);
     const fill = markFillCss(markColor(lab?.color, pal, r.model.labId), pal);
     const extra = task?.of(r), note = scoringNote(r), tie = ties.get(r.variant.id), base = r.variant.sourceModel?.name ?? variantLabel(r), score = r.score.toFixed(1), isNew = !!fresh?.has(r.model.id);
+    const previous = movement?.ranks.get(showEffort ? r.variant.id : r.model.id);
+    const delta = previous === undefined ? 0 : previous - (tie?.first ?? r.rank);
     const h = Math.max(2, share(r) * plot);
     return <Link key={showEffort ? r.variant.id : r.model.id} href={href(r) as "/"} prefetch={false} transitionTypes={["nav-forward"]} className="cl-col" data-k={r.variant.id} data-spotlight-model={r.model.id} data-mixed={r.mixedEfforts || undefined}
-      title={`${base} · ${name}${note ? ` · ${note}` : ""}${tie ? ` · Tied at ${tie.text}` : ""}`} aria-label={`${r.rank}. ${base}, ${name}${isNew ? ", new" : ""}, ${score}${extra ? `, cost per task ${extra[0]}, time per task ${extra[1]}` : ""}${tie ? `, tied for rank ${tie.first}` : ""}`}
+      title={`${base} · ${name}${note ? ` · ${note}` : ""}${tie ? ` · Tied at ${tie.text}` : ""}`} aria-label={`${r.rank}. ${base}, ${name}${isNew ? ", new" : ""}, ${score}${extra ? `, cost per task ${extra[0]}, time per task ${extra[1]}` : ""}${tie ? `, tied for rank ${tie.first}` : ""}${delta ? `, ${delta > 0 ? "up" : "down"} ${Math.abs(delta)} since weight edit` : ""}`}
       style={{ width: col, height: listH, transform: `translateX(${i * col}px)` }}>
       <span className="cl-plot" style={{ height: top + plot }}>
         <span className="num cl-sc" style={{ bottom: h + 4 }}>{score}</span>
         <i className="cl-bar" style={{ height: h, background: fill }} />
       </span>
       <span className="cl-foot">
-        <span className="cap cl-rk">{tieLabel(tie, r.rank)}</span>
+        <span className="cap cl-rk">{tieLabel(tie, r.rank)}{delta !== 0 && <span className="cl-move" data-up={delta > 0 || undefined} data-fade={movement?.fading || undefined}>{delta > 0 ? "↑" : "↓"}{Math.abs(delta)}</span>}</span>
         <LabLogo lab={r.model.labId} name={name} color={lab?.color} size={phone ? 20 : Math.round(22 * t)} />
         <span className="cl-name" style={{ fontSize: nameSize, minHeight: nameHeight }}><span>{wordsOf(r.model.name).map((word, j) => <Fragment key={j}>{j > 0 && " "}{long(word)
           ? <span className="cl-word" data-long>{piecesOf(word).map((piece, k) => <Fragment key={k}>{k > 0 && <wbr />}{piece}</Fragment>)}</span> : <span className="cl-word">{word}</span>}</Fragment>)}</span></span>

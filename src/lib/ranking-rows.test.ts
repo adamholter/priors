@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tiesOf } from "./ranking-rows";
+import { displayedRanks, tiesOf } from "./ranking-rows";
 
 const row = (id: string, rank: number, text: string) => ({ id, rank, text });
 
@@ -14,4 +14,11 @@ describe("tiesOf", () => {
     expect(t.get("a")?.first).toBe(1);
     expect(t.get("d")).toEqual({ first: 3, last: 4, size: 2, text: "8" });
   });
+});
+
+it("tracks displayed ties by model or effort, including ranks beyond the visible rows", () => {
+  const entry = (model: string, effort: string, rank: number, score: number) => ({ model: { id: model }, variant: { id: model + effort }, rank, score });
+  const a = entry("a", "high", 20, 72.03), b = entry("b", "low", 21, 72.01);
+  expect(displayedRanks([a, b], false).get("b")).toBe(20);
+  expect([...displayedRanks([a, b, entry("a", "low", 22, 71)], true)]).toEqual([["ahigh", 20], ["blow", 20], ["alow", 22]]);
 });

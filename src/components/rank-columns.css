@@ -36,3 +36,8 @@
 @media (pointer: coarse) { .cl-all { min-height: 44px; } }
 
 @media (prefers-reduced-motion: reduce) { .cl-track, .cl-col, .cl-plot, .cl-bar, .cl-sc { transition: none !important; } }
+
+.cl-move { margin-left: 4px; color: var(--danger); letter-spacing: 0; }
+.cl-move[data-up] { color: var(--good); }
+.cl-move[data-fade] { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) { .cl-move[data-fade] { transition: opacity 280ms; } }
