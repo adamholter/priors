@@ -1,5 +1,7 @@
 "use client";
-import { useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
+import type { Snapshot } from "@/data/types";
+import type { IndexResult } from "@/engine";
 import { MixEditor, type BuilderModel } from "./Builder";
 import "./mix-drawer.css";
 
@@ -97,4 +99,50 @@ export function MixDrawer({ b, wide }: { b: BuilderModel; wide: boolean }) {
     className={!open ? "contents" : wide ? "cl-mix cl-drawer" : "cl-mix cl-sheet"} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
     <MixEditor b={b} closeButton />
   </div>;
+}
+
+/** One already-scored ranking per visit to the editor. Never swap the live mix or its undo history. */
+export function useMixComparison(open: boolean, snapshot: Snapshot, result: IndexResult) {
+  const [start, setStart] = useState<{ snapshot: Snapshot; result: IndexResult } | null>(null);
+  const [held, setHeld] = useState<string | number | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  if (open ? start?.snapshot !== snapshot || start.result.config.id !== result.config.id : start !== null) {
+    setStart(open ? { snapshot, result } : null);
+    setHeld(null);
+  }
+  const enabled = !!start?.result.ranked.length && start.result.config.weights !== result.config.weights;
+  if (!enabled && held !== null) setHeld(null);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const stop = new AbortController(), options = { signal: stop.signal };
+    const release = () => setHeld(null);
+    window.addEventListener("keydown", (e) => {
+      if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      const target = e.target;
+      if (target !== button.current && target !== document.body && !(target instanceof Element && target.matches('#mix, #mix input[type="range"]'))) return;
+      if (e.key !== " " && !(target === button.current && e.key === "Enter")) return;
+      if (document.querySelector(ABOVE_MIX)) return;
+      e.preventDefault();
+      if (!e.repeat) setHeld((input) => input ?? e.key);
+    }, options);
+    window.addEventListener("keyup", (e) => setHeld((input) => input === e.key ? null : input), { ...options, capture: true });
+    window.addEventListener("blur", release, options);
+    document.addEventListener("visibilitychange", release, options);
+    return () => stop.abort();
+  }, [enabled]);
+
+  const original = held !== null ? start?.result : undefined;
+  const control = <button ref={button} type="button" className="mix-compare" disabled={!enabled} aria-pressed={!!original}
+    aria-label="Hold to compare with the starting ranking" aria-keyshortcuts="Space"
+    onPointerDown={(e) => {
+      if (e.button !== 0 || !e.isPrimary || held !== null) return;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      setHeld(e.pointerId);
+    }}
+    onLostPointerCapture={(e) => setHeld((input) => input === e.pointerId ? null : input)}
+    onContextMenu={(e) => e.preventDefault()}>
+    {original ? "Showing starting ranking" : "Hold to compare"}<kbd>Space</kbd>
+  </button>;
+  return { original, control };
 }

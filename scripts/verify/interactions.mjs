@@ -1069,7 +1069,8 @@ try {
       const read = () => sliders.evaluateAll((els) => els.map((el) => ({ at: Number(el.value), pct: parseFloat(el.parentElement.querySelector(".num").textContent) })));
       const before = await read(), top = () => p.locator(".ranking-list [data-k]").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
       assert.ok(before.length >= 4, "the mix has several benchmarks");
-      const ranking = await top();
+      const scores = () => p.locator(".cl-col").evaluateAll((cols) => cols.map((el) => [el.dataset.k, el.querySelector(".cl-sc").textContent]));
+      const ranking = await top(), original = await scores();
       await sliders.first().fill("100");
       await p.waitForFunction((was) => parseFloat(document.querySelector('input[type=range][aria-label$=" weight"]').parentElement.querySelector(".num").textContent) > was, before[0].pct, { timeout: 10000 });
       const after = await read();
@@ -1079,6 +1080,16 @@ try {
       assert.ok(after.slice(1).some((r, i) => r.pct < before[i + 1].pct), "the other percents changed");
       assert.ok(Math.abs(after.reduce((a, r) => a + r.pct, 0) - 100) <= after.length / 2 + 1, "the percents still add up to 100");
       await p.waitForFunction((was) => JSON.stringify([...document.querySelectorAll(".ranking-list [data-k]")].map((el) => el.getAttribute("aria-label"))) !== was, JSON.stringify(ranking), { timeout: 15000 });
+      const edited = await scores();
+      assert.notDeepEqual(edited, original);
+      await sliders.first().focus();
+      await p.keyboard.down("Space");
+      await p.locator('.mix-compare[aria-pressed="true"]').waitFor();
+      assert.deepEqual(await scores(), original, "holding Space previews the opening ranking");
+      await p.keyboard.up("Space");
+      await p.locator('.mix-compare[aria-pressed="false"]').waitFor();
+      assert.deepEqual(await scores(), edited, "release restores the edit");
+      assert.deepEqual(await read(), after, "comparing never changes the weights");
       // Lowering it again: still only its own thumb moves, and the keyboard steps one at a time.
       await sliders.first().fill("20");
       await sliders.nth(1).focus(); await p.keyboard.press("ArrowRight");

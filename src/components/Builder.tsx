@@ -28,7 +28,7 @@ import { ChartPaletteContext, useChartPalette, useLabColor } from "./chart/echar
 import { useBuilderSize, useMedia } from "./builder-size";
 import { RankMovement, useRankMovement } from "./rank-movement";
 import { RankColumns } from "./RankColumns";
-import { MixDrawer } from "./MixDrawer";
+import { MixDrawer, useMixComparison } from "./MixDrawer";
 import { ChartTabs } from "./ChartTabs";
 import "./builder.css";
 import { useScatterView } from "./chart/ScoreScatter";
@@ -126,6 +126,7 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   // The mix is the secondary thing: a drawer (a sheet on phones) that opens when asked, even on a mix of your own, since it narrows or covers the page.
   const [mixChoice, setMixChoice] = useState<boolean | null>(null);
   const mixOpen = mixChoice === true;
+  const comparison = useMixComparison(mixOpen, snapshot, result);
   const pristine = indices.length === 1 && isPristineDefault(active);
   const canSwitch = hasSingularity(snapshot) && !!latestAAIndex(snapshot);
   // The default itself needs no address and no saved copy. Another published index does: it is the visitor's pick.
@@ -283,7 +284,7 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   };
   const remove = (id: string) => { setIndices((l) => { const n = l.filter((i) => i.id !== id); if (!n.length) n.push(defaultScoreMix(snapshot)); if (active.id === id) setActiveId(n[0].id); return n; }); };
 
-  return { snapshot, sourceSnapshot, movement, receiveSnapshot, indices, active, scoring, update, defaultModels, undoEdit, canUndo, removalToast, result, versions, rankingMode, paretoMode, rankingRows, mixChoice, setMixChoice, mixOpen, openMix, pristine, strengths, palette, pickerModels, modelPicker, paretoView, setParetoView, topNames, shareHint, setShareHint, effortProps, metricRanked, metricEstimated, costRanked, speedRanked, speedTiers, tierPlans, releaseProps, resetsOn, plansPref, phone, fresh, scoreAxis, mixEmpty, highlightState, add, addReference, switchScore, suggestSI, published, page, openPageMix, remove, setActiveId, notices };
+  return { snapshot, sourceSnapshot, comparison, movement, receiveSnapshot, indices, active, scoring, update, defaultModels, undoEdit, canUndo, removalToast, result, versions, rankingMode, paretoMode, rankingRows, mixChoice, setMixChoice, mixOpen, openMix, pristine, strengths, palette, pickerModels, modelPicker, paretoView, setParetoView, topNames, shareHint, setShareHint, effortProps, metricRanked, metricEstimated, costRanked, speedRanked, speedTiers, tierPlans, releaseProps, resetsOn, plansPref, phone, fresh, scoreAxis, mixEmpty, highlightState, add, addReference, switchScore, suggestSI, published, page, openPageMix, remove, setActiveId, notices };
 }
 export type BuilderModel = ReturnType<typeof useBuilder>;
 /** What the charts read: the data page's model, or one index of a profile page (IndexPage builds it). */
@@ -334,8 +335,10 @@ export const rankingHref = (b: BuilderModel) => (r: RankedVariant) => `/models/$
 
 /** The leaderboard, wired to the mix. A layout may change its heading line, its length or how its rows are drawn. */
 export function Leaderboard({ b, ...props }: { b: BuilderModel } & Partial<ComponentProps<typeof Rankings>>) {
-  const { snapshot, active, mixOpen, openMix, rankingMode, result } = b;
-  return <Rankings anchor="rankings" imageTitle={active.name} fresh={b.fresh} empty={b.mixEmpty ? "Your mix is empty. Add a benchmark to rank models." : undefined} limit={b.phone ? 10 : 20} title={<MixTitle b={b} />} subtitle={<div className="builder-source"><SourceLine snapshot={snapshot} config={active} />{!mixOpen && <button type="button" className="builder-change hit" onClick={openMix}>Change the mix</button>}</div>} task={indexTask(snapshot, active, rankingMode === "all", result.ranked)} actions={<RankingSettings b={b} />} href={rankingHref(b)} ranked={b.rankingRows} labs={snapshot.labs} showEffort={rankingMode === "all"} {...props} />;
+  const { snapshot, active, mixOpen, openMix, rankingMode, comparison } = b;
+  const result = comparison.original ?? b.result;
+  const rows = comparison.original ? rankingRowsOf(result.ranked, active) : b.rankingRows;
+  return <Rankings anchor="rankings" previewing={!!comparison.original} imageTitle={active.name} fresh={b.fresh} empty={b.mixEmpty ? "Your mix is empty. Add a benchmark to rank models." : undefined} limit={b.phone ? 10 : 20} title={<MixTitle b={b} />} subtitle={<div className="builder-source"><SourceLine snapshot={snapshot} config={comparison.original?.config ?? active} />{!mixOpen && <button type="button" className="builder-change hit" onClick={openMix}>Change the mix</button>}</div>} task={indexTask(snapshot, comparison.original ? { ...result.config, taskColumns: active.taskColumns } : active, rankingMode === "all", result.ranked)} actions={<RankingSettings b={b} />} href={rankingHref(b)} ranked={rows} labs={snapshot.labs} showEffort={rankingMode === "all"} {...props} />;
 }
 
 /** Score against cost per task, with its settings. */
@@ -351,7 +354,7 @@ export function MixEditor({ b, onHide, closeButton }: { b: BuilderModel; onHide?
   const hide = onHide ?? (() => b.setMixChoice(false));
   return <>
     {mixOpen && <>
-    <div className="flex items-baseline justify-between gap-3 mb-1"><h2 className="text-[22px]">Your mix</h2><span className="flex items-baseline gap-3 text-[12px]">{!closeButton && <button type="button" className="hit text-ink-2 hover:text-ink" onClick={hide}>Hide</button>}{canUndo && <button type="button" className="hit text-indigo hover:underline" onClick={undoEdit}>Undo</button>}{!mixEmpty && <button type="button" className="hit text-ink-2 hover:text-ink" onClick={() => update({ ...active, weights: {}, required: [], optional: undefined })}>Clear all</button>}{closeButton && <button type="button" className="mix-close" aria-label="Close your mix" title="Close (Esc)" onClick={hide}><IconX size={18} stroke={1.75} aria-hidden="true" /></button>}</span></div>
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3 mb-1"><h2 className="text-[22px]">Your mix</h2><span className="flex items-baseline gap-3 text-[12px]">{!closeButton && <button type="button" className="hit text-ink-2 hover:text-ink" onClick={hide}>Hide</button>}{canUndo && <button type="button" className="hit text-indigo hover:underline" onClick={undoEdit}>Undo</button>}{!mixEmpty && <button type="button" className="hit text-ink-2 hover:text-ink" onClick={() => update({ ...active, weights: {}, required: [], optional: undefined })}>Clear all</button>}{closeButton && <button type="button" className="mix-close" aria-label="Close your mix" title="Close (Esc)" onClick={hide}><IconX size={18} stroke={1.75} aria-hidden="true" /></button>}</span>{b.comparison.control}</div>
     <p className="cap mb-1">{result.benchmarks.length} benchmark{result.benchmarks.length === 1 ? "" : "s"} · {new Set(result.ranked.map((r) => r.model.id)).size} models<span className="sm:hidden"> · data as of {snapshot.date}</span></p>
     {indices.length === 1 && !isAAWeights(active) && !publishedSI(active) && <button type="button" onClick={b.addReference} className="cap block underline underline-offset-2 mb-1">{REFERENCE_LABEL}</button>}
     {!isAAWeights(active) && !publishedSI(active) && indexNote(active, "yours") ? <p className="cap mb-4 text-ink-2">{indexNote(active, "yours")}</p> : <div className="mb-4" />}
@@ -379,7 +382,7 @@ export function Builder({ snapshot: base, initialIndices }: { snapshot: Snapshot
   return (
     <BuilderFrame b={b} className={b.mixOpen ? (wide ? "mix-beside" : "mix-sheet-open") : undefined}>
       <main className="dp-main">
-        <section className="dp-board"><RankMovement.Provider value={b.movement.value}><Leaderboard b={b} list={RankColumns} limit={20} /></RankMovement.Provider><NearFrontier b={b} /></section>
+        <section className="dp-board"><RankMovement.Provider value={b.comparison.original ? null : b.movement.value}><Leaderboard b={b} list={RankColumns} limit={20} /></RankMovement.Provider>{!b.comparison.original && <NearFrontier b={b} />}</section>
         <ChartTabs b={b} height={wide ? 580 : 420} />
         <MixDrawer b={b} wide={wide} />
         {b.removalToast}

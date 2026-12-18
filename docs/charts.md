@@ -8,6 +8,8 @@ All charts are ECharts with the `priors` theme, set up in `src/components/chart/
 
 ## Rankings
 
+- Hold Space or the comparison button in Your mix after a weight edit to see the ranking from when the editor opened. Release to return to the current ranking. The starting scores reset on closing the editor, changing mixes or loading a different snapshot. The current ranking effort filters apply to both.
+
 - In the Builder, editing benchmark weights shows rank changes beside the column ranks until shortly after release. A drag or held key compares against its starting order. Best per model tracks model IDs, all efforts tracks variant IDs, and ties use the first displayed rank. New arrivals have no arrow. The indicators stay out of exports and shared links.
 
 - `src/components/Rankings.tsx`. Top 30 (25 on profile pages) with one "Show all" toggle. A staged 15, 35, all expansion was tried and rejected.
