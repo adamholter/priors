@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeLabel } from "./normalize";
+import { inferredEffort, normalizeLabel } from "./normalize";
 
 // A few labels per rule. A new parsing defect goes in scripts/benchmarks/fixtures/identity-cases.json (docs/data.md).
 const cases: Record<string, [string, string, string | undefined][]> = {
@@ -210,5 +210,24 @@ describe("labs hiding in other", () => {
   });
   it("leaves a model nobody can place under other, never a guessed lab", () => {
     for (const label of ["AlephProver", "Aristotle"]) expect(normalizeLabel(label), label).toMatchObject({ ok: true, labId: "other" });
+  });
+});
+
+describe("inferredEffort", () => {
+  it.each([
+    ["Gemini 4 Neon", "xhigh"], ["Gemini 4 Hydrogen", "xhigh"],
+    ["Gemini 4 Carbon", "high"], ["Gemini 4 Argon", "high"], ["Claude Opus 5.5", "max"],
+  ])("uses the highest supported effort seen for a bare %s label", (label, expected) => {
+    const n = normalizeLabel(label);
+    if (!n.ok) throw new Error(label);
+    expect(n.effort).toBeUndefined();
+    expect(inferredEffort(n.modelId, new Set(["high", "xhigh", "max", "persistent"]))).toBe(expected);
+  });
+
+  it("never invents an unseen setting or infers persistent", () => {
+    expect(inferredEffort("gemini-4-neon", new Set(["medium", "max"]))).toBe("medium");
+    expect(inferredEffort("gemini-4", new Set(["none", "minimal", "xhigh", "max"]))).toBe("default");
+    expect(inferredEffort("other", new Set(["persistent"]))).toBe("default");
+    expect(inferredEffort("other", undefined)).toBe("default");
   });
 });

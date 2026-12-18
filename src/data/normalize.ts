@@ -1,5 +1,5 @@
 import { LABELED_MODELS, type LabeledModel } from "./model-labels";
-import type { Effort, Lab } from "./types";
+import { EFFORT_ORDER, type Effort, type Lab } from "./types";
 
 /**
  * Model identity normalization. Labels differ across sources
@@ -426,4 +426,29 @@ export function normalizeLabel(label: string, effortHint?: string): Normalized |
 
 export function variantId(modelId: string, effort: Effort) {
   return `${modelId}@${effort}`;
+}
+
+// Persistent is opt-in. A provider-specific label on another board (e.g. "max")
+// cannot establish a native thinking level for a board that omits it.
+// https://docs.cloud.google.com/gemini/platform/models/gemini/choosing-a-model
+// Only the four documented tiers below override the general order.
+const GENERAL: Effort[] = EFFORT_ORDER.filter(e => e !== "persistent");
+const GEMINI_HIGH: Effort[] = ["low", "medium", "high"];
+const GEMINI_XHIGH: Effort[] = [...GEMINI_HIGH, "xhigh"];
+const inferenceLevels = new Map<string, Effort[]>([
+  ["gemini-4", GEMINI_HIGH], ["gemini-4-carbon", GEMINI_HIGH],
+  ["gemini-4-neon", GEMINI_XHIGH], ["gemini-4-hydrogen", GEMINI_XHIGH],
+]);
+
+export function inferredEffort(modelId: string, seen?: ReadonlySet<Effort>, occupied?: (id: string) => boolean): Effort {
+  const levels = inferenceLevels.get(modelId);
+  // A separate bare run (e.g. Dubesor Argon) must not overwrite an explicit score.
+  // Imports can list the explicit run later, before it joins the snapshot.
+  const order = levels ?? GENERAL;
+  for (let i = order.length - 1; i >= 0; i--) {
+    const level = order[i];
+    if (levels && occupied?.(variantId(modelId, level))) return "default";
+    if (seen?.has(level)) return level;
+  }
+  return "default";
 }

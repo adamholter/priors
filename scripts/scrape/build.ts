@@ -13,7 +13,7 @@ import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import type { Benchmark, Effort, Model, Observation, PlanResets, RawRow, RawSeries, Series, Snapshot, Source, SourceRun, ScrapeResult, Variant } from "../../src/data/types";
 import { SI_ID } from "../../src/data/singularity";
-import { EFFORT_WORDS, LABS, normalizeLabel, variantId } from "../../src/data/normalize";
+import { EFFORT_WORDS, LABS, inferredEffort, normalizeLabel, variantId } from "../../src/data/normalize";
 import { closeBrowser, makeContext, saveRaw, sleep } from "./harness";
 import { loadResult, loadState, saveState, type CacheState } from "./source-cache";
 import { gzipChunks } from "./chunked-gzip";
@@ -261,7 +261,7 @@ export async function buildSnapshot(o: BuildOptions): Promise<BuildResult> {
   }
   runs.forEach((r) => (r.unknownLabels = [...(unknownBySource.get(r.sourceId) ?? [])]));
 
-  // ---- resolve variants. Unspecified effort -> max effort seen for that model, else "default".
+  // ---- resolve variants. Unspecified effort -> highest supported effort seen for that model, else "default".
   const effortsSeen = new Map<string, Set<Effort>>();
   pending.forEach((p) => { if (p.effort && !p.row.estimated) (effortsSeen.get(p.modelId) ?? effortsSeen.set(p.modelId, new Set()).get(p.modelId)!).add(p.effort); });
   // Partial (--only) runs never see the skipped sources' rows, so seed effort
@@ -272,21 +272,18 @@ export async function buildSnapshot(o: BuildOptions): Promise<BuildResult> {
       for (const v of prev.variants) if (v.effort !== "default") (effortsSeen.get(v.modelId) ?? effortsSeen.set(v.modelId, new Set()).get(v.modelId)!).add(v.effort);
     } catch { /* no previous snapshot */ }
   }
-  // Persistent is opt-in. A board that omits the effort cannot be credited to it.
-  const ORDER: Effort[] = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
-  const resolveEffort = (modelId: string, e?: Effort): Effort => {
-    if (e) return e;
-    const seen = effortsSeen.get(modelId);
-    if (!seen?.size) return "default";
-    return ORDER.findLast((level) => seen.has(level)) ?? "default";
-  };
+  const rowKey = (row: Pick<RawRow, "benchmarkId" | "harness">, id: string) => `${row.benchmarkId}|${id}|${row.harness ?? ""}`;
+  const explicit = new Set<string>();
+  for (const { row, modelId, effort } of pending) {
+    if (effort && modelId.startsWith("gemini-4")) explicit.add(rowKey(row, row.identity?.variantId ?? variantId(modelId, effort)));
+  }
   const variants = new Map<string, Variant>();
   const observations: Observation[] = [];
   const labeled: Parameters<typeof labelCollisions>[0] = [];
   /** What a benchmark's author estimated rather than ran. */
   const authored: NonNullable<Snapshot["estimates"]> = [];
   for (const p of pending) {
-    const effort = resolveEffort(p.modelId, p.effort);
+    const effort = p.effort ?? inferredEffort(p.modelId, effortsSeen.get(p.modelId), id => explicit.has(rowKey(p.row, id)));
     // Retain VALS keys until the final canonicalization pass can check all records
     // for conflicts. Ordinary aliases merge; explicit configurations remain scoped.
     const valsConfig = (p.row.sourceId.startsWith("vals") || p.row.sourceId === "programbench") && p.row.sourceModelId
@@ -309,7 +306,7 @@ export async function buildSnapshot(o: BuildOptions): Promise<BuildResult> {
     const { modelLabel, identity: _identity, modelMetadata: _metadata, effort: _e, labHint: _l, releaseDateHint: _r, sourceId: _s, ...rest } = p.row;
     void _identity; void _metadata; void modelLabel; void _e; void _l; void _r; void _s;
     labeled.push({ benchmarkId: p.row.benchmarkId, variantId: vid, harness: rest.harness, label: p.row.modelLabel, value: p.row.value });
-    observations.push({ ...rest, variantId: vid, observedAt: date, note: rest.note ?? (p.effort ? undefined : effort !== "default" ? "effort unspecified; attributed to max" : undefined) });
+    observations.push({ ...rest, variantId: vid, observedAt: date, note: rest.note ?? (p.effort ? undefined : effort !== "default" ? `effort unspecified; attributed to ${effort}` : undefined) });
   }
   // Keep authoritative AA catalog entries even when no evaluation is measured yet.
   // computeIndex still requires an observed selected benchmark, so they cannot rank.
@@ -325,7 +322,7 @@ export async function buildSnapshot(o: BuildOptions): Promise<BuildResult> {
   for (const s of rawSeries) {
     const n = normalize(s.modelLabel, s.effort);
     if (!n.ok) continue;
-    const effort = resolveEffort(n.modelId, n.effort);
+    const effort = n.effort ?? inferredEffort(n.modelId, effortsSeen.get(n.modelId));
     const vid = variantId(n.modelId, effort);
     variants.set(vid, { id: vid, modelId: n.modelId, effort });
     series.push({ benchmarkId: s.benchmarkId, variantId: vid, x: s.x, y: s.y, xLabel: s.xLabel, yLabel: s.yLabel, sourceUrl: s.sourceUrl });
@@ -336,7 +333,7 @@ export async function buildSnapshot(o: BuildOptions): Promise<BuildResult> {
   for (const s of swallowedTiers([...models.values()])) console.log(`MERGED_LABELS ${s.modelId}: "${s.label}" says ${s.word}, its model does not`);
   // dedupe observations: same benchmark+variant(+harness) -> keep first
   const seen = new Set<string>();
-  const deduped = observations.filter((o) => { const k = `${o.benchmarkId}|${o.variantId}|${o.harness ?? ""}`; if (seen.has(k)) return false; seen.add(k); return true; });
+  const deduped = observations.filter((o) => { const k = rowKey(o, o.variantId); if (seen.has(k)) return false; seen.add(k); return true; });
 
   // Which models have a score or a series: every variant id starts with its model's id and an "@". Looked up, not searched per model.
   const prefixes = new Set<string>();
