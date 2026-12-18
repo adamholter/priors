@@ -52,7 +52,7 @@ describe("plan prices", () => {
   });
 
   it("lists a lab's plans and each model's share on them when the lab sells more than one", () => {
-    expect(out.labs).toEqual([{ id: "anthropic", name: "Anthropic", plans: [{ plan: "Claude Pro", feeUsd: 20 }, { plan: "Claude Ultra", feeUsd: 200 }] }]);
+    expect(out.labs).toEqual([{ id: "anthropic", name: "Anthropic", plans: [{ plan: "Claude Pro", feeUsd: 20 }, { plan: "Claude Ultra", feeUsd: 200 }], tiers: { 20: "Claude Pro", 100: "Claude Pro", 200: "Claude Ultra" } }]);
     const plans = model("a")!.plans!;
     expect(Object.keys(plans)).toEqual(["Claude Pro", "Claude Ultra"]);
     expect(plans["Claude Pro"].ratio).toBeCloseTo(plans["Claude Ultra"].ratio * 2, 4);

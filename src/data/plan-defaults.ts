@@ -40,6 +40,8 @@ export function isCommonPlan(plan: string, labId: string, siblings: readonly str
   return true;
 }
 
+/** The monthly budgets the plan picker offers: Default, $20, $100, $200. */
+export const PLAN_TIERS = [20, 100, 200] as const;
 /** Choose each lab's highest regular first-party plan within the monthly budget. Ties favor wider model coverage. */
 export function plansAtTier(labs: { labId: string; plans: { plan: string; feeUsd?: number; models: number }[] }[], tier: number): Record<string, string> {
   const picks: Record<string, string> = {};

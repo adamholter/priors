@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useSyncExternalStore } from "react";
 import { currentPlanName, subscriptionPlanOptions } from "@/data/subscription";
-import { adjustSnapshot, labPlanMultiples, plansAtTier, validAdjustment, type PlanAdjustment } from "@/data/plan-defaults";
+import { adjustSnapshot, labPlanMultiples, PLAN_TIERS, plansAtTier, validAdjustment, type PlanAdjustment } from "@/data/plan-defaults";
 import type { Snapshot } from "@/data/types";
 
 /**
@@ -92,7 +92,7 @@ export function useAdjustedSnapshot(snapshot: Snapshot): Snapshot {
   return useMemo(() => adjustSnapshot(snapshot, adjustments), [snapshot, adjustments]);
 }
 
-const tiers = [20, 100, 200] as const;
+const tiers = PLAN_TIERS;
 function planOptions(snapshot: Snapshot) {
   const multiples = labPlanMultiples(snapshot);
   const labs = subscriptionPlanOptions(snapshot).map((l) => ({ ...l, name: snapshot.labs.find((x) => x.id === l.labId)?.name ?? l.labId, plans: l.plans.map((p) => ({ ...p, multiple: multiples.get(l.labId)?.get(p.plan) })) }));
