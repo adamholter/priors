@@ -72,6 +72,7 @@ const MODELS: Record<string, { display: string; list: PlanMeasurement["list"]; h
   "gpt-6-sol": { display: "GPT 6 Sol", list: list(0.2, 2, 10) },
   "gemini-4-neon": { display: "Gemini 4 Neon", list: list(0.15, 3, 15) },
   "gemini-4-hydrogen": { display: "Gemini 4 Hydrogen", list: list(0.075, 1.5, 7.5) },
+  "gemini-4-helium": { display: "Gemini 4 Helium", list: list(0.075, 1.5, 7.5) },
   "gemini-4-carbon": { display: "Gemini 4 Carbon", list: list(0.2, 4, 20) },
   "muse-wonder": { display: "Muse Wonder", list: list(0.2, 4, 20) },
   "kimi-k3.1": { display: "Kimi K3.1 Pro", list: list(0.2, 2, 10) },
@@ -119,6 +120,15 @@ const TABLES: Table[] = [
     preliminary: {
       label: "Estimated", short: "SemiAnalysis leaves Haiku 5.5 on Claude Ultra blank. This is its Claude Max figure.",
       note: "Opus 5.5 and Sonnet 5.5 give about the same value per dollar on both plans.", source: DECEMBER.source,
+    },
+  },
+  {
+    // Helium (2026-12-18) has no public SemiAnalysis figure yet. Adam, 2026-12-18: it was measured and is the same as Hydrogen, whose
+    // public figures stand in until a post carries Helium's own (the dashboard's are for subscribers).
+    ...DECEMBER, checked: "2026-12-18", models: { "gemini-4-helium": { google_ai_pro_us: 26.1, google_ai_ultra_5x_us: 26.1, google_ai_ultra_20x_us: 52.2 } },
+    preliminary: {
+      label: "Same as Hydrogen", short: "Google counts Gemini 4 Helium against a plan at its API price, as it does Hydrogen. These are SemiAnalysis' figures for Hydrogen.",
+      note: "Helium and Hydrogen have the same API price, so a plan buys the same value of either.", source: DECEMBER.source,
     },
   },
   {

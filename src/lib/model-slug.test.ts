@@ -11,8 +11,8 @@ it("accepts unambiguous alternate punctuation or display names, never a differen
 });
 
 it("follows an id a model used to have, kept among its aliases, when one model alone has it", () => {
-  const models = [{ id: "gemini-helium", name: "Gemini Helium", aliases: ["gemini helium (xhigh)", "gemini-4-helium", "gemini 4 helium"] }, { id: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen", aliases: ["gemini 4 hydrogen"] }];
-  expect(modelAlias(models, "gemini-4-helium")).toBe("gemini-helium");
-  expect(modelAlias(models, "gemini-4-lithium")).toBeUndefined();
-  expect(modelAlias([...models, { id: "other", name: "Other", aliases: ["gemini 4 helium"] }], "gemini-4-helium")).toBeUndefined();
+  const models = [{ id: "gemini-4-helium", name: "Gemini 4 Helium", aliases: ["gemini helium (xhigh)", "gemini helium", "gemini-4-helium"] }, { id: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen", aliases: ["gemini 4 hydrogen"] }];
+  expect(modelAlias(models, "gemini-helium")).toBe("gemini-4-helium");
+  expect(modelAlias(models, "gemini-lithium")).toBeUndefined();
+  expect(modelAlias([...models, { id: "other", name: "Other", aliases: ["gemini helium"] }], "gemini-helium")).toBeUndefined();
 });

@@ -133,13 +133,11 @@ const FAMILIES: { re: RegExp; id: (m: RegExpMatchArray) => string; name: (m: Reg
   // Google
   { re: /\bgemma[\s-]*(\d+(?:\.\d+)?)[\s-]*(\d+(?:\.\d+)?)([bt])(?:[\s-]+(it|instruct))?\b/, id: (m) => `gemma-${m[1]}-${m[2]}${m[3]}${m[4] ? "-it" : ""}`, name: (m) => `Gemma ${m[1]} ${m[2]}${m[3].toUpperCase()}${m[4] ? " IT" : ""}`, lab: "google" },
   { re: /\bgemini[\s-]*(\d+(?:\.\d+)?)[\s-]*(pro|flash[\s-]*lite|flash|ultra)\b/, id: (m) => `gemini-${m[1]}-${m[2].replace(/\s+/g, "-")}`, name: (m) => `Gemini ${m[1]} ${m[2].replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\s+/g, " ")}`, lab: "google", reasoning: true },
-  // Helium (2026-12-18) is the first element tier Google names without the version: "Gemini Helium", API id `gemini-helium`. Arena and a few
-  // boards still write "Gemini 4 Helium", which is the same model.
-  { re: /\bgemini[\s-]*(?:4[\s-]*)?helium\b/, id: () => "gemini-helium", name: () => "Gemini Helium", lab: "google", reasoning: true },
   // Gemini 4's codenamed tiers (chemical elements) are distinct models (like GPT's Sol/Terra). Argon was the first, so it keeps the bare id.
   { re: /\bgemini[\s-]*(\d+(?:\.\d+)?)[\s-]*(carbon|hydrogen|helium|lithium|nitrogen|oxygen|neon|krypton|xenon)\b/, id: (m) => `gemini-${m[1]}-${m[2]}`, name: (m) => `Gemini ${m[1]} ${cap(m[2])}`, lab: "google", reasoning: true },
-  // Some boards drop the version ("Gemini Neon"); only Gemini 4 has element tiers, so the bare tier is Gemini 4's.
-  { re: /\bgemini[\s-]*(carbon|hydrogen|neon)\b/, id: (m) => `gemini-4-${m[1]}`, name: (m) => `Gemini 4 ${cap(m[1])}`, lab: "google", reasoning: true },
+  // Some boards drop the version ("Gemini Neon"); only Gemini 4 has element tiers, so the bare tier is Gemini 4's. Google itself names
+  // Helium without it ("Gemini Helium", API id `gemini-helium`, 2026-12-18); Priors keeps the family's name, Gemini 4 Helium (Adam, 2026-12-18).
+  { re: /\bgemini[\s-]*(carbon|hydrogen|helium|neon)\b/, id: (m) => `gemini-4-${m[1]}`, name: (m) => `Gemini 4 ${cap(m[1])}`, lab: "google", reasoning: true },
   { re: /\bgemini[\s-]*argon\b/, id: () => "gemini-4", name: () => "Gemini 4 Argon", lab: "google", reasoning: true },
   { re: /\bgemini[\s-]*(\d+(?:\.\d+)?)\b/, id: (m) => `gemini-${m[1]}`, name: (m) => `Gemini ${m[1]}${m[1] === "4" ? " Argon" : ""}`, lab: "google", reasoning: true },
   // xAI

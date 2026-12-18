@@ -2,7 +2,7 @@ import type { Model } from "@/data/types";
 
 /**
  * Only redirect a missing model slug if it spells one known ID or display name, allowing punctuation differences. Failing that, a name
- * the boards used for exactly one model: an id Priors has since renamed stays among its aliases (`gemini-4-helium`, now `gemini-helium`).
+ * the boards used for exactly one model: an id Priors used for a while stays among its aliases (`gemini-helium`, Google's own id for Gemini 4 Helium).
  */
 export function modelAlias(models: (Pick<Model, "id" | "name"> & { aliases?: string[] })[], slug: string): string | undefined {
   const key = (s: string) => s.toLowerCase().replace(/([a-z])(\d)/g, "$1-$2").replace(/[. _-]+/g, "-");

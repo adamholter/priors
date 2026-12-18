@@ -10,7 +10,7 @@ const FOLLOWS: Record<string, string> = {
   "gemini-4": "gemini-3.1-pro",            // Argon took over from the Pro line
   "gemini-4-carbon": "gemini-4",           // Carbon follows Argon
   "gemini-4-hydrogen": "gemini-3.8-flash", // Hydrogen is the next Flash
-  "gemini-helium": "gemini-4-hydrogen",    // Helium succeeds Hydrogen, without the version in its name
+  "gemini-4-helium": "gemini-4-hydrogen",  // Helium succeeds Hydrogen
   "gpt-5.6-sol": "gpt-5.5",                // GPT-5.5 split into tiers, Sol is the flagship
   "gpt-5.6-luna": "gpt-5.4-mini",          // Luna took the low-cost slot
 };
