@@ -18,6 +18,15 @@ describe("resolveAAIdentity", () => {
     expect(identity("x-ai/grok-4-6-high", "grok-4-6", "Grok 4.6").modelId).toBe("grok-4.6");
   });
 
+  it("files a tier AA writes without the family's version on the model's own variants", () => {
+    const helium = (slug: string, name: string, effort: string) => resolveAAIdentity(aa({ id: "ea1d8234-bcd1-4106-98dd-e0cc5570011d", slug, name, effort: { slug: effort }, release: { slug: "gemini-helium", name: "Gemini Helium" }, creator: { slug: "google", name: "Google" } }));
+    expect(helium("gemini-helium", "Gemini Helium (Xhigh)", "xhigh")).toMatchObject({ variantId: "gemini-4-helium@xhigh", configuration: undefined });
+    expect(helium("gemini-helium-high", "Gemini Helium (High)", "high").variantId).toBe("gemini-4-helium@high");
+    // A harness or a dated build is still its own configuration.
+    expect(helium("gemini-helium-antigravity", "Gemini Helium (Antigravity)", "xhigh").configuration).toBeDefined();
+    expect(resolveAAIdentity(aa({ slug: "gpt-astra", name: "GPT-6 Astra (max)" })).configuration).toBeDefined();
+  });
+
   it("rejects a UUID join with conflicting release identities instead of grouping them", () => {
     expect(() => resolveAAIdentity(aa({ name: "Grok 4.5 (High)", slug: "grok-4-6", release: { name: "Grok 4.6" } }))).toThrow(/identity conflict/);
     expect(() => resolveAAIdentity(aa({ name: "Grok 4.5 (High)" }), aa({ name: "Grok 4.6 (High)" }))).toThrow(/identity conflict/);

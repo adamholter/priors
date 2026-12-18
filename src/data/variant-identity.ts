@@ -14,7 +14,10 @@ export function isBaselineVariant(modelId: string, effort: Effort, sourceKey: st
   const n = normalizeLabel(label, effort);
   if (!n.ok || n.modelId !== modelId) return false;
   if (/\b(?:non[ -]?thinking|non[ -]?reasoning|no[ -]?thinking)\b/i.test(label) && effort !== "none") return false;
-  const bases = [...new Set([...spellings(modelId), ...spellings(n.modelName)])];
+  // A source may write a tier without the family's version where that name still means this model: AA, Vals and Google's own API call
+  // Gemini 4 Helium "gemini-helium". Without this each board's Helium rows became their own variant, three to an effort.
+  const unversioned = spellings(modelId).map((b) => b.replace(/-\d+(?:-\d+)*(?=-)/, "")).filter((b) => { const m = normalizeLabel(b); return m.ok && m.modelId === modelId; });
+  const bases = [...new Set([...spellings(modelId), ...spellings(n.modelName), ...unversioned])];
   const key = slug(sourceKey.split("/").at(-1) ?? sourceKey);
   const effortSuffixes = effort === "none"
     ? ["none", "non-reasoning", "nonthinking", "non-thinking", "no-thinking"]
