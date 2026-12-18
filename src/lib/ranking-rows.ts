@@ -25,3 +25,10 @@ export function labTitle(name: string | undefined, id: string): string {
 
 /** A bar's score at the precision the row shows, so rows that read the same also draw the same. A formatted benchmark value keeps its own number. */
 export const shownScore = (score: number, formatted: boolean) => (formatted ? score : Number(score.toFixed(1)));
+
+/** In best-per-model mode a new winning effort still represents the same model. */
+export function displayedRanks(rows: { model: { id: string }; variant: { id: string }; rank: number; score: number }[], all: boolean) {
+  const items = rows.map((r) => ({ id: all ? r.variant.id : r.model.id, rank: r.rank, text: r.score.toFixed(1) }));
+  const ties = tiesOf(items);
+  return new Map(items.map(({ id, rank }) => [id, ties.get(id)?.first ?? rank]));
+}

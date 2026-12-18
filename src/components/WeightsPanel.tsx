@@ -16,7 +16,7 @@ import { FamilyGear } from "./FamilyGear";
 import { benchmarkQuality, type BenchmarkQuality } from "@/onboarding/quality";
 import { benchmarkLeaders, leaderReleases } from "@/lib/benchmark-leaders";
 
-export function WeightsPanel({ snapshot, config: saved, onChange: save }: { snapshot: Snapshot; config: IndexConfig; result: IndexResult; onChange: (c: IndexConfig) => void }) {
+export function WeightsPanel({ snapshot, config: saved, onChange: save, onAdjustStart }: { onAdjustStart: (input: number | string) => void; snapshot: Snapshot; config: IndexConfig; result: IndexResult; onChange: (c: IndexConfig) => void }) {
   // A tick or a slider shows at once; the ranking and charts it changes redraw behind it, so the panel never waits for them.
   const [config, preview] = useOptimistic(saved);
   const onChange = (c: IndexConfig) => startTransition(() => { preview(c); save(c); });
@@ -104,7 +104,9 @@ export function WeightsPanel({ snapshot, config: saved, onChange: save }: { snap
                 <span className="flex items-center gap-1 min-w-0"><LeaderDot leader={leaders.get(b.id)} color={labs.get(leaders.get(b.id)?.labId ?? "")} /><span className="truncate text-[13px] max-lg:whitespace-normal max-lg:overflow-visible" title={b.description}>{b.name}</span><InfoIcon name={b.name} onClick={() => setInfo(b.id)} />{gear(b, "swap")}{weak(quality.get(b.id)) && <span className="cap shrink-0" title={`${quality.get(b.id)!.score} of 100. ${weak(quality.get(b.id))}`}>low quality</span>}{req && <span className="cap shrink-0" title="Models without a measured score here are not ranked. Change this in Calculation settings.">required</span>}</span>
                 <span className="flex items-center shrink-0"><span className="num text-right text-[12.5px] w-9">{share.toFixed(0)}%</span><button type="button" onClick={() => setW(b.id, 0)} className="bench-remove hit" aria-label={`Remove ${b.name}`} title={`Remove ${b.name}`}>×</button></span>
               </div>
-              <input type="range" min={0} max={SLIDER_MAX} step={1} value={Math.round(toSlider(config.weights[b.id], unit))} onChange={(e) => setW(b.id, fromSlider(+e.target.value, unit))} className="w-full h-[3px]" aria-label={`${b.name} weight`} aria-valuetext={`${share.toFixed(0)}% of the mix`} />
+              <input type="range" onPointerDown={(e) => onAdjustStart(e.pointerId)}
+                onKeyDown={(e) => { if (!e.repeat && /^(Arrow|Page|Home|End)/.test(e.key)) onAdjustStart(e.key); }}
+                min={0} max={SLIDER_MAX} step={1} value={Math.round(toSlider(config.weights[b.id], unit))} onChange={(e) => setW(b.id, fromSlider(+e.target.value, unit))} className="w-full h-[3px]" aria-label={`${b.name} weight`} aria-valuetext={`${share.toFixed(0)}% of the mix`} />
             </div>
           );
         })}

@@ -8,6 +8,8 @@ All charts are ECharts with the `priors` theme, set up in `src/components/chart/
 
 ## Rankings
 
+- In the Builder, editing benchmark weights shows rank changes beside the column ranks until shortly after release. A drag or held key compares against its starting order. Best per model tracks model IDs, all efforts tracks variant IDs, and ties use the first displayed rank. New arrivals have no arrow. The indicators stay out of exports and shared links.
+
 - `src/components/Rankings.tsx`. Top 30 (25 on profile pages) with one "Show all" toggle. A staged 15, 35, all expansion was tried and rejected.
 - Rows are keyed DOM elements that transition between list-local absolute positions inside a paint-contained, clipped list. Do not bring back viewport-coordinate FLIP measurements: they compound in-flight transforms during slider drags and scrolling.
 - **Row anatomy** (`RankingList.tsx`, `ranking-list.css`, pure parts in `src/lib/ranking-rows.ts`): rank, the lab's `LabLogo`, name, the effort in its own column when efforts show, bar, score. Rows whose shown score is the same text read `=N` (the first rank of the run; a bare number from rank 100), and their bars are drawn from the score as shown, so equal text means equal bars. Hover shows a band and turns the rank to ink. Rows are memoized and clicks go through one stable handler. Pitch, row height and the phone layout (40px rows, names wrapping to two lines, touch or under 640px) come from CSS custom properties (`--i`, `--n`, `--rp`), not JS. `--t` is the builder's row scale. Page themes restyle the bar track through `.rl-track`.
