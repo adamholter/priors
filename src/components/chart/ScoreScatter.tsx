@@ -598,8 +598,8 @@ export function ScoreScatter(props: ScatterProps) {
   const keyChart: KeyChart = { bare: !!bare, anchor, exportName, labs, pal, better, pts, shown, chartPoints, allPoints, canTrim, trimmed, visibility, view, onView: props.onView, hl, frontier, plotW, plotH, chart, wrap: wrapRef, labelAt, hover, pinned };
   return (
     <ChartKeyProvider chart={keyChart}>{expand.backdrop}<div ref={wrapRef} id={bare ? undefined : anchor} className={`${bare ? "" : "max-sm:-mx-4 "}scroll-mt-20 ${expand.expanded ? "chart-expanded" : ""}`} role={expand.expanded ? "dialog" : undefined} aria-modal={expand.expanded || undefined} aria-label={expand.expanded ? exportName : undefined}>
-      {/* Untitled charts (gallery panels) float their controls over the plot's empty top margin. */}
-      {!bare && <StarScope pts={pts} drawn={shown} better={better} xName={xShort ?? xName}><div className={`chart-toolbar flex flex-wrap items-center justify-between gap-x-4 gap-y-1 max-sm:px-4 min-h-8 ${title || expand.expanded ? "mb-1" : "-mb-8 relative z-10 pointer-events-none"}`}>
+      {/* Untitled charts (gallery panels) float their controls over the plot's empty top margin. On a phone the controls wrap to two rows, so they take their own room above the plot instead of covering its axis name. */}
+      {!bare && <StarScope pts={pts} drawn={shown} better={better} xName={xShort ?? xName}><div className={`chart-toolbar flex flex-wrap items-center justify-between gap-x-4 gap-y-1 max-sm:px-4 min-h-8 ${title || expand.expanded ? "mb-1" : "max-sm:mb-1 sm:-mb-8 relative z-10 sm:pointer-events-none"}`}>
         <div className="min-w-0">{title ?? (expand.expanded && <h2 className="text-[22px]">{exportName}</h2>)}<StarList /></div>
         <div className="flex items-center gap-1 ml-auto pointer-events-auto">
           <StarMenu label={exportName} />

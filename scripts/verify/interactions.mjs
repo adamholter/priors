@@ -464,7 +464,7 @@ try {
     assert.ok(bbox.x > box.x + box.width / 2 && bbox.y > box.y + box.height / 2, "the card sits in the lower right, not beside the mark");
   });
 
-  await check("a chart's right-click Hide model unticks the model in the shared model list, and Undo ticks it again", async () => {
+  await check("a chart's right-click Remove model unticks the model in the shared model list, and Undo ticks it again", async () => {
     // The names of the ticked rows: a row is a [class*=model] element whose own child is the checkbox's label.
     const ticked = async () => { const menu = await openSettings("Pareto settings"); const names = await menu.evaluate((el) => [...el.querySelectorAll("[class*=model] > label")].filter((l) => l.querySelector("input:checked")).map((l) => l.textContent.trim())); await close(); return names; };
     const before = await ticked();
@@ -477,7 +477,7 @@ try {
     await page.mouse.click(at.x, at.y, { button: "right" });
     const menu = page.getByRole("menu", { name: /chart actions/ });
     const label = (await menu.locator(".chart-context-title").innerText()).trim();
-    await menu.getByRole("menuitem", { name: "Hide model" }).click();
+    await menu.getByRole("menuitem", { name: "Remove model" }).click();
     await page.waitForTimeout(400);
     assert.ok(!/[?&]ch=/.test(page.url()), "the chart keeps no hidden list of its own");
     const after = await ticked(), gone = before.filter((n) => !after.includes(n));
@@ -485,7 +485,7 @@ try {
     assert.ok(label.startsWith(gone[0]), `the model unticked (${gone[0]}) is the one right-clicked (${label})`);
     await chart.scrollIntoViewIfNeeded();
     await page.mouse.click(box.x + 20, box.y + 20, { button: "right" });
-    await page.getByRole("menu", { name: /chart actions/ }).getByRole("menuitem", { name: /^Undo hide/ }).click();
+    await page.getByRole("menu", { name: /chart actions/ }).getByRole("menuitem", { name: /^Undo remove/ }).click();
     await page.waitForTimeout(400);
     assert.deepEqual((await ticked()).sort(), [...before].sort(), "Undo puts the model back in the list");
   });

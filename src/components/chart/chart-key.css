@@ -20,10 +20,10 @@
 .chart-key-row { display: flex; align-items: center; gap: 7px; height: 18px; }
 .chart-key-text { font: 11px/1 var(--font-mono); color: var(--ink-2); -webkit-text-stroke: 3px var(--bone); paint-order: stroke fill; white-space: nowrap; }
 
-/* The eye: what the chart leaves out. A phone toolbar has no room for a digit beside it, so there it rides on the icon's corner. */
+/* What the person removed from the chart: a minus and its count, side by side. */
 .chart-eye { position: relative; }
-@media (max-width: 420px) { .chart-eye { padding: 5px 3px; } .chart-eye-count { position: absolute; top: 0; right: -2px; font-size: 9px; line-height: 1; } }
-/* Finger taps: the eye's and Undo's 40px zones would overlap by 11px; a gap before an open Undo splits them. */
+@media (max-width: 420px) { .chart-eye { padding: 5px 3px; gap: 2px; } }
+/* Finger taps: the removed list's and Undo's 40px zones would overlap by 11px; a gap before an open Undo splits them. */
 @media (pointer: coarse) { .chart-undo-slot[data-open="true"] { margin-left: 8px; } }
 .chart-eye-count { display: inline-block; animation: chart-eye-pop .3s cubic-bezier(.16, 1, .3, 1) both; }
 .chart-left-out .chart-left-row { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .16s ease, opacity .16s ease; }

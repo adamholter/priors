@@ -118,6 +118,10 @@ function quadrantArea(pts: ScatterPoint[], better: "lower" | "higher", scale: "l
   return [{ xAxis: better === "lower" ? edge[0] : mx, yAxis: my }, { xAxis: better === "lower" ? mx : edge[1], yAxis: 1e9 }] as [{ xAxis: number | string; yAxis: number | string }, { xAxis: number | string; yAxis: number | string }];
 }
 
+const COMPACT = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
+/** A phone's x axis has no room for a bare count with six or more digits ("100,000,000" ran into "1,000,000,000"): it reads 100M. */
+const tickText = (text: string, v: number, narrow?: boolean) => (narrow && /^[\d,]{6,}$/.test(text) ? COMPACT.format(v) : text);
+
 export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", scale = "linear", formatX, formatValue, view, pal, narrow, hasTitle = false, tooltipExtra, width, height, dots, highlight, fallen, onLabel, originalLabels, axis = INDEX_SCORE_AXIS, zoom }: {
   /** The vertical axis: index score unless a benchmark page plots its own published value. */
   axis?: ScoreAxis;
@@ -233,7 +237,7 @@ export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", sc
       type: "scatter", id: "marks", z: 5,
       data: marks,
       label: { ...markLabel(pal), fontSize: (narrow ? 10.5 : 11.5) * fontScale },
-      labelLayout: scatterLabelLayout(width ?? (() => undefined), height ?? (() => undefined), visible, line, marks.map((_, i) => fontOf(i)), onLabel && ((i, at) => onLabel(marks[i].id, at)), pins, originalLabels && ((i) => originalLabels.get(marks[i].id)), anchors && { anchors, font: pal.fonts?.sans ?? SANS_STATIC }),
+      labelLayout: scatterLabelLayout(width ?? (() => undefined), height ?? (() => undefined), visible, line, marks.map((_, i) => fontOf(i)), onLabel && ((i, at) => onLabel(marks[i].id, at)), pins, originalLabels && ((i) => originalLabels.get(marks[i].id)), anchors && { anchors, font: pal.fonts?.sans ?? SANS_STATIC }, (narrow ? 38 : 48) * t),
       emphasis: { scale: 1.4, label: { show: true, fontWeight: 600, formatter: "{b}" } },
       clip: true, universalTransition: { enabled: false },
       // AA-style themes shade the better corner: better-than-median metric and above-median score.
@@ -253,7 +257,7 @@ export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", sc
       type: scale === "linear" ? "value" : scale, name, nameLocation: "end", nameGap: 8, scale: scale === "linear",
       nameTextStyle: { color: pal.grey, fontSize: 11 * t, align: "right", verticalAlign: "top", padding: [26 * t, 0, 0, 0] },
       // Log/time axes otherwise print odd extent values ($0.007, 12.78s) that collide with round ticks.
-      axisLabel: scale === "time" ? { hideOverlap: true, showMinLabel: false, showMaxLabel: false } : { formatter: (v: number) => formatX(v), hideOverlap: true, showMinLabel: zoom ? scale === "log" : scale !== "log", showMaxLabel: zoom ? scale === "log" : scale !== "log", ...(zoom && scale === "log" ? { customValues: logTicks(zoom.range.x[0], zoom.range.x[1]) } : {}) },
+      axisLabel: scale === "time" ? { hideOverlap: true, showMinLabel: false, showMaxLabel: false } : { formatter: (v: number) => tickText(formatX(v), v, narrow), hideOverlap: true, showMinLabel: zoom ? scale === "log" : scale !== "log", showMaxLabel: zoom ? scale === "log" : scale !== "log", ...(zoom && scale === "log" ? { customValues: logTicks(zoom.range.x[0], zoom.range.x[1]) } : {}) },
       // Zoomed, the axis draws exactly the window; a log axis also gets its own ticks, since ECharts ticks one only at powers of ten.
       // The axis stays on the plot's bottom edge (a window holding score 0 would otherwise lift it to 0), and its name stays put below the labels.
       ...(zoom ? { nameMoveOverlap: false, axisLine: { onZero: false }, min: zoom.range.x[0], max: zoom.range.x[1], ...(scale === "log" ? { axisTick: { customValues: logTicks(zoom.range.x[0], zoom.range.x[1]) } } : {}) } : scale === "log" ? { min: (e: { min: number }) => e.min / 1.5, max: (e: { max: number }) => e.max * 1.8 } : {}),

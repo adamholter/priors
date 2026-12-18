@@ -229,7 +229,7 @@ async function contextHide(page, anchor, applied) {
   if (!marks.length) return;
   const m = pick(marks);
   await page.mouse.click(m.x, m.y, { button: "right" });
-  const item = page.getByRole("menuitem", { name: chance(0.5) ? "Hide model" : "Hide effort", exact: true });
+  const item = page.getByRole("menuitem", { name: chance(0.5) ? "Remove model" : "Remove effort", exact: true });
   if (await item.first().isVisible({ timeout: 1500 }).catch(() => false)) { await item.first().click(); applied.contextRemoved = (applied.contextRemoved ?? 0) + 1; await page.waitForTimeout(600); }
   else await page.keyboard.press("Escape");
 }

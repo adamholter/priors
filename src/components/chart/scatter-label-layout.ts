@@ -14,7 +14,9 @@ export function scatterLabelLayout(width: () => number | undefined, height: () =
   /** Reuse the original plot's automatic positions only while the screenshot matches it. */
   original?: (index: number) => Position | undefined,
   /** Only automatic model names may change effort. Tags and user placements keep their own dot. */
-  automatic?: { anchors: Anchor[]; font: string }) {
+  automatic?: { anchors: Anchor[]; font: string },
+  /** The plot's left edge: a name never runs into the y axis's numbers to its left ("GPT-6.1 Terra" over "30" on a phone, 2026-12-18). */
+  minX = 4) {
   const anchors = automatic?.anchors;
   // ECharts measures a fallback font when the SVG uses a CSS variable. Resolve
   // the family for canvas too, or even a short name can be over 10px wider.
@@ -104,7 +106,7 @@ export function scatterLabelLayout(width: () => number | undefined, height: () =
         ]) {
           const name = { x: d.x + dx, y: d.y + dy - th / 2, width: text, height: th };
           const box = { x: name.x - padding, y: name.y - 3, width: text + 2 * padding, height: th + 6 };
-          if (box.x < 4 || (w && box.x + box.width > w - 4) || box.y < 24 || (h && box.y + box.height > h - 40)) continue;
+          if (box.x < minX || (w && box.x + box.width > w - 4) || box.y < 24 || (h && box.y + box.height > h - 40)) continue;
           if (taken.some(b => overlaps(box, b))) continue;
           if (obstacles.some(q => q.x > box.x && q.x < box.x + box.width && q.y > box.y && q.y < box.y + box.height)) continue;
           const ambiguous = [false, true].some(center => {
@@ -137,7 +139,7 @@ export function scatterLabelLayout(width: () => number | undefined, height: () =
       const x = right ? p.rect.x + p.rect.width + 7 : p.rect.x - 7;
       const y = p.rect.y + p.rect.height / 2 + dy;
       const box = { x: right ? x - 6 : x - tw - 6, y: y - tall / 2, width: reserve, height: tall };
-      if (box.x < 4 || (w && box.x + box.width > w - 4) || box.y < 24 || (h && box.y + box.height > h - 40)) continue;
+      if (box.x < minX || (w && box.x + box.width > w - 4) || box.y < 24 || (h && box.y + box.height > h - 40)) continue;
       if (taken.some(b => overlaps(box, b))) continue;
       if (clear && others.some((d) => d.x + 5 > box.x && d.x - 5 < box.x + box.width && d.y + 5 > box.y && d.y - 5 < box.y + box.height)) continue;
       taken.push(box);

@@ -35,7 +35,7 @@ export const rowsHint = (n: number) => (n < 0 ? "" : `${n.toLocaleString("en-US"
 export function fingerprint(s: string) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return `${s.length}:${h}`; }
 
 /** Wording for the right-click menu's undo row: names the last effort or model hidden, and counts when several are. */
-export const undoLabel = (hidden: number, latest?: string) => (hidden > 1 ? `Undo hide (${hidden})` : latest ? `Undo hide ${latest}` : "Undo hide");
+export const undoLabel = (hidden: number, latest?: string) => (hidden > 1 ? `Undo remove (${hidden})` : latest ? `Undo remove ${latest}` : "Undo remove");
 
 /** Where a menu opens: at the pointer, shifted left to stay clear of the right gutter and up to stay on screen, so the pointer stays inside it. */
 export function menuPlace(x: number, y: number, w: number, h: number, vw: number, vh: number, gutter = 8) {

@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject, type MouseEvent as ReactMouseEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { IconExternalLink, IconEye, IconEyeOff, IconMinus, IconStar, IconStarFilled } from "@tabler/icons-react";
+import { IconExternalLink, IconFocus2, IconMinus, IconStar, IconStarFilled, IconX } from "@tabler/icons-react";
 import type { ECharts } from "echarts";
 import { useChartPalette } from "./echarts";
 import { featuredPoints, type ScatterPoint } from "./scatter-option";
@@ -228,9 +228,9 @@ export function ChartContextMenu({ state, close, name, points, visibility, chart
   return createPortal(<div ref={root} role="menu" aria-label={`${name} chart actions`} className="chart-context-menu" data-shown={shown || undefined} style={style} onKeyDown={keyDown} onContextMenu={(e) => e.preventDefault()}>
     {selected ? <>
       <div className="chart-context-title"><span>{ids.size} {ids.size === 1 ? "model" : "models"} · {efforts} {efforts === 1 ? "effort" : "efforts"} on this chart</span></div>
-      <button role="menuitem" type="button" className="chart-context-row" onClick={() => bulk(selected, true)}><IconEyeOff {...ic} />Hide selected {ids.size === 1 ? "model" : "models"}</button>
-      <button role="menuitem" type="button" className="chart-context-row" onClick={() => bulk(selected, false)}><IconMinus {...ic} />Hide selected {efforts === 1 ? "effort" : "efforts"}</button>
-      {others.length > 0 && <button role="menuitem" type="button" className="chart-context-row" onClick={() => bulk(others, true)}><IconEye {...ic} />Show only selected {ids.size === 1 ? "model" : "models"}</button>}
+      <button role="menuitem" type="button" className="chart-context-row" onClick={() => bulk(selected, true)}><IconX {...ic} />Remove selected {ids.size === 1 ? "model" : "models"}</button>
+      <button role="menuitem" type="button" className="chart-context-row" onClick={() => bulk(selected, false)}><IconMinus {...ic} />Remove selected {efforts === 1 ? "effort" : "efforts"}</button>
+      {others.length > 0 && <button role="menuitem" type="button" className="chart-context-row" onClick={() => bulk(others, true)}><IconFocus2 {...ic} />Keep only selected {ids.size === 1 ? "model" : "models"}</button>}
     </> : <>
       {title}
       {selectable && !point && <div className="chart-context-title pointer-coarse:hidden">Ctrl or Shift + drag to select models</div>}
@@ -238,8 +238,8 @@ export function ChartContextMenu({ state, close, name, points, visibility, chart
         {hl && <button role="menuitem" type="button" className="chart-context-row" onClick={() => { close(); hl.set(togglePoint(hl.items, points, point)); }}>
           {starred ? <IconStarFilled size={16} aria-hidden="true" /> : <IconStar {...ic} />}<span className="chart-context-label">{starred ? "Remove highlight" : "Highlight"}</span>
         </button>}
-        <button role="menuitem" type="button" className="chart-context-row" onClick={() => { close(); hide(false); }}><IconEyeOff {...ic} /><span className="chart-context-label">Hide effort</span></button>
-        <button role="menuitem" type="button" className="chart-context-row" onClick={() => { close(); hide(true); }}><IconEyeOff {...ic} /><span className="chart-context-label">Hide model</span></button>
+        <button role="menuitem" type="button" className="chart-context-row" onClick={() => { close(); hide(false); }}><IconMinus {...ic} /><span className="chart-context-label">Remove effort</span></button>
+        <button role="menuitem" type="button" className="chart-context-row" onClick={() => { close(); hide(true); }}><IconX {...ic} /><span className="chart-context-label">Remove model</span></button>
         <button role="menuitem" type="button" className="chart-context-row" onClick={() => { close(); router.push(`/models/${point.r.model.id}`); }}><IconExternalLink {...ic} /><span className="chart-context-label">Open model</span></button>
       </>}
       {acts.undo && <div className={point ? "chart-context-section" : undefined}><UndoRow a={acts} /></div>}

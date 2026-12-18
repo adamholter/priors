@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import type { ECharts } from "echarts";
-import { IconArrowBackUp, IconEye, IconEyeOff, IconPlus } from "@tabler/icons-react";
+import { IconArrowBackUp, IconCircleMinus } from "@tabler/icons-react";
 import type { Lab } from "@/data/types";
 import { useLightDismiss } from "@/lib/useLightDismiss";
 import { PlotSketch } from "./ChartSkeleton";
@@ -19,7 +19,7 @@ import "./chart-key.css";
 
 /**
  * What a scatter chart says about itself without a caption: which colour is which lab (a key in the emptiest corner while the
- * pointer is over the chart, when two or more labs are drawn; K hides it), what the chart leaves out (an eye with a count and a list, one way back per
+ * pointer is over the chart, when two or more labs are drawn; K hides it), what the person removed (a minus with a count and a list, one way back per
  * model, a dashed ghost at the true place on hover) and a notice when a removal happens or a copied link arrives with some.
  * ScoreScatter builds one KeyChart per render; the provider works the data out once and every slot reads it.
  */
@@ -221,8 +221,12 @@ export function ChartKeyPlot() {
   return <div className="absolute inset-0 z-[4] pointer-events-none"><CornerKey c={k.chart} model={k.model} />{k.ghost.length > 0 && <GhostLayer c={k.chart} model={k.model} ids={k.ghost} />}</div>;
 }
 
-/** What the chart leaves out: an eye with a count, a list with one restore or add per model, and the way back. */
-function EyeMenuBody({ k }: { k: Slot }) {
+/**
+ * The models the person removed from the chart: a minus with a count, a list with one restore per model (a dashed ghost at its true
+ * place on hover) and Restore all. Older models the chart leaves out by default are not counted here: they are simply not on it, and
+ * the chart's settings bring them in (Include older models) (Adam, 2026-12-18: "I don't like hiding models. I'd rather have them removed").
+ */
+function RemovedMenuBody({ k }: { k: Slot }) {
   const { model, setGhost } = k, root = useRef<HTMLDetailsElement>(null), trigger = useRef<HTMLElement>(null);
   const [leaving, setLeaving] = useState<string[]>([]), [dx, setDx] = useState(0);
   // The list hangs from the icon's right edge. On a phone that icon can sit near the left edge (or the toolbar wraps): slide the list right until it clears the screen edge, never past the right one.
@@ -232,35 +236,28 @@ function EyeMenuBody({ k }: { k: Slot }) {
   }, []);
   const dismiss = useCallback((reason: "outside" | "escape") => { if (!root.current?.open) return; root.current.open = false; setGhost(NONE); if (reason === "escape") trigger.current?.focus(); }, [setGhost]);
   useLightDismiss(root, dismiss);
-  const all = model.allOn && model.canToggle;
   const going = useRef(new Set<string>());
   const go = (key: string, fn: () => void) => {
     if (going.current.has(key)) return;
     going.current.add(key); setLeaving((l) => [...l, key]);
     window.setTimeout(() => { fn(); going.current.delete(key); setLeaving((l) => l.filter((x) => x !== key)); }, 160);
   };
-  const row = ({ key, id, name, labId, kind, onGo }: { key: string; id: string; name: string; labId: string; kind: "removed" | "trimmed"; onGo: () => void }) =>
-    <div key={key} className="chart-left-row" data-leaving={leaving.includes(key) || undefined} onPointerEnter={() => setGhost([id])} onPointerLeave={() => setGhost(NONE)}>
-      <div className="chart-left-row-in"><Dot dashed color={model.paint(labId)} /><span className="truncate" title={name}>{name}</span>
-        <button type="button" className="chart-left-btn hit" aria-label={`${kind === "removed" ? "Restore" : "Show"} ${name}`} onFocus={() => setGhost([id])} onBlur={() => setGhost(NONE)} onClick={() => go(key, onGo)}>{kind === "removed" ? <IconArrowBackUp size={16} stroke={1.6} aria-hidden="true" /> : <IconPlus size={16} stroke={1.6} aria-hidden="true" />}</button></div>
-    </div>;
-  const label = all ? "All models shown" : `${model.leftOut} ${model.leftOut === 1 ? "model" : "models"} left out of the chart`;
+  const n = model.removed.length, label = `${n} ${n === 1 ? "model" : "models"} removed from the chart`;
   return <details ref={root} data-chart-left-out className="relative shrink-0" name="chart-settings" onToggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open) place(); else setGhost(NONE); }}>
-    <summary ref={trigger} aria-label={label} title={all ? label : "Left out of the chart"} className="chart-eye list-none [&::-webkit-details-marker]:hidden cursor-pointer p-1.5 rounded-sm hover:text-ink focus-visible:outline-indigo text-grey inline-flex items-center gap-1 hit">
-      {all ? <IconEye size={16} stroke={1.6} aria-hidden="true" /> : <><IconEyeOff size={16} stroke={1.6} aria-hidden="true" /><span key={model.leftOut} className="cap chart-eye-count">{model.leftOut}</span></>}
+    <summary ref={trigger} aria-label={label} title="Removed from the chart" className="chart-eye list-none [&::-webkit-details-marker]:hidden cursor-pointer p-1.5 rounded-sm hover:text-ink focus-visible:outline-indigo text-grey inline-flex items-center gap-1 hit">
+      <IconCircleMinus size={16} stroke={1.6} aria-hidden="true" /><span key={n} className="cap chart-eye-count">{n}</span>
     </summary>
     <div className={`chart-settings-menu chart-left-out absolute right-0 top-full mt-1 w-60 max-w-[85vw] max-h-[60dvh] overflow-y-auto overscroll-contain border hairline rounded-sm bg-white p-1.5 z-20 shadow-sm`} style={dx ? { translate: `${dx}px` } : undefined}>
-      {model.removed.map((r) => row({ key: r.key, id: r.modelId, name: r.label, labId: r.labId ?? "", kind: "removed", onGo: () => model.restore([r.key]) }))}
-      {model.trimmedModels.map((m) => row({ key: m.id, id: m.id, name: m.name, labId: m.labId, kind: "trimmed", onGo: () => model.bringIn(m.id) }))}
-      {(all || model.canToggle || model.removed.length > 0) && <div className={`flex px-1.5 ${model.leftOut ? "mt-1 pt-1.5 border-t hairline" : ""}`}>
-        {!all && <TextAction onClick={() => { if (model.canToggle) model.setAll(true); if (model.removed.length) model.restoreAll(); }}>Show all</TextAction>}
-        {all && <TextAction onClick={() => { model.setAll(false); if (root.current) root.current.open = false; }}>Current models only</TextAction>}
-      </div>}
+      {model.removed.map((r) => <div key={r.key} className="chart-left-row" data-leaving={leaving.includes(r.key) || undefined} onPointerEnter={() => setGhost([r.modelId])} onPointerLeave={() => setGhost(NONE)}>
+        <div className="chart-left-row-in"><Dot dashed color={model.paint(r.labId ?? "")} /><span className="truncate" title={r.label}>{r.label}</span>
+          <button type="button" className="chart-left-btn hit" aria-label={`Restore ${r.label}`} onFocus={() => setGhost([r.modelId])} onBlur={() => setGhost(NONE)} onClick={() => go(r.key, () => model.restore([r.key]))}><IconArrowBackUp size={16} stroke={1.6} aria-hidden="true" /></button></div>
+      </div>)}
+      <div className="flex px-1.5 mt-1 pt-1.5 border-t hairline"><TextAction onClick={() => { model.restoreAll(); if (root.current) root.current.open = false; }}>Restore all</TextAction></div>
     </div>
   </details>;
 }
 function EyeMenu({ k }: { k: Slot }) {
-  return k.model.leftOut === 0 && !(k.model.allOn && k.model.canToggle) ? null : <EyeMenuBody k={k} />;
+  return k.model.removed.length ? <RemovedMenuBody k={k} /> : null;
 }
 
 /** The chart toolbar's two controls for what is left out: the eye, and Undo. */
@@ -284,7 +281,7 @@ export function ChartKeyEmpty({ empty }: { empty: boolean }) {
     <PlotSketch still />
     <div className="chart-empty-in relative flex flex-col items-center gap-0.5 pointer-events-auto">
       <span className="text-[13px] text-grey">No models shown</span>
-      {k.model.leftOut > 0 ? <TextAction onClick={() => openEye(wrap)}>Show models</TextAction> : <TextAction onClick={() => openSettings(wrap)}>Choose models</TextAction>}
+      {k.model.removed.length > 0 ? <TextAction onClick={() => openEye(wrap)}>Restore models</TextAction> : <TextAction onClick={() => openSettings(wrap)}>Choose models</TextAction>}
     </div>
   </div>;
 }
@@ -351,9 +348,9 @@ function RemovalNotice() {
   if (!toast || !k || typeof document === "undefined") return null;
   // Portalled to the body so an expanded chart's transform cannot move it.
   return createPortal(<div className="assistant-toast chart-key-toast flex items-center gap-3" role="status" aria-live="polite">
-    <span>{toast.kind === "hid" ? "Hid" : "This link hides"} <b className="font-medium">{toast.label}</b>.</span>
+    <span>{toast.kind === "hid" ? "Removed" : "This link removes"} <b className="font-medium">{toast.label}</b>.</span>
     {toast.kind === "hid"
       ? <><button type="button" className="text-control text-indigo" onClick={() => { k.chart.visibility.undo(); setToast(null); }}>Undo</button><span className="cap" aria-hidden="true">{undoKey()}</span></>
-      : <button type="button" className="text-control text-indigo" onClick={() => { k.model.restoreAll(); setToast(null); }}>Show</button>}
+      : <button type="button" className="text-control text-indigo" onClick={() => { k.model.restoreAll(); setToast(null); }}>Restore</button>}
   </div>, document.body);
 }

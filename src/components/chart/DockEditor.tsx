@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ECharts } from "echarts";
 import {
-  IconAdjustmentsHorizontal, IconArrowBackUp, IconArrowForwardUp, IconAspectRatio, IconCheck, IconChevronUp, IconCopy, IconDownload, IconEyeOff, IconHighlight,
+  IconAdjustmentsHorizontal, IconArrowBackUp, IconArrowForwardUp, IconAspectRatio, IconCheck, IconChevronUp, IconCopy, IconDownload, IconHighlight,
   IconLayoutRows, IconLink, IconListNumbers, IconMinus, IconPlus, IconRestore, IconStar, IconStarOff, IconTags, IconTrash, IconWand, IconX,
 } from "@tabler/icons-react";
 import { LIBRARY_CHOICES, PAGE_PRESETS, THEME_CHOICES, themeById } from "@/lib/page-presets";
@@ -272,7 +272,7 @@ export default function DockEditor({ name, initial, base, showScale, onClose, li
       <button type="button" onClick={() => { nameEdit(sel.id, { hidden: true }); setSel(null); }}><IconTags size={16} aria-hidden="true" />Hide name</button>
       {marks && <><span className="dk-rule" />
         {marks.highlight && <button type="button" onClick={() => { marks.highlight!(sel.id); setSel(null); }}>{starred ? <IconStarOff size={16} aria-hidden="true" /> : <IconStar size={16} aria-hidden="true" />}{starred ? "Unstar" : "Star"}</button>}
-        <button type="button" onClick={() => { marks.hide(sel.id, false); setSel(null); }}><IconEyeOff size={16} aria-hidden="true" />Hide effort</button>
+        <button type="button" onClick={() => { marks.hide(sel.id, false); setSel(null); }}><IconMinus size={16} aria-hidden="true" />Remove effort</button>
         <button type="button" onClick={() => { marks.hide(sel.id, true); setSel(null); }}><IconTrash size={16} aria-hidden="true" />Remove model</button>
       </>}
     </>}
