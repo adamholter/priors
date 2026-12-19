@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { normalizeLabel } from "../../../src/data/normalize";
 import source, { HSS_ID, HSS_PAGE, parseHssEntries } from "./scale-hss";
+import { SCALE_STRIP } from "./scale";
+import { bodyHash } from "../fetch-record";
 import type { ScrapeContext } from "../../../src/data/types";
 
 function page(entries: unknown[]) {
@@ -66,5 +68,17 @@ describe("Scale Humanity's Sixth Sense", () => {
     expect(rows.map((r) => [r.modelLabel, r.effort])).toEqual([["Muse Spark Open", "max"], ["GPT 6.2 Astra", "xhigh"], ["Nemotron 3.5 Super VL", "max"]]);
     expect(rows[0].note).toContain("harness: one-pass-agent");
     expect(rows.map((r) => normalizeLabel(r.modelLabel, r.effort))).toMatchObject([{ modelId: "aa-muse-spark-open", effort: "max" }, { modelId: "gpt-6.2-astra", effort: "xhigh" }, { modelId: "aa-nemotron-3-5-super-vl", effort: "max" }]);
+  });
+
+  it("two loads of a Scale page hash the same: request time and build id are left out (PROBE_DIFF scale-hss, 2026-12-19)", () => {
+    expect(source.strip).toBe(SCALE_STRIP);
+    // From two loads of labs.scale.com/leaderboard/hss a second apart, behind two builds.
+    const load = (at: string, build: string, score = "61.5") => Buffer.from(
+      `<script type="application/ld+json">{"@context":"https://schema.org","@type":"Dataset","name":"Humanity's Sixth Sense","datePublished":"${at}","dateModified":"${at}"}</script>` +
+      `<script>self.__next_f.push([1,${JSON.stringify(`0:{"P":null,"b":"${build}","c":["",""]}\n19:["$","script",null,{"type":"application/ld+json","dangerouslySetInnerHTML":{"__html":"{\\"@type\\":\\"Dataset\\",\\"datePublished\\":\\"${at}\\",\\"dateModified\\":\\"${at}\\"}"}}]\n1b:["$","div",null,{"entries":[{"model":"GPT-6.2 Astra","score":${score}}]}]\n`)}])</script>`);
+    const a = load("2026-12-19T13:02:12.277Z", "crySlLhMa5QvYj1lY3lO2"), b = load("2026-12-19T13:02:13.489Z", "5K6DMrRwX-0F3IsFbk9wk");
+    expect(bodyHash(a)).not.toBe(bodyHash(b));
+    expect(bodyHash(a, SCALE_STRIP)).toBe(bodyHash(b, SCALE_STRIP));
+    expect(bodyHash(a, SCALE_STRIP)).not.toBe(bodyHash(load("2026-12-19T13:02:12.277Z", "crySlLhMa5QvYj1lY3lO2", "62.0"), SCALE_STRIP));
   });
 });

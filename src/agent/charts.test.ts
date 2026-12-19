@@ -65,12 +65,12 @@ describe("assistant data tools on the real snapshot", async () => {
     // Both efforts have index scores on this date. Later AA releases can drop either score.
     const dated = (await loadSnapshot("2026-12-17"))!;
     const view = new DataView(dated, defaultConfig(dated));
-    const r = makeChart(view, { type: "bar", metric: "index", variants: ["GPT-5.6 Sol max", "Opus 5.5 low"] });
-    expect(r.chart?.kind === "bar" && r.chart.items.map((i) => i.label).sort()).toEqual(["GPT-5.6 Sol max", "Opus 5.5 low"]);
+    const r = makeChart(view, { type: "bar", metric: "index", variants: ["GPT-6.2 Sol max", "Opus 5.5 low"] });
+    expect(r.chart?.kind === "bar" && r.chart.items.map((i) => i.label).sort()).toEqual(["GPT-6.2 Sol max", "Opus 5.5 low"]);
     const missing = makeChart(view, { type: "bar", metric: "index", variants: ["Opus 5.5 low", "Nonexistent Model 9 max"] });
     expect(missing.chart?.kind === "bar" && missing.chart.items.length).toBe(1);
-    // Each pair asked for is drawn, or named as missing when it lacks a value (GPT-5.6 Sol has no cost under AA's v5 index); never dropped silently.
-    const asked = ["Opus 5.5 max", "Opus 5.5 low", "GPT-5.6 Sol max"];
+    // Each pair asked for is drawn, or named as missing when it lacks a value; never dropped silently.
+    const asked = ["Opus 5.5 max", "Opus 5.5 low", "GPT-6.2 Sol max"];
     const sc = makeChart(view, { type: "scatter", metric: "index", x_metric: "cost", variants: asked });
     const drawn = sc.chart?.kind === "scatter" ? sc.chart.points.map((q) => q.label) : [];
     expect(drawn.length).toBeGreaterThanOrEqual(2);
@@ -79,9 +79,9 @@ describe("assistant data tools on the real snapshot", async () => {
 
   it("carries a chart's recipe in a link that redraws the same chart", async () => {
     const c = ctx();
-    await runTool(c, "make_chart", { type: "bar", metric: "index", variants: ["GPT-5.6 Sol max", "Opus 5.5 low"], title: "Sol max vs Opus low", injected: "x" });
+    await runTool(c, "make_chart", { type: "bar", metric: "index", variants: ["GPT-6.2 Sol max", "Opus 5.5 low"], title: "Sol max vs Opus low", injected: "x" });
     const spec = c.charts[0].spec!;
-    expect(spec).toEqual({ type: "bar", metric: "index", variants: ["GPT-5.6 Sol max", "Opus 5.5 low"], title: "Sol max vs Opus low" });
+    expect(spec).toEqual({ type: "bar", metric: "index", variants: ["GPT-6.2 Sol max", "Opus 5.5 low"], title: "Sol max vs Opus low" });
     expect(decodeSpec(encodeSpec(spec))).toEqual(spec);
     expect(chartLink("https://x.test", { spec, index: "a|b:1" })).toMatch(/^https:\/\/x\.test\/\?i=a%7Cb:1&chart=[\w-]+$/);
     expect(JSON.stringify(makeChart(view, spec as never).chart)).toBe(JSON.stringify({ ...c.charts[0], spec: undefined }));

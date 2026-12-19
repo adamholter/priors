@@ -1,6 +1,7 @@
 /** Scale's live Humanity's Sixth Sense leaderboard, inlined in its RSC page payload. */
 import type { RawRow, ScrapeResult, Source } from "../../../src/data/types";
 import { extractKeyed, rscText } from "./_rsc";
+import { SCALE_STRIP } from "./scale";
 
 export const HSS_PAGE = "https://labs.scale.com/leaderboard/hss";
 export const HSS_ID = "humanitys-sixth-sense";
@@ -50,6 +51,7 @@ export function parseHssEntries(html: string): RawRow[] {
 
 const source: Source = {
   id: "scale-hss", name: "Scale Labs HSS", url: HSS_PAGE,
+  strip: SCALE_STRIP,
   async scrape(ctx): Promise<ScrapeResult> {
     const html = await ctx.fetchText(HSS_PAGE);
     const rows = parseHssEntries(html);

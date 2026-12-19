@@ -1,6 +1,7 @@
 /** Scale's Humanity's Last Exam, text-only subset (questions without images): accuracy ± 95% CI. Entries are inlined in the page's RSC payload. */
 import type { RawRow, Source } from "../../../src/data/types";
 import { extractKeyed, rscText } from "./_rsc";
+import { SCALE_STRIP } from "./scale";
 
 const PAGE = "https://scale.com/leaderboard/humanitys_last_exam_text_only";
 export const HLE_TEXT_ID = "hle-text-only";
@@ -27,6 +28,7 @@ export function parseHleText(html: string): RawRow[] {
 
 const source: Source = {
   id: "scale-hle-text", name: "Scale HLE (text only)", url: PAGE,
+  strip: SCALE_STRIP,
   async scrape(ctx) {
     const html = await ctx.fetchText(PAGE);
     const rows = parseHleText(html);

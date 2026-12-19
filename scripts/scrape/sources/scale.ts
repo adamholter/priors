@@ -17,6 +17,13 @@
 import type { RawRow, ScrapeResult, Source } from "../../../src/data/types";
 import { extractKeyed, rscText } from "./_rsc";
 
+/**
+ * Scale Labs pages differ on every load in what carries no score: the page's schema.org block is stamped with the moment
+ * of the request (`"datePublished":"2026-12-19T13:02:12.277Z"`, the same in `dateModified`), and two builds answer behind
+ * one address (the router's build id, `"b":"crySlLhMa5QvYj1lY3lO2"`). Their pages are compared without them.
+ */
+export const SCALE_STRIP = String.raw`\\*"date(?:Published|Modified)\\*":\\*"[\dT:.Z-]+\\*"|\\*"b\\*":\\*"[\w-]{21}\\*"`;
+
 const PAGE = "https://labs.scale.com/leaderboard/sweatlas-qna";
 type Entry = { model: string; score: number; confidenceInterval_upper?: number; company?: string; deprecated?: boolean; createdAt?: string; contaminationMessage?: string };
 const EFFORT = /\b(none|minimal|low|medium|high|xhigh|max)$/i;
@@ -103,6 +110,7 @@ function rowsFromEntries(entries: Entry[], benchmarkId: string, page: string): R
 
 const source: Source = {
   id: "scale", name: "Scale Labs", url: PAGE,
+  strip: SCALE_STRIP,
   async scrape(ctx): Promise<ScrapeResult> {
     const [html, v2html, atlasHtml, hilHtml] = await Promise.all([ctx.fetchText(PAGE), ctx.fetchText(PRO_V2), ctx.fetchText(SWE_ATLAS), ctx.fetchText(HIL)]);
     const qna = parseScaleEntries(html);
