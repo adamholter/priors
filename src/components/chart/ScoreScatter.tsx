@@ -22,7 +22,10 @@ import type { ChartLinkParams } from "./ChartLink";
 import { useChartExpand } from "./ChartExpand";
 import { chartLabel, modelLabel } from "@/lib/metrics";
 import { speedTierNote } from "@/data/speed-tiers";
-import { scatterOption, leaderLine, frontierOf, featuredPoints, guidePoints, guideXLabel, highlightedModels, pickLabels, DEFAULT_VIEW, restoreScatterView, type Highlight, type ScatterPoint, type ScatterView } from "./scatter-option";
+import { scatterOption, leaderLine, frontierOf, featuredPoints, guidePoints, guideXLabel, highlightedModels, nameOrder, nameShare, DEFAULT_VIEW, restoreScatterView, type Highlight, type ScatterPoint, type ScatterView } from "./scatter-option";
+import { keptNames, reportChartNames } from "./chart-names";
+import { gridRect } from "./chart-key-geometry";
+import { NoRoomNote } from "./NoRoomNote";
 import { dimColor, textSize, type ChartPalette } from "./theme-tokens";
 import { IconX } from "@tabler/icons-react";
 import { labelScale } from "./label-size";
@@ -269,9 +272,15 @@ export function ScoreScatter(props: ScatterProps) {
   // Each new option lays its labels out afresh: a label that is no longer shown (or a dot that moved) must not keep its old
   // spot, or a leader line runs from the dot to empty space.
   // `dots` only reads the chart handle later, when ECharts runs the label layout (never while this renders).
+  // The "Model names" slider keeps a share of the names that had room, best score first: the layout counts them
+  // (`nameStats`), the chart's settings read the count by anchor, and at "All that fit" the note under the chart lists the rest.
+  const namesKey = bare ? undefined : anchor ?? exportName, share = nameShare(view.density), nameStats = useRef({ fit: 0 });
+  const [names, setNames] = useState<{ fit: number; noRoom: string[] }>();
+  const nameLimit = share < 1 && names ? keptNames(share, names.fit) : undefined;
+  const nameGrid = useCallback(() => gridRect(handle.current), []);
   // eslint-disable-next-line react-hooks/refs
-  const option = useMemo<EChartsOption>(() => (labelAt.current.clear(), scatterOption({ axis, pts: shown, labs, better, xName, xShort, xUnit, scale, formatX, formatValue, view, pal, narrow, hasTitle: !!title, tooltipExtra, width: plotWidth, height: plotHeight, dots, onLabel, originalLabels, highlight, fallen, zoom: zoomRange ? { range: zoomRange, context: pts } : undefined })),
-    [axis, shown, pts, zoomRange, labs, better, view, narrow, xName, xShort, xUnit, scale, formatX, formatValue, tooltipExtra, title, pal, plotWidth, plotHeight, dots, onLabel, originalLabels, highlight, fallen]);
+  const option = useMemo<EChartsOption>(() => (labelAt.current.clear(), scatterOption({ axis, pts: shown, labs, better, xName, xShort, xUnit, scale, formatX, formatValue, view, pal, narrow, hasTitle: !!title, tooltipExtra, width: plotWidth, height: plotHeight, dots, onLabel, originalLabels, highlight, fallen, nameLimit, nameStats: nameStats.current, nameGrid, zoom: zoomRange ? { range: zoomRange, context: pts } : undefined })),
+    [axis, shown, pts, zoomRange, labs, better, view, narrow, xName, xShort, xUnit, scale, formatX, formatValue, tooltipExtra, title, pal, plotWidth, plotHeight, dots, onLabel, originalLabels, highlight, fallen, nameLimit, nameGrid]);
   const [hover, setHover] = useState<ScatterPoint | null>(null), [pinned, setPinned] = useState<ScatterPoint | null>(null);
   // Clicking a mark toggles that exact effort's highlight (several efforts per model are allowed).
   const pick = useRef<(p: ScatterPoint) => void>(() => {});
@@ -303,6 +312,24 @@ export function ScoreScatter(props: ScatterProps) {
   }, [open, ref]);
 
   useEffect(() => { if (chartRef) chartRef.current = chart.current; });
+  // After each layout (a new option, a resize, a theme's new chart): how many names had room, and at "All that fit" which had none.
+  useEffect(() => {
+    const c = chart.current;
+    if (!c || c.isDisposed()) return;
+    const read = () => {
+      // A time axis names models without this layout, so its slider stays a share of the models.
+      if (scale === "time") { if (namesKey) reportChartNames(namesKey, undefined); return; }
+      // Stars name only the starred models; the count stays as it was.
+      if (highlight || view.nameFraction != null) return;
+      const fit = nameStats.current.fit, model = new Map(shown.map((p) => [p.r.variant.id, p.r.model.id]));
+      const named = new Set([...labelAt.current.keys()].map((id) => model.get(id)));
+      const noRoom = share >= 1 ? nameOrder(shown).flatMap((p) => named.has(p.r.model.id) ? [] : [p.r.model.id]) : [];
+      setNames((cur) => cur?.fit === fit && cur.noRoom.join() === noRoom.join() ? cur : { fit, noRoom });
+      if (namesKey) reportChartNames(namesKey, fit);
+    };
+    c.on("finished", read);
+    return () => { if (!c.isDisposed()) c.off("finished", read); };
+  }, [chart, option, mounted, scale, highlight, view.nameFraction, shown, share, namesKey]);
   // The screenshot editor opens from the toolbar, or from a link (`xe` on this chart's own `c=`), and closing it leaves the page as it was.
   const [editor, setEditor] = useState<(EditorState & { viewOnly?: boolean; pageLayout?: PageLayout }) | null>(null);
   useEffect(() => {
@@ -317,10 +344,12 @@ export function ScoreScatter(props: ScatterProps) {
   const openEditor = () => {
     // Match the rendered plot, including expanded charts and a drag-zoom. Keep page density unchanged.
     const size = clampSize(chart.current?.getWidth() ?? plotW, chart.current?.getHeight() ?? plotH);
-    const models = new Set(shown.map((p) => p.r.model.id)).size;
-    const nameFraction = highlight || !models ? 0 : pickLabels(shown, better, narrow ? view.density ** 2 : view.density).size / models;
+    // The editor's names slider starts at the page's names: the models named, of all on the chart.
+    const models = new Set(shown.map((p) => p.r.model.id)).size, model = new Map(shown.map((p) => [p.r.variant.id, p.r.model.id]));
+    const named = new Set([...labelAt.current.keys()].flatMap((id) => model.get(id) ?? []));
+    const nameFraction = highlight || !models ? 0 : (labelAt.current.size ? named.size : Math.ceil(share * models)) / models;
     const pageLayout = labelAt.current.size ? { key: layoutKey(size.w, size.h, nameFraction), labels: new Map(labelAt.current) } : undefined;
-    setEditor({ ...size, pageLayout, view: { split: false, nameFraction, zoomBox: zoom.box ?? undefined } });
+    setEditor({ ...size, pageLayout, view: { split: false, nameFraction, bestFirst: true, zoomBox: zoom.box ?? undefined } });
   };
   const closeEditor = () => {
     setEditor(null);
@@ -575,7 +604,9 @@ export function ScoreScatter(props: ScatterProps) {
   const expand = useChartExpand(exportName);
   const onFrontierIds = useMemo(() => new Set(frontier.map((p) => p.r.variant.id)), [frontier]);
   const getHtml = () => {
-    const color = new Map(labs.map((l) => [l.id, l.color])), labeled = pickLabels(pts, better, view.density), ys = pts.map((p) => p.r.score);
+    // The page's names, in the order they were placed; before the chart has laid them out, the slider's share of the models.
+    const order = nameOrder(pts), labeled = new Set(labelAt.current.size ? labelAt.current.keys() : order.slice(0, Math.ceil(share * order.length)).map((p) => p.r.variant.id));
+    const color = new Map(labs.map((l) => [l.id, l.color])), ys = pts.map((p) => p.r.score);
     const labelPriority = new Map([...labeled].map((id, i) => [id, i]));
     const items = highlight?.items ?? [], focusedModels = highlightedModels(items), featured = new Set(featuredPoints(pts, items).map((p) => p.r.variant.id));
     const guides = new Set(guidePoints(pts, highlight).map((p) => p.r.variant.id));
@@ -627,6 +658,7 @@ export function ScoreScatter(props: ScatterProps) {
         {zoom.overlay}
         {!split && focus && !zoom.dragging && !selection && <PointCard history={lineageOnCard ? steps : undefined} previous={lineageOnCard && steps.at(-1)?.r.variant.effort === focus.r.variant.effort ? steps.at(-1) : undefined} mark={() => { try { const [x, y] = chart.current?.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [focus.x, focus.r.score]) as number[]; return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : undefined; } catch { return undefined; } }} point={focus} labs={labs} pal={pal} onFrontier={view.frontier && onFrontierIds.has(focus.r.variant.id)} format={formatValue ?? formatX} unit={xUnit} extra={[tooltipExtra?.(focus), focus.r.speedTier ? ` · ${speedTierNote(focus.r)}` : ""].filter(Boolean).join("") || undefined} xLabel={xShort ?? xName} onClose={pinned && !hover ? () => setPinned(null) : undefined} />}
       </div>
+      {!bare && !highlight && share >= 1 && !!names?.noRoom.length && <NoRoomNote ids={names.noRoom} pts={shown} chart={chart} onPoint={setHover} />}
       {!bare && zoom.box && <div className="mt-1 flex flex-wrap items-baseline gap-x-4 gap-y-0.5 max-sm:px-4 pr-16">{zoom.controls}<p className="cap" role="status">Zoomed to {formatX(zoom.box.x[0])} to {formatX(zoom.box.x[1])}, {axis.name.toLowerCase()} {axis.format(zoom.box.y[0])} to {axis.format(zoom.box.y[1])}: {new Set(shown.map((p) => p.r.model.id)).size} of {new Set(pts.map((p) => p.r.model.id)).size} models. <button type="button" className="underline hover:text-ink" onClick={zoom.reset}>Show all</button></p></div>}
       {!bare && <ChartContextMenu selectable exportControl={exportControl} state={context.menu} close={context.close} name={exportName} points={pts} visibility={visibility} chart={chart} wrap={wrapRef} expanded={expand.expanded} anchor={anchor} />}
       {editor && <ExportEditor name={exportName} initial={editor} viewOnly={editor.viewOnly} defaultScale={defaultScale === "log" ? "log" : "linear"} base={view} showScale={defaultScale !== "time"} onClose={closeEditor}

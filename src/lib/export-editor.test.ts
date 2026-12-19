@@ -10,16 +10,24 @@ it("round-trips a zoomed screenshot with no automatic names and ignores malforme
 });
 
 describe("plain link view", () => {
-  const view = { frontier: true, links: false, density: 0.45 };
+  const view = { frontier: true, links: false, density: 0.6 };
   it("carries the background grid only when told, and still reads older links", () => {
-    expect(viewParam(view)).toBe("101-45");
-    expect(readViewParam("101-45")).toEqual({ ...view, guides: true });
+    expect(viewParam(view)).toBe("101-60");
+    expect(readViewParam("101-60")).toEqual({ ...view, guides: true });
     expect(readViewParam(viewParam({ ...view, grid: false }))).toEqual({ ...view, guides: true, grid: false });
     // "Only Pareto-optimal models" rides on the end, with or without the grid part, and older links read as off.
     expect(readViewParam(viewParam({ ...view, grid: true, paretoOnly: true }))).toEqual({ ...view, guides: true, grid: true, paretoOnly: true });
     expect(readViewParam(viewParam({ ...view, paretoOnly: true }))).toEqual({ ...view, guides: true, paretoOnly: true });
     expect(decodeEditor(encodeEditor({ w: 800, h: 500, view: { paretoOnly: true } }))?.view?.paretoOnly).toBe(true);
     expect(readViewParam(viewParam({ ...view, grid: true }))?.grid).toBe(true);
+  });
+
+  it("reads the old names default, 45, as all the names that fit, and never writes it", () => {
+    // Until 2026-12-19 every link carried the old slider's default; the names slider now starts at all that fit (1).
+    expect(readViewParam("101-45")?.density).toBe(1);
+    expect(viewParam({ ...view, density: 0.4501 })).toBe("101-46");
+    expect(readViewParam(viewParam({ ...view, density: 0.3 }))?.density).toBe(0.3);
+    expect(decodeEditor(encodeEditor({ w: 800, h: 500, view: { nameFraction: 0.5, bestFirst: true } }))?.view).toEqual({ nameFraction: 0.5, bestFirst: true });
   });
 });
 

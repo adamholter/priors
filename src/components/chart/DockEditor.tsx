@@ -104,7 +104,7 @@ export default function DockEditor({ name, initial, base, showScale, onClose, li
   }, [base, viewKey]);
 
   const state = (): EditorState => ({ w: doc.w, h: doc.h, ratio: doc.ratio, theme: doc.theme === "site" ? undefined : doc.theme, title: doc.title.trim() || undefined, heading, place: cleanPlace({ ...PLACE_DEFAULT, ...place }),
-    view: { scale: showScale ? view.scale : undefined, frontier: !!view.frontier, links: !!view.links, guides: view.guides !== false, density: view.density, nameFraction: view.nameFraction, zoomBox: view.zoomBox, labelScale: view.labelScale, allModels: view.allModels || undefined, paretoOnly: view.paretoOnly || undefined, split: splittable ? split : undefined, names: doc.view.names, text, pageText: doc.view.pageText } });
+    view: { scale: showScale ? view.scale : undefined, frontier: !!view.frontier, links: !!view.links, guides: view.guides !== false, density: view.density, nameFraction: view.nameFraction, bestFirst: view.bestFirst, zoomBox: view.zoomBox, labelScale: view.labelScale, allModels: view.allModels || undefined, paretoOnly: view.paretoOnly || undefined, split: splittable ? split : undefined, names: doc.view.names, text, pageText: doc.view.pageText } });
   useEffect(() => { if (!draft) report(state()); });
 
   const dialog = useRef<HTMLDialogElement>(null), box = useRef<HTMLDivElement>(null), card = useRef<HTMLDivElement>(null), ghost = useRef<HTMLDivElement>(null);

@@ -90,7 +90,7 @@ export default function PhoneEditor({ name, initial, base, showScale, onClose, l
   const getSvg = () => provided.current?.() ?? chartRef.current?.renderToSVGString();
 
   const state = (): EditorState => ({ w: doc.w, h: doc.h, ratio: doc.ratio, theme: doc.theme === "site" ? undefined : doc.theme, title: doc.title.trim() || undefined, heading, place: cleanPlace(doc.place),
-    view: { scale: showScale ? view.scale : undefined, frontier: !!view.frontier, links: !!view.links, guides: view.guides !== false, density: view.density, nameFraction: view.nameFraction, zoomBox: view.zoomBox, labelScale: view.labelScale, allModels: view.allModels || undefined, paretoOnly: view.paretoOnly || undefined, split: splittable ? split : undefined, names: doc.view.names } });
+    view: { scale: showScale ? view.scale : undefined, frontier: !!view.frontier, links: !!view.links, guides: view.guides !== false, density: view.density, nameFraction: view.nameFraction, bestFirst: view.bestFirst, zoomBox: view.zoomBox, labelScale: view.labelScale, allModels: view.allModels || undefined, paretoOnly: view.paretoOnly || undefined, split: splittable ? split : undefined, names: doc.view.names } });
   useEffect(() => { report(state()); });
   useEffect(() => { const d = dialog.current; if (d && !d.open) d.showModal(); }, []);
 

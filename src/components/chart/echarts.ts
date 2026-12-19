@@ -40,10 +40,12 @@ export function useEChart(option: EChartsOption, deps: unknown[] = [], onReady?:
       if (!live || !ref.current) return;
       // Re-created when the page's palette changes: ECharts themes apply at init.
       const c = echarts.init(ref.current, themeFor(pal, undefined, grid), { renderer: "svg" });
-      c.setOption(window.matchMedia("(prefers-reduced-motion: reduce)").matches ? { ...latest.current, animation: false } : latest.current);
-      mountedOption.current = latest.current;
+      // Reachable before the first setOption: a label layout reads the chart (its marks' pixels) while setOption runs, and
+      // on a theme switch the same option is not set again, so a layout that found no chart hid every name (2026-12-19).
       chart.current = c;
       onReady?.(c);
+      c.setOption(window.matchMedia("(prefers-reduced-motion: reduce)").matches ? { ...latest.current, animation: false } : latest.current);
+      mountedOption.current = latest.current;
       // The first observation also fires at the size ECharts just measured.
       const ro = new ResizeObserver(([entry]) => {
         const { width, height } = entry.contentRect;

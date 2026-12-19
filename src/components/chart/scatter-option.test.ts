@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RankedVariant } from "../../engine";
-import { DEFAULT_VIEW, frontierOf, guideXLabel, pickLabels, restoreScatterView, scatterOption, type ScatterPoint } from "./scatter-option";
+import { DEFAULT_VIEW, frontierOf, guideXLabel, labLeaders, nameDensity, nameOrder, nameShare, pickLabels, restoreScatterView, scatterOption, type ScatterPoint } from "./scatter-option";
 import { LIGHT_PALETTE } from "./theme";
 
 const point = (id: string, month: number, score: number): ScatterPoint => ({
@@ -35,7 +35,8 @@ describe("label priorities", () => {
         return at.x != null && at.x > 0 ? [id] : [];
       });
     };
-    const view = { ...DEFAULT_VIEW, density: 0 };
+    // The screenshot editor naming one of the two models.
+    const view = { ...DEFAULT_VIEW, nameFraction: 0.5 };
     const layout = render(view);
     expect(layout()).toEqual(["terra@low"]);
     expect([...names.keys()]).toEqual(["terra@low"]);
@@ -123,9 +124,9 @@ describe("release chronology", () => {
 });
 
 describe("names arranged by hand", () => {
-  // "front" is newest and strongest, so with no extra names asked for only it is named.
+  // "front" is newest and strongest, so with the editor naming one model of three only it is named.
   const pts = [point("front", 3, 80), point("second", 2, 60), point("third", 1, 40)];
-  const marks = (names: Record<string, object>) => (scatterOption({ pts, labs: [], better: "higher", xName: "Date", formatX: String, view: { ...DEFAULT_VIEW, density: 0, names }, pal: LIGHT_PALETTE, narrow: true }).series as { id: string; data: { id: string; label: { show?: boolean; fontSize?: number; formatter?: string } }[] }[]).find((x) => x.id === "marks")!.data;
+  const marks = (names: Record<string, object>) => (scatterOption({ pts, labs: [], better: "higher", xName: "Date", formatX: String, view: { ...DEFAULT_VIEW, nameFraction: 1 / 3, names }, pal: LIGHT_PALETTE, narrow: true }).series as { id: string; data: { id: string; label: { show?: boolean; fontSize?: number; formatter?: string } }[] }[]).find((x) => x.id === "marks")!.data;
   const of = (names: Record<string, object>, id: string) => marks(names).find((m) => m.id === id)!.label;
 
   it("hides, shows, places and resizes only the names told to", () => {
@@ -135,5 +136,52 @@ describe("names arranged by hand", () => {
     expect(of({ "third@high": { show: true, size: 2 } }, "third@high")).toMatchObject({ show: true, formatter: "third", fontSize: 21 });
     expect(of({ "second@high": { dx: 30, dy: -20 } }, "second@high").show).toBe(true);
     expect(of({ "second@high": { dx: 30, dy: -20 } }, "third@high").show).toBe(false);
+  });
+});
+
+describe("names, best score first", () => {
+  const mark = (model: string, lab: string, mode: string, x: number, score: number) => ({ x, r: { model: { id: model, name: model, labId: lab }, variant: { id: `${model}@${mode}`, modelId: model, effort: mode }, score } as RankedVariant }) as ScatterPoint;
+  const pts = [mark("c", "y", "high", 1, 40), mark("a", "x", "low", 2, 70), mark("a", "x", "high", 3, 80), mark("b", "x", "high", 4, 60)];
+  const pixels = [{ x: 60, y: 300 }, { x: 160, y: 120 }, { x: 260, y: 60 }, { x: 360, y: 200 }];
+  const layout = (density: number, nameLimit?: number) => {
+    const stats = { fit: 0 }, names = new Map<string, { x: number; y: number }>();
+    const option = scatterOption({ pts, labs: [], better: "lower", xName: "Cost", formatX: String, view: { ...DEFAULT_VIEW, density }, narrow: false, pal: LIGHT_PALETTE,
+      width: () => 550, height: () => 360, dots: () => pixels, nameLimit, nameStats: stats, onLabel: (id, at) => { if (at) names.set(id, at); else names.delete(id); } });
+    const series = (option.series as { id: string; data: { id: string }[]; labelLayout: (p: object) => { x?: number } }[]).find(s => s.id === "marks")!;
+    series.data.forEach(({ id }, dataIndex) => {
+      const { x, y } = pixels[pts.findIndex(p => p.r.variant.id === id)];
+      series.labelLayout({ dataIndex, rect: { x: x - 5, y: y - 5, width: 10, height: 10 }, labelRect: { x, y, width: 40, height: 14 } });
+    });
+    return { fit: stats.fit, names };
+  };
+
+  it("offers each model's best mark, best score first, and leaves starred models out", () => {
+    expect(nameOrder(pts).map((p) => p.r.variant.id)).toEqual(["a@high", "b@high", "c@high"]);
+    expect(nameOrder(pts, new Set(["a"])).map((p) => p.r.variant.id)).toEqual(["b@high", "c@high"]);
+    expect([...labLeaders(pts)]).toEqual(["a", "c"]);
+  });
+
+  it("shows all that fit by default, and the slider keeps the first names without moving them", () => {
+    const all = layout(1);
+    expect(all.fit).toBe(3);
+    expect([...all.names.keys()].sort()).toEqual(["a@high", "b@high", "c@high"]);
+    const two = layout(0.67, 2);
+    expect(two.fit).toBe(3);
+    expect([...two.names.keys()].sort()).toEqual(["a@high", "b@high"]);
+    for (const [id, at] of two.names) expect(at).toEqual(all.names.get(id));
+    expect([...layout(0, 0).names.keys()]).toEqual([]);
+  });
+
+  it("reads the old slider's default as all the names, and never stores it", () => {
+    expect([nameShare(undefined), nameShare(0.45), nameShare(0.3), nameShare(0), nameShare(2)]).toEqual([1, 1, 0.3, 0, 1]);
+    expect(restoreScatterView("scatter", true, { ...DEFAULT_VIEW, density: 0.45 }).density).toBe(1);
+    expect(nameShare(nameDensity(9 / 20))).toBeCloseTo(0.45, 3);
+    expect(nameDensity(0.3)).toBe(0.3);
+  });
+
+  it("names a share of the models where the layout cannot count them", () => {
+    const shown = (scatterOption({ pts, labs: [], better: "lower", xName: "Cost", formatX: String, view: { ...DEFAULT_VIEW, density: 0.5 }, narrow: false, pal: LIGHT_PALETTE }).series as { id: string; data: { id: string; label: { show?: boolean } }[] }[])
+      .find(s => s.id === "marks")!.data.filter((m) => m.label.show).map((m) => m.id);
+    expect(shown.sort()).toEqual(["a@high", "b@high"]);
   });
 });

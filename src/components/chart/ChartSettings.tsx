@@ -20,8 +20,23 @@ import { useChartPalette } from "./palette-context";
 import { setChartGridPref, useChartGrid } from "@/lib/chart-grid-pref";
 import { track } from "@/lib/analytics";
 import styles from "./ChartSettings.module.css";
+import { keptNames, useChartNames } from "./chart-names";
+import { nameDensity, nameShare } from "./scatter-option";
 
 const EFFORT_LABELS: Record<string, string> = { none: "none", low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max", persistent: "persistent" };
+
+const nameCount = (n: number) => (n === 0 ? "No names" : n === 1 ? "1 name" : `${n} names`);
+
+/** "Model names": all the names that fit at the right end (the default); sliding left keeps fewer, best score first. Until
+ * the chart has counted the names that fit (or on a time axis, which does not), a share of the models. */
+function NamesSlider({ id, label, fit, view, onView }: { id: string; label: string; fit?: number; view: ScatterView; onView: (v: ScatterView) => void }) {
+  const share = nameShare(view.density), counted = fit != null && fit > 0;
+  const value = counted ? (share >= 1 ? fit : keptNames(share, fit)) : Math.round(share * 100);
+  const readout = share >= 1 ? "All that fit" : counted ? nameCount(value) : share === 0 ? "No names" : `${value}%`;
+  return <div className={styles.labels}><div><label htmlFor={id}>Model names</label><span>{readout}</span></div>
+    <input aria-label={`${label} model names`} id={id} type="range" min={0} max={counted ? fit : 100} step={counted ? 1 : 5} value={value}
+      onChange={(e) => { const v = +e.target.value; onView({ ...view, density: nameDensity(counted ? v / fit : v / 100) }); }} /></div>;
+}
 
 export function ChartSettings({ freeTiers, planReading, speedTiers, label, mode, onChange, efforts, releasedAfter, onChangeReleased, models = [], excluded, onToggleModel, onShowAllModels, onHideAllModels, onShowOnly, view, onView, dataSource, costBasis, planResets, subscriptionPlans, defaultScale, anchor, formula, minUsers, taskColumns }: {
   /** The leaderboard: whether its rows also show cost per task and time per task. */
@@ -66,7 +81,7 @@ export function ChartSettings({ freeTiers, planReading, speedTiers, label, mode,
 }) {
   const id = useId(), root = useRef<HTMLDetailsElement>(null), trigger = useRef<HTMLElement>(null);
   const [open, setOpen] = useState(false), [tab, setTab] = useState<"models" | "data" | "display">(models.length && onToggleModel ? "models" : "data"), [query, setQuery] = useState(""), [formulaOpen, setFormulaOpen] = useState(false);
-  const pal = useChartPalette(), gridOn = useChartGrid(pal);
+  const pal = useChartPalette(), gridOn = useChartGrid(pal), namesFit = useChartNames(anchor);
   const adjustments = usePlanAdjustments();
   const [fullscreen, setFullscreen] = useState(false);
   useEffect(() => { if (open) setFullscreen(!!root.current?.closest(".chart-expanded")); }, [open]);
@@ -189,7 +204,7 @@ export function ChartSettings({ freeTiers, planReading, speedTiers, label, mode,
       {scatter && !!hl?.items.length && check("Highlight guides", scatter.view.guides !== false, on => scatter.onView({ ...scatter.view, guides: on }))}
       {check("Background grid", gridOn, on => setChartGridPref(on, pal))}
     </div>
-    {scatter && <div className={styles.labels}><div><label htmlFor={`${id}-density`}>Model names</label><span>{scatter.view.density === 0 ? "Frontier only" : scatter.view.density === 1 ? "All" : `${Math.round(scatter.view.density * 100)}%`}</span></div><input aria-label={`${label} label density`} id={`${id}-density`} type="range" min={0} max={100} step={5} value={Math.round(scatter.view.density * 100)} onChange={e => scatter.onView({ ...scatter.view, density: +e.target.value / 100 })} /></div>}
+    {scatter && <NamesSlider id={`${id}-density`} label={label} fit={namesFit} view={scatter.view} onView={scatter.onView} />}
     <div className={styles.labels}><div><label htmlFor={`${id}-label-size`}>Name size</label><span>{Math.round(labelScale(view.labelScale) * 100)}%</span></div><input aria-label={`${label} label size`} id={`${id}-label-size`} type="range" min={75} max={fullscreen ? 300 : 200} step={5} value={Math.round(labelScale(view.labelScale) * 100)} onChange={e => {
       const ls = +e.target.value;
       onView({ ...view, labelScale: ls / 100 });
@@ -225,7 +240,7 @@ export function ChartSettings({ freeTiers, planReading, speedTiers, label, mode,
       const { formula: f, ...rest } = c.view, next = { ...view, ...rest };
       // A formula applies only when this chart offers one and it checks out; "" clears it.
       const formulaOk = f !== undefined && formula && (f.trim() === "" || !("error" in formula.check(f.trim())));
-      onView({ ...next, ...(formulaOk ? { formula: f!.trim() } : {}), labelScale: clamp(next.labelScale, 0.75, 3), dotScale: clamp(next.dotScale, 0.5, 3), lineScale: clamp(next.lineScale, 0.5, 3), density: clamp(next.density, 0, 1) ?? view.density, ...(c.view.frontier !== undefined ? { frontierChosen: true } : {}), ...(c.view.kind ? { kindChosen: true } : {}) });
+      onView({ ...next, ...(formulaOk ? { formula: f!.trim() } : {}), labelScale: clamp(next.labelScale, 0.75, 3), dotScale: clamp(next.dotScale, 0.5, 3), lineScale: clamp(next.lineScale, 0.5, 3), density: next.density == null ? view.density : nameDensity(next.density), ...(c.view.frontier !== undefined ? { frontierChosen: true } : {}), ...(c.view.kind ? { kindChosen: true } : {}) });
     }
     if (c.grid !== undefined && c.grid !== gridOn) setChartGridPref(c.grid, pal);
     const st = c.settings ?? {};

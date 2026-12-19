@@ -202,8 +202,8 @@ async function chartSettings(page, wrap, applied) {
     }
     if (await settingsTab.count()) await settingsTab.first().click();
     if (chance(0.35)) {
-      const dens = page.locator('input[type="range"][aria-label$="label density"]').first();
-      if (await dens.count()) { const v = pick([0, 30, 60, 100]); await setRange(dens, v); applied.density = v / 100; }
+      const dens = page.locator('input[type="range"][aria-label$="model names"]').first();
+      if (await dens.count()) { const max = Number(await dens.getAttribute("max")) || 100, f = pick([0, 0.3, 0.6, 1]); await setRange(dens, Math.round(f * max)); applied.density = f; }
     }
     if (chance(0.3)) {
       const fr = page.locator("label", { hasText: /^Pareto frontier$/ }).locator('input[type="checkbox"]').first();

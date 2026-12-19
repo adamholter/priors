@@ -17,6 +17,8 @@ export interface LabelPlace { dx?: number; dy?: number; hidden?: boolean; show?:
 export interface ScatterView {
   /** Screenshot controls count distinct models, independently of the page's effort-weighted density. */
   nameFraction?: number;
+  /** Screenshot editor opened from a page that names models best score first: its names slider keeps that order. */
+  bestFirst?: boolean;
   zoomBox?: ZoomBox;
   /** Screenshot editor: names placed, hidden, shown or resized by hand, by variant id. */ names?: Record<string, LabelPlace>; /** Screenshot editor: no transitions, so a dropped name stays where it was dropped. */ still?: boolean; /** Desktop screenshot editor: the text size of a scaled picture, whose chart keeps no empty room to its right. */ text?: number; labelScale?: number; /** Lab: dot and line size multipliers (1 = default). */ dotScale?: number; lineScale?: number; scale?: "log" | "linear"; density: number; frontier: boolean; links: boolean; /** The user explicitly toggled the frontier rather than saving an old default. */ frontierChosen?: boolean; /** Screenshot editor, cost and time per task in a tall picture: one panel per leading lab and one for the rest (split-svg.ts). */ split?: boolean; /** Dashed axis guides for highlighted efforts (default on). */ guides?: boolean; kind?: "scatter" | "bars"; /** The user picked `kind` (vs. the chart default). */ kindChosen?: boolean; /** Advanced: a custom formula that replaces the chart's metric (src/lib/formula.ts), and which direction is better. */ formula?: string; formulaBetter?: "higher" | "lower"; /** Every model on the chart, instead of the frontier and top three lab leaders (src/lib/chart-focus.ts). */ allModels?: boolean; /** Advanced: only the points on the Pareto frontier, as the chart's pricing draws it (so API and subscription pricing can differ). */ paretoOnly?: boolean; /** Advanced: hide real-use points (T3 Code) resting on fewer users than this. */ minUsers?: number }
 /**
@@ -45,12 +47,42 @@ export function leaderLine(dot: number[], at: { x: number; y: number; align: "le
   if (at.nearby || Math.hypot(at.x - dot[0], at.y - dot[1]) < 15) return null;
   return { type: "line" as const, shape: { x1: Math.round(dot[0]), y1: Math.round(dot[1]), x2: Math.round(at.x + (at.align === "left" ? -3 : 3)), y2: Math.round(at.y) }, style: { stroke, lineWidth: 0.8, opacity: 0.7 }, z: 3, silent: true };
 }
-export const DEFAULT_VIEW: ScatterView = { density: 0.45, frontier: true, links: true, kind: "scatter" };
+export const DEFAULT_VIEW: ScatterView = { density: 1, frontier: true, links: true, kind: "scatter" };
+
+/**
+ * The "Model names" slider's value, 0 to 1: the share of the names that fit that the chart shows (1, the default: all
+ * that fit). Until 2026-12-19 `density` was a different slider whose default, 0.45, every saved view and link carries,
+ * so 0.45 reads as the default.
+ */
+export function nameShare(density: number | undefined): number {
+  return density == null || !Number.isFinite(density) || Math.abs(density - 0.45) < 1e-9 ? 1 : Math.max(0, Math.min(1, density));
+}
+/** The `density` to store for a share of the names: never the old default 0.45, which would read back as all of them. */
+export const nameDensity = (share: number) => { const v = Math.max(0, Math.min(1, share)); return Math.abs(v - 0.45) < 1e-9 ? 0.4501 : v; };
+
+/**
+ * The page's naming order: one mark per model (its best score), best score first, starred models left out (they name
+ * themselves). The label layout places names in this order and drops a name with no room, so the slider's "All that fit"
+ * is every name that fits and a lower setting keeps the first of them.
+ */
+export function nameOrder(pts: ScatterPoint[], pinned?: ReadonlySet<string>): ScatterPoint[] {
+  const best = new Map<string, ScatterPoint>();
+  for (const p of pts) { if (pinned?.has(p.r.model.id)) continue; const cur = best.get(p.r.model.id); if (!cur || p.r.score > cur.r.score) best.set(p.r.model.id, p); }
+  return [...best.values()].sort((a, b) => b.r.score - a.r.score || a.r.model.name.localeCompare(b.r.model.name));
+}
+
+/** Each lab's best-scoring model on the chart: with no room by any of its dots, its name sits nearby with a leader line. */
+export function labLeaders(pts: ScatterPoint[], pinned?: ReadonlySet<string>): Set<string> {
+  const out = new Set<string>(), labs = new Set<string>();
+  for (const p of nameOrder(pts, pinned)) if (!labs.has(p.r.model.labId)) { labs.add(p.r.model.labId); out.add(p.r.model.id); }
+  return out;
+}
 
 /** Preserve explicit choices while letting a changed chart default replace old implicit saves. */
 export function restoreScatterView(kind: "bars" | "scatter" = "scatter", frontier = true, saved?: ScatterView | null): ScatterView {
   return {
     ...DEFAULT_VIEW, ...saved,
+    density: nameShare(saved?.density),
     labelScale: saved?.labelScale == null ? undefined : labelScale(saved.labelScale),
     dotScale: markScale(saved?.dotScale), lineScale: markScale(saved?.lineScale),
     scale: saved?.scale === "log" || saved?.scale === "linear" ? saved.scale : undefined,
@@ -122,7 +154,13 @@ const COMPACT = new Intl.NumberFormat("en", { notation: "compact", maximumFracti
 /** A phone's x axis has no room for a bare count with six or more digits ("100,000,000" ran into "1,000,000,000"): it reads 100M. */
 const tickText = (text: string, v: number, narrow?: boolean) => (narrow && /^[\d,]{6,}$/.test(text) ? COMPACT.format(v) : text);
 
-export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", scale = "linear", formatX, formatValue, view, pal, narrow, hasTitle = false, tooltipExtra, width, height, dots, highlight, fallen, onLabel, originalLabels, axis = INDEX_SCORE_AXIS, zoom }: {
+export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", scale = "linear", formatX, formatValue, view, pal, narrow, hasTitle = false, tooltipExtra, width, height, dots, highlight, fallen, onLabel, originalLabels, axis = INDEX_SCORE_AXIS, zoom, nameLimit, nameStats, nameGrid }: {
+  /** How many names the page shows, from the slider (`view.density`) and how many fit; undefined shows all that fit. */
+  nameLimit?: number;
+  /** The label layout writes here how many names had room. */
+  nameStats?: { fit: number };
+  /** The plot's rectangle, read when names are laid out, so a name moved away from its dot keeps out of the lab color key. */
+  nameGrid?: () => { x: number; y: number; width: number; height: number } | undefined;
   /** The vertical axis: index score unless a benchmark page plots its own published value. */
   axis?: ScoreAxis;
   pts: ScatterPoint[]; labs: Lab[]; better: "lower" | "higher"; xName: string; xShort?: string; xUnit?: string;
@@ -149,16 +187,23 @@ export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", sc
   const onFrontier = new Set(frontier.map((p) => p.r.variant.id));
   // An enlarged picture holds as few names as a narrow chart, whatever its shape.
   const hl = highlightedModels(highlight?.items ?? []), on = hl.size > 0;
-  const labeled = pickLabels(pts, better, narrow || view.text ? view.density ** 2 : view.density, view.nameFraction, hl);
+  // The page names models best score first, as many as fit, then as many as the slider keeps. The screenshot editor
+  // (`nameFraction`) offers its slider's share of the models, in the same order when it was opened from such a page
+  // (`bestFirst`; older editor links keep their picks). Without the label layout (share cards, server renders, a time
+  // axis) the slider's share of the models stands in for its share of the names that fit.
+  const page = view.nameFraction == null, share = nameShare(view.density), pareto = scale !== "time";
+  const order = page || view.bestFirst ? nameOrder(pts, hl) : [];
+  const labeled = !page && !view.bestFirst ? pickLabels(pts, better, narrow || view.text ? view.density ** 2 : view.density, view.nameFraction, hl)
+    : new Set((page ? dots && pareto || share >= 1 ? order : order.slice(0, Math.ceil(share * order.length)) : order.slice(0, Math.round(order.length * Math.max(0, Math.min(1, view.nameFraction!))))).map((p) => p.r.variant.id));
   const byModel = new Map<string, ScatterPoint[]>();
   for (const p of pts) (byModel.get(p.r.model.id) ?? byModel.set(p.r.model.id, []).get(p.r.model.id)!).push(p);
   // The label budget selects models. Give each eligible effort a candidate so
   // ECharts attaches hover, click and screenshot editing to the winning dot.
-  const pareto = scale !== "time";
   const candidates = new Set<string>();
   if (pareto && dots) for (const group of byModel.values()) {
     if (hl.has(group[0].r.model.id)) continue;
-    const chosen = group.find(p => labeled.has(p.r.variant.id));
+    // Opened from the page, the editor starts with exactly the page's names.
+    const chosen = group.find(p => labeled.has(p.r.variant.id)) ?? (originalLabels && group.find(p => originalLabels.has(p.r.variant.id)));
     if (!chosen) continue;
     const saved = group.find(p => originalLabels?.has(p.r.variant.id) || view.names?.[p.r.variant.id]);
     if (saved || originalLabels) {
@@ -224,9 +269,10 @@ export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", sc
   const pins = view.names ? { at: pinAt, reserved: () => { const all = dots?.(); if (!all) return []; const at = new Map(placedOrder.map((p, i) => [p.r.variant.id, all[i]])); return marks.flatMap((m, i) => { const o = pinAt(i), d = at.get(m.id); if (!o || !d) return []; const w = ((m.label as { formatter?: string }).formatter ?? m.name).length * fontOf(i) * 0.6 + 8, h = fontOf(i) + 8; return [{ x: d.x + o.dx - w / 2, y: d.y + o.dy - h / 2, width: w, height: h }]; }); } } : undefined;
   const visible = marks.map(p => !!(p.label as { show?: boolean }).show);
   const dotIndex = new Map(pts.map((p, i) => [p, i]));
+  const leaders = page || view.bestFirst ? labLeaders(pts, hl) : undefined;
   const anchors = pareto && dots && !originalLabels ? marks.map(({ extra: p, symbolSize, id }) => ({
     dot: dotIndex.get(p)!, score: p.r.score, rank: effortRank(p.r.variant.effort), radius: symbolSize / 2,
-    group: candidates.has(id) ? p.r.model.id : undefined,
+    group: candidates.has(id) ? p.r.model.id : undefined, reach: leaders?.has(p.r.model.id),
   })) : undefined;
   const tint = pareto && !pal.style?.frontierColor;
   const series: EChartsOption["series"] = [
@@ -237,7 +283,7 @@ export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", sc
       type: "scatter", id: "marks", z: 5,
       data: marks,
       label: { ...markLabel(pal), fontSize: (narrow ? 10.5 : 11.5) * fontScale },
-      labelLayout: scatterLabelLayout(width ?? (() => undefined), height ?? (() => undefined), visible, line, marks.map((_, i) => fontOf(i)), onLabel && ((i, at) => onLabel(marks[i].id, at)), pins, originalLabels && ((i) => originalLabels.get(marks[i].id)), anchors && { anchors, font: pal.fonts?.sans ?? SANS_STATIC }, (narrow ? 38 : 48) * t),
+      labelLayout: scatterLabelLayout(width ?? (() => undefined), height ?? (() => undefined), visible, line, marks.map((_, i) => fontOf(i)), onLabel && ((i, at) => onLabel(marks[i].id, at)), pins, originalLabels && ((i) => originalLabels.get(marks[i].id)), anchors && { anchors, font: pal.fonts?.sans ?? SANS_STATIC, ...(page ? { limit: share < 1 ? nameLimit : undefined, stats: nameStats, key: nameGrid && { rows: Math.min(8, new Set(pts.map((p) => p.r.model.labId)).size), grid: nameGrid } } : {}) }, (narrow ? 38 : 48) * t),
       emphasis: { scale: 1.4, label: { show: true, fontWeight: 600, formatter: "{b}" } },
       clip: true, universalTransition: { enabled: false },
       // AA-style themes shade the better corner: better-than-median metric and above-median score.
