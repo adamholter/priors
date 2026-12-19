@@ -1,0 +1,1944 @@
+<!DOCTYPE html><html><head><title>Visual Design TasteBench | Taste Labs</title></head><body>
+<script>self.__next_f.push([1,"const NAMES = {} const TASKS = {}"])</script>
+<script src="/site/page.js"></script>
+<script>
+(() => {
+  const partner = document.querySelector('#pform form');
+  const send = partner.querySelector('button[type="submit"]');
+  function updateSend() {
+    send.disabled = partner.matches(':invalid') || partner.dataset.sending === 'true' || partner.dataset.sent === 'true';
+  }
+  partner.addEventListener('input', updateSend);
+  partner.addEventListener('change', updateSend);
+  window.addEventListener('pageshow', updateSend);
+  updateSend();
+
+  const NAMES = {
+    H: ['Human design', 'Hu'],
+    G: ['GPT-6.3 Astra', 'Gp'],
+    O: ['Opus 5.5', 'Cl'],
+    F: ['Fable 5.2', 'Cl'],
+    N: ['Gemini 4 Neon', 'Ge'],
+    K: ['Grok 4.7', 'Gk'],
+    M: ['Muse Wonder', 'Mu'],
+    I: ['Inkling 2 Small', 'In'],
+    E: ['Amazon Ergo 1.0', 'Er']
+  };
+  const WK = { h: 'human', d: 'designer', p: 'prompt', m: 'models' };
+  // one entry per bar: model letter + context letter + Elo, in rank order
+  const TASKS = {
+    all: {
+      label: 'All',
+      tint: '#fff',
+      bars: ['#cccfc9', '#8d908a', '#eff0ef'],
+      title: 'Elo Score Design Quality Across all tasks',
+      rows: 'Hh1463 Gd1225 Gp1217 Od1188 Fd1145 Gm1117 Nd1051 Op1048 Fp1034 Om980 Fm979 Kd945 Md942 Id862 Ep852 Kp843 Np819 Mp789 Ip747 Nm732 Im723 Mm689 Km681'
+    },
+    web: {
+      label: 'Web apps',
+      tint: '#f1f2ee',
+      bars: ['#c6c9c2', '#878a83', '#ffffff'],
+      title: 'Elo Score Design Quality for Web apps',
+      rows: 'Hh1683 Gd1287 Gp1266 Od1253 Fd1168 Gm1162 Nd1057 Kd1054 Op1000 Md998 Om988 Fm966 Fp938 Kp895 Id879 Ep877 Mp860 Im841 Ip802 Np761 Mm749 Km726 Nm695'
+    },
+    site: {
+      label: 'Websites',
+      tint: '#e6e8e3',
+      bars: ['#bcbfb8', '#7e817a', '#ffffff'],
+      title: 'Elo Score Design Quality for Websites',
+      rows: 'Hh1414 Gp1243 Gd1206 Gm1188 Od1174 Fd1153 Fp1117 Op1078 Nd1054 Ep986 Fm973 Md966 Om948 Kd931 Np895 Id891 Kp866 Mp809 Ip786 Nm771 Km726 Im674 Mm658'
+    },
+    deck: {
+      label: 'Slides',
+      tint: '#dadcd6',
+      bars: ['#b1b4ad', '#74776f', '#ffffff'],
+      title: 'Elo Score Design Quality for Presentations',
+      rows: 'Hh1535 Gp1284 Gd1278 Od1277 Fd1257 Op1234 Nd1191 Fp1165 Om1158 Fm1133 Gm1097 Np885 Md854 Kd851 Nm839 Id837 Kp778 Ep732 Mm721 Mp694 Im693 Ip627 Km588'
+    }
+  };
+  const parse = (r) => r.split(' ').map((t, i) => ({ key: t.slice(0, 2), score: +t.slice(2), i }));
+  const DATA = parse(TASKS.all.rows).map((r) => ({
+    ...r,
+    name: NAMES[r.key[0]][0],
+    g: NAMES[r.key[0]][1],
+    world: WK[r.key[1]]
+  }));
+  const LOGO = {
+    Gp: { src: '/media/benchmark/visual-design/mark-gp.png', w: 18.0, h: 18.0 },
+    Cl: { src: '/media/benchmark/visual-design/mark-cl.png', w: 19.0, h: 18.0 },
+    Ge: { src: '/media/benchmark/visual-design/mark-ge.png', w: 18.0, h: 18.0 },
+    Mu: { src: '/media/benchmark/visual-design/mark-mu.png', w: 15.7, h: 10.7 },
+    In: { src: '/media/benchmark/visual-design/mark-in.png', w: 27.0, h: 10.0 },
+    Gk: { src: '/media/benchmark/visual-design/mark-gk.png', w: 15.3, h: 16.7 },
+    Er: { src: '/media/benchmark/visual-design/mark-er.png', w: 19.3, h: 16.0 },
+    Hu: { src: '/media/benchmark/visual-design/mark-hu.jpg', w: 32, h: 32 }
+  };
+  const DESIGNS = {
+    Gd: [
+      ['site', 'B2B SaaS'],
+      ['site', 'Music festival'],
+      ['site', 'Podcast conference'],
+      ['site', 'VC firm'],
+      ['site', 'Wine house'],
+      ['web', 'API console'],
+      ['web', 'Cinema chain'],
+      ['web', 'Grocery delivery'],
+      ['web', 'Meal planner'],
+      ['web', 'Music platform'],
+      ['web', 'Personal finance tracker'],
+      ['web', 'Plant care tracker'],
+      ['web', 'Project management'],
+      ['web', 'Rental search'],
+      ['web', 'Travel booking'],
+      ['deck', 'Coffee chain'],
+      ['deck', 'Enterprise strategy'],
+      ['deck', 'Event sponsorship deck'],
+      ['deck', 'Product roadmap'],
+      ['deck', 'Skincare product launch']
+    ],
+    Od: [
+      ['site', 'B2B SaaS'],
+      ['site', 'Independent bookshop and caf\u00e9'],
+      ['site', 'Music festival'],
+      ['site', 'Wine house'],
+      ['web', 'API console'],
+      ['web', 'Grocery delivery'],
+      ['web', 'Meal planner'],
+      ['web', 'Music platform'],
+      ['web', 'Personal finance tracker'],
+      ['web', 'Plant care tracker'],
+      ['web', 'Rental search'],
+      ['deck', 'Coffee chain'],
+      ['deck', 'Enterprise strategy']
+    ],
+    Fd: [
+      ['site', 'B2B SaaS'],
+      ['site', 'Boutique hotel'],
+      ['site', 'Music festival'],
+      ['site', 'Podcast conference'],
+      ['site', 'Pottery studio'],
+      ['site', 'Quirky portfolio'],
+      ['site', 'Restaurant'],
+      ['site', 'Wine house'],
+      ['web', 'API console'],
+      ['web', 'Grocery delivery'],
+      ['web', 'Meal planner'],
+      ['web', 'Music platform'],
+      ['web', 'Travel booking'],
+      ['deck', 'Coffee chain'],
+      ['deck', 'Enterprise strategy'],
+      ['deck', 'New hire onboarding']
+    ],
+    Nd: [
+      ['site', 'B2B SaaS'],
+      ['site', 'Dental clinic'],
+      ['site', 'Music festival'],
+      ['site', 'Public library'],
+      ['site', 'Wine house'],
+      ['web', 'API console'],
+      ['web', 'Grocery delivery'],
+      ['web', 'Meal planner'],
+      ['web', 'Music platform'],
+      ['deck', 'Brand reveal'],
+      ['deck', 'Coffee chain'],
+      ['deck', 'Enterprise strategy'],
+      ['deck', 'New hire onboarding']
+    ],
+    Md: [
+      ['site', 'B2B SaaS'],
+      ['site', 'Music festival'],
+      ['site', 'Wine house'],
+      ['web', 'API console'],
+      ['web', 'Grocery delivery'],
+      ['web', 'Meal planner'],
+      ['web', 'Music platform'],
+      ['deck', 'Coffee chain'],
+      ['deck', 'Enterprise strategy']
+    ],
+    Id: [
+      ['site', 'B2B SaaS'],
+      ['web', 'Grocery delivery'],
+      ['web', 'Music platform'],
+      ['deck', 'Enterprise strategy']
+    ],
+    Kd: [
+      ['site', 'Music festival'],
+      ['site', 'Wine house'],
+      ['web', 'API console'],
+      ['web', 'Meal planner'],
+      ['deck', 'Coffee chain']
+    ],
+    Gm: [
+      ['site', 'B2B SaaS'],
+      ['site', 'Dental clinic'],
+      ['site', 'Independent bookshop and caf\u00e9'],
+      ['site', 'Music festival'],
+      ['site', 'Podcast conference'],
+      ['site', 'Pottery studio'],
+      ['site', 'Public library'],
+      ['site', 'Quirky portfolio'],
+      ['site', 'Restaurant'],
+      ['site', 'VC firm'],
+      ['site', 'Wine house'],
+      ['web', 'API console'],
+      ['web', 'Cinema chain'],
+      ['web', 'Grocery delivery'],
+      ['web', 'Meal planner'],
+      ['web', 'Music platform'],
+      ['web', 'Personal finance tracker'],
+      ['web', 'Plant care tracker'],
+      ['web', 'Travel booking'],
+      ['deck', 'Coffee chain'],
+      ['deck', 'Enterprise strategy'],
+      ['deck', 'Product roadmap'],
+      ['deck', 'Skincare product launch']
+    ],
+    Fm: [
+      ['site', 'B2B SaaS'],
+      ['site', 'Boutique hotel'],
+      ['site', 'Music festival'],
+      ['site', 'Wine house'],
+      ['web', 'API console'],
+      ['web', 'Cinema chain'],
+      ['web', 'Music platform'],
+      ['web', 'Project management'],
+      ['web', 'Rental search'],
+      ['web', 'Travel booking'],
+      ['deck', 'Enterprise strategy']
+    ],
+    Mm: [
+      ['site', 'B2B SaaS'],
+      ['site', 'Music festival'],
+      ['site', 'Wine house'],
+      ['web', 'API console'],
+      ['web', 'Grocery delivery'],
+      ['web', 'Meal planner'],
+      ['web', 'Music platform'],
+      ['deck', 'Coffee chain'],
+      ['deck', 'New hire onboarding']
+    ],
+    Nm: [
+      ['site', 'B2B SaaS'],
+      ['site', 'Music festival'],
+      ['web', 'API console'],
+      ['web', 'Grocery delivery'],
+      ['web', 'Meal planner'],
+      ['web', 'Music platform'],
+      ['deck', 'Event sponsorship deck']
+    ],
+    Im: [
+      ['site', 'B2B SaaS'],
+      ['site', 'Restaurant'],
+      ['site', 'Wine house'],
+      ['web', 'API console'],
+      ['web', 'Grocery delivery'],
+      ['web', 'Meal planner'],
+      ['web', 'Music platform'],
+      ['web', 'Plant care tracker'],
+      ['deck', 'Coffee chain'],
+      ['deck', 'Enterprise strategy']
+    ],
+    Om: [
+      ['site', 'Boutique hotel'],
+      ['site', 'Independent bookshop and caf\u00e9'],
+      ['site', 'Music festival'],
+      ['site', 'Pottery studio'],
+      ['site', 'Wine house'],
+      ['web', 'API console'],
+      ['web', 'Grocery delivery'],
+      ['web', 'Music platform'],
+      ['web', 'Rental search'],
+      ['deck', 'Brand reveal'],
+      ['deck', 'Coffee chain'],
+      ['deck', 'Enterprise strategy'],
+      ['deck', 'Product roadmap'],
+      ['deck', 'Skincare product launch']
+    ],
+    Km: [
+      ['site', 'Music festival'],
+      ['site', 'Quirky portfolio'],
+      ['site', 'Wine house'],
+      ['web', 'Meal planner'],
+      ['deck', 'Coffee chain'],
+      ['deck', 'Enterprise strategy']
+    ],
+    Gp: [
+      ['site', 'B2B SaaS'],
+      ['site', 'Boutique hotel'],
+      ['site', 'Dental clinic'],
+      ['site', 'Independent bookshop and caf\u00e9'],
+      ['site', 'Music festival'],
+      ['site', 'Podcast conference'],
+      ['site', 'Pottery studio'],
+      ['site', 'Public library'],
+      ['site', 'Quirky portfolio'],
+      ['site', 'Restaurant'],
+      ['site', 'Wine house'],
+      ['web', 'API console'],
+      ['web', 'Cinema chain'],
+      ['web', 'Grocery delivery'],
+      ['web', 'Meal planner'],
+      ['web', 'Music platform'],
+      ['web', 'Personal finance tracker'],
+      ['web', 'Plant care tracker'],
+      ['web', 'Project management'],
+      ['web', 'Rental search'],
+      ['deck', 'Brand reveal'],
+      ['deck', 'Coffee chain'],
+      ['deck', 'Enterprise strategy'],
+      ['deck', 'Event sponsorship deck']
+    ],
+    Kp: [
+      ['site', 'B2B SaaS'],
+      ['site', 'Wine house'],
+      ['web', 'API console'],
+      ['web', 'Meal planner'],
+      ['deck', 'Brand reveal'],
+      ['deck', 'Coffee chain'],
+      ['deck', 'Enterprise strategy']
+    ],
+    Np: [
+      ['site', 'B2B SaaS'],
+      ['site', 'Music festival'],
+      ['web', 'API console'],
+      ['web', 'Grocery delivery'],
+      ['web', 'Meal planner'],
+      ['deck', 'Coffee chain'],
+      ['deck', 'Enterprise strategy']
+    ],
+    Fp: [
+      ['site', 'B2B SaaS'],
+      ['site', 'Independent bookshop and caf\u00e9'],
+      ['site', 'Music festival'],
+      ['site', 'Restaurant'],
+      ['site', 'Wine house'],
+      ['web', 'API console'],
+      ['web', 'Grocery delivery'],
+      ['web', 'Meal planner'],
+      ['web', 'Music platform'],
+      ['deck', 'Coffee chain'],
+      ['deck', 'Enterprise strategy'],
+      ['deck', 'Skincare product launch']
+    ],
+    Op: [
+      ['site', 'B2B SaaS'],
+      ['site', 'Boutique hotel'],
+      ['site', 'Music festival'],
+      ['site', 'Public library'],
+      ['site', 'Wine house'],
+      ['web', 'API console'],
+      ['web', 'Grocery delivery'],
+      ['web', 'Meal planner'],
+      ['web', 'Music platform'],
+      ['web', 'Travel booking'],
+      ['deck', 'Coffee chain'],
+      ['deck', 'Enterprise strategy'],
+      ['deck', 'Event sponsorship deck'],
+      ['deck', 'New hire onboarding'],
+      ['deck', 'Skincare product launch']
+    ],
+    Mp: [
+      ['site', 'B2B SaaS'],
+      ['site', 'Music festival'],
+      ['site', 'VC firm'],
+      ['web', 'API console'],
+      ['web', 'Grocery delivery'],
+      ['web', 'Music platform'],
+      ['deck', 'Coffee chain']
+    ],
+    Ep: [
+      ['site', 'Music festival'],
+      ['site', 'Wine house'],
+      ['web', 'Meal planner'],
+      ['web', 'Music platform'],
+      ['deck', 'Enterprise strategy']
+    ],
+    Ip: [
+      ['site', 'Wine house'],
+      ['web', 'Grocery delivery'],
+      ['web', 'Music platform']
+    ]
+  };
+  const MEDIUM = { site: 'Website', web: 'Web app', deck: 'Slides' };
+  const WORLD = { human: 'Human design', prompt: 'Prompt only', designer: "Designer's world", models: 'Models world' };
+  const BASE = 400,
+    K = 0.37,
+    H = 544,
+    HEAD = 48,
+    px = (s) => (s - BASE) * K;
+  let HUMAN = DATA[0].score;
+  const EASE = 'cubic-bezier(.16,1,.3,1)';
+  const $ = (id) => document.getElementById(id),
+    plot = $('plot'),
+    tip = $('tip'),
+    link = $('link');
+
+  [600, 800, 1000, 1200, 1400, 1600].forEach((t) => {
+    const s = document.createElement('span');
+    s.textContent = t;
+    s.style.bottom = px(t) + 'px';
+    $('yaxis').append(s);
+  });
+  const cols = DATA.map((d) => {
+    const c = document.createElement('div');
+    c.className = 'col';
+    c.dataset.w = d.world;
+    c.innerHTML = `<div class="stack"><div class="head"><span class="glyph"><img src="${LOGO[d.g].src}" width="${LOGO[d.g].w}" height="${LOGO[d.g].h}" alt=""></span><span class="score">${d.score}</span></div><div class="bar ${d.world}" style="--h:${px(d.score).toFixed(1)}px"><div class="vis"></div></div></div><div class="name">${d.name}</div>`;
+    plot.append(c);
+    return Object.assign(d, {
+      el: c,
+      pos: d.i,
+      bar: c.querySelector('.bar'),
+      head: c.querySelector('.head'),
+      num: c.querySelector('.score'),
+      label: c.querySelector('.name'),
+      vis: c.querySelector('.vis')
+    });
+  });
+
+  // Preview the designs for the selected model and task.
+  let reelAnim = null;
+  // on hover the bar fills with a vertical gallery of that model's designs for the selected tasks; it scrolls if they don't all fit
+  function showVisual(d) {
+    const all = DESIGNS[d.key] || [],
+      shots = all.map((x, n) => n).filter((n) => task === 'all' || all[n][0] === task);
+    if (!shots.length) return;
+    const w = d.bar.clientWidth,
+      h = (w * 216) / 346,
+      tile = (n) =>
+        `<i style="height:${h}px;background-image:url(/media/benchmark/visual-design/d-${d.key.toLowerCase()}.jpg);background-size:${all.length * w}px ${h}px;background-position:${-n * w}px 0"></i>`;
+    // repeat the designs so the bar is always full, and scroll them as an endless loop
+    const len = shots.length * (h + 2),
+      reps = Math.ceil(d.bar.clientHeight / len) + 1,
+      reel = document.createElement('div');
+    reel.className = 'reel';
+    reel.innerHTML = shots.map(tile).join('').repeat(reps);
+    d.vis.replaceChildren(reel);
+    if (!matchMedia('(prefers-reduced-motion:reduce)').matches)
+      reelAnim = reel.animate([{ transform: 'none' }, { transform: `translateY(${-len}px)` }], {
+        duration: Math.max(4, shots.length) * 1400,
+        iterations: Infinity,
+        easing: 'linear'
+      });
+  }
+  function hideVisual() {
+    if (reelAnim) {
+      reelAnim.cancel();
+      reelAnim = null;
+    }
+  }
+
+  // ---------- load: world by world ----------
+  let anims = [],
+    token = 0;
+  const START = { human: 0, prompt: 160, designer: 460, models: 760 };
+  function count(d, delay, dur, tk, from = 0) {
+    d.num.textContent = from;
+    const t0 = performance.now() + delay;
+    (function tick(now) {
+      if (tk !== token) return;
+      const p = Math.min(1, Math.max(0, (now - t0) / dur)),
+        e = 1 - Math.pow(1 - p, 4);
+      d.num.textContent = Math.round(from + (d.score - from) * e);
+      if (p < 1) requestAnimationFrame(tick);
+    })(performance.now());
+  }
+  function play() {
+    anims.forEach((a) => a.cancel());
+    anims = [];
+    const tk = ++token;
+    clearHover();
+    plot.classList.remove('pre');
+    if (matchMedia('(prefers-reduced-motion:reduce)').matches) {
+      cols.forEach((d) => (d.num.textContent = d.score));
+      return;
+    }
+    const A = (el, kf, o) => anims.push(el.animate(kf, { fill: 'both', easing: EASE, ...o }));
+    const k = {};
+    [...cols]
+      .sort((a, b) => a.pos - b.pos)
+      .forEach((d) => {
+        const n = (k[d.world] = (k[d.world] ?? -1) + 1),
+          delay = START[d.world] + n * 18,
+          dur = 620;
+        A(d.bar, [{ height: '0px' }, { height: px(d.score) + 'px' }], { duration: dur, delay });
+        A(d.bar, [{ opacity: 0 }, { opacity: 1 }], { duration: 80, delay, fill: 'backwards' });
+        A(d.head, [{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay, fill: 'backwards' });
+        A(d.label, [{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay, fill: 'backwards' });
+        count(d, delay, dur * 0.9, tk);
+      });
+    document.querySelectorAll('.legend span').forEach((s) =>
+      A(
+        s,
+        [
+          { opacity: 0.25, offset: 0 },
+          { opacity: 1, transform: 'translateY(-3px)', offset: 0.35 },
+          { opacity: 1, transform: 'none', offset: 1 }
+        ],
+        { duration: 420, delay: START[s.dataset.w] }
+      )
+    );
+  }
+
+  // ---------- hover: focus + same model ----------
+  function clearHover() {
+    hideVisual();
+    plot.classList.remove('hovering');
+    cols.forEach((d) => d.el.classList.remove('on', 'sib'));
+    tip.classList.remove('show');
+    link.firstElementChild.setAttribute('points', '');
+  }
+  const cx = (d) => d.el.offsetLeft + d.el.offsetWidth / 2,
+    topY = (d) => H - px(d.score);
+  function hover(d) {
+    clearHover();
+    if (moving) return;
+    plot.classList.add('hovering');
+    d.el.classList.add('on');
+    showVisual(d);
+    const sibs = cols.filter((c) => c.name === d.name).sort((a, b) => a.pos - b.pos);
+    sibs.forEach((s) => s.el.classList.add('sib'));
+    if (sibs.length > 1)
+      link.firstElementChild.setAttribute('points', sibs.map((s) => cx(s) + ',' + topY(s)).join(' '));
+    const delta = (s) => {
+      const v = s.score - d.score;
+      return (v > 0 ? '+' : '') + v;
+    };
+    let html = '';
+    html += `<b>${d.name}</b><small>${WORLD[d.world]}</small><div><span>Rank</span><span>${d.i + 1} / ${cols.length}</span></div><div><span>Elo</span><span>${d.score}</span></div>${d.i ? `<div><span>vs human</span><span>${d.score - HUMAN}</span></div>` : ''}`;
+    if (sibs.length > 1)
+      html +=
+        '<hr>' +
+        sibs
+          .filter((s) => s !== d)
+          .map((s) => `<div class="dim"><span>${WORLD[s.world]}</span><span>${delta(s)}</span></div>`)
+          .join('');
+    tip.innerHTML = html;
+    const TW = tip.offsetWidth,
+      th = tip.offsetHeight,
+      above = topY(d) - HEAD - 8 - th;
+    if (above >= -36) {
+      tip.style.left = Math.max(0, Math.min(cx(d) - TW / 2, plot.offsetWidth - TW)) + 'px';
+      tip.style.top = above + 'px';
+    } else {
+      // no room above: sit beside the bar, on the side that doesn't cover a sibling
+      const w = d.el.offsetWidth,
+        near = (s) => sibs.some((x) => x !== d && (x.pos - d.pos) * s > 0 && Math.abs(x.pos - d.pos) <= 4);
+      const fitsR = cx(d) + w / 2 + TW + 8 < plot.offsetWidth,
+        fitsL = cx(d) - w / 2 - TW - 6 > -60,
+        right = fitsR && !(near(1) && !near(-1) && fitsL);
+      tip.style.left = (right ? cx(d) + w / 2 + 6 : cx(d) - w / 2 - TW - 6) + 'px';
+      tip.style.top = Math.max(-40, Math.min(topY(d) - HEAD, H + 30 - th)) + 'px';
+    }
+    tip.classList.add('show');
+  }
+  function labelScore(d) {
+    const label = d.name + (d.world === 'human' ? '' : ', ' + WORLD[d.world]) + ', Elo ' + d.score;
+    d.bar.setAttribute('aria-label', label);
+    if (d.fx) d.fx.setAttribute('aria-label', label);
+  }
+  function inspectScore(item, enter, leave) {
+    item.addEventListener('pointerenter', (event) => {
+      if (event.pointerType !== 'touch') enter();
+    });
+    item.addEventListener('pointerleave', (event) => {
+      if (event.pointerType !== 'touch') leave();
+    });
+    item.addEventListener('click', enter);
+    item.addEventListener('focus', enter);
+    item.addEventListener('blur', leave);
+    item.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') leave();
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        enter();
+      }
+    });
+  }
+  cols.forEach((d) => {
+    d.bar.tabIndex = 0;
+    d.bar.setAttribute('role', 'button');
+    labelScore(d);
+    inspectScore(d.bar, () => hover(d), clearHover);
+  });
+
+  // ---------- All Models / Per Model ----------
+  let moving = false,
+    moveEnd;
+  // Capture the All Tasks model ranking before any asset filter changes the scores.
+  const byModel = new Map();
+  for (const d of cols) {
+    if (!byModel.has(d.name)) byModel.set(d.name, []);
+    byModel.get(d.name).push(d);
+  }
+  const meanElo = (group) => group.reduce((sum, d) => sum + d.score, 0) / group.length;
+  const modelGroups = [...byModel.values()].sort((a, b) => meanElo(b) - meanElo(a));
+  function order(mode) {
+    if (mode === 'all') return [...cols].sort((a, b) => a.i - b.i).map((d) => [d, false]);
+    if (mode === 'world') {
+      const W = ['human', 'prompt', 'designer', 'models'],
+        sorted = [...cols].sort((a, b) => W.indexOf(a.world) - W.indexOf(b.world) || b.score - a.score);
+      return sorted.map((d, n) => [d, n > 0 && sorted[n - 1].world !== d.world]);
+    }
+    return modelGroups.flatMap((group, index) =>
+      [...group].sort((a, b) => b.score - a.score).map((d, i) => [d, index > 0 && i === 0])
+    );
+  }
+  let mode = 'all';
+  let ranked = order(mode);
+  function regroup(m, keep) {
+    mode = m;
+    clearHover();
+    if (plot.classList.contains('pre') && !keep) play();
+    if (!keep) anims.forEach((a) => a.finish());
+    // Start from the visible positions even if another filter is still animating.
+    const before = new Map(cols.map((d) => [d, d.el.getBoundingClientRect().left]));
+    ranked = order(mode);
+    ranked.forEach(([d, gap], n) => {
+      d.move?.cancel();
+      d.pos = n;
+      d.el.style.transition = 'none';
+      d.el.style.marginLeft = gap ? 'var(--group-gap, 32px)' : '0';
+    });
+    // Keep keyboard navigation in the same order as the selected task's scores.
+    plot.append(...ranked.map(([d]) => d.el));
+    plot.dispatchEvent(new Event('regroup'));
+    clearTimeout(moveEnd);
+    if (still) {
+      moving = false;
+      return;
+    }
+    const scale = plot.getBoundingClientRect().width / plot.offsetWidth;
+    const offsets = ranked.map(([d]) => (before.get(d) - d.el.getBoundingClientRect().left) / scale);
+    moving = offsets.some((dx) => dx !== 0);
+    if (!moving) return;
+    const stagger = mode === 'model' ? 0 : 12;
+    ranked.forEach(([d], n) => {
+      const dx = offsets[n];
+      if (!dx) return;
+      d.move = d.el.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], {
+        duration: 650,
+        delay: n * stagger,
+        easing: mode === 'model' ? 'ease-in-out' : EASE,
+        fill: 'backwards'
+      });
+    });
+    moveEnd = setTimeout(() => (moving = false), 650 + (cols.length - 1) * stagger);
+  }
+  const segs = ['groupSeg', 'worldSeg'].map($);
+  segs.forEach((seg) =>
+    seg.querySelectorAll('button').forEach(
+      (b) =>
+        (b.onclick = () => {
+          if (b.getAttribute('aria-pressed') === 'true') return;
+          segs.forEach((g) =>
+            g
+              .querySelectorAll('button')
+              .forEach((x) => x.setAttribute('aria-pressed', g === seg ? x === b : x.dataset.v === 'all'))
+          );
+          regroup(b.dataset.v);
+        })
+    )
+  );
+  // ---------- hero globe: tile positions from the Figma frame; images from the Design Bench world boards ----------
+  const TILES =
+    '1435.75,420.86,-0.48,17.968 1399.52,536.15,-2.53,17.076 1316,641.75,-4.408,15.021 1190.89,730.45,-5.986,11.942 1032.71,796.22,-7.156,8.049 852.23,834.57,-7.838,3.608 661.77,842.89,-7.986,-1.079 474.29,820.61,-7.589,-5.693 302.58,769.25,-6.676,-9.919 158.34,692.31,-5.307,-13.468 51.39,595.03,-3.577,-16.1 -10.97,484.04,-1.603,-17.635 -24.5,366.91,0.48,-17.968 11.73,251.62,2.53,-17.076 95.25,146.02,4.408,-15.021 220.36,57.31,5.986,-11.942 378.55,-8.45,7.156,-8.049 559.02,-46.8,7.838,-3.608 749.49,-55.12,7.986,1.079 936.96,-32.84,7.589,5.693 1108.67,18.52,6.676,9.919 1252.92,95.46,5.307,13.468 1359.87,192.74,3.577,16.1 1422.23,303.73,1.603,17.635 1240.13,434.82,-1.116,17.824 1182.13,531.71,-3.758,15.89 1066.66,611.97,-5.947,12.039 907.65,665.92,-7.419,6.737 724.26,687.07,-7.995,0.621 538.63,672.85,-7.608,-5.569 373.15,624.99,-6.302,-11.087 247.76,549.25,-4.237,-15.268 177.6,454.77,-1.66,-17.608 171.13,352.95,1.116,-17.824 229.12,256.06,3.758,-15.89 344.59,175.8,5.947,-12.039 503.61,121.84,7.419,-6.737 686.99,100.7,7.995,-0.621 872.62,114.92,7.608,5.569 1038.11,162.78,6.302,11.087 1163.49,238.52,4.237,15.268 1233.65,333,1.66,17.608';
+  const SLOTS = TILES.split(' ').map((t) => t.split(',').map(Number)),
+    RINGS = [SLOTS.slice(0, 24), SLOTS.slice(24)];
+  const tiles = SLOTS.map((t, n) => {
+    const im = new Image();
+    im.src = '/media/benchmark/visual-design/g' + (((n * 11) % 42) + 1) + '.jpg';
+    im.alt = '';
+    im.style.cssText = 'left:0;top:0;will-change:transform';
+    $('globe').append(im);
+    return im;
+  });
+  // each ring drifts slowly round its own path, in opposite directions; tiles glide from one Figma slot to the next
+  const cr = (a, b, c, d, t) =>
+    0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+  function placeTiles(time) {
+    let n = 0;
+    const width = $('globe').clientWidth,
+      tileW = tiles[0].clientWidth,
+      tileH = tiles[0].clientHeight;
+    RINGS.forEach((ring, r) => {
+      const L = ring.length,
+        shift = time / (r ? -9000 : 7000);
+      for (let k = 0; k < L; k++) {
+        const u = (((k + shift) % L) + L) % L,
+          i = Math.floor(u),
+          f = u - i,
+          P = (j) => ring[(((i + j) % L) + L) % L];
+        const v = [0, 1, 2, 3].map((c) => cr(P(-1)[c], P(0)[c], P(1)[c], P(2)[c], f));
+        const im = tiles[n++];
+        if (width < 1500) {
+          // Keep both orbits evenly spaced around the copy on small screens.
+          const compact = width < 560;
+          const visible = compact ? (r ? 18 : 16) : L;
+          const theta = ((k + shift + (compact && r ? 0.5 : 0)) / visible) * Math.PI * 2;
+          const radius = compact ? (r ? 0.8 : 0.68) : (r ? 0.54 : 0.45);
+          v[0] = width / 2 + width * radius * Math.cos(theta) - tileW / 2;
+          v[1] = 324 + (r ? 242 : 154) * Math.sin(theta) - tileH / 2;
+          const overText = Math.abs(v[1] - 304) < 111 && Math.abs(v[0] + tileW / 2 - width / 2) < width * 0.46;
+          im.style.opacity = k >= visible || overText ? 0 : 1;
+        } else if (im.style.opacity) im.style.removeProperty('opacity');
+        im.s += (im.t - im.s) * 0.14;
+        im.style.transform = `translate(${v[0].toFixed(2)}px,${v[1].toFixed(2)}px) rotateX(${v[2].toFixed(2)}deg) rotateY(${v[3].toFixed(2)}deg) scale(${im.s.toFixed(3)})`;
+      }
+    });
+  }
+  // hovering a tile enlarges it
+  const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  tiles.forEach((im) => {
+    im.s = im.t = 1;
+    im.onpointerenter = () => {
+      im.t = 2;
+      im.style.zIndex = 5;
+      if (still) {
+        im.s = 2;
+        placeTiles(0);
+      }
+    };
+    im.onpointerleave = () => {
+      im.t = 1;
+      im.style.zIndex = '';
+      if (still) {
+        im.s = 1;
+        placeTiles(0);
+      }
+    };
+  });
+  placeTiles(0);
+  if (!still) {
+    let heroFrame;
+    function spin(t) {
+      placeTiles(t);
+      heroFrame = requestAnimationFrame(spin);
+    }
+    new IntersectionObserver(([entry]) => {
+      cancelAnimationFrame(heroFrame);
+      if (entry.isIntersecting) heroFrame = requestAnimationFrame(spin);
+    }).observe($('globe'));
+  }
+  // ---------- one chart per task, switched from the nav above the card ----------
+  let task = 'all';
+  const navs = [...$('tasknav').children];
+  function showTask(k) {
+    if (k === task) return;
+    task = k;
+    navs.forEach((x) => x.setAttribute('aria-pressed', x.dataset.k === k));
+    const t = TASKS[k],
+      rows = Object.fromEntries(parse(t.rows).map((r) => [r.key, r]));
+    const loaded = !plot.classList.contains('pre'),
+      from = new Map(cols.map((d) => [d, [d.bar.offsetHeight, +d.num.textContent || 0]]));
+    anims.forEach((a) => a.cancel());
+    anims = [];
+    const tk = ++token;
+    cols.forEach((d) => {
+      const r = rows[d.key];
+      d.score = r.score;
+      d.i = r.i;
+      labelScore(d);
+      d.bar.style.setProperty('--h', px(d.score).toFixed(1) + 'px');
+      if (!loaded || still) {
+        d.num.textContent = d.score;
+        return;
+      }
+      anims.push(
+        d.bar.animate([{ height: from.get(d)[0] + 'px' }, { height: px(d.score) + 'px' }], {
+          duration: 700,
+          easing: EASE,
+          fill: 'both'
+        })
+      );
+      count(d, 0, 650, tk, from.get(d)[1]);
+    });
+    HUMAN = cols.find((d) => d.world === 'human').score;
+    $('titleTask').textContent = t.label;
+    if (!still)
+      $('titleTask').animate(
+        [
+          { opacity: 0, transform: 'translateY(6px)' },
+          { opacity: 1, transform: 'none' }
+        ],
+        { duration: 400, easing: EASE }
+      );
+    regroup(mode, true);
+    if (!loaded) play();
+  }
+  navs.forEach((b) => (b.onclick = () => showTask(b.dataset.k)));
+  // scale the 1500px page down to narrower windows, and start the load when the chart scrolls into view
+  let Z = 1;
+  function fit() {
+    const width = document.documentElement.clientWidth;
+    Z = matchMedia('(max-width: 1100px)').matches ? 1 : Math.min(1, width / 1500);
+    const inset = Math.max(18, Math.min(40, width * 0.05));
+    const page = $('page');
+    page.style.zoom = Z;
+    page.style.setProperty('--page-scale', Z);
+    page.style.setProperty('--fit', Math.min(1, (Math.min(width, 801) - 2 * inset) / 721));
+    if (still) placeTiles(0);
+  }
+  fit();
+  addEventListener('resize', fit);
+  new IntersectionObserver(
+    (entries, observer) => {
+      // A direct link can scroll into the chart before the first callback runs.
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      if (plot.classList.contains('pre')) play();
+    },
+    { threshold: 0.2 }
+  ).observe(plot.parentElement);
+
+  (() => {
+    const rest = document.getElementById('rest');
+    if (!rest) return;
+    const q = (s, r = rest) => [...r.querySelectorAll(s)];
+    const el = (c, h = '', st = '') => {
+      const d = document.createElement('div');
+      d.className = c;
+      d.innerHTML = h;
+      if (st) d.style.cssText = st;
+      return d;
+    };
+    const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
+    const tip = document.getElementById('rtip');
+    const showTip = (t, html) => {
+      const a = t.getBoundingClientRect(),
+        b = rest.getBoundingClientRect(),
+        z = typeof Z === 'number' ? Z : 1;
+      tip.innerHTML = html;
+      const center = (a.left + a.width / 2 - b.left) / z;
+      const inset = tip.offsetWidth / 2 + 8;
+      const below = a.top - tip.offsetHeight * z < document.querySelector('.nav').offsetHeight + 6;
+      tip.classList.toggle('below', below);
+      tip.style.left = Math.max(inset, Math.min(center, rest.clientWidth - inset)) + 'px';
+      tip.style.top = ((below ? a.bottom : a.top) - b.top) / z + 'px';
+      tip.classList.add('on');
+    };
+    const hideTip = () => tip.classList.remove('on');
+    const count = (b, ms = 1100) => {
+      const n = +b.dataset.n;
+      if (reduce) {
+        b.textContent = n;
+        return;
+      }
+      const t0 = performance.now();
+      const f = (t) => {
+        const p = Math.min(1, (t - t0) / ms),
+          e = 1 - Math.pow(1 - p, 3);
+        b.textContent = Math.round(n * e);
+        if (p < 1) requestAnimationFrame(f);
+      };
+      b.textContent = 0;
+      requestAnimationFrame(f);
+    };
+    const LG = (k) => LOGO[k].src;
+
+    /* diverging win-rate charts */
+    const DIV = [
+      ['All models', -15, 15],
+      ['Gemini  Neon', -14, 31],
+      ['Inkling 2 Small', 3, 23],
+      ['Muse Wonder', -15, 23],
+      ['Fable 5.2', -12, 13],
+      ['Opus 5.5', -14, 11],
+      ['Grok 4.7', -28, 8],
+      ['Astra 6.3', -23, -2]
+    ];
+    q('[data-chart=div]').forEach((card) => {
+      const p = card.querySelector('.dplot'),
+        A = card.dataset.a,
+        B = card.dataset.b;
+      for (let i = -30; i < 30; i += 10) p.append(el('gb', '', `--value:${i}`));
+      p.append(el('cap', 'Win rate change by model per world type'), el('bl', 'Prompt only baseline'));
+      [-30, -20, -10, 0, 10, 20, 30].forEach((v) =>
+        p.append(el('tk', (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v), `--value:${v}`))
+      );
+      p.append(
+        el('ax', 'Win rate change (%)'),
+        el('side', '← DECREASES WIN RATE'),
+        el('side', 'INCREASE WIN RATE →')
+      );
+      DIV.forEach(([n, own, des], r) => {
+        const row = el('drow', '', `--r:${r}`);
+        const bar = (v, y, c, lab) => {
+          const neg = v < 0;
+          const sgn = (neg ? '−' : '+') + Math.abs(v) + '%';
+          const style = `--value:${Math.abs(v)};--y:${y}px`;
+          return `<i class="br${neg ? ' neg' : ''}" style="${style};background:${c}"></i><span class="v${neg ? ' neg' : ''}" style="${style}">${neg ? `<em style="margin:0 6px 0 0">${lab}</em>${sgn}` : `${sgn}<em>${lab}</em>`}</span>`;
+        };
+        row.innerHTML =
+          `<span class="nm">${n}</span>` + bar(des, 12, A, 'designer’s world') + bar(own, 28, B, 'own world');
+        p.append(row);
+      });
+      p.append(el('zero'));
+    });
+
+    /* lollipop: deciding criteria */
+    (() => {
+      const p = document.getElementById('lolli');
+      const D = [
+        ['Layout creativity', 21, '#a2ca96', '#6e8966'],
+        ['Interpretation', 17, '#b3cee4', '#738492'],
+        ['Hierarchy', 15, '#efc976', '#99814c'],
+        ['Originality', 14, '#f6baae', '#a77e76'],
+        ['Imagery and data viz', 9, '#ff79ad', '#d3648e'],
+        ['Instruction following', 6, '#105945', '#105945'],
+        ['Color', 6, '#7e1349', '#7e1349'],
+        ['Typography', 5, '#d3b6d2', '#8f7c8f']
+      ];
+      p.innerHTML = '<h5>Rate of dimensions named as deciding criteria in votes</h5>';
+      for (let i = 0; i < 5; i++) p.append(el('gb', '', `--value:${i * 5}`));
+      for (let i = 0; i <= 5; i++) p.append(el('tk', i * 5 + '%', `--value:${i * 5}`));
+      D.forEach(([n, v, c, s], r) => {
+        const row = el('lrow', '', `--r:${r};--value:${v}`);
+        row.innerHTML = `<span class="nm">${n}</span><i class="ln" style="background:${c}"></i><i class="pt" style="--f:${c};background:${s}"></i><span class="v" style="color:${s}">${v}%</span>`;
+        p.append(row);
+      });
+    })();
+    /* design fundamentals quadrant jumps to the baseline capabilities card */
+    const glide = (y) => {
+      y = Math.max(0, Math.min(y, document.documentElement.scrollHeight - innerHeight));
+      if (reduce) {
+        scrollTo(0, y);
+        return;
+      }
+      const y0 = scrollY,
+        d = y - y0,
+        T = Math.min(2200, 900 + Math.abs(d) * 0.3),
+        t0 = performance.now();
+      let stop = false;
+      const halt = () => (stop = true);
+      addEventListener('wheel', halt, { once: true, passive: true });
+      addEventListener('touchstart', halt, { once: true, passive: true });
+      (function f(t) {
+        if (stop) return;
+        const p = Math.min(1, Math.max(0, (t - t0) / T)),
+          e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+        scrollTo(0, y0 + d * e);
+        if (p < 1) requestAnimationFrame(f);
+      })(t0);
+    };
+    const glideTo = (el) => {
+      const r = el.getBoundingClientRect();
+      glide(scrollY + r.top + r.height / 2 - innerHeight / 2);
+    };
+
+    q('.qcol.go').forEach((c) => {
+      const go = () => ((t) => glideTo(t.closest('.dcard') || t))(document.querySelector(c.dataset.to));
+      c.addEventListener('click', go);
+      c.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          go();
+        }
+      });
+    });
+    // Mobile rows (2, 3, 3, 3), with desktop positions in the study's 1500px coordinate space.
+    [
+      [0, 634.66, 47],
+      [14, 823.54, 151.52],
+      [1, 753.66, 50],
+      [2, 579.67, 154],
+      [3, 697.67, 151],
+      [5, 486.66, 228],
+      [12, 569.66, 441],
+      [7, 758.66, 252],
+      [11, 779.67, 367],
+      [6, 640.67, 254],
+      [15, 658.33, 366.67],
+      [9, 547.67, 327] // Desktop only.
+    ].forEach(([asset, x, y], k) => {
+      const i = document.createElement('i');
+      i.style.cssText = `left:${x}px;top:${y}px;background-image:url(/media/benchmark/visual-design/j${asset}.png);--k:${k}`;
+      document.getElementById('jc').append(i);
+    });
+    /* dimension matrix */
+    (() => {
+      const p = document.getElementById('dmx'),
+        C = [
+          'Overall',
+          'Interpretation',
+          'Hierarchy',
+          'Originality',
+          'Imagery and data viz',
+          'Layout creativity',
+          'Typography',
+          'Color',
+          'Instruction following'
+        ];
+      const R = [
+        ['Astra 6.3', 91, 88, 91, 90, 92, 82, 93, 93, 77],
+        ['Opus 5.5', 56, 46, 46, 56, 57, 56, 51, 51, 50],
+        ['Fable 5.2', 56, 52, 58, 62, 55, 58, 65, 56, 55],
+        ['Grok 4.7', 40, 39, 47, 40, 40, 49, 47, 38, 44],
+        ['Neon', 32, 37, 23, 30, 39, 35, 33, 39, 39],
+        ['Muse Wonder', 30, 30, 33, 31, 24, 28, 24, 31, 34],
+        ['Inkling 2 Small', 26, 35, 37, 26, 23, 22, 22, 26, 41],
+        ['Human design', 92, 76, 77, 95, 85, 99, 87, 82, 68]
+      ];
+      const col = (v) =>
+        v < 35
+          ? ['#731e48', '#fff']
+          : v < 50
+            ? ['#ee81ac', '#141412']
+            : v === 50
+              ? ['#e9ca82', '#141412']
+              : v < 66
+                ? ['#aac99b', '#141412']
+                : ['#b8cde2', '#141412'];
+      let h = '<h5>Baseline (prompt-only) model performance on design dimensions</h5>';
+      C.forEach((c, k) => (h += `<span class="ch" data-c="${k}" style="--col:${k}">${c}</span>`));
+      R.forEach(([n, ...v], r) => {
+        h += `<span class="rn" data-r="${r}" style="--row:${r}">${n}</span>`;
+        v.forEach((x, k) => {
+          const [bg, fg] = col(x);
+          h += `<i class="c" data-r="${r}" data-c="${k}" data-t="<span class=tv>${n}</span><span class=tv>${C[k]}</span><span class=tv><b>${x}%</b> win rate</span>" style="--col:${k};--row:${r};background:${bg};color:${fg};--k:${k * 2 + r};font-style:normal">${x}</i>`;
+        });
+      });
+      h += `<div class="key"><span>LOSES MORE</span>${['#731e48', '#ee81ac', '#e9ca82', '#aac99b', '#b8cde2'].map((c) => `<i style="background:${c}"></i>`).join('')}<span>WINS MORE</span></div>`;
+      p.innerHTML = h;
+      p.addEventListener('mouseover', (e) => {
+        const c = e.target.closest('.c');
+        if (!c) {
+          p.classList.remove('h');
+          p.querySelectorAll('.on,.me').forEach((x) => x.classList.remove('on', 'me'));
+          hideTip();
+          return;
+        }
+        p.classList.add('h');
+        p.querySelectorAll('.on,.me').forEach((x) => x.classList.remove('on', 'me'));
+        p.querySelectorAll(`[data-r="${c.dataset.r}"],[data-c="${c.dataset.c}"]`).forEach((x) => x.classList.add('on'));
+        c.classList.add('me');
+        showTip(c, c.dataset.t);
+      });
+      p.addEventListener('mouseleave', () => {
+        p.classList.remove('h');
+        p.querySelectorAll('.on,.me').forEach((x) => x.classList.remove('on', 'me'));
+        hideTip();
+      });
+    })();
+    /* Typefaces chart: show only the font name and its share of sites. */
+    (() => {
+      const card = document.querySelector('.types');
+      if (!card) return;
+      // Each stack in s-type3.png counts sites. Use the same counts for
+      // the hover area and the percentage within each panel.
+      const panels = [
+        [101, [
+          ['Satoshi', 64], ['Switzer', 42], ['General Sans', 14], ['Uncut Sans', 6],
+          ['Sentient', 4], ['Gambetta', 2], ['Ronzino', 1], ['Synonym', 1],
+          ['Amulya', 1], ['Pally', 1], ['Simmer Sans', 1], ['Bespoke Sans', 1],
+          ['Plein', 1], ['Erode', 1], ['Apfel Grotezk', 1], ['Cabinet Grotesk', 1],
+          ['Author', 1]
+        ]],
+        [297, [
+          ['Satoshi', 53], ['Switzer', 34], ['General Sans', 10], ['Uncut Sans', 7],
+          ['Cabinet Grotesk', 5], ['Gambetta', 4], ['Ranade', 3], ['Supreme', 3],
+          ['Sentient', 2], ['Clash Grotesk', 2], ['Ronzino', 2], ['Amulya', 1],
+          ['Synonym', 1], ['Recia', 1], ['Erode', 1], ['Plein', 1],
+          ['Bespoke Sans', 1], ['PP Neue Montreal', 1], ['Zodiak', 1], ['Cabinet', 1]
+        ]],
+        [515, [
+          ['Satoshi', 27], ['Switzer', 25], ['General Sans', 10], ['Funnel Display', 7],
+          ['Outfit', 7], ['Inter', 7], ['Geist', 6], ['DM Mono', 6],
+          ['Uncut Sans', 5], ['DM Sans', 4], ['PP Neue Montreal', 4], ['Ronzino', 4],
+          ['Amulya', 3], ['Geist Mono', 2], ['Compagnon', 2], ['Commit Mono', 2],
+          ['Necto Mono', 2], ['Cabinet Grotesk', 2], ['Serrif Mono', 1], ['Monaspace Xenon', 1],
+          ['Alpino', 1], ['Public Sans', 1], ['Ranade', 1], ['Excon', 1],
+          ['Tabular', 1], ['SerrifMono', 1], ['Bespoke Sans', 1], ['Author', 1],
+          ['Happy Times', 1], ['Helvetica Neue', 1], ['Ember Mono', 1], ['Apfel Grotezk', 1],
+          ['ui-monospace', 1], ['Plein', 1]
+        ]]
+      ].map(([start, fonts]) => {
+        const total = fonts.reduce((sum, [, sites]) => sum + sites, 0);
+        return {
+          start,
+          columns: fonts.map(([name, sites]) => ({
+            name,
+            sites,
+            percent: Math.round(100 * sites / total),
+            top: 432 - sites * 4.52
+          }))
+        };
+      });
+      // The mobile artwork has separate grids and shares its labels and hit areas with desktop.
+      const typeLayouts = [
+        ['prompt', 'Prompt only', 105, 64, 157],
+        ['model', 'Model’s own world', 99, 106, 177],
+        ['designer', 'Designer’s world', 87, 195, 212]
+      ];
+      panels.forEach(({ columns }, index) => {
+        const [world, title, x, first, second] = typeLayouts[index];
+        const step = 317 / columns.length;
+        const ticks = Array.from({ length: 8 }, (_, i) =>
+          `<text x="16" y="${298 - i * 37.46}" text-anchor="end">${i * 10}</text>`
+        ).join('');
+        const labels = columns.map(({ name, sites }, k) => {
+          const left = 28 + k * step;
+          return `<text transform="translate(${left + step / 2 - 3} 302) rotate(90)">${name}</text>
+            <rect x="${left}" y="${295 - sites * 3.746}" width="${step}" height="${sites * 3.746 + 4}" fill="transparent" data-column="${k}"/>`;
+        }).join('');
+        const panel = el('type-panel ' + world, `
+          <svg viewBox="0 0 351 419" role="img" aria-label="${title}, ${columns.length} typefaces">
+            <text x="0" y="15">N.PAGES</text>${ticks}
+            <g font-size="10.3">
+              <text x="${x}" y="${first}">${columns[0].percent}%</text>
+              <text x="${x + 1}" y="${second}">${columns[1].percent}%</text>
+            </g>
+            <g font-family="var(--mono)" font-size="8.5">${labels}</g>
+            <text x="186" y="411" text-anchor="middle">${columns.length} typefaces</text>
+          </svg><i class="tc" style="--k:${index}"></i>`);
+        panel.dataset.panel = index;
+        card.append(panel);
+      });
+      const firstPanel = card.querySelector('.type-panel');
+      const STEP = 10.25,
+        tp = document.createElement('span');
+      tp.className = 'ttip';
+      tp.hidden = true;
+      card.append(tp);
+      const off = () => { tp.hidden = true; };
+      const describe = (column, center, y) => {
+        tp.textContent = `${column.name} ${column.percent}%`;
+        tp.hidden = false;
+        const fits = center + 14 + tp.offsetWidth <= card.offsetWidth;
+        tp.style.left = (fits ? center + 14 : center - 14 - tp.offsetWidth) + 'px';
+        tp.style.top = y + 'px';
+      };
+      const point = (e) => {
+        const b = card.getBoundingClientRect(),
+          z = b.width / card.offsetWidth,
+          x = (e.clientX - b.left) / z,
+          y = (e.clientY - b.top) / z;
+        const panel = e.target.closest('.type-panel');
+        if (panel) {
+          const column = panels[panel.dataset.panel].columns[e.target.dataset.column];
+          return column ? describe(column, x, y) : off();
+        }
+        if (firstPanel.offsetWidth || y < 100 || y > 436) return off();
+        for (const { start, columns } of panels) {
+          const k = Math.round((x - start) / STEP);
+          const column = columns[k];
+          if (!column || y < column.top - 5) continue;
+          return describe(column, start + k * STEP, Math.min(y, 420));
+        }
+        off();
+      };
+      card.addEventListener('pointermove', point);
+      card.addEventListener('pointerdown', point);
+      card.addEventListener('pointerleave', (event) => {
+        if (event.pointerType !== 'touch') off();
+      });
+      card.addEventListener('pointercancel', off);
+      document.addEventListener('pointerdown', (event) => {
+        if (!card.contains(event.target)) off();
+      });
+    })();
+    /* dot charts */
+    function dotChart(root, o) {
+      // Reuse the same scale when small screens put labels above each row.
+      const axis = 'var(--axis-width, ' + (o.x1 - o.x0) + 'px)',
+        start = 'var(--axis-start, ' + o.x0 + 'px)',
+        sx = (v) => `calc(${start} + ${axis} * ${(v - o.min) / (o.max - o.min)})`,
+        top = o.top,
+        rh = o.rh,
+        H = o.rows.length * rh,
+        n = (o.max - o.min) / o.step;
+      for (let i = 0; i < n; i++)
+        root.append(el('gb', '', `left:${sx(o.min + i * o.step)};width:calc(${axis} / ${n} + 1px);top:${top}px;height:${H}px`));
+      for (let i = 0; i <= n; i++)
+        root.append(el('tk', o.min + i * o.step, `left:${sx(o.min + i * o.step)};top:${top + H + 9}px`));
+      root.append(el('ax', o.axis, `top:${top + H + 30}px;left:${start}`));
+      root.append(
+        el(
+          'lg',
+          o.series
+            .map((s, i) => `<span class="s${i}" data-s="${i}"><i style="background:${s.c}"></i>${s.label}</span>`)
+            .join('') + (o.human ? '<span><i style="background:#fff"></i>Human design</span>' : ''),
+          o.lg + `;top:${top + H + 38}px`
+        )
+      );
+      o.rows.forEach(([name, lg, ...vs], r) => {
+        const row = el('dr', '', `top:${top + r * rh}px;height:${rh}px;--r:${r}`),
+          lo = Math.min(...vs),
+          hi = Math.max(...vs),
+          cy = rh / 2;
+        row.innerHTML =
+          (r
+            ? `<i class="dv" style="left:${o.nmX}px;width:${o.x0 - 13 - o.nmX}px"></i>` +
+              (o.valX ? `<i class="dv" style="left:${o.x1 + 13}px;width:147px"></i>` : '') +
+              `<i class="dv in" style="left:${start};width:${axis}"></i>`
+            : '') +
+          `<span class="nm" style="left:${o.nmX}px">${name}</span><span class="lgo" style="left:${o.lgX - 30}px"><img src="${LG(lg)}" alt=""></span><i class="ln" style="left:${sx(lo)};width:calc(${sx(hi)} - ${sx(lo)});top:${cy}px"></i>` +
+          vs
+            .map(
+              (v, i) =>
+                `<i class="pt s${i}" data-s="${i}" data-v="${v}" style="--x0:${start};--x:${sx(v)};top:${cy - 9.5}px;background:${o.series[i].c};z-index:${3 - i}"></i>`
+            )
+            .join('') +
+          vs.map((v, i) => {
+            const left = o.valX ? `left:${o.valX[i] - 20}px;` : '';
+            return `<span class="val s${i}" style="${left}color:${o.series[i].c}">${v}</span>`;
+          }).join('');
+        root.append(row);
+      });
+      if (o.human)
+        root.append(
+          el('hum', `<b>HUMAN<br>${o.human}</b>`, `left:${sx(o.human)};top:${top - 8}px;height:${H + 8}px`)
+        );
+      root.addEventListener('mouseover', (e) => {
+        const t = e.target.closest('.pt');
+        if (t) {
+          const s = o.series[+t.dataset.s],
+            row = t.closest('.dr'),
+            nm = row.querySelector('.nm').textContent,
+            lg = row.querySelector('.lgo img').getAttribute('src');
+          showTip(
+            t,
+            `<span class=tv><img class=tl src="${lg}" alt="">${nm}</span><span class=tv><b>${s.label}</b> ${o.pre || ''}${t.dataset.v}${o.unit || ''}</span>`
+          );
+        }
+        const l = e.target.closest('.lg span[data-s]');
+        if (l) root.dataset.s = l.dataset.s;
+      });
+      root.addEventListener('mouseout', (e) => {
+        if (e.target.closest('.pt')) hideTip();
+        if (e.target.closest('.lg span[data-s]')) delete root.dataset.s;
+      });
+    }
+    dotChart(document.getElementById('eloChart'), {
+      min: 400,
+      max: 1600,
+      step: 200,
+      x0: 328,
+      x1: 1027,
+      top: 52,
+      rh: 64.3,
+      nmX: 111,
+      lgX: 275,
+      valX: [1072, 1114, 1157],
+      human: 1537,
+      axis: 'Elo rating',
+      unit: '',
+      pre: 'Elo ',
+      lg: 'left:461px',
+      series: [
+        { label: 'Prompt only', c: '#b3cee4' },
+        { label: 'Designer’s world', c: '#a2ca96' },
+        { label: 'Model’s own world', c: '#ff79ad' }
+      ],
+      rows: [
+        ['Astra 6.3', 'Gp', 1317, 1263, 1186],
+        ['Opus 5.5', 'Cl', 1103, 1230, 1001],
+        ['Fable 5.2', 'Cl', 1122, 1225, 1027],
+        ['Neon', 'Ge', 840, 1007, 737],
+        ['Inkling 2 Small', 'In', 790, 953, 807],
+        ['Muse Wonder', 'Mu', 769, 926, 636],
+        ['Grok 4.7', 'Gk', 911, 920, 693]
+      ]
+    });
+    dotChart(document.getElementById('wordChart'), {
+      min: 0,
+      max: 150,
+      step: 25,
+      x0: 217,
+      x1: 1062,
+      top: 0,
+      rh: 77.6,
+      nmX: 0,
+      lgX: 170,
+      axis: 'Words per slide',
+      unit: ' words per slide',
+      lg: 'right:13px',
+      series: [
+        { label: 'Prompt only', c: '#b3cee4' },
+        { label: 'Designer’s world', c: '#ec79b0' }
+      ],
+      rows: [
+        ['Neon', 'Ge', 143, 73],
+        ['Inkling 2 Small', 'In', 138, 67],
+        ['Opus 5.5', 'Cl', 119, 43],
+        ['Grok 4.7', 'Gk', 100, 58],
+        ['Fable 5.2', 'Cl', 98, 37],
+        ['Muse Wonder', 'Mu', 93, 43],
+        ['Astra 6.3', 'Gp', 44, 31]
+      ]
+    });
+
+    /* token allocation */
+    (() => {
+      const t = document.getElementById('tok'),
+        X = 219,
+        BW = 881;
+      const C = [
+        ['Setup and brief', '#b3cee4'],
+        ['Web search', '#ff79ad'],
+        ['Copy', '#a2ca96'],
+        ['Data', '#efc976'],
+        ['Design direction', '#f6baae'],
+        ['Logo', '#105945'],
+        ['Images', '#d3b6d2'],
+        ['Packaging and checks', '#731e48']
+      ];
+      const models = [
+        ['Fable 5.2', 'Cl', '550k', 11, 3, 15, 9, 13, 11, 35, 3],
+        ['Opus 5.5', 'Cl', '299k', 10, 3, 15, 11, 12, 14, 33, 2],
+        ['Astra 6.3', 'Gp', '46k', 6, 1, 14, 9, 15, 17, 32, 7],
+        ['Grok 4.7', 'Gk', '148k', 23, 11, 15, 9, 15, 9, 17, 1],
+        ['Muse Wonder', 'Mu', '27k', 18, 0, 23, 27, 11, 7, 12, 2],
+        ['Neon', 'Ge', '82k', 10, 3, 13, 15, 27, 13, 18, 2],
+        ['Inkling 2 Small', 'In', '150k', 17, 4, 15, 15, 21, 13, 14, 2]
+      ].map(([name, logo, median, ...shares]) => ({ name, logo, median, shares }));
+      const totals = C.map((_, i) => models.reduce((sum, model) => sum + model.shares[i], 0));
+      t.innerHTML = `<h4>Model trajectory token allocation</h4><span class="hd" style="left:77px">Model</span><span class="hd" style="left:1151px">Median tokens</span><div class="lg">${C.map((c, i) => `<span class="c${i}" data-c="${i}"><i style="background:${c[1]}"></i>${c[0]}</span>`).join('')}</div>`;
+      for (let i = 0; i < 4; i++) t.append(el('gb', '', `left:${X + (i * BW) / 4}px;width:${BW / 4 + 1}px`));
+      [0, 25, 50, 75, 100].forEach((v) => t.append(el('tk', v + '%', `left:${X + (v * BW) / 100}px`)));
+      models.forEach(({ name, median, shares }, r) => {
+        const row = el('trow', '', `top:${84 + r * 55}px;--r:${r}`);
+        row.dataset.model = r;
+        row.innerHTML = `<span class="nm">${name}</span><div class="tb">${shares.map((x, i) => (x ? `<i class="sg c${i}" data-c="${i}" style="flex:${x};background:${C[i][1]};${i === 5 || i === 7 ? 'color:#fff' : ''}">${x >= 6 ? x + '%' : ''}</i>` : '')).join('')}</div><span class="md">${median}</span>`;
+        t.append(row);
+      });
+      t.addEventListener('mouseover', (e) => {
+        const s = e.target.closest('[data-c]');
+        if (!s) return;
+        if (!s.classList.contains('sg')) {
+          t.dataset.c = s.dataset.c;
+          return;
+        }
+        const i = +s.dataset.c;
+        const model = models[s.closest('.trow').dataset.model];
+        const value = model.shares[i];
+        const average = Math.round((totals[i] - value) / (models.length - 1));
+        const delta = value - average;
+        const sign = delta < 0 ? '−' : delta > 0 ? '+' : '';
+        showTip(s,
+          `<span class="tv"><img class="tl" src="${LG(model.logo)}" alt="">${model.name}</span>` +
+          `<span class="tv"><b>${value}%</b> of tokens allocated to ${C[i][0].toLowerCase()}</span>` +
+          `<span class="tv comparison">${sign}${Math.abs(delta)} ${Math.abs(delta) === 1 ? 'pt' : 'pts'} vs other models’ average (${average}%)</span>`
+        );
+      });
+      t.addEventListener('mouseout', (e) => {
+        if (e.target.closest('[data-c]')) {
+          delete t.dataset.c;
+          hideTip();
+        }
+      });
+    })();
+
+    /* matchups: the section pins while the page scrolls through the four types; titles are clickable too */
+    (() => {
+      const tr = document.getElementById('mtrack'),
+        st = tr.firstElementChild,
+        list = document.getElementById('mlist'),
+        mobile = matchMedia('(max-width: 1100px)'),
+        btns = q('#mlist button'),
+        ps = q('#mdesc p'),
+        pg = q('.mprog i'),
+        slots = q('#mcards .ms').map((s) => [...s.children]),
+        MAP = [
+          [0, 0, 0, 1],
+          [0, 1, 2, 2]
+        ],
+        at = [0, 0];
+      let cur = -1;
+      // only the card that differs between two matchups slides; the shared one stays put
+      const slide = (s, to, down) => {
+        if (at[s] === to) return;
+        const old = slots[s][at[s]],
+          nw = slots[s][to];
+        at[s] = to;
+        slots[s].forEach((x) => x.classList.remove('out'));
+        nw.style.setProperty('--from', down ? '100%' : '-100%');
+        old.style.setProperty('--to', down ? '-100%' : '100%');
+        void nw.offsetWidth;
+        old.classList.remove('on');
+        old.classList.add('out');
+        nw.classList.add('on');
+      };
+      const alignTitle = (behavior) => {
+        if (mobile.matches && cur >= 0) list.scrollTo({ left: btns[cur].parentElement.offsetLeft, behavior });
+      };
+      const show = (n) => {
+        if (n === cur) return;
+        const down = n > cur;
+        cur = n;
+        [btns, ps, pg].forEach((g, gi) =>
+          g.forEach((x, k) => (gi ? x.classList.toggle('on', k === n) : x.setAttribute('aria-pressed', k === n)))
+        );
+        slide(0, MAP[0][n], down);
+        slide(1, MAP[1][n], down);
+        alignTitle(reduce ? 'instant' : 'smooth');
+      };
+      let top, distance;
+      const onScroll = () => {
+        if (distance <= 1) return;
+        const p = (top - tr.getBoundingClientRect().top) / distance;
+        show(Math.max(0, Math.min(btns.length - 1, Math.floor(p * btns.length))));
+      };
+      const place = () => {
+        if (mobile.matches) {
+          top = parseFloat(getComputedStyle(st).top);
+        } else {
+          top = Math.max(16 * Z, (innerHeight - 650 * Z) / 2);
+          tr.style.setProperty('--mtop', top / Z + 'px');
+        }
+        distance = tr.getBoundingClientRect().height - st.getBoundingClientRect().height;
+        onScroll();
+        alignTitle('instant');
+      };
+      place();
+      addEventListener('scroll', onScroll, { passive: true });
+      addEventListener('resize', place);
+      const goTo = (k, behavior) => {
+        const y = tr.getBoundingClientRect().top + scrollY - top + (distance * (k + 0.5)) / btns.length;
+        scrollTo({ top: y, behavior });
+      };
+      btns.forEach((b, k) => b.addEventListener('click', () => goTo(k, reduce ? 'instant' : 'smooth')));
+      // A sideways swipe on the titles should resume vertical scrolling from that same matchup.
+      const syncSwipe = () => {
+        if (!mobile.matches) return;
+        const k = btns.findIndex(b => Math.abs(b.parentElement.offsetLeft - list.scrollLeft) < 2);
+        if (k >= 0 && k !== cur) goTo(k, 'instant');
+      };
+      if ('onscrollend' in list) {
+        list.addEventListener('scrollend', syncSwipe);
+      } else {
+        let timer;
+        list.addEventListener('scroll', () => {
+          clearTimeout(timer);
+          timer = setTimeout(syncSwipe, 120);
+        }, { passive: true });
+      }
+    })();
+    /* three briefs: the prompt retypes, then the model board and the designer board change */
+    const typed = document.getElementById('typed'),
+      swaps = q('.fimg.swap'),
+      fd = q('#fdots button');
+    const BRIEFS = [
+      'Create a website for our family wine house, I want it to feel rooted in the valley, warm and earthy, with the vineyard and the harvest front and center',
+      'Create a web app for planning my weekly meals, I want it to feel fresh and colorful, like a farmers market, with big photos of the food',
+      typed.dataset.t
+    ];
+    let brief = 0,
+      ft = 0,
+      tt = 0;
+    const typeText = (s, done) => {
+      clearTimeout(tt);
+      if (reduce) {
+        typed.textContent = s;
+        done && done();
+        return;
+      }
+      let i = 0;
+      typed.textContent = '';
+      (function f() {
+        i += 3;
+        typed.textContent = s.slice(0, i);
+        if (i < s.length) tt = setTimeout(f, 16);
+        else done && done();
+      })();
+    };
+    const showBoard = (box, n) => {
+      if (n !== brief) return;
+      const im = [...box.children];
+      if (im[n].classList.contains('on')) return;
+      im[n].classList.add('in2');
+      setTimeout(
+        () => {
+          if (n === brief) im.forEach((x, k) => x.classList.toggle('on', k === n));
+          im[n].classList.remove('in2');
+        },
+        reduce ? 0 : 780
+      );
+    };
+    function setBrief(n) {
+      brief = n;
+      clearTimeout(ft);
+      // Load the incoming boards while the prompt types, before the wipe reveals them.
+      swaps.forEach((box) => { box.children[n].loading = 'eager'; });
+      fd.forEach((b, k) => b.setAttribute('aria-pressed', k === n));
+      typeText(BRIEFS[n], () => {
+        setTimeout(() => showBoard(swaps[0], n), 80);
+        setTimeout(() => showBoard(swaps[1], n), 380);
+        if (!reduce) ft = setTimeout(nextBrief, 2600);
+      });
+    }
+    const nextBrief = () => setBrief((brief + 1) % BRIEFS.length);
+    q('.send').forEach((b) => b.addEventListener('click', nextBrief));
+    fd.forEach((b, k) => b.addEventListener('click', () => setBrief(k)));
+
+    // The original TasteBench arc, scaled to the gallery instead of a fixed artboard.
+    const archive = document.getElementById('arch');
+    const orbit = archive.querySelector('.archive-tiles');
+    // Keep every third website in the original 42-image sequence.
+    const archiveTiles = Array.from({ length: 14 }, (_, k) => {
+      const tile = document.createElement('img');
+      tile.src = `/media/benchmark/visual-design/g${k * 3 + 1}.jpg`;
+      tile.alt = '';
+      orbit.append(tile);
+      return tile;
+    });
+    let archiveFrame, lastFrame;
+    let elapsed = 0, phase = 0;
+    let archiveVisible = false;
+    function startArchive() {
+      cancelAnimationFrame(archiveFrame);
+      lastFrame = performance.now();
+      archiveFrame = requestAnimationFrame(drawArchive);
+    }
+    if (!reduce) {
+      for (const tile of archiveTiles) {
+        tile.addEventListener('mouseenter', () => cancelAnimationFrame(archiveFrame));
+        tile.addEventListener('mouseleave', () => {
+          if (archiveVisible) startArchive();
+        });
+      }
+    }
+    function drawArchive(now) {
+      const dt = Math.max(0, Math.min(50, now - lastFrame));
+      lastFrame = now;
+      elapsed += dt;
+      if (!reduce) phase = (phase + dt * 0.000035) % 1;
+      const progress = reduce ? 1 : 1 - Math.pow(1 - Math.min(1, elapsed / 1400), 3);
+      archiveTiles.forEach((tile, i) => {
+        const u = (i / archiveTiles.length + phase) % 1;
+        const angle = Math.PI * (1.15 - 1.3 * u);
+        const height = Math.sin(angle);
+        const opacity = Math.max(0, Math.min(1, height * 2.2)) * progress;
+        // Preserve the original 1500 × 845 path and its 120px entrance offset.
+        const x = 752 + 660 * Math.cos(angle) * progress;
+        const y = 693 - 451 * height * progress + 120 * (1 - progress);
+        tile.style.translate = `calc(${100 * x / 1500}cqw - 50%) calc(${100 * y / 845}cqh - 50%)`;
+        tile.style.transform = `scale(${0.6 + 0.4 * progress})`;
+        tile.style.opacity = opacity;
+        tile.style.pointerEvents = progress === 1 && opacity > 0.3 ? 'auto' : 'none';
+      });
+      if (!reduce) archiveFrame = requestAnimationFrame(drawArchive);
+    }
+
+    (() => {
+      const f = document.getElementById('vj');
+      if (!f) return;
+      const im = [...f.querySelectorAll('img')],
+        bt = [...f.querySelectorAll('.vdots button')];
+      bt.forEach((b, k) =>
+        b.addEventListener('click', () => {
+          im.forEach((x, i) => x.classList.toggle('on', i === k));
+          bt.forEach((x, i) => x.setAttribute('aria-pressed', i === k));
+        })
+      );
+    })();
+    (() => {
+      const s = document.getElementById('hsw'),
+        c = document.getElementById('huecard');
+      if (!s || !c) return;
+      const b = [...s.children];
+      const title = document.getElementById('hue-title');
+      const charts = c.querySelectorAll('img');
+      charts[1].setAttribute('aria-hidden', 'true');
+      // Crop the same two charts into three rows, retaining each panel's reveal mask.
+      const wheels = c.querySelectorAll('.wd');
+      const bars = c.querySelectorAll('.bc');
+      wheels.forEach((wheel, k) => {
+        const panel = el('hue-panel');
+        const crop = el('hue-crop', '', `--panel:${k}`);
+        panel.setAttribute('role', 'img');
+        panel.setAttribute('aria-label', ['Prompt only', 'Designer’s world', 'Well-rated real sites'][k]);
+        crop.append(charts[0].cloneNode(), wheel.cloneNode(), charts[1].cloneNode(), bars[k].cloneNode());
+        panel.append(crop);
+        c.append(panel);
+      });
+      const reference = c.querySelector('.hue-panel:last-child');
+      b.forEach((x, k) =>
+        x.addEventListener('click', () => {
+          b.forEach((y, i) => y.setAttribute('aria-pressed', i === k));
+          reference.setAttribute('aria-label', k ? 'Curated real sites' : 'Well-rated real sites');
+          charts.forEach((img, i) => img.setAttribute('aria-hidden', i !== k));
+          title.textContent = k
+            ? 'Background hue on model outputs across context types'
+            : 'Accent hue distribution on model outputs across context types';
+          if (k) {
+            c.classList.add('bg');
+          } else {
+            c.classList.remove('bg');
+            c.querySelectorAll('.wd').forEach((w) => {
+              w.style.transition = 'none';
+              w.style.setProperty('--wr', '0%');
+              w.offsetWidth;
+              w.style.transition = '';
+              w.style.removeProperty('--wr');
+            });
+          }
+        })
+      );
+    })();
+    const io = new IntersectionObserver(
+      (es) =>
+        es.forEach((e) => {
+          const t = e.target;
+          if (t === archive) {
+            archiveVisible = e.isIntersecting;
+            if (!archiveVisible) {
+              cancelAnimationFrame(archiveFrame);
+              return;
+            }
+            startArchive();
+          } else if (t.id === 'figs') {
+            // Resume the same loop on return, including after a manual selection.
+            if (!e.isIntersecting) {
+              clearTimeout(tt);
+              clearTimeout(ft);
+              return;
+            }
+            setBrief(brief);
+          } else {
+            if (!e.isIntersecting) return;
+            io.unobserve(t);
+          }
+          t.classList.add('in');
+          q('b[data-n]', t).forEach((b) => count(b));
+        }),
+      { threshold: 0, rootMargin: '0px 0px -6% 0px' }
+    );
+    q('[data-rv]', document).forEach((x) => io.observe(x));
+  })();
+  // Alternate leaderboard view
+  (() => {
+    const card = document.querySelector('.card'),
+      chart = document.querySelector('.chart');
+    const bar = document.createElement('button');
+    bar.className = 'funbtn';
+    bar.id = 'funbtn';
+    bar.setAttribute('aria-pressed', 'false');
+    bar.innerHTML = '<i></i><span>Fun</span>';
+    card.querySelector('.toggles').append(bar);
+    const fun = document.createElement('div');
+    fun.className = 'fun boot';
+    fun.id = 'fun';
+    fun.dataset.v = 4;
+    fun.innerHTML = `<div class="fdeco"></div><div class="fdeco top"></div><div class="ftip"></div>`;
+    chart.append(fun);
+    fun.inert = true;
+    const [deco, decoTop, ftip] = fun.children,
+      WC = { human: '#141412', prompt: '#b8cde2', designer: '#731e48', models: '#edbcb0' };
+    const shotsOf = (d) => {
+      const all = DESIGNS[d.key] || [];
+      return all.map((x, n) => n).filter((n) => task === 'all' || all[n][0] === task);
+    };
+    cols.forEach((d, n) => {
+      const f = document.createElement('div');
+      f.className = 'fx' + (d.world === 'human' ? ' hu' : '');
+      f.style.setProperty('--c', WC[d.world]);
+      f.innerHTML = `<div class="sh">${d.world === 'human' ? `<img src="${LOGO.Hu.src}" alt="">` : `<i class="im"></i>`}</div>${d.world === 'human' ? '' : `<span class="mk"><img src="${LOGO[d.g].src}" width="${LOGO[d.g].w}" height="${LOGO[d.g].h}" alt=""></span>`}<b></b>`;
+      fun.append(f);
+      d.fx = f;
+      d.im = f.querySelector('.im');
+      d.fb = f.querySelector('b');
+      f.setAttribute('role', 'button');
+      f.tabIndex = 0;
+      labelScore(d);
+      inspectScore(f, () => fhover(d), fclear);
+    });
+    function setImg(d, k) {
+      if (!d.im) return;
+      const all = DESIGNS[d.key] || [],
+        s = shotsOf(d);
+      if (!s.length) {
+        d.im.style.backgroundImage = 'none';
+        return;
+      }
+      const n = s[k % s.length];
+      d.im.style.backgroundImage = `url(/media/benchmark/visual-design/d-${d.key.toLowerCase()}.jpg)`;
+      d.im.style.backgroundSize = `${all.length * 100}% 100%`;
+      d.im.style.backgroundPosition = `${all.length > 1 ? (n / (all.length - 1)) * 100 : 0}% 0`;
+    }
+    const sat = document.createElement('div');
+    sat.className = 'sat';
+    fun.append(sat);
+    function fhover(d) {
+      fclear();
+      fun.classList.add('hov');
+      d.fx.classList.add('on');
+      cols.forEach((c) => c.name === d.name && c.fx.classList.add('sib'));
+      const all = DESIGNS[d.key] || [],
+        s = shotsOf(d),
+        cur = s.length ? s[(d.i * 3) % s.length] : -1,
+        rest = s.filter((n) => n !== cur).slice(0, 12),
+        R = rest.length > 8 ? 92 : 80;
+      ftip.innerHTML = `${d.name}<span>Elo score ${d.score}</span>`;
+      const cx = d.P.x + d.P.w / 2,
+        cy = d.P.y + d.P.h / 2;
+      ftip.style.left = Math.max(90, Math.min(W - 90, cx)) + 'px';
+      ftip.style.top = cy - (rest.length ? R + 22 : d.P.w * 0.55 + 8) + 'px';
+      ftip.classList.add('show');
+      if (!rest.length) {
+        sat.innerHTML = '';
+        return;
+      }
+      sat.style.cssText = `left:${cx}px;top:${cy}px;--R:${R}px;--c:${WC[d.world]}`;
+      sat.innerHTML = `<i class="ring"></i><div class="spin">${rest.map((n, k) => `<u style="--a:${(k / rest.length) * 360}deg;--k:${k}"><i title="${all[n][1]}" style="background-image:url(/media/benchmark/visual-design/d-${d.key.toLowerCase()}.jpg);background-size:${all.length * 100}% 100%;background-position:${all.length > 1 ? (n / (all.length - 1)) * 100 : 0}% 0"></i></u>`).join('')}</div>`;
+      sat.classList.remove('show');
+      void sat.offsetWidth;
+      sat.classList.add('show');
+    }
+    function fclear() {
+      fun.classList.remove('hov');
+      cols.forEach((c) => c.fx.classList.remove('on', 'sib'));
+      ftip.classList.remove('show');
+      sat.classList.remove('show');
+    }
+    let W = 1335,
+      HS = 640;
+    const T = (x, y, s, c = '') => `<span class="t ${c}" style="left:${x}px;top:${y}px">${s}</span>`;
+    function groups() {
+      const g = [];
+      ranked.forEach(([d, gap], n) => {
+        if (!n || gap || mode === 'all') g.push([]);
+        g[g.length - 1].push(d);
+      });
+      return g;
+    }
+    const glabel = (g) =>
+      mode === 'all' ? String(g[0].i + 1).padStart(2, '0') : mode === 'model' ? g[0].name : WORLD[g[0].world];
+    const L = {
+      1() {
+        const l = 64,
+          r = W - 16,
+          t = 26,
+          b = HS - 64,
+          D = mode === 'all' ? 48 : 52,
+          sy = (s) => t + ((1760 - s) / 1210) * (b - t);
+        let h = '',
+          g = groups();
+        for (let s = 600; s <= 1600; s += 200)
+          h +=
+            `<i style="position:absolute;left:${l - 20}px;right:0;top:${sy(s)}px;border-top:1px solid #e4e5e1"></i>` +
+            T(0, sy(s) - 5, s, 'l');
+        const tot = g.reduce((a, x) => a + (mode === 'world' ? Math.max(3, x.length) : 1), 0);
+        let acc = 0;
+        g.forEach((x) => {
+          const wt = mode === 'world' ? Math.max(3, x.length) : 1,
+            cx = l + ((acc + wt / 2) / tot) * (r - l);
+          acc += wt;
+          const pl = [];
+          [...x]
+            .sort((a, b) => b.score - a.score)
+            .forEach((d) => {
+              let px0 = cx,
+                py = sy(d.score);
+              if (mode === 'model') {
+                const last = pl[pl.length - 1];
+                if (last && py < last[1] + D * 0.84) py = last[1] + D * 0.84;
+              } else if (mode === 'world') {
+                const st = D * 0.62;
+                for (let k = 0; k < 40; k++) {
+                  const o = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * st;
+                  px0 = cx + o;
+                  if (!pl.some((p) => Math.hypot(p[0] - px0, p[1] - py) < D * 1.02)) break;
+                }
+              }
+              pl.push([px0, py]);
+              d.P = { x: px0 - D / 2, y: py - D / 2, w: D, h: D, r: D / 2, z: 30 };
+            });
+          h += T(cx, b + 44, glabel(x), mode === 'all' ? '' : 'k');
+        });
+        return [h, ''];
+      },
+      2() {
+        const g = groups(),
+          n = cols.length,
+          pw = 104,
+          G = mode === 'all' ? 0 : 30,
+          l = 74,
+          step = (W - l * 2 - pw - G * (g.length - 1)) / (n - 1),
+          k = 0.44,
+          mid = HS / 2 - 6;
+        let x = l,
+          z = 1,
+          h = '',
+          s2 = '';
+        g.forEach((gr, gi) => {
+          const x0 = x;
+          gr.forEach((d) => {
+            const hh = (d.score - 400) * k;
+            d.P = { x, y: mid - hh / 2, w: pw, h: hh, r: 3, z: z++ };
+            x += step;
+          });
+          if (mode !== 'all') h += T((x0 + x - step + pw) / 2, HS - 18, glabel(gr), 'k');
+          x += G;
+        });
+        const ys = [];
+        for (let s = 1600; s >= 600; s -= 200) ys.push([mid - ((s - 400) * k) / 2, s]);
+        for (let s = 600; s <= 1600; s += 200) ys.push([mid + ((s - 400) * k) / 2, s]);
+        const xl = (y) => 8 + Math.abs(y - mid) * 0.2 + (Math.abs(y - mid) < 60 ? 0 : 0),
+          pts = ys.map(([y]) => [xl(y), y]);
+        s2 =
+          `<svg>${pts.map(([a, y]) => `<line x1="${a}" y1="${y}" x2="${W - a}" y2="${y}" stroke="#8d908a" stroke-width="1"/><circle cx="${a}" cy="${y}" r="3.5" fill="#141412"/><circle cx="${W - a}" cy="${y}" r="3.5" fill="#141412"/>`).join('')}<polyline points="${pts.map((p) => p.join(',')).join(' ')}" fill="none" stroke="#8d908a"/><polyline points="${pts.map((p) => W - p[0] + ',' + p[1]).join(' ')}" fill="none" stroke="#8d908a"/></svg>` +
+          ys
+            .slice(0, 6)
+            .map(
+              ([y, s]) =>
+                `<span class="t k" style="left:${W - xl(y) - 34}px;top:${y - 15}px;font-size:10px">${s}</span>`
+            )
+            .join('');
+        return [h, s2];
+      },
+      3() {
+        const g = groups(),
+          gap = 8,
+          G = mode === 'all' ? 0 : 26,
+          rows = [[]];
+        let x = 0,
+          h = '';
+        const lab = [];
+        g.forEach((gr, gi) => {
+          gr.forEach((d, j) => {
+            const w = 74 + Math.max(0, Math.min(1, (d.score - 560) / 950)) * 150,
+              hh = (w * 216) / 346;
+            if (x + w > W) {
+              rows.push([]);
+              x = 0;
+            }
+            d.P = { x, w, h: hh, r: 10, z: 5 };
+            rows[rows.length - 1].push(d);
+            if (!j && mode !== 'all') lab.push([d, glabel(gr)]);
+            x += w + gap;
+          });
+          x += G;
+        });
+        const rh = rows.map((r) => Math.max(...r.map((d) => d.P.h)) + (mode === 'all' ? 12 : 30)),
+          tot = rh.reduce((a, b) => a + b, 0);
+        let y = Math.max(0, (HS - tot) / 2);
+        rows.forEach((r, i) => {
+          const rw = r[r.length - 1].P.x + r[r.length - 1].P.w,
+            off = (W - rw) / 2;
+          y += rh[i];
+          r.forEach((d) => {
+            d.P.x += off;
+            d.P.y = y - d.P.h;
+          });
+        });
+        lab.forEach(([d, s]) => (h += `<span class="t l k" style="left:${d.P.x}px;top:${d.P.y - 15}px">${s}</span>`));
+        return [h, ''];
+      },
+      4() {
+        const cx = W / 2,
+          cy = HS / 2 - 4,
+          hu = cols.find((d) => d.world === 'human'),
+          g = groups()
+            .map((x) => x.filter((d) => d !== hu))
+            .filter((x) => x.length),
+          D = 50,
+          R0 = 104,
+          R1 = HS / 2 - 34,
+          E = 2.02;
+        const maxGap = Math.max(...cols.map((d) => hu.score - d.score)),
+          rr = (gp) => R0 + (gp / maxGap) * (R1 - R0);
+        let h = '',
+          s2 = '<svg>';
+        for (let gp = 200; gp <= maxGap + 60; gp += 200) {
+          const r = rr(gp);
+          if (r > R1 + 8) break;
+          s2 += `<ellipse cx="${cx}" cy="${cy}" rx="${r * E}" ry="${r}" fill="none" stroke="#dcddd8" stroke-dasharray="2 4"/>`;
+        }
+        s2 += '</svg>';
+        const GG = mode === 'all' ? 0 : 0.9,
+          n = cols.length - 1,
+          tot = n + GG * g.length;
+        let u = mode === 'all' ? 0 : GG / 2;
+        hu.P = { x: cx - 60, y: cy - 60, w: 120, h: 120, r: 60, z: 40 };
+        g.forEach((gr) => {
+          const u0 = u;
+          gr.forEach((d) => {
+            const a = -Math.PI / 2 + ((u + 0.5) / tot) * 2 * Math.PI,
+              r = rr(hu.score - d.score);
+            d.P = { x: cx + Math.cos(a) * r * E - D / 2, y: cy + Math.sin(a) * r - D / 2, w: D, h: D, r: D / 2, z: 30 };
+            u++;
+          });
+          if (mode !== 'all') {
+            const a = -Math.PI / 2 + ((u0 + u) / 2 / tot) * 2 * Math.PI,
+              r = R1 + 40;
+            h += T(cx + Math.cos(a) * r * E * 0.98, cy + Math.sin(a) * r - 5, glabel(gr), 'k');
+          }
+          u += GG;
+        });
+        const ps = cols.filter((d) => d !== hu).map((d) => d.P);
+        for (let it = 0; it < 12; it++)
+          for (let i = 0; i < ps.length; i++)
+            for (let k = i + 1; k < ps.length; k++) {
+              const dx = ps[k].x - ps[i].x,
+                dy = ps[k].y - ps[i].y,
+                m = Math.hypot(dx, dy) || 1,
+                ov = D * 1.12 - m;
+              if (ov > 0) {
+                const ux = ((dx / m) * ov) / 2,
+                  uy = ((dy / m) * ov) / 2;
+                ps[i].x -= ux;
+                ps[i].y -= uy;
+                ps[k].x += ux;
+                ps[k].y += uy;
+              }
+            }
+        return ['', s2 + h];
+      }
+    };
+    let dt;
+    function funLayout() {
+      if (!card.classList.contains('funon')) return;
+      fclear();
+      W = chart.clientWidth;
+      HS = chart.clientHeight;
+      const [a, b] = L[fun.dataset.v]();
+      deco.classList.add('sw');
+      decoTop.classList.add('sw');
+      clearTimeout(dt);
+      dt = setTimeout(() => {
+        deco.innerHTML = fun.dataset.v === '4' ? b : a;
+        decoTop.innerHTML = fun.dataset.v === '4' ? '' : b;
+        deco.classList.remove('sw');
+        decoTop.classList.remove('sw');
+      }, 260);
+      ranked.forEach(([d], n) => {
+        const p = d.P,
+          f = d.fx;
+        f.style.setProperty('--n', n);
+        f.style.setProperty('--z', p.z);
+        f.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`;
+        f.style.width = p.w.toFixed(1) + 'px';
+        f.style.height = p.h.toFixed(1) + 'px';
+        f.style.borderRadius = p.r + 'px';
+        d.fb.textContent = d.score;
+        setImg(d, d.i * 3);
+      });
+    }
+    const btn = bar;
+    btn.onclick = () => {
+      const on = !card.classList.contains('funon');
+      card.classList.toggle('funon', on);
+      plot.inert = on;
+      fun.inert = !on;
+      btn.setAttribute('aria-pressed', on);
+      btn.lastChild.textContent = on ? 'Chart' : 'Fun';
+      if (on) {
+        clearHover();
+        if (plot.classList.contains('pre')) play();
+        fun.classList.add('boot');
+        funLayout();
+        const viewport = chart.parentElement;
+        viewport.scrollLeft = (viewport.scrollWidth - viewport.clientWidth) / 2;
+        requestAnimationFrame(() => requestAnimationFrame(() => fun.classList.remove('boot')));
+      } else {
+        fclear();
+        chart.parentElement.scrollLeft = 0;
+      }
+    };
+    plot.addEventListener('regroup', funLayout);
+    addEventListener('resize', funLayout);
+  })();
+})();
+</script>
+</body></html>

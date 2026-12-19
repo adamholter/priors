@@ -22,6 +22,8 @@ export const FAMILIES: Record<string, { mainLabel: string; variants: Record<stri
   qualsbench: { mainLabel: "Timeouts dropped", switchLabel: "Rating", variants: { "qualsbench-timeouts-lost": "Timeouts as losses" } },
   "not-meant-literally": { mainLabel: "Jokes caught", switchLabel: "Score", variants: { "not-meant-literally-balanced": "Both, equal weight", "not-meant-literally-serious": "Serious lines kept" } },
   lisanbench: { mainLabel: "Without reasoning", switchLabel: "Ranking", variants: { "lisanbench-all-runs": "All runs, reasoning on" } },
+  // TasteBench: the scraper marks its other contexts and task types (sources/tastebench.ts).
+  "tastebench-visual-design": { mainLabel: "Prompt only", switchLabel: "View", variants: {} },
 };
 const BY_VARIANT = new Map(Object.entries(FAMILIES).flatMap(([main, f]) => Object.entries(f.variants).map(([id, label]) => [id, { main, label }] as const)));
 

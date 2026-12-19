@@ -323,6 +323,8 @@ const OVERRIDES: Record<string, BenchmarkSize | null> = {
   hfe: { tasks: 544, url: "https://www.kaggle.com/benchmarks/deepmind/hfe" },
   // The board's own vote count on 2026-11-23 (its page data, `metadata.totalVotes`).
   "designarena-hii": { tasks: 2_314_337, votes: true, url: "https://www.designarena.ai/leaderboard?section=overall&board=human-intelligence-index" },
+  // TasteBench Visual Design's methodology (tastelabs.com/benchmark, 2026-12-18): 5,577 blind votes on 28 briefs.
+  "tastebench-visual-design": { tasks: 5577, votes: true, url: "https://tastelabs.com/benchmark" },
   // One run per model; the score is gems collected out of 100 (mazebench.com/blog, "Introducing MazeBench").
   // SWE Atlas v1.1 (github.com/scaleapi/SWE-Atlas README): 124 QnA, 90 Test Writing, 70 Refactoring tasks, 284 in all, 3 attempts each.
   "swe-atlas-v1-1": { tasks: 284, runs: 3, url: "https://github.com/scaleapi/SWE-Atlas" },
