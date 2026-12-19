@@ -196,6 +196,18 @@ describe("a tier named in the label is its own model", () => {
     expect(id("GLM-5.3 Flash")).toBe("glm-5.3-flash");
     expect(id("GLM-5.3")).toBe("glm-5.3");
   });
+  it("keeps Mistral 5 Nano and Mistral 5 Flash apart, however a board writes them", () => {
+    for (const label of ["Mistral 5 Nano", "Mistral 5.0 Nano", "mistral-5-0-nano", "mistralai/mistral-5-nano", "mistral: mistral 5 nano", "Mistral 5 Nano Preview"]) expect(normalizeLabel(label)).toMatchObject({ ok: true, modelId: "mistral-5-nano", modelName: "Mistral 5 Nano", labId: "mistral" });
+    for (const label of ["Mistral 5 Flash", "Mistral 5.0 Flash", "mistral-5-0-flash", "mistralai/mistral-5-flash", "Mistral: Mistral 5 Flash", "Mistral 5 Flash Preview"]) expect(normalizeLabel(label)).toMatchObject({ ok: true, modelId: "mistral-5-flash", modelName: "Mistral 5 Flash", labId: "mistral" });
+    expect(normalizeLabel("Mistral 5 Flash Preview (Max)")).toMatchObject({ modelId: "mistral-5-flash", effort: "max" });
+    expect(normalizeLabel("mistral-5-flash-high")).toMatchObject({ modelId: "mistral-5-flash", effort: "high" });
+    expect(normalizeLabel("Mistral 5 Nano (Max)", "max")).toMatchObject({ modelId: "mistral-5-nano", effort: "max" });
+    // Tiers written before the version are unchanged.
+    expect(id("Mistral Medium 3.5", "high")).toBe("mistral-medium-3.5");
+    expect(id("Mistral Small 4")).toBe("mistral-small-4");
+    expect(id("Mistral Large 4")).toBe("mistral-large-4");
+    expect(id("mistral-large-2411")).toBe("mistral-large-2411");
+  });
 });
 
 describe("labs hiding in other", () => {

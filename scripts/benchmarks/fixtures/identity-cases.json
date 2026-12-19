@@ -2345,6 +2345,76 @@
         "canonical": false
       },
       "legacyVariantId": "unresolved"
+    },
+    {
+      "id": "label/Mistral 5 Nano (Max)",
+      "kind": "label",
+      "record": {
+        "modelLabel": "Mistral 5 Nano (Max)",
+        "effort": "max"
+      },
+      "expected": {
+        "modelId": "mistral-5-nano",
+        "effort": "max",
+        "canonical": true
+      },
+      "legacyVariantId": "mistral-5@max"
+    },
+    {
+      "id": "label/mistralai/mistral-5-nano",
+      "kind": "label",
+      "record": {
+        "modelLabel": "mistralai/mistral-5-nano",
+        "effort": "max"
+      },
+      "expected": {
+        "modelId": "mistral-5-nano",
+        "effort": "max",
+        "canonical": true
+      },
+      "legacyVariantId": "mistral-5@max"
+    },
+    {
+      "id": "label/Mistral 5 Flash Preview (Max)",
+      "kind": "label",
+      "record": {
+        "modelLabel": "Mistral 5 Flash Preview (Max)",
+        "effort": "max"
+      },
+      "expected": {
+        "modelId": "mistral-5-flash",
+        "effort": "max",
+        "canonical": true
+      },
+      "legacyVariantId": "mistral-5@max"
+    },
+    {
+      "id": "label/mistral-5-0-flash",
+      "kind": "label",
+      "record": {
+        "modelLabel": "mistral-5-0-flash",
+        "effort": "max"
+      },
+      "expected": {
+        "modelId": "mistral-5-flash",
+        "effort": "max",
+        "canonical": true
+      },
+      "legacyVariantId": "mistral-5@max"
+    },
+    {
+      "id": "label/Mistral Medium 3.5",
+      "kind": "label",
+      "record": {
+        "modelLabel": "Mistral Medium 3.5",
+        "effort": "high"
+      },
+      "expected": {
+        "modelId": "mistral-medium-3.5",
+        "effort": "high",
+        "canonical": true
+      },
+      "legacyVariantId": "mistral-medium-3.5@high"
     }
   ]
 }
