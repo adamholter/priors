@@ -17,3 +17,14 @@ export function builderInputs() {
     return next;
   };
 }
+
+// Reuse only the untouched starting mix on return visits. A refreshed or adjusted
+// snapshot gets its own entry, and saved mixes and plan preferences bypass it.
+export function defaultScoreCache<S extends object, T>(score: (snapshot: S, config: IndexConfig) => T) {
+  const cache = new WeakMap<S, T>();
+  return (snapshot: S, config: IndexConfig, pristine: boolean) => {
+    if (!pristine) return score(snapshot, config);
+    if (!cache.has(snapshot)) cache.set(snapshot, score(snapshot, config));
+    return cache.get(snapshot)!;
+  };
+}

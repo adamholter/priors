@@ -72,14 +72,10 @@
 }
 
 
-/* The server's preview of the columns (BuilderLoader), drawn before the data arrives. */
-.dp-preview { display: grid; gap: 0 6px; align-items: end; margin-top: 14px; }
-.dp-preview > li { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
-.dp-preview-plot { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; align-self: stretch; height: calc(300px * var(--t)); border-bottom: 1px solid var(--ink); }
-.dp-preview-plot > .num { font-size: calc(13px * var(--t)); font-weight: 500; line-height: 1.3; margin-bottom: 4px; }
-.dp-preview-plot > i { width: min(72%, calc(54px * var(--t))); border-radius: 3px 3px 0 0; }
-.dp-preview > li > .cap { margin-top: 7px; }
-.dp-preview-name { margin-top: 4px; font-size: 12px; line-height: 1.25; overflow-wrap: anywhere; }
-@media (max-width: 1023.98px) { .dp-preview > li:nth-child(n + 11) { display: none; } .dp-preview-plot { height: 200px; } }
-@media (max-width: 639.98px) { .dp-preview { grid-template-columns: none !important; grid-auto-flow: column; grid-auto-columns: 82px; gap: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; } .dp-preview::-webkit-scrollbar { display: none; } .dp-preview > li { padding: 0 3px; } .dp-preview > li:nth-child(n + 11) { display: flex; } .dp-preview-plot { height: 148px; margin-inline: -3px; } }
+/* Native model links and proportional bars until the editable ranking measures its container. */
+.cl-track[data-fluid] { display: flex; }
+.cl-track[data-fluid] .cl-col { position: relative; flex: 1 0 76px; }
+.cl-track[data-fluid] .cl-plot { height: calc(300px * var(--t) + 26px); }
+.cl-track[data-fluid] .cl-word { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 639.98px) { .cl-track[data-fluid] .cl-plot { height: 174px; } }
 .dp-near { margin-top: 10px; }

@@ -4,6 +4,8 @@ Home and the builder open on Artificial Analysis' index (`defaultScoreMix`; Sing
 
 The line under the title credits the publisher. For SI it links the author's X profile (`SI_AUTHOR`, Adam's request) and says lower efforts are estimated, which opens a two-sentence explanation. Keep both that small. Standalone SI uses the publisher's ECI scale: bars start at 100 and the score axis fits the data in round steps. Estimated efforts (`RankedVariant.effortFit`) draw as rings, and the point card gives the benchmark count and range. Blending SI with another benchmark uses the usual normalized scores and only published values.
 
+On default visits the server draws up to 20 linked columns with RankColumns, including scores, ties and lab logos. CSS sizes these until the editable ranking takes over. Links carrying a mix skip the default ranking. The data page paints the ranking before mounting the chart tabs. The chart library downloads alongside the dataset.
+
 All charts are ECharts with the `priors` theme, set up in `src/components/chart/echarts.ts`. Pure option builders (`scatter-option.ts`, `bars-option.ts`, `radar-view.ts`) are shared by the page, exports, embeds and share-card renders, so a chart looks the same everywhere.
 
 ## Rankings

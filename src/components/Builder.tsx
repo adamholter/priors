@@ -10,7 +10,7 @@ import { HighlightContext, type HighlightModel } from "./chart/highlight";
 import { STAR_CAP } from "./chart/star-menu";
 import { SettingsButton } from "./SiteSettings";
 import type { Snapshot } from "@/data/types";
-import { builderInputs } from "./builder-score";
+import { builderInputs, defaultScoreCache } from "./builder-score";
 import { chartVariantMode, computeIndex, DATA_PAGE_VIEW, DEFAULT_EFFORTS, EFFORT_CHOICES, filterEfforts, rankingRows as rankingRowsOf, type IndexConfig, type RankedVariant } from "@/engine";
 import { ShareCards } from "./ShareCards";
 import { encodeIndex, encodeIndices, decodeIndices, prettyQuery } from "@/lib/url";
@@ -30,6 +30,7 @@ import { RankMovement, useRankMovement } from "./rank-movement";
 import { RankColumns } from "./RankColumns";
 import { MixDrawer, useMixComparison } from "./MixDrawer";
 import { ChartTabs } from "./ChartTabs";
+import { ChartSkeleton } from "./chart/ChartSkeleton";
 import "./builder.css";
 import { useScatterView } from "./chart/ScoreScatter";
 import { Wordmark } from "./Wordmark";
@@ -69,13 +70,14 @@ import { indexTask } from "@/lib/ranking-task";
 
 /** In the builder, version notices also cover the signed-in user's own page. */
 const OWN_PAGE = {};
+const scoreBuilder = defaultScoreCache((snapshot: Snapshot, config: IndexConfig) => computeIndex(snapshot, { ...config, variants: "all" }, DATA_PAGE_VIEW));
 const restorableOwn = (list: IndexConfig[] | null) => list && restorable(list);
 
 /** Everything the data page does apart from where it puts things: the open mixes, what they rank and every control's handler. The design labs (`src/lab/data`) lay it out differently. */
 export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   // Benchmarks imported in this browser (via /import without an account) are merged client-side.
   const [local, setLocal] = useState<ImportPayload[]>([]);
-  useEffect(() => { const id = requestAnimationFrame(() => { try { setLocal(JSON.parse(localStorage.getItem("priors:imports") ?? "[]")); } catch { /* ignore */ } }); return () => cancelAnimationFrame(id); }, []);
+  useEffect(() => { const id = requestAnimationFrame(() => { try { const imports = JSON.parse(localStorage.getItem("priors:imports") ?? "[]"); if (Array.isArray(imports) && imports.length) setLocal(imports); } catch { /* ignore */ } }); return () => cancelAnimationFrame(id); }, []);
   const [live, setLive] = useState({ base, snapshot: base });
   const sourceSnapshot = live.base === base ? live.snapshot : base;
   const receiveSnapshot = useCallback((s: Snapshot) => setLive({ base, snapshot: s }), [base]);
@@ -83,8 +85,9 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   // The visitor's plan adjustments (bonus credits and the like, from a chart's settings agent) price every chart.
   const snapshot = useAdjustedSnapshot(merged);
   // URL is the source of truth for anonymous builds; multiple `i` params = multiple indices.
+  const [start] = useState(() => ({ base, mix: defaultScoreMix(base) }));
   const { value: indices, set: setIndices, load: loadIndices, undo, canUndo } = useUndoable<IndexConfig[]>(() => {
-    if (!initialIndices.length) return [defaultScoreMix(base)];
+    if (!initialIndices.length) return [start.mix];
     // The first ranking in a shared link is the one the sender selected, even beside a custom mix.
     return scoreSource(initialIndices[0]) ? initialIndices : withoutPristineDefault(initialIndices);
   });
@@ -114,9 +117,10 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   const { toast: removalToast, undo: undoEdit } = useRemovalToast(active, benchName, undo);
   useTripleD(active ? threeDUrl({ kind: "index", config: active }) : null);
   const resetsOn = usePlanResetsOn(), plansPref = useSubscriptionPlansPref();
-  const [inputs] = useState(builderInputs);
+  const [{ inputs, initialScoring }] = useState(() => { const inputs = builderInputs(); return { inputs, initialScoring: inputs(start.mix) }; });
   const scoring = useMemo(() => inputs(active), [inputs, active]);
-  const scored = useMemo(() => computeIndex(snapshot, { ...withPlansPref(withResetsPref(scoring, resetsOn), plansPref), variants: "all" }, DATA_PAGE_VIEW), [snapshot, scoring, resetsOn, plansPref]);
+  const cacheDefault = scoring === initialScoring && snapshot === start.base && !resetsOn && !Object.keys(plansPref).length;
+  const scored = useMemo(() => scoreBuilder(snapshot, withPlansPref(withResetsPref(scoring, resetsOn), plansPref), cacheDefault), [snapshot, scoring, resetsOn, plansPref, cacheDefault]);
   const result = useMemo(() => ({ ...scored, config: { ...active, ...scored.config } }), [scored, active]);
   // Every earlier version, for the model paths Easter egg. Worked out only if someone opens it.
   const versions = useMemo(() => everyVersion(snapshot, { ...withPlansPref(withResetsPref(active, resetsOn), plansPref), variants: "all" }), [snapshot, active, resetsOn, plansPref]);
@@ -375,6 +379,18 @@ function NearFrontier({ b }: { b: BuilderModel }) {
   return null;
 }
 
+function BuilderCharts({ b, height }: { b: ChartsModel; height: number }) {
+  // Let the ranking paint before mounting the chart controls and drawing the plot.
+  const [charts, setCharts] = useState(false);
+  useEffect(() => {
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => startTransition(() => setCharts(true)));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return charts ? <ChartTabs b={b} height={height} /> : <ChartSkeleton />;
+}
+
 /** The data page: the ranking as upright columns, then one chart at a time under its name, with the mix in a drawer. */
 export function Builder({ snapshot: base, initialIndices }: { snapshot: Snapshot; initialIndices: IndexConfig[] }) {
   const b = useBuilder(base, initialIndices);
@@ -383,7 +399,7 @@ export function Builder({ snapshot: base, initialIndices }: { snapshot: Snapshot
     <BuilderFrame b={b} className={b.mixOpen ? (wide ? "mix-beside" : "mix-sheet-open") : undefined}>
       <main className="dp-main">
         <section className="dp-board"><RankMovement.Provider value={b.comparison.original ? null : b.movement.value}><Leaderboard b={b} list={RankColumns} limit={20} /></RankMovement.Provider>{!b.comparison.original && <NearFrontier b={b} />}</section>
-        <ChartTabs b={b} height={wide ? 580 : 420} />
+        <BuilderCharts b={b} height={wide ? 580 : 420} />
         <MixDrawer b={b} wide={wide} />
         {b.removalToast}
       </main>

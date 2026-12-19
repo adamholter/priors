@@ -774,6 +774,10 @@ try {
       const ua = { "user-agent": "Mozilla/5.0 AppleWebKit/537.36 Chrome/140 Safari/537.36" };
       const html = await (await h.request.get(`${BASE}/`, { headers: ua })).text();
       assert.match(html, /data-ranking-preview/, "the first rows come with the page");
+      const columns = markup => Array.from((markup ? new DOMParser().parseFromString(markup, "text/html") : document).querySelectorAll(".cl-col"),
+        el => [el.dataset.k, el.querySelector(".cl-sc").textContent, el.getAttribute("href")]);
+      const firstColumns = await h.evaluate(columns, html);
+      assert.ok(firstColumns.length && firstColumns.every(([, score, href]) => score && href.startsWith("/models/")));
       const core = await h.request.get(`${BASE}/api/snapshot?view=core`);
       assert.ok(core.ok());
       const si = (await core.text()).includes('"singularity-index"');
@@ -783,6 +787,7 @@ try {
       await h.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
       const row = h.locator(".ranking-list [data-k]").first();
       await row.waitFor({ timeout: 30000 });
+      assert.deepEqual(await h.evaluate(columns), firstColumns, "the editable ranking preserves server scores and destinations");
       assert.match(await h.getByRole("heading", { level: 1 }).innerText(), title);
       assert.equal(await h.locator(".ob-half").count(), 0, "no ranking game first");
       assert.equal(await h.locator("#mix input[aria-label$=weight]").count(), 0, "the mix starts closed");
