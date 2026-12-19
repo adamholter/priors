@@ -688,7 +688,11 @@ try {
       await rowsA.first().waitFor({ timeout: 30000 });
       assert.equal(await rowsA.count(), 10, "top 10 on the left");
       assert.equal(await c.locator(".cmp-board .cmp-list-b .cmp-row").count(), 10, "top 10 on the right");
-      assert.ok(await c.locator(".cmp-board .cmp-line").count() >= 10, "a line for each model");
+      // The two top tens can differ. Only models on both sides have a connector.
+      const destinations = side => c.locator(`.cmp-board .cmp-list-${side} .cmp-name`).evaluateAll(links => links.map(link => link.getAttribute("href")));
+      const right = new Set(await destinations("b"));
+      const shared = (await destinations("a")).filter(href => right.has(href));
+      assert.equal(await c.locator(".cmp-board .cmp-line").count(), shared.length, "one line per shared model");
       assert.match(await c.locator(".cmp-lead").innerText(), /top 10/, "the headline names the top list");
       assert.match(await c.locator(".cmp-board .cmp-list-a .cmp-name").first().getAttribute("href") ?? "", /^\/models\//, "a model name opens its page");
       assert.ok(await c.locator(".cmp-bf li").count() >= 1, "benchmark weights are listed");
