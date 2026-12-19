@@ -6,7 +6,6 @@
 @media (min-width: 1600px) { .builder { --t: 1.2; } }
 @media (min-width: 1024px) {
   .builder { --pad: max(32px, calc((100vw - var(--max)) / 2)); --head: 56px; }
-  .builder .builder-header { padding-inline: var(--pad); }
 }
 
 /* Remove a benchmark from the mix: a real hit target, quiet until hovered. */

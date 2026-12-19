@@ -8,7 +8,6 @@ import { track } from "@/lib/analytics";
 import { everyVersion } from "@/lib/model-lineage";
 import { HighlightContext, type HighlightModel } from "./chart/highlight";
 import { STAR_CAP } from "./chart/star-menu";
-import { SettingsButton } from "./SiteSettings";
 import type { Snapshot } from "@/data/types";
 import { builderInputs, defaultScoreCache } from "./builder-score";
 import { chartVariantMode, computeIndex, DATA_PAGE_VIEW, DEFAULT_EFFORTS, EFFORT_CHOICES, filterEfforts, rankingRows as rankingRowsOf, type IndexConfig, type RankedVariant } from "@/engine";
@@ -33,9 +32,8 @@ import { ChartTabs } from "./ChartTabs";
 import { ChartSkeleton } from "./chart/ChartSkeleton";
 import "./builder.css";
 import { useScatterView } from "./chart/ScoreScatter";
-import { Wordmark } from "./Wordmark";
 import { SiteFooter } from "./SiteFooter";
-import { PhoneTabs, SiteNav } from "./SiteNav";
+import { SiteHeader } from "./SiteHeader";
 import { MixMenu } from "./MixMenu";
 import { IndexTip, useIndexTip } from "./IndexTip";
 import { usePageMixes } from "./use-page-mixes";
@@ -64,8 +62,6 @@ import { usePhone } from "./builder-size";
 import { leaving } from "./nav-progress";
 import { VersionNotices, type BuilderNotices } from "./VersionNotices";
 import { ownSavedIndices, upgradeIndex } from "@/lib/version-notices";
-import { SiteSearchButton } from "./SiteSearch";
-import { RankButton } from "./RankButton";
 import { indexTask } from "@/lib/ranking-task";
 
 /** In the builder, version notices also cover the signed-in user's own page. */
@@ -300,15 +296,7 @@ export function BuilderFrame({ b, className, children }: { b: BuilderModel; clas
   return (
     <ChartPaletteContext.Provider value={b.palette}>
     <div className={className ? `builder min-h-dvh ${className}` : "builder min-h-dvh"}>
-      <header className="top-bar builder-header grid grid-cols-[auto_minmax(0,1fr)_auto] lg:flex items-center gap-x-2 sm:gap-x-4 gap-y-2 px-4 sm:px-8 py-2 lg:py-0 min-h-14 lg:h-14 border-b hairline lg:sticky top-0 bg-bone z-40">
-        <div className="shrink-0 xl:shrink xl:min-w-0 flex items-center gap-5"><Wordmark transitionTypes={["nav-back"]} /><span className="max-sm:hidden"><SiteNav current="builder" /></span><span className="max-xl:hidden w-[220px] min-w-[40px]"><SiteSearchButton wide /></span><span className="max-sm:hidden xl:hidden"><SiteSearchButton /></span></div>
-        {/* Rank models, share and sign-in sit in the header's one row from 768px and on phones, whose places are the bar at the bottom; between those they take a second row. */}
-        <div className="col-span-3 row-start-2 max-sm:col-span-1 max-sm:col-start-2 max-sm:row-start-1 max-sm:justify-self-end md:col-span-1 md:col-start-2 md:row-start-1 md:justify-self-end lg:w-auto lg:ml-auto flex flex-wrap items-center gap-2 shrink-0">
-          <span className="ml-auto flex items-center gap-1 sm:gap-2"><RankButton /><ShareCards indices={indices} active={active} top={topNames} hint={shareHint} onOpen={() => setShareHint(false)} /><HeaderAuth indices={indices} canPublish={!pristine} /></span>
-        </div>
-        <div className="col-start-3 row-start-1 shrink-0"><SettingsButton /></div>
-      </header>
-      <PhoneTabs current="builder" />
+      <SiteHeader current="builder" account={false} actions={<><ShareCards indices={indices} active={active} top={topNames} hint={shareHint} onOpen={() => setShareHint(false)} /><HeaderAuth indices={indices} canPublish={!pristine} /></>} />
 
       <HighlightContext.Provider value={b.highlightState}><ScoreAxisContext.Provider value={b.scoreAxis}>
       {children}
