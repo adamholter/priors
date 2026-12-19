@@ -5,13 +5,14 @@ import { IconCalendarPlus, IconStairsUp, IconStar, IconStarFilled, IconTrophy, I
 import { LabLogo } from "@/components/LabLogo";
 import { modelOf } from "./highlight";
 import type { ScatterPoint } from "./scatter-option";
-import { allStarred, effortsFor, labGroups, labIdOf, matches, quickPicks, rowsThatFit, stripDots, type StarGroup, type StarRow } from "./star-menu";
-import { useCoarse, usePhone, useStarPulse, type Stars } from "./star-state";
+import { PLACE_NOTE, allStarred, effortsFor, labGroups, labIdOf, matches, quickPicks, rowsThatFit, starPlace, type StarGroup, type StarRow } from "./star-menu";
+import { setHotStar, useCoarse, usePhone, type Stars } from "./star-state";
 import "./star-panel.css";
 
 type Detent = "half" | "full";
 type Place = { phone: boolean; space: number; above: boolean; lift: number; dx: number };
-type Scope = { pts?: ScatterPoint[]; better?: "lower" | "higher" };
+/** The chart's marks: all of them (`pts`) and the ones on screen (`drawn`, inside the zoom). */
+type Scope = { pts?: ScatterPoint[]; drawn?: ScatterPoint[]; better?: "lower" | "higher" };
 
 /** Where the panel goes: under the star on a desktop and clear of the name line beneath the title (flipped above when there is no room); on a phone a bottom sheet. */
 function usePlacement(trigger: RefObject<HTMLElement | null>, width: number): Place {
@@ -118,84 +119,30 @@ function QuickPicks({ stars, groups, scope, ranked }: { stars: Stars; groups: St
   return <>{quick.map((k) => { const Icon = QUICK_ICON[k.id], active = allStarred(items, k.ids); return <IconAction key={k.id} label={k.label} on={active} onAct={() => (active ? remove(k.ids) : add(k.ids))}><Icon size={18} stroke={1.5} aria-hidden="true" /></IconAction>; })}</>;
 }
 
-/** One model row: flat (with its logo, in search results) or nested under its lab (with its rank). */
-const ModelLine = memo(function ModelLine({ r, i, flat, noRank, on, eff, dim, onToggle }: { r: StarRow; i: number; flat?: boolean; noRank?: boolean; on: boolean; eff: string; dim: boolean; onToggle: (id: string) => void }) {
-  return <button type="button" data-row className="star-row star-mrow" data-on={on} data-dim={dim || undefined} aria-pressed={on} style={{ "--i": i } as React.CSSProperties} onClick={() => onToggle(r.m.id)}>
-    {flat ? <LabLogo lab={labIdOf(r.m)} name={r.m.lab ?? r.m.name} color={r.m.color} size={18} /> : <span className="star-rank">{r.rank}</span>}
+/** One model row: its rank (when the list is ranked), logo, name, the efforts starred, a star. */
+const ModelLine = memo(function ModelLine({ r, ranked, on, eff, dim, onToggle }: { r: StarRow; ranked: boolean; on: boolean; eff: string; dim: boolean; onToggle: (id: string) => void }) {
+  return <button type="button" data-row className="star-row" data-on={on} data-dim={dim || undefined} aria-pressed={on} onClick={() => onToggle(r.m.id)}>
+    {ranked && <span className="star-rank">{r.rank}</span>}
+    <LabLogo lab={labIdOf(r.m)} name={r.m.lab ?? r.m.name} color={r.m.color} size={16} />
     <span className="star-row-name">{r.m.name}</span>
-    {flat && !noRank && <span className="star-rank">{r.rank}</span>}
     {eff && <span className="star-eff">{eff}</span>}
     <StarGlyph on={on} />
   </button>;
 });
 
-/** Width of the strip, measured on the first lab row: every strip is the same width. */
-function useStripWidth() {
-  const [w, setW] = useState(190), ro = useRef<ResizeObserver | null>(null);
-  const ref = useCallback((el: HTMLElement | null) => {
-    ro.current?.disconnect(); ro.current = null;
-    if (!el) return;
-    const measure = () => setW(Math.round(el.getBoundingClientRect().width) || 190);
-    measure(); ro.current = new ResizeObserver(measure); ro.current.observe(el);
-  }, []);
-  useEffect(() => () => ro.current?.disconnect(), []);
-  return [w, ref] as const;
-}
-
-const NONE: string[] = [];
-type LabRowProps = { g: StarGroup; total: number; sw: number; mine: string; isOpen: boolean; items: string[]; full: boolean; onOpen: (key: string | null) => void; onToggle: (id: string) => void; stripRef?: (el: HTMLElement | null) => void };
-/** A lab row: logo, name, a hairline with a dot at each model's rank, the star count, one chevron. A lab with a single model toggles on its row. Rows redraw only when their own stars, width or open state change. */
-const LabRow = memo(function LabRow({ g, total, sw, mine, isOpen, items, full, onOpen, onToggle, stripRef }: LabRowProps) {
-  const starred = useMemo(() => new Set(mine ? mine.split(",") : NONE), [mine]), count = starred.size;
-  const solo = g.rows.length === 1, dots = useMemo(() => stripDots(g.rows, total, sw), [g.rows, total, sw]);
-  return <div className="star-lab" data-open={isOpen}>
-    <button type="button" data-row data-lab={g.key} className="star-lrow disclosure" data-solo={solo || undefined} aria-expanded={solo ? undefined : isOpen} aria-pressed={solo ? count > 0 : undefined}
-      onClick={() => (solo ? onToggle(g.rows[0].m.id) : onOpen(isOpen ? null : g.key))}
-      onKeyDown={(e) => { if (solo) return; if (e.key === "ArrowRight") { e.preventDefault(); onOpen(g.key); } else if (e.key === "ArrowLeft") { e.preventDefault(); onOpen(null); } }}>
-      <LabLogo lab={g.labId} name={g.name} color={g.color} size={22} />
-      <span className="star-lname">{g.name}</span>
-      <span ref={stripRef} className="star-strip" aria-hidden="true">{dots.map(({ m, rank, x, y }) => <i key={m.id} className="star-sd" data-on={starred.has(m.id) || undefined} title={`${m.name}, rank ${rank}`} style={{ left: x, marginTop: y, background: m.color }} />)}</span>
-      <span className="star-lcount">{solo ? <StarGlyph on={count > 0} size={14} /> : count > 0 ? <><IconStarFilled size={12} aria-hidden="true" /><span className="star-n">{count}</span></> : null}</span>
-    </button>
-    {!solo && <div className="star-collapse" data-open={isOpen}><div className="star-clip">{isOpen && g.rows.map((r, i) => { const on = starred.has(r.m.id); return <ModelLine key={r.m.id} r={r} i={i} on={on} eff={effortsFor(items, r.m.id).join(" ")} dim={full && !on} onToggle={onToggle} />; })}</div></div>}
-  </div>;
-});
-
-function LabList({ stars, groups, total }: { stars: Stars; groups: StarGroup[]; total: number }) {
-  const { items, toggle, full } = stars;
-  const [open, setOpen] = useState<string | null>(null);
-  const [sw, swRef] = useStripWidth();
-  return <div className="star-labs">{groups.map((g, gi) => {
-    const mine = g.rows.filter((r) => items.some((it) => modelOf(it) === r.m.id)).map((r) => r.m.id).join(","), isOpen = open === g.key && g.rows.length > 1;
-    return <LabRow key={g.key} g={g} total={total} sw={sw} mine={mine} isOpen={isOpen} items={isOpen ? items : NONE} full={full} onOpen={setOpen} onToggle={toggle} stripRef={gi === 0 ? swRef : undefined} />;
-  })}</div>;
-}
-
-/** Search results, or the whole list when the models carry no lab: one flat run of rows. */
-function FlatList({ stars, rows, ranks = true }: { stars: Stars; rows: StarRow[]; ranks?: boolean }) {
-  const { items, toggle, full, on } = stars;
-  return <>{rows.map((r, i) => { const isOn = on(r.m.id); return <ModelLine key={r.m.id} r={r} i={i} flat noRank={!ranks} on={isOn} eff={effortsFor(items, r.m.id).join(" ")} dim={full && !isOn} onToggle={toggle} />; })}</>;
-}
-
-/** Phone sheet: what is starred, as removable rows with logos, right under the field. */
-function StarredBlock({ stars }: { stars: Stars }) {
-  return <div className="star-starred-block" role="group" aria-label="Starred models">{stars.items.map((it) => { const m = stars.byId.get(modelOf(it)), label = stars.label(it); return (
-    <div key={it} className="star-row star-starred">
-      {m ? <LabLogo lab={labIdOf(m)} name={m.lab ?? m.name} color={m.color} size={18} /> : <i className="star-dot" />}
-      <span className="star-row-name">{label}</span>
-      <button type="button" className="star-x star-x-big hit" aria-label={`Unstar ${label}`} onClick={() => stars.removeItem(it)}><IconX size={16} stroke={1.75} aria-hidden="true" /></button>
-    </div>); })}</div>;
-}
-
-/** The count row: a filled star, the count, and one Clear. On a phone the count opens the starred list. */
-function CountRow({ n, onClear, toggle }: { n: number; onClear: () => void; toggle?: { open: boolean; onToggle: () => void } }) {
-  const p = useStarPulse();
-  const count = <><IconStarFilled size={12} aria-hidden="true" /><span key={p} className="star-n" data-pulse={p > 0 ? "" : undefined}>{n}</span></>;
-  return <div className="star-count">
-    {toggle
-      ? <button type="button" className="star-count-n star-count-btn disclosure hit" aria-expanded={toggle.open} aria-label={`Starred models: ${n}`} onClick={toggle.onToggle}>{count}</button>
-      : <span className="star-count-n">{count}</span>}
-    <button type="button" className="cap star-clear hit" onClick={onClear}>Clear</button>
+/** What is starred, first: logo, name, where it sits on this chart (its rank, or that the chart leaves it out), x. Pointing at a row draws that star's guides and card on the chart. */
+function StarredRows({ stars, scope, ranked, onClear }: { stars: Stars; scope: Scope; ranked: boolean; onClear: () => void }) {
+  return <div className="star-starred" role="group" aria-label="Starred models">
+    <div className="star-head"><span className="cap">Starred</span><button type="button" className="cap star-textbtn hit" onClick={onClear}>Unstar all</button></div>
+    <div className="star-srows">{stars.items.map((it) => {
+      const m = stars.byId.get(modelOf(it)), label = stars.label(it), pl = starPlace(it, stars.list, scope.drawn, scope.pts), off = pl.where === "zoom" || pl.where === "off";
+      return <div key={it} className="star-srow" data-off={off || undefined} onPointerEnter={(e) => { if (e.pointerType === "mouse") setHotStar(it); }} onPointerLeave={() => setHotStar(null)}>
+        {m ? <LabLogo lab={labIdOf(m)} name={m.lab ?? m.name} color={m.color} size={16} /> : <i className="star-dot" />}
+        <span className="star-row-name" title={label}>{label}</span>
+        {off ? <span className="star-place" data-off>{PLACE_NOTE[pl.where as "zoom" | "off"]}</span> : ranked && pl.rank ? <span className="star-place">#{pl.rank}</span> : null}
+        <button type="button" className="star-x hit" aria-label={`Unstar ${label}`} onClick={() => { setHotStar(null); stars.removeItem(it); }}><IconX size={13} stroke={2} aria-hidden="true" /></button>
+      </div>;
+    })}</div>
   </div>;
 }
 
@@ -210,39 +157,37 @@ function rowKeys(e: React.KeyboardEvent, scope: HTMLElement | null, search: HTML
   else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey && e.key !== " " && search && t !== search) search.focus();
 }
 
+/** Search and quick picks, what is starred, then every model best first (search narrows it). Without lab names (the assistant's charts) the list is unranked. */
 function Body({ stars, scope, phone, setDetent }: { stars: Stars; scope: Scope; phone: boolean; setDetent: (d: Detent) => void }) {
-  const { items, list: models, toggle, clear } = stars;
+  const { items, list: models, toggle, clear, full, on } = stars;
   const coarse = useCoarse();
   const [q, setQ] = useState("");
-  const [listOpen, setListOpen] = useState(false);
   const search = useRef<HTMLInputElement>(null), list = useRef<HTMLDivElement>(null);
   useEffect(() => { if (!coarse && !phone) search.current?.focus({ preventScroll: true }); }, [coarse, phone]);
   const groups = useMemo(() => labGroups(models), [models]);
-  const grouped = useMemo(() => models.some((m) => m.lab), [models]);
+  const ranked = useMemo(() => models.some((m) => m.lab), [models]);
   const query = q.trim(), n = items.length;
-  const hits = useMemo(() => (query ? models.map((m, i) => ({ m, rank: i + 1 })).filter(({ m }) => matches(m, query)) : []), [models, query]);
-  const first = hits.find((h) => !stars.on(h.m.id)) ?? hits[0];
-  let body: ReactNode;
-  if (!models.length) body = <p className="cap star-empty">No models</p>;
-  else if (query) body = hits.length ? <FlatList stars={stars} rows={hits.slice(0, 8)} /> : <p className="cap star-empty">No models</p>;
-  else body = grouped ? <LabList stars={stars} groups={groups} total={models.length} /> : <FlatList stars={stars} rows={models.map((m, i) => ({ m, rank: i + 1 }))} ranks={false} />;
-  return <div className="star-ladder star-body" onKeyDown={(e) => { if (e.key === "/" && e.target !== search.current) { e.preventDefault(); search.current?.focus(); } else rowKeys(e, list.current, search.current); }}>
+  const rows = useMemo(() => models.map((m, i) => ({ m, rank: i + 1 })).filter(({ m }) => matches(m, query)), [models, query]);
+  const first = query ? rows.find((r) => !on(r.m.id)) ?? rows[0] : undefined;
+  return <div className="star-body" onKeyDown={(e) => { if (e.key === "/" && e.target !== search.current) { e.preventDefault(); search.current?.focus(); } else rowKeys(e, list.current, search.current); }}>
     <div className="star-searchrow">
       <input ref={search} type="search" className="inp star-search" placeholder="Search models" aria-label="Search models" value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setDetent("full")}
-        onKeyDown={(e) => { if (e.key === "Enter" && first) { e.preventDefault(); toggle(first.m.id); } }} />
-      <QuickPicks stars={stars} groups={groups} scope={scope} ranked={grouped} />
+        onKeyDown={(e) => { if (e.key === "Enter" && first) { e.preventDefault(); toggle(first.m.id); setQ(""); } }} />
+      <QuickPicks stars={stars} groups={groups} scope={scope} ranked={ranked} />
     </div>
-    {n > 0 && <CountRow n={n} onClear={() => { clear(); if (!phone) search.current?.focus({ preventScroll: true }); }} toggle={phone ? { open: listOpen, onToggle: () => setListOpen(!listOpen) } : undefined} />}
-    {phone && n > 0 && <div className="star-collapse" data-open={listOpen}><div className="star-clip">{listOpen && <StarredBlock stars={stars} />}</div></div>}
-    {!query && grouped && models.length > 0 && <div className="star-lh cap" aria-hidden="true"><i /><i /><span><span>Rank</span><span>{models.length}</span></span><i /></div>}
-    <div ref={list} className="star-list star-ladder-list" role="group" aria-label={grouped ? "Labs" : "Models"}>{body}</div>
+    {n > 0 && !query && <StarredRows stars={stars} scope={scope} ranked={ranked} onClear={() => { setHotStar(null); clear(); if (!phone) search.current?.focus({ preventScroll: true }); }} />}
+    {models.length > 0 && <div className="star-head star-head-all"><span className="cap">{query ? "Results" : ranked ? "All models, best first" : "Models"}</span></div>}
+    <div ref={list} className="star-list" role="group" aria-label="Models">
+      {rows.length ? rows.map((r) => { const isOn = on(r.m.id); return <ModelLine key={r.m.id} r={r} ranked={ranked} on={isOn} eff={effortsFor(items, r.m.id).join(" ")} dim={full && !isOn} onToggle={toggle} />; }) : <p className="cap star-empty">No models</p>}
+    </div>
   </div>;
 }
 
 /** The picker: a popover under the star on a desktop, a bottom sheet on a phone. Loaded the first time the star opens. */
 export function StarPanel({ stars, scope, trigger, root, id, close, label }: { stars: Stars; scope: Scope; trigger: RefObject<HTMLButtonElement | null>; root: RefObject<HTMLDivElement | null>; id: string; close: (refocus?: boolean) => void; label: string }) {
-  const pl = usePlacement(trigger, 440), coarse = useCoarse(), phone = pl.phone;
+  const pl = usePlacement(trigger, 400), coarse = useCoarse(), phone = pl.phone;
   const onClose = useCallback(() => close(true), [close]);
+  useEffect(() => () => setHotStar(null), []);
   useEffect(() => {
     if (phone) return;
     const inside = (t: EventTarget | null) => t instanceof Node && !!root.current?.contains(t);
@@ -254,7 +199,8 @@ export function StarPanel({ stars, scope, trigger, root, id, close, label }: { s
   }, [phone, close, root]);
   const name = `Star models in ${label}`;
   if (phone) return <Sheet label={name} id={id} onClose={onClose}>{(setDetent) => <Body stars={stars} scope={scope} phone setDetent={setDetent} />}</Sheet>;
-  const rows = rowsThatFit(pl.space, 24 + 36 + 4 + (stars.items.length ? 28 : 0) + 20, coarse ? 44 : 40);
+  // Panel padding, the search row, the list's heading, and the starred rows (six show before they scroll).
+  const n = stars.items.length, rows = Math.min(9, rowsThatFit(pl.space, 24 + 36 + 30 + (n ? 49 + 34 * Math.min(6, n) : 0) + 8, coarse ? 44 : 40));
   return <div id={id} className="star-panel" role="dialog" aria-label={name} data-above={pl.above} style={{ "--star-space": `${pl.space}px`, "--star-lift": `${pl.lift}px`, "--star-dx": `${pl.dx}px`, "--star-rows": rows } as React.CSSProperties}>
     <Body stars={stars} scope={scope} phone={false} setDetent={() => {}} />
   </div>;

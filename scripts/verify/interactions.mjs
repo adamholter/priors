@@ -108,6 +108,39 @@ try {
     } finally { await c.close(); }
   });
 
+  await check("stars: the picker lists the stars first with their place on the chart, and the x beside the star unstars all", async () => {
+    const c = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: "reduce" });
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/builder`, { waitUntil: "domcontentloaded" });
+      const title = p.getByText("Score vs subscription cost per task").first();
+      const bar = p.locator(".chart-toolbar", { has: title }).first(), trigger = await hydrated(bar.locator("button.star-trigger"));
+      await trigger.click();
+      const search = p.getByRole("searchbox", { name: "Search models" });
+      for (const q of ["neon", "deepseek"]) { await search.fill(q); await search.press("Enter"); }
+      await p.keyboard.press("Escape");
+      assert.equal(await trigger.getAttribute("aria-label"), "Starred models in Score vs subscription cost per task: 2");
+      // Zoom onto the expensive top right: the cheap star leaves the window.
+      const plot = p.locator("[role=img][data-points]").first();
+      await plot.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      const b = await plot.boundingBox();
+      await p.mouse.move(b.x + b.width * 0.42, b.y + b.height * 0.1); await p.mouse.down();
+      await p.mouse.move(b.x + b.width * 0.97, b.y + b.height * 0.6, { steps: 12 }); await p.mouse.up();
+      await p.getByRole("navigation", { name: "Zoom levels" }).first().waitFor();
+      // The click right after a drag is swallowed (it must not pin a mark), so give it a moment.
+      await p.mouse.move(5, 5); await p.waitForTimeout(600);
+      await trigger.click();
+      const rows = p.locator(".star-srow");
+      await rows.first().waitFor();
+      assert.match(await rows.nth(0).innerText(), /Gemini 4 Neon\s+#\d+/);
+      assert.match(await rows.nth(1).innerText(), /DeepSeek.*\s+Outside the zoom/);
+      await p.keyboard.press("Escape");
+      await bar.getByRole("button", { name: "Unstar all in Score vs subscription cost per task" }).click();
+      assert.equal(await trigger.getAttribute("aria-label"), "Star models in Score vs subscription cost per task");
+      await bar.locator(".star-listwrap[data-open=false]").waitFor({ state: "attached" });
+    } finally { await c.close(); }
+  });
+
   await check("mobile pages fit the viewport", async () => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const mobile = await context.newPage();

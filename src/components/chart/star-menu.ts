@@ -37,17 +37,15 @@ export function labGroups(models: HighlightModel[]): StarGroup[] {
   return [...by.values()];
 }
 
-/** One dot per model at its rank across `width` px. A dot that would touch the last one in its lane steps to the next of three lanes (middle, up, down). */
-export function stripDots(rows: StarRow[], total: number, width: number) {
-  const last = [-99, -99, -99], lane = [0, -6, 6];
-  return rows.map(({ m, rank }) => {
-    const x = 5 + (width - 10) * (total > 1 ? (rank - 1) / (total - 1) : 0);
-    let k = last.findIndex((l) => l < x - 7.5);
-    if (k < 0) k = last.indexOf(Math.min(...last));
-    last[k] = x;
-    return { m, rank, x, y: lane[k] };
-  });
+/** Where a starred item sits on a chart: its rank among the picker's models, and whether the chart draws it ("zoom": on the chart but outside its zoom, "off": not on the chart). `drawn` are the marks on screen, `pts` all of the chart's marks. With no marks (a star outside any chart) only the rank is known. */
+export type StarPlace = { rank?: number; where?: "on" | "zoom" | "off" };
+export function starPlace(item: string, list: HighlightModel[], drawn?: ScatterPoint[], pts?: ScatterPoint[]): StarPlace {
+  const i = list.findIndex((m) => m.id === modelOf(item)), rank = i >= 0 ? i + 1 : undefined, shown = drawn ?? pts;
+  if (!shown) return { rank };
+  return { rank, where: featuredPoints(shown, [item]).length ? "on" : drawn && pts && featuredPoints(pts, [item]).length ? "zoom" : "off" };
 }
+/** What a starred row says in place of its rank when the chart leaves the star out. */
+export const PLACE_NOTE = { zoom: "Outside the zoom", off: "Not on this chart" } as const;
 
 /** Whether every id of a quick pick is already starred (a variant id counts when the item or its model is). */
 export const allStarred = (items: string[], ids: string[]) => ids.length > 0 && ids.every((id) => (id.includes("@") ? items.includes(id) || items.includes(modelOf(id)) : isHighlighted(items, id)));

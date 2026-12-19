@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { RankedVariant } from "../../engine";
 import type { HighlightModel } from "./highlight";
 import type { ScatterPoint } from "./scatter-option";
-import { STAR_CAP, addStars, allStarred, effortsFor, fitNames, labGroups, nameWidth, pickable, quickPicks, removeStars, starDelta } from "./star-menu";
+import { PLACE_NOTE, STAR_CAP, addStars, allStarred, effortsFor, fitNames, labGroups, nameWidth, pickable, quickPicks, removeStars, starDelta, starPlace } from "./star-menu";
 
 const model = (id: string, lab: string, labId = lab.toLowerCase()): HighlightModel => ({ id, name: id.toUpperCase(), lab, labId });
 const mark = (id: string, effort: string, x: number, score: number, labId = "a", releaseDate?: string): ScatterPoint => ({
@@ -57,6 +57,31 @@ describe("starring", () => {
   it("removes whole models and exact variants", () => {
     expect(removeStars(["a", "b@high", "c@low", "c@high"], ["a", "b@high", "c"])).toEqual([]);
     expect(removeStars(["a@high", "a@low"], ["a@low"])).toEqual(["a@high"]);
+  });
+});
+
+describe("where a star sits", () => {
+  const list = [model("best", "Alpha"), model("cheap", "Beta"), model("gone", "Gamma")];
+  const all = [mark("best", "high", 4, 75), mark("cheap", "low", 1, 50)], zoomed = [all[0]];
+  it("gives a drawn star its rank among the picker's models", () => {
+    expect(starPlace("best", list, zoomed, all)).toEqual({ rank: 1, where: "on" });
+    expect(starPlace("best@high", list, zoomed, all)).toEqual({ rank: 1, where: "on" });
+  });
+  it("says a star on the chart but outside the zoom is outside the zoom", () => {
+    const p = starPlace("cheap", list, zoomed, all);
+    expect(p).toEqual({ rank: 2, where: "zoom" });
+    expect(PLACE_NOTE[p.where as "zoom"]).toBe("Outside the zoom");
+  });
+  it("says a star the chart does not draw at all is not on this chart, zoomed or not", () => {
+    const p = starPlace("gone", list, zoomed, all);
+    expect(p).toEqual({ rank: 3, where: "off" });
+    expect(PLACE_NOTE[p.where as "off"]).toBe("Not on this chart");
+    expect(starPlace("gone", list, undefined, all).where).toBe("off");
+    expect(starPlace("cheap@xhigh", list, all, all).where).toBe("off");
+  });
+  it("knows only the rank without a chart", () => {
+    expect(starPlace("cheap", list)).toEqual({ rank: 2 });
+    expect(starPlace("unknown", list)).toEqual({ rank: undefined });
   });
 });
 

@@ -23,7 +23,7 @@ export function StarScope({ pts, drawn, better, xName, children }: Omit<Scope, "
 const loadPanel = () => import("./StarPanel");
 const Panel = dynamic(() => loadPanel().then((m) => m.StarPanel), { ssr: false });
 
-/** The star in a chart's header: filled indigo with a bare count when anything is starred. Opens the picker. */
+/** The star in a chart's header: filled indigo with a bare count when anything is starred, and beside it an x that unstars everything. Opens the picker. */
 export const StarMenu = memo(function StarMenu({ label }: { label: string }) {
   const scope = useContext(ScopeContext);
   return scope ? <Menu scope={scope} label={label} /> : <StarScope><StarMenu label={label} /></StarScope>;
@@ -49,6 +49,7 @@ function Menu({ scope, label }: { scope: Scope; label: string }) {
       {n ? <IconStarFilled size={16} aria-hidden="true" /> : <IconStar size={16} stroke={1.5} aria-hidden="true" />}
       {n > 0 && <span key={pulse} className="star-n" data-pulse={pulse > 0 ? "" : undefined}>{n}</span>}
     </button>
+    {n > 0 && <button type="button" className="star-clearall hit" aria-label={`Unstar all in ${label}`} title="Unstar all" onClick={() => { setHotStar(null); stars.clear(); }}><IconX size={13} stroke={2} aria-hidden="true" /></button>}
     {open && <Panel stars={stars} scope={scope} trigger={btn} root={root} id={id} close={close} label={label} />}
   </div>;
 }

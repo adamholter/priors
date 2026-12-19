@@ -1,10 +1,14 @@
 /* The star in a chart's header and the starred names under its title. The picker itself is star-panel.css, loaded on first open. Tokens only. */
 
-.star-menu { position: relative; flex: none; }
+.star-menu { position: relative; flex: none; display: inline-flex; align-items: center; }
 .star-trigger { position: relative; display: inline-flex; align-items: center; gap: 3px; height: 28px; min-width: 28px; justify-content: center; padding: 0 6px; border: 0; border-radius: 4px; background: transparent; color: var(--grey); cursor: pointer; }
 .star-trigger:hover { color: var(--ink); }
 .star-trigger[data-on="true"] { color: var(--indigo); }
-.star-trigger:focus-visible, .star-x:focus-visible, .star-more:focus-visible { outline: 2px solid var(--indigo); outline-offset: 1px; }
+.star-trigger:focus-visible, .star-clearall:focus-visible, .star-x:focus-visible, .star-more:focus-visible { outline: 2px solid var(--indigo); outline-offset: 1px; }
+/* Beside the count: one x that unstars everything. Apart from the star on touch, so their tap areas never overlap. */
+.star-clearall { display: inline-grid; place-items: center; width: 22px; height: 28px; margin-left: -4px; border: 0; background: transparent; color: var(--grey); border-radius: 4px; cursor: pointer; }
+.star-clearall:hover { color: var(--ink); background: var(--bone); }
+@media (pointer: coarse) { .star-clearall { width: 36px; margin-left: 4px; } }
 .star-n { font-family: var(--font-mono); font-size: 11px; font-variant-numeric: tabular-nums; line-height: 1; }
 .star-n[data-pulse] { animation: star-bump 260ms ease-out; }
 @keyframes star-bump { 0% { transform: scale(1); } 35% { transform: scale(1.5); } 100% { transform: scale(1); } }
