@@ -390,6 +390,7 @@ export function ScoreScatter(props: ScatterProps) {
     // A solid backing, so a path label stays readable over the chart's own labels.
     for (const label of labels) { const b = (label as SVGGraphicsElement).getBBox(); label.before(make("rect", { class: "model-path-mark", x: b.x - 3, y: b.y - 1, width: b.width + 6, height: b.height + 2, rx: 2, fill: pal.bg })); }
   }, [pathFocus, steps, zoom.dragging, zoomRange, plotW, plotH, labs, pal, pathId, chart]);
+  const hasGuides = useRef(false);
   const guides = useMemo(() => {
     const base = guidePoints(shown, starGuides(highlight));
     return focus && !base.some((p) => p.r.variant.id === focus.r.variant.id) ? [...base, focus] : base;
@@ -440,9 +441,12 @@ export function ScoreScatter(props: ScatterProps) {
         if (zoomable && (px[0] < grid.x - 1 || px[0] > grid.x + grid.width + 1 || px[1] < grid.y - 1 || px[1] > bottom + 1)) return [];
         const line = leaderLine(px, at, pal.grey); return line ? [line] : [];
       });
+      // An empty group still makes ECharts redraw the series. Only send it to clear existing guides.
+      if (!children.length && !leaders.length && !hasGuides.current) return;
       const key = JSON.stringify([...children, ...leaders]);
       if (key === last && (present() || !children.length)) return;
       last = key;
+      hasGuides.current = !!(children.length || leaders.length);
       // `$action: replace` matters: a merge pairs children by index, so a shorter list leaves the old dashed lines behind.
       // Guides stay behind model labels; only the axis badges draw above the series.
       c.setOption({ graphic: [{ id: "guides", $action: "replace", type: "group", silent: true, z: 3, children: [...children, ...leaders] }] } as EChartsOption, { replaceMerge: ["graphic"] });

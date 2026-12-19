@@ -688,7 +688,11 @@ try {
       await rowsA.first().waitFor({ timeout: 30000 });
       assert.equal(await rowsA.count(), 10, "top 10 on the left");
       assert.equal(await c.locator(".cmp-board .cmp-list-b .cmp-row").count(), 10, "top 10 on the right");
-      assert.ok(await c.locator(".cmp-board .cmp-line").count() >= 10, "a line for each model");
+      // The two top tens can differ. Only models on both sides have a connector.
+      const destinations = side => c.locator(`.cmp-board .cmp-list-${side} .cmp-name`).evaluateAll(links => links.map(link => link.getAttribute("href")));
+      const right = new Set(await destinations("b"));
+      const shared = (await destinations("a")).filter(href => right.has(href));
+      assert.equal(await c.locator(".cmp-board .cmp-line").count(), shared.length, "one line per shared model");
       assert.match(await c.locator(".cmp-lead").innerText(), /top 10/, "the headline names the top list");
       assert.match(await c.locator(".cmp-board .cmp-list-a .cmp-name").first().getAttribute("href") ?? "", /^\/models\//, "a model name opens its page");
       assert.ok(await c.locator(".cmp-bf li").count() >= 1, "benchmark weights are listed");
@@ -774,6 +778,10 @@ try {
       const ua = { "user-agent": "Mozilla/5.0 AppleWebKit/537.36 Chrome/140 Safari/537.36" };
       const html = await (await h.request.get(`${BASE}/`, { headers: ua })).text();
       assert.match(html, /data-ranking-preview/, "the first rows come with the page");
+      const columns = markup => Array.from((markup ? new DOMParser().parseFromString(markup, "text/html") : document).querySelectorAll(".cl-col"),
+        el => [el.dataset.k, el.querySelector(".cl-sc").textContent, el.getAttribute("href")]);
+      const firstColumns = await h.evaluate(columns, html);
+      assert.ok(firstColumns.length && firstColumns.every(([, score, href]) => score && href.startsWith("/models/")));
       const core = await h.request.get(`${BASE}/api/snapshot?view=core`);
       assert.ok(core.ok());
       const si = (await core.text()).includes('"singularity-index"');
@@ -783,6 +791,7 @@ try {
       await h.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
       const row = h.locator(".ranking-list [data-k]").first();
       await row.waitFor({ timeout: 30000 });
+      assert.deepEqual(await h.evaluate(columns), firstColumns, "the editable ranking preserves server scores and destinations");
       assert.match(await h.getByRole("heading", { level: 1 }).innerText(), title);
       assert.equal(await h.locator(".ob-half").count(), 0, "no ranking game first");
       assert.equal(await h.locator("#mix input[aria-label$=weight]").count(), 0, "the mix starts closed");

@@ -53,7 +53,7 @@ The data page (`Builder.tsx`, since 2026-12-07) is the ranking as upright column
 
 - Rankings are keyed rows moving between list-local positions. See `docs/charts.md` for why viewport FLIP is banned.
 - Animations honor `prefers-reduced-motion`.
-- Page transitions use `PageTransition.tsx` and `transitionTypes` on links.
+- Detail pages use `PageTransition.tsx` and `transitionTypes` on links. Data and the model and benchmark directories switch without full-page animations.
 - `NavProgress.tsx` answers a link's click at once with a thin bar until the new page arrives. Between the click and the arrival a `history.replaceState` makes the router drop the navigation, so URL writers on a timer check `leaving()` first (`nav-progress.ts`).
 - Controls whose change redraws charts (model checkboxes, the cost chart's scatter and bars switch) use `useOptimistic` and `startTransition`: the control answers now and the charts follow.
 

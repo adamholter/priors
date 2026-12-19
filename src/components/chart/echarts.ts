@@ -31,6 +31,7 @@ export function useEChart(option: EChartsOption, deps: unknown[] = [], onReady?:
   // Effects in the calling chart read `chart.current`; a render after the first load lets them see it.
   const [, setLoaded] = useState(false);
   const latest = useRef(option);
+  const mountedOption = useRef<EChartsOption | null>(null);
   useEffect(() => { latest.current = option; });
   useEffect(() => {
     if (!ref.current) return;
@@ -39,10 +40,15 @@ export function useEChart(option: EChartsOption, deps: unknown[] = [], onReady?:
       if (!live || !ref.current) return;
       // Re-created when the page's palette changes: ECharts themes apply at init.
       const c = echarts.init(ref.current, themeFor(pal, undefined, grid), { renderer: "svg" });
-      c.setOption(latest.current);
+      c.setOption(window.matchMedia("(prefers-reduced-motion: reduce)").matches ? { ...latest.current, animation: false } : latest.current);
+      mountedOption.current = latest.current;
       chart.current = c;
       onReady?.(c);
-      const ro = new ResizeObserver(() => c.resize());
+      // The first observation also fires at the size ECharts just measured.
+      const ro = new ResizeObserver(([entry]) => {
+        const { width, height } = entry.contentRect;
+        if (width && height && (Math.round(width) !== c.getWidth() || Math.round(height) !== c.getHeight())) c.resize();
+      });
       ro.observe(ref.current);
       undo = () => { ro.disconnect(); c.dispose(); chart.current = null; };
     };
@@ -53,6 +59,9 @@ export function useEChart(option: EChartsOption, deps: unknown[] = [], onReady?:
   }, [theme]);
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
+      const initial = mountedOption.current;
+      mountedOption.current = null;
+      if (initial === option) return;
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const quiet = reduced || option.animation === false;
       chart.current?.setOption({ ...option, animation: !quiet, animationDurationUpdate: quiet ? 0 : 350, animationEasingUpdate: "cubicOut" }, { notMerge: resetSeries, replaceMerge: ["series", "graphic"] });

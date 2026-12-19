@@ -4,9 +4,8 @@ import { preload } from "react-dom";
 import type { Metadata } from "next";
 import { framedSize, linkFrame } from "@/lib/og-chart";
 import { BuilderLoader, type RankingPreview } from "@/components/BuilderLoader";
-import { computeIndex, DATA_PAGE_VIEW, rankingRows } from "@/engine";
+import { chartVariantMode, computeIndex, DATA_PAGE_VIEW, rankingRows } from "@/engine";
 import { defaultScoreMix } from "@/onboarding/defaults";
-import { PageTransition } from "@/components/PageTransition";
 import { loadSnapshot } from "@/data/load";
 import { decodeIndices, prettyQuery } from "@/lib/url";
 import { BUILDER_DESCRIPTION, indexSummary, pageMeta, previewText, SITE_IMAGE } from "@/lib/site-meta";
@@ -60,9 +59,15 @@ async function rankingPreview(): Promise<RankingPreview | undefined> {
   if (!snapshot) return undefined;
   const cached = previews.get(snapshot);
   if (cached) return cached;
-  const mix = defaultScoreMix(snapshot), color = new Map(snapshot.labs.map((l) => [l.id, l.color]));
+  const mix = defaultScoreMix(snapshot);
   const rows = rankingRows(computeIndex(snapshot, { ...mix, variants: "all" }, DATA_PAGE_VIEW).ranked, mix).slice(0, 20);
-  const preview = { name: mix.name, si: publishedSI(mix), rows: rows.map((r) => ({ id: r.model.id, rank: r.rank, name: r.model.name, score: r.score, color: color.get(r.model.labId) ?? "var(--grey)" })) };
+  const labs = snapshot.labs.filter(l => rows.some(r => r.model.labId === l.id));
+  const preview = { name: mix.name, si: publishedSI(mix), labs, showEffort: chartVariantMode(mix, "ranking") === "all",
+    rows: rows.map(({ model, variant, rank, score, method, eciScale, mixedEfforts }) => ({
+      model: { id: model.id, name: model.name, labId: model.labId },
+      variant: { id: variant.id, effort: variant.effort, sourceModel: variant.sourceModel },
+      rank, score, method, eciScale, mixedEfforts,
+    })) };
   previews.set(snapshot, preview);
   return preview;
 }
@@ -76,7 +81,7 @@ export default async function Home({ searchParams }: PageProps<"/builder">) {
   }
   const i = sp.i == null ? [] : Array.isArray(sp.i) ? sp.i : [sp.i];
   // Starts the data with the page instead of after its scripts have run. The address has to match the loader's fetch exactly.
-  // Search bots also receive this lightweight SSR preview (~60 KB) rather than a 13 MB serialized snapshot that exceeds Googlebot's 2 MB HTML cap.
+  // Search bots also receive this lightweight SSR preview (under 450 KB) rather than a 13 MB serialized snapshot that exceeds Googlebot's 2 MB HTML cap.
   preload("/api/snapshot?view=core&packed=2", { as: "fetch", crossOrigin: "anonymous" });
-  return <PageTransition><BuilderLoader initialIndices={decodeIndices(i)} preview={i.length ? undefined : await rankingPreview()} /></PageTransition>;
+  return <BuilderLoader initialIndices={decodeIndices(i)} preview={i.length ? undefined : await rankingPreview()} />;
 }
