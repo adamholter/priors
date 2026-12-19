@@ -21,6 +21,7 @@
 - `none`, `minimal` and `low` are distinct efforts. Explicit model sizes (Qwen 27B versus 35B-A3B), Instant variants and dated DeepSeek revisions stay distinct too.
 - `preview` is normally noise in a label, because a preview and its release are the same model. Hy4 is the exception: `hy-4-preview` and `hy-4` differ in weights, vision and scores.
 - A generation number is a new model: `Inkling 2 Small` (594B) is `inkling-2-small`, never the original 975B `inkling`.
+- A tier after the version is a model too: `Mistral 5 Nano` (95B) and `Mistral 5 Flash` (422B) are `mistral-5-nano` and `mistral-5-flash`, never one `mistral-5`. AA's `mistral-5-0-*` slugs drop the `.0`.
 - Vals lists Meta's models without the brand: `Wonder` and `Wonder Full` are `aa-muse-wonder` and `aa-muse-wonder-full` (exact labels in `VALS_PUBLISHED_MODELS`).
 - The catalog keeps models and variants a source stops listing (`retain-catalog.ts`). A retained model or configuration with no rows whose labels all resolve to another current model is a trace of a moved label and is dropped, so a split (Inkling 2 Small off Inkling, Carbon off Argon) leaves no stale configuration or orphan twin behind.
 - `preview` stays a distinct model for o1 too: `o1-preview` (Sept 2024) is not `o1` (Dec 2024).
