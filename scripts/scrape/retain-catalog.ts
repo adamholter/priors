@@ -89,6 +89,38 @@ export function remapCarriedBySource<O extends { variantId: string; sourceModelI
   });
 }
 
+/** After rows were carried from the last snapshot: they follow their source to its current variant, and the catalog keeps what this run skipped. */
+export function retainCarried<O extends { variantId: string; sourceModelId?: string; note?: string }, S extends { models: Model[]; variants: Variant[]; observations: O[] }>(prev: { models: Model[]; variants: Variant[] }, snap: S): S {
+  const moved = remapMovedRows(prev.variants, snap.variants, snap.observations);
+  const catalog = retainCatalog(prev, { ...snap, observations: moved });
+  return { ...snap, ...dropSplitModels(catalog, remapCarriedBySource(catalog.variants, moved)) };
+}
+
+/**
+ * A retained model whose labels all resolve to two or more current models was split (`mistral-5` into Mistral 5 Nano and Flash).
+ * A configuration whose source record resolves to one of them moves there. Any other row still on it names no tier, so it leaves
+ * the ranking with the model until its source refreshes. Rows with a source id have already moved (`remapCarriedBySource`).
+ */
+function dropSplitModels<O extends { variantId: string }>({ models, variants }: { models: Model[]; variants: Variant[] }, observations: O[]) {
+  const ids = new Set(models.map((m) => m.id));
+  const resolve = (label: string | undefined) => { if (!label) return undefined; const n = normalizeLabel(label); return n.ok && ids.has(n.modelId) ? n.modelId : undefined; };
+  const split = new Set(models.filter((m) => { const to = m.aliases.map(resolve); return to.length > 0 && to.every((t) => t && t !== m.id) && new Set(to).size > 1; }).map((m) => m.id));
+  if (!split.size) return { models, variants, observations };
+  const to = new Map<string, string | undefined>(), have = new Set(variants.map((v) => v.id));
+  const kept = variants.flatMap((v) => {
+    if (!split.has(v.modelId)) return [v];
+    const tier = resolve(v.sourceModel?.name) ?? resolve(v.sourceModel?.slug), id = tier && !split.has(tier) ? tier + v.id.slice(v.modelId.length) : undefined;
+    to.set(v.id, id);
+    if (!id || have.has(id)) return [];
+    have.add(id);
+    return [{ ...v, id, modelId: tier! }];
+  });
+  return {
+    models: models.filter((m) => !split.has(m.id)), variants: kept,
+    observations: observations.flatMap((o) => { if (!to.has(o.variantId)) return [o]; const id = to.get(o.variantId); return id ? [{ ...o, variantId: id }] : []; }),
+  };
+}
+
 /** Keeps only the first "carried from" in a note, which is when the scores were last fresh. */
 export function firstCarry(note: string | undefined): string | undefined {
   if (!note) return note;

@@ -22,7 +22,7 @@ import { loadSources, scrapeOne } from "./source-run";
 import { buildLibrary } from "./library";
 import { writeHistoryArchive } from "./history-archive";
 import { canonicalizeSnapshot } from "../../src/data/canonical-snapshot";
-import { failingSince, firstCarry, remapCarriedBySource, remapMovedRows, retainCatalog, splitHy4Preview } from "./retain-catalog";
+import { failingSince, firstCarry, retainCarried, splitHy4Preview } from "./retain-catalog";
 import { fetchPlanResets } from "./plan-resets";
 import { fetchSpeedTiers } from "./speed-tiers";
 import { labelCollisions, swallowedTiers } from "./label-collisions";
@@ -390,9 +390,7 @@ export async function buildSnapshot(o: BuildOptions): Promise<BuildResult> {
       dropped++;
     }
     if (retained.length || dropped) {
-      snap.observations = remapMovedRows(prev.variants, snap.variants, snap.observations);
-      Object.assign(snap, retainCatalog(prev, snap));
-      snap.observations = remapCarriedBySource(snap.variants, snap.observations);
+      snap = retainCarried(prev, snap);
     }
   } catch { /* first run */ }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Model, Snapshot, SourceRun, Variant } from "../../src/data/types";
-import { failingSince, firstCarry, remapCarriedBySource, remapMovedRows, retainCatalog, splitHy4Preview } from "./retain-catalog";
+import { failingSince, firstCarry, remapCarriedBySource, remapMovedRows, retainCarried, retainCatalog, splitHy4Preview } from "./retain-catalog";
 
 const model: Model = {
   id: "gpt-6-astra", name: "GPT-6 Astra", labId: "openai", kind: "llm", reasoning: true,
@@ -143,5 +143,41 @@ describe("failingSince", () => {
   });
   it("reads the first carry date from snapshots made before it was recorded", () => {
     expect(failingSince(run("failed", "2026-11-28T10:00:00Z"), run("failed", "2026-11-28T09:45:00Z"), prev)).toBe("2026-11-25");
+  });
+});
+
+describe("a model split in two while some sources were carried", () => {
+  // Dec 18 filed Mistral 5 Nano and Flash under one `mistral-5`. A partial scrape the next day reads both tiers fresh.
+  const lab = { labId: "mistral", kind: "llm", reasoning: true } as const;
+  const merged: Model = { id: "mistral-5", name: "Mistral 5", ...lab, aliases: ["mistral 5 nano", "mistral 5 flash", "mistral-5-flash", "mistral 5 flash preview"] };
+  const nano: Model = { id: "mistral-5-nano", name: "Mistral 5 Nano", ...lab, aliases: ["mistral 5 nano"] };
+  const flash: Model = { id: "mistral-5-flash", name: "Mistral 5 Flash", ...lab, aliases: ["mistral 5 flash"] };
+  const aaNano = { id: "50945556", slug: "mistral-5-0-nano", name: "Mistral 5 Nano (Max)", url: "" };
+  const prev = { models: [merged], variants: [
+    { id: "mistral-5@max", modelId: "mistral-5", effort: "max" }, { id: "mistral-5@high", modelId: "mistral-5", effort: "high" },
+    { id: "mistral-5@max~aa-mistral-5-0-nano-50945556", modelId: "mistral-5", effort: "max", configuration: "aa-mistral-5-0-nano-50945556", sourceModel: aaNano },
+  ] as Variant[] };
+  const carried = "carried from 2026-12-18";
+  const snap = {
+    models: [nano, flash],
+    variants: [{ id: "mistral-5-nano@max", modelId: "mistral-5-nano", effort: "max" }, { id: "mistral-5-flash@max", modelId: "mistral-5-flash", effort: "max" }, { id: "mistral-5-flash@high", modelId: "mistral-5-flash", effort: "high" }] as Variant[],
+    observations: [
+      { benchmarkId: "openrouter-tps", variantId: "mistral-5-nano@max" },
+      { benchmarkId: "arena-agent", variantId: "mistral-5@max", note: carried },
+      { benchmarkId: "singularity-index", variantId: "mistral-5@max", sourceModelId: "mistral-5-flash-preview", note: carried },
+      { benchmarkId: "threejseval", variantId: "mistral-5@high", sourceModelId: "mistral-5-flash-high", note: carried },
+      { benchmarkId: "aa-intelligence-index", variantId: "mistral-5@max~aa-mistral-5-0-nano-50945556", sourceModelId: "50945556", note: carried },
+    ],
+    series: [],
+  };
+  it("keeps no third model, drops rows it cannot tell apart, and moves the rest to their tier", () => {
+    const r = retainCarried(prev, snap);
+    expect(r.models.map((m) => m.id).sort()).toEqual(["mistral-5-flash", "mistral-5-nano"]);
+    expect(r.variants.filter((v) => v.modelId === "mistral-5")).toEqual([]);
+    expect(r.observations.map((o) => `${o.benchmarkId} ${o.variantId}`)).toEqual([
+      "openrouter-tps mistral-5-nano@max", "singularity-index mistral-5-flash@max", "threejseval mistral-5-flash@high",
+      "aa-intelligence-index mistral-5-nano@max~aa-mistral-5-0-nano-50945556",
+    ]);
+    expect(r.variants.find((v) => v.id === "mistral-5-nano@max~aa-mistral-5-0-nano-50945556")).toMatchObject({ modelId: "mistral-5-nano", sourceModel: aaNano });
   });
 });
