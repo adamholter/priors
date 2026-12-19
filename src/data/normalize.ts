@@ -160,6 +160,8 @@ const FAMILIES: { re: RegExp; id: (m: RegExpMatchArray) => string; name: (m: Reg
   // Mistral
   { re: /\bmercury[\s-]*(\d+(?:\.\d+)?)\b/, id: (m) => `mercury-${m[1]}`, name: (m) => `Mercury ${m[1]}`, lab: "inception" },
   { re: /\blaguna[\s-]*(m|xs)[\s.-]*(\d+(?:\.\d+)?)\b/, id: (m) => `laguna-${m[1]}-${m[2]}`, name: (m) => `Laguna ${m[1].toUpperCase()}.${m[2]}`, lab: "poolside" },
+  // Mistral 5 Nano (95B) and Mistral 5 Flash (422B) are two models, with the tier after the version. Without this both read as a bare "Mistral 5". AA's slugs write 5.0.
+  { re: /\bmistral[\s-]*(\d+(?:\.\d+)?)[\s-]+(nano|flash)\b/, id: (m) => `mistral-${m[1].replace(/\.0$/, "")}-${m[2]}`, name: (m) => `Mistral ${m[1].replace(/\.0$/, "")} ${cap(m[2])}`, lab: "mistral", reasoning: true },
   { re: /\b(mistral|magistral|devstral|codestral)[\s-]*(large|medium|small)?[\s-]*(\d+(?:\.\d+)?)?\b/, id: (m) => `${m[1]}${m[2] ? "-" + m[2] : ""}${m[3] ? "-" + m[3] : ""}`, name: (m) => `${m[1][0].toUpperCase()}${m[1].slice(1)}${m[2] ? " " + m[2][0].toUpperCase() + m[2].slice(1) : ""}${m[3] ? " " + m[3] : ""}`, lab: "mistral" },
   // Zhipu
   { re: /\bglm[\s-]*(\d+(?:\.\d+)?)[\s-]*(air|flashx|flash|v)?\b/, id: (m) => `glm-${m[1]}${m[2] ? "-" + m[2] : ""}`, name: (m) => `GLM ${m[1]}${m[2] ? " " + (m[2] === "flashx" ? "FlashX" : m[2][0].toUpperCase() + m[2].slice(1)) : ""}`, lab: "zhipu", reasoning: true },
