@@ -330,7 +330,13 @@ export async function runJob(o: JobOptions = {}): Promise<{ exit: number; ledger
         const extras = await import("./extras");
         const libraryBuiltAt = extras.placeExtras(state, date);
         const p0 = performance.now();
-        const out = pub.publishLive(date, { libraryBuiltAt });
+        const { parseSnapshot } = await import("../../src/data/load");
+        const { coreBody } = await import("../../src/data/core-body");
+        const { coreVersion } = await import("../core-version");
+        const { gzipSync } = await import("node:zlib");
+        const latest = parseSnapshot(readFileSync("data/snapshots/latest.json.gz"));
+        const core = { version: coreVersion(), date: latest.date, generatedAt: latest.generatedAt, bytes: gzipSync(coreBody(latest)) };
+        const out = pub.publishLive(date, { libraryBuiltAt, core });
         const at = new Date().toISOString();
         state.live = { sha: out.sha, pointed: state.live?.pointed, confirmedAt: state.live?.confirmedAt, published: at };
         try {
