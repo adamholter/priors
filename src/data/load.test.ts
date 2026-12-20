@@ -14,6 +14,28 @@ describe("live snapshot source", () => {
   beforeEach(() => { vi.stubEnv("SNAPSHOT_BASE_URL", "https://data.example/snapshots/"); });
   afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
+  it("shares the pinned core download and retries after a corrupt gzip", async () => {
+    vi.stubEnv("SNAPSHOT_BASE_URL", undefined);
+    vi.stubEnv("VERCEL", "1"); vi.stubEnv("EDGE_CONFIG", "https://edge.example/config");
+    vi.stubEnv("PRIORS_CORE_VERSION", "v1");
+    const sha = "a".repeat(40), coreP2 = { version: "v1", date: "2026-12-19", generatedAt: "2026-12-19T12:00:00Z" };
+    const fetchMock = vi.fn().mockResolvedValueOnce(Response.json({ sha, coreP2, checked: new Date().toISOString() }))
+      .mockResolvedValueOnce(new Response("broken")).mockResolvedValueOnce(new Response(gzipSync("packed")));
+    vi.stubGlobal("fetch", fetchMock);
+    const { liveCore } = await fresh();
+    const core = await liveCore();
+    expect(core).toMatchObject(coreP2);
+    expect(await core!.body()).toBeNull();
+    const [a, b] = await Promise.all([core!.body(), core!.body()]);
+    expect(a).toBe(b);
+    expect(new TextDecoder().decode(a!)).toBe("packed");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock).toHaveBeenLastCalledWith(expect.stringContaining("/" + sha + "/data/snapshots/latest.core-p2.json.gz"), expect.any(Object));
+    vi.stubEnv("PRIORS_CORE_VERSION", "v2");
+    fetchMock.mockResolvedValueOnce(Response.json({ sha, coreP2, checked: new Date().toISOString() }));
+    expect(await (await fresh()).liveCore()).toBeNull();
+  });
+
   it("uses data-live by default on Cloudflare without pretending to be Vercel", async () => {
     vi.stubEnv("SNAPSHOT_BASE_URL", undefined);
     vi.stubEnv("VERCEL", ""); vi.stubEnv("PRIORS_CLOUDFLARE", "1");

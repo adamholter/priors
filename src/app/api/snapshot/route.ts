@@ -2,9 +2,9 @@ import { execFile } from "node:child_process";
 import path from "node:path";
 import { promisify } from "node:util";
 import { NextResponse } from "next/server";
-import { loadSnapshot } from "@/data/load";
-import { clientSnapshot, coreSnapshot } from "@/data/client-snapshot";
-import { packSnapshot } from "@/data/packed-snapshot";
+import { liveCore, loadSnapshot } from "@/data/load";
+import { clientSnapshot } from "@/data/client-snapshot";
+import { coreBody } from "@/data/core-body";
 import type { Snapshot } from "@/data/types";
 import { DATA_TAG_HEADER } from "@/lib/data-cache-tag";
 import { matchesETag } from "@/lib/etag";
@@ -21,7 +21,7 @@ const packedBodies = new WeakMap<Snapshot, ArrayBuffer>();
 function packedBody(snapshot: Snapshot) {
   let bytes = packedBodies.get(snapshot);
   if (!bytes) {
-    bytes = new TextEncoder().encode(JSON.stringify({ snapshot: packSnapshot(coreSnapshot(snapshot)) })).buffer;
+    bytes = coreBody(snapshot).buffer;
     packedBodies.set(snapshot, bytes);
   }
   return bytes;
@@ -32,22 +32,27 @@ export async function GET(req: Request) {
   const view = url.searchParams.get("view");
   const date = url.searchParams.get("date") ?? undefined;
   if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return NextResponse.json({ error: "Invalid snapshot date." }, { status: 400 });
-  const snapshot = await loadSnapshot(date);
-  if (!snapshot) return NextResponse.json({ error: "Snapshot not found." }, { status: 404 });
+  const packed = view === "core" && url.searchParams.get("packed") === "2";
+  const live = !date && (packed || view === "meta") ? await liveCore() : null;
   const requestedVersion = url.searchParams.get("version");
-  if (requestedVersion && requestedVersion !== snapshot.generatedAt) return NextResponse.json({ error: "Snapshot changed. Reload to see the latest data." }, { status: 409 });
-  if (view === "meta") return NextResponse.json({ date: snapshot.date, generatedAt: snapshot.generatedAt, refreshing: !!state.priorsRefresh, canRefresh: localRefresh }, { headers: { "Cache-Control": "no-store" } });
-  // `packed=2`: the current pages read the columnar form (`src/data/packed-snapshot.ts`). Plain JSON otherwise: tabs still running an older bundle ask for `packed=1` and read plain JSON just as well.
-  if (view === "core") {
-    const packed = url.searchParams.get("packed") === "2", cache = "public, max-age=0, s-maxage=60, stale-while-revalidate=300";
-    // The same data as last time costs a returning visitor nothing but this answer.
-    const etag = `"${snapshot.generatedAt}${packed ? "-p2" : ""}"`;
-    const headers = { ETag: etag, "Cache-Control": cache, ...DATA_TAG_HEADER };
-    if (matchesETag(req, etag)) return new Response(null, { status: 304, headers });
-    if (packed) return new Response(packedBody(snapshot), { headers: { ...headers, "Content-Type": "application/json" } });
-    return NextResponse.json({ snapshot: clientSnapshot(snapshot) }, { headers });
+  async function respond(snapshot: Snapshot | NonNullable<typeof live>) {
+    if (requestedVersion && requestedVersion !== snapshot.generatedAt) return NextResponse.json({ error: "Snapshot changed. Reload to see the latest data." }, { status: 409 });
+    if (view === "meta") return NextResponse.json({ date: snapshot.date, generatedAt: snapshot.generatedAt, refreshing: !!state.priorsRefresh, canRefresh: localRefresh }, { headers: { "Cache-Control": "no-store" } });
+    const etag = `"${snapshot.generatedAt}${packed ? "-p2-" + (process.env.PRIORS_CORE_VERSION ?? "dev") : ""}"`;
+    const headers = { ETag: etag, "Cache-Control": "public, max-age=0, s-maxage=60, stale-while-revalidate=300", ...DATA_TAG_HEADER };
+    if (view === "core" && matchesETag(req, etag)) return new Response(null, { status: 304, headers });
+    if (packed) {
+      const bytes = "body" in snapshot ? await snapshot.body() : packedBody(snapshot);
+      return bytes && new Response(bytes, { headers: { ...headers, "Content-Type": "application/json" } });
+    }
+    if ("body" in snapshot) return null;
+    if (view === "core") return NextResponse.json({ snapshot: clientSnapshot(snapshot) }, { headers });
+    return NextResponse.json({ snapshot, refreshing: !!state.priorsRefresh, canRefresh: localRefresh }, { headers: { "Cache-Control": "no-store" } });
   }
-  return NextResponse.json({ snapshot, refreshing: !!state.priorsRefresh, canRefresh: localRefresh }, { headers: { "Cache-Control": "no-store" } });
+  const hit = live && (!requestedVersion || requestedVersion === live.generatedAt) && await respond(live);
+  if (hit) return hit;
+  const snapshot = await loadSnapshot(date);
+  return snapshot ? (await respond(snapshot))! : NextResponse.json({ error: "Snapshot not found." }, { status: 404 });
 }
 
 export async function POST(req: Request) {

@@ -1,7 +1,9 @@
+import { coreVersion } from "./scripts/core-version";
 import type { NextConfig } from "next";
 import { storageHosts } from "./src/lib/avatar";
 
 const nextConfig: NextConfig = {
+  env: { PRIORS_CORE_VERSION: coreVersion() },
   allowedDevOrigins: ["127.0.0.1", "localhost"],
   typedRoutes: true,
   // tsc already runs in `npm run ci` and beside the build in `build:checked` (Vercel, pre-push); next build repeating it cost ~15s a deploy.

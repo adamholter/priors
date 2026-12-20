@@ -35,8 +35,9 @@ const POINTER_TTL_MS = 8_000;
  */
 const POINTER_STALE_MS = 13 * 60 * 60_000;
 
-interface DataPointer { sha: string; published?: string; checked?: string }
-let pointer: { at: number; sha: string | null; pending?: Promise<string | null> } = { at: 0, sha: null };
+type CoreMeta = Pick<Snapshot, "date" | "generatedAt">;
+interface DataPointer { coreP2?: CoreMeta & { version: string }; sha: string; published?: string; checked?: string }
+let pointer: { core?: CoreMeta; at: number; sha: string | null; pending?: Promise<string | null> } = { at: 0, sha: null };
 
 /** The data-live commit to read, or null to read the branch. Never throws. */
 export function liveCommit(now = Date.now()): Promise<string | null> {
@@ -44,16 +45,18 @@ export function liveCommit(now = Date.now()): Promise<string | null> {
   if (!conn || remoteBase() !== REMOTE_DEFAULT) return Promise.resolve(null);
   if (now - pointer.at < POINTER_TTL_MS) return Promise.resolve(pointer.sha);
   if (pointer.pending) return pointer.pending;
+  let core: CoreMeta | undefined;
   const pending = (async () => {
     try {
       const u = new URL(conn), token = u.searchParams.get("token");
       const res = await fetch(`${u.origin}${u.pathname}/item/dataLive`, { headers: token ? { authorization: `Bearer ${token}` } : {}, cache: "no-store", signal: AbortSignal.timeout(3000) });
       if (!res.ok) return null;
       const p = (await res.json()) as DataPointer;
+      if (p.coreP2?.date && p.coreP2.version && p.coreP2.version === process.env.PRIORS_CORE_VERSION && Number.isFinite(Date.parse(p.coreP2.generatedAt))) core = p.coreP2;
       const checked = Date.parse(p.checked ?? p.published ?? "");
       return /^[0-9a-f]{40}$/.test(p.sha ?? "") && Number.isFinite(checked) && Date.now() - checked < POINTER_STALE_MS ? p.sha : null;
     } catch { return null; }
-  })().then((sha) => { pointer = { at: Date.now(), sha }; return sha; });
+  })().then((sha) => { pointer = { at: Date.now(), sha, core }; return sha; });
   pointer = { ...pointer, pending };
   return pending;
 }
@@ -166,4 +169,24 @@ export async function loadMixLibrary(date?: string): Promise<MixLibrary | null> 
   if (own || !date) return own;
   const latest = await read("latest.library.json.gz");
   return latest?.date === date ? latest : null;
+}
+
+// Keep only one immutable response. A failed download falls through to the regular snapshot loader.
+let prepared: { sha: string; body: Promise<ArrayBuffer | null> } | undefined;
+export async function liveCore() {
+  const sha = await liveCommit(), meta = pointer.core;
+  if (!sha || pointer.sha !== sha || !meta) return null;
+  return { ...meta, body() {
+    if (prepared?.sha === sha) return prepared.body;
+    const body = fetchRemote("latest.core-p2.json.gz", sha).then(raw => {
+      if (!raw) return null;
+      const bytes = gunzipSync(raw);
+      return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length) as ArrayBuffer;
+    }).catch(() => null).then(bytes => {
+      if (!bytes && prepared?.body === body) prepared = undefined;
+      return bytes;
+    });
+    prepared = { sha, body };
+    return body;
+  } };
 }

@@ -22,7 +22,7 @@ const repoDir = () => path.join(cacheDir(), "live.git");
 const KEEP_DAYS = 3;
 
 type Env = Record<string, string | undefined>;
-function git(args: string[], opts: { input?: string; env?: Env; cwd?: string; timeout?: number } = {}): string {
+function git(args: string[], opts: { input?: string | Buffer; env?: Env; cwd?: string; timeout?: number } = {}): string {
   // A caller's git environment (a hook's GIT_DIR, GIT_EXEC_PATH) must not reach this repository.
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")));
   return execFileSync("git", args, { encoding: "utf8", input: opts.input, cwd: opts.cwd, timeout: opts.timeout ?? 120_000, stdio: ["pipe", "pipe", "pipe"], env: { ...env, GIT_DIR: repoDir(), ...opts.env } as unknown as NodeJS.ProcessEnv }).trim();
@@ -70,7 +70,7 @@ export interface PublishOut { sha: string; changed: boolean; files: string[]; by
  * and the intro cards, over whatever the branch held, less dated files older than three days. Pushes only when the
  * tree differs from what is live. Throws when the push fails after three tries.
  */
-export function publishLive(date: string, opts: { libraryBuiltAt?: number; workTree?: string; now?: number } = {}): PublishOut {
+export function publishLive(date: string, opts: { core?: { version: string; bytes: Buffer; date: string; generatedAt: string }; libraryBuiltAt?: number; workTree?: string; now?: number } = {}): PublishOut {
   const t0 = Date.now(), cwd = opts.workTree ?? process.cwd(), now = opts.now ?? Date.now();
   ensureLiveRepo();
   const prev = liveSha();
@@ -83,7 +83,15 @@ export function publishLive(date: string, opts: { libraryBuiltAt?: number; workT
     const intro = existsSync(path.join(cwd, "public/intro")) ? readdirSync(path.join(cwd, "public/intro")).filter((f) => !f.startsWith(".")).map((f) => `public/intro/${f}`) : [];
     const paths = [...add, ...intro];
     const shas = git(["hash-object", "-w", "--stdin-paths"], { input: paths.map((p) => path.join(cwd, p)).join("\n") + "\n" }).split("\n");
+    if (opts.core) {
+      paths.push("data/snapshots/latest.core-p2.json.gz");
+      shas.push(git(["hash-object", "-w", "--stdin"], { input: opts.core.bytes }));
+    }
     const info = paths.map((p, i) => `100644 ${shas[i]}\t${p}`);
+    if (opts.core) {
+      const meta = JSON.stringify({ latest: shas[0], version: opts.core.version, date: opts.core.date, generatedAt: opts.core.generatedAt });
+      info.push(`100644 ${git(["hash-object", "-w", "--stdin"], { input: meta })}\tcore-p2-meta`);
+    }
     // This branch is not the app: tell Vercel never to build it.
     info.push(`100644 ${git(["hash-object", "-w", "--stdin"], { input: '{ "ignoreCommand": "exit 0", "git": { "deploymentEnabled": false } }\n' })}\tvercel.json`);
     if (opts.libraryBuiltAt) info.push(`100644 ${git(["hash-object", "-w", "--stdin"], { input: `${opts.libraryBuiltAt}\n` })}\tlibrary-built-at`);
@@ -153,7 +161,11 @@ async function api(method: string, url: string, body?: unknown, retried = false)
 export async function pointSite(sha: string, published: string = new Date().toISOString()): Promise<void> {
   if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error("need a 40-character commit sha");
   if (process.env.PRIORS_POINTER === "off") return; // tests and dry runs publish to a local branch only
-  await api("PATCH", `/v1/edge-config/${EDGE_CONFIG()}/items`, { items: [{ operation: "upsert", key: "dataLive", value: { sha, published, checked: new Date().toISOString() } }] });
+  // Older publishers preserve unknown files. Only advertise a core built from this exact latest blob.
+  const raw = tryGit(["show", sha + ":core-p2-meta"]);
+  const meta = raw && JSON.parse(raw);
+  const coreP2 = meta && meta.latest === tryGit(["rev-parse", sha + ":data/snapshots/latest.json.gz"]) ? { version: meta.version, date: meta.date, generatedAt: meta.generatedAt } : undefined;
+  await api("PATCH", `/v1/edge-config/${EDGE_CONFIG()}/items`, { items: [{ operation: "upsert", key: "dataLive", value: { sha, published, coreP2, checked: new Date().toISOString() } }] });
 }
 /** Drops the CDN's copies of every answer made from the live data (src/lib/data-cache-tag.ts). */
 export async function purgeSite(): Promise<void> {
