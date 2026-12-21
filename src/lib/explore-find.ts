@@ -75,7 +75,7 @@ export const pct = (n: number) => `${n < 1 ? "<1" : Math.round(n)}%`;
 
 /** One piece of a card's weight bar. `tone` runs 1 (heaviest) down to 0.22; -1 marks the grey remainder. */
 export interface MixSegment { label: string; share: number; tone: number }
-/** The heaviest `max` benchmarks as indigo tones fading by rank (the way MixPie draws a mix), then the rest as one grey piece. */
+/** The heaviest `max` benchmarks as indigo tones fading by rank, then the rest as one grey piece. */
 export function mixSegments(parts: ExploreMixPart[], max = 5): MixSegment[] {
   const head = parts.slice(0, max), rest = parts.slice(max), rem = rest.reduce((t, x) => t + x.share, 0);
   const out = head.map((x, i): MixSegment => ({ label: `${x.name} ${pct(x.share)}`, share: x.share, tone: Math.max(0.22, 1 - (i / Math.max(1, head.length - 1)) * 0.78) }));

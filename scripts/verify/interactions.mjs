@@ -728,7 +728,7 @@ try {
       assert.equal(await c.locator(".cmp-board .cmp-line").count(), shared.length, "one line per shared model");
       assert.match(await c.locator(".cmp-lead").innerText(), /top 10/, "the headline names the top list");
       assert.match(await c.locator(".cmp-board .cmp-list-a .cmp-name").first().getAttribute("href") ?? "", /^\/models\//, "a model name opens its page");
-      assert.ok(await c.locator(".cmp-bf li").count() >= 1, "benchmark weights are listed");
+      assert.ok(await c.locator(".wdf-col li").count() >= 1, "benchmark weights are listed");
       const left = (await c.locator(".cmp-heads .cmp-card-title").first().innerText()).trim();
       await c.getByRole("button", { name: "Top 5", exact: true }).click();
       assert.equal(await rowsA.count(), 5, "Top 5 cuts the lists");
@@ -962,7 +962,7 @@ try {
       assert.equal(data(), 0, "a plain visit downloads the dataset");
       // The long list arrives when its tab opens.
       await c.getByRole("tab", { name: "Benchmarks" }).click();
-      await c.waitForFunction(() => document.querySelectorAll("#panel-benchmarks .mp-rows li").length >= 30, null, { timeout: 10000 });
+      await c.waitForFunction(() => document.querySelectorAll("#panel-benchmarks .eb-margins li").length >= 30, null, { timeout: 10000 });
       assert.equal(data(), 0, "opening the list downloads the dataset");
       // The header's own "About this score" icon is server drawn: it opens its note with the mix link and needs no dataset.
       await c.getByRole("button", { name: "About this score" }).click();
@@ -971,7 +971,7 @@ try {
       await c.keyboard.press("Escape");
       // A benchmark's details do need the dataset (a benchmark's "About <name>" button, not the page's own notes: the header's score and ranking, the efforts' best value).
       // A ranking of one published index has no strengths chart to carry one, so the charts do.
-      await c.getByRole("group", { name: "Shown as" }).getByRole("button", { name: "Charts" }).click();
+      await c.getByRole("combobox", { name: "Shown as" }).selectOption("charts");
       await c.getByRole("button", { name: /^About (?!(this (score|ranking)|these categories|best value)$)/ }).first().click();
       await c.locator("dialog.bench-dialog[open] h3", { hasText: "Top models" }).waitFor({ timeout: 30000 });
       assert.equal(data(), 1, "the details load the dataset once");
@@ -1010,7 +1010,7 @@ try {
       assert.equal(await selected(), "Where to run it");
       await c.locator("#panel-run [data-availability]").waitFor();
       await c.getByRole("tab", { name: "Effort and cost" }).click();
-      await c.locator('#panel-effort [role=img][aria-label*="against"] svg').first().waitFor({ timeout: 30000 });
+      await c.locator('#panel-effort svg[role=img][aria-label*="against"]').first().waitFor({ timeout: 30000 });
       assert.match(c.url(), /[?&]tab=effort/);
       // A category on the overview opens the benchmarks behind it, with the model's standing there.
       await c.getByRole("tab", { name: "Overview" }).click();
@@ -1018,7 +1018,7 @@ try {
       assert.equal(await selected(), "Benchmarks");
       assert.equal(await c.getByRole("combobox", { name: "Category" }).inputValue(), "coding");
       assert.match(await c.locator("[data-category-standing]").innerText(), /^#\d+ of \d+ in Coding/);
-      await c.waitForFunction(() => document.querySelectorAll("#panel-benchmarks .mp-rows li").length > 10);
+      await c.waitForFunction(() => document.querySelectorAll("#panel-benchmarks .eb-margins li").length > 10);
       // Pinned, the bar names the model, and a new tab starts at its top.
       await c.mouse.wheel(0, 3000);
       await c.locator(".mp-tabbar-lead").waitFor();

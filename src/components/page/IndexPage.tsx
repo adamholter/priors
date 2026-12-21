@@ -20,8 +20,7 @@ import { encodeIndices, PAGE_KEY, pageRef, prettyQuery } from "@/lib/url";
 import { ShareCards } from "../ShareCards";
 import { BuilderIcon, CompareIcon } from "../compare/icons";
 import { IconSettings } from "@tabler/icons-react";
-import { MixPie } from "../MixPie";
-import { benchmarkPath } from "@/lib/benchmark-slug";
+import { MixTiles, mixTiles } from "../MixTiles";
 import { pageRef as refForPage, threeDUrl } from "@/lib/compare-ref";
 import { useTripleD } from "@/lib/use-triple-d";
 import { everyVersion } from "@/lib/model-lineage";
@@ -136,7 +135,7 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
   const topIds = useMemo(() => firstIndex && firstResult ? [...new Set(rankingRows(firstResult.ranked, firstIndex).map((r) => r.model.id))].slice(0, 20) : [], [firstIndex, firstResult]);
   const viaNames = useMemo(() => firstIndex && firstResult ? [...new Set(rankingRows(firstResult.ranked, firstIndex).map((r) => r.model.name))].slice(0, 5) : [], [firstIndex, firstResult]);
   const topNames = useMemo(() => active && activeResult ? [...new Set(rankingRows(activeResult.ranked, active).map((r) => r.model.name))].slice(0, 5) : [], [active, activeResult]);
-  const footerMix = useMemo(() => activeResult ? [...activeResult.benchmarks].sort((a, b) => b.share - a.share).map((b) => ({ id: b.benchmark.id, name: b.benchmark.shortName ?? b.benchmark.name, share: b.share, ...(b.benchmark.sourceId === "import" ? {} : { href: benchmarkPath(b.benchmark.id) }) })) : [], [activeResult]);
+  const footerMix = useMemo(() => activeResult ? mixTiles(activeResult, snapshot) : [], [activeResult, snapshot]);
   // The editor autosaves what it shows, so a page opened through a link's overrides (hl, hv) must not turn editing on in place:
   // it reloads through the server path that ignores them (the saved page), keeping the tab.
   const toggleEditing = () => {
@@ -382,7 +381,7 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
           </div>
           {footerMix.length > 0 && <div className="grid gap-2 min-w-0">
             <p className="cap">{active?.name ?? "This index"} · {footerMix.length} benchmark{footerMix.length === 1 ? "" : "s"}</p>
-            <MixPie slices={footerMix} />
+            <MixTiles tiles={footerMix} />
           </div>}
           <details className="text-[12px] text-grey">
             <summary className="disclosure disclosure-inline hover:text-ink">Data as of {snapshot.date} · {footerSources.length} sources</summary>

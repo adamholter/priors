@@ -88,15 +88,6 @@
 
 /* why they differ, mirrored on the same split */
 .cmp-h2 { font: 500 24px var(--font-serif); text-align: center; margin: 44px 0 16px; }
-.cmp-bf { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.cmp-bf li { display: grid; grid-template-columns: minmax(0, 1fr) 220px minmax(0, 1fr); align-items: center; min-height: 28px; }
-.cmp-bf-cell { display: flex; align-items: center; gap: 8px; height: 22px; }
-.cmp-bf-a { flex-direction: row-reverse; }
-.cmp-bf-cell i { display: block; height: 100%; border-radius: 2px; min-width: 2px; }
-.cmp-bf-a i { background: var(--a); }
-.cmp-bf-b i { background: var(--b); }
-.cmp-bf-cell em { font: 500 12px var(--font-mono); font-style: normal; color: var(--ink-2); }
-.cmp-bf-name { text-align: center; font-size: 13px; color: var(--ink); padding: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .cmp-foot { max-width: 1160px; margin: 0 auto; padding: 20px 24px 8px; display: flex; justify-content: center; }
 .cmp-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
@@ -117,9 +108,6 @@
   .cmp-row { font-size: 13px; gap: 6px; }
   .cmp-rank { font-size: 13px; min-width: 16px; }
   .cmp-score, .cmp-away, .cmp-delta { display: none; }
-  .cmp-bf li { grid-template-columns: minmax(0, 1fr) 104px minmax(0, 1fr); }
-  .cmp-bf-name { font-size: 11.5px; white-space: normal; line-height: 1.2; padding: 0 6px; }
-  .cmp-bf-cell em { font-size: 11px; }
 }
 @media (prefers-reduced-motion: reduce) { .cmp-line, .cmp-row { transition: none; } }
 

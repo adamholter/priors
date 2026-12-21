@@ -14,6 +14,8 @@ export interface LabStanding {
   model: { id: string; name: string }; value: string;
   /** The lab ahead of it (absent when it leads), so a second place says who it trails. */
   ahead?: { labId: string; name: string; model: string; value: string };
+  /** For a lab that leads: the best lab below it, so a first place says who it beats. */
+  next?: { labId: string; name: string; model: string; value: string };
 }
 
 export interface LabSummary { id: string; name: string; color: string; models: number; ranked: number; best?: { rank: number; id: string; name: string }; open: number; latest?: { id: string; name: string; date: string }; leads: number }
@@ -87,11 +89,12 @@ function build(snapshot: Snapshot) {
       while (place > 1 && order[place - 2][1].value === value) place--;
       if (place > 3) return;
       const ahead = place > 1 ? order[place - 2] : undefined;
-      const tied = order.some(([other, o]) => other !== lab && o.value === value);
+      const tied = order.some(([other, o]) => other !== lab && o.value === value), below = order.slice(i + 1).find(([, o]) => o.value !== value);
+      const other = ([id, o]: (typeof order)[number]) => ({ labId: id, name: labName.get(id) ?? id, model: nameOf.get(o.model) ?? o.model, value: formatBenchValue(b, o.value) });
       const row: LabStanding = {
         benchmarkId: bid, name: b.shortName ?? b.name, category: categoryName(b.category), place, labs: top.size, ...(tied ? { tied } : {}),
         model: { id: model, name: nameOf.get(model) ?? model }, value: formatBenchValue(b, value),
-        ...(ahead ? { ahead: { labId: ahead[0], name: labName.get(ahead[0]) ?? ahead[0], model: nameOf.get(ahead[1].model) ?? ahead[1].model, value: formatBenchValue(b, ahead[1].value) } } : {}),
+        ...(ahead ? { ahead: other(ahead) } : below ? { next: other(below) } : {}),
       };
       (standings.get(lab) ?? standings.set(lab, []).get(lab)!).push(row);
     });

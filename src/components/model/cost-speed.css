@@ -1,0 +1,28 @@
+/* Cost and speed: one small chart per metric, efforts as columns. */
+.ec { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
+.ec h3 { font-size: 18px; line-height: 1.25; }
+.ec-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 48px; }
+.ec-step { margin: 0; min-width: 0; }
+.ec-step h3 .cap { margin-left: 8px; }
+.ec-plot { height: 168px; margin-top: 4px; }
+.ec-median { stroke: var(--grey); stroke-dasharray: 4 4; opacity: .7; }
+.ec-t { font-family: var(--font-sans); font-size: 11.5px; fill: var(--ink-2); }
+.ec-num { font-family: var(--font-mono); }
+.ec-grey { fill: var(--grey); font-size: 11px; }
+.ec-value { fill: var(--ink); paint-order: stroke; stroke: var(--bone); stroke-width: 4px; }
+
+.ec-one { list-style: none; margin: 0; padding: 0; }
+.ec-one > li { display: grid; grid-template-columns: 190px 128px minmax(0, 1fr) 210px; gap: 20px; align-items: center; min-height: 60px; }
+.ec-one > li > b { font-weight: 400; font-size: 24px; line-height: 1.1; white-space: nowrap; }
+.ec-one > li > .cap { text-align: right; }
+.ec-strip { position: relative; display: block; height: 28px; margin: 0 7px; }
+.ec-strip::before { content: ""; position: absolute; left: -7px; right: -7px; top: 50%; height: 1px; background: var(--hair); }
+.ec-strip > i { position: absolute; top: 50%; width: 14px; height: 14px; border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 0 2px var(--bone); }
+
+@media (max-width: 860px) {
+  .ec-steps { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .ec-one > li { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding-block: 10px; }
+  .ec-one .ec-strip { grid-column: 1 / -1; grid-row: 2; }
+  .ec-one > li > .cap { grid-column: 1 / -1; grid-row: 3; text-align: left; }
+  .ec-one > li > b { font-size: 21px; text-align: right; }
+}

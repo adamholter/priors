@@ -1,0 +1,102 @@
+/* Two models: the page split down the middle, one tint per half, everything mirrored from the seam. */
+.vs-split { --seam: 210px; position: relative; isolation: isolate; }
+.vs-split::before, .vs-split::after { content: ""; position: absolute; inset: 0 50% 0 0; z-index: -1; background: color-mix(in srgb, var(--ca) 9%, var(--bone)); }
+.vs-split::after { inset: 0 0 0 50%; background: color-mix(in srgb, var(--cb) var(--tb), var(--bone)); }
+.vs-in { max-width: 1100px; margin: 0 auto; padding: 40px 32px 72px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; }
+.vs-split h2 { font-size: 26px; line-height: 1.2; text-align: center; margin: 12px 0 8px; }
+.vs-split em { font: 400 13px var(--font-sans); color: var(--grey); }
+.vs-in > p.cap, .vs-lines > p.cap { text-align: center; justify-self: center; max-width: 70ch; }
+.vs-split :is(a, button):focus-visible { outline: 2px solid var(--indigo); outline-offset: 2px; }
+
+.vs-faces { display: grid; grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr); gap: 0 32px; align-items: center; }
+.vs-swap { grid-area: 1 / 2; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--hair); border-radius: 50%; background: var(--bone); color: var(--ink-2); }
+.vs-swap:hover { border-color: var(--ink); color: var(--ink); }
+.vs-face { grid-row: 1; display: flex; align-items: center; gap: 18px; min-width: 0; }
+.vs-face-a { grid-column: 1; flex-direction: row-reverse; text-align: right; }
+.vs-face-b { grid-column: 3; }
+.vs-name { font: 400 44px/1.08 var(--font-serif); letter-spacing: -.01em; text-align: inherit; }
+.vs-name:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
+.vs-name > span { white-space: nowrap; }
+.vs-name svg { display: inline-block; margin-left: 4px; color: var(--grey); vertical-align: middle; }
+.vs-standing { display: block; font-size: 12px; margin-top: 4px; width: fit-content; }
+.vs-face-a .vs-standing { margin-left: auto; }
+.vs-standing:hover { color: var(--ink); text-decoration: underline; }
+
+.vs-chart { margin: 0; min-width: 0; display: grid; gap: 14px; padding: 20px 24px 16px; border: 1px solid var(--hair); border-radius: 6px; background: var(--bone); }
+.vs-chart-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; font-size: 13px; }
+.vs-read { text-align: right; color: var(--ink-2); }
+.vs-seg { display: inline-flex; border: 1px solid var(--hair); border-radius: 5px; overflow: hidden; }
+.vs-seg button { min-height: 34px; padding: 0 16px; font-size: 13px; color: var(--ink-2); }
+.vs-seg button[aria-pressed="true"] { background: var(--ink); color: var(--bone); }
+.vs-plot { position: relative; height: 420px; touch-action: pan-y; }
+.vs-ground { opacity: .09; }
+.vs-grid { stroke: var(--hair-2); }
+.vs-t { font: 11.5px var(--font-sans); fill: var(--grey); }
+.vs-tn { font-family: var(--font-mono); font-size: 11px; }
+.vs-tname { font: 500 18px var(--font-serif); fill: var(--ink); }
+.vs-halo { paint-order: stroke; stroke: var(--bone); stroke-width: 4px; stroke-linejoin: round; }
+.vs-pareto { fill: none; stroke: var(--indigo); stroke-width: 1.5; opacity: .55; }
+.vs-ghost { fill: var(--grey); opacity: .35; }
+.vs-ghost[data-front] { opacity: .8; }
+.vs-ghost[data-on] { fill: var(--ink); opacity: 1; }
+.vs-join { stroke: var(--ink); stroke-width: 1.25; }
+.vs-pin { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; width: 40px; height: 40px; border: 2px solid; border-radius: 50%; background: var(--bone); pointer-events: none; }
+
+.vs-lines { display: grid; grid-template-columns: minmax(0, 1fr); }
+.vs-mirror { display: grid; grid-template-columns: minmax(0, 1fr) var(--seam) minmax(0, 1fr); align-items: center; min-height: 40px; }
+.vs-seam { text-align: center; font-size: 13.5px; line-height: 1.25; padding: 0 10px; min-width: 0; overflow-wrap: anywhere; }
+.vs-half { --room: 206px; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.vs-half-a { flex-direction: row-reverse; }
+.vs-half i { flex: none; height: 20px; min-width: 2px; width: calc((100% - var(--room) - 10px) * var(--f)); background: var(--cb); opacity: .3; border-radius: 0 2px 2px 0; transition: width .3s cubic-bezier(.2,.7,.2,1); }
+.vs-half-a i { background: var(--ca); border-radius: 2px 0 0 2px; }
+.vs-half[data-win] i { opacity: 1; }
+.vs-half[data-tie] i { opacity: .6; }
+.vs-half > span { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; }
+.vs-half-a > span { flex-direction: row-reverse; }
+.vs-half b { font-weight: 400; font-size: 14px; color: var(--ink-2); }
+.vs-half small { font-size: 14px; font-weight: 500; color: var(--ink); }
+.vs-half[data-win] b { color: var(--indigo); font-weight: 500; }
+.vs-big { min-height: 48px; }
+.vs-big .vs-half i { height: 28px; }
+.vs-big .vs-half b { font-size: 18px; }
+.vs-seam button { display: inline-grid; grid-template-columns: auto auto; column-gap: 5px; justify-content: center; align-items: center; min-height: 44px; }
+.vs-seam button small { grid-row: 2; grid-column: 1 / -1; font-size: 11px; color: var(--grey); }
+.vs-seam button:hover > span, .vs-seam a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.vs-seam svg { color: var(--grey); transition: transform .15s; }
+.vs-seam [aria-expanded="true"] > svg { transform: rotate(180deg); }
+.vs-benches { padding: 4px 0 18px; }
+.vs-small { min-height: 34px; }
+.vs-small .vs-half i { height: 10px; }
+.vs-small .vs-half b { font-size: 12.5px; }
+.vs-small .vs-seam { font-size: 12.5px; color: var(--ink-2); }
+
+@media (max-width: 1000px) {
+  .vs-split { --seam: 170px; }
+  .vs-name { font-size: 36px; }
+  .vs-big { min-height: 56px; }
+  .vs-half { --room: 100px; }
+  .vs-big .vs-half > span { flex-direction: column; align-items: flex-start; gap: 0; }
+  .vs-big .vs-half-a > span { align-items: flex-end; }
+  .vs-half small { font-size: 12.5px; }
+}
+/* On a phone the label sits over its pair of bars, which then meet at the middle of the page. */
+@media (max-width: 700px) {
+  .vs-in { padding: 24px 16px 48px; gap: 24px; }
+  .vs-faces { gap: 0 8px; align-items: start; }
+  .vs-face { flex-direction: column; gap: 8px; text-align: center; }
+  .vs-name { font-size: 23px; min-height: 32px; }
+  .vs-name svg { width: 14px; }
+  .vs-face .vs-standing { margin: 0 auto; padding: 8px; }
+  .vs-chart { padding: 12px 12px 8px; margin: 0 -6px; }
+  .vs-seg button { min-height: 44px; }
+  .vs-plot { height: 340px; }
+  .vs-tname { font-size: 16px; }
+  .vs-mirror { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 8px 0; row-gap: 4px; }
+  .vs-seam { grid-area: 1 / 1 / 2 / 3; padding: 0; }
+  .vs-half { --room: 88px; grid-row: 2; gap: 7px; }
+  .vs-big .vs-half b { font-size: 16px; }
+  .vs-seam button { grid-template-columns: auto auto auto; column-gap: 8px; width: 100%; }
+  .vs-seam button small { grid-row: auto; grid-column: auto; }
+  .vs-small .vs-seam a { display: inline-block; padding: 8px 0 4px; }
+}
+@media (prefers-reduced-motion: reduce) { .vs-half i, .vs-seam svg { transition: none; } }

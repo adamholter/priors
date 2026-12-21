@@ -1,0 +1,50 @@
+/* Why two rankings differ: the models that moved, then the chosen one on each side's benchmarks. */
+.wdf ul { list-style: none; margin: 0; padding: 0; }
+.wdf-a { --tone: var(--a); }
+.wdf-b { --tone: var(--b); }
+.wdf-none { text-align: center; margin-bottom: 20px; font-size: 14px; color: var(--ink-2); }
+.wdf-bench { font-size: 14px; line-height: 1.25; color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
+a.wdf-bench:hover { text-decoration: underline; text-underline-offset: 3px; }
+.wdf-weight { display: flex; align-items: center; gap: 8px; min-width: 0; padding-right: 46px; }
+.wdf-weight i { display: block; flex: none; height: 14px; min-width: 2px; border-radius: 2px; background: var(--tone); }
+.wdf-weight em { font-style: normal; font-size: 12px; color: var(--ink-2); margin-right: -46px; }
+
+/* movers */
+.wdf-movers { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin: 0 auto 28px; }
+.wdf-movers button { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; align-content: center; gap: 3px 9px; padding: 10px 12px; min-height: 60px; text-align: left; border: 1px solid var(--hair); border-radius: 6px; background: var(--white); font-size: 14px; line-height: 1.2; color: var(--ink); }
+.wdf-movers b { grid-column: 2; font-weight: 400; font-size: 12.5px; color: var(--ink-2); }
+.wdf-movers button:hover { border-color: var(--ink); }
+.wdf-movers button[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.wdf-head, .wdf-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 72px; }
+.wdf-head { margin-bottom: 10px; }
+.wdf-head > span { display: flex; align-items: baseline; gap: 16px; }
+.wdf-head > .wdf-a { justify-content: flex-end; }
+.wdf-head b { font-weight: 500; font-size: 44px; line-height: 1; letter-spacing: -.04em; }
+.wdf-head small { font: 500 18px/1.2 var(--font-serif); color: var(--ink-2); }
+.wdf-col li { display: grid; grid-template-columns: 92px minmax(0, 190px) minmax(0, 1fr); align-items: center; gap: 12px; min-height: 38px; }
+.wdf-col.wdf-a li { direction: rtl; }
+.wdf-col.wdf-a li > * { direction: ltr; }
+.wdf-col.wdf-a .wdf-place, .wdf-col.wdf-a .wdf-bench { text-align: right; }
+.wdf-col.wdf-a .wdf-weight { flex-direction: row-reverse; padding: 0 0 0 46px; }
+.wdf-col.wdf-a .wdf-weight em { margin: 0 0 0 -46px; }
+.wdf-col[data-weights] li { grid-template-columns: minmax(0, 190px) minmax(0, 1fr); }
+.wdf-place { font-size: 17px; font-weight: 600; white-space: nowrap; }
+.wdf-place[data-top] { color: var(--indigo); }
+.wdf-place small { font-weight: 400; font-size: 11.5px; color: var(--grey); }
+
+@media (max-width: 1080px) { .wdf-movers { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 900px) {
+  .wdf-col li, .wdf-col[data-weights] li { grid-template-columns: minmax(0, 1fr); gap: 3px; padding: 9px 0; }
+  .wdf-col .wdf-weight i { height: 8px; }
+}
+@media (max-width: 700px) {
+  .wdf-movers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wdf-head, .wdf-cols { column-gap: 28px; }
+  .wdf-head > span { flex-direction: column; align-items: flex-end; gap: 2px; }
+  .wdf-head > .wdf-a { flex-direction: column-reverse; }
+  .wdf-head > .wdf-b { align-items: flex-start; }
+  .wdf-head b { font-size: 34px; }
+  .wdf-head > .wdf-a > b { order: -1; }
+  .wdf-head small { font-size: 15px; }
+  .wdf-bench { font-size: 13px; }
+}

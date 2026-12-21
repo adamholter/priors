@@ -1,0 +1,54 @@
+/* Where a lab places: a row per subject, a square per benchmark. */
+.ls { display: grid; gap: 14px; min-width: 0; color: var(--ink); }
+.ls ul { list-style: none; margin: 0; padding: 0; }
+.ls button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.ls a { text-decoration: none; }
+.ls a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.ls-cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ls-dim { color: var(--grey); }
+.ls-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; }
+.ls-head h2 { font-size: 24px; line-height: 1.2; }
+.ls-sq { display: block; width: 14px; height: 14px; flex: none; background: var(--c); }
+.ls-sq[data-p="2"] { background: color-mix(in srgb, var(--c) 48%, var(--bone)); }
+.ls-sq[data-p="3"] { background: color-mix(in srgb, var(--c) 20%, var(--bone)); }
+.ls-key { display: flex; gap: 20px; font-size: 13px; }
+.ls-key button { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+.ls-key .num { color: var(--grey); }
+.ls-key button[aria-pressed="false"] { opacity: .4; text-decoration: line-through; }
+.ls-key button:disabled { opacity: .3; cursor: default; }
+.ls-how { font-size: 13px; color: var(--ink-2); }
+.ls-how summary { min-height: 36px; color: var(--grey); }
+.ls-how p { max-width: 70ch; line-height: 1.55; }
+
+/* subjects */
+.ls-now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-height: 22px; font-size: 13.5px; margin: 0; }
+.ls-now b { font-weight: 500; }
+.ls-subjects { border-top: 1px solid var(--hair); }
+.ls-subjects > li { border-bottom: 1px solid var(--hair-2); }
+.ls-subject { display: grid; grid-template-columns: 200px minmax(0, 1fr) 40px; gap: 20px; align-items: center; width: 100%; min-height: 44px; text-align: left; }
+.ls-subject:hover .ls-cat { text-decoration: underline; text-underline-offset: 3px; }
+.ls-cat { font-size: 14px; }
+/* One size for every row, small enough that the longest row stays on one line. */
+.ls-squares { display: flex; flex-wrap: wrap; gap: 3px; padding: 8px 0; container-type: inline-size; }
+.ls-squares .ls-sq { width: min(16px, calc(100cqw / var(--most) - 3.1px)); height: auto; aspect-ratio: 1; }
+.ls-squares .ls-sq[data-on] { outline: 2px solid var(--indigo); outline-offset: 1px; }
+.ls-count { font-size: 15px; font-weight: 500; text-align: right; }
+.ls-benches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 48px; padding: 4px 0 20px !important; }
+.ls-benches li { display: grid; grid-template-columns: 10px minmax(0, 1.4fr) minmax(0, 1fr) 64px 74px; gap: 12px; align-items: center; min-height: 34px; font-size: 13px; }
+.ls-benches .ls-sq { width: 10px; height: 10px; }
+.ls-benches .num { text-align: right; font-size: 12.5px; }
+.ls-other { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+
+@media (hover: none) { .ls-now { display: none !important; } }
+@media (max-width: 1000px) { .ls-benches { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) {
+  .ls-squares .ls-sq { width: 16px; }
+  .ls-head { display: grid; }
+  .ls-key button { min-height: 44px; }
+  .ls-subject { grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 8px 0; }
+  .ls-squares { grid-area: 2 / 1 / 3 / 3; padding: 6px 0; }
+  .ls-count { grid-area: 1 / 2; }
+  .ls-now { min-height: 44px; }
+  .ls-benches li { grid-template-columns: 10px minmax(0, 1fr) auto auto; min-height: 44px; gap: 10px; }
+  .ls-model { display: none; }
+}

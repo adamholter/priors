@@ -6,13 +6,13 @@ import { LabLogo } from "@/components/LabLogo";
 import { Empty, IconBtn, SortButton } from "@/components/model/directory-ui";
 import { ModelTable } from "@/components/model/ModelTable";
 import { dateText, modelView, nextOrder, NO_FILTERS, RANK_ORDER, type Filters, type ModelSort, type Order } from "@/lib/model-list";
-import type { LabPageData, LabStanding, LabSummary } from "@/lib/lab-page";
+import type { LabPageData, LabSummary } from "@/lib/lab-page";
 import { labPath } from "@/lib/lab-path";
+import { LabStandings } from "./LabStandings";
 import "@/components/model/models.css";
 import "./labs.css";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
-const ordinal = (n: number) => ["", "First", "Second", "Third"][n] ?? `#${n}`;
 
 /** The lab's name and facts, with its best-ranked model at the right the way a model page shows its score. */
 function Header({ lab, indexName }: { lab: LabSummary; indexName: string }) {
@@ -73,46 +73,6 @@ function Models({ data }: { data: LabPageData }) {
   );
 }
 
-const SHOWN = 12;
-
-function StandingRow({ s }: { s: LabStanding }) {
-  return (
-    <li className="lab-st">
-      <Link href={`/benchmarks/${encodeURIComponent(s.benchmarkId)}` as "/"} prefetch={false} className="lab-st-bench">
-        <span className="lab-st-name md-trunc">{s.name}</span>
-        <span className="cap">{s.category} · {s.labs} labs</span>
-      </Link>
-      <Link href={`/models/${encodeURIComponent(s.model.id)}` as "/"} prefetch={false} className="lab-st-model md-trunc">{s.model.name}</Link>
-      <span className="lab-st-value num">{s.value}{s.tied && <span className="cap"> tied</span>}</span>
-      {s.ahead && <span className="lab-st-ahead cap md-trunc">behind <Link href={labPath(s.ahead.labId) as "/"} prefetch={false} className="hover:text-ink">{s.ahead.name}</Link> ({s.ahead.model}, {s.ahead.value})</span>}
-    </li>
-  );
-}
-
-/** Benchmarks where the lab's best model beats every other lab's best, then where it is second or third. */
-function Standings({ standings, name }: { standings: LabStanding[]; name: string }) {
-  const counts = [1, 2, 3].map((p) => standings.filter((s) => s.place === p).length);
-  const [place, setPlace] = useState(() => (counts.findIndex((n) => n > 0) + 1) || 1);
-  const [all, setAll] = useState(false);
-  const rows = standings.filter((s) => s.place === place), shown = all ? rows : rows.slice(0, SHOWN);
-  if (!standings.length) return null;
-  return (
-    <section className="lab-section" aria-labelledby="lab-standings">
-      <div className="lab-section-head">
-        <div>
-          <h2 id="lab-standings" className="text-[24px] leading-tight">Where {name} places</h2>
-          <p className="text-[13.5px] text-ink-2 mt-1 max-w-[70ch]">Each lab&apos;s best model on each benchmark, any reasoning effort, against every other lab&apos;s best. Current boards with four or more labs; cost, speed, reliability and safety boards are left out.</p>
-        </div>
-        <div className="seg md-segtext" role="group" aria-label="Place">
-          {[1, 2, 3].map((p) => <button key={p} type="button" aria-pressed={place === p} disabled={!counts[p - 1]} onClick={() => { setPlace(p); setAll(false); }}>{ordinal(p)}<span className="num">{counts[p - 1]}</span></button>)}
-        </div>
-      </div>
-      <ul className="lab-st-list">{shown.map((s) => <StandingRow key={s.benchmarkId} s={s} />)}</ul>
-      {rows.length > SHOWN && <button type="button" className="disclosure lab-more" aria-expanded={all} onClick={() => setAll((a) => !a)}>{all ? "Show fewer" : `Show all ${rows.length}`}</button>}
-    </section>
-  );
-}
-
 /** The other labs with a ranked model, best first, so one lab's page leads to the next. */
 function Peers({ peers, current }: { peers: LabSummary[]; current: string }) {
   const others = peers.filter((p) => p.id !== current);
@@ -133,7 +93,7 @@ export function LabPage({ data }: { data: LabPageData }) {
     <div className="lab-page grid gap-12">
       <Header lab={data.lab} indexName={data.indexName} />
       <Models data={data} />
-      <Standings standings={data.standings} name={data.lab.name} />
+      <LabStandings standings={data.standings} lab={data.lab} />
       <Peers peers={data.peers} current={data.lab.id} />
     </div>
   );

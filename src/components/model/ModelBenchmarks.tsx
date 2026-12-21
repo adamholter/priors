@@ -10,19 +10,20 @@ import { InfoIcon } from "../BenchmarkInfo";
 import { CONTAIN_AXIS_LABELS, insideLabels, useChartPalette, useEChart } from "../chart/echarts";
 import { escapeSvg as esc } from "../chart/export-frame";
 import { NearView } from "../near-view";
+import { BenchMargins } from "./BenchMargins";
 import { FieldStrip, type StripPoint } from "./FieldStrip";
 import { EffortRows } from "./ModelEfforts";
 import { ModelStrengths } from "./ModelStrengths";
-import { PlaceRows } from "./PlaceRows";
+import "./every-benchmark.css";
 
 export interface BenchFilter { scope: "current" | "mix" | "all"; cat: string; weakest: boolean; charts: boolean }
 export const FIRST_FILTER: BenchFilter = { scope: "current", cat: "all", weakest: false, charts: false };
 
 type Bench = Pick<Benchmark, "unit" | "higherIsBetter" | "name" | "effortBasis">;
 const fmt = (b: Pick<Bench, "unit">, v: number) => fmtValue(b.unit, v);
-type Color = { lab: string; name: (id: string) => string };
-type Item = EndBench & { b: ViewBenchmark; field: ViewField; mix: boolean };
-const ROWS = 30, CARDS = 12;
+export type Color = { lab: string; name: (id: string) => string };
+export type Item = EndBench & { b: ViewBenchmark; field: ViewField; mix: boolean };
+const ROWS = 40, CARDS = 12;
 
 /** The rest of the model's benchmarks. A page drawn on the server fetches them once the tab that lists them is opened. */
 function useOthers(data: ViewField | undefined, url: string, wanted: boolean) {
@@ -40,7 +41,7 @@ function useOthers(data: ViewField | undefined, url: string, wanted: boolean) {
 
 /**
  * The model's benchmarks: its shape across this ranking's (`ModelStrengths`), then every benchmark that measured it, filtered and
- * ordered, as one line each or as charts.
+ * ordered, as one line each with its gap to the nearest rival (`BenchMargins`) or as charts.
  */
 export function ModelBenchmarks({ view, othersUrl, open, filter, setFilter, color, onInfo }: { view: ModelView; othersUrl: string; /** The tab has been opened. */ open: boolean; filter: BenchFilter; setFilter: (f: BenchFilter) => void; color: Color; onInfo: (id: string) => void }) {
   const { field, strengths, model, domains } = view;
@@ -62,24 +63,25 @@ export function ModelBenchmarks({ view, othersUrl, open, filter, setFilter, colo
   const at = domains?.axes.findIndex((a) => a.id === `cat:${cat}`) ?? -1;
   const loading = !others.field && view.others > 0 && scope !== "mix";
   const plan = view.costBasis === "subscription";
-  const seg = <T,>(label: string, value: T, choices: [string, T][], pick: (v: T) => void) => <div className="mp-seg" role="group" aria-label={label}>{choices.map(([name, v]) => <button key={name} type="button" aria-pressed={value === v} onClick={() => pick(v)}>{name}</button>)}</div>;
   return <>
     {strengths && <ModelStrengths data={strengths} labColors={view.labColors} onInfo={onInfo} />}
-    <section className="grid gap-4" aria-label="Every benchmark">
-      <div className="mp-head"><h2>Every benchmark</h2><span className="cap">{loading ? "" : `${rows.length} of ${view.measured}`}</span></div>
-      <div className="mp-tools">
-        {seg("Which benchmarks", scope, [["Current", "current"], ["In this ranking", "mix"], ["All", "all"]], (v) => set({ scope: v as BenchFilter["scope"] }))}
-        {seg("Order", weakest, [["Best first", false], ["Weakest first", true]], (v) => set({ weakest: v }))}
-        {seg("Shown as", charts, [["List", false], ["Charts", true]], (v) => set({ charts: v }))}
-        <select aria-label="Category" value={cat} onChange={(e) => set({ cat: e.target.value })} className="mp-select"><option value="all">Every category</option>{cats.map((c) => <option key={c} value={c}>{categoryName(c)}</option>)}</select>
+    <section className="eb" aria-label="Every benchmark">
+      <div className="eb-head">
+        <h2>Every benchmark</h2>
+        {at >= 0 ? <span className="cap" data-category-standing title={`Beats ${(domains!.me[at].value ?? 0).toFixed(0)}% of models on average across ${domains!.rows[at].n} benchmarks`}>#{domains!.rows[at].rank} of {domains!.rows[at].of} in {categoryName(cat)}</span> : <span className="cap">{loading ? "" : `${rows.length} of ${view.measured}`}</span>}
+        <div className="eb-filters">
+          <select aria-label="Which benchmarks" value={scope} onChange={(e) => set({ scope: e.target.value as BenchFilter["scope"] })}><option value="current">Current</option><option value="mix">In this ranking</option><option value="all">All, with old versions</option></select>
+          <select aria-label="Category" value={cat} onChange={(e) => set({ cat: e.target.value })}><option value="all">Every category</option>{cats.map((c) => <option key={c} value={c}>{categoryName(c)}</option>)}</select>
+          <select aria-label="Order" value={weakest ? "weak" : "best"} onChange={(e) => set({ weakest: e.target.value === "weak" })}><option value="best">Best first</option><option value="weak">Weakest first</option></select>
+          <select aria-label="Shown as" value={charts ? "charts" : "list"} onChange={(e) => set({ charts: e.target.value === "charts" })}><option value="list">List</option><option value="charts">Charts</option></select>
+        </div>
       </div>
-      {at >= 0 && <p className="text-[13px] text-ink-2" data-category-standing>#{domains!.rows[at].rank} of {domains!.rows[at].of} in {categoryName(cat)}, beating {(domains!.me[at].value ?? 0).toFixed(0)}% of models on average across {domains!.rows[at].n} benchmarks.</p>}
       {charts && plan && <p className="cap">Cost per task is what a subscriber pays: the model&rsquo;s plan price, a share of API price. Models no plan sells are at API price.</p>}
       {charts ? <div className="grid gap-8 lg:grid-cols-2">{shown.map((x) => <BenchCard key={x.id} b={x.b} view={x.field} modelId={model.id} color={{ lab: color.lab, name: (id) => x.field.names[id] ?? color.name(id) }} plan={plan} onInfo={() => onInfo(x.id)} />)}</div>
-        : <PlaceRows rows={shown} color={color.lab} label="Benchmarks" />}
+        : shown.length > 0 && <BenchMargins rows={shown} modelId={model.id} color={color} />}
       {loading && <p role="status" className="cap">{others.failed ? <>Could not load the rest. <button type="button" className="underline" onClick={others.retry}>Retry</button></> : "Loading benchmarks…"}</p>}
       {!loading && !rows.length && <p className="cap">No benchmarks here.</p>}
-      {rows.length > shown.length && <button type="button" className="btn-quiet justify-self-start max-sm:min-h-[44px]" onClick={() => setMore({ key, n: (more.key === key ? more.n : 0) + step * 2 })}>Show more</button>}
+      {rows.length > shown.length && <button type="button" className="btn-quiet eb-more" onClick={() => setMore({ key, n: (more.key === key ? more.n : 0) + (charts ? step * 2 : rows.length) })}>{charts ? "Show more" : `Show all ${rows.length}`}</button>}
     </section>
   </>;
 }

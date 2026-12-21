@@ -57,41 +57,6 @@
 .mp-cat-track b { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--ink); opacity: .45; }
 .mp-cat-track i { position: absolute; top: 0; bottom: 0; border-radius: 2px; }
 
-/* Filters */
-.mp-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.mp-seg { display: inline-flex; border: 1px solid var(--hair); border-radius: 5px; overflow: hidden; }
-.mp-seg button { min-height: 32px; padding: 0 12px; font-size: 12.5px; color: var(--ink-2); white-space: nowrap; }
-.mp-seg button[aria-pressed="true"] { background: var(--ink); color: var(--bone); }
-.mp-select { min-height: 34px; max-width: 100%; padding: 0 8px; border: 1px solid var(--hair); border-radius: 5px; background-color: var(--bone); font-size: 12.5px; color: var(--ink-2); }
-@media (max-width: 639px), (pointer: coarse) { .mp-seg button, .mp-select { min-height: 44px; } }
-
-/* Price per million tokens: a tick at API list price, each plan's mark where its allowance puts the same tokens, a line for the saving */
-.mp-price { display: grid; container-type: inline-size; }
-.mp-price-row { display: grid; grid-template-columns: minmax(0, 250px) minmax(60px, 1fr) 80px 92px; align-items: center; column-gap: 16px; min-height: 46px; font-size: 13.5px; }
-.mp-price li > .cap { display: block; padding-bottom: 8px; }
-.mp-price-row.mp-price-cap { min-height: 24px; font-size: 11px; white-space: nowrap; }
-.mp-price-cap span { text-align: right; }
-.mp-price-name { display: grid; min-width: 0; line-height: 1.3; }
-.mp-price-track { position: relative; height: 16px; margin: 0 6px; }
-.mp-price-track::before { content: ""; position: absolute; left: 0; right: 0; top: 7.5px; height: 1px; background: var(--hair-2); }
-.mp-price-track i { position: absolute; }
-.mp-price-line { top: 7px; height: 2px; opacity: .55; }
-.mp-price-ref { top: 3px; width: 2px; height: 10px; margin-left: -1px; background: var(--grey); }
-.mp-price-dot { top: 2.5px; width: 11px; height: 11px; margin-left: -5.5px; border-radius: 50%; }
-.mp-price-usd, .mp-price-x { text-align: right; font-size: 12.5px; white-space: nowrap; }
-.mp-price-x.cap { font-size: 11px; }
-@container (max-width: 520px) {
-  .mp-price-row { grid-template-columns: minmax(0, 1fr) 62px 88px; column-gap: 8px; padding: 5px 0; }
-  .mp-price-track { grid-row: 2; grid-column: 1 / -1; }
-  .mp-price-cap > span:nth-child(-n + 2) { display: none; }
-  .mp-price-cap > span:nth-child(3) { grid-column: 2; }
-}
-
-/* API providers */
-.mp-provider { display: grid; grid-template-columns: minmax(0, 1fr) 140px 56px 56px; align-items: baseline; gap: 12px; padding: 6px 0; font-size: 13px; }
-li.mp-provider { border-bottom: 1px solid var(--hair); }
-li.mp-provider:last-child { border-bottom: 0; }
-.mp-provider.mp-provider-cap { font-size: 11px; border-bottom: 1px solid var(--hair); }
-.mp-provider > :not(:first-child) { text-align: right; font-size: 12px; white-space: nowrap; }
-.mp-provider-cap > :not(:first-child) { font-size: 11px; }
-@media (max-width: 520px) { .mp-provider { grid-template-columns: minmax(0, 1fr) 104px 40px 36px; gap: 8px; } }
+/* The field as ticks (FieldTicks) */
+.mp-ticks { position: absolute; left: 0; top: 50%; width: 100%; height: 12px; margin-top: -6px; overflow: visible; }
+.mp-ticks path { stroke: var(--grey); stroke-width: 1.5; opacity: .45; }

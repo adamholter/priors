@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import type { Snapshot } from "@/data/types";
-import { biggestGaps, mixRows, pairUp, topOverlap, type MixRow, type Placed } from "@/lib/compare";
+import { biggestGaps, mixRows, pairUp, topOverlap, type Placed } from "@/lib/compare";
 import { compareUrl } from "@/lib/compare-ref";
 import { prettyQuery, encodeIndex } from "@/lib/url";
 import { track } from "@/lib/analytics";
@@ -10,6 +10,7 @@ import { LabLogo } from "../LabLogo";
 import { markColor, useChartPalette } from "../chart/echarts";
 import { rankSide, type Choice } from "./choice";
 import { SidePicker, type Sources } from "./SidePicker";
+import { WhyDiffer } from "./WhyDiffer";
 import "./compare.css";
 import { copyLink } from "@/lib/short-link";
 
@@ -18,9 +19,9 @@ export const TOPS = [5, 10, 20] as const;
 /** The address that reopens this comparison. */
 export const compareHref = (a?: Choice, b?: Choice, opts: { top?: number; same?: boolean } = {}) => compareUrl(a?.ref, b?.ref, opts);
 
-type Logo = (labId: string, size?: number) => ReactNode;
+export type Logo = (labId: string, size?: number) => ReactNode;
 
-/** The two rankings as a face-off: the page splits down the middle, one ranking per half, with lines across the seam and each mix as mirrored bars. */
+/** The two rankings as a face-off: the page splits down the middle, one ranking per half, with lines across the seam and, under them, the models that moved and why. */
 export function Compare({ snapshot, a, b, onA, onB, sources, top, onTop, same, onSame, onSwap, labs, note }: {
   snapshot: Snapshot; a?: Choice; b?: Choice; onA: (c: Choice) => void; onB: (c: Choice) => void; sources: Sources;
   top: number; onTop: (n: number) => void; same: boolean; onSame: (v: boolean) => void; onSwap: () => void; labs: Map<string, string>;
@@ -58,7 +59,7 @@ export function Compare({ snapshot, a, b, onA, onB, sources, top, onTop, same, o
           </div>
           <Board pa={c.pa} pb={c.pb} n={c.n} byId={c.byId} logo={logo} />
           <h2 className="cmp-h2">Why they differ</h2>
-          <Butterfly rows={c.mix} names={{ a: a!.title, b: b!.title }} />
+          <WhyDiffer rows={c.mix} snapshot={snapshot} a={a!} b={b!} pa={c.pa} pb={c.pb} top={c.n} logo={logo} />
         </>}
       </div>
     </div>
@@ -108,16 +109,6 @@ function Board({ pa, pb, n, byId, logo }: { pa: Placed[]; pb: Placed[]; n: numbe
     </svg>
     <ol className="cmp-list cmp-list-b" style={{ height: h }}>{rb.map((p, i) => row("b", p, i))}</ol>
   </section>;
-}
-
-/** Why they differ: each benchmark once, the first ranking's share growing left from the seam and the second's growing right. Up to fourteen, then the rest together. */
-function Butterfly({ rows, names }: { rows: MixRow[]; names: { a: string; b: string } }) {
-  const sorted = [...rows].sort((x, y) => Math.max(y.a, y.b) - Math.max(x.a, x.b));
-  const cut = sorted.length > 14 ? 12 : 14, shown = sorted.slice(0, cut), rest = sorted.slice(cut);
-  const all = rest.length ? [...shown, { id: "rest", name: `${rest.length} more`, a: rest.reduce((s, r) => s + r.a, 0), b: rest.reduce((s, r) => s + r.b, 0) }] : shown;
-  const max = Math.max(1, ...all.flatMap((r) => [r.a, r.b]));
-  const bar = (v: number, side: "a" | "b", r: MixRow) => <span className={`cmp-bf-cell cmp-bf-${side}`}>{v > 0 && <><i style={{ width: `${(v / max) * 100}%` }} title={`${r.name}: ${Math.round(v)}% of ${names[side]}`} /><em className="num">{Math.round(v)}%</em></>}</span>;
-  return <ul className="cmp-bf" aria-label={`Benchmark weights: ${names.a} on the left, ${names.b} on the right`}>{all.map((r) => <li key={r.id}>{bar(r.a, "a", r)}<span className="cmp-bf-name" title={r.name}>{r.name}</span>{bar(r.b, "b", r)}</li>)}</ul>;
 }
 
 function Actions({ a, b }: { a: Choice; b: Choice }) {

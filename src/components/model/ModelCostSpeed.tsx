@@ -1,105 +1,91 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
-import type { EChartsOption } from "echarts";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { money } from "@/lib/metrics";
+import { effortIdx } from "@/lib/model-efforts";
 import type { CostRow, ModelView } from "@/lib/model-view";
-import { CONTAIN_AXIS_LABELS, insideLabels, useChartPalette, useEChart } from "../chart/echarts";
-import { FieldStrip, type StripPoint } from "./FieldStrip";
-import { NearView } from "../near-view";
-import { escapeSvg as esc } from "../chart/export-frame";
+import { FieldTicks } from "./FieldTicks";
+import "./cost-speed.css";
 
-type Metric = { id: string; title: string; better: "lower" | "higher"; word: string; log: boolean; fmt: (v: number) => string; tick?: (v: number) => string; of: (r: CostRow) => number | undefined };
+type Metric = { id: string; title: string; better: "lower" | "higher"; word: string; log: boolean; fmt: (v: number) => string; of: (r: CostRow) => number | undefined };
 
 const secs = (v: number) => (v >= 60 ? `${(v / 60).toFixed(v >= 600 ? 0 : 1)} min` : `${v.toFixed(v >= 10 ? 0 : 1)}s`);
-const tokens = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}k` : `${Math.round(v)}`);
-const effortOf = (r: CostRow) => (r.effort === "default" ? "" : r.effort);
+const tokens = (v: number) => (v >= 1e6 ? `${+(v / 1e6).toFixed(1)}M` : v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}k` : `${Math.round(v)}`);
+/** Three digits below ten cents, so neighbouring efforts do not print the same cost. */
+const cents = (v: number) => (v >= 0.1 ? money(v) : `$${v >= 0.01 ? v.toFixed(3) : v.toPrecision(2)}`);
+const positive = (v: number | undefined) => (v && v > 0 ? v : undefined);
+const effortName = (r: CostRow) => (r.effort === "default" ? "" : r.effort);
+const median = (list: number[]) => { if (!list.length) return undefined; const s = [...list].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+/** Position of a value between two ends, 0 to 1, on a linear or log scale. */
+const scale = (lo: number, hi: number, log: boolean) => { const f = log ? Math.log10 : (v: number) => v, a = f(lo), b = f(hi); return (v: number) => (b === a ? 0.5 : (f(v) - a) / (b - a)); };
+
+const SCORE: Metric = { id: "score", title: "Index score", better: "higher", word: "highest", log: false, fmt: (v) => v.toFixed(1), of: (r) => r.score };
+const metricsOf = (floor: number): Metric[] => [
+  // A free tier has no place on a log axis; it sits on the floor left of the cheapest paid cost.
+  { id: "cost", title: "Cost per task", better: "lower", word: "cheapest", log: true, fmt: (v) => (v === floor ? "free" : cents(v)), of: (r) => (r.costUsd === 0 ? floor : positive(r.costUsd)) },
+  { id: "tpt", title: "Time per task", better: "lower", word: "quickest", log: false, fmt: secs, of: (r) => r.tpt },
+  { id: "speed", title: "Output speed", better: "higher", word: "fastest", log: false, fmt: (v) => `${Math.round(v)} tok/s`, of: (r) => positive(r.speed) },
+  { id: "latency", title: "Time to first token", better: "lower", word: "quickest", log: true, fmt: secs, of: (r) => positive(r.latency) },
+  { id: "tokens", title: "Output tokens per task", better: "lower", word: "fewest", log: true, fmt: tokens, of: (r) => positive(r.tokens) },
+];
+
+/** One value per other model: its best-scoring effort that has the metric. */
+function fieldOf(rows: CostRow[], modelId: string, of: Metric["of"]) {
+  const seen = new Set<string>(), out: number[] = [];
+  for (const r of rows) { if (r.modelId === modelId || seen.has(r.modelId)) continue; const v = of(r); if (v == null) continue; seen.add(r.modelId); out.push(v); }
+  return out;
+}
 
 /**
- * What the model costs and how fast it is, against every ranked model: index score against cost
- * per task for each of its efforts, then one field strip per metric (cost, time per task, output
- * speed, time to first token, output tokens) with its value and place. Metrics nobody measured
- * for this model are named rather than hidden.
+ * What each effort buys: index score, cost and speed as one small chart per metric, all on the same evenly spaced effort columns,
+ * with the field's median behind. A model with one effort gets each value on the field instead. Metrics nobody measured are named rather than hidden.
  */
 export function ModelCostSpeed({ data, modelId, name, color }: { data: ModelView["cost"]; modelId: string; name: string; color: string }) {
-  const { rows, floor, hasFree, models, timeNote, apiDefaultEffort, fallback } = data;
-  const metrics = useMemo<Metric[]>(() => [
-    // A free tier has no place on a log axis; it sits on the floor left of the cheapest paid cost.
-    { id: "cost", title: "Cost per task", better: "lower", word: "cheapest", log: true, fmt: (v) => (v === floor ? "free" : money(v)), tick: money, of: (r) => (r.costUsd === 0 ? floor : r.costUsd && r.costUsd > 0 ? r.costUsd : undefined) },
-    { id: "tpt", title: "Time per task", better: "lower", word: "quickest", log: false, fmt: secs, of: (r) => r.tpt },
-    { id: "speed", title: "Output speed", better: "higher", word: "fastest", log: false, fmt: (v) => `${Math.round(v)} tok/s`, tick: (v) => `${Math.round(v)}`, of: (r) => (r.speed && r.speed > 0 ? r.speed : undefined) },
-    { id: "latency", title: "Time to first token", better: "lower", word: "quickest", log: true, fmt: secs, of: (r) => r.latency },
-    { id: "tokens", title: "Output tokens per task", better: "lower", word: "fewest", log: true, fmt: tokens, of: (r) => r.tokens },
-  ], [floor]);
-  const mineAll = useMemo(() => rows.filter((r) => r.modelId === modelId), [rows, modelId]);
-  const has = metrics.filter((m) => mineAll.some((r) => m.of(r) != null)), missing = metrics.filter((m) => !has.includes(m));
-  const withCost = mineAll.some((r) => r.costUsd != null && r.costUsd >= 0);
-  return (
-    <section className="grid gap-4">
-      <div className="flex items-baseline justify-between border-b hairline pb-2"><h2 className="text-[26px]">Cost and speed</h2><span className="cap">{models ? `against ${models} ranked models` : ""}</span></div>
-      {withCost && <NearView height={300}><ScoreCost rows={rows} floor={floor} hasFree={hasFree} modelId={modelId} color={color} /></NearView>}
-      {has.length > 0 && <div className="grid gap-x-8 gap-y-6 lg:grid-cols-2">{has.map((m) => <MetricCard key={m.id} m={m} ranked={rows} mine={mineAll} modelId={modelId} color={color} />)}</div>}
-      {fallback && withCost && <p className="cap">Cost per task from Artificial Analysis: T3 Code has no cost for {name} yet.</p>}
-      {has.some((m) => m.id === "tpt") && timeNote && <p className="cap">Time per task: {timeNote}.</p>}
-      {apiDefaultEffort && <p className="cap" data-api-default-effort>API default effort: {apiDefaultEffort}, per Artificial Analysis.</p>}
-      {missing.length > 0 && <p className="cap">Not measured for {name}: {missing.map((m) => m.title.toLowerCase()).join(", ")}{missing.some((m) => m.id === "cost") ? " (no published API price yet)" : ""}.</p>}
-    </section>
-  );
+  const { rows, floor, models, timeNote, apiDefaultEffort, fallback } = data;
+  const metrics = useMemo(() => metricsOf(floor), [floor]), own = useMemo(() => rows.filter((r) => r.modelId === modelId).sort((a, b) => effortIdx(a.effort) - effortIdx(b.effort)), [rows, modelId]);
+  const has = metrics.filter((m) => own.some((r) => m.of(r) != null)), missing = metrics.filter((m) => !has.includes(m)), shown = [SCORE, ...has];
+  const notes: [string, ReactNode][] = [];
+  if (fallback && has.some((m) => m.id === "cost")) notes.push(["cost", `Cost per task from Artificial Analysis: T3 Code has no cost for ${name} yet.`]);
+  if (timeNote && has.some((m) => m.id === "tpt")) notes.push(["time", `Time per task: ${timeNote.replace(/\.? Hover a model.*$/, "")}.`]);
+  if (apiDefaultEffort) notes.push(["effort", <span key="effort" data-api-default-effort>API default effort: {apiDefaultEffort}, per Artificial Analysis.</span>]);
+  if (missing.length) notes.push(["missing", `Not measured for ${name}: ${missing.map((m) => m.title.toLowerCase()).join(", ")}${missing.some((m) => m.id === "cost") ? " (no published API price yet)" : ""}.`]);
+  return <section className="ec" aria-label="Cost and speed">
+    <div className="mp-head"><h2>Cost and speed</h2><span className="cap">{models ? `against ${models} ranked models` : ""}</span></div>
+    {has.length > 0 && (own.length > 1 ? <div className="ec-steps">{shown.map((m) => <StepChart key={m.id} m={m} rows={rows} modelId={modelId} own={own} color={color} />)}</div>
+      : <ul className="ec-one">{shown.map((m) => <OneRow key={m.id} m={m} rows={rows} modelId={modelId} own={own[0]} color={color} />)}</ul>)}
+    {notes.length > 0 && <div className="grid gap-1">{notes.map(([id, n]) => <p key={id} className="cap">{n}</p>)}</div>}
+  </section>;
 }
 
-function MetricCard({ m, ranked, mine, modelId, color }: { m: Metric; ranked: CostRow[]; mine: CostRow[]; modelId: string; color: string }) {
-  const { field, points, lead, head, rank, of } = useMemo(() => {
-    // One point per other model: its best-scoring effort that has this metric.
-    const seen = new Set<string>(), field: { r: CostRow; v: number }[] = [];
-    for (const r of ranked) { if (r.modelId === modelId || seen.has(r.modelId)) continue; const v = m.of(r); if (v == null) continue; seen.add(r.modelId); field.push({ r, v }); }
-    const own = mine.flatMap((r) => { const v = m.of(r); return v == null ? [] : [{ r, v }]; });
-    const better = (a: number, b: number) => (m.better === "lower" ? a < b : a > b);
-    const head = own[0], best = field.reduce<{ r: CostRow; v: number } | undefined>((a, x) => (!a || better(x.v, a.v) ? x : a), undefined);
-    const point = (x: { r: CostRow; v: number }, label: string): StripPoint => ({ key: x.r.id, value: x.v, label, tip: `<b>${esc(x.r.name)}${effortOf(x.r) ? ` ${esc(effortOf(x.r))}` : ""}</b><br/><span style="font-family:var(--font-jetbrains)">${m.fmt(x.v)} · index ${x.r.score.toFixed(1)}</span>` });
-    return {
-      field: field.map((x) => point(x, "")), points: own.map((x) => point(x, own.length > 1 ? effortOf(x.r) : "")),
-      lead: best && head && better(best.v, head.v) ? point(best, best.r.name) : undefined,
-      head, rank: head ? 1 + field.filter((x) => better(x.v, head.v)).length : 0, of: field.length + 1,
-    };
-  }, [m, ranked, mine, modelId]);
-  if (!head) return null;
-  return (
-    <article className="grid gap-1 content-start">
-      <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-[19px] leading-tight">{m.title}</h3>
-        <span className="cap shrink-0">{rank === 1 ? `${m.word} of ${of}` : `#${rank} ${m.word} of ${of}`}</span>
-      </div>
-      <p className="num text-[22px] leading-none" style={{ color: "var(--indigo)" }}>{m.fmt(head.v)}{effortOf(head.r) && <span className="cap ml-2 align-middle">at {effortOf(head.r)}</span>}</p>
-      <NearView height={140}><FieldStrip field={field} mine={points} lead={lead} color={color} fmt={m.fmt} tick={m.tick} log={m.log} aria={`${m.title}: this model against ${of - 1} other models`} height={140} /></NearView>
-    </article>
-  );
+const H = 168, TOP = 30, BOTTOM = 30, MEDIAN_W = 58;
+
+function StepChart({ m, rows, modelId, own, color }: { m: Metric; rows: CostRow[]; modelId: string; own: CostRow[]; color: string }) {
+  const ref = useRef<HTMLDivElement>(null), [w, setW] = useState(0);
+  useEffect(() => { const el = ref.current; if (!el) return; const ro = new ResizeObserver(([e]) => setW(Math.round(e.contentRect.width))); ro.observe(el); return () => ro.disconnect(); }, []);
+  const mid = useMemo(() => median(fieldOf(rows, modelId, m.of)), [rows, modelId, m]);
+  const pts = own.map((r, i) => ({ r, i, v: m.of(r) })), known = pts.filter((p): p is { r: CostRow; i: number; v: number } => p.v != null);
+  const all = [...known.map((p) => p.v), ...(mid == null ? [] : [mid])], lo = Math.min(...all), hi = Math.max(...all);
+  // Log scale only when the values span it; a flat metric keeps a flat line instead of being stretched into a slope.
+  const log = m.log && lo > 0, pad = log ? 1 : Math.max((hi - lo) * 0.02, hi * 0.12), at = scale(log ? Math.min(lo, hi / 1.6) : Math.max(0, lo - pad), log ? hi : hi + pad * 0.2, log);
+  const usable = Math.max(0, w - MEDIAN_W), col = usable / own.length, x = (i: number) => col * (i + 0.5), y = (v: number) => TOP + (1 - at(v)) * (H - TOP - BOTTOM - 8);
+  const small = col < 54, text = (v: number) => small && m.id === "cost" && v < 1 && m.fmt(v) !== "free" ? `${+(v * 100).toPrecision(2)}¢` : small ? m.fmt(v).replace(" tok/s", "").replace(" min", "m") : m.fmt(v).replace(" tok/s", "");
+  // Where the line climbs steeply through a value, the value moves left of its dot, out of the line's way.
+  const nudge = (i: number, v: number) => { const next = known[known.findIndex((q) => q.i === i) + 1], half = text(v).length * 3.5; if (!next) return x(i); return ((y(v) - y(next.v)) * half) / (x(next.i) - x(i)) > 7 ? Math.max(half, x(i) - half + 4) : x(i); };
+  return <figure className="ec-step">
+    <figcaption><h3>{m.title}{m.id === "speed" && <span className="cap">tok/s</span>}</h3></figcaption>
+    <div ref={ref} className="ec-plot">{w > 0 && <svg width={w} height={H} role="img" aria-label={`${m.title}: ${known.map((p) => `${effortName(p.r) || "default"} ${m.fmt(p.v)}`).join(", ")}${mid == null ? "" : `, against a field median of ${m.fmt(mid)}`}`}>
+      {mid != null && <><line x1={0} x2={usable} y1={y(mid)} y2={y(mid)} className="ec-median" /><text x={w} y={y(mid) - 3} textAnchor="end" className="ec-t ec-grey">median</text><text x={w} y={y(mid) + 11} textAnchor="end" className="ec-t ec-num ec-grey">{text(mid)}</text></>}
+      <polyline points={known.map((p) => `${x(p.i)},${y(p.v)}`).join(" ")} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" />
+      {pts.map((p) => <g key={p.r.id}>
+        {p.v != null && <><circle cx={x(p.i)} cy={y(p.v)} r={4.5} fill={p.r.estimated && m.id === "score" ? "var(--bone)" : color} stroke={color} strokeWidth={2} /><text x={nudge(p.i, p.v)} y={y(p.v) - 11} textAnchor="middle" className="ec-t ec-num ec-value">{text(p.v)}</text></>}
+        <text x={x(p.i)} y={H - 6} textAnchor="middle" className="ec-t" style={small ? { fontSize: 10 } : undefined}>{effortName(p.r)}</text>
+      </g>)}
+    </svg>}</div>
+  </figure>;
 }
 
-/** Index score against cost per task: this model's efforts joined in order, every other model's best effort ghosted. */
-function ScoreCost({ rows, floor, hasFree, modelId, color }: { rows: CostRow[]; floor: number; hasFree: boolean; modelId: string; color: string }) {
-  const pal = useChartPalette();
-  const [plotW, setPlotW] = useState(0);
-  const option = useMemo<EChartsOption>(() => {
-    // Free tiers sit on the floor left of the cheapest paid cost (costChart.points).
-    const x = new Map(rows.flatMap((r) => (r.costUsd == null || !(r.costUsd >= 0) ? [] : [[r.id, r.costUsd === 0 ? floor : r.costUsd] as const])));
-    const seen = new Set<string>(), rest: CostRow[] = [];
-    for (const r of rows) if (r.modelId !== modelId && x.has(r.id) && !seen.has(r.modelId)) { seen.add(r.modelId); rest.push(r); }
-    const mine = rows.filter((r) => r.modelId === modelId && x.has(r.id)).sort((a, b) => a.costUsd! - b.costUsd!);
-    // Tooltips are HTML; model names and efforts come from scraped sources, so they are escaped.
-    const tip = (r: CostRow) => `<b>${esc(r.name)}${effortOf(r) ? ` ${esc(effortOf(r))}` : ""}</b><br/><span style="font-family:var(--font-jetbrains)">index ${r.score.toFixed(1)}${r.estimated ? " est." : ""} · ${r.costUsd === 0 ? "free" : `${money(r.costUsd!)}/task`}</span>`;
-    return {
-      grid: { left: 40, right: 70, top: 14, bottom: 36, ...CONTAIN_AXIS_LABELS },
-      xAxis: { type: "log", name: "$ / task", nameLocation: "end", nameGap: 6, nameTextStyle: { color: pal.grey, fontSize: 10, align: "right", verticalAlign: "top", padding: [24, 0, 0, 0] }, axisLabel: { formatter: (v: number) => money(v), hideOverlap: true, showMinLabel: false, showMaxLabel: false }, min: (e: { min: number }) => e.min / 1.5, max: (e: { max: number }) => e.max * 1.5 },
-      yAxis: { type: "value", scale: true, name: "Index score", nameTextStyle: { color: pal.grey, fontSize: 10, align: "left" } },
-      tooltip: { trigger: "item", confine: true, formatter: (p: unknown) => { const r = (p as { data?: { r?: CostRow } }).data?.r; return r ? tip(r) : ""; } },
-      series: [
-        { type: "scatter", id: "ghost", symbolSize: 7, data: rest.map((r) => ({ value: [x.get(r.id), r.score], r })), itemStyle: { color: pal.grey, opacity: pal.dark ? 0.35 : 0.32 }, emphasis: { itemStyle: { opacity: 0.9 } }, z: 1,
-          ...(hasFree ? { markLine: { silent: true, symbol: "none", lineStyle: { color: pal.grey, type: "dashed" as const, width: 1, opacity: 0.7 }, label: { show: true, position: "end" as const, formatter: "free", color: pal.grey, fontSize: 10 }, data: [[{ xAxis: floor, yAxis: "min" }, { xAxis: floor, yAxis: "max" }]] } } : {}) },
-        { type: "line", id: "mine-line", data: mine.map((r) => [x.get(r.id), r.score]), showSymbol: false, lineStyle: { color, width: 1.4, opacity: 0.7 }, silent: true, z: 2 },
-        { type: "scatter", id: "mine", symbolSize: 12, data: mine.map((r) => ({ value: [x.get(r.id), r.score], r, name: effortOf(r), ...(r.estimated ? { symbolSize: 10, itemStyle: { color: pal.bg, borderColor: color, borderWidth: 2 } } : {}) })), itemStyle: { color, borderColor: pal.ink, borderWidth: 1.2 }, label: { show: true, position: "right", formatter: "{b}", fontSize: 11, color: pal.ink, distance: 6, textBorderColor: pal.bg, textBorderWidth: 3 }, labelLayout: insideLabels(() => plotW || undefined, { moveOverlap: true }), z: 3 },
-      ],
-    };
-  }, [rows, floor, hasFree, modelId, color, pal, plotW]);
-  const { ref } = useEChart(option, [option]);
-  useEffect(() => { const el = ref.current; if (!el) return; const ro = new ResizeObserver(([e]) => setPlotW(Math.round(e.contentRect.width / 4) * 4)); ro.observe(el); return () => ro.disconnect(); }, [ref]);
-  return <div ref={ref} role="img" aria-label="Index score against cost per task, this model's efforts highlighted" style={{ width: "100%", height: 300 }} />;
+/** A model with one effort has no line to draw: the metric's value and where it sits on the field, better to the right. */
+function OneRow({ m, rows, modelId, own, color }: { m: Metric; rows: CostRow[]; modelId: string; own: CostRow; color: string }) {
+  const v = m.of(own)!, field = useMemo(() => fieldOf(rows, modelId, m.of), [rows, modelId, m]), mid = median(field), at = scale(Math.min(...field, v), Math.max(...field, v), m.log), pos = (n: number) => (m.better === "lower" ? 1 - at(n) : at(n)) * 100;
+  const rank = 1 + field.filter((x) => (m.better === "lower" ? x < v : x > v)).length, of = field.length + 1;
+  return <li><h3>{m.title}</h3><b className="num">{m.fmt(v)}</b><span className="ec-strip" aria-hidden="true"><FieldTicks at={field.map(pos)} /><i style={{ left: `${pos(v)}%`, background: color }} /></span><span className="cap">{rank === 1 ? `${m.word} of ${of}` : `#${rank} of ${of}`}{mid != null && `, median ${m.fmt(mid)}`}</span></li>;
 }

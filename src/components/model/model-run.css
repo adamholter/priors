@@ -1,0 +1,56 @@
+/* Where to run it: each plan's fee inside the API usage it buys, then the providers. */
+.rit { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; }
+.rit ul { list-style: none; margin: 0; padding: 0; }
+.rit-more { justify-self: start; }
+.rit-method summary { font-size: 13px; color: var(--ink-2); min-height: 32px; }
+.rit-method p { font-size: 12.5px; line-height: 1.5; color: var(--ink-2); max-width: 78ch; }
+.rit-key { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.rit-key span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.rit-key i { width: 14px; height: 9px; border-radius: 2px; background: color-mix(in srgb, var(--rit) 26%, var(--bone)); }
+.rit-key i[data-fee] { background: var(--rit); }
+
+/* plans: the fee inside the usage it buys */
+.rit-w { display: grid; grid-template-columns: minmax(0, 290px) 66px minmax(0, 1fr) 74px 52px; column-gap: 18px; align-items: center; min-height: 40px; font-size: 14px; }
+.rit-w-cap { min-height: 30px; font-size: 11px; }
+.rit-w-cap > :nth-child(2), .rit-w-cap > :nth-child(4), .rit-w-cap > :nth-child(5) { text-align: right; }
+.rit-w-name { display: flex; align-items: center; gap: 10px; min-width: 0; line-height: 1.3; }
+.rit-w-name > span:not([aria-hidden]) { min-width: 0; overflow-wrap: anywhere; }
+.rit-w-name small { white-space: nowrap; }
+.rit-w-fee, .rit-w-per { text-align: right; font-size: 13px; color: var(--ink-2); }
+.rit-w-x { text-align: right; font-size: 14px; color: var(--ink); }
+.rit-w[data-best] .rit-w-x { color: var(--indigo); font-weight: 600; }
+.rit-w-bar { min-width: 0; }
+.rit-w-track { display: flex; align-items: center; gap: 8px; padding-right: 66px; }
+.rit-w-track i { display: block; flex: none; height: 18px; min-width: 3px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--rit) 26%, var(--bone)); }
+.rit-w-track b { display: block; height: 100%; min-width: 2px; background: var(--rit); }
+.rit-w-track em { font-style: normal; font-size: 13px; margin-right: -66px; }
+.rit-src { display: block; padding: 0 0 8px 30px; }
+.rit-list { font-size: 13px; color: var(--ink-2); }
+.rit-list b { font-weight: 500; color: var(--ink); }
+
+/* providers */
+.rit-hosts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 56px; }
+.rit-host { display: grid; column-gap: 12px; align-items: center; min-height: 34px; font-size: 13.5px; }
+.rit-host > :not(:first-child) { text-align: right; font-size: 12.5px; }
+.rit-host-cap, .rit-host-cap > :not(:first-child) { font-size: 11px; }
+.rit-host-cap { min-height: 26px; }
+.rit-host-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
+
+@media (prefers-reduced-motion: no-preference) { .rit-w-track i { transition: width .25s ease-out; } }
+@media (max-width: 1000px) { .rit-w { grid-template-columns: minmax(0, 210px) 58px minmax(0, 1fr) 66px 46px; column-gap: 14px; } }
+@media (max-width: 900px) {
+  .rit-hosts { grid-template-columns: minmax(0, 1fr); }
+  .rit-host-cap[data-second] { display: none; }
+}
+@media (max-width: 760px) {
+  .rit-more { min-height: 44px; }
+  .rit-method summary { min-height: 44px; }
+  .rit-w { grid-template-columns: minmax(0, 1fr) auto 46px; row-gap: 5px; column-gap: 12px; padding: 9px 0; }
+  .rit-w-cap { padding: 0; }
+  .rit-w-cap > :first-child { display: none; }
+  .rit-w-cap > :nth-child(3) { grid-column: 1; grid-row: 1; }
+  .rit-w-bar { grid-column: 1 / -1; grid-row: 2; }
+  .rit-w-cap > .rit-key { grid-row: 1; }
+  .rit-w-per, .rit-w-cap > :nth-child(4) { display: none; }
+  .rit-host { min-height: 40px; }
+}

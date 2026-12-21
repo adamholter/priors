@@ -1,0 +1,56 @@
+/* Labs directory: every ranked model as a dot on one score scale, a row per lab. */
+.li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; color: var(--ink); }
+.li a { color: inherit; text-decoration: none; }
+.li ul { list-style: none; margin: 0; padding: 0; }
+.li-cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+.li-row { margin-inline: -8px; padding-inline: 8px; display: grid; grid-template-columns: 210px minmax(0, 1fr) 220px 60px; gap: 20px; align-items: center; min-height: 38px; }
+.li-rows > .li-row:hover { background: var(--hair-2); }
+.li-head { min-height: 32px; position: sticky; top: 0; z-index: 3; background: var(--bone); border-bottom: 1px solid var(--hair); }
+.li-sort { border: 0; background: none; padding: 0; min-height: 32px; font-size: 12.5px; color: var(--grey); text-align: left; cursor: pointer; }
+.li-sort:hover, .li-sort[aria-pressed="true"] { color: var(--ink); }
+.li-sort[aria-pressed="true"] { font-weight: 500; }
+.li-sort.li-leads { text-align: right; white-space: nowrap; }
+.li-axis { position: relative; height: 16px; font-size: 11px; color: var(--grey); }
+.li-axis span { position: absolute; transform: translateX(-50%); }
+.li-name { display: flex; align-items: center; gap: 10px; min-width: 0; font-family: var(--font-serif); font-size: 17px; min-height: 38px; }
+.li-name:hover .li-cut { text-decoration: underline; text-underline-offset: 3px; }
+.li-strip { position: relative; align-self: stretch; }
+.li-grid { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--hair-2); }
+.li-row:hover .li-grid { background: var(--hair); }
+.li-span { position: absolute; top: 50%; height: 2px; margin-top: -1px; opacity: .3; }
+.li-dot { position: absolute; top: 50%; width: 28px; height: 36px; margin: -18px 0 0 -14px; display: grid; place-items: center; }
+.li-dot::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1.5px var(--bone); opacity: .55; transition: transform .14s, opacity .14s; }
+.li-dot[data-best]::before { width: 13px; height: 13px; opacity: 1; }
+.li-dot:hover::before, .li-dot:focus-visible::before { transform: scale(1.3); opacity: 1; }
+.li-dot:hover, .li-dot:focus-visible { z-index: 2; outline: none; }
+.li-dot:focus-visible::before { box-shadow: 0 0 0 2px var(--bone), 0 0 0 4px var(--indigo); }
+.li-best { display: flex; align-items: baseline; gap: 10px; min-width: 0; font-size: 13px; color: var(--ink-2); }
+.li-best .num { margin-left: auto; font-weight: 500; color: var(--ink); }
+.li-leads { text-align: right; font-size: 13px; }
+.li-lead-m { display: none; }
+
+.li-off > summary { font-size: 13px; color: var(--ink-2); min-height: 44px; }
+.li-compact { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 40px; }
+.li-compact a { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 40px; font-size: 14px; }
+.li-compact a:hover .li-cut { text-decoration: underline; text-underline-offset: 3px; }
+.li-compact .num { font-size: 12.5px; color: var(--grey); }
+
+@media (max-width: 1000px) {
+  .li-row { grid-template-columns: 170px minmax(0, 1fr) 170px 52px; gap: 14px; }
+  .li-compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .li-row { grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding-block: 6px; border-bottom: 1px solid var(--hair-2); }
+  .li-head { padding-block: 0; }
+  .li-sort { min-height: 44px; }
+  .li-head .li-axis, .li-head .li-best { display: none; }
+  .li-name { min-height: 34px; grid-area: 1 / 1; }
+  .li-strip { grid-area: 2 / 1 / 3 / 3; height: 34px; }
+  .li-best { grid-area: 1 / 2; max-width: 46vw; }
+  .li-rows .li-leads, [data-sort="leads"] .li-best b:not(.li-lead-m) { display: none; }
+  [data-sort="leads"] .li-best .li-lead-m { display: inline; }
+  .li-compact { grid-template-columns: minmax(0, 1fr); }
+  .li-compact a { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .li-dot::before { transition: none; } }
