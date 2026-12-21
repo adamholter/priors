@@ -1,6 +1,7 @@
 import { coreVersion } from "./scripts/core-version";
 import type { NextConfig } from "next";
 import { storageHosts } from "./src/lib/avatar";
+import { FROM_BROWSER } from "./src/lib/crawlers";
 
 const nextConfig: NextConfig = {
   env: { PRIORS_CORE_VERSION: coreVersion() },
@@ -46,6 +47,12 @@ const nextConfig: NextConfig = {
     // The same for every visitor, so the CDN keeps them: a copy up to an hour old is served at once while the next is made, and a data publish drops
     // it (the tag). /explore and /models are asked for again right after a publish (scripts/ops/daily-scrape.sh), so visitors do not wait for the first render.
     const kept = (fresh: number) => [{ key: "Vercel-CDN-Cache-Control", value: `public, s-maxage=${fresh}, stale-while-revalidate=3600` }, { key: "Vercel-Cache-Tag", value: "priors-data" }];
+    // In place of Next's `no-store`, which stops browsers from restoring the page as it was on Back. Nothing in these responses is private.
+    const restorable = { key: "Cache-Control", value: "private, no-cache" };
+    // Pages that answer a link-preview crawler with a smaller body. Only a browser's copy is stored, under a key crawlers never ask for, so neither
+    // can be handed the other's. Next's own names stay in `Vary`: they keep a navigation's data apart from the page.
+    const shared = ["/", "/builder", "/labs/:id", "/models/:id", "/benchmarks/:slug((?!claim$)[^/]+)"].map(source => ({ source, ...FROM_BROWSER, headers: [...kept(60),
+      { key: "Vary", value: "rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, sec-fetch-dest" }, restorable] }));
     const site = [
       { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'none'; object-src 'none'" },
       { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
@@ -59,7 +66,7 @@ const nextConfig: NextConfig = {
       { key: "Cache-Control", value: "private, no-store" },
       { key: "Referrer-Policy", value: "no-referrer" },
     ] }));
-    return [{ source: "/:path*", headers: site }, ...noStore, { source: "/subsidies", headers: kept(300) }, { source: "/explore", headers: kept(60) }, { source: "/models", headers: kept(60) }, { source: "/benchmarks", headers: kept(60) }, { source: "/sitemap", headers: kept(300) }, { source: "/logos/:file([a-z0-9-]+\\.(?:png|svg))", headers: [{ key: "Cache-Control", value: "public, max-age=86400, s-maxage=604800" }] }, { source: "/intro/:file([a-z0-9-]+\\.png)", headers: [{ key: "X-Content-Type-Options", value: "nosniff" }, { key: "Cache-Control", value: "public, max-age=300, s-maxage=300" }] }];
+    return [{ source: "/:path*", headers: site }, ...noStore, ...shared, { source: "/labs", headers: [...kept(60), restorable] }, { source: "/subsidies", headers: kept(300) }, { source: "/explore", headers: kept(60) }, { source: "/models", headers: [...kept(60), restorable] }, { source: "/benchmarks", headers: [...kept(60), restorable] }, { source: "/sitemap", headers: kept(300) }, { source: "/logos/:file([a-z0-9-]+\\.(?:png|svg))", headers: [{ key: "Cache-Control", value: "public, max-age=86400, s-maxage=604800" }] }, { source: "/intro/:file([a-z0-9-]+\\.png)", headers: [{ key: "X-Content-Type-Options", value: "nosniff" }, { key: "Cache-Control", value: "public, max-age=300, s-maxage=300" }] }];
   },
   outputFileTracingIncludes: {
     // Page cards draw lab logos and the support page's photo (src/lib/og-kit.ts, og-pages.ts).

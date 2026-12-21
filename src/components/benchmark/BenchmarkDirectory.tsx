@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { WarmLink } from "@/components/WarmLink";
 import { startTransition, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import {
   IconBolt, IconBook2, IconBrain, IconBriefcase, IconChartPie, IconChess, IconCode, IconCube, IconDots, IconEye, IconFileText, IconFlask, IconHistory, IconLanguage, IconMathFunction, IconMoodSmile, IconPalette,
@@ -278,7 +279,7 @@ function Row({ x, showCategory, view, withAdjustments }: { x: DirectoryItem; sho
     : `Quality ${Math.round(x.quality)} of 100. ${TIP.quality}`;
   return (
     <li className="bench-li border-b hairline last:border-b-0">
-      <Link href={benchmarkPath(x.id) as "/"} className="bench-row group">
+      <WarmLink prefetch={false} href={benchmarkPath(x.id) as "/"} className="bench-row group">
         <span className="bench-main">
           {showCategory && <Tip text={categoriesOf(x).map(categoryName).join(" · ")} className="bench-cat"><Use k={`cat-${icon}`} size={16} /></Tip>}
           <span className="min-w-0">
@@ -300,7 +301,7 @@ function Row({ x, showCategory, view, withAdjustments }: { x: DirectoryItem; sho
         <span className="bench-cell bench-q"><Tip text={qTip} end><Quality v={x.quality} /></Tip></span>
         {/* The star's own column: the button sits over it, outside the link (a button cannot go inside one). */}
         <span className="bench-star-space" aria-hidden="true" />
-      </Link>
+      </WarmLink>
       <span className="bench-star-cell"><BenchmarkStar id={x.id} name={x.name} count={x.stars} /></span>
     </li>
   );

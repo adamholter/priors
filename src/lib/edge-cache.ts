@@ -1,3 +1,4 @@
+import { isBrowserAgent } from "./crawlers";
 import { matchesETag } from "./etag";
 
 const SHARED_MAX_AGE = /(?:^|[,\s])s-maxage=(\d+)/i, STALE = /stale-while-revalidate=(\d+)/i;
@@ -7,14 +8,12 @@ const PAGES = /^\/(?:builder|explore|benchmarks(?:\/[^/]+)?|models(?:\/[^/]+)?|c
 const PAGE_FRESH = 60, PAGE_STALE = 3600;
 /** Who needs their own render: a saved mix or a session changes the page, and bots get a different body (link-preview.tsx). */
 const PERSONAL_COOKIE = /(?:^|;\s*)(?:priors(?:%3A|:)mix|__session|__client_uat=(?!0(?:;|$)))/i;
-const BOT = /twitterbot|facebookexternalhit|facebot|linkedinbot|slackbot|slack-imgproxy|discordbot|telegrambot|whatsapp|applebot|redditbot|embedly|skypeuripreview|iframely|bluesky|cardyb|mastodon|pinterest|vkshare|googlebot|bingbot|duckduckbot|yandex|baiduspider/i;
-const BROWSER = /applewebkit|gecko\/|chrome\/|safari\/|firefox\//i;
 
 export function cachesPage(request: Request): boolean {
   const ua = request.headers.get("user-agent") ?? "", url = new URL(request.url);
   // A client navigation's response depends on its router headers, so only plain document requests share a copy.
   if (request.headers.has("rsc") || url.searchParams.has("_rsc")) return false;
-  return PAGES.test(url.pathname) && !BOT.test(ua) && BROWSER.test(ua) && !PERSONAL_COOKIE.test(request.headers.get("cookie") ?? "");
+  return PAGES.test(url.pathname) && isBrowserAgent(ua) && !PERSONAL_COOKIE.test(request.headers.get("cookie") ?? "");
 }
 
 /** s-maxage and stale-while-revalidate are only for the edge, as on Vercel; a page stays uncacheable in the browser. */

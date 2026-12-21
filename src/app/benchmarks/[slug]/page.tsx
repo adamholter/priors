@@ -22,8 +22,10 @@ export const dynamic = "force-dynamic";
 
 async function resolve(slug: string) {
   const snapshot = await loadSnapshot();
-  const hit = snapshot && resolveBenchmark(snapshot.benchmarks, decodeURIComponent(slug));
-  return snapshot && hit ? { snapshot, ...hit } : null;
+  // An error is never stored. A 404 would be, and the CDN would keep it.
+  if (!snapshot) throw new Error("No benchmark data");
+  const hit = resolveBenchmark(snapshot.benchmarks, decodeURIComponent(slug));
+  return hit ? { snapshot, ...hit } : null;
 }
 
 /** Preview text: who leads and what the leader costs on a plan, else what the benchmark measures. */

@@ -1,6 +1,6 @@
 "use client";
+import { WarmLink } from "@/components/WarmLink";
 import { useRankingSpotlight } from "./chart/ranking-spotlight";
-import Link from "next/link";
 import { memo, useCallback, useEffect, useMemo, useRef, type CSSProperties, type RefObject } from "react";
 import type { Lab } from "@/data/types";
 import { barShare, scoringNote, type RankedVariant } from "@/engine";
@@ -35,7 +35,7 @@ const Row = memo(function Row({ r, index, showEffort, tie, labName, labColor, fi
   </>;
   // A row that opens the model is a real link, so a click always lands (and a middle or Cmd click opens a tab); one that selects is a button.
   return href && !onPick
-    ? <Link href={href as "/"} prefetch={false} transitionTypes={["nav-forward"]} {...attrs}>{body}</Link>
+    ? <WarmLink href={href as "/"} prefetch={false} transitionTypes={["nav-forward"]} {...attrs}>{body}</WarmLink>
     : <button type="button" onClick={() => onPick?.(r)} {...attrs}>{body}</button>;
 });
 
