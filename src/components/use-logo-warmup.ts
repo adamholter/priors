@@ -14,7 +14,7 @@ export function useLogoWarmup(labIds: Iterable<string>) {
   const key = [...new Set(labIds)].sort().join(",");
   useEffect(() => {
     const files = key.split(",").map((id) => labLogo(id)?.file).filter((f): f is string => !!f && !warmed.has(f));
-    const later = (run: () => void) => window.requestIdleCallback ? window.requestIdleCallback(run) : window.setTimeout(run, 50);
+    const later = (run: () => void) => window.requestIdleCallback ? window.requestIdleCallback(run, { timeout: 100 }) : window.setTimeout(run, 50);
     let next = 0;
     const run = () => {
       const f = files.shift();

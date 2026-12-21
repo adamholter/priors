@@ -27,7 +27,8 @@ function useWarmNavigation(current?: Id) {
     if (current === "builder" && document.querySelector(".dp-main[aria-busy=true]")) return;
     const warm = () => setReady(cachedCoreSnapshot() ? "all" : "directories");
     if (window.requestIdleCallback) {
-      const idle = window.requestIdleCallback(warm);
+      // The chart keeps the page busy for seconds after it appears. Asking for the rows costs little, so do not wait for all of that.
+      const idle = window.requestIdleCallback(warm, { timeout: 200 });
       return () => window.cancelIdleCallback(idle);
     }
     const timer = setTimeout(warm, 300);
