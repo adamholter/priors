@@ -86,6 +86,7 @@ type Table = { source: string; checked: string; confidence?: "medium"; prelimina
 
 const DECEMBER = { source: "https://x.com/SemiAnalysis_/status/2128294233232585031", checked: "2026-12-03" };
 const ASTRA_63 = { source: "https://x.com/SemiAnalysis_/status/2132309660434571639", checked: "2026-12-14" };
+const HELIUM = { source: "https://x.com/SemiAnalysis_/status/2134000809830412641", checked: "2026-12-21" };
 const ARTICLE = { source: "https://newsletter.semianalysis.com/p/anthropic-subscriptions-offer-5x", checked: "2026-10-05" };
 /** GPT-6.3 Astra's $10,474 on Pro 200 over GPT-6.2 Astra's $3,538. */
 const ASTRA_63_GAIN = 10474 / 3538;
@@ -122,15 +123,8 @@ const TABLES: Table[] = [
       note: "Opus 5.5 and Sonnet 5.5 give about the same value per dollar on both plans.", source: DECEMBER.source,
     },
   },
-  {
-    // Helium (2026-12-18) has no public SemiAnalysis figure yet. Adam, 2026-12-18: it was measured and is the same as Hydrogen, whose
-    // public figures stand in until a post carries Helium's own (the dashboard's are for subscribers).
-    ...DECEMBER, checked: "2026-12-18", models: { "gemini-4-helium": { google_ai_pro_us: 26.1, google_ai_ultra_5x_us: 26.1, google_ai_ultra_20x_us: 52.2 } },
-    preliminary: {
-      label: "Same as Hydrogen", short: "Google counts Gemini 4 Helium against a plan at its API price, as it does Hydrogen. These are SemiAnalysis' figures for Hydrogen.",
-      note: "Helium and Hydrogen have the same API price, so a plan buys the same value of either.", source: DECEMBER.source,
-    },
-  },
+  // Gemini 4 Helium: $521, $2,608 and $10,416 a month of API value on AI Pro, Ultra 5x and Ultra 20x, measured on launch day.
+  { ...HELIUM, models: { "gemini-4-helium": { google_ai_pro_us: 521 / 20, google_ai_ultra_5x_us: 2608 / 100, google_ai_ultra_20x_us: 10416 / 200 } } },
   {
     ...ARTICLE, models: {
       "claude-opus-5": { claude_pro: 1437 / 20, claude_max_5x: 8770 / 100, claude_max_20x: 17275 / 200 },

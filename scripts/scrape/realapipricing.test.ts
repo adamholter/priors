@@ -410,8 +410,7 @@ describe("SemiAnalysis' published figures", () => {
     expect(rows.filter((r) => /^Gemini 4 Argon/.test(r.modelLabel))).toMatchObject([{ details: { sameAs: "gemini-4-carbon", plans: [] } }]);
   });
   it("says where a figure is worked out rather than published", () => {
-    expect(PLAN_MEASUREMENTS.filter((m) => m.preliminary).map((m) => m.id)).toEqual(["chatgpt_pro_10x::gpt-6.3-astra", "chatgpt_pro_500::gpt-6.3-astra", "claude_max_20x::claude-haiku-5.5",
-      "google_ai_pro_us::gemini-4-helium", "google_ai_ultra_5x_us::gemini-4-helium", "google_ai_ultra_20x_us::gemini-4-helium"]);
+    expect(PLAN_MEASUREMENTS.filter((m) => m.preliminary).map((m) => m.id)).toEqual(["chatgpt_pro_10x::gpt-6.3-astra", "chatgpt_pro_500::gpt-6.3-astra", "claude_max_20x::claude-haiku-5.5"]);
   });
 });
 
