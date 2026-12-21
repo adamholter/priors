@@ -117,7 +117,8 @@ try {
       const bar = p.locator(".chart-toolbar", { has: title }).first(), trigger = await hydrated(bar.locator("button.star-trigger"));
       await trigger.click();
       const search = p.getByRole("searchbox", { name: "Search models" });
-      for (const q of ["neon", "deepseek"]) { await search.fill(q); await search.press("Enter"); }
+      // Muse Ember 1.1: a cheap model T3 Code prices on OpenCode Go, far left of the expensive top right (DeepSeek was, while free tiers counted by default).
+      for (const q of ["neon", "ember"]) { await search.fill(q); await search.press("Enter"); }
       await p.keyboard.press("Escape");
       assert.equal(await trigger.getAttribute("aria-label"), "Starred models in Score vs subscription cost per task: 2");
       // Zoom onto the expensive top right: the cheap star leaves the window.
@@ -133,7 +134,7 @@ try {
       const rows = p.locator(".star-srow");
       await rows.first().waitFor();
       assert.match(await rows.nth(0).innerText(), /Gemini 4 Neon\s+#\d+/);
-      assert.match(await rows.nth(1).innerText(), /DeepSeek.*\s+Outside the zoom/);
+      assert.match(await rows.nth(1).innerText(), /Muse Ember.*\s+Outside the zoom/);
       await p.keyboard.press("Escape");
       await bar.getByRole("button", { name: "Unstar all in Score vs subscription cost per task" }).click();
       assert.equal(await trigger.getAttribute("aria-label"), "Star models in Score vs subscription cost per task");
