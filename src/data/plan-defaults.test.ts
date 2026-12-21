@@ -75,6 +75,17 @@ describe("common plans", () => {
     expect(planOf(out, "k1")).toBe("OpenCode Go");
   });
 
+  it("does not let a newer flagship with only estimated plan figures choose the lab's default", () => {
+    const s = snapshot([
+      { id: "new", lab: "anthropic", released: "2026-12-21", plans: [["Claude Pro", 59, 20], ["Claude Max 5x", 57, 100]] },
+      { id: "old", lab: "anthropic", released: "2026-11-09", plans: [["Claude Max 5x", 12, 100]] },
+    ]);
+    expect(commonLabDefaults(s).get("anthropic")).toBe("Claude Pro");
+    for (const p of (s.observations[0].details as unknown as { plans: { preliminary?: unknown }[] }).plans) p.preliminary = { label: "Estimated", short: "", note: "" };
+    expect(commonLabDefaults(s).get("anthropic")).toBe("Claude Max 5x");
+    expect(planOf(withCommonDefaults(s).snapshot, "new")).toBe("Claude Max 5x");
+  });
+
   it("shows Command Code only when no other plan beats the API price and a Command Code plan does", () => {
     const s = snapshot([
       { id: "q", lab: "alibaba", released: "2026-11-01", plans: [["Command Code GOAT", 4, 10]] },

@@ -83,13 +83,14 @@ function rowsOf(snapshot: Snapshot): Row[] {
 const bestOf = (list: Plan[]) => [...list].filter((p) => positive(p.usdPerMtok)).sort((a, b) => a.usdPerMtok / b.usdPerMtok - 1 > 1e-9 ? 1 : b.usdPerMtok / a.usdPerMtok - 1 > 1e-9 ? -1 : (a.feeUsd ?? 0) - (b.feeUsd ?? 0))[0];
 const commonOf = (labId: string, plans: Plan[]) => plans.filter((p) => isCommonPlan(p.plan, labId, plans.map((x) => x.plan)));
 
-/** Each lab's default plan (display name): the common plan with the biggest subsidy for its flagship. */
+/** Each lab's default plan (display name): the common plan with the biggest subsidy for its flagship. A model with only estimated plan figures doesn't choose while another is measured. */
 export function commonLabDefaults(snapshot: Snapshot): Map<string, string> {
   const released = new Map(snapshot.models.map((m) => [m.id, m.releaseDate ?? ""])), byLab = new Map<string, Row[]>();
   for (const r of rowsOf(snapshot)) if (commonOf(r.labId, r.d.plans).length) (byLab.get(r.labId) ?? byLab.set(r.labId, []).get(r.labId)!).push(r);
   const out = new Map<string, string>();
   for (const [lab, list] of byLab) {
-    const flagship = [...list].sort((a, b) => (released.get(b.modelId) ?? "").localeCompare(released.get(a.modelId) ?? "") || b.api - a.api)[0];
+    const measured = list.filter((r) => commonOf(lab, r.d.plans).some((p) => !p.preliminary));
+    const flagship = [...(measured.length ? measured : list)].sort((a, b) => (released.get(b.modelId) ?? "").localeCompare(released.get(a.modelId) ?? "") || b.api - a.api)[0];
     const best = bestOf(commonOf(lab, flagship.d.plans));
     if (best) out.set(lab, planDisplayName(best.plan));
   }

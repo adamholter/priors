@@ -60,8 +60,10 @@ const MODELS: Record<string, { display: string; list: PlanMeasurement["list"]; h
   "claude-fable-5.2": { display: "Claude Fable 5.2", list: list(0.2, 8, 40), halfCap: true },
   "claude-fable-5.1": { display: "Claude Fable 5.1", list: list(0.25, 10, 50), halfCap: true },
   "claude-fable-5": { display: "Claude Fable 5", list: list(1, 10, 50), halfCap: true },
+  "claude-opus-5.6": { display: "Claude Opus 5.6", list: list(0.2, 4, 20) },
   "claude-opus-5.5": { display: "Claude Opus 5.5", list: list(0.2, 4, 20) },
   "claude-opus-5": { display: "Claude Opus 5", list: list(0.5, 5, 25) },
+  "claude-sonnet-5.6": { display: "Claude Sonnet 5.6", list: list(0.1, 2, 10) },
   "claude-sonnet-5.5": { display: "Claude Sonnet 5.5", list: list(0.1, 2, 10) },
   "claude-haiku-5.5": { display: "Claude Haiku 5.5", list: list(0.01, 0.1, 0.5) },
   "gpt-6.3-astra": { display: "GPT 6.3 Astra", list: list(0.4, 8, 40) },
@@ -123,6 +125,12 @@ const TABLES: Table[] = [
       note: "Opus 5.5 and Sonnet 5.5 give about the same value per dollar on both plans.", source: DECEMBER.source,
     },
   },
+  // Opus 5.6 and Sonnet 5.6 (2026-12-21) launched at their predecessors' API prices and nobody has published plan figures for them yet:
+  // the 5.5 figures stand in until SemiAnalysis posts their own. The holiday doubling is not in here (scripts/scrape/plan-resets.ts).
+  ...([["claude-opus-5.6", "Opus 5.5", { claude_pro: 58.9, claude_max_5x: 57.3, claude_max_20x: 58.6 }], ["claude-sonnet-5.6", "Sonnet 5.5", { claude_pro: 41.9, claude_max_5x: 42.1, claude_max_20x: 42.7 }]] as const).map(([model, from, plans]): Table => ({
+    ...DECEMBER, checked: "2026-12-21", confidence: "medium", models: { [model]: plans },
+    preliminary: { label: "Estimated", short: `Not measured on a plan yet. These are SemiAnalysis' figures for ${from}.`, note: `It has the same API price as ${from}. Whether Claude plans count it the same way has not been measured.`, source: DECEMBER.source },
+  })),
   // Gemini 4 Helium: $521, $2,608 and $10,416 a month of API value on AI Pro, Ultra 5x and Ultra 20x, measured on launch day.
   { ...HELIUM, models: { "gemini-4-helium": { google_ai_pro_us: 521 / 20, google_ai_ultra_5x_us: 2608 / 100, google_ai_ultra_20x_us: 10416 / 200 } } },
   {

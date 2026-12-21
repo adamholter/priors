@@ -72,7 +72,21 @@ const ASTRA_63 = { model: "GPT-6.3 Astra", releaseDate: "2026-12-11", by: "OpenA
  */
 const HELIUM = { model: "Gemini 4 Helium", effort: "xhigh" as const, releaseDate: "2026-12-18", published: "2026-12-18" };
 
+/**
+ * Claude Opus 5.6 and Sonnet 5.6 (Anthropic, 2026-12-21). AA, FrontierCode and Zapier listed both within two hours, so the launch table adds one
+ * board: RoboDojo, whose Fable 5.2 (64.9) and Opus 5.5 (39.4) rows are the post's own figures (Anthropic ran that whole table).
+ * Left out: Terminal-Bench 4.1 and Terminal-Bench-Science 0.1 (Anthropic's references differ from tbench.ai, AA and Vals, so another harness),
+ * Harvey LAB 2.0 Elo, HealthBench Professional and BenchCAD 2.1 (not tracked), and CVE Rediscovery and the materials-science eval (internal).
+ */
+const CLAUDE_56 = { releaseDate: "2026-12-21", by: "Anthropic", url: "https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6", published: "2026-12-21" };
+
 export const LAUNCH_CLAIMS: LaunchClaim[] = [{
+  ...CLAUDE_56, model: "Claude Opus 5.6", effort: "default",
+  scores: { "bg-robodojo": 82.2 },
+}, {
+  ...CLAUDE_56, model: "Claude Sonnet 5.6", effort: "default",
+  scores: { "bg-robodojo": 59.6 },
+}, {
   ...HELIUM, by: "Arena", url: "https://arena.ai/leaderboard/code/webdev", fromBoard: true,
   scores: { "arena-webdev": 1755 },
 }, {

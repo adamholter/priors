@@ -5,6 +5,7 @@ import { computeIndex, type IndexConfig } from "../engine";
 import { decodeIndex, encodeIndex } from "../lib/url";
 import { clientSnapshot } from "./client-snapshot";
 import { countedResets, extraWeeks, hasFableGrant, planResetBoosts, planResetNote, planResetRows, resetBoostFor } from "./plan-resets";
+import { livePromos, resetView } from "../lib/plan-resets-view";
 import { blendedApiPrice, currentPlanName, CODEX_LIMITS_BENCHMARK, measuredTokenMixes, offPeakOf, peakKind, planDisplayName, planReadings, subscriptionPlanOptions, subscriptionPrices, SUBSCRIPTION_BENCHMARK, tokenPrice, type SubscriptionDetails } from "./subscription";
 
 const standard = { cache: 0.97, input: 0.025, output: 0.005 };
@@ -277,6 +278,25 @@ describe("plan limit resets", () => {
     // The number held travels in links; 1, the assumption, stays out of the URL.
     expect(encodeIndex({ ...base, fableResets: 3 })).toContain("fresets=3");
     expect(encodeIndex({ ...base, fableResets: 1 })).not.toContain("fresets");
+  });
+
+  it("a promotion counts its whole stated period, and a reset given during it goes as far", () => {
+    const promo = { from: "2026-12-21T19:00:00Z", until: "2027-01-04T00:00:00Z", multiple: 2, url: "" }, days = 13 + 5 / 24;
+    const events = [ev("2026-12-21T19:00:00Z", "banked", "Pro, Max, Ultra + Team")], at = (t: string) => extraWeeks(events, Date.parse(t), "fixed", 30, { promos: [promo] });
+    expect(at("2026-12-21T18:00:00Z")).toBe(0);
+    expect(at("2026-12-21T20:00:00Z")).toBeCloseTo(days / 7 + 2, 9);
+    // Over, but inside the 30 days: ten days of it are left, and the reset has left the window.
+    expect(at("2027-01-24T00:00:00Z")).toBeCloseTo(10 / 7, 9);
+    expect(at("2027-02-04T00:00:00Z")).toBe(0);
+    const sn: Snapshot = { ...snap(), generatedAt: "2026-12-22T12:00:00Z", planResets: [{ labId: "anthropic", plan: "Claude", source: "t", url: "", events, promos: [promo] }] };
+    const b = planResetBoosts(sn).get("anthropic")!;
+    expect(resetBoostFor(b, "claude-fable-5.2")).toBe(b.boost);
+    expect(b.boost).toBeCloseTo(1 + (days / 7 + 2) / (30 / 7), 9);
+    expect(planResetRows(sn)[0].text).toBe("1 reset in 30 days (1 banked), 2× usage to Jan 3, plans 1.91× cheaper");
+    expect(cost(sn, { ...base, costBasis: "subscription", planResets: true }, "a@max").costSource).toContain("with 1 limit reset in 30 days (1 banked) and 2x usage to Jan 3");
+    expect(livePromos(sn)).toEqual([{ lab: "anthropic", plan: "Claude", multiple: 2, until: "January 3", url: "" }]);
+    expect(livePromos({ ...sn, generatedAt: "2027-01-04T00:00:00Z" })).toEqual([]);
+    expect(resetView(sn).rows[0].promos).toEqual([{ from: 1, to: 0, text: "2x usage, to Jan 3", url: "" }]);
   });
 
   it("does nothing for snapshots without reset data, and turning it on survives a link", () => {

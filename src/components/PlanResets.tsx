@@ -42,6 +42,7 @@ function Strip({ row, view, color }: { row: ResetRow; view: ResetView; color: st
     onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(null); }}
     onKeyDown={(e) => { if (e.key === "Escape") setOpen(null); }}>
     <i className="prs-line" />
+    {row.promos.map((p) => <i key={p.from} className="prs-promo" style={{ "--d": p.from, "--to": p.to } as CSSProperties} />)}
     {view.weeks.map((w) => <i key={w} className="prs-week" style={at(w)} data-old={w >= view.short || undefined} />)}
     {row.days.map((d) => <Fragment key={d.ago}>
       <button type="button" className="prs-day" data-ago={d.ago} data-old={d.ago >= view.short || undefined} style={at(d.ago)} aria-expanded={open?.ago === d.ago} aria-label={`${dayText(d.date)}: ${d.events.map((e) => [KIND[e.kind], who(e)].filter(Boolean).join(", ")).join("; ")}`}
@@ -51,6 +52,7 @@ function Strip({ row, view, color }: { row: ResetRow; view: ResetView; color: st
       {open?.ago === d.ago && <span className="prs-card shadow-lg" style={at(d.ago)}>
         <span className="text-[12.5px]">{dayText(d.date)}</span>
         {d.events.map((e, i) => <span key={i} className="flex flex-wrap items-baseline gap-x-2 text-[12.5px]"><span>{KIND[e.kind]}</span><span className="cap">{who(e)}</span></span>)}
+        {row.promos.filter((p) => d.ago <= p.from && d.ago >= p.to).map((p) => <span key={p.from} className="text-[12.5px]">{p.text}</span>)}
         {[...new Set(d.events.flatMap((e) => e.url ?? (row.url || [])))].map((url) => <a key={url} href={url} target="_blank" rel="noreferrer" className="justify-self-start text-[12px] text-indigo hover:underline">{host(url)}</a>)}
       </span>}
     </Fragment>)}
@@ -74,7 +76,7 @@ export function PlanResets({ view, labColors }: { view: ResetView; labColors: Re
   return <details ref={box} id="resets" className="prs scroll-mt-20" style={{ "--n-wide": view.span, "--n-short": view.short } as CSSProperties} onToggle={(e) => setOpen(e.currentTarget.open)}>
     <summary className="disclosure"><h2 className="text-[22px]">Limit resets</h2><span className="cap ml-1 max-sm:hidden">{`Days each lab refilled its subscribers' limits early, last ${view.span} days`}</span></summary>
     {open && <>
-      <p className="cap flex items-center gap-4 mb-2"><span className="flex items-center gap-1.5"><i className="prs-m" data-kind="reset" />reset</span><span className="flex items-center gap-1.5"><i className="prs-m" data-kind="banked" />banked, used any time</span></p>
+      <p className="cap flex items-center gap-4 mb-2"><span className="flex items-center gap-1.5"><i className="prs-m" data-kind="reset" />reset</span><span className="flex items-center gap-1.5"><i className="prs-m" data-kind="banked" />banked, used any time</span>{view.rows.some((r) => r.promos.length) && <span className="flex items-center gap-1.5"><i className="prs-promo" />extra usage</span>}</p>
       <div className="prs-row prs-head border-b hairline pb-1" aria-hidden="true"><span /><div className="prs-axis">{view.months.map((m) => <span key={m.ago} className="cap" style={at(m.ago)} data-old={m.ago >= view.short || undefined}>{m.name}</span>)}</div><span /></div>
       {view.rows.map((r) => <div key={r.lab} className="prs-row border-b hairline" data-lab={r.lab} data-old={r.recent === 0 || undefined}>
         <span className="prs-name min-w-0 flex items-center gap-2 text-[14px]"><LabLogo lab={r.lab} name={r.name} color={labColors[r.lab]} size={20} /><span className="shrink-0">{r.name}</span><span className="cap truncate" title={r.plan}>{r.plan}</span></span>

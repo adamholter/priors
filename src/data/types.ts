@@ -137,7 +137,9 @@ export interface PlanResetEvent { at: string; kind: "reset" | "banked" | "both";
   /** A banked reset that refills one model's limit only. "fable": Claude's Fable 5.2 grant, which restores the Fable usage on the weekly meter (at most half the week) and refills Fable's own cap; accounts hold 1 to 3 by paid tenure. */
   refills?: "fable" }
 /** A lab's reset history (`src/data/plan-resets.ts` turns it into a plan-price adjustment). Not a benchmark: it prices plans, it never ranks. */
-export interface PlanResets { labId: string; plan: string; source: string; url: string; events: PlanResetEvent[] }
+export interface PlanResets { labId: string; plan: string; source: string; url: string; events: PlanResetEvent[]; promos?: PlanPromo[] }
+/** A stated period when a plan's usage goes further: `multiple` 2 is usage counting half toward the limits. */
+export interface PlanPromo { from: string; until: string; multiple: number; scope?: string; url: string }
 
 /** A way to run the same model faster or cheaper than standard. Same model, same scores: only cost and speed change. */
 export type SpeedTierId = "flex" | "fast" | "ultrafast";

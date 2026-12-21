@@ -1,5 +1,5 @@
 import { publishedSI } from "../data/singularity";
-import { planResetBoosts, resetBoostFor } from "../data/plan-resets";
+import { planResetBoosts, promoEnd, resetBoostFor } from "../data/plan-resets";
 import { effectiveBasis, subscriptionPrices, type CostBasis, type SubscriptionPrice } from "../data/subscription";
 import { supersededModelIds } from "./superseded";
 import { fillModels, qualifyingModelIds } from "../lib/chart-focus";
@@ -782,7 +782,7 @@ function rankVariants(c: Columns, config: IndexConfig, shares: IndexResult["benc
     const listed = (cost || offer?.ratio === 0) ? offer : undefined;
     const reset = listed && listed.ratio > 0 ? detail.resetBoosts?.get(model.labId) : undefined, boost = resetBoostFor(reset, model.id);
     const plan = listed && boost > 1 ? { ...listed, ratio: listed.ratio / boost, ...(listed.aaCostRatio ? { aaCostRatio: listed.aaCostRatio / boost } : {}) } : listed;
-    if (cost && plan) { cost.usd *= (!view.costBenchmark && detail.costSource === "aa" ? plan.aaCostRatio : undefined) ?? plan.ratio; cost.source += plan.ratio === 0 ? ` · free on ${plan.plan}` : ` · ${plan.plan}, ${subscriptionShare(plan.ratio)} of API price at full use${reset && boost > 1 ? `, with ${reset.resets} limit resets in 30 days${reset.banked ? ` (${reset.banked} banked)` : ""}` : ""}`; }
+    if (cost && plan) { cost.usd *= (!view.costBenchmark && detail.costSource === "aa" ? plan.aaCostRatio : undefined) ?? plan.ratio; cost.source += plan.ratio === 0 ? ` · free on ${plan.plan}` : ` · ${plan.plan}, ${subscriptionShare(plan.ratio)} of API price at full use${reset && boost > 1 ? `, with ${reset.resets} limit reset${reset.resets === 1 ? "" : "s"} in 30 days${reset.banked ? ` (${reset.banked} banked)` : ""}${reset.promo ? ` and ${reset.promo.multiple}x usage to ${promoEnd(reset.promo)}` : ""}` : ""}`; }
     else if (plan?.ratio === 0) cost = { usd: 0, source: `Free on ${plan.plan}` };
     const fit = useSI ? fittedEffort(c.rows[cellRow![t0]]) : undefined;
     const only = S === 1 ? at[vi * nb + shareBench[0]] : -1, guessed = only >= 0 && (c.flags[only] & ROW_NOTE_ESTIMATED) !== 0 && AUTHOR_ESTIMATE.test(c.rows[only].note ?? "");

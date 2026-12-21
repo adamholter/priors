@@ -1,7 +1,25 @@
-import type { PlanResetEvent, PlanResets, ScrapeContext } from "../../src/data/types";
+import type { PlanPromo, PlanResetEvent, PlanResets, ScrapeContext } from "../../src/data/types";
 
 export const CODEX_RESETS_URL = "https://opentherank.com/codex-reset";
 export const CLAUDE_RESETS_URL = "https://claude-resets.com/data/resets.json";
+
+/**
+ * Anthropic's Holiday 2026 promotion, from its terms (checked 2026-12-21): usage counts half toward the 5-hour and weekly limits, Fable included
+ * on Max and Ultra, from 11am PT on December 21 to 4pm PT on January 3. Plans that started before it also got one banked reset, usable to
+ * December 24, that clears 5-hour and weekly usage (Fable's included) and leaves the usual reset times alone.
+ */
+const HOLIDAY_2026 = "https://support.claude.com/en/articles/19096155";
+export const PLAN_PROMOS: Record<string, PlanPromo[]> = {
+  anthropic: [{ from: "2026-12-21T19:00:00.000Z", until: "2027-01-04T00:00:00.000Z", multiple: 2, scope: "Pro, Max, Ultra, Team + seat-based Enterprise", url: HOLIDAY_2026 }],
+};
+/** Resets read from the lab's own page before a tracker lists them. Each gives way once the tracker has one of its kind within three days of it. */
+export const KEPT_RESETS: Record<string, PlanResetEvent[]> = {
+  anthropic: [{ at: "2026-12-21T19:00:00.000Z", kind: "banked", scope: "Pro, Max, Ultra + Team", url: HOLIDAY_2026 }],
+};
+export function withKeptResets(labId: string, events: PlanResetEvent[]): PlanResetEvent[] {
+  const missing = (KEPT_RESETS[labId] ?? []).filter((k) => !events.some((e) => e.kind === k.kind && e.refills === k.refills && Math.abs(Date.parse(e.at) - Date.parse(k.at)) < 3 * 86_400_000));
+  return missing.length ? [...events, ...missing].sort((a, b) => a.at.localeCompare(b.at)) : events;
+}
 
 const attr = (tag: string, name: string) => new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1];
 
@@ -67,7 +85,7 @@ export async function fetchPlanResets(ctx: ScrapeContext): Promise<{ resets: Pla
     { labId: "anthropic", plan: "Claude", source: "claude-resets.com", url: CLAUDE_RESETS_URL, run: async () => parseClaudeResets(await claudeFile()) },
   ];
   await Promise.all(jobs.map(async ({ run, ...meta }) => {
-    try { resets.push({ ...meta, events: await run() }); }
+    try { resets.push({ ...meta, events: withKeptResets(meta.labId, await run()), ...(PLAN_PROMOS[meta.labId] ? { promos: PLAN_PROMOS[meta.labId] } : {}) }); }
     catch (e) { failed.push(meta.labId); ctx.log(`${meta.source}: ${e instanceof Error ? e.message : String(e)}`); }
   }));
   if (!resets.length) throw new Error("no reset history could be read");

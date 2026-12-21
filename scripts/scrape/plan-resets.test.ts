@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fetchPlanResets, parseClaudeResets, parseCodexResets, parseGeminiResets } from "./plan-resets";
+import { fetchPlanResets, parseClaudeResets, parseCodexResets, parseGeminiResets, withKeptResets } from "./plan-resets";
 import { planResetBoosts } from "../../src/data/plan-resets";
 import type { ScrapeContext, Snapshot } from "../../src/data/types";
 
@@ -50,6 +50,13 @@ describe("plan reset sources", () => {
     expect(() => parseClaudeResets({ providers: { claude: { events: [] } } })).toThrow(/file changed/);
     expect(() => parseGeminiResets({})).toThrow(/no Gemini list/);
     expect(() => parseGeminiResets({ providers: { gemini: { events: [] } } })).toThrow(/file changed/);
+  });
+
+  it("adds the holiday reset until the tracker lists it, then keeps the tracker's one", () => {
+    const old = { at: "2026-11-10T21:59:58.000Z", kind: "banked" as const }, theirs = { at: "2026-12-21T19:36:00.000Z", kind: "banked" as const, url: "https://x.com/ClaudeDevs/status/1" };
+    expect(withKeptResets("anthropic", [old]).map((e) => e.at)).toEqual([old.at, "2026-12-21T19:00:00.000Z"]);
+    expect(withKeptResets("anthropic", [old, theirs])).toEqual([old, theirs]);
+    expect(withKeptResets("openai", [old])).toEqual([old]);
   });
 
   it("keeps the labs that worked and names the ones that failed, reading the Claude and Gemini file once", async () => {
