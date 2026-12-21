@@ -1,7 +1,10 @@
 import { coreVersion } from "./scripts/core-version";
 import type { NextConfig } from "next";
 import { storageHosts } from "./src/lib/avatar";
-import { FROM_BROWSER } from "./src/lib/crawlers";
+import { CRAWLER_PARAM, FROM_BROWSER, FROM_CRAWLER } from "./src/lib/crawlers";
+
+/** Pages that answer a crawler with a smaller body or an added summary, and every browser alike. */
+const CRAWLED = ["/", "/builder", "/labs/:id", "/models/:id", "/benchmarks/:id((?!claim$)[^/]+)"];
 
 const nextConfig: NextConfig = {
   env: { PRIORS_CORE_VERSION: coreVersion() },
@@ -27,8 +30,9 @@ const nextConfig: NextConfig = {
   // The scrape publishes the intro cards it renders to the repo's data-live branch, so production serves them from
   // there rather than from the build.
   async rewrites() {
-    if (!process.env.VERCEL && process.env.PRIORS_CLOUDFLARE !== "1") return [];
-    return { beforeFiles: [{ source: "/intro/:file([a-z0-9-]+\\.png)", destination: "https://raw.githubusercontent.com/adamholter/priors/data-live/public/intro/:file" }], afterFiles: [], fallback: [] };
+    const crawlers = CRAWLED.flatMap(source => FROM_CRAWLER.map(who => ({ source, ...who, destination: `${source.replace(/\(.*/, "")}?${CRAWLER_PARAM}=1` })));
+    if (!process.env.VERCEL && process.env.PRIORS_CLOUDFLARE !== "1") return { beforeFiles: crawlers, afterFiles: [], fallback: [] };
+    return { beforeFiles: [...crawlers, { source: "/intro/:file([a-z0-9-]+\\.png)", destination: "https://raw.githubusercontent.com/adamholter/priors/data-live/public/intro/:file" }], afterFiles: [], fallback: [] };
   },
   async redirects() {
     // Legacy routes and common URL guesses redirected cleanly.
@@ -49,10 +53,8 @@ const nextConfig: NextConfig = {
     const kept = (fresh: number) => [{ key: "Vercel-CDN-Cache-Control", value: `public, s-maxage=${fresh}, stale-while-revalidate=3600` }, { key: "Vercel-Cache-Tag", value: "priors-data" }];
     // In place of Next's `no-store`, which stops browsers from restoring the page as it was on Back. Nothing in these responses is private.
     const restorable = { key: "Cache-Control", value: "private, no-cache" };
-    // Pages that answer a link-preview crawler with a smaller body. Only a browser's copy is stored, under a key crawlers never ask for, so neither
-    // can be handed the other's. Next's own names stay in `Vary`: they keep a navigation's data apart from the page.
-    const shared = ["/", "/builder", "/labs/:id", "/models/:id", "/benchmarks/:slug((?!claim$)[^/]+)"].map(source => ({ source, ...FROM_BROWSER, headers: [...kept(60),
-      { key: "Vary", value: "rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, sec-fetch-dest" }, restorable] }));
+    // Only a browser's copy of these is stored, and `rewrites()` sends crawlers to an address of their own, so neither is handed the other's.
+    const shared = CRAWLED.map(source => ({ source, ...FROM_BROWSER, headers: [...kept(60), restorable] }));
     const site = [
       { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'none'; object-src 'none'" },
       { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },

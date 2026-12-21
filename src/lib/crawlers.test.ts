@@ -12,25 +12,22 @@ const CRAWLERS = ["Twitterbot/1.0", "Mozilla/5.0", "curl/8.5.0", "", "facebookex
   "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)"];
 const SEARCH = ["Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Googlebot/2.1; +http://www.google.com/bot.html) Chrome/140.0.0.0 Safari/537.36"];
 
-/** Whether the header rule for a page applies, tested as Next and Vercel do: the whole value, case kept. */
-async function stored(source: string, ua: string, dest?: string) {
-  const rule = (await config.headers!()).find((r) => r.source === source)!;
-  const sent: Record<string, string | undefined> = { "user-agent": ua, "sec-fetch-dest": dest };
-  const holds = (c: { key?: string; value?: string }) => { const v = sent[c.key!]; return !!v && new RegExp(`^${c.value}$`).test(v); };
-  expect(rule.headers.find((h) => h.key === "Vary")?.value).toContain("sec-fetch-dest");
-  return rule.has!.every(holds) && !rule.missing!.some(holds);
-}
+type Rule = { source: string; has?: { key?: string; value?: string }[]; missing?: { key?: string; value?: string }[] };
+/** Whether a rule applies, tested as Next and Vercel do: the whole value, case kept. */
+const applies = (rule: Rule, ua: string) => { const holds = (c: { value?: string }) => new RegExp(`^${c.value}$`).test(ua); return (rule.has ?? []).every(holds) && !(rule.missing ?? []).some(holds); };
 
-// These pages answer crawlers with a different body, so a crawler's copy in the CDN would be served to people.
-it.each(["/", "/builder", "/labs/:id", "/models/:id", "/benchmarks/:slug((?!claim$)[^/]+)"])("stores only a browser's copy of %s", async (source) => {
-  for (const ua of BROWSERS) {
-    expect(isBrowserAgent(ua) && !isPreviewAgent(ua) && !isSearchAgent(ua)).toBe(true);
-    for (const dest of ["document", "empty"]) expect(await stored(source, ua, dest)).toBe(true);
-    expect(await stored(source, ua)).toBe(false);
-  }
-  for (const ua of [...CRAWLERS, ...SEARCH]) for (const dest of [undefined, "document"]) expect(await stored(source, ua, dest)).toBe(false);
+// These pages answer crawlers with a different body. The CDN keys a page by its address, so a crawler's copy must never be stored, and a crawler must
+// never look up a browser's.
+it.each(["/", "/builder", "/labs/:id", "/models/:id", "/benchmarks/:id((?!claim$)[^/]+)"])("keeps a browser's copy of %s apart from a crawler's", async (source) => {
+  const stored = (await config.headers!()).find((r) => r.source === source)!;
+  const { beforeFiles } = await config.rewrites!() as { beforeFiles: (Rule & { destination: string })[] };
+  const apart = beforeFiles.filter((r) => r.source === source);
+  expect(apart.every((r) => r.destination.endsWith("?crawler=1"))).toBe(true);
+  for (const ua of BROWSERS) { expect(applies(stored, ua)).toBe(true); expect(apart.some((r) => applies(r, ua))).toBe(false); }
+  for (const ua of [...CRAWLERS, ...SEARCH]) { expect(applies(stored, ua)).toBe(false); expect(apart.some((r) => applies(r, ua))).toBe(true); }
 });
 it("tells crawlers, search engines and browsers apart", () => {
+  for (const ua of BROWSERS) expect(isBrowserAgent(ua) && !isPreviewAgent(ua) && !isSearchAgent(ua)).toBe(true);
   for (const ua of CRAWLERS) expect(isPreviewAgent(ua)).toBe(true);
   for (const ua of SEARCH) { expect(isPreviewAgent(ua)).toBe(false); expect(isSearchAgent(ua)).toBe(true); expect(isBrowserAgent(ua)).toBe(false); }
 });

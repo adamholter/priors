@@ -9,6 +9,7 @@ import { benchmarkCommunity } from "@/lib/benchmark-community";
 import { creatorPage } from "@/lib/benchmark-creator-page";
 import { benchmarkPath, resolveBenchmark } from "@/lib/benchmark-slug";
 import { benchmarkMetrics, benchmarkRelatives } from "@/lib/benchmark-metrics";
+import { CRAWLER_PARAM } from "@/lib/crawlers";
 import { isPreviewBot, PreviewPage } from "@/lib/link-preview";
 import { pageMeta } from "@/lib/site-meta";
 import { computeIndex } from "@/engine";
@@ -76,7 +77,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const found = await resolve(slug);
   if (!found) notFound();
   const { snapshot, benchmark: b, canonical } = found;
-  const sp = await searchParams, query = new URLSearchParams(Object.entries(sp).flatMap(([k, v]) => [v].flat().filter((x): x is string => typeof x === "string").map((x) => [k, x])));
+  const sp = await searchParams, query = new URLSearchParams(Object.entries(sp).flatMap(([k, v]) => k === CRAWLER_PARAM ? [] : [v].flat().filter((x): x is string => typeof x === "string").map((x) => [k, x])));
   const qs = query.size ? `?${query.toString()}` : "";
   // Temporary: this address may belong to a new benchmark by the next scrape, and browsers keep a permanent redirect.
   if (!canonical) redirect(`${benchmarkPath(b.id)}${qs}` as "/");

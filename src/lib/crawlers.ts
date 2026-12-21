@@ -15,11 +15,10 @@ export const isBrowserAgent = (ua: string) => BROWSER_RE.test(ua) && !PREVIEW_RE
 
 /** Header rules match case and the whole value, so each letter lists both cases. */
 const anyCase = (names: string) => `.*(?:${names.replace(/[a-z]/g, (c) => `[${c}${c.toUpperCase()}]`)}).*`;
-/**
- * The `isBrowserAgent` test as a `next.config.ts` header condition, for requests a browser marks with `Sec-Fetch-Dest`. Crawlers do not send that
- * header, so a response that varies on it is stored apart from what they are served.
- */
-export const FROM_BROWSER = {
-  has: [{ type: "header" as const, key: "sec-fetch-dest", value: "document|iframe|empty" }, { type: "header" as const, key: "user-agent", value: anyCase(BROWSER) }],
-  missing: [{ type: "header" as const, key: "user-agent", value: anyCase(`${PREVIEW}|${SEARCH}`) }],
-};
+const agent = (names: string) => [{ type: "header" as const, key: "user-agent", value: anyCase(names) }];
+/** `isBrowserAgent` as conditions for a rule in `next.config.ts`. */
+export const FROM_BROWSER = { has: agent(BROWSER), missing: agent(`${PREVIEW}|${SEARCH}`) };
+/** Everyone else, as two rules: a named crawler or search engine, or nothing that looks like a browser. */
+export const FROM_CRAWLER = [{ has: agent(`${PREVIEW}|${SEARCH}`) }, { missing: agent(BROWSER) }];
+/** The query a crawler's request is given on the way in, so the CDN looks it up apart from a browser's copy of the same page. */
+export const CRAWLER_PARAM = "crawler";
