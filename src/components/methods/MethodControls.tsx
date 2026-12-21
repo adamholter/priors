@@ -14,7 +14,7 @@ export function BenchSelect({ list, value, onChange }: { list: Bench[]; value: s
 }
 
 export function CostFigure({ examples }: { examples: CostExample[] }) {
-  const [id, setId] = useState(examples[0]?.id ?? ""), [basis, setBasis] = useState<"subscription" | "api">("subscription"), [countFree, setCountFree] = useState(false), color = useLabColor();
+  const [id, setId] = useState(examples[0]?.id ?? ""), [basis, setBasis] = useState<"subscription" | "api">("subscription"), [countFree, setCountFree] = useState(true), color = useLabColor();
   const c = examples.find((x) => x.id === id) ?? examples[0];
   if (!c) return null;
   const p = priceOf(c, basis, countFree), free = basis === "subscription" && c.free && countFree;

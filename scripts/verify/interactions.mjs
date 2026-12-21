@@ -117,8 +117,7 @@ try {
       const bar = p.locator(".chart-toolbar", { has: title }).first(), trigger = await hydrated(bar.locator("button.star-trigger"));
       await trigger.click();
       const search = p.getByRole("searchbox", { name: "Search models" });
-      // Muse Ember 1.1: a cheap model T3 Code prices on OpenCode Go, far left of the expensive top right (DeepSeek was, while free tiers counted by default).
-      for (const q of ["neon", "ember"]) { await search.fill(q); await search.press("Enter"); }
+      for (const q of ["neon", "deepseek"]) { await search.fill(q); await search.press("Enter"); }
       await p.keyboard.press("Escape");
       assert.equal(await trigger.getAttribute("aria-label"), "Starred models in Score vs subscription cost per task: 2");
       // Zoom onto the expensive top right: the cheap star leaves the window.
@@ -134,7 +133,7 @@ try {
       const rows = p.locator(".star-srow");
       await rows.first().waitFor();
       assert.match(await rows.nth(0).innerText(), /Gemini 4 Neon\s+#\d+/);
-      assert.match(await rows.nth(1).innerText(), /Muse Ember.*\s+Outside the zoom/);
+      assert.match(await rows.nth(1).innerText(), /DeepSeek.*\s+Outside the zoom/);
       await p.keyboard.press("Escape");
       await bar.getByRole("button", { name: "Unstar all in Score vs subscription cost per task" }).click();
       assert.equal(await trigger.getAttribute("aria-label"), "Star models in Score vs subscription cost per task");
@@ -664,24 +663,26 @@ try {
     assert.ok(!(await onScreen()).some((id) => id.includes("+")), "turning the tier off restores standard");
     assert.doesNotMatch(page.url(), /tier=/, "and leaves the link clean");
   });
-  await check("free models keep their paid plans until free tiers are counted, and the card follows", async () => {
-    // Free tiers are limited-time offers, so by default a free model is priced on the plan that sells it (2026-12-21).
-    assert.equal(await costChart().getByText("free", { exact: true }).count(), 0, "no free line by default");
+  await check("not counting free tiers moves free models off the free line, and the card follows", async () => {
     const menu = await settings();
     await menu.locator("summary", { hasText: "Subscription plans" }).click();
     const choices = menu.getByRole("group", { name: "Free tiers", exact: true });
-    if (!await choices.count()) { await close(); return; }
-    assert.equal(await choices.getByRole("button", { name: "None", exact: true }).getAttribute("aria-pressed"), "true", "free tiers count only when asked");
-    await choices.getByRole("button", { name: "Generous" }).click();
+    if (!await choices.count()) {
+      // Older snapshots can lack offers. Never skip a chart that draws the free line.
+      assert.equal(await costChart().getByText("free", { exact: true }).count(), 0, "a free line needs a tier selector");
+      await close(); return;
+    }
+    assert.equal(await choices.getByRole("button", { name: "Generous" }).getAttribute("aria-pressed"), "true", "generous free tiers count by default");
+    await choices.getByRole("button", { name: "None", exact: true }).click();
     await close(); await page.waitForTimeout(800);
-    assert.match(page.url(), /free=on/, "the choice is in the link");
-    await same("free tiers on");
+    assert.match(page.url(), /free=off/, "the choice is in the link");
+    await same("free tiers off");
+    assert.equal(await costChart().getByText("free", { exact: true }).count(), 0, "the free line disappears");
     const back = await settings();
     await back.locator("summary", { hasText: "Subscription plans" }).click();
-    await back.getByRole("group", { name: "Free tiers", exact: true }).getByRole("button", { name: "None", exact: true }).click();
+    await back.getByRole("group", { name: "Free tiers", exact: true }).getByRole("button", { name: "Generous" }).click();
     await close(); await page.waitForTimeout(800);
-    assert.doesNotMatch(page.url(), /free=/, "turning it back off leaves the link clean");
-    assert.equal(await costChart().getByText("free", { exact: true }).count(), 0, "the free line goes again");
+    assert.doesNotMatch(page.url(), /free=off/, "turning it back on leaves the link clean");
   });
   await check("link parity: pricing basis and release window", async () => {
     const menu = await settings();

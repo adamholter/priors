@@ -34,7 +34,7 @@ export const COST = {
   priced: "By default it is then priced the way subscribers pay: measured cost times the model’s share of API price on a subscription plan.",
   plan: "Each model uses its best common plan (the most subsidized of the lab’s own current plans and widely used resellers such as OpenCode Go; Command Code, which few people use, only when no other plan beats the API price) until you pick one for its lab in a cost chart’s settings, and the share assumes the plan’s full allowance is used. A new OpenAI model with no plan data yet is estimated from Codex’s published limits. A model with no plan data at all stays at API price. Plan data comes from SemiAnalysis where it has published a figure, then Real API Pricing.",
   api: "The Pricing setting in a cost chart switches the whole chart to API prices.",
-  free: "A model a provider serves free today, usually for a limited time, is priced on the plan that sells it, or at API price if it has none. Set Free tiers to Generous in a cost chart’s settings to price it at nothing.",
+  free: "A model a provider serves free today costs nothing on subscription pricing. Turn off Count free tiers in a cost chart’s settings to price it on its paid plans instead, or at API price if it has none.",
   tiers: "Speed tiers, under a cost chart’s settings, run the same model faster or cheaper. Cost moves by the tier’s price. Under subscription pricing, a tier a plan covers spends its allowance faster: Fast on OpenAI’s plans, and Ultrafast, which only ChatGPT Pro 500 has. Flex and Claude Opus Fast are outside every plan, so they cost what the API charges, even on a chart priced by subscription.",
 };
 

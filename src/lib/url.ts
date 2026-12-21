@@ -49,8 +49,7 @@ export function encodeIndex(c: FromPage, keepPage = false): string {
   if (c.costBasis === "api") parts.push(`costbasis=${c.costBasis}`);
   if (c.planResets === true) parts.push("resets=on");
   if (c.fableResets !== undefined && Number.isInteger(c.fableResets) && c.fableResets >= 0 && c.fableResets <= 3 && c.fableResets !== 1) parts.push(`fresets=${c.fableResets}`);
-  // Free tiers count only when asked; links made while they counted by default carried free=off, which still reads as the default.
-  if (c.freeTiers === true) parts.push("free=on");
+  if (c.freeTiers === false) parts.push("free=off");
   else if (c.freeTiers === "limited") parts.push("free=limited");
   if (c.planReading && /^[a-z0-9-]{1,24}$/.test(c.planReading)) parts.push(`reading=${c.planReading}`);
   if (c.subscriptionPlans && Object.keys(c.subscriptionPlans).length) parts.push(`plans=${Object.entries(c.subscriptionPlans).sort(([a], [b]) => a.localeCompare(b)).map(([lab, plan]) => `${lab}:${encodeURIComponent(plan)}`).join(",")}`);
@@ -111,7 +110,7 @@ export function decodeIndex(s: string, id: string): IndexConfig | null {
     else if (k === "costbasis" && isCostBasis(v)) c.costBasis = v;
     else if (k === "resets" && v === "on") c.planResets = true;
     else if (k === "fresets" && /^[0-3]$/.test(v)) c.fableResets = Number(v);
-    else if (k === "free" && v === "on") c.freeTiers = true;
+    else if (k === "free" && v === "off") c.freeTiers = false;
     else if (k === "free" && v === "limited") c.freeTiers = "limited";
     else if (k === "reading" && /^[a-z0-9-]{1,24}$/.test(v)) c.planReading = v;
     else if (k === "plans") { const plans = Object.fromEntries(v.split(",").flatMap((e) => { const at = e.indexOf(":"); if (at < 1) return []; try { return [[e.slice(0, at), decodeURIComponent(e.slice(at + 1))]]; } catch { return []; } }).filter(([, plan]) => plan)); if (Object.keys(plans).length) c.subscriptionPlans = plans; }

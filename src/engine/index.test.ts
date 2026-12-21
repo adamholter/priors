@@ -41,7 +41,7 @@ const base: IndexConfig = { id: "t", name: "t", weights: { swe: 40, term: 40, el
 describe("computeIndex", () => {
   it("puts the best free model on the subscription frontier without inventing a T3 measurement", () => {
     const s = snap();
-    const config: IndexConfig = { ...base, weights: { swe: 100 }, costSource: "t3-code", freeTiers: true };
+    const config: IndexConfig = { ...base, weights: { swe: 100 }, costSource: "t3-code" };
     s.benchmarks.push({ ...s.benchmarks[0], id: "t3-turn-time" });
     s.observations.push({ benchmarkId: "t3-turn-time", variantId: "a@max", value: 60, costUsd: 1, observedAt: "", sourceUrl: "" });
     s.observations.push({ benchmarkId: "t3-turn-time", variantId: "b@xhigh", value: 40, costUsd: 0.5, observedAt: "", sourceUrl: "" });
@@ -55,7 +55,7 @@ describe("computeIndex", () => {
       costUsd: 0, costPlan: { plan: "OpenCode Zen free tier", ratio: 0 }, costSource: "Free on OpenCode Zen free tier", onFrontier: true,
     });
     // An otherwise missing API measurement stays missing for paid options.
-    for (const edit of [{ costBasis: "api" as const }, { freeTiers: undefined }, { freeTiers: false }, { subscriptionPlans: { google: "OpenCode Go" } }]) {
+    for (const edit of [{ costBasis: "api" as const }, { freeTiers: false }, { subscriptionPlans: { google: "OpenCode Go" } }]) {
       const row = computeIndex(s, { ...config, ...edit }).ranked.find((r) => r.model.id === "c")!;
       expect(row.costUsd).toBeUndefined();
       expect(row.costPlan).toBeUndefined();

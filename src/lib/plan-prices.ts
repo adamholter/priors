@@ -39,7 +39,7 @@ export const soldAs = (plan: string) => currentPlanName(plan.replace(/\s*\(assum
  * (the AA Plus browser extension reads this at `/api/plan-prices`). Models without a plan are absent. `reading` picks one of `PlanReading`.
  */
 export function planPrices(snapshot: Snapshot, reading?: string): PlanPrices {
-  const withFree = subscriptionPrices(snapshot, {}, { free: true, reading }), paid = subscriptionPrices(snapshot, {}, { free: false, reading });
+  const withFree = subscriptionPrices(snapshot, {}, { reading }), paid = subscriptionPrices(snapshot, {}, { free: false, reading });
   const modelOf = new Map(snapshot.variants.map((v) => [v.id, v.modelId]));
   const slugs = new Map<string, Set<string>>();
   for (const o of snapshot.observations) {
