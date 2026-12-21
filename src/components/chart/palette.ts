@@ -108,6 +108,7 @@ export const DARK_LAB_COLORS: Record<string, string> = {
   "nex-agi": "#91ABF1",
   "spacexai": "#AF82F7",
   "google-cloud": "#67A7F8",
+  "subquadratic": "#6FB36B",
   "other": "#66655F",
 };
 

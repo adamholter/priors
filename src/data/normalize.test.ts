@@ -85,6 +85,10 @@ const cases: Record<string, [string, string, string | undefined][]> = {
     ["Astra 6.2 (max)", "gpt-6.2-astra", "max"],
     ["Luna 5.6", "gpt-5.6-luna", undefined],
     ["Terra 6.1 (max)", "gpt-6.1-terra", "max"],
+    // Subquadratic's Savant: LLM Chess writes the slug with its effort, GameFeel drops the version.
+    ["subq-savant-1.4-high", "subq-savant-1.4", "high"],
+    ["SubQ Savant 1.4", "subq-savant-1.4", undefined],
+    ["SubQ Savant", "subq-savant-1.4", undefined],
   ],
   "reads each family's plain id, and keeps the id a model was first listed under": [
     ["Kimi K2.6", "kimi-k2.6", undefined],

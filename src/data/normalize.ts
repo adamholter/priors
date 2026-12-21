@@ -89,6 +89,7 @@ export const LABS: Lab[] = [
   // The same companies as xai and google: SpaceXAI is xAI's new name, Google Cloud serves Google's models.
   { id: "spacexai", name: "SpaceXAI", color: "#7B4FD8" },
   { id: "google-cloud", name: "Google Cloud", color: "#3B78D8" },
+  { id: "subquadratic", name: "Subquadratic", color: "#3F7D3C" },
   { id: "other", name: "Other", color: "#A3A39B" },
 ];
 

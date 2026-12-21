@@ -58,6 +58,7 @@ export const LAB_LOGOS: LabLogoEntry[] = [
   { id: "inworld", name: "Inworld", file: "inworld.svg", dark: "flip", aliases: ["inworld-ai"] },
   { id: "reson8", name: "Reson8", file: "reson8.svg" },
   { id: "spacexai", name: "SpaceXAI", file: "spacexai.svg", dark: "flip", aliases: ["spacex-ai", "spacex", "space-x-ai"] },
+  { id: "subquadratic", name: "Subquadratic", file: "subquadratic.svg", aliases: ["subq", "subquadratic-ai"] },
   { id: "other", name: "Other", letter: "other models have no single lab: a neutral tile, never a guessed brand" },
   { id: "ai21", name: "AI21 Labs", file: "ai21.svg", dark: "flip", aliases: ["ai21-labs", "ai21labs", "jamba"] },
   { id: "reka", name: "Reka", file: "reka.svg", dark: "flip", aliases: ["reka-ai"] },

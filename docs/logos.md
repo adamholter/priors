@@ -134,6 +134,7 @@ Each file's origin. `lobehub` is `https://cdn.jsdelivr.net/npm/@lobehub/icons-st
 | zyphra | Zyphra | zyphra.svg | aa zyphra.svg |
 | openchat | OpenChat | openchat.svg | lobehub openchat-color.svg |
 | nex-agi | Nex AGI | nex-agi.svg | aa nex.svg |
+| subquadratic | Subquadratic | subquadratic.svg | aa subquadratic.svg (background removed) |
 | sarvam | Sarvam AI | sarvam.png | aa sarvam.svg |
 | motif-technologies | Motif Technologies | motif-technologies.svg | aa motif.svg |
 | trillion-labs | Trillion Labs | trillion-labs.svg | aa trillionlabs.svg |
