@@ -49,7 +49,7 @@ export interface IndexConfig {
   planResets?: boolean;
   /** Claude Fable 5.2 reset grants the visitor holds (1 to 3, by paid tenure), counted when resets are. Unset: 1, the number every eligible account got. */
   fableResets?: number;
-  /** `false`: a model free today is priced on its paid plans, or API price with none. Unset counts free tiers. Only matters on the subscription basis. */
+  /** Unset or `false`: a model free today is priced on its paid plans, or API price with none. `true` counts generous free tiers, `"limited"` rate-limited ones too. Only matters on the subscription basis. */
   freeTiers?: boolean | "limited";
   /** Which reading of a model's plan rate to use where there are two (Fable 5.2: unset is the shared weekly limit, "own" counts only the Fable a plan can buy). Only matters on the subscription basis. */
   planReading?: string;
@@ -385,7 +385,7 @@ export function computeIndex(snapshot: Snapshot, config: IndexConfig, view: View
   const c = columnsOf(snapshot);
   const shares = sharesOf(c, config);
   if (!shares.length) return { config, benchmarks: [], ranked: [], excluded: [], candidateModelIds: [], autoHidden: [], estimated: [], costSource: costSourceOf(snapshot, config.costSource), timeSource: timeSourceOf(snapshot, config.timeSource) };
-  const regular = effectiveBasis(config.costBasis) === "subscription" ? subscriptionPrices(snapshot, config.subscriptionPlans, { free: config.freeTiers === false ? false : config.freeTiers === "limited" ? "limited" : true, reading: config.planReading }) : undefined;
+  const regular = effectiveBasis(config.costBasis) === "subscription" ? subscriptionPrices(snapshot, config.subscriptionPlans, { free: config.freeTiers === true ? true : config.freeTiers === "limited" ? "limited" : false, reading: config.planReading }) : undefined;
   const plans = regular;
   const detailFor = (costSource: TaskMetricSource): Detail => ({
     costData: taskMetricData(snapshot, view.costBenchmark ?? costSource, "cost"), costSource, plans,

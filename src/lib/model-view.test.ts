@@ -3,7 +3,7 @@ import { computeIndex, defaultConfig } from "@/engine";
 import { coreSnapshot } from "@/data/client-snapshot";
 import { loadSnapshot } from "@/data/load";
 import { packSnapshot, unpackSnapshot } from "@/data/packed-snapshot";
-import { benchRows, chosenView, defaultPreset, modelPlace, modelView, presetConfig } from "./model-view";
+import { benchRows, chosenView, compareView, defaultPreset, modelPlace, modelView, presetConfig } from "./model-view";
 import { rankingOptions } from "./model-ranking-param";
 
 describe("model view", async () => {
@@ -24,6 +24,26 @@ describe("model view", async () => {
       const sorted = [...rows.map((r) => r.value)].sort((p, q) => (b.higherIsBetter === false ? p - q : q - p));
       expect(rows.map((r) => r.value)).toEqual(sorted);
     }
+  });
+
+  it("prices a model its ranking's cost source has no cost for on Artificial Analysis' cost per task", () => {
+    const has = (rows: { model: { id: string }; costUsd?: number }[], m: string) => rows.some((r) => r.model.id === m && r.costUsd != null && r.costUsd >= 0);
+    const own = computeIndex(full, { ...config, variants: "all" }), aa = computeIndex(full, { ...config, variants: "all", costSource: "aa" }).ranked;
+    if (own.costSource === "aa") return;
+    const ids = [...new Set(own.ranked.map((r) => r.model.id))], bare = ids.find((m) => !has(own.ranked, m) && has(aa, m)), priced = ids.find((m) => has(own.ranked, m))!;
+    expect(bare).toBeDefined();
+    const view = modelView(full, bare!, config, config);
+    expect(view.cost.fallback).toBe("aa");
+    expect(view.cost.rows.some((r) => r.modelId === bare && r.costUsd != null && r.costUsd >= 0)).toBe(true);
+    expect(modelView(full, priced, config, config).cost.fallback).toBeUndefined();
+    // A ranking that names its cost source keeps it.
+    expect(modelView(full, bare!, { ...config, costSource: own.costSource }, config).cost.fallback).toBeUndefined();
+    // Compare puts both sides on Artificial Analysis then, never one of each.
+    const pricedOnAa = ids.find((m) => has(own.ranked, m) && has(aa, m))!, pair = compareView(full, pricedOnAa, bare!, config, config);
+    expect(pair.costFallback).toEqual({ from: "aa", missing: [full.models.find((m) => m.id === bare)!.name] });
+    expect(pair.a.costUsd).toBeDefined();
+    expect(pair.b!.costUsd).toBeDefined();
+    expect(compareView(full, pricedOnAa, priced === pricedOnAa ? ids.find((m) => m !== pricedOnAa && has(own.ranked, m))! : priced, config, config).costFallback).toBeUndefined();
   });
 
   it("names the best and worst places among this ranking's benchmarks, best first and worst first, with no overlap", () => {

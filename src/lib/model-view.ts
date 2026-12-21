@@ -51,7 +51,7 @@ export interface ModelView {
   ends: { best: EndBench[]; worst: EndBench[] };
   /** What the benchmark cards' cost per task is priced at: a subscriber's plan (models without one at API price), or API list price. */
   costBasis: CostBasis;
-  cost: { rows: CostRow[]; floor: number; hasFree: boolean; models: number; token?: TokenPrice; timeNote?: string; apiDefaultEffort?: string };
+  cost: { rows: CostRow[]; floor: number; hasFree: boolean; models: number; token?: TokenPrice; timeNote?: string; apiDefaultEffort?: string; /** Set when the ranking's own cost source has no cost for this model, so its costs are Artificial Analysis'. */ fallback?: "aa" };
 }
 /** One spoke per category the model has at least two benchmarks in. `rows[i]` is its place among the ranking's models with as much in that category. */
 export interface ModelDomains { axes: RadarAxis[]; me: RadarPoint[]; leader?: { id: string; name: string; labId: string; points: RadarPoint[] }; median: RadarPoint[]; rows: { n: number; rank: number; of: number }[]; models: number }
@@ -79,7 +79,7 @@ export function benchRows(view: Pick<ViewField, "variants">, b: Pick<ViewBenchma
   return b.v.map((v, i) => { const x = view.variants[v]; return { variantId: x.id, modelId: x.modelId, effort: x.effort, value: b.value[i], cost: x.cost, rank: i + 1 }; });
 }
 
-interface Shared { result: IndexResult; perBench: Map<string, BenchRow[]>; standing?: Standing; loose?: IndexResult; panels?: ReturnType<typeof panelValues>; loosePanels?: ReturnType<typeof panelValues>; radar?: ReturnType<typeof radarModelsFor>; options?: CompareOption[]; rows?: { byVariant: Map<string, RankedVariant>; byModel: Map<string, RankedVariant> } }
+interface Shared { result: IndexResult; perBench: Map<string, BenchRow[]>; standing?: Standing; loose?: IndexResult; aa?: { strict?: [IndexResult, ReturnType<typeof panelValues>]; loose?: [IndexResult, ReturnType<typeof panelValues>] }; panels?: ReturnType<typeof panelValues>; loosePanels?: ReturnType<typeof panelValues>; radar?: ReturnType<typeof radarModelsFor>; options?: CompareOption[]; rows?: { byVariant: Map<string, RankedVariant>; byModel: Map<string, RankedVariant> } }
 const shared = new WeakMap<Snapshot, Map<string, Shared>>();
 
 /** What every model page on one ranking has in common. A snapshot is immutable, so it is worked out once per snapshot and goes away with it. */
@@ -283,8 +283,19 @@ export function modelView(snapshot: Snapshot, modelId: string, mix: IndexConfig,
     domains: domains(modelId, table, first && { id: first.id, name: first.name, labId: first.labId }, best.length),
     ends: ends(snapshot, modelId, mine[0]?.variant.effort, inMix, [...inMix, ...others], perBench),
     costBasis: effectiveBasis(costConfig.costBasis, hasSubscriptionPrices(snapshot)),
-    cost: mine.length ? costSide(snapshot, modelId, shown.ranked, mix, panels()) : { rows: [], floor: 0, hasFree: false, models: 0, token: tokenPrice(snapshot, modelId, mix.subscriptionPlans) },
+    cost: mine.length ? costOf() : { rows: [], floor: 0, hasFree: false, models: 0, token: tokenPrice(snapshot, modelId, mix.subscriptionPlans) },
   };
+  // A model T3 Code has no cost for yet (too new, or too few users) is priced on Artificial Analysis' cost per task instead, against every model AA priced,
+  // so its page still shows what it costs on its plan (DeepSeek V4.1 Flash 1214 on OpenCode Go, 2026-12-21). A ranking that names its cost source keeps it.
+  function costOf(): ModelView["cost"] {
+    const side = costSide(snapshot, modelId, shown.ranked, mix, panels());
+    const priced = (rows: CostRow[]) => rows.some((r) => r.modelId === modelId && r.costUsd != null && r.costUsd >= 0);
+    if (priced(side.rows) || mix.costSource || shown.costSource === "aa") return side;
+    const cache = shared.aa ??= {}, at = strict ? "strict" : "loose";
+    const [aa, aaPanels] = cache[at] ??= (() => { const r = computeIndex(snapshot, { ...mix, variants: "all", costSource: "aa", ...(strict ? {} : { strictness: 0 }) }); return [r, panelValues(snapshot, r.ranked, mix)]; })();
+    const alt = costSide(snapshot, modelId, aa.ranked, mix, aaPanels);
+    return priced(alt.rows) ? { ...alt, fallback: "aa" } : side;
+  }
 }
 
 export interface CompareSide { id: string; name: string; lab?: { id: string; name: string; color?: string }; releaseDate?: string; rank?: number; score?: number; effort?: string; costUsd?: number; tpt?: number; speed?: number; latency?: number; tokens?: number }
@@ -292,7 +303,7 @@ export interface CompareSide { id: string; name: string; lab?: { id: string; nam
 export interface CompareBench extends Pick<Benchmark, "id" | "name" | "category" | "unit" | "higherIsBetter"> { a: number; b: number; aRank: number; bRank: number; aPlace: number; bPlace: number; of: number }
 /** One model the chooser can pick, with what its rows show: score and cost per task and time per task as the Compare page works them out, the release month, and other names it goes by (for search). */
 export interface CompareOption { id: string; name: string; labId: string; labName: string; rank?: number; score?: number; cost?: number; tpt?: number; date?: string; aka?: string[] }
-export interface ModelCompareView { mixName: string; models: number; costBasis: CostBasis; a: CompareSide; b?: CompareSide; domains?: ModelDomains; benches: CompareBench[]; options: CompareOption[]; labColors: ModelView["labColors"] }
+export interface ModelCompareView { mixName: string; models: number; costBasis: CostBasis; a: CompareSide; b?: CompareSide; /** Both costs are Artificial Analysis' because the ranking's own source has none for these models. */ costFallback?: { from: "aa"; missing: string[] }; domains?: ModelDomains; benches: CompareBench[]; options: CompareOption[]; labColors: ModelView["labColors"] }
 
 const bestPerModel = (ranked: RankedVariant[]) => { const seen = new Set<string>(); return ranked.filter((r) => !seen.has(r.model.id) && !!seen.add(r.model.id)); };
 
@@ -309,6 +320,19 @@ export function compareView(snapshot: Snapshot, aId: string, bId: string | undef
     return { id, name: m.name, ...(lab ? { lab: { id: lab.id, name: lab.name, color: lab.color } } : {}), releaseDate: m.releaseDate, ...(ranked ? { rank: at + 1, score: ranked.score, effort: ranked.variant.effort } : {}), ...(row ? { costUsd: row.costUsd != null && row.costUsd >= 0 ? row.costUsd : undefined, speed: row.speed && row.speed > 0 ? row.speed : undefined, tpt: panels.tpt(row), latency: panels.latency(row), tokens: panels.tokens(row) } : {}) };
   };
   const a = side(aId), b = bId ? side(bId) : undefined, table = bId ? standing(snapshot, perBench, new Set([...best.map((r) => r.model.id), aId, bId])) : undefined;
+  // A side the ranking's own cost source has no cost for (T3 Code has none for a new model): both sides take Artificial Analysis' cost per task
+  // on the same plan pricing, so the pair stays comparable. A ranking that names its cost source keeps it.
+  let costFallback: ModelCompareView["costFallback"];
+  if (b && (a.costUsd == null || b.costUsd == null) && !mix.costSource && loose.costSource !== "aa") {
+    const cache = shared.aa ??= {};
+    const [aa] = cache.loose ??= (() => { const r = computeIndex(snapshot, { ...mix, variants: "all", costSource: "aa", strictness: 0 }); return [r, panelValues(snapshot, r.ranked, mix)]; })();
+    const aaCost = (id: string) => {
+      const at = rankAt.get(id) ?? -1, v = at >= 0 ? best[at].variant.id : undefined, r = (v ? aa.ranked.find((x) => x.variant.id === v) : undefined) ?? aa.ranked.find((x) => x.model.id === id);
+      return r?.costUsd != null && r.costUsd >= 0 ? r.costUsd : undefined;
+    };
+    const x = aaCost(a.id), y = aaCost(b.id);
+    if (x != null && y != null) { costFallback = { from: "aa", missing: [a, b].filter((s) => s.costUsd == null).map((s) => s.name) }; a.costUsd = x; b.costUsd = y; }
+  }
   const older = new Set(snapshot.benchmarks.map((x) => x.versionPolicy?.kind === "fresh" ? x.versionPolicy.supersedes : x.versionPolicy?.kind === "fallback" ? x.versionPolicy.fallbackTo : undefined));
   const benches = !bId ? [] : snapshot.benchmarks.flatMap((x): CompareBench[] => {
     if (x.proxy || x.variantOf || x.stoppedPublishing || older.has(x.id) || !categoriesOf(x).some((c) => !NOT_A_DOMAIN.has(c))) return [];
@@ -330,7 +354,7 @@ export function compareView(snapshot: Snapshot, aId: string, bId: string | undef
     shared.options = [...best.map((r, i) => ({ id: r.model.id, name: r.model.name, ...lab(r.model.labId), rank: i + 1, ...present(r.model.id) })), ...rest.map((m) => ({ id: m.id, name: m.name, ...lab(m.labId), ...present(m.id) }))];
   }
   const known = new Set(shared.options.map((o) => o.id)), extra = [a, ...(b ? [b] : [])].filter((s) => !known.has(s.id)).map((s) => ({ id: s.id, name: s.name, labId: s.lab?.id ?? "", labName: s.lab?.name ?? "" }));
-  return { mixName: mix.name, models: best.length, costBasis: effectiveBasis(costConfig.costBasis, hasSubscriptionPrices(snapshot)), a, b, domains: table && b ? domains(aId, table, { id: b.id, name: b.name, labId: b.lab?.id ?? "" }, best.length) : undefined, benches, options: [...shared.options, ...extra], labColors: Object.fromEntries(snapshot.labs.map((l) => [l.id, l.color])) };
+  return { mixName: mix.name, models: best.length, costBasis: effectiveBasis(costConfig.costBasis, hasSubscriptionPrices(snapshot)), a, b, ...(costFallback ? { costFallback } : {}), domains: table && b ? domains(aId, table, { id: b.id, name: b.name, labId: b.lab?.id ?? "" }, best.length) : undefined, benches, options: [...shared.options, ...extra], labColors: Object.fromEntries(snapshot.labs.map((l) => [l.id, l.color])) };
 }
 
 export const presetConfig = (snapshot: Snapshot, key: string): IndexConfig => key === "preset:si" && hasSingularity(snapshot) ? singularityMix() : key === "preset:aa" ? defaultPriorsMix(snapshot) : defaultConfig(snapshot);

@@ -64,6 +64,7 @@ export function ModelCompare({ view }: { view: ModelCompareView }) {
               <dd className={`num text-[15px] text-right order-3 ${lead === "b" ? "text-indigo" : ""}`}>{y == null ? "" : m.fmt(y)}</dd>
             </div>;
           })}</dl>
+          {view.costFallback && <p className="cap">Cost per task from Artificial Analysis for both: T3 Code has no cost for {view.costFallback.missing.join(" or ")} yet.</p>}
         </section>
 
         {benches.length > 0 && <section className="grid gap-2" aria-label="Shared benchmarks">

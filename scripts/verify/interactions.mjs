@@ -663,26 +663,24 @@ try {
     assert.ok(!(await onScreen()).some((id) => id.includes("+")), "turning the tier off restores standard");
     assert.doesNotMatch(page.url(), /tier=/, "and leaves the link clean");
   });
-  await check("not counting free tiers moves free models off the free line, and the card follows", async () => {
+  await check("free models keep their paid plans until free tiers are counted, and the card follows", async () => {
+    // Free tiers are limited-time offers, so by default a free model is priced on the plan that sells it (2026-12-21).
+    assert.equal(await costChart().getByText("free", { exact: true }).count(), 0, "no free line by default");
     const menu = await settings();
     await menu.locator("summary", { hasText: "Subscription plans" }).click();
     const choices = menu.getByRole("group", { name: "Free tiers", exact: true });
-    if (!await choices.count()) {
-      // Older snapshots can lack offers. Never skip a chart that draws the free line.
-      assert.equal(await costChart().getByText("free", { exact: true }).count(), 0, "a free line needs a tier selector");
-      await close(); return;
-    }
-    assert.equal(await choices.getByRole("button", { name: "Generous" }).getAttribute("aria-pressed"), "true", "generous free tiers count by default");
-    await choices.getByRole("button", { name: "None", exact: true }).click();
+    if (!await choices.count()) { await close(); return; }
+    assert.equal(await choices.getByRole("button", { name: "None", exact: true }).getAttribute("aria-pressed"), "true", "free tiers count only when asked");
+    await choices.getByRole("button", { name: "Generous" }).click();
     await close(); await page.waitForTimeout(800);
-    assert.match(page.url(), /free=off/, "the choice is in the link");
-    await same("free tiers off");
-    assert.equal(await costChart().getByText("free", { exact: true }).count(), 0, "the free line disappears");
+    assert.match(page.url(), /free=on/, "the choice is in the link");
+    await same("free tiers on");
     const back = await settings();
     await back.locator("summary", { hasText: "Subscription plans" }).click();
-    await back.getByRole("group", { name: "Free tiers", exact: true }).getByRole("button", { name: "Generous" }).click();
+    await back.getByRole("group", { name: "Free tiers", exact: true }).getByRole("button", { name: "None", exact: true }).click();
     await close(); await page.waitForTimeout(800);
-    assert.doesNotMatch(page.url(), /free=off/, "turning it back on leaves the link clean");
+    assert.doesNotMatch(page.url(), /free=/, "turning it back off leaves the link clean");
+    assert.equal(await costChart().getByText("free", { exact: true }).count(), 0, "the free line goes again");
   });
   await check("link parity: pricing basis and release window", async () => {
     const menu = await settings();

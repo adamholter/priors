@@ -231,8 +231,8 @@ export function subscriptionPlanOptions(snapshot: Snapshot): { labId: string; pl
  * spent at list prices gives the same share at any mix, and mixing the two would change the share for no reason.
  * Only comparing two different models' prices depends on the mix, so that (below) uses measured mixes.
  */
-export function subscriptionPrices(snapshot: Snapshot, picks: Record<string, string> = {}, { free = true, reading }: {
-  /** `false`: a model free today is priced on its paid plans, or left to API price with none. `true` counts generous free tiers; `"limited"` rate-limited ones too. */ free?: boolean | "limited";
+export function subscriptionPrices(snapshot: Snapshot, picks: Record<string, string> = {}, { free = false, reading }: {
+  /** `false` (default): a model free today is priced on its paid plans, or left to API price with none. `true` counts generous free tiers; `"limited"` rate-limited ones too. */ free?: boolean | "limited";
   /** The reading to use where a row has several (`PlanReading.id`); unset or unknown is each row's first. */ reading?: string;
 } = {}): Map<string, SubscriptionPrice> {
   const labOf = Object.keys(picks).length ? new Map(snapshot.models.map((m) => [m.id, m.labId])) : undefined;

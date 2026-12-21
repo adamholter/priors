@@ -98,6 +98,8 @@ describe("rate-limited free tiers", () => {
   });
   it("maps the settings choice to the stored value and back", () => {
     for (const c of ["generous", "limited", "off"] as const) expect(freeTierChoice(freeTierValue(c))).toBe(c);
-    expect(freeTierValue("generous")).toBeUndefined();
+    expect(freeTierValue("off")).toBeUndefined();
+    expect(freeTierChoice(undefined)).toBe("off");
+    expect(freeTierChoice(false)).toBe("off");
   });
 });

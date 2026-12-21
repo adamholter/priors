@@ -8,9 +8,10 @@ import { SUBSCRIPTION_BENCHMARK } from "./subscription";
  * pricing page). The lists are noisy, so an entry only counts when it names a model the index already ranks
  * as an LLM, by exact name.
  *
- * Two kinds. A generous tier (OpenCode Zen) is real working volume and counts by default. A rate-limited one
- * (OpenRouter's `:free` variants, the Gemini API free tier: a few requests a minute, a daily cap) is too little
- * to call the model free, so it counts only when a visitor asks (Advanced → Subscription plans → Free tiers).
+ * Free tiers count only when a visitor asks (Advanced → Subscription plans → Free tiers): every OpenCode Zen free model is
+ * free "for a limited time", so by default a model is priced on the plan that sells it (OpenCode Go for DeepSeek V4.1 Flash),
+ * or API price with none (Adam, 2026-12-21). Two kinds. A generous tier (OpenCode Zen) is real working volume. A rate-limited
+ * one (OpenRouter's `:free` variants, the Gemini API free tier: a few requests a minute, a daily cap) counts only with "Plus rate-limited".
  * A one-time trial credit (Cerebras: $5, 30 days, November 2026) is neither and is not read.
  */
 export interface FreeTierEntry {
@@ -160,14 +161,14 @@ export function carriedFreeTiers(previous: Snapshot, snapshot: Snapshot): Observ
     && modelIds.has(variants.get(o.variantId) ?? "")).map((o) => ({ ...o, note: [o.note, `carried from ${previous.date}`].filter(Boolean).join("; ") }));
 }
 
-/** Which free tiers price a model at nothing: generous ones (the default), those plus rate-limited ones, or none. */
+/** Which free tiers price a model at nothing: none (the default), generous ones, or those plus rate-limited ones. */
 export type FreeTierChoice = "generous" | "limited" | "off";
-export const freeTierChoice = (value: boolean | "limited" | undefined): FreeTierChoice => (value === false ? "off" : value === "limited" ? "limited" : "generous");
+export const freeTierChoice = (value: boolean | "limited" | undefined): FreeTierChoice => (value === true ? "generous" : value === "limited" ? "limited" : "off");
 /** The IndexConfig value for a choice: unset is the default. */
-export const freeTierValue = (choice: FreeTierChoice): false | "limited" | undefined => (choice === "off" ? false : choice === "limited" ? "limited" : undefined);
+export const freeTierValue = (choice: FreeTierChoice): true | "limited" | undefined => (choice === "generous" ? true : choice === "limited" ? "limited" : undefined);
 
 /** What ChartSettings needs for the free-tier choice. Undefined when nothing is free today, so there is no choice to offer. */
-export function freeTierSettings(snapshot: Snapshot, value: boolean | "limited" | undefined, onChange: (value: false | "limited" | undefined) => void) {
+export function freeTierSettings(snapshot: Snapshot, value: boolean | "limited" | undefined, onChange: (value: true | "limited" | undefined) => void) {
   const rows = snapshot.observations.filter((o) => o.benchmarkId === SUBSCRIPTION_BENCHMARK && (o.details as { free?: boolean } | undefined)?.free);
   const limited = rows.filter((o) => (o.details as { limited?: boolean }).limited).length;
   return rows.length ? { value: freeTierChoice(value), onChange: (c: FreeTierChoice) => onChange(freeTierValue(c)), generous: rows.length - limited, limited } : undefined;
