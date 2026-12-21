@@ -3,6 +3,7 @@ import { labLogo } from "@/data/lab-logos";
 import { LabLogo } from "./LabLogo";
 import { PlanCaveatSources } from "@/components/PlanCaveatSources";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { IconChevronRight, IconSearch } from "@tabler/icons-react";
 import type { PlanSubsidy, SubsidySeller } from "@/lib/model-availability";
@@ -120,6 +121,13 @@ export function PlanSubsidies({ sellers, labColors, scores = {} }: { sellers: Su
       requestAnimationFrame(() => row.setAttribute("data-found", ""));
     });
   }, []);
+  // The header search links a plan as ?seller=&plan=: open it as a chart point would.
+  const params = useSearchParams(), linked = params.get("seller"), linkedPlan = params.get("plan");
+  useEffect(() => {
+    const s = linked && sellers.find((x) => x.id === linked); if (!s) return;
+    const frame = requestAnimationFrame(() => pick(s.id, s.plans.some((p) => p.plan === linkedPlan) ? linkedPlan! : s.plans[0].plan));
+    return () => cancelAnimationFrame(frame);
+  }, [linked, linkedPlan, sellers, pick]);
   return <div ref={root} className="sub-root grid gap-5" data-searching={searching ? "" : undefined}>
     <PlanMarket sellers={sellers} labColors={labColors} scores={scores} hits={hits} onPick={pick} />
     <div className="flex flex-wrap items-center justify-between gap-3"><label className="relative block w-full max-w-[420px]"><IconSearch size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-grey" aria-hidden="true" /><input className="inp !pl-9 h-[44px] !text-[14px]" value={query} placeholder="Search companies, plans or models" aria-label="Search companies, plans or models" onChange={(e) => setQuery(e.target.value)} /></label><div className="seg" role="group" aria-label="Sort plans by">{([["Value", false], ["Price", true]] as const).map(([name, on]) => <button key={name} type="button" className="!px-3 min-h-[36px] max-sm:min-h-[44px] text-[13px]" aria-pressed={byPrice === on} onClick={() => { if (byPrice !== on) track("subsidies_interacted", { action: "sort", by: name.toLowerCase() }); setByPrice(on); }}>{name}</button>)}</div></div>

@@ -1,6 +1,7 @@
 "use client";
 import "./plan-resets.css";
 import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useSearchParams } from "next/navigation";
 import { useLabColor } from "@/components/chart/echarts";
 import { LabLogo } from "@/components/LabLogo";
 import type { ResetDay, ResetEvent, ResetRow, ResetView } from "@/lib/plan-resets-view";
@@ -61,9 +62,16 @@ function Strip({ row, view, color }: { row: ResetRow; view: ResetView; color: st
  * The strips are drawn only once it is open.
  */
 export function PlanResets({ view, labColors }: { view: ResetView; labColors: Record<string, string | undefined> }) {
-  const color = useLabColor(), [open, setOpen] = useState(false);
+  const color = useLabColor(), [open, setOpen] = useState(false), box = useRef<HTMLDetailsElement>(null);
+  // A link to #resets (the header search's "Limit resets") opens the section and brings it into view: on arrival, on a hash change,
+  // and on a client navigation from another address of this page, which changes the query but sends no hashchange.
+  const params = useSearchParams();
+  useEffect(() => {
+    const show = () => { if (location.hash !== "#resets" || !box.current) return; box.current.open = true; box.current.scrollIntoView({ block: "start" }); };
+    show(); addEventListener("hashchange", show); return () => removeEventListener("hashchange", show);
+  }, [params]);
   if (!view.rows.length) return null;
-  return <details className="prs" style={{ "--n-wide": view.span, "--n-short": view.short } as CSSProperties} onToggle={(e) => setOpen(e.currentTarget.open)}>
+  return <details ref={box} id="resets" className="prs scroll-mt-20" style={{ "--n-wide": view.span, "--n-short": view.short } as CSSProperties} onToggle={(e) => setOpen(e.currentTarget.open)}>
     <summary className="disclosure"><h2 className="text-[22px]">Limit resets</h2><span className="cap ml-1 max-sm:hidden">{`Days each lab refilled its subscribers' limits early, last ${view.span} days`}</span></summary>
     {open && <>
       <p className="cap flex items-center gap-4 mb-2"><span className="flex items-center gap-1.5"><i className="prs-m" data-kind="reset" />reset</span><span className="flex items-center gap-1.5"><i className="prs-m" data-kind="banked" />banked, used any time</span></p>

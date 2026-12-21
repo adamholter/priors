@@ -51,3 +51,11 @@ export function siteQuery(query: string, { loose = false } = {}) {
     return best;
   };
 }
+
+// The Russian ЙЦУКЕН keys over QWERTY ones: "куыу" typed on that layout was meant as "rese".
+const RU = "йцукенгшщзхъфывапролджэячсмитьбю", EN = "qwertyuiop[]asdfghjkl;'zxcvbnm,.";
+/** The query as the same keys would type it on a Latin layout, or the query itself when it has no Cyrillic. */
+export function latinLayout(query: string) {
+  if (!/[а-яё]/i.test(query)) return query;
+  return [...query.toLowerCase()].map((c) => (c === "ё" ? "`" : RU.includes(c) ? EN[RU.indexOf(c)] : c)).join("");
+}

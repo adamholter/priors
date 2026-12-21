@@ -72,8 +72,12 @@ export function useField({ initial, wantMine, axes: fromLink, efforts, radar: ra
     return url.pathname + url.search.replace(/%40/g, "@").replace(/%7E/gi, "~");
   }, [choice, axes, allEfforts, radar, centerBest, options.length]);
   useEffect(() => {
-    // Write only a changed address: Safari throws after 100 replaceState calls in 10 seconds, and re-renders here can be rapid.
-    if (address && address !== location.pathname + location.search) history.replaceState(null, "", address);
+    // Write only a changed address, compared as the browser spells it: Safari throws after 100 replaceState calls in 10 seconds,
+    // and an error thrown here would take the whole page down. Keeping the address is never worth that, so a refusal is dropped.
+    if (!address) return;
+    const next = new URL(address, location.href);
+    if (next.pathname + next.search === location.pathname + location.search) return;
+    try { history.replaceState(null, "", next); } catch { /* Safari's rate limit; the next change writes it */ }
   }, [address]);
 
   const setAxis = useCallback((i: number, name: string) => { const next = [...axes] as Tri<string>, j = next.indexOf(name); if (j >= 0) next[j] = next[i]; next[i] = name; setWanted(next); }, [axes]);

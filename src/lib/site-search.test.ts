@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { searchNames, siteQuery } from "./site-search";
+import { latinLayout, searchNames, siteQuery } from "./site-search";
 
 describe("header search", () => {
   it("puts a full name before another model's alias, a longer version or a stray digit", () => {
@@ -24,5 +24,12 @@ describe("header search", () => {
     }
     for (const q of ["kimi missing", "zzzz", "abc"]) expect(siteQuery(q, { loose: true })(searchNames("Kimi K3"))).toBe(0);
     expect(siteQuery("Kimi K3", { loose: true })(searchNames("Kimi K3"))).toBe(7);
+  });
+
+  it("reads a query typed on a Russian keyboard as the Latin keys it was meant for", () => {
+    expect(latinLayout("куыу")).toBe("rese");
+    expect(latinLayout("вуузыуул")).toBe("deepseek");
+    expect(latinLayout("opus 5.5")).toBe("opus 5.5");
+    expect(siteQuery(latinLayout("куыуе"))(searchNames("Limit resets", "reset rate limits refill early weekly"))).toBeGreaterThan(0);
   });
 });

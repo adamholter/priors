@@ -3,35 +3,38 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
 import {
   IconArrowBackUp, IconArrowsLeftRight, IconArrowsSort, IconBox, IconBuilding, IconChartBar, IconCoin, IconCompass, IconCube, IconHeart, IconListCheck, IconLock,
-  IconMathFunction, IconMessageReport, IconMoon, IconScale, IconSearch, IconSitemap, IconSun, IconTool, IconTrophy,
+  IconMathFunction, IconMessageReport, IconMoon, IconRefresh, IconScale, IconSearch, IconSitemap, IconSun, IconTool, IconTrophy, IconUser,
 } from "@tabler/icons-react";
 import { LabLogo } from "./LabLogo";
 import { useLabColor } from "./chart/echarts";
 import { useTheme } from "./Theme";
 import { labPath } from "@/lib/lab-path";
 import { benchmarkPath } from "@/lib/benchmark-slug";
-import { searchNames, siteQuery } from "@/lib/site-search";
+import { latinLayout, searchNames, siteQuery } from "@/lib/site-search";
 import { track } from "@/lib/analytics";
 
 /**
- * The header's universal search (from Faye Quepeerzade's header mockups, November 2026): one box for models, benchmarks, pages and a few
- * actions. Every header's trigger opens the one palette the root layout mounts (`SiteSearchHost`), as do ⌘K and Ctrl+K anywhere.
- * Models and benchmarks come from /api/search, fetched the first time the palette opens.
+ * The header's universal search (from Faye Quepeerzade's header mockups, November 2026): one box for models, benchmarks, published pages,
+ * plans, pages and the sections people look for inside them, and a few actions. Every header's trigger opens the one palette the root
+ * layout mounts (`SiteSearchHost`), as do ⌘K and Ctrl+K anywhere. All but the pages come from /api/search, fetched the first time it opens.
  */
 const OPEN = "priors:search";
 export const openSiteSearch = () => window.dispatchEvent(new Event(OPEN));
 
 type Icon = ComponentType<{ size?: number; stroke?: number; className?: string; "aria-hidden"?: boolean | "true" }>;
-interface Hit { key: string; group: "Models" | "Labs" | "Benchmarks" | "Pages" | "Actions"; label: string; meta?: string; model?: Index["models"][number]; icon: Icon; run: () => void }
-interface Index { models: { id: string; name: string; lab: string; labId?: string; rank?: number; score?: number; old?: true; aka: string[] }[]; benchmarks: { id: string; name: string; short?: string; category: string }[]; labs?: { id: string; name: string; color?: string; rank?: number; aka: string[] }[] }
+interface Hit { key: string; group: "Models" | "Labs" | "Benchmarks" | "People" | "Plans" | "Pages" | "Actions"; label: string; meta?: string; model?: Index["models"][number]; icon: Icon; run: () => void }
+interface Index { models: { id: string; name: string; lab: string; labId?: string; rank?: number; score?: number; old?: true; aka: string[] }[]; benchmarks: { id: string; name: string; short?: string; category: string }[]; labs?: { id: string; name: string; color?: string; rank?: number; aka: string[] }[]; profiles?: { handle: string; name: string; aka?: string[] }[]; plans?: { seller: string; sellerName: string; plan: string }[] }
 
 const PAGES: { href: string; label: string; icon: Icon; aka?: string }[] = [
   { href: "/builder", label: "Data", icon: IconChartBar, aka: "rankings charts" }, { href: "/models", label: "Models", icon: IconCube }, { href: "/labs", label: "Labs", icon: IconBuilding, aka: "companies makers" }, { href: "/benchmarks", label: "Benchmarks", icon: IconListCheck },
   { href: "/explore", label: "Explore", icon: IconCompass, aka: "published rankings" }, { href: "/rank", label: "Rank models", icon: IconArrowsSort, aka: "new mix priors" },
-  { href: "/subsidies", label: "Plan subsidies", icon: IconCoin, aka: "subscription price" }, { href: "/sitemap", label: "Sitemap", icon: IconSitemap, aka: "all pages" },
+  { href: "/subsidies", label: "Plan subsidies", icon: IconCoin, aka: "subscription plans price best value per dollar subs" }, { href: "/subsidies#resets", label: "Limit resets", icon: IconRefresh, aka: "reset rate limits refill early weekly" }, { href: "/sitemap", label: "Sitemap", icon: IconSitemap, aka: "all pages" },
   { href: "/compare", label: "Compare rankings", icon: IconArrowsLeftRight }, { href: "/priorsbench", label: "PriorsBench", icon: IconTrophy },
   { href: "/tools", label: "Tools (MCP)", icon: IconTool, aka: "cli agent skill import export api" }, { href: "/3d", label: "3D view", icon: IconBox }, { href: "/methods/scoring", label: "How scores work", icon: IconMathFunction, aka: "methodology" },
-  { href: "/benchmarks/methodology", label: "Benchmark quality", icon: IconScale }, { href: "/request", label: "Report or request", icon: IconMessageReport, aka: "bug feedback" }, { href: "/privacy", label: "Privacy", icon: IconLock },
+  { href: "/benchmarks/methodology", label: "Benchmark quality", icon: IconScale }, { href: "/benchmarks/methodology#cost", label: "How cost per task is measured", icon: IconScale, aka: "price token" },
+  { href: "/methods/scoring#irt", label: "IRT ability scoring", icon: IconMathFunction, aka: "item response theory" }, { href: "/methods/scoring#eci", label: "ECI-style scoring", icon: IconMathFunction, aka: "epoch capabilities" },
+  { href: "/tools#mcp", label: "MCP server", icon: IconTool, aka: "claude code connect agent" }, { href: "/tools#cli", label: "CLI", icon: IconTool, aka: "command line terminal install" }, { href: "/tools#skill", label: "Agent skill", icon: IconTool, aka: "skill.md codex" },
+  { href: "/tools#import", label: "Import a benchmark", icon: IconTool, aka: "add upload own" }, { href: "/tools#export", label: "Export data", icon: IconTool, aka: "download csv json api snapshot" }, { href: "/cli#rest", label: "HTTP API", icon: IconTool, aka: "rest endpoint json" }, { href: "/request", label: "Report or request", icon: IconMessageReport, aka: "bug feedback" }, { href: "/privacy", label: "Privacy", icon: IconLock },
 ];
 
 function prepare(index: Index) {
@@ -40,6 +43,8 @@ function prepare(index: Index) {
     models: index.models.map((m) => ({ ...m, names: searchNames(m.name, ...m.aka) })),
     labs: index.labs?.map((l) => ({ ...l, names: searchNames(l.name, ...l.aka) })),
     benchmarks: index.benchmarks.map((b) => ({ ...b, names: searchNames(b.name, b.short, b.id) })),
+    profiles: (index.profiles ?? []).map((p) => ({ ...p, names: searchNames(p.name, p.handle, ...(p.aka ?? [])) })),
+    plans: (index.plans ?? []).map((p) => ({ ...p, names: searchNames(p.plan, `${p.sellerName} ${p.plan}`) })),
   };
 }
 
@@ -76,7 +81,8 @@ export function SiteSearchHost() {
     loading.current = true;
     fetch("/api/search").then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((d: Index) => setIndex(prepare(d))).catch(() => setFailed(true)).finally(() => { loading.current = false; });
   }, [open, index]);
-  const go = (href: string) => () => { setOpen(false); router.push(href as "/"); };
+  // A section on the page already open: setting the hash scrolls to it and tells the page (a push alone sends no hashchange).
+  const go = (href: string) => () => { setOpen(false); const [path, hash] = href.split("#"); if (hash && path === location.pathname + location.search) location.hash = hash; else router.push(href as "/"); };
   const hits = useMemo((): Hit[] & { loose?: boolean } => {
     const query = q.trim();
     const find = (match: ReturnType<typeof siteQuery>): Hit[] => {
@@ -86,7 +92,9 @@ export function SiteSearchHost() {
     for (const m of models) out.push({ key: `m:${m.id}`, group: "Models", label: m.name, model: m, icon: IconCube, run: go(`/models/${encodeURIComponent(m.id)}`) });
     if (index?.labs && query) for (const l of ranked(index.labs, (l) => match(l.names), (a, b) => (a.rank ?? 1e4) - (b.rank ?? 1e4)).slice(0, 3)) out.push({ key: `l:${l.id}`, group: "Labs", label: l.name, meta: l.rank ? `#${l.rank}` : undefined, icon: IconBuilding, run: go(labPath(l.id)) });
     if (index && query) for (const b of ranked(index.benchmarks, (b) => match(b.names), (a, b) => a.name.length - b.name.length).slice(0, 5)) out.push({ key: `b:${b.id}`, group: "Benchmarks", label: b.name, meta: b.category, icon: IconChartBar, run: go(benchmarkPath(b.id)) });
-    for (const p of (query ? ranked(PAGES, (p) => match(searchNames(p.label, p.aka)), () => 0) : PAGES.slice(0, 5)).slice(0, query ? 4 : 5)) out.push({ key: `p:${p.href}`, group: "Pages", label: p.label, icon: p.icon, run: go(p.href) });
+    if (index && query) for (const p of ranked(index.profiles, (p) => match(p.names), (a, b) => a.name.length - b.name.length).slice(0, 3)) out.push({ key: `u:${p.handle}`, group: "People", label: p.name, meta: `@${p.handle}`, icon: IconUser, run: go(`/${p.handle}`) });
+    if (index && query) for (const p of ranked(index.plans, (p) => match(p.names), (a, b) => a.plan.length - b.plan.length).slice(0, 3)) out.push({ key: `s:${p.plan}`, group: "Plans", label: p.plan, meta: p.sellerName, icon: IconCoin, run: go(`/subsidies?seller=${encodeURIComponent(p.seller)}&plan=${encodeURIComponent(p.plan)}`) });
+    for (const p of (query ? ranked(PAGES, (p) => match(searchNames(p.label, p.aka, p.aka && `${p.label} ${p.aka}`)), () => 0) : PAGES.slice(0, 5)).slice(0, query ? 4 : 5)) out.push({ key: `p:${p.href}`, group: "Pages", label: p.label, icon: p.icon, run: go(p.href) });
     const actions: Hit[] = [
       { key: "a:theme", group: "Actions", label: dark ? "Switch to light mode" : "Switch to dark mode", icon: dark ? IconSun : IconMoon, run: () => { setMode(dark ? "light" : "dark"); setOpen(false); } },
       { key: "a:support", group: "Actions", label: "Support Priors", icon: IconHeart, run: () => { track("support_clicked", { from: "search" }); go("/support")(); } },
@@ -95,10 +103,14 @@ export function SiteSearchHost() {
     out.push(...(query ? actions.filter((a) => match(searchNames(a.label, a.key === "a:theme" ? "theme dark light mode" : a.key === "a:support" ? "donate support" : "bug report request feedback"))) : actions));
     return out;
     };
-    // The exact pass first; a typo pass only when nothing but actions matched.
+    // The exact pass first, then the query as typed on a Russian keyboard by mistake ("куыу" is "rese"), then a typo pass, each only
+    // when nothing but actions matched.
+    const found = (h: Hit[]) => h.some((x) => x.group !== "Actions");
     const strict = find(siteQuery(query));
-    if (!query || strict.some((h) => h.group !== "Actions")) return strict;
-    return Object.assign(find(siteQuery(query, { loose: true })), { loose: true });
+    if (!query || found(strict)) return strict;
+    const latin = latinLayout(query), swapped = latin !== query ? find(siteQuery(latin)) : [];
+    if (found(swapped)) return swapped;
+    return Object.assign(find(siteQuery(latin, { loose: true })), { loose: true });
   }, [q, index, dark, setMode]); // eslint-disable-line react-hooks/exhaustive-deps
   // Log settled search queries (and zero-result queries) once the search index is ready.
   useEffect(() => {
