@@ -81,6 +81,10 @@ const cases: Record<string, [string, string, string | undefined][]> = {
     // Vals drops Meta's brand: its "Wonder Full" landed on an orphan model instead of Muse Wonder Full.
     ["Wonder Full", "aa-muse-wonder-full", undefined],
     ["Wonder", "aa-muse-wonder", undefined],
+    // SWE-sweep puts OpenAI's codename first and drops "GPT".
+    ["Astra 6.2 (max)", "gpt-6.2-astra", "max"],
+    ["Luna 5.6", "gpt-5.6-luna", undefined],
+    ["Terra 6.1 (max)", "gpt-6.1-terra", "max"],
   ],
   "reads each family's plain id, and keeps the id a model was first listed under": [
     ["Kimi K2.6", "kimi-k2.6", undefined],

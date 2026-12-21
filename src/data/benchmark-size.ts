@@ -325,6 +325,9 @@ const OVERRIDES: Record<string, BenchmarkSize | null> = {
   "designarena-hii": { tasks: 2_314_337, votes: true, url: "https://www.designarena.ai/leaderboard?section=overall&board=human-intelligence-index" },
   // TasteBench Visual Design's methodology (tastelabs.com/benchmark, 2026-12-18): 5,577 blind votes on 28 briefs.
   "tastebench-visual-design": { tasks: 5577, votes: true, url: "https://tastelabs.com/benchmark" },
+  // KradleBench's methodology (kb-1.8.2): 345 runs per model across 16 challenges, about 21 each. SWE-sweep: 100 repositories holding 4,068 bugs.
+  kradlebench: { tasks: 16, runs: 21, url: "https://www.kradle.ai/bench/methodology" },
+  "swe-sweep": { tasks: 100, url: "https://swesweep.com/" },
   // One run per model; the score is gems collected out of 100 (mazebench.com/blog, "Introducing MazeBench").
   // SWE Atlas v1.1 (github.com/scaleapi/SWE-Atlas README): 124 QnA, 90 Test Writing, 70 Refactoring tasks, 284 in all, 3 attempts each.
   "swe-atlas-v1-1": { tasks: 284, runs: 3, url: "https://github.com/scaleapi/SWE-Atlas" },

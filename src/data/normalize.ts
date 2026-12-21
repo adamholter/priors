@@ -128,6 +128,8 @@ const FAMILIES: { re: RegExp; id: (m: RegExpMatchArray) => string; name: (m: Reg
   { re: /\bgpt[\s-]*4o[\s-]*(mini)?\b/, id: (m) => `gpt-4o${m[1] ? "-mini" : ""}`, name: (m) => `GPT-4o${m[1] ? " mini" : ""}`, lab: "openai" },
   // codenamed variants (Sol/Luna/Terra/Astra...) and tiers are distinct models
   { re: /\bgpt[\s-]*(\d+(?:\.\d+)?)[\s-]*(mini|nano|pro|codex|sol|luna|terra|astra|chat|instant)(?:[\s-]+(mini|nano|pro|codex))?\b/, id: (m) => `gpt-${m[1]}-${m[2]}${m[3] ? "-" + m[3] : ""}`, name: (m) => `GPT-${m[1]} ${cap(m[2])}${m[3] ? " " + cap(m[3]) : ""}`, lab: "openai", reasoning: true },
+  // SWE-sweep writes the codename first and drops "GPT" ("Astra 6.2", "Luna 5.6"): the same models.
+  { re: /^(sol|luna|terra|astra)[\s-]+(\d+(?:\.\d+)?)(?:[\s-]+(mini|nano|pro|codex))?\b/, id: (m) => `gpt-${m[2]}-${m[1]}${m[3] ? "-" + m[3] : ""}`, name: (m) => `GPT-${m[2]} ${cap(m[1])}${m[3] ? " " + cap(m[3]) : ""}`, lab: "openai", reasoning: true },
   { re: /\bgpt[\s-]*(\d+(?:\.\d+)?)\b/, id: (m) => `gpt-${m[1]}`, name: (m) => `GPT-${m[1]}`, lab: "openai", reasoning: true },
   { re: /\bo(\d)[\s-]*(mini|pro)?\b/, id: (m) => `o${m[1]}${m[2] ? "-" + m[2] : ""}`, name: (m) => `o${m[1]}${m[2] ? " " + m[2] : ""}`, lab: "openai", reasoning: true },
   // Google
