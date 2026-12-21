@@ -12,6 +12,16 @@ const HOLIDAY_2026 = "https://support.claude.com/en/articles/19096155";
 export const PLAN_PROMOS: Record<string, PlanPromo[]> = {
   anthropic: [{ from: "2026-12-21T19:00:00.000Z", until: "2027-01-04T00:00:00.000Z", multiple: 2, scope: "Pro, Max, Ultra, Team + seat-based Enterprise", url: HOLIDAY_2026 }],
 };
+/**
+ * The end date on the promotion's own page ("From December 21, 2026 at 11am PT to January 3, 2027 at 4pm PT"), so an extension reaches plan
+ * prices by itself. The date kept above stands when the page can't be read, says something else, or names a day over two months out.
+ */
+export function parsePromoEnd(html: string, promo: PlanPromo): string | undefined {
+  const text = html.replace(/<[^>]+>/g, " ").replace(/&nbsp;|\u00a0/g, " ").replace(/\s+/g, " ");
+  const m = /From December 21, 2026 at 11 ?am PT to ([A-Z][a-z]+ \d{1,2}, 20\d\d) at (\d{1,2})(?::(\d\d))? ?([ap])m PT/i.exec(text);
+  const end = m ? Date.parse(`${m[1]} ${m[2]}:${m[3] ?? "00"} ${m[4]}m PST`) : NaN, from = Date.parse(promo.from);
+  return end > from && end < from + 60 * 86_400_000 ? new Date(end).toISOString() : undefined;
+}
 /** Resets read from the lab's own page before a tracker lists them. Each gives way once the tracker has one of its kind within three days of it. */
 export const KEPT_RESETS: Record<string, PlanResetEvent[]> = {
   anthropic: [{ at: "2026-12-21T19:00:00.000Z", kind: "banked", scope: "Pro, Max, Ultra + Team", url: HOLIDAY_2026 }],
@@ -84,8 +94,14 @@ export async function fetchPlanResets(ctx: ScrapeContext): Promise<{ resets: Pla
     { labId: "google", plan: "Google AI (Antigravity)", source: "claude-resets.com (from gemini-resets.com)", url: CLAUDE_RESETS_URL, run: async () => parseGeminiResets(await claudeFile()) },
     { labId: "anthropic", plan: "Claude", source: "claude-resets.com", url: CLAUDE_RESETS_URL, run: async () => parseClaudeResets(await claudeFile()) },
   ];
+  const promosOf = (labId: string) => Promise.all((PLAN_PROMOS[labId] ?? []).map(async (p): Promise<PlanPromo> => {
+    const until = await ctx.fetchText(p.url).then((html) => parsePromoEnd(html, p), () => undefined);
+    if (!until) ctx.log(`${labId}: promotion end not read from ${p.url}, kept ${p.until}`);
+    else if (until !== p.until) ctx.log(`${labId}: promotion now ends ${until}, was ${p.until}`);
+    return until ? { ...p, until } : p;
+  }));
   await Promise.all(jobs.map(async ({ run, ...meta }) => {
-    try { resets.push({ ...meta, events: withKeptResets(meta.labId, await run()), ...(PLAN_PROMOS[meta.labId] ? { promos: PLAN_PROMOS[meta.labId] } : {}) }); }
+    try { const [events, promos] = await Promise.all([run(), promosOf(meta.labId)]); resets.push({ ...meta, events: withKeptResets(meta.labId, events), ...(promos.length ? { promos } : {}) }); }
     catch (e) { failed.push(meta.labId); ctx.log(`${meta.source}: ${e instanceof Error ? e.message : String(e)}`); }
   }));
   if (!resets.length) throw new Error("no reset history could be read");

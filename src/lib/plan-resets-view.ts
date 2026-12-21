@@ -1,4 +1,4 @@
-import { livePromo, promoEnd } from "@/data/plan-resets";
+import { livePlanPromos, promoEnd } from "@/data/plan-resets";
 import type { PlanResetEvent, Snapshot } from "@/data/types";
 
 const DAY = 86_400_000, utcDay = (iso: string) => Math.floor(Date.parse(iso) / DAY);
@@ -11,8 +11,7 @@ export interface ResetView { span: number; short: number; rows: ResetRow[]; mont
 
 /** Promotions running as of the snapshot: whose plans, how far usage goes, and the last day. */
 export function livePromos(snapshot: Snapshot): { lab: string; plan: string; multiple: number; until: string; url: string }[] {
-  const now = Date.parse(snapshot.generatedAt);
-  return (snapshot.planResets ?? []).flatMap((r) => { const p = livePromo(r.promos, now); return p ? [{ lab: r.labId, plan: r.plan, multiple: p.multiple, until: promoEnd(p, "long"), url: p.url }] : []; });
+  return livePlanPromos(snapshot).map(({ labId, plan, promo: p }) => ({ lab: labId, plan, multiple: p.multiple, until: promoEnd(p, "long"), url: p.url }));
 }
 
 /** Each lab's limit resets over the last `span` days, the lab with the most first. Labs with none in the window are left out. */

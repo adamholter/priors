@@ -1,5 +1,6 @@
 import { columnsOf, observationsOf } from "./columns";
-import type { Snapshot } from "./types";
+import type { PlanPromo, Snapshot } from "./types";
+import { livePlanPromos, promoOn } from "./plan-resets";
 import { activeStudentOffers, type StudentOffer } from "./student-offers";
 
 /** Subscription token price per model, scraped from Real API Pricing (`scripts/scrape/sources/realapipricing.ts`). */
@@ -88,6 +89,8 @@ export interface SubscriptionPrice {
   reading?: string;
   /** The figure is early and pending more data. */
   preliminary?: PlanCaveat;
+  /** A promotion the share already counts (Claude's 2x usage over the 2026 holidays). */
+  promo?: PlanPromo;
 }
 
 type Prices = { input: number; output: number; cached?: number; cacheWrite?: number };
@@ -317,6 +320,15 @@ export function subscriptionPrices(snapshot: Snapshot, picks: Record<string, str
     const ratio = median(measured.map((id) => out.get(id)!.ratio));
     const nearest = measured.reduce((a, b) => (Math.abs(out.get(b)!.ratio - ratio) < Math.abs(out.get(a)!.ratio - ratio) ? b : a));
     out.set(modelId, { ...out.get(nearest)!, ratio, confidence: `estimated from the median share of ${measured.join(", ")}`, preliminary: undefined });
+  }
+  // A promotion running now makes the lab's own plans go further, until its stated end.
+  const promos = livePlanPromos(snapshot);
+  if (promos.length) {
+    const lab = labOf ?? new Map(snapshot.models.map((m) => [m.id, m.labId]));
+    for (const [id, p] of out) {
+      const promo = p.ratio > 0 ? promoOn(promos, lab.get(id), p.plan) : undefined;
+      if (promo) out.set(id, { ...p, ratio: p.ratio / promo.multiple, ...(p.aaCostRatio != null ? { aaCostRatio: p.aaCostRatio / promo.multiple } : {}), promo });
+    }
   }
   return out;
 }

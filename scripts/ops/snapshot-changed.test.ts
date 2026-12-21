@@ -54,6 +54,11 @@ describe("scheduled snapshot change gate", () => {
     const next = structuredClone(previous); next.date = "2026-10-05";
     expect(snapshotChanged(previous, next)).toBe(true);
   });
+  it("publishes a promotion's end, when nothing else changed", () => {
+    const at = (generatedAt: string): Snapshot => ({ ...fixture(), generatedAt, planResets: [{ labId: "anthropic", plan: "Claude", source: "t", url: "", events: [], promos: [{ from: "2026-12-21T19:00:00Z", until: "2027-01-04T00:00:00Z", multiple: 2, url: "" }] }] });
+    expect(snapshotChanged(at("2027-01-03T23:30:00Z"), at("2027-01-03T23:45:00Z"))).toBe(false);
+    expect(snapshotChanged(at("2027-01-03T23:45:00Z"), at("2027-01-04T00:00:00Z"))).toBe(true);
+  });
   it("CLI compares to Git HEAD, detects first snapshots and fails on invalid input", () => {
     const cwd = mkdtempSync(path.join(tmpdir(), "priors-gate-"));
     const file = path.join(cwd, "data/snapshots/latest.json.gz");

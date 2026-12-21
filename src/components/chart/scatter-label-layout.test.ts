@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { scatterLabelLayout } from "./scatter-label-layout";
 
 const mark = (dataIndex: number, x: number, y = 100) => ({ dataIndex, rect: { x, y, width: 9, height: 9 }, labelRect: { x: x + 16, y, width: 90, height: 18 } });
@@ -124,6 +124,27 @@ describe("automatic Pareto names", () => {
         for (let i = 0; i < pts.length; i++) if (i !== b.owner) expect(dist(i, b)).toBeGreaterThan(own);
         for (const other of labels) if (other !== b) expect(dist(b.owner, other)).toBeGreaterThan(own);
       }
+    }
+  });
+});
+
+describe("names after the data changes in place", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  // ECharts visits the marks it already drew first, so a model new to the chart comes last whatever its score (Opus 5.6, 2026-12-21).
+  it("places names best first, and keeps the slider's share of them, whatever order ECharts visits the marks in", () => {
+    vi.stubGlobal("document", { createElement: () => ({ getContext: () => ({ font: "", measureText: (t: string) => ({ width: t.length * 7 }) }) }) });
+    const pts: [string, number, number][] = [["Opus", 300, 60], ["Fable", 312, 78], ["Astra", 150, 200], ["Sol", 420, 300]];
+    const run = (visit: number[], limit?: number) => {
+      const layout = scatterLabelLayout(() => 620, () => 400, pts.map(() => true), () => pts.map(([, x, y]) => ({ x, y })), pts.map(() => 11.5), undefined, undefined, undefined,
+        { font: "Inter", limit, anchors: pts.map(([group, , y], dot) => ({ group, text: group, dot, score: 400 - y, radius: 5, rank: 0 })) });
+      const at = new Map(visit.map((i) => [i, layout({ ...mark(i, pts[i][1], pts[i][2]), text: pts[i][0] })]));
+      return pts.map(([name], i) => { const p = at.get(i)!; return p.x! < 0 ? null : [name, p.x, p.y]; });
+    };
+    const fresh = run([0, 1, 2, 3]);
+    expect(fresh[0]).not.toBeNull();
+    for (const visit of [[3, 2, 1, 0], [2, 1, 3, 0]]) {
+      expect(run(visit)).toEqual(fresh);
+      expect(run(visit, 1)).toEqual([fresh[0], null, null, null]);
     }
   });
 });

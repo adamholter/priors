@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { defaultReleasedAfter } from "../../src/engine";
+import { livePlanPromos } from "../../src/data/plan-resets";
 import type { Snapshot } from "../../src/data/types";
 
 // Only these schema-specific fields describe the refresh rather than its data.
@@ -16,6 +17,8 @@ export function snapshotContent(snapshot: Snapshot): string {
     sources: data.sources.map(({ fetchedAt: _fetchedAt, rawPath: _rawPath, ...run }) => { void _fetchedAt; void _rawPath; return run; }),
     // Date rollovers matter only when they change the engine's default age gate.
     defaultAgeEligible: data.models.filter((m) => !m.releaseDate || m.releaseDate >= cutoff).map((m) => m.id),
+    // A promotion starting or ending moves plan prices with no other data changing.
+    livePromos: livePlanPromos(snapshot),
   };
   return JSON.stringify(content, (_key, value) => {
     if (value && typeof value === "object" && !Array.isArray(value)) {

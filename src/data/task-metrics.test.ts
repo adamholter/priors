@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Observation, Snapshot } from "./types";
-import { costSourceOf, defaultCostSource, taskMetricData, taskMetricOptions } from "./task-metrics";
+import { costSourceOf, taskMetricData, taskMetricOptions } from "./task-metrics";
 import { computeIndex, defaultConfig } from "../engine";
 import { decodeIndex, encodeIndex } from "../lib/url";
 import { metricPanels } from "../lib/metrics";
@@ -110,35 +110,26 @@ describe("task metric sources", () => {
     expect(decodeIndex(encodeIndex(config) + "|costsrc=bad|timesrc=bad", "test")?.costSource).toBeUndefined();
     expect(decodeIndex(encodeIndex({ ...config, timeSource: "terminalbench-4" }), "test")?.timeSource).toBe("terminalbench-4");
   });
-  it("defaults cost per task to T3 Code once its per-effort costs cover 5 models, and keeps an explicit pick, AA included", () => {
+  it("defaults cost per task to Artificial Analysis, T3 Code costs or not, and keeps an explicit pick", () => {
     const turnTime = { ...snapshot.benchmarks[0], id: "t3-turn-time" };
     const rows = ["a@high", "b@high", "c@high", "d@high", "e@high"].map((v, i) => obs("t3-turn-time", v, 2, { durationSec: 120, costUsd: 0.5 + i }));
     const variants = [...snapshot.variants, ...["c", "d", "e"].map((m) => ({ ...snapshot.variants[0], id: `${m}@high`, modelId: m }))];
     const models = [...snapshot.models, ...["c", "d", "e"].map((id) => ({ ...snapshot.models[0], id, name: id }))];
     const t3 = { ...snapshot, benchmarks: [...snapshot.benchmarks, turnTime], models, variants, observations: [...snapshot.observations, ...rows] };
-    expect(defaultCostSource(t3)).toBe("t3-code");
-    expect(costSourceOf(t3, "aa")).toBe("aa");
-    // Too few models, or a snapshot from before the per-effort costs: Artificial Analysis.
-    const few = { ...t3, observations: [...snapshot.observations, ...rows.slice(0, 4)] };
-    expect(defaultCostSource(few)).toBe("aa");
-    const unpriced = { ...t3, observations: [...snapshot.observations, ...rows.map((o) => ({ ...o, costUsd: undefined }))] };
-    expect(defaultCostSource(unpriced)).toBe("aa");
-    expect(defaultCostSource(snapshot)).toBe("aa");
+    expect([costSourceOf(), costSourceOf("t3-code")]).toEqual(["aa", "t3-code"]);
     // The engine prices cost per task from the default source.
     const cfg = { ...config, costBasis: "api" as const };
-    expect(computeIndex(t3, cfg).ranked.find((r) => r.variant.id === "a@high")?.costUsd).toBe(0.5);
-    expect(computeIndex(t3, { ...cfg, costSource: "aa" }).ranked.find((r) => r.variant.id === "a@high")?.costUsd).toBe(0.1);
-    // An explicit AA pick survives a link, so it is not swapped for the new default.
-    expect(decodeIndex(encodeIndex({ ...cfg, costSource: "aa" }), "test")?.costSource).toBe("aa");
+    expect(computeIndex(t3, cfg).ranked.find((r) => r.variant.id === "a@high")?.costUsd).toBe(0.1);
+    expect(computeIndex(t3, { ...cfg, costSource: "t3-code" }).ranked.find((r) => r.variant.id === "a@high")?.costUsd).toBe(0.5);
+    // An explicit pick survives a link, so it is not swapped for the default.
+    for (const costSource of ["aa", "t3-code"] as const) expect(decodeIndex(encodeIndex({ ...cfg, costSource }), "test")?.costSource).toBe(costSource);
     // A lineup T3 Code barely covers reads AA when no source was chosen: T3's only row for f is effort-unstated (`f@default`), which never
-    // matches the f@high the view ranks, so T3 alone would draw an empty cost and time chart (request k57fd774).
+    // matches the f@high the view ranks, so T3 alone would draw an empty time chart (request k57fd774).
     const f = { ...t3, models: [...models, { ...snapshot.models[0], id: "f", name: "f" }], variants: [...variants, { ...snapshot.variants[0], id: "f@high", modelId: "f" }, { ...snapshot.variants[0], id: "f@default", modelId: "f", effort: "default" as const }],
       observations: [...t3.observations, obs("aa-intelligence-index-v4", "f@high", 60, { details: { estimatedDecodeSecondsPerTask: 40 } }), obs("aa-cost-per-task-index", "f@high", 0.3), obs("t3-turn-time", "f@default", 2, { durationSec: 90, costUsd: 9 })] };
     const onlyF = computeIndex(f, { ...cfg, onlyModels: ["f"] });
     expect([onlyF.costSource, onlyF.timeSource, onlyF.ranked.map((r) => [r.variant.id, r.costUsd])]).toEqual(["aa", "aa", [["f@high", 0.3]]]);
     const pickedT3 = computeIndex(f, { ...cfg, onlyModels: ["f"], costSource: "t3-code", timeSource: "t3-code" });
     expect([pickedT3.costSource, pickedT3.timeSource, pickedT3.ranked[0].costUsd]).toEqual(["t3-code", "t3-code", undefined]);
-    // A view T3 covers as well as AA keeps T3 (here AA has costs for a and b only).
-    expect(computeIndex(f, cfg).costSource).toBe("t3-code");
   });
 });

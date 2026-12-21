@@ -384,7 +384,7 @@ function defaultHidden(rows: RankedVariant[], config: IndexConfig, costFocus: bo
 export function computeIndex(snapshot: Snapshot, config: IndexConfig, view: ViewOptions = {}): IndexResult {
   const c = columnsOf(snapshot);
   const shares = sharesOf(c, config);
-  if (!shares.length) return { config, benchmarks: [], ranked: [], excluded: [], candidateModelIds: [], autoHidden: [], estimated: [], costSource: costSourceOf(snapshot, config.costSource), timeSource: timeSourceOf(snapshot, config.timeSource) };
+  if (!shares.length) return { config, benchmarks: [], ranked: [], excluded: [], candidateModelIds: [], autoHidden: [], estimated: [], costSource: costSourceOf(config.costSource), timeSource: timeSourceOf(snapshot, config.timeSource) };
   const regular = effectiveBasis(config.costBasis) === "subscription" ? subscriptionPrices(snapshot, config.subscriptionPlans, { free: config.freeTiers === false ? false : config.freeTiers === "limited" ? "limited" : true, reading: config.planReading }) : undefined;
   const plans = regular;
   const detailFor = (costSource: TaskMetricSource): Detail => ({
@@ -392,11 +392,8 @@ export function computeIndex(snapshot: Snapshot, config: IndexConfig, view: View
     resetBoosts: plans && config.planResets === true ? planResetBoosts(snapshot, { fableResets: config.fableResets }) : undefined,
     excluded: [], candidateModelIds: [],
   });
-  let costSource = costSourceOf(snapshot, config.costSource), detail = detailFor(costSource);
-  let ranked = rankVariants(c, config, shares, view, detail);
-  // An unchosen source that barely covers this view's rows gives way to Artificial Analysis (`costSourceOf`), priced again from it.
-  const fitted = view.costBenchmark ? costSource : costSourceOf(snapshot, config.costSource, ranked);
-  if (fitted !== costSource) { costSource = fitted; detail = detailFor(fitted); ranked = rankVariants(c, config, shares, view, detail); }
+  const costSource = costSourceOf(config.costSource), detail = detailFor(costSource);
+  const ranked = rankVariants(c, config, shares, view, detail);
   const excluded = detail.excluded;
   let out = ordered(ranked, config);
   markFrontier(out);
@@ -782,7 +779,7 @@ function rankVariants(c: Columns, config: IndexConfig, shares: IndexResult["benc
     const listed = (cost || offer?.ratio === 0) ? offer : undefined;
     const reset = listed && listed.ratio > 0 ? detail.resetBoosts?.get(model.labId) : undefined, boost = resetBoostFor(reset, model.id);
     const plan = listed && boost > 1 ? { ...listed, ratio: listed.ratio / boost, ...(listed.aaCostRatio ? { aaCostRatio: listed.aaCostRatio / boost } : {}) } : listed;
-    if (cost && plan) { cost.usd *= (!view.costBenchmark && detail.costSource === "aa" ? plan.aaCostRatio : undefined) ?? plan.ratio; cost.source += plan.ratio === 0 ? ` · free on ${plan.plan}` : ` · ${plan.plan}, ${subscriptionShare(plan.ratio)} of API price at full use${reset && boost > 1 ? `, with ${reset.resets} limit reset${reset.resets === 1 ? "" : "s"} in 30 days${reset.banked ? ` (${reset.banked} banked)` : ""}${reset.promo ? ` and ${reset.promo.multiple}x usage to ${promoEnd(reset.promo)}` : ""}` : ""}`; }
+    if (cost && plan) { cost.usd *= (!view.costBenchmark && detail.costSource === "aa" ? plan.aaCostRatio : undefined) ?? plan.ratio; cost.source += plan.ratio === 0 ? ` · free on ${plan.plan}` : ` · ${plan.plan}, ${subscriptionShare(plan.ratio)} of API price at full use${reset && boost > 1 ? `, with ${reset.resets} limit reset${reset.resets === 1 ? "" : "s"} in 30 days${reset.banked ? ` (${reset.banked} banked)` : ""}` : ""}${plan.promo ? `, ${plan.promo.multiple}x usage to ${promoEnd(plan.promo)}` : ""}`; }
     else if (plan?.ratio === 0) cost = { usd: 0, source: `Free on ${plan.plan}` };
     const fit = useSI ? fittedEffort(c.rows[cellRow![t0]]) : undefined;
     const only = S === 1 ? at[vi * nb + shareBench[0]] : -1, guessed = only >= 0 && (c.flags[only] & ROW_NOTE_ESTIMATED) !== 0 && AUTHOR_ESTIMATE.test(c.rows[only].note ?? "");

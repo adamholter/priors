@@ -4,7 +4,10 @@ type Position = Pixel & { align: "left" | "right"; nearby?: boolean };
 /** The series draws in priority order, but the projection uses the input order. */
 type Anchor = { dot: number; group?: string; score: number; rank: number; radius: number;
   /** A lab's best model: with no clear slot by any effort, its name takes the nearest free spot, with a leader line back to its best effort. */
-  reach?: boolean };
+  reach?: boolean;
+  /** The name. With it on every mark, all names are placed at the first one ECharts visits, in priority order: after a data
+   * change ECharts visits the models it already drew before the new ones, and Opus 5.6 lost its name that way (2026-12-21). */
+  text?: string };
 
 /** Place selected labels in priority order, trying both sides before hiding a crowded label.
  * Labels keep clear of each other and, where a slot allows, of the other marks (`dots`: the marks' pixel
@@ -97,25 +100,25 @@ export function scatterLabelLayout(width: () => number | undefined, height: () =
     // Above about twice the default size the stale box underestimates more, so the reserve widens with it.
     const tw = r.width * grow * (grow > 1.6 ? 1.16 : 1.08), th = Math.max(r.height, want);
     pixels ??= dots?.();
-    const group = anchors?.[index]?.group;
-    if (anchors && group) {
+    const mine = anchors?.[index]?.group;
+    if (anchors && mine) {
       const result = () => {
-        const chosen = plans.get(group);
-        const at = chosen?.owner === index && !(limit != null && named.indexOf(group) >= limit) ? chosen.at : null;
+        const chosen = plans.get(mine);
+        const at = chosen?.owner === index && !(limit != null && named.indexOf(mine) >= limit) ? chosen.at : null;
         placed?.(index, at);
         return at ? { x: at.x, y: at.y, align: at.align, verticalAlign: "middle" as const, hideOverlap: false }
           : { x: -10000, y: -10000, hideOverlap: true };
       };
-      if (plans.has(group) || !pixels || pixels.length < anchors.length) return result();
-      const all = pixels, size = fontPx?.[index];
-      let text = r.width * grow;
-      if (family && size && p.text && typeof document !== "undefined") {
+      if (plans.has(mine) || !pixels || pixels.length < anchors.length) return result();
+      const all = pixels;
+      const measure = (words: string | undefined, size: number | undefined) => {
+        if (!family || !size || !words || typeof document === "undefined") return undefined;
         ctx ??= document.createElement("canvas").getContext("2d");
-        if (ctx) {
-          ctx.font = size + "px " + family;
-          text = ctx.measureText(p.text).width || text;
-        }
-      }
+        if (!ctx) return undefined;
+        ctx.font = size + "px " + family;
+        return ctx.measureText(words).width || undefined;
+      };
+      const place = (group: string, text: number, th: number) => {
       const padding = Math.max(3, text * 0.04);
       // After the visible marks come offscreen points and samples of the frontier.
       // They obstruct text, but cannot own a name or compete for it.
@@ -146,7 +149,7 @@ export function scatterLabelLayout(width: () => number | undefined, height: () =
           taken.push(box);
           assigned.push({ dot: d, name });
           plan(group, { owner, at: { ...at, nearby: true } });
-          return result();
+          return;
         }
       }
       const list = efforts.get(group)!;
@@ -173,11 +176,22 @@ export function scatterLabelLayout(width: () => number | undefined, height: () =
           // No `assigned` entry: the leader line, not nearness, says which dot this name belongs to.
           taken.push(box);
           plan(group, { owner, at: { x: name.x + (left ? text : 0), y: d.y + dy, align: left ? "right" : "left" } });
-          return result();
+          return;
         }
       }
       // Leave the marks and hover targets intact if no effort can own this name clearly.
       plans.set(group, null);
+      };
+      // Every name in priority order, when each can be measured; otherwise this one, in the order ECharts visits them.
+      const widths = new Map<string, { text: number; th: number }>();
+      let known = true;
+      anchors.forEach((a, i) => {
+        if (!a.group || !visible[i] || widths.has(a.group) || plans.has(a.group)) return;
+        const wide = measure(a.text, fontPx?.[i]);
+        if (wide == null) known = false; else widths.set(a.group, { text: wide, th: Math.max(r.height, (fontPx?.[i] ?? 0) * 1.13) });
+      });
+      if (known) for (const [group, { text, th: tall }] of widths) place(group, text, tall);
+      else place(mine, measure(p.text, fontPx?.[index]) ?? r.width * grow, th);
       return result();
     }
     const reserve = tw + 12, tall = th + 8;

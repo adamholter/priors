@@ -272,7 +272,7 @@ export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", sc
   const leaders = page || view.bestFirst ? labLeaders(pts, hl) : undefined;
   const anchors = pareto && dots && !originalLabels ? marks.map(({ extra: p, symbolSize, id }) => ({
     dot: dotIndex.get(p)!, score: p.r.score, rank: effortRank(p.r.variant.effort), radius: symbolSize / 2,
-    group: candidates.has(id) ? p.r.model.id : undefined, reach: leaders?.has(p.r.model.id),
+    group: candidates.has(id) ? p.r.model.id : undefined, reach: leaders?.has(p.r.model.id), text: modelLabel(p.r),
   })) : undefined;
   const tint = pareto && !pal.style?.frontierColor;
   const series: EChartsOption["series"] = [

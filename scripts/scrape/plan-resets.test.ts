@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fetchPlanResets, parseClaudeResets, parseCodexResets, parseGeminiResets, withKeptResets } from "./plan-resets";
+import { fetchPlanResets, parseClaudeResets, parseCodexResets, parseGeminiResets, parsePromoEnd, PLAN_PROMOS, withKeptResets } from "./plan-resets";
 import { planResetBoosts } from "../../src/data/plan-resets";
 import type { ScrapeContext, Snapshot } from "../../src/data/types";
 
@@ -62,11 +62,20 @@ describe("plan reset sources", () => {
   it("keeps the labs that worked and names the ones that failed, reading the Claude and Gemini file once", async () => {
     let reads = 0;
     const both = JSON.stringify({ ...JSON.parse(fixture("claude-resets.json")), providers: { ...JSON.parse(fixture("claude-resets.json")).providers, ...JSON.parse(fixture("gemini-resets.json")).providers } });
-    const ctx = (claude: () => string) => ({ now: "", log: () => {}, fetchText: async (url: string) => { if (url.includes("claude")) { reads++; return claude(); } return fixture("opentherank-codex-reset.html"); } }) as unknown as ScrapeContext;
+    const ctx = (claude: () => string) => ({ now: "", log: () => {}, fetchText: async (url: string) => { if (url.includes("claude-resets")) { reads++; return claude(); } return fixture("opentherank-codex-reset.html"); } }) as unknown as ScrapeContext;
     const ok = await fetchPlanResets(ctx(() => both));
     expect([ok.resets.map((x) => x.labId), ok.failed, reads]).toEqual([["anthropic", "google", "openai"], [], 1]);
     const down = await fetchPlanResets(ctx(() => { throw new Error("down"); }));
     expect([down.resets.map((x) => x.labId), down.failed.sort()]).toEqual([["openai"], ["anthropic", "google"]]);
     await expect(fetchPlanResets({ ...ctx(() => ""), fetchText: async () => { throw new Error("down"); } } as unknown as ScrapeContext)).rejects.toThrow(/no reset history/);
+  });
+});
+
+describe("the holiday promotion's end", () => {
+  const promo = PLAN_PROMOS.anthropic[0], page = (end: string) => `<p>From December 21, 2026 at 11am PT to <b>${end}</b> PT, your usage goes twice as far</p>`;
+  it("reads the end from Anthropic's terms, an extension included", () => {
+    expect(parsePromoEnd(page("January 3, 2027 at 4pm"), promo)).toBe(promo.until);
+    expect(parsePromoEnd(page("January 10, 2027 at 4pm"), promo)).toBe("2027-01-11T00:00:00.000Z");
+    for (const bad of ["", page("soon"), page("January 3, 2029 at 4pm"), page("December 1, 2026 at 4pm")]) expect(parsePromoEnd(bad, promo)).toBeUndefined();
   });
 });

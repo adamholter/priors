@@ -3,6 +3,7 @@
  * why a point is missing, sits where it does, or costs what it costs. Reads the live snapshot the pages read.
  */
 import { loadSnapshot } from "@/data/load";
+import { livePlanPromos, promoOn } from "@/data/plan-resets";
 import { blendedApiPrice, SUBSCRIPTION_BENCHMARK, type SubscriptionDetails } from "@/data/subscription";
 import { T3_MIN_USERS } from "@/data/task-metrics";
 import type { Observation, Snapshot } from "@/data/types";
@@ -34,9 +35,10 @@ function describeRow(o: Observation, snapshot: Snapshot) {
   if (o.benchmarkId === SUBSCRIPTION_BENCHMARK) {
     const s = d as unknown as SubscriptionDetails & { free?: boolean; paid?: SubscriptionDetails };
     const paid = s.free && s.paid ? s.paid : s, api = paid.listPrice && paid.mix ? blendedApiPrice(paid.listPrice, paid.mix) : 0;
+    const modelId = snapshot.variants.find((v) => v.id === o.variantId)?.modelId ?? o.variantId.split("@")[0], modelLab = snapshot.models.find((m) => m.id === modelId)?.labId, promos = livePlanPromos(snapshot);
     if (s.free) row.free = `${s.plan} (priced at 0 while free tiers count)`;
     row.defaultPlan = paid.listOnly ? `none here: ${paid.plan} is a plan to pick, not this model's price` : paid.plan;
-    row.plans = (paid.plans ?? []).map((p) => `${p.plan}${p.feeUsd ? ` $${p.feeUsd}/mo` : ""}${api ? ` ${(api / p.usdPerMtok).toFixed(1)}x API value` : ""}${p.confidence ? ` (${p.confidence})` : ""}`);
+    row.plans = (paid.plans ?? []).map((p) => `${p.plan}${p.feeUsd ? ` $${p.feeUsd}/mo` : ""}${api ? ` ${((api / p.usdPerMtok) * (promoOn(promos, modelLab, p.plan)?.multiple ?? 1)).toFixed(1)}x API value` : ""}${p.confidence ? ` (${p.confidence})` : ""}`);
   }
   const bench = snapshot.benchmarks.find((b) => b.id === o.benchmarkId);
   if (bench?.name) row.name = bench.name;

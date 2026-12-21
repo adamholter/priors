@@ -12,6 +12,7 @@
  * Adjustments (`adjustSnapshot`, in the browser): a plan's allowance or a model's cost scaled by a factor, which the chart
  * settings agent writes when a visitor says they get more than the data knows (bonus credits, a discount).
  */
+import { livePlanPromos, promoOn } from "./plan-resets";
 import { blendedApiPrice, currentPlanName, listPrices, planDisplayName, SUBSCRIPTION_BENCHMARK, type SubscriptionDetails } from "./subscription";
 import type { Observation, Snapshot } from "./types";
 
@@ -123,11 +124,11 @@ export function withCommonDefaults(snapshot: Snapshot): { snapshot: Snapshot; mo
 
 /** Each lab's plans with how many times the fee in API value a subscriber gets: the median over the lab's models on it. */
 export function labPlanMultiples(snapshot: Snapshot): Map<string, Map<string, number>> {
-  const by = new Map<string, Map<string, number[]>>();
+  const by = new Map<string, Map<string, number[]>>(), promos = livePlanPromos(snapshot);
   for (const r of rowsOf(snapshot)) for (const p of r.d.plans) {
     if (!positive(p.usdPerMtok)) continue;
     const name = planDisplayName(p.plan), lab = by.get(r.labId) ?? by.set(r.labId, new Map()).get(r.labId)!;
-    (lab.get(name) ?? lab.set(name, []).get(name)!).push(r.api / p.usdPerMtok);
+    (lab.get(name) ?? lab.set(name, []).get(name)!).push((r.api / p.usdPerMtok) * (promoOn(promos, r.labId, name)?.multiple ?? 1));
   }
   return new Map([...by].map(([lab, plans]) => [lab, new Map([...plans].map(([plan, xs]) => [plan, median(xs)]))]));
 }
