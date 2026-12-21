@@ -77,8 +77,10 @@ export function SiteSearchHost() {
     fetch("/api/search").then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((d: Index) => setIndex(prepare(d))).catch(() => setFailed(true)).finally(() => { loading.current = false; });
   }, [open, index]);
   const go = (href: string) => () => { setOpen(false); router.push(href as "/"); };
-  const hits = useMemo((): Hit[] => {
-    const query = q.trim(), match = siteQuery(query), out: Hit[] = [];
+  const hits = useMemo((): Hit[] & { loose?: boolean } => {
+    const query = q.trim();
+    const find = (match: ReturnType<typeof siteQuery>): Hit[] => {
+    const out: Hit[] = [];
     const ranked = <T,>(items: T[], score: (x: T) => number, tie: (a: T, b: T) => number) => items.map((x) => [x, score(x)] as const).filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1] || tie(a[0], b[0])).map(([x]) => x);
     const models = index ? (query ? ranked(index.models, (m) => match(m.names), (a, b) => (a.old ? 1 : 0) - (b.old ? 1 : 0) || (a.rank ?? 1e4) - (b.rank ?? 1e4)) : index.models.filter((m) => m.rank).sort((a, b) => a.rank! - b.rank!)).slice(0, query ? 6 : 4) : [];
     for (const m of models) out.push({ key: `m:${m.id}`, group: "Models", label: m.name, model: m, icon: IconCube, run: go(`/models/${encodeURIComponent(m.id)}`) });
@@ -92,6 +94,11 @@ export function SiteSearchHost() {
     ];
     out.push(...(query ? actions.filter((a) => match(searchNames(a.label, a.key === "a:theme" ? "theme dark light mode" : a.key === "a:support" ? "donate support" : "bug report request feedback"))) : actions));
     return out;
+    };
+    // The exact pass first; a typo pass only when nothing but actions matched.
+    const strict = find(siteQuery(query));
+    if (!query || strict.some((h) => h.group !== "Actions")) return strict;
+    return Object.assign(find(siteQuery(query, { loose: true })), { loose: true });
   }, [q, index, dark, setMode]); // eslint-disable-line react-hooks/exhaustive-deps
   // Log settled search queries (and zero-result queries) once the search index is ready.
   useEffect(() => {
@@ -101,10 +108,10 @@ export function SiteSearchHost() {
     if (normQ === lastQuery.current) return;
     const t = window.setTimeout(() => {
       lastQuery.current = normQ;
-      track("site_search_query", { query: normQ, results: hits.length, zero_results: hits.length === 0 });
+      track("site_search_query", { query: normQ, results: hits.length, zero_results: hits.length === 0, ...(hits.loose && { typo_match: true }) });
     }, 900);
     return () => window.clearTimeout(t);
-  }, [open, index, q, hits.length]);
+  }, [open, index, q, hits.length, hits.loose]);
   useEffect(() => { list.current?.querySelector(`[data-i="${at}"]`)?.scrollIntoView({ block: "nearest" }); }, [at]);
   if (!open) return null;
   const pickHit = (h: Hit) => {
@@ -123,7 +130,6 @@ export function SiteSearchHost() {
     else if (e.key === "Enter" && hits[at]) { e.preventDefault(); pickHit(hits[at]); }
   };
   const scores = hits.some((h) => h.model?.score != null);
-  let last = "";
   return <div className="fixed inset-0 z-[90] grid justify-items-center items-start pt-[10vh] px-3 bg-[color-mix(in_srgb,var(--ink)_18%,transparent)]" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
     <div role="dialog" aria-modal="true" aria-label="Search Priors" className="site-search min-w-0 w-full max-w-[640px] bg-white border hairline rounded-xl shadow-[0_24px_60px_-20px_var(--shadow)] overflow-hidden" onKeyDown={onKey}>
       <div className="flex items-center gap-2.5 px-4 h-[52px] border-b hairline">
@@ -138,7 +144,7 @@ export function SiteSearchHost() {
         {index && q.trim() && !hits.length && <p className="text-[13px] text-ink-2 px-3 py-3">Nothing matches “{q.trim()}”.</p>}
         {hits.map((h, i) => {
           const m = h.model, id = m?.labId ?? m?.lab, color = id && index?.colors.get(id);
-          const head = h.group !== last ? (last = h.group, <p key={`g:${h.group}`} className="cap flex justify-between px-3 pt-2.5 pb-1">{h.group === "Models" && !q.trim() ? "Top models" : h.group}{scores && h.group === "Models" && <span className="mr-6 sm:mr-[124px]">Score</span>}</p>) : null;
+          const head = h.group !== hits[i - 1]?.group ? (<p key={`g:${h.group}`} className="cap flex justify-between px-3 pt-2.5 pb-1">{h.group === "Models" && !q.trim() ? "Top models" : h.group}{scores && h.group === "Models" && <span className="mr-6 sm:mr-[124px]">Score</span>}</p>) : null;
           return [head, <button key={h.key} id={`site-search-${i}`} data-i={i} type="button" role="option" aria-selected={i === at} onMouseMove={() => setAt(i)} onClick={() => pickHit(h)}
             className={`flex w-full items-center gap-2.5 px-3 py-2 rounded-md text-left text-[14px] ${i === at ? "bg-hair-2 text-ink" : "text-ink-2"}`}>
             {m && id ? <LabLogo lab={id} name={m.lab} color={color} size={18} /> : <h.icon size={16} stroke={1.6} aria-hidden="true" className="shrink-0 text-grey" />}

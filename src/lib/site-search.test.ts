@@ -15,4 +15,14 @@ describe("header search", () => {
     expect(siteQuery("Kimi K3")(names)).toBeGreaterThan(siteQuery("Kimi K3")(searchNames("Kimi K3.1")));
     for (const q of ["Kimi K3.1", "Kimi missing", "-"]) expect(siteQuery(q)(names)).toBe(0);
   });
+  it("finds typos, longer word forms and unversioned names only in the loose pass, and ranks them last", () => {
+    const pairs: [string, string][] = [["inteli", "AA Intelligence Index"], ["genma", "Gemma 4"], ["latence", "Provider latency"], ["halu", "Tool hallucination"], ["agentic", "Agent Arena"], ["gptsol", "GPT-6.1 Sol"], ["googlr", "Google"], ["plan subsidy", "Plan subsidies"]];
+    for (const [q, name] of pairs) {
+      expect(siteQuery(q)(searchNames(name))).toBe(0);
+      expect(siteQuery(q, { loose: true })(searchNames(name))).toBeGreaterThan(0);
+      expect(siteQuery(q, { loose: true })(searchNames(name))).toBeLessThan(1);
+    }
+    for (const q of ["kimi missing", "zzzz", "abc"]) expect(siteQuery(q, { loose: true })(searchNames("Kimi K3"))).toBe(0);
+    expect(siteQuery("Kimi K3", { loose: true })(searchNames("Kimi K3"))).toBe(7);
+  });
 });

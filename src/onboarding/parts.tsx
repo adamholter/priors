@@ -23,7 +23,7 @@ export function Mark({ m, size = 20 }: { m: ModelInfo; size?: number }) {
 
 export function TopBar({ onHow }: { onHow: () => void }) {
   return <header className="ob-top">
-    <Wordmark size={30} href={null} />
+    <Wordmark size={30} />
     <nav className="ob-top-links" aria-label="Site">
       <Link className="text-control" href="/explore">Explore</Link>
       <button type="button" className="text-control" onClick={onHow}>How it works</button>

@@ -6,6 +6,7 @@ it("accepts unambiguous alternate punctuation or display names, never a differen
   for (const slug of ["claude-opus-5-5", "opus-5.5", "aa-claude-opus-5-5"]) expect(modelAlias(models, slug)).toBe("claude-opus-5.5");
   expect(modelAlias(models, "gemini-4-argon")).toBe("gemini-4");
   expect(modelAlias(models, "muse-ember")).toBe("aa-muse-ember");
+  expect(modelAlias([...models, { id: "aa-muse-glimmer-1-5", name: "Muse Glimmer 1.5 (Xhigh)" }], "muse-glimmer-1.5")).toBe("aa-muse-glimmer-1-5");
   for (const slug of ["muse-ember-1.1", "opus", "opus-55", "claude-opus-5.5", "opus-5.5+", "---"]) expect(modelAlias(models, slug)).toBeUndefined();
   expect(modelAlias([...models, { id: "another", name: "Opus 5.5" }], "opus-5-5")).toBeUndefined();
 });

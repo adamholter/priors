@@ -14,7 +14,7 @@ describe("resolveBenchmark", () => {
   it("sends old and unversioned AA index links to the latest index, preserving exact archived links", () => {
     const boards = [b("aa-cost-per-task-index", "AA Intelligence Index Cost per Task"), b("aa-intelligence-index-v5.0.2", "AA Intelligence Index v5.0.2"), b("aa-intelligence-index-v5.0.10", "AA Intelligence Index v5.0.10")];
     const old = "aa-intelligence-index-v4.3.2";
-    for (const slug of [old, "aa-intelligence-index"]) expect(resolveBenchmark(boards, slug)).toEqual({ benchmark: boards[2], canonical: false });
+    for (const slug of [old, "aa-intelligence-index", "aa-intelligence-index-v5.0.1", "aa-intelligence-index-v5.0.9"]) expect(resolveBenchmark(boards, slug)).toEqual({ benchmark: boards[2], canonical: false });
     expect(resolveBenchmark([...boards, b(old, "Old")], old)?.canonical).toBe(true);
     expect(resolveBenchmark(boards, "aa-intelligence-index-v7.9.9")).toBeUndefined();
   });

@@ -37,6 +37,9 @@ const nextConfig: NextConfig = {
       { source: "/subscriptions", destination: "/subsidies", permanent: true },
       { source: "/methods/subsidies", destination: "/subsidies", permanent: false },
       { source: "/models/:id/benchmarks", destination: "/models/:id?tab=benchmarks", permanent: false },
+      { source: "/model/:path*", destination: "/models/:path*", permanent: false },
+      { source: "/benchmark/:path*", destination: "/benchmarks/:path*", permanent: false },
+      { source: "/leaderboard", destination: "/", permanent: false },
     ];
   },
   async headers() {

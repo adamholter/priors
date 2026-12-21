@@ -8,7 +8,8 @@ export function modelAlias(models: (Pick<Model, "id" | "name"> & { aliases?: str
   const key = (s: string) => s.toLowerCase().replace(/([a-z])(\d)/g, "$1-$2").replace(/[. _-]+/g, "-");
   if (!/[a-z0-9]/i.test(slug) || models.some((m) => m.id === slug)) return;
   const keys = new Set([key(slug), key(slug.replace(/^aa-/, ""))]);
-  const hits = models.filter((m) => keys.has(key(m.id)) || keys.has(key(m.name)));
+  // Artificial Analysis rows carry an "aa-" id prefix that a hand-typed address leaves off (muse-glimmer-1.5).
+  const hits = models.filter((m) => keys.has(key(m.id)) || keys.has(key(m.id.replace(/^aa-/, ""))) || keys.has(key(m.name)));
   if (hits.length === 1) return hits[0].id;
   if (hits.length) return;
   const former = models.filter((m) => m.aliases?.some((a) => keys.has(key(a))));

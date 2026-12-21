@@ -494,6 +494,7 @@ body:has(.ob-modal[open]),body:has(.evidence-dialog[open]){overflow:hidden}
 
 @media(pointer:coarse),(max-width:639.98px){
   .onboarding .ob-top-links .text-control,.onboarding .ob-foot .text-control,.onboarding .ob-note-links .text-control{min-height:44px;min-width:44px}
+  .onboarding .ob-top>a{display:flex;align-items:center;min-height:44px}
   .onboarding .ob-top-links .support-link,.onboarding .ob-theme{min-width:44px;height:44px}
   .onboarding .ob-focus button{min-height:44px}
   .onboarding .ob-nudge button{width:44px;height:44px}

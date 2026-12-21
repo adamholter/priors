@@ -62,15 +62,19 @@ export function useField({ initial, wantMine, axes: fromLink, efforts, radar: ra
     return built.points.length >= 3 ? built : undefined;
   }, [inputs, side, options, axes, allEfforts, pal, snap]);
 
-  useEffect(() => {
-    // Until the measures are known the address stays as it was opened.
-    if (!choice || options.length < 3) return;
-    const url = new URL(threeDUrl(choice.ref), location.origin);
+  // Until the measures are known the address stays as it was opened.
+  const address = useMemo(() => {
+    if (!choice || options.length < 3) return undefined;
+    const url = new URL(threeDUrl(choice.ref), "https://mypriors.com");
     if (axes.join(".") !== DEFAULT_AXES.join(".")) url.searchParams.set("ax", axes.join("."));
     if (allEfforts) url.searchParams.set("e", "all");
     if (radar) url.searchParams.set("v", centerBest ? "ethan" : "radar");
-    history.replaceState(null, "", url.pathname + url.search.replace(/%40/g, "@").replace(/%7E/gi, "~"));
+    return url.pathname + url.search.replace(/%40/g, "@").replace(/%7E/gi, "~");
   }, [choice, axes, allEfforts, radar, centerBest, options.length]);
+  useEffect(() => {
+    // Write only a changed address: Safari throws after 100 replaceState calls in 10 seconds, and re-renders here can be rapid.
+    if (address && address !== location.pathname + location.search) history.replaceState(null, "", address);
+  }, [address]);
 
   const setAxis = useCallback((i: number, name: string) => { const next = [...axes] as Tri<string>, j = next.indexOf(name); if (j >= 0) next[j] = next[i]; next[i] = name; setWanted(next); }, [axes]);
   return { probe, loading: !snapshot || (wantMine && !picked && !mineReady), error, retry, choice, pick: setPicked, sources, options, axes, setAxis, allEfforts, setAllEfforts, radar, setRadar, centerBest, setCenterBest, field };

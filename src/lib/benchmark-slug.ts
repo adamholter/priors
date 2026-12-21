@@ -15,12 +15,13 @@ export function resolveBenchmark(benchmarks: Benchmark[], slug: string): { bench
   if (exact) return { benchmark: exact, canonical: true };
   const key = squash(slug);
   if (!key) return undefined;
-  // The retired 4.3.2 link and the unversioned index should land on the latest score board.
-  // A prefix search by name alone can instead pick "AA Intelligence Index Cost per Task".
-  if (key === "aaintelligenceindex" || slug === "aa-intelligence-index-v4.3.2") {
+  // Retired versions (4.3.2, 5.0.1) and the unversioned index should land on the latest score board; a version newer than it may be a
+  // board the next scrape adds, so it stays a miss. A prefix search by name alone can instead pick "AA Intelligence Index Cost per Task".
+  const asked = /^aa-intelligence-index-v(\d+(?:\.\d+)*)$/.exec(slug)?.[1];
+  if (key === "aaintelligenceindex" || asked) {
     const latest = benchmarks.filter((b) => /^aa-intelligence-index-v\d+(?:\.\d+)*$/.test(b.id))
       .sort((a, b) => b.id.localeCompare(a.id, "en", { numeric: true }))[0];
-    if (latest) return { benchmark: latest, canonical: false };
+    if (latest && (!asked || asked.localeCompare(latest.id.slice("aa-intelligence-index-v".length), "en", { numeric: true }) < 0)) return { benchmark: latest, canonical: false };
   }
   const superseded = new Set(benchmarks.map((b) => b.versionPolicy?.kind === "fresh" ? b.versionPolicy.supersedes : undefined).filter(Boolean));
   const rank = (b: Benchmark) => [superseded.has(b.id) ? 1 : 0, b.variantOf ? 1 : 0, b.id.length] as const;

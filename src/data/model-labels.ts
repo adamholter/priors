@@ -80,6 +80,7 @@ export const LABELED_MODELS: LabeledModel[] = [
   { id: "aa-molmo2-8b", name: "Molmo2-8B", lab: "ai2", reasoning: true, labels: ["Molmo 2 8B", "Molmo2 8B"] },
   { id: "aa-motif-3", name: "Motif 3", lab: "motif-technologies", reasoning: true, labels: ["Motif 3"] },
   { id: "aa-muse-glimmer", name: "Muse Glimmer", lab: "meta", reasoning: true, labels: ["Muse Glimmer", "Muse Glimmer 30B", "muse-glimmer-30b"] },
+  { id: "aa-muse-glimmer-1-5", name: "Muse Glimmer 1.5", lab: "meta", reasoning: true, labels: ["Muse Glimmer 1.5", "Muse Glimmer 1.5 30B", "muse-glimmer-1.5", "muse-glimmer-1.5-30b"] },
   { id: "aa-muse-spark-open", name: "Muse Spark Open", lab: "meta", reasoning: true, labels: ["Muse Spark Open (High)", "Muse Spark Open (Low)", "Muse Spark Open (Max)", "Muse Spark Open (Medium)", "Muse Spark Open (XHigh)", "Muse Spark Open (max)", "Muse Spark Open (xhigh)"] },
   { id: "aa-nanbeige4-1-3b", name: "Nanbeige4.1-3B", lab: "nanbeige", reasoning: true, labels: ["Nanbeige/Nanbeige4.1-3B"] },
   { id: "aa-nanbeige4-3-33b", name: "Nanbeige4.3-33B", lab: "nanbeige", reasoning: true, labels: ["Nanbeige4.3-33B"] },
