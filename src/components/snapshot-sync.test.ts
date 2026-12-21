@@ -24,6 +24,16 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+it("skips the preview only while the navigation snapshot is fresh", () => {
+  expect(sync.cachedCoreSnapshot()).toBeNull();
+  const s = sync.rememberSnapshot({ generatedAt: first } as Snapshot);
+  expect(sync.cachedCoreSnapshot()).toBe(s);
+  vi.advanceTimersByTime(300_000);
+  expect(sync.cachedCoreSnapshot()).toBeNull();
+  expect(sync.cachedCoreSnapshot(first)).toBe(s);
+  expect(sync.cachedCoreSnapshot(second)).toBeNull();
+});
+
 it("shares a refresh, updates the navigation cache and ignores an older initial response", async () => {
   const slow = Promise.withResolvers<Response>();
   request.mockReturnValueOnce(slow.promise).mockResolvedValueOnce(core(second));

@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { WarmLink } from "@/components/WarmLink";
-import { startTransition, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useDirectoryRows } from "@/components/use-directory-rows";
+import { memo, startTransition, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import {
   IconBolt, IconBook2, IconBrain, IconBriefcase, IconChartPie, IconChess, IconCode, IconCube, IconDots, IconEye, IconFileText, IconFlask, IconHistory, IconLanguage, IconMathFunction, IconMoodSmile, IconPalette,
   IconArrowDown, IconArrowUp, IconCheck, IconFilter, IconReceipt, IconRepeat, IconRobot, IconRosetteDiscountCheck, IconSearch, IconShieldCheck, IconStack2, IconThumbUp, IconTrophy, IconUsers, IconWorld,
@@ -106,6 +107,7 @@ export function BenchmarkDirectory({ items }: { items: DirectoryItem[] }) {
   const [drawn, setDrawn] = useState({ list, limit: reached });
   if (drawn.list !== list) setDrawn({ list, limit: CHUNK });
   const limit = drawn.list === list ? drawn.limit : CHUNK, shown = found.slice(0, searching ? CHUNK : limit), more = !searching && shown.length < found.length;
+  const visible = useDirectoryRows("benchmarks", shown);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     reached = limit;
@@ -114,9 +116,11 @@ export function BenchmarkDirectory({ items }: { items: DirectoryItem[] }) {
     const grow = (to: (n: number) => number) => startTransition(() => setDrawn((d) => ({ ...d, limit: to(d.limit) })));
     const seen = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) grow((n) => n + CHUNK); }, { rootMargin: "1500px 0px" });
     const find = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") grow(() => Infinity); };
-    seen.observe(el); addEventListener("keydown", find);
+    // Not while only the first screen is drawn: the end is in view then, and would draw every row.
+    if (visible.length === shown.length) seen.observe(el);
+    addEventListener("keydown", find);
     return () => { seen.disconnect(); removeEventListener("keydown", find); };
-  }, [limit, more]);
+  }, [limit, more, visible.length, shown.length]);
   const choose = (c: string) => setCategory(c);
 
   return (
@@ -159,7 +163,7 @@ export function BenchmarkDirectory({ items }: { items: DirectoryItem[] }) {
               <Head id="quality" order={order} onClick={column} text={withAdjustments ? TIP.quality : "Base quality score from the eight weighted parts only (bonuses and penalties turned off)."} end>Quality</Head>
               <Head id="stars" order={order} onClick={column} text={TIP.stars} end>Stars</Head>
             </div>
-            <ul className="grid">{shown.map((x) => <Row key={x.id} x={x} showCategory={category === "all"} view={view} withAdjustments={withAdjustments} />)}</ul>
+            <ul className="grid">{visible.map((x) => <Row key={x.id} x={x} showCategory={category === "all"} view={view} withAdjustments={withAdjustments} />)}</ul>
             {more && <div ref={end} aria-hidden="true" style={{ height: 1 }} />}
           </div> : <p className="cap py-6">Nothing matches &ldquo;{q}&rdquo;. Try a word for what you want measured, such as coding, math or agents.</p>}
         </div>
@@ -272,7 +276,7 @@ function Factor({ x, id }: { x: DirectoryItem; id: QualityFactorId }) {
   return <span className={`bench-cell bench-num bench-factor ${id === "testSet" ? `bench-test is-${x.testSet}` : ""}`} data-factor={id}><Tip text={tip} end><span className="bench-word">{name}: </span><span className={id === "testSet" ? "" : "num"}>{text}</span></Tip></span>;
 }
 
-function Row({ x, showCategory, view, withAdjustments }: { x: DirectoryItem; showCategory?: boolean; view: "overview" | "factors"; withAdjustments: boolean }) {
+const Row = memo(function Row({ x, showCategory, view, withAdjustments }: { x: DirectoryItem; showCategory?: boolean; view: "overview" | "factors"; withAdjustments: boolean }) {
   const lab = useLabColor(), main = categoriesOf(x)[0], icon = CATEGORY_ICON[main] ? main : "other";
   const qTip = !withAdjustments ? `Quality ${Math.round(x.quality)} of 100 (bonuses and penalties off). ${TIP.quality}`
     : x.baseQuality != null && Math.round(x.baseQuality) !== Math.round(x.quality) ? `Quality ${Math.round(x.quality)} of 100 (${Math.round(x.baseQuality)} before bonuses and penalties). ${TIP.quality}`
@@ -305,4 +309,4 @@ function Row({ x, showCategory, view, withAdjustments }: { x: DirectoryItem; sho
       <span className="bench-star-cell"><BenchmarkStar id={x.id} name={x.name} count={x.stars} /></span>
     </li>
   );
-}
+});
