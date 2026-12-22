@@ -6,6 +6,8 @@
 .menu[data-above="true"] { top: auto; bottom: calc(100% + 6px); }
 .heading { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px 8px; font-weight: 500; }
 .heading button { padding: 4px; display: grid; place-items: center; color: var(--grey); }
+.heading > span + span { display: flex; gap: 6px; }
+.heading button[aria-pressed="true"], .picker summary[data-pinned] { color: var(--indigo); }
 .menu button { cursor: pointer; }
 .tabs { display: flex; flex: none; margin: 8px 16px; padding: 3px; gap: 3px; background: var(--bone); border: 1px solid var(--hair); border-radius: 4px; }
 .tabs button { flex: 1; padding: 6px; border-radius: 2px; color: var(--grey); }
@@ -62,6 +64,7 @@
 .labRows input { width: 14px; height: 14px; flex: none; accent-color: var(--indigo-fill); }
 .labRows i { width: 7px; height: 7px; border-radius: 50%; flex: none; }
 .modelList { max-height: 330px; overflow-y: auto; overscroll-behavior: contain; margin-top: 8px; padding: 0 3px; } /* The inset keeps a checkbox's left edge (and its focus ring) inside the scroll box, which clips at the edge. */
+:global(.settings-dock) .modelList { max-height: max(330px, calc(100dvh - 350px)); }
 .model { display: flex; align-items: center; min-height: 33px; gap: 8px; border-radius: 3px; }
 .model:hover, .model[data-drag-over], .labRows label[data-drag-over] { background: var(--bone); }
 /* Drag down the list to set many (useDragSelect). The box's padding is what a finger drags from; the rest of the row still scrolls. */

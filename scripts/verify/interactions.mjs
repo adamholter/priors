@@ -405,6 +405,25 @@ try {
     });
   }
 
+  await check("pinned chart settings stay open beside the page, follow the chart tab, and give way to the mix", async () => {
+    const p = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+    try {
+      await p.goto(`${BASE}/builder`, { waitUntil: "domcontentloaded" });
+      const gear = p.locator('summary[aria-label="Pareto settings"]').first(), pin = p.getByRole("button", { name: "Pin to the side" }), column = p.locator(".settings-dock");
+      await gear.waitFor();
+      for (let tries = 0; tries < 10 && !await pin.isVisible(); tries++) { await gear.click(); await p.waitForTimeout(500); }
+      await pin.click();
+      await column.waitFor();
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "the page fits beside the column");
+      await p.locator(".chart-tabs [role=tab]", { hasText: "Time per task" }).click();
+      await column.getByText("Time per task settings").waitFor();
+      assert.equal(await column.count(), 1, "one column");
+      await p.locator("#rankings .builder-change").first().click();
+      await p.locator(".cl-drawer").waitFor();
+      assert.equal(await column.count(), 0, "the mix takes the side");
+    } finally { await p.context().close(); }
+  });
+
   await check("dragging down the model list sets every row passed, once, and Escape drops it", async () => {
     const menu = await openSettings("Pareto settings"), start = await selected(menu), rows = menu.locator("[class*=modelList] [data-drag-id]"), boxes = rows.locator("input[type=checkbox]");
     const ticks = () => boxes.evaluateAll((all) => all.slice(0, 8).map((b) => b.checked)), before = await ticks();

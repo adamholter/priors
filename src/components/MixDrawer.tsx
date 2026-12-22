@@ -4,6 +4,7 @@ import type { Snapshot } from "@/data/types";
 import type { IndexResult } from "@/engine";
 import { MixEditor, type BuilderModel } from "./Builder";
 import { setBeside } from "./builder-size";
+import { onPinned, unpinSettings } from "./chart/settings-pin";
 import "./mix-drawer.css";
 
 /** Anything drawn over the mix that Escape closes first: while one is up, the mix stays. */
@@ -44,6 +45,8 @@ export function MixDrawer({ b, wide }: { b: BuilderModel; wide: boolean }) {
   }, [open, wide, page]);
 
   useLayoutEffect(() => { setBeside(open && wide); return () => setBeside(false); }, [open, wide]);
+  // The mix and pinned chart settings share the right side: the one opened last has it.
+  useEffect(() => { if (!open || !wide) return; unpinSettings(); return onPinned(() => close(false)); }, [open, wide, close]);
 
   // The drawer starts where the header ends, wherever that is (anything above the header pushes it down until it scrolls away).
   useLayoutEffect(() => {
