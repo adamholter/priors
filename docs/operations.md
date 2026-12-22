@@ -94,6 +94,15 @@ launchd job `com.adam.priors-scrape` runs `scripts/ops/daily-scrape.sh` every 15
 
 The job pushes to `main` all day, so do feature work in a worktree and expect `main` to move.
 
+## The support page's costs
+
+`/support` and its share card read the bills from the Edge Config item `supportCosts` (`loadCosts` in `src/app/support/costs.ts`, with the last known figures in the code as the fallback), so a new bill shows without a deploy. `scripts/ops/update-costs.mts` writes it, only when a figure changed.
+
+- **Hosting** follows the last paid Vercel invoice. The first scrape run of each day works out Priors' share of it from Vercel's usage by project, plus the site's config, which Vercel files under no project. A run that cannot read it keeps the last figure and sends a notification.
+- **Clerk, Convex and PostHog** have no billing API, so their figures come from the receipts: `npx tsx scripts/ops/update-costs.mts --database=5.44 --signin=25 --analytics=0`. A monthly scheduled agent does this from Adam's email. Convex is the whole account's bill, which a few small apps share.
+- **Cover.** What supporters give is private and never goes in this repo or on the page. `~/.config/priors/support-monthly` holds the amount on the Mac that runs the job, and the run notifies when the bill passes it, because the page says supporters cover all of it.
+- **Where the money goes:** `npx vercel@latest billing usage --group-by project`, and `npx vercel@latest logs requests --since 2m --limit 5000 --json` for who is asking for what. On 2026-12-22, 83% of requests were five agents reconnecting to `/mcp` for an event stream it does not have (`GET` in `src/app/mcp/route.ts`).
+
 ## Screenshot to live (adding a benchmark fast)
 
 1. `npm run bench:find -- <benchmark words> [model ...]` starts the timer and says whether the benchmark is already read (source file, config board, catalog entry), what the live snapshot holds for it (rows, version, last update, the named models) and the source's last status.
