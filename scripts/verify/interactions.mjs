@@ -1150,6 +1150,54 @@ try {
     } finally { await ctx.close(); }
   });
 
+  await check("search bar: typos, comparisons and filters are answered in place, a command changes the ranking from any page, and Undo puts it back", async () => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } }), p = await context.newPage(), asked = [];
+    p.on("request", (r) => { if (r.url().includes("/api/assistant")) asked.push(r.url()); });
+    try {
+      await p.goto(`${BASE}/models`, { waitUntil: "networkidle" });
+      const type = async (q) => { if (!(await p.locator(".ask-panel").count())) await p.keyboard.press("ControlOrMeta+k"); await p.locator(".ask-panel textarea").fill(q); };
+      await type("chepaer than opsu");
+      await p.locator(".ask-row .ask-num").first().waitFor({ timeout: 15000 });
+      assert.equal(await p.locator(".ask-versus-row").count(), 0, "a filter is a list, not a comparison");
+      await type("opus vs astra");
+      await p.locator(".ask-versus-row").first().waitFor();
+      await type("hide google");
+      await p.locator(".ask-row[aria-selected=true]").getByText("Hide Google").waitFor();
+      await p.keyboard.press("Enter");
+      await p.waitForURL(/\/builder/, { timeout: 30000 });
+      const toast = p.locator(".ask-toast"), google = () => p.locator('.ranking-list [data-k^="gemini-"]').count();
+      await toast.getByText("Hid Google.").waitFor({ timeout: 15000 });
+      await p.waitForFunction(() => document.querySelectorAll(".ranking-list [data-k]").length > 0 && !document.querySelector('.ranking-list [data-k^="gemini-"]'), null, { timeout: 10000 });
+      await toast.getByRole("button", { name: "Undo" }).click();
+      await p.waitForFunction(() => !!document.querySelector('.ranking-list [data-k^="gemini-"]'), null, { timeout: 10000 });
+      assert.ok(await google() > 0);
+      assert.deepEqual(asked, [], "none of this used the agent");
+    } finally { await context.close(); }
+  });
+
+  await check("benchmarks: the card follows the pointer, an icon starts a selection, a drag adds to it, and the models are ranked by it", async () => {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } }), p = await context.newPage();
+    try {
+      await p.goto(`${BASE}/benchmarks`, { waitUntil: "networkidle" });
+      const card = p.locator("[data-benchmark-card]"), id = (i) => p.locator(".bench-li").nth(i).getAttribute("data-drag-id");
+      assert.equal(await card.getAttribute("data-benchmark-card"), await id(0), "the first row until one is pointed at");
+      await p.locator(".bench-row").nth(2).hover();
+      await p.waitForFunction((x) => document.querySelector("[data-benchmark-card]")?.getAttribute("data-benchmark-card") === x, await id(2));
+      assert.equal(await card.getByRole("link", { name: "Open on Priors" }).getAttribute("href"), `/benchmarks/${await id(2)}`);
+      assert.match(await card.locator("a[target=_blank]").getAttribute("href"), /^https?:/);
+      await p.locator(".bench-pick").first().click();
+      await p.locator(".bench-bulk").getByText("1 selected").waitFor();
+      assert.ok(await p.locator(".bench-cat").first().isVisible(), "the icon stays");
+      const a = await p.locator(".bench-row").nth(1).boundingBox(), z = await p.locator(".bench-row").nth(3).boundingBox();
+      await p.mouse.move(a.x + 200, a.y + 20); await p.mouse.down(); await p.mouse.move(z.x + 200, z.y + 20, { steps: 8 }); await p.mouse.up();
+      await p.locator(".bench-bulk").getByText("4 selected").waitFor();
+      assert.match(p.url(), /\/benchmarks$/, "a row is a box now, not a link");
+      await p.getByRole("button", { name: "Rank models by these" }).click();
+      await p.waitForURL(/\/builder\?i=/, { timeout: 30000 });
+      await p.locator(".ranking-list [data-k]").first().waitFor({ timeout: 30000 });
+    } finally { await context.close(); }
+  });
+
   assert.deepEqual(failures, [], `${failures.length} of ${failures.length + checks.length} checks failed`);
   assert.deepEqual(errors, [], "no page errors");
   console.log(`PASS interactions${SHARD_N > 1 ? ` shard ${SHARD_I}/${SHARD_N}` : ""}: ${checks.length} checks\n  ${checks.join("\n  ")}`);

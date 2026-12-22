@@ -12,7 +12,8 @@ describe("model directory", () => {
     const ranked = sortModels(items, "rank", "asc").filter((x) => x.rank != null);
     expect(ranked.map((x) => x.rank)).toEqual(ranked.map((_, i) => i + 1));
     expect(ranked.slice(0, 20).every((x, i) => i === 0 || x.score! <= ranked[i - 1].score!)).toBe(true);
-    const opus = items.find((x) => x.id === "claude-opus-5.5")!;
+    // The best Opus of the day: a named one drops out of the ranking, and loses its efforts here, when the next is released.
+    const opus = ranked.find((x) => x.id.startsWith("claude-opus-"))!;
     expect(opus).toMatchObject({ labName: "Anthropic" });
     expect(opus.benchmarks).toBeGreaterThan(20);
     expect(opus.costUsd).toBeGreaterThan(0);
