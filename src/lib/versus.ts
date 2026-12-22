@@ -55,11 +55,7 @@ export interface VersusGroup { id: string; name: string; /** Average share of mo
 /** The site's categories in their own order, each with the benchmarks both models took. The two standings and the wins count exactly those, and a benchmark in two categories is in both. */
 export function groupsOf(view: Pick<ModelCompareView, "benches">): VersusGroup[] {
   const by = new Map<string, CompareBench[]>();
-  for (const x of view.benches) {
-    // The same result is the same place, whichever model the data lists first.
-    const top = Math.max(x.aPlace, x.bPlace), row = x.a === x.b ? { ...x, aPlace: top, bPlace: top } : x;
-    for (const c of x.categories) (by.get(c) ?? by.set(c, []).get(c)!).push(row);
-  }
+  for (const x of view.benches) for (const c of x.categories) (by.get(c) ?? by.set(c, []).get(c)!).push(x);
   const mean = (list: CompareBench[], side: "aPlace" | "bPlace") => (list.length < 2 ? undefined : (100 * list.reduce((n, x) => n + x[side], 0)) / list.length);
   return [...by].sort(([p], [q]) => categoryOrder(p) - categoryOrder(q)).map(([id, benches]) => ({ id, name: categoryName(id), a: mean(benches, "aPlace"), b: mean(benches, "bPlace"), benches, wins: winsOf(benches) }));
 }

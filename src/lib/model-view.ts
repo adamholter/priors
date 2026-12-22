@@ -143,7 +143,7 @@ function strengths(modelId: string, mixName: string, { axes, models, median }: R
 }
 
 /** Categories that are not a skill, so a model has no standing in them. */
-const NOT_A_DOMAIN = new Set(["cost", "speed", "reliability", "composite", "other"]);
+export const NOT_A_DOMAIN = new Set(["cost", "speed", "reliability", "composite", "other"]);
 /** A category needs this many benchmarks before one model's average in it means something. */
 const DOMAIN_MIN_BENCHMARKS = 2;
 /** A benchmark needs this many of the ranking's models before a place on it means something. */
@@ -299,7 +299,7 @@ export function modelView(snapshot: Snapshot, modelId: string, mix: IndexConfig,
 }
 
 export interface CompareSide { id: string; name: string; lab?: { id: string; name: string; color?: string }; releaseDate?: string; rank?: number; score?: number; effort?: string; costUsd?: number; tpt?: number; speed?: number; latency?: number; tokens?: number }
-/** A current benchmark both models took, each at its best setting. A place runs from 1 (first of the models measured) to 0 (last). */
+/** A current benchmark both models took, each at its best setting. A place is the share of the other models measured that it strictly beats: 1 is ahead of all of them, 0 of none. */
 export interface CompareBench extends Pick<Benchmark, "id" | "name" | "unit" | "higherIsBetter"> { /** Every skill category it sits in, main one first. */ categories: Benchmark["category"][]; a: number; b: number; aRank: number; bRank: number; aPlace: number; bPlace: number; of: number }
 /** One model the chooser can pick, with what its rows show: score and cost per task and time per task as the Compare page works them out, the release month, and other names it goes by (for search). */
 export interface CompareOption { id: string; name: string; labId: string; labName: string; rank?: number; score?: number; cost?: number; tpt?: number; date?: string; aka?: string[] }
@@ -338,10 +338,12 @@ export function compareView(snapshot: Snapshot, aId: string, bId: string | undef
     const categories = categoriesOf(x).filter((c) => !NOT_A_DOMAIN.has(c));
     if (x.proxy || x.variantOf || x.stoppedPublishing || older.has(x.id) || !categories.length) return [];
     const first = new Map<string, BenchRow>(); for (const r of perBench.get(x.id) ?? []) if (!first.has(r.modelId)) first.set(r.modelId, r);
-    const order = [...first.keys()], i = order.indexOf(aId), j = order.indexOf(bId!);
-    if (i < 0 || j < 0 || order.length < 3) return [];
-    const place = (n: number) => 1 - n / (order.length - 1);
-    return [{ id: x.id, name: x.shortName ?? x.name, categories, unit: x.unit, higherIsBetter: x.higherIsBetter, a: first.get(aId)!.value, b: first.get(bId!)!.value, aRank: i + 1, bRank: j + 1, aPlace: place(i), bPlace: place(j), of: order.length }];
+    const mine = first.get(aId), theirs = first.get(bId!), all = [...first.values()].map((r) => r.value);
+    if (!mine || !theirs || all.length < 3) return [];
+    // Counted from the values, not from the rows' order: models with the same result get the same rank and the same place, whichever the data lists first.
+    const better = (p: number, q: number) => (x.higherIsBetter === false ? p < q : p > q);
+    const rank = (v: number) => 1 + all.filter((o) => better(o, v)).length, place = (v: number) => all.filter((o) => better(v, o)).length / (all.length - 1);
+    return [{ id: x.id, name: x.shortName ?? x.name, categories, unit: x.unit, higherIsBetter: x.higherIsBetter, a: mine.value, b: theirs.value, aRank: rank(mine.value), bRank: rank(theirs.value), aPlace: place(mine.value), bPlace: place(theirs.value), of: all.length }];
   }).sort((p, q) => Math.abs(q.aPlace - q.bPlace) - Math.abs(p.aPlace - p.bPlace) || p.name.localeCompare(q.name));
   if (!shared.options) {
     const counts = new Map<string, number>(); for (const rows of perBench.values()) for (const id of new Set(rows.map((r) => r.modelId))) counts.set(id, (counts.get(id) ?? 0) + 1);
