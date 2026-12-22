@@ -4,7 +4,7 @@ import { planPicker, useAdjustedSnapshot, useSubscriptionPlansPref, withPlansPre
 import Link from "next/link";
 import { HeaderAccount } from "@/components/AccountMenu";
 import type { ProfileTheme, Section } from "../../../convex/validators";
-import { MixAssistant } from "../MixAssistant";
+import { AskPageRemote } from "../ask/AskPageRemote";
 import { VersionNotices, type PageNotices } from "../VersionNotices";
 import { upgradeIndex } from "@/lib/version-notices";
 import { SettingsButton } from "../SiteSettings";
@@ -286,7 +286,7 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
       <header className="top-bar page-header flex sm:flex-wrap items-center gap-x-2 sm:gap-x-3 xl:gap-x-6 gap-y-2 px-4 sm:px-8 h-14 sm:h-auto sm:min-h-14 sm:py-2 border-b hairline relative lg:sticky top-0 z-10" style={{ background: surface + "E6", backdropFilter: "blur(8px)" }}>
         <Wordmark />
         <span className="text-grey text-[13px] max-xl:hidden">/ {p.handle}</span>
-        <span className="max-sm:hidden"><SiteNav /></span><span className="max-xl:hidden flex-1 min-w-[100px] max-w-[240px]"><SiteSearchButton wide /></span><span className="max-sm:hidden xl:hidden"><SiteSearchButton /></span>
+        <span className="max-sm:hidden"><SiteNav /></span><span className="max-xl:hidden flex-1 min-w-[100px] max-w-[240px]"><SiteSearchButton wide /></span><span className="xl:hidden"><SiteSearchButton /></span>
         <div className="ml-auto hidden sm:flex items-center justify-end gap-2 xl:gap-3 max-lg:w-full">
           <RankButton />
           <span className="flex items-center">
@@ -370,7 +370,7 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
         })}
         {editing && <AddSection onAdd={(kind) => addSection(kind, pageSections.length)} />}
 
-        {/* Bottom padding clears the fixed assistant composer so nothing here sits under it. */}
+        {/* Bottom padding clears a version notice, so nothing here sits under it. */}
         <footer className="border-t hairline pt-8 pb-28 grid gap-6">
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
             <div className="grid gap-1 min-w-0">
@@ -389,7 +389,7 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
           </details>
         </footer>
       </main>
-      {active && <MixAssistant config={active} date={snapshot.date} handle={p.handle} onApply={(next) => setP({ ...p, indices: p.indices.map((x) => x.id === next.id ? next : x) })} />}
+      {active && (() => { const r = results.get(active.id)!; return <AskPageRemote config={active} date={snapshot.date} handle={p.handle} snapshot={snapshot} rows={r.ranked} pool={[...new Set([...r.ranked.map((v) => v.model.id), ...r.candidateModelIds])]} autoHidden={r.autoHidden} names={p.indices.map((x) => x.name)} onApply={(next) => setP({ ...p, indices: p.indices.map((x) => x.id === next.id ? next : x) })} />; })()}
       {/* The owner's own page: benchmark version notices, saved through profiles.update and mirrored here. Kept out of the way while editing. */}
       {isOwner && <VersionNotices benchmarks={snapshot.benchmarks} page={ownerNotices} hidden={editing} />}
     </div>

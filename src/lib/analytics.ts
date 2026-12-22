@@ -6,7 +6,7 @@ export type AnalyticsEvent =
   | "page_not_found" | "chart_exported" | "custom_theme_added" | "share_card_opened" | "share_card_shared"
   | "onboarding_started" | "onboarding_bracket_done" | "onboarding_compare_more" | "onboarding_skipped" | "onboarding_fit_started" | "publish_clicked" | "publish_declined"
   | "share_menu_opened" | "remix_clicked" | "explore_x_clicked"
-  | "dom_guarded" | "support_clicked" | "site_search_opened" | "site_search_query" | "rank_cta_clicked" | "compare_opened" | "compare_link_copied" | "compare_changed" | "request_sent" | "benchmark_claimed" | "version_notice" | "benchmark_star"
+  | "dom_guarded" | "support_clicked" | "site_search_opened" | "site_search_query" | "rank_cta_clicked" | "compare_opened" | "compare_link_copied" | "compare_changed" | "request_sent" | "benchmark_claimed" | "version_notice" | "benchmark_star" | "benchmark_star_many" | "benchmarks_to_mix"
   | "chart_tab_changed" | "index_tip" | "chart_setting_changed" | "subsidies_interacted" | "priorsbench_explored" | "threed_view_changed";
 
 /**
