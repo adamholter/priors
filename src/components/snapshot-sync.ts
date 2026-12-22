@@ -1,22 +1,14 @@
 import { readCoreSnapshot } from "@/data/packed-snapshot";
 import type { Snapshot } from "@/data/types";
+import { cachedCoreSnapshot, FRESH_MS, nextOrder, rememberSnapshot } from "./snapshot-cache";
+
+export { cachedCoreSnapshot, rememberSnapshot };
 
 const CORE = "/api/snapshot?view=core&packed=2";
 const CHANNEL = "priors:core-p2";
-const FRESH_MS = 5 * 60_000;
 type Meta = { generatedAt: string; refreshing: boolean; canRefresh: boolean };
-let sequence = 0;
-let cached: { order: number; at: number; snapshot: Snapshot } | undefined;
 const pending = new Map<string, Promise<Snapshot>>();
 let checking: Promise<Meta> | undefined;
-
-// Only raw public snapshots belong here. Imports and pricing overrides stay in the page.
-// A rollback changes the version backwards. Order writes by request start, not dataset date.
-export function rememberSnapshot(snapshot: Snapshot, order = ++sequence) {
-  if (cached && cached.order > order) return cached.snapshot;
-  cached = { order, at: Date.now(), snapshot };
-  return snapshot;
-}
 
 function metadata() {
   return checking ??= fetch("/api/snapshot?view=meta", { cache: "no-store", signal: AbortSignal.timeout(15000) })
@@ -66,11 +58,11 @@ async function coordinatedUpdate(version: string) {
 }
 
 export function loadCoreSnapshot(version = ""): Promise<Snapshot> {
-  if (cached && (version ? cached.snapshot.generatedAt === version : Date.now() - cached.at < FRESH_MS))
-    return Promise.resolve(cached.snapshot);
+  const hit = cachedCoreSnapshot(version);
+  if (hit) return Promise.resolve(hit);
   const existing = pending.get(version);
   if (existing) return existing;
-  const order = ++sequence;
+  const order = nextOrder();
   const request = version ? coordinatedUpdate(version) : fetch(CORE).then(r => {
     if (!r.ok) throw Error("Could not load benchmark data.");
     return readCoreSnapshot(r);

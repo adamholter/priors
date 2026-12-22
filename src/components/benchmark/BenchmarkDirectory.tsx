@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { WarmLink } from "@/components/WarmLink";
+import { useDirectoryRows } from "@/components/use-directory-rows";
 import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import {
   IconBolt, IconBook2, IconBrain, IconBriefcase, IconChartPie, IconChess, IconCode, IconCube, IconDots, IconEye, IconFileText, IconFlask, IconHistory, IconLanguage, IconMathFunction, IconMoodSmile, IconPalette,
@@ -109,6 +110,7 @@ export function BenchmarkDirectory({ items }: { items: DirectoryItem[] }) {
   const [drawn, setDrawn] = useState({ list, limit: reached });
   if (drawn.list !== list) setDrawn({ list, limit: CHUNK });
   const limit = drawn.list === list ? drawn.limit : CHUNK, shown = found.slice(0, searching ? CHUNK : limit), more = !searching && shown.length < found.length;
+  const visible = useDirectoryRows("benchmarks", shown);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     reached = limit;
@@ -117,9 +119,11 @@ export function BenchmarkDirectory({ items }: { items: DirectoryItem[] }) {
     const grow = (to: (n: number) => number) => startTransition(() => setDrawn((d) => ({ ...d, limit: to(d.limit) })));
     const seen = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) grow((n) => n + CHUNK); }, { rootMargin: "1500px 0px" });
     const find = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") grow(() => Infinity); };
-    seen.observe(el); addEventListener("keydown", find);
+    // Not while only the first screen is drawn: the end is in view then, and would draw every row.
+    if (visible.length === shown.length) seen.observe(el);
+    addEventListener("keydown", find);
     return () => { seen.disconnect(); removeEventListener("keydown", find); };
-  }, [limit, more]);
+  }, [limit, more, visible.length, shown.length]);
   const choose = (c: string) => setCategory(c);
 
   /* The card shows the row last pointed at, once the pointer has rested a moment, so crossing the list on the way to the card leaves it alone. */
@@ -194,7 +198,7 @@ export function BenchmarkDirectory({ items }: { items: DirectoryItem[] }) {
               <Head id="quality" order={order} onClick={column} text={withAdjustments ? TIP.quality : "Base quality score from the eight weighted parts only (bonuses and penalties turned off)."} end>Quality</Head>
               <Head id="stars" order={order} onClick={column} text={TIP.stars} end>Stars</Head>
             </div>
-            <ul className="grid" {...drag.list} onPointerOver={over} onPointerMove={toward} onPointerLeave={() => point()} onFocus={(e) => point((e.target as Element).closest<HTMLElement>("[data-drag-id]")?.dataset.dragId)}>{shown.map((x) => <Row key={x.id} x={x} view={view} withAdjustments={withAdjustments} on={drag.on(x.id)} selecting={selecting} shown={view === "overview" && x.id === card?.id} onTick={onTick} />)}</ul>
+            <ul className="grid" {...drag.list} onPointerOver={over} onPointerMove={toward} onPointerLeave={() => point()} onFocus={(e) => point((e.target as Element).closest<HTMLElement>("[data-drag-id]")?.dataset.dragId)}>{visible.map((x) => <Row key={x.id} x={x} view={view} withAdjustments={withAdjustments} on={drag.on(x.id)} selecting={selecting} shown={view === "overview" && x.id === card?.id} onTick={onTick} />)}</ul>
             {more && <div ref={end} aria-hidden="true" style={{ height: 1 }} />}
           </div> : <p className="cap py-6">Nothing matches &ldquo;{q}&rdquo;. Try a word for what you want measured, such as coding, math or agents.</p>}
         </div>

@@ -1,4 +1,5 @@
 "use client";
+import { useDirectoryRows } from "@/components/use-directory-rows";
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { IconArrowRight, IconX, IconHistory, IconLockOpen, IconReceipt, IconStack2 } from "@tabler/icons-react";
 import { labsOf, modelView, nextOrder, NO_FILTERS, RANK_ORDER, type Facet, type Filters, type LabInfo, type ModelItem, type ModelSort, type Order } from "@/lib/model-list";
@@ -72,6 +73,7 @@ export function ModelDirectory({ items, indexName }: { items: ModelItem[]; index
   const q = useDeferredValue(f.q);
   const view = useMemo(() => modelView(items, { q, lab: f.lab, open: f.open, since: f.since, tier: f.tier, older: f.older }, order), [items, q, f.lab, f.open, f.since, f.tier, f.older, order]);
   const { rows, counts, total, searching } = view;
+  const visible = useDirectoryRows("models", rows);
   const lab = f.lab === "all" ? undefined : labs.find((l) => l.id === f.lab);
   const showCost = costOn || order.sort === "cost";
   useFade(body, `${f.lab}|${f.tier}|${f.open}|${f.since}|${f.older}|${searching}`);
@@ -112,7 +114,7 @@ export function ModelDirectory({ items, indexName }: { items: ModelItem[]; index
           </div>}
         </div>
         {rows.length ? (
-          <div ref={body}><ModelTable rows={rows} pair={pair} onToggle={toggle} showLab={f.lab === "all"} order={order} onSort={onSort} onBack={back} listRef={list} cost={showCost} indexName={indexName} /></div>
+          <div ref={body}><ModelTable rows={visible} pair={pair} onToggle={toggle} showLab={f.lab === "all"} order={order} onSort={onSort} onBack={back} listRef={list} cost={showCost} indexName={indexName} /></div>
         ) : <div ref={body}><Empty text={empty.text} action={empty.action} onAction={() => { empty.run(); back(); }} /></div>}
       </div>
     </div>
