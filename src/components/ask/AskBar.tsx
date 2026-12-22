@@ -185,7 +185,7 @@ export default function AskBar({ signal, open, setOpen }: { signal: AskSignal; o
   // Searches are counted with their words, so what people cannot find gets added. A question or request to the agent is a message: only its kind is counted, never what it says.
   const log = (picked?: string) => {
     if (query.length < 2) return;
-    const words = query.toLowerCase().slice(0, 80), found = rows.filter((r) => r.kind !== "agent").length, message = chatting || request || files.length > 0 || !!read?.talk || picked === "Agent" && !!found;
+    const words = query.toLowerCase().slice(0, 80), found = rows.filter((r) => r.kind !== "agent").length, message = chatting || request || files.length > 0 || !!read?.talk || picked === "Agent" || query.split(/\s+/).length > 5;
     lastQuery.current = words;
     track("site_search_query", { ...(message ? { message } : { query: words }), results: found, zero_results: !found, ...(hits.loose && { typo_match: true }), ...(read && { read: read.kind }), ...(picked && { picked }) });
   };
@@ -286,7 +286,7 @@ export default function AskBar({ signal, open, setOpen }: { signal: AskSignal; o
   const sized = beside && size;
 
   return <>{toastBox}<div className="ask" data-beside={beside || undefined} data-chat={chatting || undefined} onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
-    <div ref={panel} role="dialog" aria-modal={!beside} aria-label={chatting ? "Ask Priors" : "Search Priors"} className={`site-search ask-panel${sized ? " is-sized" : ""}`} data-drop={dropping || undefined} onKeyDown={onKey} style={sized ? { "--ask-w": `${size.w}px`, "--ask-h": `${size.h}px` } as CSSProperties : undefined}
+    <div ref={panel} role="dialog" aria-modal={!beside} aria-label={chatting ? "Ask Priors" : "Search Priors"} className={`site-search ask-panel ph-no-capture${sized ? " is-sized" : ""}`} data-drop={dropping || undefined} onKeyDown={onKey} style={sized ? { "--ask-w": `${size.w}px`, "--ask-h": `${size.h}px` } as CSSProperties : undefined}
       onDragOver={(e) => { if (agent && e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDropping(true); } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false); }} onDrop={onDrop}>
       {beside && <>
         <div className="assistant-edge is-top" onPointerDown={(e) => startResize(e, { x: false, y: true })} onDoubleClick={resetSize} aria-hidden="true" />
@@ -303,7 +303,7 @@ export default function AskBar({ signal, open, setOpen }: { signal: AskSignal; o
         <button type="button" className="assistant-icon" onClick={close} aria-label="Close" title="Close (Esc)"><IconX size={16} stroke={1.6} aria-hidden="true" /></button>
       </div>}
 
-      <div className="ask-box ph-no-capture">
+      <div className="ask-box">
         {(files.length > 0 || fileError) && <div className="ask-files">
           {files.map((f) => <span key={f.id} className="ask-file">{f.thumb ? <img src={f.thumb} alt="" /> : <IconFileText size={16} stroke={1.6} aria-hidden="true" />}<span className="ask-trunc">{f.name}</span><button type="button" onClick={() => setFiles((l) => l.filter((x) => x.id !== f.id))} aria-label={`Remove ${f.name}`}><IconX size={13} stroke={1.8} aria-hidden="true" /></button></span>)}
           {fileError && <span className="text-[12px] text-[var(--danger)]" role="alert">{fileError}</span>}

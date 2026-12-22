@@ -36,7 +36,7 @@ export default function PrivacyPage() {
         </section>
         <section className="grid gap-2">
           <h2 className="text-[22px] text-ink">Service providers</h2>
-          <p>We use Vercel (hosting), Clerk (authentication), Convex (database), and PostHog (product analytics). They process data only to run Priors. The benchmarks directory loads publisher site icons from DuckDuckGo, which sees your IP address when it serves them. We do not sell personal data, show ads, or use third-party advertising trackers.</p>
+          <p>We use Vercel (hosting), Clerk (authentication), Convex (database), and PostHog (product analytics). They process data only to run Priors. The benchmarks directory loads publisher site icons from Google, which sees your IP address when it serves them. We do not sell personal data, show ads, or use third-party advertising trackers.</p>
         </section>
         <section className="grid gap-2">
           <h2 className="text-[22px] text-ink">Usage analytics</h2>
