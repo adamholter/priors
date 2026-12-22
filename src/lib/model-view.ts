@@ -299,15 +299,15 @@ export function modelView(snapshot: Snapshot, modelId: string, mix: IndexConfig,
 }
 
 export interface CompareSide { id: string; name: string; lab?: { id: string; name: string; color?: string }; releaseDate?: string; rank?: number; score?: number; effort?: string; costUsd?: number; tpt?: number; speed?: number; latency?: number; tokens?: number }
-/** A current benchmark both models took, each at its best setting. A place runs from 1 (first of the models measured) to 0 (last). */
-export interface CompareBench extends Pick<Benchmark, "id" | "name" | "category" | "unit" | "higherIsBetter"> { a: number; b: number; aRank: number; bRank: number; aPlace: number; bPlace: number; of: number }
+/** A current benchmark both models took, each at its best setting. A place is the share of the other models measured that it strictly beats: 1 is ahead of all of them, 0 of none. */
+export interface CompareBench extends Pick<Benchmark, "id" | "name" | "unit" | "higherIsBetter"> { /** Every skill category it sits in, main one first. */ categories: Benchmark["category"][]; a: number; b: number; aRank: number; bRank: number; aPlace: number; bPlace: number; of: number }
 /** One model the chooser can pick, with what its rows show: score and cost per task and time per task as the Compare page works them out, the release month, and other names it goes by (for search). */
 export interface CompareOption { id: string; name: string; labId: string; labName: string; rank?: number; score?: number; cost?: number; tpt?: number; date?: string; aka?: string[] }
-export interface ModelCompareView { mixName: string; models: number; costBasis: CostBasis; a: CompareSide; b?: CompareSide; /** Both costs are Artificial Analysis' because the ranking's own source has none for these models. */ costFallback?: { from: "aa"; missing: string[] }; domains?: ModelDomains; benches: CompareBench[]; options: CompareOption[]; labColors: ModelView["labColors"] }
+export interface ModelCompareView { mixName: string; models: number; costBasis: CostBasis; a: CompareSide; b?: CompareSide; /** Both costs are Artificial Analysis' because the ranking's own source has none for these models. */ costFallback?: { from: "aa"; missing: string[] }; benches: CompareBench[]; options: CompareOption[]; labColors: ModelView["labColors"] }
 
 const bestPerModel = (ranked: RankedVariant[]) => { const seen = new Set<string>(); return ranked.filter((r) => !seen.has(r.model.id) && !!seen.add(r.model.id)); };
 
-/** Two models side by side on one ranking, the benchmarks they share, and each one's standing by category. Without a second model, what it takes to choose one. */
+/** Two models side by side on one ranking, and the benchmarks they share. Without a second model, what it takes to choose one. */
 export function compareView(snapshot: Snapshot, aId: string, bId: string | undefined, mix: IndexConfig, costConfig: IndexConfig): ModelCompareView {
   const shared = field(snapshot, mix, costConfig), { result, perBench } = shared;
   const loose = shared.loose ??= computeIndex(snapshot, { ...mix, variants: "all", strictness: 0 }), panels = shared.loosePanels ??= panelValues(snapshot, loose.ranked, mix);
@@ -319,7 +319,7 @@ export function compareView(snapshot: Snapshot, aId: string, bId: string | undef
     const row = (ranked && rowOf.byVariant.get(ranked.variant.id)) ?? rowOf.byModel.get(id);
     return { id, name: m.name, ...(lab ? { lab: { id: lab.id, name: lab.name, color: lab.color } } : {}), releaseDate: m.releaseDate, ...(ranked ? { rank: at + 1, score: ranked.score, effort: ranked.variant.effort } : {}), ...(row ? { costUsd: row.costUsd != null && row.costUsd >= 0 ? row.costUsd : undefined, speed: row.speed && row.speed > 0 ? row.speed : undefined, tpt: panels.tpt(row), latency: panels.latency(row), tokens: panels.tokens(row) } : {}) };
   };
-  const a = side(aId), b = bId ? side(bId) : undefined, table = bId ? standing(snapshot, perBench, new Set([...best.map((r) => r.model.id), aId, bId])) : undefined;
+  const a = side(aId), b = bId ? side(bId) : undefined;
   // A side the ranking's own cost source has no cost for (T3 Code has none for a new model): both sides take Artificial Analysis' cost per task
   // on the same plan pricing, so the pair stays comparable. A ranking that names its cost source keeps it.
   let costFallback: ModelCompareView["costFallback"];
@@ -335,12 +335,15 @@ export function compareView(snapshot: Snapshot, aId: string, bId: string | undef
   }
   const older = new Set(snapshot.benchmarks.map((x) => x.versionPolicy?.kind === "fresh" ? x.versionPolicy.supersedes : x.versionPolicy?.kind === "fallback" ? x.versionPolicy.fallbackTo : undefined));
   const benches = !bId ? [] : snapshot.benchmarks.flatMap((x): CompareBench[] => {
-    if (x.proxy || x.variantOf || x.stoppedPublishing || older.has(x.id) || !categoriesOf(x).some((c) => !NOT_A_DOMAIN.has(c))) return [];
+    const categories = categoriesOf(x).filter((c) => !NOT_A_DOMAIN.has(c));
+    if (x.proxy || x.variantOf || x.stoppedPublishing || older.has(x.id) || !categories.length) return [];
     const first = new Map<string, BenchRow>(); for (const r of perBench.get(x.id) ?? []) if (!first.has(r.modelId)) first.set(r.modelId, r);
-    const order = [...first.keys()], i = order.indexOf(aId), j = order.indexOf(bId!);
-    if (i < 0 || j < 0 || order.length < 3) return [];
-    const place = (n: number) => 1 - n / (order.length - 1);
-    return [{ id: x.id, name: x.shortName ?? x.name, category: x.category, unit: x.unit, higherIsBetter: x.higherIsBetter, a: first.get(aId)!.value, b: first.get(bId!)!.value, aRank: i + 1, bRank: j + 1, aPlace: place(i), bPlace: place(j), of: order.length }];
+    const mine = first.get(aId), theirs = first.get(bId!), all = [...first.values()].map((r) => r.value);
+    if (!mine || !theirs || all.length < 3) return [];
+    // Counted from the values, not from the rows' order: models with the same result get the same rank and the same place, whichever the data lists first.
+    const better = (p: number, q: number) => (x.higherIsBetter === false ? p < q : p > q);
+    const rank = (v: number) => 1 + all.filter((o) => better(o, v)).length, place = (v: number) => all.filter((o) => better(v, o)).length / (all.length - 1);
+    return [{ id: x.id, name: x.shortName ?? x.name, categories, unit: x.unit, higherIsBetter: x.higherIsBetter, a: mine.value, b: theirs.value, aRank: rank(mine.value), bRank: rank(theirs.value), aPlace: place(mine.value), bPlace: place(theirs.value), of: all.length }];
   }).sort((p, q) => Math.abs(q.aPlace - q.bPlace) - Math.abs(p.aPlace - p.bPlace) || p.name.localeCompare(q.name));
   if (!shared.options) {
     const counts = new Map<string, number>(); for (const rows of perBench.values()) for (const id of new Set(rows.map((r) => r.modelId))) counts.set(id, (counts.get(id) ?? 0) + 1);
@@ -354,7 +357,7 @@ export function compareView(snapshot: Snapshot, aId: string, bId: string | undef
     shared.options = [...best.map((r, i) => ({ id: r.model.id, name: r.model.name, ...lab(r.model.labId), rank: i + 1, ...present(r.model.id) })), ...rest.map((m) => ({ id: m.id, name: m.name, ...lab(m.labId), ...present(m.id) }))];
   }
   const known = new Set(shared.options.map((o) => o.id)), extra = [a, ...(b ? [b] : [])].filter((s) => !known.has(s.id)).map((s) => ({ id: s.id, name: s.name, labId: s.lab?.id ?? "", labName: s.lab?.name ?? "" }));
-  return { mixName: mix.name, models: best.length, costBasis: effectiveBasis(costConfig.costBasis, hasSubscriptionPrices(snapshot)), a, b, ...(costFallback ? { costFallback } : {}), domains: table && b ? domains(aId, table, { id: b.id, name: b.name, labId: b.lab?.id ?? "" }, best.length) : undefined, benches, options: [...shared.options, ...extra], labColors: Object.fromEntries(snapshot.labs.map((l) => [l.id, l.color])) };
+  return { mixName: mix.name, models: best.length, costBasis: effectiveBasis(costConfig.costBasis, hasSubscriptionPrices(snapshot)), a, b, ...(costFallback ? { costFallback } : {}), benches, options: [...shared.options, ...extra], labColors: Object.fromEntries(snapshot.labs.map((l) => [l.id, l.color])) };
 }
 
 export const presetConfig = (snapshot: Snapshot, key: string): IndexConfig => key === "preset:si" && hasSingularity(snapshot) ? singularityMix() : key === "preset:aa" ? defaultPriorsMix(snapshot) : defaultConfig(snapshot);
