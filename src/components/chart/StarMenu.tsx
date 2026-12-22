@@ -129,7 +129,7 @@ export const StarList = memo(function StarList() {
   const vis = shown.slice(0, fit), more = shown.length - vis.length;
   const open = n > 0 && fit > 0;
   const two = open && more === 0 && n === 2 && !!scope?.drawn, delta = two && (!budget || used + DELTA_S <= budget), short = !!budget && used + DELTA_W > budget;
-  return <div ref={ref} className="star-listwrap" data-open={open} data-anim={anim} data-solo={room !== null || undefined} style={room !== null ? { maxWidth: room } : undefined} aria-hidden={!open || undefined}>
+  return <div ref={shown.length ? ref : undefined} className="star-listwrap" data-open={open} data-anim={anim} data-solo={room !== null || undefined} style={room !== null ? { maxWidth: room } : undefined} aria-hidden={!open || undefined}>
     <div className="star-listclip"><p className="star-names">
       {vis.map((it) => { const m = stars.byId.get(modelOf(it)), label = stars.label(it); return (
         <span key={it} className="star-name" onPointerEnter={(e) => { if (e.pointerType === "mouse") setHotStar(it); }} onPointerLeave={() => setHotStar(null)} onFocus={() => setHotStar(it)} onBlur={() => setHotStar(null)}>

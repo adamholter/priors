@@ -47,8 +47,6 @@ function SignedShareCards(props: ShareProps) {
   return <ShareCardsContent {...props} profile={mine ?? undefined} publishHref={!isAuthenticated ? "/sign-in" : mine === null ? "/claim" : undefined} />;
 }
 function ShareCardsContent({ indices, active, profile, pageUrl, defaultDesign, compact, top, hint, onOpen, publishHref, pageTheme }: ShareProps & { publishHref?: "/sign-in" | "/claim" }) {
-  const [viewer, setViewer] = useState("");
-  useEffect(() => { const id = requestAnimationFrame(() => setViewer(localStorage.getItem("priors:handle") ?? "")); return () => cancelAnimationFrame(id); }, []);
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
   const [open, setOpen] = useState(false);
@@ -95,34 +93,39 @@ function ShareCardsContent({ indices, active, profile, pageUrl, defaultDesign, c
     const t = setTimeout(() => setPrimed(true), 2500);
     return () => clearTimeout(t);
   }, [open, primed]);
-  const params = encodeIndices([active, ...indices.filter((i) => i.id !== active.id)]);
-  params.set("design", design);
-  themeParam(params);
-  if (profile) params.set("handle", profile.handle);
-  const shareUrl = pageUrl ?? `${origin}/builder?${prettyQuery(params)}`;
-  // The posted link carries only the active index (+ design, so the preview matches the chosen card).
-  const postParams = encodeIndices([active]);
-  postParams.set("design", design);
-  themeParam(postParams);
-  if (profile) postParams.set("handle", profile.handle);
-  const postUrl = pageUrl ?? `${origin}/builder?${prettyQuery(postParams)}`;
-  const imageParams = encodeIndices([active]);
-  themeParam(imageParams);
-  if (profile) imageParams.set("handle", profile.handle);
+  // The dialog and the quick menu are the only consumers. Never serialize a
+  // changing mix on the slider's render path just to prepare a share link.
+  const link = (which: "all" | "active") => {
+    if (pageUrl != null) return pageUrl;
+    const params = encodeIndices(which === "all" ? [active, ...indices.filter(i => i.id !== active.id)] : [active]);
+    params.set("design", design);
+    themeParam(params);
+    if (profile) params.set("handle", profile.handle);
+    return `${origin}/builder?${prettyQuery(params)}`;
+  };
+  const imageParams = menu || open ? encodeIndices([active]) : null;
+  if (imageParams) {
+    themeParam(imageParams);
+    if (profile) imageParams.set("handle", profile.handle);
+  }
   const imageUrl = (id: string) => `/og?${imageParams}&design=${encodeURIComponent(id)}`;
-  const selectedUrl = `${imageUrl(design)}${retry ? `&retry=${retry}` : ""}`;
+  const selectedUrl = imageParams ? `${imageUrl(design)}${retry ? `&retry=${retry}` : ""}` : "";
   const selected = SHARE_DESIGNS.find((d) => d.id === design) ?? SHARE_DESIGNS[0];
   const local = !origin || /^https?:\/\/(localhost|127\.|\[::1\])/.test(origin);
-  // Someone else's page reads as theirs; your own index or page reads as yours.
-  const postText = shareText(top ?? [], profile && pageUrl && viewer !== profile.handle ? `@${profile.handle}` : undefined);
-  const coarse = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+  const coarse = open && window.matchMedia("(pointer: coarse)").matches;
   const shareToX = () => {
+    // Someone else's page reads as theirs; your own index or page reads as yours.
+    let viewer: string | null = null;
+    if (profile && pageUrl) {
+      try { viewer = localStorage.getItem("priors:handle"); } catch { /* storage can be disabled */ }
+    }
+    const postText = shareText(top ?? [], profile && pageUrl && viewer !== profile.handle ? `@${profile.handle}` : undefined);
     track("share_card_shared", { design, scheme, target: "x" });
-    void shareCardToX({ imageUrl: selectedUrl, text: postText, url: local ? undefined : postUrl, fileName: `priors-${design}.png` }).then(setMessage);
+    void shareCardToX({ imageUrl: selectedUrl, text: postText, url: local ? undefined : link("active"), fileName: `priors-${design}.png` }).then(setMessage);
   };
   const copy = async () => {
     track("share_card_shared", { design, scheme, target: "link" });
-    try { await copyLink(pageUrl ?? `${window.location.origin}/builder?${prettyQuery(params)}`); setMessage("Link copied"); }
+    try { await copyLink(link("all")); setMessage("Link copied"); }
     catch { setMessage("Copy failed. Select the link below to copy it manually."); }
   };
   const outside = (x: number, y: number) => {
@@ -173,7 +176,7 @@ function ShareCardsContent({ indices, active, profile, pageUrl, defaultDesign, c
           <Link href={publishHref} className="btn" onClick={() => { track("publish_clicked", { from: "share" }); stashForPublish(indices); }}>Publish</Link>
         </div>}
         <p className="mb-4 text-xs text-ink-2">{local ? "Download the PNG to attach to your X draft. This local preview has no public link." : coarse ? "Share on X opens your share sheet with the card attached." : "Share on X copies the card image and opens a draft — paste it in."}</p>
-        {message && <div className="mb-4 text-sm" role="status">{message}{message.startsWith("Copy failed") && <input aria-label="Share link" className="inp mt-2 w-full" value={shareUrl} readOnly onFocus={(e) => e.currentTarget.select()} />}</div>}
+        {message && <div className="mb-4 text-sm" role="status">{message}{message.startsWith("Copy failed") && <input aria-label="Share link" className="inp mt-2 w-full" value={link("all")} readOnly onFocus={(e) => e.currentTarget.select()} />}</div>}
         </section>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5 lg:grid-cols-2" aria-label="Card designs">
           {SHARE_DESIGNS.map((item, n) => <button type="button" key={item.id} aria-pressed={design === item.id} aria-label={`Design ${n + 1}: ${item.name}`} onClick={() => { setDesign(item.id); setMessage(""); }} className={`overflow-hidden border text-left ${design === item.id ? "border-ink ring-1 ring-ink" : "border-hairline hover:border-grey"}`}>

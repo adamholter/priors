@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useCallback, useEffect, useId, useMemo, useOptimistic, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { startTransition, useCallback, useEffect, useId, useMemo, useOptimistic, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { IconAdjustmentsHorizontal, IconStar, IconStarFilled, IconX } from "@tabler/icons-react";
 import { COST_BASES, type CostBasis } from "@/data/subscription";
 import { SPEED_TIERS } from "@/data/speed-tiers";
@@ -38,29 +38,34 @@ function NamesSlider({ id, label, fit, view, onView }: { id: string; label: stri
       onChange={(e) => { const v = +e.target.value; onView({ ...view, density: nameDensity(counted ? v / fit : v / 100) }); }} /></div>;
 }
 
-export function ChartSettings({ freeTiers, planReading, speedTiers, label, mode, onChange, efforts, releasedAfter, onChangeReleased, models = [], excluded, onToggleModel, onShowAllModels, onHideAllModels, onShowOnly, view, onView, dataSource, costBasis, planResets, subscriptionPlans, defaultScale, anchor, formula, minUsers, taskColumns }: {
-  /** The leaderboard: whether its rows also show cost per task and time per task. */
-  taskColumns?: { value: boolean; onChange: (on: boolean) => void };
-  /** Data tab: a custom formula for this chart's metric. Omitted where a chart has no formula support. */
-  formula?: FormulaSettings;
+type Pricing = {
   /** Subscription pricing: price models free today at nothing, or on their paid plans. Shown in the plans section. */
   freeTiers?: { value: "generous" | "limited" | "off"; onChange: (value: "generous" | "limited" | "off") => void; generous: number; limited: number };
   /** Two readings of a model's plan rate (Fable 5.2), from `planReadingSettings`. */
   planReading?: { models: { name: string }[]; options: { id: string; name: string; note: string }[]; value: string; onChange: (id: string) => void };
-  /** Cost, time and speed charts: which speed tiers to draw, and one line per tier on what it costs and how it is billed. */
-  speedTiers?: { value: string[]; onChange: (tiers: string[] | undefined) => void; rows: { tier: string; name: string; text: string }[] };
   /** Cost charts: price tasks at API list prices or at each lab's subscription plan. */
   costBasis?: { value: CostBasis; onChange: (basis: CostBasis) => void };
   /** Subscription pricing: count limit resets (what each lab gave its subscribers in the last 30 days). Shown in the plans section. */
   planResets?: { value: boolean; onChange: (on: boolean) => void; note?: string; rows?: { lab: string; text: string }[]; fable?: { value: number; onChange: (n: number) => void } };
   /** Subscription pricing: the plan each lab's models are priced at (`planPicker`). Unpicked labs use each model's default plan (its best common plan, `src/data/plan-defaults.ts`), which `median` names. Listed on every cost chart, under API pricing too, where it says how to turn it on. */
-  subscriptionPlans?: PlanOptions;
+  subscriptionPlans: PlanOptions;
+};
+
+export function ChartSettings({ pricing, speedTiers, label, mode, onChange, efforts, releasedAfter, onChangeReleased, models = [], excluded, onToggleModel, onShowAllModels, onHideAllModels, onShowOnly, view, onView, dataSource: source, defaultScale, anchor, formula, minUsers, taskColumns }: {
+  /** The leaderboard: whether its rows also show cost per task and time per task. */
+  taskColumns?: { value: boolean; onChange: (on: boolean) => void };
+  /** Data tab: a custom formula for this chart's metric. Omitted where a chart has no formula support. */
+  formula?: FormulaSettings;
+  /** Collect pricing data only for an open cost menu. */
+  pricing?: () => Pricing;
+  /** Cost, time and speed charts: which speed tiers to draw, and one line per tier on what it costs and how it is billed. */
+  speedTiers?: { value: string[]; onChange: (tiers: string[] | undefined) => void; rows: { tier: string; name: string; text: string }[] };
   anchor?: string;
   /** Default metric scale, when the chart supports switching to linear. */
   defaultScale?: "log" | "linear";
   /** Real-use data (T3 Code): hide points resting on fewer users. `floor` is the least the data publishes. */
   minUsers?: { value?: number; floor: number; onChange: (value: number | undefined) => void };
-  dataSource?: { value: TaskMetricSource; options: { id: TaskMetricSource; name: string; modelCount: number }[]; onChange: (source: TaskMetricSource) => void };
+  dataSource?: { value: TaskMetricSource; options: () => { id: TaskMetricSource; name: string; modelCount: number }[]; onChange: (source: TaskMetricSource) => void };
   label: string; mode: "all" | "best"; onChange: (mode: "all" | "best") => void;
   /** Cost, time and speed charts: pick which reasoning efforts show, one by one, instead of the all/best dropdown. */
   efforts?: { value: string[]; onChange: (efforts: string[]) => void; /** Also show the best-or-all dropdown (the ranking list, which has both). */ withMode?: boolean };
@@ -86,20 +91,21 @@ export function ChartSettings({ freeTiers, planReading, speedTiers, label, mode,
   const [fullscreen, setFullscreen] = useState(false);
   useEffect(() => { if (open) setFullscreen(!!root.current?.closest(".chart-expanded")); }, [open]);
   const [placement, setPlacement] = useState({ height: 620, above: false });
+  const position = useCallback((button: HTMLElement | null) => {
+    const rect = button?.getBoundingClientRect();
+    if (!rect) return;
+    const below = innerHeight - rect.bottom - 16, above = rect.top - 16;
+    const flip = innerWidth >= 640 && below < 240 && above > below;
+    const height = Math.max(120, flip ? above : below);
+    setPlacement(old => old.height === height && old.above === flip ? old : { height, above: flip });
+  }, []);
   useEffect(() => {
     if (!open) return;
-    const position = () => {
-      const rect = trigger.current?.getBoundingClientRect();
-      if (!rect) return;
-      const below = innerHeight - rect.bottom - 16, above = rect.top - 16;
-      const flip = innerWidth >= 640 && below < 240 && above > below;
-      setPlacement({ height: Math.max(120, flip ? above : below), above: flip });
-    };
-    const frame = requestAnimationFrame(position);
-    addEventListener("resize", position);
-    addEventListener("scroll", position, true);
-    return () => { cancelAnimationFrame(frame); removeEventListener("resize", position); removeEventListener("scroll", position, true); };
-  }, [open]);
+    const reposition = () => position(trigger.current);
+    addEventListener("resize", reposition);
+    addEventListener("scroll", reposition, true);
+    return () => { removeEventListener("resize", reposition); removeEventListener("scroll", reposition, true); };
+  }, [open, position]);
   const hl = useHighlight();
   const dismiss = useCallback((reason: "outside" | "escape") => { setOpen(false); if (reason === "escape") trigger.current?.focus(); }, []);
   useLightDismiss(root, dismiss);
@@ -109,7 +115,7 @@ export function ChartSettings({ freeTiers, planReading, speedTiers, label, mode,
   // Opening puts the models on the chart first, so none hides below a run of unticked ones.
   const [openOrder, setOpenOrder] = useState<string[]>([]);
   const place = useMemo(() => new Map(openOrder.map((id, i) => [id, i])), [openOrder]);
-  const filtered = useMemo(() => models.filter(m => `${m.name} ${m.lab ?? ""}`.toLowerCase().includes(query.trim().toLowerCase())).sort((a, b) => (place.get(a.id) ?? 1e9) - (place.get(b.id) ?? 1e9)).sort((a, b) => Number(!!hl && isHighlighted(hl.items, b.id)) - Number(!!hl && isHighlighted(hl.items, a.id))), [models, query, hl, place]);
+  const filtered = useMemo(() => !open || tab !== "models" ? [] : models.filter(m => `${m.name} ${m.lab ?? ""}`.toLowerCase().includes(query.trim().toLowerCase())).sort((a, b) => (place.get(a.id) ?? 1e9) - (place.get(b.id) ?? 1e9)).sort((a, b) => Number(!!hl && isHighlighted(hl.items, b.id)) - Number(!!hl && isHighlighted(hl.items, a.id))), [open, tab, models, query, hl, place]);
   const hasModels = !!onToggleModel && models.length > 0;
   // Ticking a box redraws every chart: the box answers now and the charts follow when they are ready.
   const [ticked, tick] = useOptimistic(excluded, (now, { ids, show }: { ids: string[]; show: boolean }) => { const next = new Set(now); for (const id of ids) if (show) next.delete(id); else next.add(id); return next; });
@@ -124,6 +130,19 @@ export function ChartSettings({ freeTiers, planReading, speedTiers, label, mode,
   });
   const labOn = (ids: string[]) => ids.filter(drag.on).length;
   const dragLabs = useDragSelect((lab) => { const ids = labRows.find((r) => r.lab === lab)!.ids; return labOn(ids) === ids.length; }, (labs, on) => { setModels(labRows.filter((r) => labs.includes(r.lab)).flatMap((r) => r.ids), on); note("models", "drag"); });
+  const picker = (menu?: ReactNode) => <details ref={root} open={open} className={styles.picker} name="chart-settings">
+    <summary ref={trigger} aria-label={`${label} settings`} title={`${label} settings`} onClick={e => { e.preventDefault(); if (!open) { position(e.currentTarget); setTab(hasModels ? "models" : "data"); setOpenOrder([...models.filter(m => !excluded?.has(m.id)), ...models.filter(m => excluded?.has(m.id))].map(m => m.id)); } setOpen(!open); }}><IconAdjustmentsHorizontal size={16} stroke={1.5} aria-hidden="true" /></summary>
+    {menu}
+  </details>;
+  // Every tab can submit a composer request. Resolve its inputs together
+  // on first use and reuse them on later opens until the chart changes.
+  const readData = useMemo(() => {
+    const build = () => ({ ...pricing?.(), dataSource: source && { ...source, options: source.options() } });
+    let cached: ReturnType<typeof build> | undefined;
+    return () => cached ??= build();
+  }, [pricing, source]);
+  if (!open) return picker();
+  const { dataSource, freeTiers, planReading, costBasis, planResets, subscriptionPlans } = readData();
   // The bulk buttons tick every box at once, then the charts follow: called directly they froze the menu while every chart redrew (Dec 2026: over 1,100 rageclicks on None and the boxes).
   const bulk = (preset: "all" | "none" | "open" | "closed" | "only", show: string[], apply: () => void) => {
     const on = new Set(show), ids = models.map((m) => m.id);
@@ -131,7 +150,7 @@ export function ChartSettings({ freeTiers, planReading, speedTiers, label, mode,
     note("models", preset);
   };
   const ofWeights = (open: boolean) => models.filter((m) => m.open === open).map((m) => m.id);
-  const modelPanel = <>
+  const modelPanel = tab === "models" && hasModels && <>
     <div className={styles.modelCount}><span>{models.filter(m => drag.on(m.id)).length} of {models.length} selected</span>{onShowAllModels && <button type="button" onClick={() => bulk("all", models.map((m) => m.id), onShowAllModels)}>All</button>}{onHideAllModels && <button type="button" onClick={() => bulk("none", [], onHideAllModels)}>None</button>}{onShowOnly && models.some((m) => m.open !== undefined) && <>
       <button type="button" onClick={() => bulk("open", ofWeights(true), () => onShowOnly(ofWeights(true)))} title="Show only models whose weights can be downloaded">Open</button>
       <button type="button" onClick={() => bulk("closed", ofWeights(false), () => onShowOnly(ofWeights(false)))} title="Show only models with closed weights">Closed</button></>}</div>
@@ -274,16 +293,12 @@ export function ChartSettings({ freeTiers, planReading, speedTiers, label, mode,
     event.preventDefault();
     setTab(tabs[next].id); document.getElementById(`${id}-${tabs[next].id}-tab`)?.focus();
   };
-  return <details ref={root} open={open} className={styles.picker} name="chart-settings">
-    <summary ref={trigger} aria-label={`${label} settings`} title={`${label} settings`} onClick={e => { e.preventDefault(); if (!open) { setTab(hasModels ? "models" : "data"); setOpenOrder([...models.filter(m => !excluded?.has(m.id)), ...models.filter(m => excluded?.has(m.id))].map(m => m.id)); } setOpen(!open); }}><IconAdjustmentsHorizontal size={16} stroke={1.5} aria-hidden="true" /></summary>
-    {/* Built only while open: every chart has one of these, and a closed menu's model list was most of a page's DOM. */}
-    {open && <div className={`${styles.menu} chart-settings-menu`} data-above={placement.above} style={{ "--picker-space": `${placement.height}px` } as CSSProperties}>
+  return picker(<div className={`${styles.menu} chart-settings-menu`} data-above={placement.above} style={{ "--picker-space": `${placement.height}px` } as CSSProperties}>
       <div className={styles.heading}><span>Chart settings</span><button type="button" aria-label="Close chart settings" onClick={() => dismiss("escape")}><IconX size={16} stroke={1.5} aria-hidden="true" /></button></div>
       {tabs.length > 1 && <div className={styles.tabs} role="tablist" aria-label={`${label} settings sections`}>
         {tabs.map((t, i) => <button key={t.id} id={`${id}-${t.id}-tab`} role="tab" type="button" aria-selected={tab === t.id} aria-controls={`${id}-${t.id}-panel`} tabIndex={tab === t.id ? 0 : -1} onKeyDown={e => tabKey(e, i)} onClick={() => setTab(t.id)}>{t.name}</button>)}
       </div>}
       <div className={styles.body} role={tabs.length > 1 ? "tabpanel" : "region"} id={`${id}-${tab}-panel`} aria-labelledby={tabs.length > 1 ? `${id}-${tab}-tab` : undefined} aria-label={tabs.length > 1 ? undefined : `${label} settings`}>{tab === "models" && hasModels ? modelPanel : tab === "display" && displayPanel ? displayPanel : dataPanel}</div>
       <ChartComposer label={label} context={agentContext} apply={applyAgent} />
-    </div>}
-  </details>;
+  </div>);
 }

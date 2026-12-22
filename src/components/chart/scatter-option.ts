@@ -12,6 +12,12 @@ import { labelScale } from "./label-size";
 import { logTicks, type ZoomBox } from "./chart-zoom";
 
 export interface ScatterPoint { /** Users and turns behind a real-use measurement (T3 Code). */ users?: number; turns?: number; x: number; r: RankedVariant; /** untransformed value for tooltips/export when x is transformed */ raw?: number; /** Costs nothing: drawn on the "free" line left of the cheapest paid point. */ free?: boolean }
+/** ECharts deep-clones data on setOption and getOption. A function keeps the full ranked row (including
+ * every benchmark value) out of those copies, and points at the exact mark that received the event. */
+export function pointOf(data: unknown): ScatterPoint | undefined {
+  return (data as { getPoint?: () => ScatterPoint } | null)?.getPoint?.();
+}
+
 /** A model name arranged by hand in the screenshot editor. `dx`/`dy`: the name's center from its dot, in plot pixels. */
 export interface LabelPlace { dx?: number; dy?: number; hidden?: boolean; show?: boolean; size?: number }
 export interface ScatterView {
@@ -262,7 +268,7 @@ export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", sc
       return Array.from({ length: n }, (_, k) => ({ x: a.x + (b.x - a.x) * k / n, y: a.y + (b.y - a.y) * k / n }));
     })];
   } : dots;
-  const marks = drawOrder.map((p) => ({ name: chartLabel(p.r), value: [p.x, p.r.score], id: p.r.variant.id, extra: p, ...byHand(p, markOf(p)) }));
+  const marks = drawOrder.map((p) => ({ name: chartLabel(p.r), value: [p.x, p.r.score], id: p.r.variant.id, getPoint: () => p, ...byHand(p, markOf(p)) }));
   const fontOf = (i: number) => (marks[i].label as { fontSize?: number }).fontSize ?? baseFont;
   const pinAt = (i: number) => { const o = view.names?.[marks[i]?.id]; return o && !o.hidden && o.dx != null ? { dx: o.dx, dy: o.dy ?? 0 } : undefined; };
   // The room the hand-placed names take, so the automatic ones keep out of it.
@@ -270,9 +276,9 @@ export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", sc
   const visible = marks.map(p => !!(p.label as { show?: boolean }).show);
   const dotIndex = new Map(pts.map((p, i) => [p, i]));
   const leaders = page || view.bestFirst ? labLeaders(pts, hl) : undefined;
-  const anchors = pareto && dots && !originalLabels ? marks.map(({ extra: p, symbolSize, id }) => ({
-    dot: dotIndex.get(p)!, score: p.r.score, rank: effortRank(p.r.variant.effort), radius: symbolSize / 2,
-    group: candidates.has(id) ? p.r.model.id : undefined, reach: leaders?.has(p.r.model.id), text: modelLabel(p.r),
+  const anchors = pareto && dots && !originalLabels ? drawOrder.map((p, i) => ({
+    dot: dotIndex.get(p)!, score: p.r.score, rank: effortRank(p.r.variant.effort), radius: marks[i].symbolSize / 2,
+    group: candidates.has(p.r.variant.id) ? p.r.model.id : undefined, reach: leaders?.has(p.r.model.id), text: modelLabel(p.r),
   })) : undefined;
   const tint = pareto && !pal.style?.frontierColor;
   const series: EChartsOption["series"] = [

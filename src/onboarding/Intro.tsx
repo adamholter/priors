@@ -42,7 +42,7 @@ export function Intro({ pair, info, mix, dark, onClose }: { pair: string[]; info
     <div className="ob-intro-copy">
       <h2 id="intro-heading">Your gut calls, <em>backed by benchmarks.</em></h2>
       <ol className="ob-intro-steps">{STEPS.map((s, i) => <li key={s.n}><button type="button" aria-current={i === step ? "step" : undefined} onClick={() => setStep(i)}><span className="num">{s.n}</span><span><strong>{s.title}</strong><span>{s.body}</span></span></button></li>)}</ol>
-      <div className="ob-intro-end"><button type="button" className="primary-action" onClick={onClose}>Start choosing <Arrow /></button><span>About a minute. No sign-in. · <Link href="/privacy">Privacy</Link></span></div>
+      <div className="ob-intro-end"><button type="button" className="primary-action" onClick={onClose}>Start choosing <Arrow /></button><span>About a minute. No sign-in. · <Link href="/privacy" prefetch={false}>Privacy</Link></span></div>
     </div>
     <CloseButton onClose={onClose} />
   </div>;

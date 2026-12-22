@@ -63,7 +63,7 @@ const tbBoard = (snapshot: Snapshot) => snapshot.benchmarks.some((b) => b.id ===
  */
 function t3Benchmark(snapshot: Snapshot, metric: TaskMetric): string {
   if (!snapshot.benchmarks.some((b) => b.id === "t3-turn-time")) return "t3-usage-share";
-  return metric === "time" || snapshot.observations.some((o) => o.benchmarkId === "t3-turn-time" && o.costUsd != null) ? "t3-turn-time" : "t3-usage-share";
+  return metric === "time" || observationsOf(snapshot, "t3-turn-time").some((o) => o.costUsd != null) ? "t3-turn-time" : "t3-usage-share";
 }
 
 export function taskMetricData(snapshot: Snapshot, source: string, metric: TaskMetric) {

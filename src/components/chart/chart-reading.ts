@@ -1,3 +1,5 @@
+import { loadECharts } from "./echarts";
+
 /**
  * What a chart shows right now, read from the page for the chart settings agent: the card's visible text (title, caption, notes,
  * legend) and, for an ECharts chart, its axes and every plotted point. Read when the person sends a request, so it is always current.
@@ -59,8 +61,8 @@ export async function readChart(menuRoot: Element | null): Promise<string> {
   const canvas = card.querySelector("[_echarts_instance_]") as HTMLElement | null;
   if (canvas) {
     try {
-      const { getInstanceByDom } = await import("echarts");
-      const option = getInstanceByDom(canvas)?.getOption() as { xAxis?: Axis[]; yAxis?: Axis[]; series?: Series[] } | undefined;
+      const { echarts } = await loadECharts();
+      const option = echarts.getInstanceByDom(canvas)?.getOption() as { xAxis?: Axis[]; yAxis?: Axis[]; series?: Series[] } | undefined;
       if (option) {
         const x = option.xAxis?.[0], y = option.yAxis?.[0];
         lines.push("Plotted (x, y):", axisLine("x axis", x), axisLine("y axis", y), ...seriesLines(option.series ?? [], x?.data, y?.data));

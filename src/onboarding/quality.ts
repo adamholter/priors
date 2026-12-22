@@ -300,7 +300,20 @@ export function affinity(q: BenchmarkQuality, focus: Focus, benchmark: Benchmark
   return Math.max(0, Math.min(1, (q.score / 100) * focusMultiplier(focus, benchmark.category)));
 }
 
-export function benchmarkQuality(snapshot: Snapshot, cohort: string[] = defaultLineup(snapshot, 10)): BenchmarkQuality[] {
+// The picker always uses the default cohort. Keep its scores across drawer visits,
+// filling only the missing rows when a visitor switches from sliders to the full list.
+const pickerScores = new WeakMap<Snapshot, Map<string, BenchmarkQuality>>();
+export function pickerQuality(snapshot: Snapshot, ids?: string[]) {
+  const prior = pickerScores.get(snapshot);
+  if (prior?.size === snapshot.benchmarks.length || (prior && ids?.every(id => prior.has(id)))) return prior;
+  const missing = new Set((ids ?? snapshot.benchmarks.map(b => b.id)).filter(id => !prior?.has(id)));
+  const next = new Map(prior);
+  if (missing.size) for (const q of benchmarkQuality(snapshot, undefined, missing)) next.set(q.id, q);
+  pickerScores.set(snapshot, next);
+  return next;
+}
+
+export function benchmarkQuality(snapshot: Snapshot, cohort: string[] = defaultLineup(snapshot, 10), only?: ReadonlySet<string>): BenchmarkQuality[] {
   const variantModels = new Map(snapshot.variants.map((variant) => [variant.id, variant.modelId]));
   const variantEfforts = new Map(snapshot.variants.map((variant) => [variant.id, variant.effort]));
   // Models that come in more than one reasoning effort somewhere in Priors: the ones a benchmark could test at several.
@@ -309,12 +322,15 @@ export function benchmarkQuality(snapshot: Snapshot, cohort: string[] = defaultL
   const multiEffort = new Set([...effortsOf].filter(([, s]) => s.size > 1).map(([id]) => id));
   const rowsByBenchmark = new Map<string, QualityRow[]>();
   for (const observation of snapshot.observations) {
+    if (only && !only.has(observation.benchmarkId)) continue;
     const rows = rowsByBenchmark.get(observation.benchmarkId) ?? [];
     rows.push({ modelId: variantModels.get(observation.variantId) ?? observation.variantId.split("@")[0], value: observation.value, effort: variantEfforts.get(observation.variantId) ?? observation.variantId.split("@")[1] });
     rowsByBenchmark.set(observation.benchmarkId, rows);
   }
   const llms = new Set(snapshot.models.filter((model) => model.kind === "llm").map((model) => model.id));
-  return snapshot.benchmarks.map((benchmark) => {
+  // Restrict the work, keeping the cohort and multi-effort model set from the full snapshot.
+  const benchmarks = only ? snapshot.benchmarks.filter((b) => only.has(b.id)) : snapshot.benchmarks;
+  return benchmarks.map((benchmark) => {
     const rows = rowsByBenchmark.get(benchmark.id) ?? [];
     const facts = factsOf(benchmark), verified = RELEASES[benchmark.id], researched = verified ? undefined : fullDate(facts.released);
     const releaseDate = verified?.date ?? researched;

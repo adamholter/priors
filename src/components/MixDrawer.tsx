@@ -1,21 +1,15 @@
 "use client";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { Snapshot } from "@/data/types";
 import type { IndexResult } from "@/engine";
 import { MixEditor, type BuilderModel } from "./Builder";
+import { setBeside } from "./builder-size";
 import "./mix-drawer.css";
 
 /** Anything drawn over the mix that Escape closes first: while one is up, the mix stays. */
 export const ABOVE_MIX = 'dialog[open], .bench-sheet, .family-menu, .mix-menu-panel, .source-pop, details[name="chart-settings"][open], .chart-share-pop, .share-options, .chart-context-menu, .star-panel, .star-sheet-root, .chart-expanded, .chart-method-pop, .account-popover, .ask:not([data-beside])';
 /** How far the sheet's title row is dragged down before letting go closes it. */
 const PULL = 64;
-
-// Whether the drawer stands beside the page. The ranking it narrows reads this to fit the window (`RankColumns`).
-let beside = false;
-const watching = new Set<() => void>();
-const setBeside = (on: boolean) => { if (on !== beside) { beside = on; watching.forEach((f) => f()); } };
-const watch = (f: () => void) => { watching.add(f); return () => { watching.delete(f); }; };
-export const useDrawerBeside = () => useSyncExternalStore(watch, () => beside, () => false);
 
 /**
  * The mix beside the ranking: a drawer on the right from 1024px, a sheet over the lower window below that. It is one element either way,

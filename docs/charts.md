@@ -8,10 +8,13 @@ On default visits the server draws up to 20 linked columns with RankColumns, inc
 
 All charts are ECharts with the `priors` theme, set up in `src/components/chart/echarts.ts`. Pure option builders (`scatter-option.ts`, `bars-option.ts`, `radar-view.ts`) are shared by the page, exports, embeds and share-card renders, so a chart looks the same everywhere.
 
+On benchmark detail pages, a cold chart runtime starts when a plot comes within 256px of the viewport. The chart controls and plot space are present from the start. When the runtime is already loaded, plots start one viewport ahead or as soon as the browser is idle, whichever comes first. Direct chart links and theme changes to an existing plot draw immediately.
+
 ## Rankings
 
 - Hold Space or the comparison button in Your mix after a weight edit to see the ranking from when the editor opened. Release to return to the current ranking. The starting scores reset on closing the editor, changing mixes or loading a different snapshot. The current ranking effort filters apply to both.
 
+- The Mix drawer scores the active benchmarks first. The same pass that finds benchmark leaders counts models for the picker. Opening the picker fills the remaining quality scores. Reopening reuses them until the snapshot changes.
 - In the Builder, editing benchmark weights shows rank changes beside the column ranks until shortly after release. A drag or held key compares against its starting order. Best per model tracks model IDs, all efforts tracks variant IDs, and ties use the first displayed rank. New arrivals have no arrow. The indicators stay out of exports and shared links.
 
 - `src/components/Rankings.tsx`. Top 30 (25 on profile pages) with one "Show all" toggle. A staged 15, 35, all expansion was tried and rejected.
@@ -34,6 +37,8 @@ All charts are ECharts with the `priors` theme, set up in `src/components/chart/
 - Every scatter and bar chart has an expand button (`ChartExpand.tsx`) that fills about 95% of the viewport. Escape or the backdrop closes it.
 
 ## Per-chart settings
+
+The Builder opens the linked chart on its first client render. Opening settings prepares prices and sources for the Data tab and chart assistant. Reopening the menu reuses them until the chart supplies new inputs.
 
 - Scatter marks have no floating tooltip. The mark under the cursor (or the one a click pinned) gets crosshair guides and a card in the chart's lower right (`PointCard` in `ScoreScatter.tsx`), so details never cover neighbouring marks. On a phone the chart can be taller than the screen, so the card is lifted (`useKeepOnScreen`) to stay above the browser's bottom bar (88px reserve), moving to the top of the plot when lifting would hide its own mark. A tap outside the plot closes it. The title's info popover (`ChartMethod.tsx`) shifts left to stay inside the screen.
 - The gear menu is `ChartSettings.tsx`: reasoning efforts (on the cost, time and speed charts a row of toggles, `none` off by default, saved as `IndexConfig.efforts`, link key `eff`; the ranking keeps its best-or-all dropdown), model-visibility checkboxes (they write `excludeModels`; rows keep their order while the menu is open; opening puts the models on the chart first), the release-age filter, the cost Pricing toggle, "Highlight guides", Background grid, Subscription plans (an unpicked lab's option names its median plan) and Custom formula.
@@ -131,6 +136,8 @@ The brush opens the screenshot editor on either view, with the chart's own contr
 ## Loading the library
 
 ECharts is about 650 KB of script, so `useEChart` imports it the first time a chart mounts, and `BuilderLoader` starts that import early because the builder opens on a chart. Import colors, option builders and other helpers from `chart/theme-tokens.ts` or `chart/echarts.ts`, never `chart/theme.ts`, which pulls in the library (only server cards and the assistant's print view, itself a dynamic import, use it). A chart's effects may run before its instance exists: read `chart.current` with a null check, and put event wiring in `onReady`. `onReady` runs before the first `setOption`, because a label layout reads the chart while that call runs: when a theme switch re-created the chart the other way round, the layout found no chart, hid every name, and the same option was never set again (2026-12-19).
+
+ECharts clones series data on every option write and read. Scatter and metric bar marks carry a `getPoint` callback so the clone skips the ranked row and its benchmark values. Read the original point with `pointOf(event.data)` for clicks, cards and menus. The settings assistant reads the chart through the same loaded runtime.
 
 ## Model paths
 
