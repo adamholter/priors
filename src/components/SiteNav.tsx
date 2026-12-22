@@ -24,10 +24,9 @@ function useWarmNavigation(current?: Id) {
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
     if (!["/", "/builder", "/models", "/benchmarks"].includes(location.pathname)) return;
     if (!current || document.visibilityState !== "visible" || connection?.saveData || /2g|3g/.test(connection?.effectiveType ?? "")) return;
-    if (current === "builder" && document.querySelector(".dp-main[aria-busy=true]")) return;
     const warm = () => setReady(cachedCoreSnapshot() ? "all" : "directories");
     if (window.requestIdleCallback) {
-      // The chart keeps the page busy for seconds after it appears. Asking for the rows costs little, so do not wait for all of that.
+      // On the data page this starts under the preview, before the editor mounts: its chart then keeps the page busy for seconds.
       const idle = window.requestIdleCallback(warm, { timeout: 200 });
       return () => window.cancelIdleCallback(idle);
     }
