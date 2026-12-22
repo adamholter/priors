@@ -16,7 +16,7 @@ import { barsHtml, unitOf } from "./embed";
 import type { ChartLinkParams } from "./ChartLink";
 import { useChartExpand } from "./ChartExpand";
 import { dimColor } from "./theme-tokens";
-import { featuredPoints, highlightedModels } from "./scatter-option";
+import { pointOf, featuredPoints, highlightedModels } from "./scatter-option";
 import { ChartContextMenu, useChartContextMenu, useChartVisibility } from "./ChartContextMenu";
 import { ChartUndo } from "./ChartKey";
 
@@ -54,13 +54,13 @@ export function MetricBars({ pts: allPoints, labs, better, xName, formatValue, h
   const highlight = hl?.items;
   const bars = useMemo(() => { const ordered = selectBars(pts, better, cap, highlight); return bestFirst && better === "higher" ? ordered.reverse() : ordered; }, [pts, better, cap, highlight, bestFirst]);
   const option = useMemo<EChartsOption>(() => barsOption({ axis, bars, labs, xName, formatValue, pal, narrow, highlight, labelScale: fontScale, zoomAxis, width, height: Math.round(height * (pal.size?.height ?? 1)) }), [axis, bars, labs, xName, formatValue, narrow, pal, highlight, fontScale, width, height, zoomAxis]);
-  const slots = useMemo(() => ((option.series as { data: { point?: ScatterPoint }[] }[])[0].data).map((d) => d.point), [option]);
+  const slots = useMemo(() => (option.series as { data: unknown[] }[])[0].data.map(pointOf), [option]);
   const pick = useRef<(p: ScatterPoint) => void>(() => {});
   useEffect(() => { pick.current = (p) => { if (hl) toggleStar(hl, pts, p); }; }, [hl, pts]);
   const { ref, chart } = useEChart(option, [option], (c) => {
-    c.on("click", (e) => { const d = (e.data as { extra?: ScatterPoint } | undefined)?.extra; if (d) pick.current(d); });
+    c.on("click", (e) => { const d = pointOf(e.data); if (d) pick.current(d); });
     c.on("contextmenu", (e) => {
-      const d = (e.data as { extra?: ScatterPoint } | undefined)?.extra;
+      const d = pointOf(e.data);
       const event = e.event?.event as MouseEvent | undefined;
       if (d && event) { event.preventDefault(); event.stopPropagation(); contextPick.current(d, event.clientX, event.clientY); }
     });

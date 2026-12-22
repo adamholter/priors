@@ -1,7 +1,7 @@
 "use client";
 import { track } from "@/lib/analytics";
 import { readCoreSnapshot } from "@/data/packed-snapshot";
-import Link from "next/link";
+import { WarmLink } from "@/components/WarmLink";
 import { useLabColor } from "@/components/chart/echarts";
 import { useTheme } from "@/components/Theme";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -297,7 +297,7 @@ export function Onboarding({ snapshot, introMix, lineup, seeds, quality, observe
       </div>
       <Bracket seeds={bracketSeeds} models={models} info={info} options={BRACKET} adaptive={adaptive} initial={extra ? calls : undefined} extra={extra} onFinish={finishBracket} />
       <div className="ob-under">
-        {!extra && skipHref && <aside className="ob-skip" aria-labelledby="skip-heading"><div><h2 id="skip-heading">Just want the data?</h2><p>Every model ranked by Artificial Analysis, with subscription pricing.</p></div><Link className="primary-action" href={skipHref as "/builder"} transitionTypes={["nav-forward"]} onClick={() => track("onboarding_skipped")}>See the data <Arrow /></Link></aside>}
+        {!extra && skipHref && <aside className="ob-skip" aria-labelledby="skip-heading"><div><h2 id="skip-heading">Just want the data?</h2><p>Every model ranked by Artificial Analysis, with subscription pricing.</p></div><WarmLink className="primary-action" href={skipHref as "/builder"} prefetch={false} transitionTypes={["nav-forward"]} onClick={() => track("onboarding_skipped")}>See the data <Arrow /></WarmLink></aside>}
         <Foot onEvidence={openEvidence} />
       </div>
     </main> : stage === "order" ? <Review order={order} info={info} bracket={bracket} adaptive={!!adaptive} focus={focus} setFocus={setFocus} move={move} reordered={() => { edited.current = true; }} cancelled={() => setAnnouncement("Move cancelled.")} find={() => void start(orderRef.current, bracket ? "review" : "list")} compareMore={compareMore} openPairwise={openPairwise} backToMatchups={backToMatchups} openDialog={openDialog} />

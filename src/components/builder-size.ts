@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import type { ChartSize } from "./chart/theme-tokens";
 
 /**
@@ -24,16 +24,9 @@ export function useMedia(query: string) {
   return useSyncExternalStore(watch, () => window.matchMedia(query).matches, () => false);
 }
 
-/** An element's width, kept current: [ref callback, width]. 0 until it has been measured. */
-export function useWidth<T extends HTMLElement>(): [(el: T | null) => void, number] {
-  const [width, setWidth] = useState(0);
-  const ro = useRef<ResizeObserver | null>(null);
-  const attach = useCallback((el: T | null) => {
-    ro.current?.disconnect();
-    if (!el) return;
-    setWidth(Math.round(el.getBoundingClientRect().width));
-    ro.current = new ResizeObserver(([e]) => setWidth(Math.round(e.contentRect.width)));
-    ro.current.observe(el);
-  }, []);
-  return [attach, width];
-}
+// Whether the drawer stands beside the page. The ranking it narrows reads this to fit the window (`RankColumns`).
+let beside = false;
+const watching = new Set<() => void>();
+export const setBeside = (on: boolean) => { if (on !== beside) { beside = on; watching.forEach((f) => f()); } };
+const watch = (f: () => void) => { watching.add(f); return () => { watching.delete(f); }; };
+export const useDrawerBeside = () => useSyncExternalStore(watch, () => beside, () => false);

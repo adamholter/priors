@@ -20,7 +20,9 @@ function describe({ lab, indexName }: LabPageData): string {
 
 async function find(raw: string) {
   const snapshot = await loadSnapshot();
-  const id = snapshot && resolveLab(snapshot, decodeURIComponent(raw));
+  // An error is never stored. A 404 would be, and the CDN would keep it.
+  if (!snapshot) throw new Error("No model data");
+  const id = resolveLab(snapshot, decodeURIComponent(raw));
   const data = id ? labPage(snapshot, id) : null;
   return data ? { id: id!, data } : null;
 }

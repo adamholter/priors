@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import BuilderPage from "./builder/page";
 import { JsonLd } from "@/components/JsonLd";
+import { CRAWLER_PARAM } from "@/lib/crawlers";
 import { homeJsonLd } from "@/lib/json-ld";
 import { HOME_TITLE, pageMeta, SITE_DESCRIPTION, SITE_IMAGE } from "@/lib/site-meta";
 
@@ -13,6 +14,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   const sp = await searchParams;
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(sp)) {
+    if (key === CRAWLER_PARAM) continue;
     for (const item of Array.isArray(value) ? value : value ? [value] : []) query.append(key, item);
   }
   if (sp.i != null || sp.date != null || sp.design != null || sp.handle != null) redirect(`/builder?${query}`);

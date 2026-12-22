@@ -2,7 +2,7 @@
 import { planResetsProps, usePlanResetsOn, withResetsPref } from "@/lib/plan-resets-pref";
 import { planPicker, useAdjustedSnapshot, useSubscriptionPlansPref, withPlansPref } from "@/lib/subscription-plans-pref";
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
-import { MixAssistant } from "./MixAssistant";
+import { AskPageRemote } from "./ask/AskPageRemote";
 import { SharedChart } from "./SharedChart";
 import { track } from "@/lib/analytics";
 import { everyVersion } from "@/lib/model-lineage";
@@ -18,6 +18,7 @@ import { latestAAIndex } from "@/data/aa-index";
 import { aaIndexMix, defaultScoreMix, singularityMix, PRIORS_MIX_COOKIE } from "@/onboarding/defaults";
 import { compositeParts } from "@/data/aa-index";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { IconX } from "@tabler/icons-react";
 import { hiddenIds, toggleVisibility, SHOW_ALL, type Vis } from "@/lib/model-visibility";
 import { WeightsPanel } from "./WeightsPanel";
@@ -67,45 +68,47 @@ import { indexTask } from "@/lib/ranking-task";
 /** In the builder, version notices also cover the signed-in user's own page. */
 const OWN_PAGE = {};
 const scoreBuilder = defaultScoreCache((snapshot: Snapshot, config: IndexConfig) => computeIndex(snapshot, { ...config, variants: "all" }, DATA_PAGE_VIEW));
+const scoreStrengths = defaultScoreCache((snapshot: Snapshot, config: IndexConfig) => {
+  const r = computeIndex(snapshot, { ...config, variants: "all" }, DATA_PAGE_VIEW);
+  return { ranked: filterEfforts(r.ranked, config.efforts), benchmarks: r.benchmarks };
+});
 const restorableOwn = (list: IndexConfig[] | null) => list && restorable(list);
 
 /** Everything the data page does apart from where it puts things: the open mixes, what they rank and every control's handler. The design labs (`src/lab/data`) lay it out differently. */
 export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   // Benchmarks imported in this browser (via /import without an account) are merged client-side.
-  const [local, setLocal] = useState<ImportPayload[]>([]);
-  useEffect(() => { const id = requestAnimationFrame(() => { try { const imports = JSON.parse(localStorage.getItem("priors:imports") ?? "[]"); if (Array.isArray(imports) && imports.length) setLocal(imports); } catch { /* ignore */ } }); return () => cancelAnimationFrame(id); }, []);
+  const [local] = useState<ImportPayload[]>(() => {
+    try { const imports = JSON.parse(localStorage.getItem("priors:imports") ?? "[]"); if (Array.isArray(imports)) return imports; } catch { /* storage blocked */ }
+    return [];
+  });
   const [live, setLive] = useState({ base, snapshot: base });
   const sourceSnapshot = live.base === base ? live.snapshot : base;
-  const receiveSnapshot = useCallback((s: Snapshot) => setLive({ base, snapshot: s }), [base]);
+  const router = useRouter();
+  const receiveSnapshot = useCallback((s: Snapshot) => {
+    setLive({ base, snapshot: s });
+    // The directory links may have prefetched the previous release, including one just rolled back.
+    router.refresh();
+  }, [base, router]);
   const merged = useMemo(() => mergeImports(sourceSnapshot, local).snapshot, [sourceSnapshot, local]);
   // The visitor's plan adjustments (bonus credits and the like, from a chart's settings agent) price every chart.
   const snapshot = useAdjustedSnapshot(merged);
   // URL is the source of truth for anonymous builds; multiple `i` params = multiple indices.
   const [start] = useState(() => ({ base, mix: defaultScoreMix(base) }));
-  const { value: indices, set: setIndices, load: loadIndices, undo, canUndo } = useUndoable<IndexConfig[]>(() => {
-    if (!initialIndices.length) return [start.mix];
+  // Builder mounts only on the client. Restore before scoring and before the first save
+  // replaces the visitor's indices. Links still win and never inherit another mix's notices.
+  const [{ own, restored }] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("priors:indices") ?? "[]") as string[];
+      const linked = new URL(window.location.href).searchParams.getAll("i");
+      const own = restorableOwn(ownSavedIndices(saved, linked));
+      return { own, restored: !initialIndices.length && linked.length ? restorable(decodeIndices(saved)) : own };
+    } catch { return { own: null, restored: null }; }
+  });
+  const { value: indices, set: setIndices, undo, canUndo } = useUndoable<IndexConfig[]>(() => {
+    if (!initialIndices.length) return restored?.length ? restored : [start.mix];
     // The first ranking in a shared link is the one the sender selected, even beside a custom mix.
     return scoreSource(initialIndices[0]) ? initialIndices : withoutPristineDefault(initialIndices);
   });
-  // Restore the last edited indices when the URL carries none, and persist
-  // edits so returning to /builder picks up where you left off.
-  useEffect(() => {
-    if (initialIndices.length) return;
-    const id = requestAnimationFrame(() => {
-      try { const saved = localStorage.getItem("priors:indices"); if (saved) { const list = restorable(decodeIndices(JSON.parse(saved) as string[])); if (list.length) loadIndices(list); } } catch { /* ignore */ }
-    });
-    return () => cancelAnimationFrame(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  // Version notices are about the visitor's own saved indices, read before this visit's first save replaces them.
-  // A link that carries other indices (someone else's, or a fit fresh from the onboarding) gets none; neither does a first visit.
-  const [own, setOwn] = useState<IndexConfig[] | null>(null);
-  useEffect(() => {
-    const id = requestAnimationFrame(() => {
-      try { setOwn(restorableOwn(ownSavedIndices(JSON.parse(localStorage.getItem("priors:indices") ?? "[]") as string[], new URL(window.location.href).searchParams.getAll("i")))); } catch { /* storage blocked: no notices */ }
-    });
-    return () => cancelAnimationFrame(id);
-  }, []);
   const notices = useMemo<BuilderNotices | null>(() => own && { indices: own, apply: (upgrades) => setIndices((list) => list.map((i) => upgrades.has(i.name) ? upgradeIndex(i, upgrades.get(i.name)!) : i)) }, [own, setIndices]);
   const [activeId, setActiveId] = useState(indices[0].id);
   const active = indices.find((i) => i.id === activeId) ?? indices[0];
@@ -134,13 +137,13 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   /** Worth pointing at the other index: only on the untouched default, and not beside the open mix. */
   const suggestSI = canSwitch && plain && !mixOpen;
   const openMix = () => setMixChoice(true);
-  // AA's composite is one number, so Strengths draws the evaluations behind it.
-  const strengths = useMemo(() => {
+  // Wait until chart tabs mount to score the evaluations behind AA’s composite.
+  const strengths = useCallback(() => {
     const parts = compositeParts(snapshot, scoring.weights);
     if (!parts) return undefined;
-    const config = { ...scoring, weights: parts, strictness: 100 }, r = computeIndex(snapshot, { ...withPlansPref(withResetsPref(config, resetsOn), plansPref), variants: "all" }, DATA_PAGE_VIEW);
-    return { ranked: filterEfforts(r.ranked, scoring.efforts), benchmarks: r.benchmarks, config };
-  }, [snapshot, scoring, resetsOn, plansPref]);
+    const config = { ...scoring, weights: parts, strictness: 100 };
+    return { ...scoreStrengths(snapshot, withPlansPref(withResetsPref(config, resetsOn), plansPref), cacheDefault), config };
+  }, [snapshot, scoring, resetsOn, plansPref, cacheDefault]);
   // Settings-gear model picker: ranked models first (rank order), then the rest
   // of the candidate pool, then any excluded ids resolved from the catalog so
   // they can be re-checked.
@@ -226,7 +229,7 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
       if (!plain) p.getAll("i").forEach((value) => url.searchParams.append("i", value));
       url.searchParams.delete("date");
       url.search = prettyQuery(url.searchParams);
-      if (!leaving()) window.history.replaceState(null, "", url.toString());
+      if (!leaving() && url.href !== window.location.href) window.history.replaceState(null, "", url.href);
       try {
         if (plain) { localStorage.removeItem("priors:indices"); return; }
         localStorage.setItem("priors:indices", JSON.stringify(p.getAll("i")));
@@ -284,11 +287,11 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   };
   const remove = (id: string) => { setIndices((l) => { const n = l.filter((i) => i.id !== id); if (!n.length) n.push(defaultScoreMix(snapshot)); if (active.id === id) setActiveId(n[0].id); return n; }); };
 
-  return { snapshot, sourceSnapshot, comparison, movement, receiveSnapshot, indices, active, scoring, update, defaultModels, undoEdit, canUndo, removalToast, result, versions, rankingMode, paretoMode, rankingRows, mixChoice, setMixChoice, mixOpen, openMix, pristine, strengths, palette, pickerModels, modelPicker, paretoView, setParetoView, topNames, shareHint, setShareHint, effortProps, metricRanked, metricEstimated, costRanked, speedRanked, speedTiers, tierPlans, releaseProps, resetsOn, plansPref, phone, fresh, scoreAxis, mixEmpty, highlightState, add, addReference, switchScore, suggestSI, published, page, openPageMix, remove, setActiveId, notices };
+  return { snapshot, sourceSnapshot, comparison, movement, receiveSnapshot, indices, active, scoring, update, defaultModels, undoEdit, canUndo, removalToast, result, versions, rankingMode, paretoMode, rankingRows, mixChoice, setMixChoice, mixOpen, openMix, pristine, strengths, palette, pickerModels, modelPicker, paretoView, setParetoView, topNames, pickerIds, shareHint, setShareHint, effortProps, metricRanked, metricEstimated, costRanked, speedRanked, speedTiers, tierPlans, releaseProps, resetsOn, plansPref, phone, fresh, scoreAxis, mixEmpty, highlightState, add, addReference, switchScore, suggestSI, published, page, openPageMix, remove, setActiveId, notices };
 }
 export type BuilderModel = ReturnType<typeof useBuilder>;
 /** What the charts read: the data page's model, or one index of a profile page (IndexPage builds it). */
-export type ChartsModel = Pick<BuilderModel, "snapshot" | "active" | "update" | "result" | "versions" | "metricRanked" | "metricEstimated" | "costRanked" | "speedRanked" | "paretoMode" | "paretoView" | "setParetoView" | "strengths" | "speedTiers" | "releaseProps" | "effortProps" | "modelPicker" | "plansPref" | "resetsOn"> & { scoring?: IndexConfig };
+export type ChartsModel = Pick<BuilderModel, "snapshot" | "active" | "update" | "result" | "versions" | "metricRanked" | "metricEstimated" | "costRanked" | "speedRanked" | "paretoMode" | "paretoView" | "setParetoView" | "speedTiers" | "releaseProps" | "effortProps" | "modelPicker" | "plansPref" | "resetsOn"> & { scoring?: IndexConfig; strengths?: BuilderModel["strengths"] };
 
 /** The header, the phone's bar, the footer and everything that floats, around a layout of the data page. */
 export function BuilderFrame({ b, className, children }: { b: BuilderModel; className?: string; children: ReactNode }) {
@@ -303,7 +306,7 @@ export function BuilderFrame({ b, className, children }: { b: BuilderModel; clas
       <SiteFooter />
       </ScoreAxisContext.Provider></HighlightContext.Provider>
       <SharedChart highlight={active.highlight} onHighlight={(items) => update({ ...active, highlight: items.length ? items : undefined })} />
-      <MixAssistant config={active} onApply={update} date={snapshot.date} />
+      <AskPageRemote config={active} onApply={update} date={snapshot.date} snapshot={snapshot} rows={b.rankingRows} pool={b.pickerIds} autoHidden={b.result.autoHidden} names={indices.map((i) => i.name)} openMix={b.openMix} />
       {notices && <VersionNotices benchmarks={snapshot.benchmarks} builder={notices} page={OWN_PAGE} />}
     </div>
     </ChartPaletteContext.Provider>
@@ -337,7 +340,7 @@ export function Leaderboard({ b, ...props }: { b: BuilderModel } & Partial<Compo
 export function CostChart({ b, height, titleClass = "text-[22px]" }: { b: ChartsModel; height?: number; titleClass?: string }) {
   const { snapshot, active, update, result, costRanked, paretoMode, paretoView, setParetoView, plansPref, resetsOn } = b;
   return <ParetoChart everyVersion={b.versions} formulaInputs={formulaInputs(snapshot, result.ranked, result.timeSource)} basis={effectiveBasis(active.costBasis, hasSubscriptionPrices(snapshot))} description={costDescription(result.costSource, effectiveBasis(active.costBasis, hasSubscriptionPrices(snapshot)))} anchor="cost" ranked={costRanked} mode={paretoMode} labs={snapshot.labs} view={paretoView} onView={setParetoView} height={height} title={<h2 className={titleClass}>{effectiveBasis(active.costBasis, hasSubscriptionPrices(snapshot)) === "subscription" ? "Score vs subscription cost per task" : "Score vs cost per task"}</h2>}
-    actions={(barModels) => <ChartSettings anchor="cost" defaultScale="log" dataSource={{ value: result.costSource, options: taskMetricOptions(snapshot, "cost"), onChange: (costSource) => update({ ...active, costSource }) }} costBasis={hasSubscriptionPrices(snapshot) ? { value: effectiveBasis(active.costBasis), onChange: (basis) => update({ ...active, costBasis: basis === "subscription" ? undefined : basis }) } : undefined} subscriptionPlans={planPicker(snapshot, active, plansPref, (subscriptionPlans) => update({ ...active, subscriptionPlans }))} planResets={planResetsProps(snapshot, active, resetsOn, (p) => update({ ...active, ...p }))} freeTiers={freeTierSettings(snapshot, active.freeTiers, (freeTiers) => update({ ...active, freeTiers }))} planReading={planReadingSettings(snapshot, active.planReading, (planReading) => update({ ...active, planReading }))} speedTiers={b.speedTiers} label="Pareto" mode={paretoMode} onChange={(paretoVariants) => update({ ...active, paretoVariants })} view={paretoView} onView={setParetoView} {...b.releaseProps} {...b.effortProps} {...b.modelPicker} {...(barModels ?? {})} />} />;
+    actions={(barModels) => <ChartSettings anchor="cost" defaultScale="log" dataSource={{ value: result.costSource, options: () => taskMetricOptions(snapshot, "cost"), onChange: (costSource) => update({ ...active, costSource }) }} pricing={() => ({ freeTiers: freeTierSettings(snapshot, active.freeTiers, (freeTiers) => update({ ...active, freeTiers })), planReading: planReadingSettings(snapshot, active.planReading, (planReading) => update({ ...active, planReading })), costBasis: hasSubscriptionPrices(snapshot) ? { value: effectiveBasis(active.costBasis), onChange: (basis) => update({ ...active, costBasis: basis === "subscription" ? undefined : basis }) } : undefined, planResets: planResetsProps(snapshot, active, resetsOn, (p) => update({ ...active, ...p })), subscriptionPlans: planPicker(snapshot, active, plansPref, (subscriptionPlans) => update({ ...active, subscriptionPlans })) })} speedTiers={b.speedTiers} label="Pareto" mode={paretoMode} onChange={(paretoVariants) => update({ ...active, paretoVariants })} view={paretoView} onView={setParetoView} {...b.releaseProps} {...b.effortProps} {...b.modelPicker} {...(barModels ?? {})} />} />;
 }
 
 /** The mix editor's head, sliders, benchmark search and calculation settings. Closed, only the settings dialog stays mounted: it holds the check for newer data. */
@@ -354,7 +357,7 @@ export function MixEditor({ b, onHide, closeButton }: { b: BuilderModel; onHide?
     <p className="cap mt-3">Or <Link href="/rank" className="underline underline-offset-2 hover:text-ink" transitionTypes={["nav-forward"]}>rank a few models</Link> and let Priors fit the weights.</p>
     </>}
     <CalculationSettings trigger={mixOpen} config={active} result={result} snapshot={snapshot} onChange={update}>
-      <SourceStatus snapshot={sourceSnapshot} onSnapshot={b.receiveSnapshot} open />
+      {(visible) => <SourceStatus snapshot={sourceSnapshot} onSnapshot={b.receiveSnapshot} open visible={visible} />}
     </CalculationSettings>
   </>;
 }
@@ -371,12 +374,10 @@ function BuilderCharts({ b, height }: { b: ChartsModel; height: number }) {
   // Let the ranking paint before mounting the chart controls and drawing the plot.
   const [charts, setCharts] = useState(false);
   useEffect(() => {
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => startTransition(() => setCharts(true)));
-    });
+    const frame = requestAnimationFrame(() => startTransition(() => setCharts(true)));
     return () => cancelAnimationFrame(frame);
   }, []);
-  return charts ? <ChartTabs b={b} height={height} /> : <ChartSkeleton />;
+  return charts ? <ChartTabs clientOnly b={b} height={height} /> : <ChartSkeleton />;
 }
 
 /** The data page: the ranking as upright columns, then one chart at a time under its name, with the mix in a drawer. */

@@ -23,7 +23,7 @@ import { useChartExpand } from "./ChartExpand";
 import { chartLabel, modelLabel } from "@/lib/metrics";
 import { promoEnd } from "@/data/plan-resets";
 import { speedTierNote } from "@/data/speed-tiers";
-import { scatterOption, leaderLine, frontierOf, featuredPoints, guidePoints, guideXLabel, highlightedModels, nameOrder, nameShare, DEFAULT_VIEW, restoreScatterView, type Highlight, type ScatterPoint, type ScatterView } from "./scatter-option";
+import { scatterOption, leaderLine, frontierOf, pointOf, featuredPoints, guidePoints, guideXLabel, highlightedModels, nameOrder, nameShare, DEFAULT_VIEW, restoreScatterView, type Highlight, type ScatterPoint, type ScatterView } from "./scatter-option";
 import { keptNames, reportChartNames } from "./chart-names";
 import { gridRect } from "./chart-key-geometry";
 import { NoRoomNote } from "./NoRoomNote";
@@ -229,10 +229,11 @@ export function ScoreScatter(props: ScatterProps) {
   }, []);
   const frontier = useMemo(() => frontierOf(pts, better), [pts, better]);
   const pal = useChartPalette();
-  const plotWidth = useCallback(() => plotW || undefined, [plotW]);
-  const plotHeight = useCallback(() => plotH, [plotH]);
-  // Where the marks are drawn, so labels can steer around them. Set once the chart exists; the next layout pass uses it.
+  // ECharts measures the plot before the first label pass and on resize. Read those dimensions directly
+  // so the first ResizeObserver delivery does not rebuild every series at the same size.
   const handle = useRef<ECharts | null>(null);
+  const plotWidth = useCallback(() => handle.current?.getWidth(), []);
+  const plotHeight = useCallback(() => handle.current?.getHeight(), []);
   // Drag-to-zoom (ChartZoom.tsx). Zoomed, the marks outside the window leave the chart (`shown`);
   // the frontier and effort lines still come from every mark and are clipped at the plot's edge.
   const gestureHint = useId();
@@ -278,10 +279,11 @@ export function ScoreScatter(props: ScatterProps) {
   const namesKey = bare ? undefined : anchor ?? exportName, share = nameShare(view.density), nameStats = useRef({ fit: 0 });
   const [names, setNames] = useState<{ fit: number; noRoom: string[] }>();
   const nameLimit = share < 1 && names ? keptNames(share, names.fit) : undefined;
+  const hasTitle = !!title;
   const nameGrid = useCallback(() => gridRect(handle.current), []);
   // eslint-disable-next-line react-hooks/refs
-  const option = useMemo<EChartsOption>(() => (labelAt.current.clear(), scatterOption({ axis, pts: shown, labs, better, xName, xShort, xUnit, scale, formatX, formatValue, view, pal, narrow, hasTitle: !!title, tooltipExtra, width: plotWidth, height: plotHeight, dots, onLabel, originalLabels, highlight, fallen, nameLimit, nameStats: nameStats.current, nameGrid, zoom: zoomRange ? { range: zoomRange, context: pts } : undefined })),
-    [axis, shown, pts, zoomRange, labs, better, view, narrow, xName, xShort, xUnit, scale, formatX, formatValue, tooltipExtra, title, pal, plotWidth, plotHeight, dots, onLabel, originalLabels, highlight, fallen, nameLimit, nameGrid]);
+  const option = useMemo<EChartsOption>(() => (labelAt.current.clear(), scatterOption({ axis, pts: shown, labs, better, xName, xShort, xUnit, scale, formatX, view, pal, narrow, hasTitle, width: plotWidth, height: plotHeight, dots, onLabel, originalLabels, highlight, fallen, nameLimit, nameStats: nameStats.current, nameGrid, zoom: zoomRange ? { range: zoomRange, context: pts } : undefined })),
+    [axis, shown, pts, zoomRange, labs, better, view, narrow, xName, xShort, xUnit, scale, formatX, hasTitle, pal, plotWidth, plotHeight, dots, onLabel, originalLabels, highlight, fallen, nameLimit, nameGrid]);
   const [hover, setHover] = useState<ScatterPoint | null>(null), [pinned, setPinned] = useState<ScatterPoint | null>(null);
   // Clicking a mark toggles that exact effort's highlight (several efforts per model are allowed).
   const pick = useRef<(p: ScatterPoint) => void>(() => {});
@@ -293,12 +295,12 @@ export function ScoreScatter(props: ScatterProps) {
   const [mounted, setMounted] = useState(0);
   const { ref, chart } = useEChart(option, [option], (c) => {
     handle.current = c; setMounted((n) => n + 1);
-    c.on("click", (e) => { const d = (e.data as { extra?: ScatterPoint } | undefined)?.extra; if (d) pick.current(d); });
-    c.on("mouseover", (e) => { const d = (e.data as { extra?: ScatterPoint } | undefined)?.extra; if (d) setHover(d); });
+    c.on("click", (e) => { const d = pointOf(e.data); if (d) pick.current(d); });
+    c.on("mouseover", (e) => { const d = pointOf(e.data); if (d) setHover(d); });
     c.on("mouseout", () => setHover(null));
     c.getZr().on("click", (e) => { if (!e.target) setPinned(null); });
     c.on("contextmenu", (e) => {
-      const d = (e.data as { extra?: ScatterPoint } | undefined)?.extra;
+      const d = pointOf(e.data);
       const event = e.event?.event as MouseEvent | undefined;
       if (d && event) { event.preventDefault(); event.stopPropagation(); contextPick.current(d, event.clientX, event.clientY); }
     });
@@ -329,7 +331,9 @@ export function ScoreScatter(props: ScatterProps) {
       if (namesKey) reportChartNames(namesKey, fit);
     };
     c.on("finished", read);
-    return () => { if (!c.isDisposed()) c.off("finished", read); };
+    // Without animation the first layout can finish synchronously, before this listener is attached.
+    const frame = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? requestAnimationFrame(read) : undefined;
+    return () => { if (frame !== undefined) cancelAnimationFrame(frame); if (!c.isDisposed()) c.off("finished", read); };
   }, [chart, option, mounted, scale, highlight, view.nameFraction, shown, share, namesKey]);
   // The screenshot editor opens from the toolbar, or from a link (`xe` on this chart's own `c=`), and closing it leaves the page as it was.
   const [editor, setEditor] = useState<(EditorState & { viewOnly?: boolean; pageLayout?: PageLayout }) | null>(null);

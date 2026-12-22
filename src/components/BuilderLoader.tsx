@@ -4,12 +4,23 @@ import type { Lab } from "@/data/types";
 import type { IndexConfig } from "@/engine";
 import { SiteFooter } from "./SiteFooter";
 import { SiteHeader } from "./SiteHeader";
-import { Builder } from "./Builder";
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 import { loadECharts } from "./chart/echarts";
-import { useCoreSnapshot } from "./use-core-snapshot";
+import { loadCoreSnapshot, useCoreSnapshot } from "./use-core-snapshot";
 import { ChartSkeleton } from "./chart/ChartSkeleton";
 import "./builder.css";
+
+// Only the browser mounts the editor. Keep it in the initial browser bundle so
+// opening the controls never has to wait on another network round trip.
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- a dynamic import would split the client bundle too
+const Builder = typeof window === "undefined" ? null : (require("./Builder") as typeof import("./Builder")).Builder;
+
+// Consume the HTML preload while React hydrates. An idle prefetch of the Builder route from
+// another page must not start a dataset download. The mounted hooks share these requests and retry failures.
+if (typeof window !== "undefined" && ["/", "/builder"].includes(window.location.pathname)) {
+  void loadCoreSnapshot().catch(() => {});
+  void loadECharts().catch(() => {});
+}
 
 /** The top of the default ranking, drawn from the server's HTML so the page has data before its scripts and dataset arrive. */
 export interface RankingPreview { name: string; si: boolean; rows: ColumnRow[]; labs: Lab[]; showEffort: boolean }
@@ -24,18 +35,23 @@ function Preview({ name, si, rows, labs, showEffort }: RankingPreview) {
   </section>;
 }
 
-/** Keep the large calculation dataset out of the HTML response. */
-export function BuilderLoader({ initialIndices, preview }: { initialIndices: IndexConfig[]; preview?: RankingPreview }) {
-  const { snapshot, error, retry: load } = useCoreSnapshot();
-  // The builder opens on a chart: fetch its library alongside the data rather than after it.
-  useEffect(() => { void loadECharts(); }, []);
-  if (snapshot) return <Builder snapshot={snapshot} initialIndices={initialIndices} />;
-  if (preview && !error) return <div className="builder min-h-screen">
+// Hydration can finish while the same ranking is still waiting for the editor dataset.
+const RankingShell = memo(function RankingShell({ preview }: { preview: RankingPreview }) {
+  return <div className="builder min-h-screen">
     <SiteHeader current="builder" account={false} />
     <main className="dp-main" aria-busy="true"><Preview {...preview} /><ChartSkeleton /></main>
     <SiteFooter />
     <div role="status" className="sr-only">Loading benchmark data…</div>
   </div>;
+});
+
+/** Keep the large calculation dataset out of the HTML response. */
+export function BuilderLoader({ initialIndices, preview }: { initialIndices: IndexConfig[]; preview?: RankingPreview }) {
+  const { snapshot, error, retry: load } = useCoreSnapshot();
+  // The builder opens on a chart: fetch its library alongside the data rather than after it.
+  useEffect(() => { void loadECharts(); }, []);
+  if (snapshot && Builder) return <Builder snapshot={snapshot} initialIndices={initialIndices} />;
+  if (preview && !error) return <RankingShell preview={preview} />;
   return <div className="builder min-h-screen">
     <SiteHeader current="builder" account={false} />
     <main className="dp-main" aria-busy={!error}>

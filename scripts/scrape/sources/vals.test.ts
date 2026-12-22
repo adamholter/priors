@@ -165,7 +165,7 @@ describe("VALS benchmark source", () => {
 describe("Vals deploys", () => {
   it("compares a page without the script names each deploy renames, but not without its data file or text", () => {
     const page = (script: string, dpl: string, data = "benchmark_view_ioi.Bz-DZwtu.json", text = "GPT-6.3 Astra 61.5") =>
-      Buffer.from(`<script src="/_astro/page.${script}.js"></script><script src="/_astro/ClientRouter.astro_astro_type_script_index_0_lang.${script}.js?dpl=dpl_${dpl}"></script><x props="&quot;/_astro/${data}"></x><td>${text}</td>`);
+      Buffer.from(`<link rel="stylesheet" href="/_astro/Layout.${script === "DiUffism" ? "DMYtC4Da" : "c-k3Zohd"}.css"><script src="/_astro/page.${script}.js"></script><script src="/_astro/ClientRouter.astro_astro_type_script_index_0_lang.${script}.js?dpl=dpl_${dpl}"></script><x props="&quot;/_astro/${data}"></x><td>${text}</td>`);
     const before = page("DiUffism", "5fiur7euhv8yeC3ZnT6ttwrdMxrY"), strip = noiseIn(before, VALS_STRIP);
     expect(bodyHash(page("B-36AOzL", "JCTu4WfygWByxUwowEtGJNenvu1L"), strip)).toBe(bodyHash(before, strip));
     expect(bodyHash(page("DiUffism", "5fiur7euhv8yeC3ZnT6ttwrdMxrY", "benchmark_view_ioi.Qq1-x9Zz.json"), strip)).not.toBe(bodyHash(before, strip));

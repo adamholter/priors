@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import { WarmLink } from "@/components/WarmLink";
 import { useMemo, useState } from "react";
 import { LabLogo } from "@/components/LabLogo";
 import { useMarkColor } from "@/components/model/directory-ui";
@@ -33,11 +33,11 @@ export function LabList({ labs, ranked }: { labs: LabSummary[]; ranked: LabDot[]
       <ul className="li-rows">{rows.map((l) => {
         const best = l.field[0], shown = at?.labId === l.id ? at : best, color = mark({ labId: l.id, labColor: l.color });
         return <li key={l.id} className="li-row" onMouseLeave={() => setAt(null)}>
-          <Link href={labPath(l.id) as "/"} prefetch={false} className="li-name"><LabLogo lab={l.id} name={l.name} color={l.color} size={20} /><span className="li-cut" title={l.name}>{l.name}</span></Link>
+          <WarmLink href={labPath(l.id) as "/"} prefetch={false} className="li-name"><LabLogo lab={l.id} name={l.name} color={l.color} size={20} /><span className="li-cut" title={l.name}>{l.name}</span></WarmLink>
           <span className="li-strip">
             {ticks.map((t) => <i key={t} className="li-grid" style={{ left: x(t) }} aria-hidden="true" />)}
             {l.field.length > 1 && <i className="li-span" style={{ left: x(l.field.at(-1)!.score), right: `calc(100% - ${x(best.score)})`, background: color }} aria-hidden="true" />}
-            {[...l.field].reverse().map((m) => <Link key={m.id} href={`/models/${encodeURIComponent(m.id)}` as "/"} prefetch={false} aria-label={`${m.name}, ${m.score.toFixed(1)}`} className="li-dot" data-best={m === best || undefined} style={{ left: x(m.score), ["--c" as string]: color }}
+            {[...l.field].reverse().map((m) => <WarmLink key={m.id} href={`/models/${encodeURIComponent(m.id)}` as "/"} prefetch={false} aria-label={`${m.name}, ${m.score.toFixed(1)}`} className="li-dot" data-best={m === best || undefined} style={{ left: x(m.score), ["--c" as string]: color }}
               onMouseEnter={() => setAt(m)} onFocus={() => setAt(m)} onBlur={() => setAt(null)} />)}
           </span>
           <span className="li-best"><span className="li-cut" title={shown.name}>{shown.name}</span><b className="num">{shown.score.toFixed(1)}</b><b className="num li-lead-m">{l.leads || ""}</b></span>
@@ -47,7 +47,7 @@ export function LabList({ labs, ranked }: { labs: LabSummary[]; ranked: LabDot[]
     </section>}
     {off.length > 0 && <details className="li-off" open={!on.length || undefined}>
       <summary className="disclosure disclosure-inline">{off.length} lab{off.length === 1 ? "" : "s"} with no ranked model</summary>
-      <ul className="li-compact">{off.map((l) => <li key={l.id}><Link href={labPath(l.id) as "/"} prefetch={false}><LabLogo lab={l.id} name={l.name} color={l.color} size={20} /><span className="li-cut" title={l.name}>{l.name}</span><span className="num" title={`${l.models} model${l.models === 1 ? "" : "s"}`}>{l.models}</span></Link></li>)}</ul>
+      <ul className="li-compact">{off.map((l) => <li key={l.id}><WarmLink href={labPath(l.id) as "/"} prefetch={false}><LabLogo lab={l.id} name={l.name} color={l.color} size={20} /><span className="li-cut" title={l.name}>{l.name}</span><span className="num" title={`${l.models} model${l.models === 1 ? "" : "s"}`}>{l.models}</span></WarmLink></li>)}</ul>
     </details>}
   </div>;
 }

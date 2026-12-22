@@ -50,6 +50,8 @@ const source: Source = {
   id: "frontiercode",
   name: "FrontierCode",
   url: PAGE,
+  // The RSC payload's build id (`"b":"9UE0Val1IUB-jdYEatoEc"`) is new with every Cognition deploy, several a day; it carries no score.
+  strip: String.raw`\\*"b\\*":\\*"[A-Za-z0-9_-]{20,22}\\*"`,
   async scrape(ctx): Promise<ScrapeResult> {
     const rows: RawRow[] = [];
     const raw: Record<string, string> = {};

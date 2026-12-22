@@ -12,7 +12,7 @@ const DOORS = [{ href: "/explore", label: "Explore rankings", icon: IconCompass 
 export default function NotFound() {
   return <Stage title="Nothing at this address" lead="The page may have been renamed or removed, or the link may be incomplete. Published rankings are listed on Explore." account={false}>
     <NotFoundTracker />
-    <BigSearch label="Search models, benchmarks, pages" />
+    <BigSearch label="Search or ask" />
     <div className="stg-doors">{DOORS.map((d) => <Link key={d.href} href={d.href}><d.icon size={26} stroke={1.5} aria-hidden="true" /><span>{d.label}</span></Link>)}</div>
   </Stage>;
 }

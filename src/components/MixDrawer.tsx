@@ -1,21 +1,16 @@
 "use client";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { Snapshot } from "@/data/types";
 import type { IndexResult } from "@/engine";
 import { MixEditor, type BuilderModel } from "./Builder";
+import { setBeside } from "./builder-size";
+import { onPinned, unpinSettings } from "./chart/settings-pin";
 import "./mix-drawer.css";
 
 /** Anything drawn over the mix that Escape closes first: while one is up, the mix stays. */
-export const ABOVE_MIX = 'dialog[open], .bench-sheet, .family-menu, .mix-menu-panel, .source-pop, details[name="chart-settings"][open], .chart-share-pop, .share-options, .chart-context-menu, .star-panel, .star-sheet-root, .chart-expanded, .chart-method-pop, .account-popover, .site-search';
+export const ABOVE_MIX = 'dialog[open], .bench-sheet, .family-menu, .mix-menu-panel, .source-pop, details[name="chart-settings"][open], .chart-share-pop, .share-options, .chart-context-menu, .star-panel, .star-sheet-root, .chart-expanded, .chart-method-pop, .account-popover, .ask:not([data-beside])';
 /** How far the sheet's title row is dragged down before letting go closes it. */
 const PULL = 64;
-
-// Whether the drawer stands beside the page. The ranking it narrows reads this to fit the window (`RankColumns`).
-let beside = false;
-const watching = new Set<() => void>();
-const setBeside = (on: boolean) => { if (on !== beside) { beside = on; watching.forEach((f) => f()); } };
-const watch = (f: () => void) => { watching.add(f); return () => { watching.delete(f); }; };
-export const useDrawerBeside = () => useSyncExternalStore(watch, () => beside, () => false);
 
 /**
  * The mix beside the ranking: a drawer on the right from 1024px, a sheet over the lower window below that. It is one element either way,
@@ -50,6 +45,8 @@ export function MixDrawer({ b, wide }: { b: BuilderModel; wide: boolean }) {
   }, [open, wide, page]);
 
   useLayoutEffect(() => { setBeside(open && wide); return () => setBeside(false); }, [open, wide]);
+  // The mix and pinned chart settings share the right side: the one opened last has it.
+  useEffect(() => { if (!open || !wide) return; unpinSettings(); return onPinned(() => close(false)); }, [open, wide, close]);
 
   // The drawer starts where the header ends, wherever that is (anything above the header pushes it down until it scrolls away).
   useLayoutEffect(() => {
@@ -71,7 +68,7 @@ export function MixDrawer({ b, wide }: { b: BuilderModel; wide: boolean }) {
       if (e.key !== "Escape") return;
       const t = e.target instanceof Element ? e.target : null, inside = !!t && !!box.current?.contains(t);
       const search = t instanceof HTMLInputElement && t.type === "search" ? t : null;
-      taken = !!document.querySelector(ABOVE_MIX) || !!t?.closest(".assistant") || !!search?.value || (!inside && !!document.querySelector('.cs-desc[data-open="true"]'));
+      taken = !!document.querySelector(ABOVE_MIX) || !!t?.closest(".ask") || !!search?.value || (!inside && !!document.querySelector('.cs-desc[data-open="true"]'));
       // The editor's own empty search box claims the key with nothing left to dismiss.
       idle = !!search && inside;
     };

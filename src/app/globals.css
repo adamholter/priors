@@ -210,23 +210,19 @@ header:has(.account-menu > [aria-expanded="true"]) { z-index: 60; }
 @keyframes chart-fade { from { opacity: 0; } }
 @keyframes chart-pop { from { opacity: 0; transform: translateY(8px) scale(.985); } }
 @media (prefers-reduced-motion: reduce) { .chart-expanded, .chart-expand-backdrop { animation: none; } }
-/* Assistant: a round button in the bottom-right corner that opens a chat panel. */
-.assistant { z-index: 45; font-size: 13px; }
-.assistant-fab { position: fixed; right: 20px; bottom: 20px; z-index: 45; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--hair); background: var(--white); color: var(--ink); box-shadow: 0 12px 32px -14px var(--shadow); transition: transform .15s ease, box-shadow .15s ease; }
-.assistant-fab.is-clear { opacity: 0; pointer-events: none; }
-.assistant-fab:hover { transform: translateY(-1px); box-shadow: 0 16px 36px -14px var(--shadow); }
-.assistant-fab:focus-visible { outline: 2px solid var(--indigo); outline-offset: 2px; }
-.assistant-fab-dot { position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--indigo); }
-.assistant-panel { position: fixed; right: 20px; bottom: 20px; width: min(var(--assistant-w, 420px), calc(100vw - 24px)); max-height: min(620px, calc(100dvh - 40px)); display: flex; flex-direction: column; background: var(--white); border: 1px solid var(--hair); border-radius: 12px; box-shadow: 0 24px 60px -28px var(--shadow); animation: assistant-in .22s cubic-bezier(.16,1,.3,1) both; overflow: hidden; }
-.assistant-panel .assistant-head { margin: 0; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--hair); }
-.assistant-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 14px; }
-.assistant-panel .assistant-composer { margin: 0 10px 10px; box-shadow: none; }
-.assistant-panel .assistant-head + .assistant-composer { margin-top: 10px; }
-/* Dragged to a size: that height once there's a conversation (an empty panel stays just the composer). */
-.assistant-panel.is-sized { height: min(var(--assistant-h), calc(100dvh - 40px)); max-height: none; }
-/* A taller panel with no chat yet keeps the composer at the bottom. */
-.assistant-panel.is-sized .assistant-head { margin-bottom: 10px; }
-.assistant-panel.is-sized .assistant-head + .assistant-composer { margin-top: auto; }
+/* Chart settings pinned to the right (chart/settings-pin.tsx). The page keeps the width that is left; its header still runs across the top. */
+.settings-dock { --dock-w: 340px; position: fixed; top: var(--dock-top, 56px); right: 0; bottom: 0; z-index: 37; display: flex; flex-direction: column; width: var(--dock-w); background: var(--white); color: var(--ink); border-left: 1px solid var(--hair); box-shadow: -24px 0 48px -36px var(--shadow); font-size: 13px; animation: dock-in .22s cubic-bezier(.16, 1, .3, 1); }
+.settings-dock > [role="tabpanel"], .settings-dock > [role="region"] { flex: 1 1 auto; }
+@keyframes dock-in { from { opacity: 0; translate: 24px 0; } }
+@media (prefers-reduced-motion: reduce) { .settings-dock { animation: none; } }
+body:has(.settings-dock) { padding-right: 340px; }
+body:has(.settings-dock) header.top-bar { margin-right: -340px; }
+body:has(.settings-dock) .chart-expanded { right: calc(340px + 2.5vw); }
+body:has(.chart-expanded) .settings-dock { top: 0; z-index: 72; }
+body:has(.settings-dock) :is(.assistant-toast, .ask-toast) { left: calc((100vw - 340px) / 2); }
+body:has(.settings-dock) .ask[data-beside] { right: 360px; max-width: calc(100vw - 372px); }
+body:has(.settings-dock) .builder:not(.mix-beside) #rankings h1 { max-width: 100%; }
+/* The agent's answers, in the ask bar (`ask/AskThread.tsx`) and its chart view. */
 .assistant-edge { position: absolute; z-index: 2; padding: 0; border: 0; background: none; touch-action: none; }
 .assistant-edge.is-top { top: 0; left: 14px; right: 14px; height: 7px; cursor: ns-resize; }
 .assistant-edge.is-left { top: 14px; bottom: 14px; left: 0; width: 7px; cursor: ew-resize; }
@@ -236,7 +232,7 @@ header:has(.account-menu > [aria-expanded="true"]) { z-index: 60; }
 .assistant-edge.is-left:hover, .assistant-edge.is-left:active { background: linear-gradient(var(--indigo), var(--indigo)) left / 2px 100% no-repeat; opacity: .7; }
 .assistant-edge.is-corner:hover, .assistant-edge.is-corner:active, .assistant-edge.is-corner:focus-visible { border-top: 2px solid var(--indigo); border-left: 2px solid var(--indigo); opacity: .7; outline: none; }
 .assistant-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 60; padding: 8px 14px; border: 1px solid var(--hair); border-radius: 8px; background: var(--white); color: var(--ink); font-size: 13px; box-shadow: 0 12px 32px -14px var(--shadow); }
-/* Benchmark version notices (VersionNotices.tsx): bottom left, clear of the assistant button. */
+/* Benchmark version notices (VersionNotices.tsx): bottom left. */
 .version-notice { position: fixed; left: 20px; bottom: 20px; z-index: 44; width: min(380px, calc(100vw - 40px)); padding: 12px 36px 11px 14px; border: 1px solid var(--hair); border-radius: 8px; background: var(--white); color: var(--ink-2); font-size: 13px; line-height: 1.45; box-shadow: 0 12px 32px -14px var(--shadow); animation: version-notice-in .2s cubic-bezier(.16,1,.3,1) both; }
 .version-notice-close { position: absolute; top: 7px; right: 7px; display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 4px; background: transparent; color: var(--grey); }
 .version-notice-close:hover { color: var(--ink); background: var(--bone); }
@@ -248,15 +244,12 @@ header:has(.account-menu > [aria-expanded="true"]) { z-index: 60; }
 .version-notice-error { margin-top: 6px; color: var(--ink); font-size: 12px; }
 .version-notice :focus-visible { outline: 2px solid var(--indigo); outline-offset: 2px; }
 @keyframes version-notice-in { from { opacity: 0; transform: translateY(6px); } }
-@media (max-width: 640px) { .version-notice { left: 12px; right: 74px; bottom: calc(14px + var(--tabs-h, 0px)); width: auto; } .assistant-toast { bottom: calc(24px + var(--tabs-h, 0px)) !important; } }
+@media (max-width: 640px) { .version-notice { left: 12px; right: 12px; bottom: calc(14px + var(--tabs-h, 0px)); width: auto; } .assistant-toast { bottom: calc(24px + var(--tabs-h, 0px)) !important; } }
 @media (prefers-reduced-motion: reduce) { .version-notice { animation: none; } }
 .assistant-icon:disabled { opacity: .4; }
 .assistant-chart figcaption .assistant-chart-expand { width: 22px; height: 22px; margin: -3px -4px -3px 0; }
-@media (max-width: 640px) { .assistant-fab { right: 14px; bottom: calc(14px + var(--tabs-h, 0px)); } .assistant-panel, .assistant-panel.is-sized { right: 8px; left: 8px; bottom: calc(8px + var(--tabs-h, 0px)); width: auto; height: auto; max-height: min(620px, calc(100dvh - var(--tabs-h, 0px) - 80px)); } .assistant-edge { display: none; } }
-.assistant-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .assistant-icon { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 4px; color: var(--grey); background: none; border: 0; }
 .assistant-icon:hover { color: var(--ink); background: var(--hair-2); }
-.assistant-user { margin: 10px 0 6px; color: var(--ink-2); font-size: 12.5px; padding-left: 10px; border-left: 2px solid var(--hair); }
 .assistant-reply { margin: 6px 0 12px; line-height: 1.55; }
 .assistant-answer p { margin: 0 0 8px; }
 .assistant-answer p:last-child { margin-bottom: 0; }
@@ -288,16 +281,6 @@ header:has(.account-menu > [aria-expanded="true"]) { z-index: 60; }
 .assistant-steps p.is-live span { background: linear-gradient(90deg, var(--ink-2) 0%, var(--ink-2) 38%, var(--grey) 50%, var(--ink-2) 62%, var(--ink-2) 100%) 0 0 / 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: assistant-shimmer 1.8s linear infinite; }
 @keyframes assistant-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .assistant-steps p.is-live span { animation: none; background: none; color: var(--ink-2); } }
-.assistant-composer { display: flex; align-items: flex-end; gap: 8px; background: var(--white); border: 1px solid var(--hair); border-radius: 12px; padding: 8px 8px 8px 14px; box-shadow: 0 10px 34px -18px var(--shadow); }
-.assistant-composer:focus-within { border-color: color-mix(in srgb, var(--indigo) 55%, var(--hair)); }
-.assistant-composer textarea { flex: 1; resize: none; border: 0; outline: none; background: transparent; color: var(--ink); font: inherit; font-size: 13.5px; line-height: 1.5; padding: 5px 0; max-height: 140px; field-sizing: content; }
-.assistant-composer textarea::placeholder { color: var(--grey); }
-.assistant-send { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; border: 0; background: var(--indigo-fill); color: var(--on-accent); font-size: 11px; }
-.assistant-send:disabled { background: var(--hair-2); color: var(--grey); opacity: 1; }
-.assistant-signin { align-items: center; justify-content: space-between; padding: 10px 14px; color: var(--ink-2); }
-.assistant-signin .text-control { color: var(--indigo); font-size: 12.5px; }
-@keyframes assistant-in { from { opacity: 0; transform: translateY(6px); } }
-@media (prefers-reduced-motion: reduce) { .assistant-panel { animation: none; } .assistant-fab { transition: none; } }
 /* Share change bars: solid = kept, bright = gained past the old-share tick, dashed = lost. */
 p.share-change { display: grid; grid-template-columns: minmax(0, 1fr) 40% 38px; align-items: center; gap: 8px; height: 20px; margin: 0; }
 .share-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -444,7 +427,7 @@ select:not([multiple], .rl-m-compare select) { appearance: none; text-overflow: 
 @media (max-width: 411.98px) { .builder-header .support-link { display: none; } }
 @media (max-width: 429.98px) { .builder-header .rank-more { display: none; } }
 @media (max-width: 389.98px) { .rank-more { display: none; } }
-@media (max-width: 359.98px) { .page-header .remix-word { display: none; } }
+@media (max-width: 459.98px) { .page-header .remix-word { display: none; } }
 @media (max-width: 339.98px) { .builder-header { padding-inline: 12px; } }
 /* The phone's bottom bar (PhoneTabs): the four places and Search. Whatever else sits at the bottom of the window moves up by its height. */
 .site-tabs { display: none; }

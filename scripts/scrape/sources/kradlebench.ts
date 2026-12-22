@@ -67,6 +67,8 @@ export function parseKradle(html: string): { benchmarks: Benchmark[]; rows: RawR
 
 const source: Source = {
   id: "kradlebench", name: "KradleBench · kradle.ai", url: PAGE,
+  // The RSC payload's build id (`"b":"_L0J3R4eywh6RCTHFbGjP"`) is new with every kradle.ai deploy; it carries no score.
+  strip: String.raw`\\*"b\\*":\\*"[A-Za-z0-9_-]{20,22}\\*"`,
   async scrape(ctx): Promise<ScrapeResult> {
     const html = await ctx.fetchText(PAGE);
     const { benchmarks, rows, boards } = parseKradle(html), count = (id: string) => rows.filter((r) => r.benchmarkId === id).length;

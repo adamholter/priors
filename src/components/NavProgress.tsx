@@ -17,7 +17,14 @@ export function NavProgress() {
     };
     // Capture phase: next/link cancels the click's default action on its way up, so by the bubble phase every link looks handled.
     document.addEventListener("click", click, true);
-    return () => document.removeEventListener("click", click, true);
+    // Back or Forward can interrupt a pending link. Restore the entire directory
+    // before the router tries to scroll to a row below the first screen.
+    const restore = () => { markLeaving(false); setOn(false); };
+    window.addEventListener("popstate", restore, true);
+    return () => {
+      document.removeEventListener("click", click, true);
+      window.removeEventListener("popstate", restore, true);
+    };
   }, []);
   useEffect(() => {
     if (!on) return;

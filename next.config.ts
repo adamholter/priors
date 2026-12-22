@@ -1,6 +1,10 @@
 import { coreVersion } from "./scripts/core-version";
 import type { NextConfig } from "next";
 import { storageHosts } from "./src/lib/avatar";
+import { CRAWLER_PARAM, FROM_BROWSER, FROM_CRAWLER } from "./src/lib/crawlers";
+
+/** Pages that answer a crawler with a smaller body or an added summary, and every browser alike. */
+const CRAWLED = ["/", "/builder", "/labs/:id", "/models/:id", "/benchmarks/:id((?!claim$)[^/]+)"];
 
 const nextConfig: NextConfig = {
   env: { PRIORS_CORE_VERSION: coreVersion() },
@@ -26,8 +30,9 @@ const nextConfig: NextConfig = {
   // The scrape publishes the intro cards it renders to the repo's data-live branch, so production serves them from
   // there rather than from the build.
   async rewrites() {
-    if (!process.env.VERCEL && process.env.PRIORS_CLOUDFLARE !== "1") return [];
-    return { beforeFiles: [{ source: "/intro/:file([a-z0-9-]+\\.png)", destination: "https://raw.githubusercontent.com/adamholter/priors/data-live/public/intro/:file" }], afterFiles: [], fallback: [] };
+    const crawlers = CRAWLED.flatMap(source => FROM_CRAWLER.map(who => ({ source, ...who, destination: `${source.replace(/\(.*/, "")}?${CRAWLER_PARAM}=1` })));
+    if (!process.env.VERCEL && process.env.PRIORS_CLOUDFLARE !== "1") return { beforeFiles: crawlers, afterFiles: [], fallback: [] };
+    return { beforeFiles: [...crawlers, { source: "/intro/:file([a-z0-9-]+\\.png)", destination: "https://raw.githubusercontent.com/adamholter/priors/data-live/public/intro/:file" }], afterFiles: [], fallback: [] };
   },
   async redirects() {
     // Legacy routes and common URL guesses redirected cleanly.
@@ -46,6 +51,10 @@ const nextConfig: NextConfig = {
     // The same for every visitor, so the CDN keeps them: a copy up to an hour old is served at once while the next is made, and a data publish drops
     // it (the tag). /explore and /models are asked for again right after a publish (scripts/ops/daily-scrape.sh), so visitors do not wait for the first render.
     const kept = (fresh: number) => [{ key: "Vercel-CDN-Cache-Control", value: `public, s-maxage=${fresh}, stale-while-revalidate=3600` }, { key: "Vercel-Cache-Tag", value: "priors-data" }];
+    // In place of Next's `no-store`, which stops browsers from restoring the page as it was on Back. Nothing in these responses is private.
+    const restorable = { key: "Cache-Control", value: "private, no-cache" };
+    // Only a browser's copy of these is stored, and `rewrites()` sends crawlers to an address of their own, so neither is handed the other's.
+    const shared = CRAWLED.map(source => ({ source, ...FROM_BROWSER, headers: [...kept(60), restorable] }));
     const site = [
       { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'none'; object-src 'none'" },
       { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
@@ -59,7 +68,7 @@ const nextConfig: NextConfig = {
       { key: "Cache-Control", value: "private, no-store" },
       { key: "Referrer-Policy", value: "no-referrer" },
     ] }));
-    return [{ source: "/:path*", headers: site }, ...noStore, { source: "/subsidies", headers: kept(300) }, { source: "/explore", headers: kept(60) }, { source: "/models", headers: kept(60) }, { source: "/benchmarks", headers: kept(60) }, { source: "/sitemap", headers: kept(300) }, { source: "/logos/:file([a-z0-9-]+\\.(?:png|svg))", headers: [{ key: "Cache-Control", value: "public, max-age=86400, s-maxage=604800" }] }, { source: "/intro/:file([a-z0-9-]+\\.png)", headers: [{ key: "X-Content-Type-Options", value: "nosniff" }, { key: "Cache-Control", value: "public, max-age=300, s-maxage=300" }] }];
+    return [{ source: "/:path*", headers: site }, ...noStore, ...shared, { source: "/labs", headers: [...kept(60), restorable] }, { source: "/subsidies", headers: kept(300) }, { source: "/explore", headers: kept(60) }, { source: "/models", headers: [...kept(60), restorable] }, { source: "/benchmarks", headers: [...kept(60), restorable] }, { source: "/sitemap", headers: kept(300) }, { source: "/logos/:file([a-z0-9-]+\\.(?:png|svg))", headers: [{ key: "Cache-Control", value: "public, max-age=86400, s-maxage=604800" }] }, { source: "/intro/:file([a-z0-9-]+\\.png)", headers: [{ key: "X-Content-Type-Options", value: "nosniff" }, { key: "Cache-Control", value: "public, max-age=300, s-maxage=300" }] }];
   },
   outputFileTracingIncludes: {
     // Page cards draw lab logos and the support page's photo (src/lib/og-kit.ts, og-pages.ts).

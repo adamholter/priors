@@ -1,6 +1,7 @@
 "use client";
 /** The ranking page's shared pieces: its header, footer, step line, dialogs and model marks. */
 import Link from "next/link";
+import { WarmLink } from "@/components/WarmLink";
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { IconArrowRight, IconX } from "@tabler/icons-react";
 import { LabLogo } from "@/components/LabLogo";
@@ -25,7 +26,7 @@ export function TopBar({ onHow }: { onHow: () => void }) {
   return <header className="ob-top">
     <Wordmark size={30} />
     <nav className="ob-top-links" aria-label="Site">
-      <Link className="text-control" href="/explore">Explore</Link>
+      <WarmLink className="text-control" href="/explore" prefetch={false}>Explore</WarmLink>
       <button type="button" className="text-control" onClick={onHow}>How it works</button>
       <SupportLink from="onboarding" className="text-control support-link" />
       <SettingsButton className="text-control ob-theme" support={false} />
@@ -33,7 +34,7 @@ export function TopBar({ onHow }: { onHow: () => void }) {
   </header>;
 }
 export function Foot({ onEvidence }: { onEvidence: () => void }) {
-  return <footer className="ob-foot"><button type="button" className="text-control" onClick={onEvidence}>About the evidence</button><Link className="text-control" href="/privacy">Privacy</Link></footer>;
+  return <footer className="ob-foot"><button type="button" className="text-control" onClick={onEvidence}>About the evidence</button><Link className="text-control" href="/privacy" prefetch={false}>Privacy</Link></footer>;
 }
 const STAGES = ["Your calls", "Your ranking", "The evidence"];
 export function StepLine({ at }: { at: number }) {

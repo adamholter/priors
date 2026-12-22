@@ -1,3 +1,4 @@
+import { memo } from "react";
 import Link from "next/link";
 import { IconAdjustmentsHorizontal, IconListNumbers, IconRosetteDiscountCheck, IconArrowBarToUp, IconCalendar, IconGavel, IconLock, IconLockOpen, IconLockQuestion, IconStopwatch, IconUsersGroup, type Icon } from "@tabler/icons-react";
 import { QUALITY_FACTORS, type BenchmarkQuality, type QualityFactorId } from "@/onboarding/quality";
@@ -31,7 +32,7 @@ function Dial({ score, size = 52, label }: { score: number; size?: number; label
  * score it carries. How each was worked out, the points added or taken away, and what people make of the benchmark sit under one
  * disclosure, out of the way of the answers.
  */
-export function QualityPanel({ view }: { view: QualityView }) {
+export const QualityPanel = memo(function QualityPanel({ view }: { view: QualityView }) {
   const { quality: q, facts, stars, uses } = view;
   return <section className="grid gap-4" id="quality" aria-labelledby="quality-title" data-quality-panel>
     <div className="quality-head">
@@ -83,4 +84,4 @@ export function QualityPanel({ view }: { view: QualityView }) {
       <p className="cap">Not counted in the score: {stars} star{stars === 1 ? "" : "s"} · used by {uses} published page{uses === 1 ? "" : "s"}. Both lift it in the directory&rsquo;s recommended order. Test set, release date and grading were researched from the publisher&rsquo;s pages ({FACTS_CHECKED}); <Link href="/request" className="underline decoration-dotted underline-offset-2 hover:text-ink">tell us</Link> if one is wrong.</p>
     </details>
   </section>;
-}
+});

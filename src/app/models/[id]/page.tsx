@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { loadSnapshot } from "@/data/load";
 import { ModelLoader } from "@/components/model/ModelLoader";
 import { JsonLd } from "@/components/JsonLd";
+import { CRAWLER_PARAM } from "@/lib/crawlers";
 import { isPreviewBot, isSearchBot, PreviewPage } from "@/lib/link-preview";
 import { modelJsonLd } from "@/lib/json-ld";
 import { labPath } from "@/lib/lab-path";
@@ -36,11 +37,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { id } = await params;
   const sp = await searchParams, { r, tab } = sp;
   const snapshot = await loadSnapshot();
-  const m = snapshot?.models.find((x) => x.id === id);
-  if (!snapshot || !m) {
-    const alias = snapshot && modelAlias(snapshot.models, id);
+  // An error is never stored. A 404 would be, and the CDN would keep it.
+  if (!snapshot) throw new Error("No model data");
+  const m = snapshot.models.find((x) => x.id === id);
+  if (!m) {
+    const alias = modelAlias(snapshot.models, id);
     if (!alias) notFound();
-    const query = new URLSearchParams(Object.entries(sp).flatMap(([k, v]) => [v].flat().filter((x): x is string => typeof x === "string").map((x) => [k, x])));
+    const query = new URLSearchParams(Object.entries(sp).flatMap(([k, v]) => k === CRAWLER_PARAM ? [] : [v].flat().filter((x): x is string => typeof x === "string").map((x) => [k, x])));
     redirect(`/models/${encodeURIComponent(alias)}${query.size ? `?${query}` : ""}` as "/");
   }
   if (await isPreviewBot()) {

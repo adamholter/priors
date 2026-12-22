@@ -386,3 +386,6 @@ export function chosenView(base: Snapshot, modelId: string, options: RankingOpti
   const snapshot = withImports(current);
   return { key: current.key, snapshot, view: modelView(snapshot, modelId, applyPrefs(configOf(current)), applyPrefs(defaultConfig(snapshot)), { inlineOthers: true }) };
 }
+
+/** What the compare and model pages count, for the search bar's answers (`search-facts.ts`): the same numbers, for every model at once. */
+export { field as rankingField, standing as categoryStanding, olderIds, NOT_A_DOMAIN, DOMAIN_MIN_BENCHMARKS };

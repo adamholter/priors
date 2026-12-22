@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { benchmarkStats } from "../lib/benchmark-leaders";
 import type { Benchmark, Snapshot } from "../data/types";
-import { benchmarkQuality, QUALITY_WEIGHTS, REFRESHED_SCORE, sizeScore, TEST_SET_SCORE } from "./quality";
+import { benchmarkQuality, pickerQuality, QUALITY_WEIGHTS, REFRESHED_SCORE, sizeScore, TEST_SET_SCORE } from "./quality";
 
 const benchmark = (id: string, name = id): Benchmark => ({
   id, name, sourceId: "test", url: "https://example.com", description: "Test benchmark",
@@ -19,7 +20,39 @@ function snapshot(benchmarks: Benchmark[], values: Array<[string, string, number
   };
 }
 
+it("counts each model once across efforts and refreshes the counts and leaders together", () => {
+  const boards = [benchmark("a"), { ...benchmark("b"), higherIsBetter: false }];
+  const s = snapshot(boards, [["a", "m@low", 60], ["a", "m@high", 65], ["b", "m@high", 65], ["b", "n@low", 70]]);
+  const first = benchmarkStats(s);
+  expect([...first.counts]).toEqual([["a", 1], ["b", 2]]);
+  expect(first.leaders.get("b")?.name).toBe("m");
+  expect(benchmarkStats(s)).toBe(first);
+  const next = benchmarkStats(snapshot(boards, [["b", "n@low", 70]]));
+  expect(next.counts.get("b")).toBe(1);
+  expect(next.leaders.get("b")?.name).toBe("n");
+});
+
 describe("benchmarkQuality", () => {
+  it("keeps the full lineup and effort coverage when scoring just the visible weights", () => {
+    const s = snapshot([benchmark("a"), benchmark("b")], [["a", "m@low", 60], ["b", "m@high", 65], ["b", "n@low", 70]]);
+    expect(benchmarkQuality(s, undefined, new Set(["a"]))).toEqual([benchmarkQuality(s)[0]]);
+  });
+
+  it("reuses picker scores across drawer visits but recomputes them for a refreshed snapshot", () => {
+    const boards = [benchmark("a"), benchmark("b")];
+    const s = snapshot(boards, [["a", "m@low", 60], ["b", "m@high", 65], ["b", "n@low", 70]]);
+    const [a, b] = benchmarkQuality(s);
+    const first = pickerQuality(s, ["a"]);
+    expect([...first.values()]).toEqual([a]);
+    const both = pickerQuality(s);
+    expect(both.get("a")).toBe(first.get("a"));
+    expect(both.get("b")).toEqual(b);
+    expect(pickerQuality(s, ["b"])).toBe(both);
+    const next = snapshot(boards, [["a", "m@low", 95]]);
+    expect(pickerQuality(next, ["a"]).get("a")).toEqual(benchmarkQuality(next)[0]);
+    expect(pickerQuality(next).get("a")).not.toBe(first.get("a"));
+  });
+
   it("loses more headroom going from 80 to 90 than from 10 to 30 at the same spread", () => {
     const score = (top: number) => benchmarkQuality(snapshot([benchmark("test")], [["test", "a", top - 10], ["test", "b", top]]))[0].saturation;
     expect(score(80) - score(90)).toBeGreaterThan(score(10) - score(30));

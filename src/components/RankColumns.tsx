@@ -5,8 +5,7 @@ import { RankMovement } from "./rank-movement";
 import type { ListProps } from "./Rankings";
 import { LabLogo } from "./LabLogo";
 import { useLogoWarmup } from "./use-logo-warmup";
-import { useWidth } from "./builder-size";
-import { useDrawerBeside } from "./MixDrawer";
+import { useDrawerBeside } from "./builder-size";
 import { markColor, markFillCss, useChartPalette } from "./chart/echarts";
 
 import { useRankingSpotlight } from "./chart/ranking-spotlight";
@@ -30,7 +29,7 @@ const piecesOf = (word: string) => word.replace(/([-/])(?=.)/g, "$1\n").replace(
  * set on whole pixels, so a word at 11px is not its 100px width scaled down, and a canvas knows neither the page's spacing nor a font
  * that has yet to arrive. The widths are read again whenever the line's own sample changes size: a late font, another theme's face.
  */
-function useInk(texts: string[], sizes: number[]) {
+function useInk(texts: string[], sizes: number[], chart: RefObject<HTMLDivElement | null>, setWidth: (w: number) => void) {
   const probe = useRef<HTMLSpanElement>(null);
   const [face, setFace] = useState(0), [ink, setInk] = useState({ stamp: 0, at: new Map<string, number>() });
   const key = `${face}|${sizes.join()}|${texts.join("\n")}`;
@@ -46,12 +45,14 @@ function useInk(texts: string[], sizes: number[]) {
       return line;
     });
     el.after(...lines);
+    // Measure the chart and its hidden words in one layout, before removing the probes.
+    if (chart.current) setWidth(Math.round(chart.current.getBoundingClientRect().width));
     const at = new Map<string, number>();
     lines.forEach((line, n) => [...line.children].forEach((c, i) => at.set(`${sizes[n]}|${texts[i]}`, c.getBoundingClientRect().width)));
     lines.forEach((line) => line.remove());
     setInk((was) => ({ stamp: was.stamp + 1, at }));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key holds the texts and the sizes
-  }, [key]);
+  }, [key, chart, setWidth]);
   useEffect(() => {
     const el = probe.current;
     if (!el) return;
@@ -66,10 +67,11 @@ function useInk(texts: string[], sizes: number[]) {
 }
 
 /** What the window leaves under the list's top edge with the page at its start: the height a ranking fitted to the window may take. */
-function useRoom(list: RefObject<HTMLElement | null>) {
+function useRoom(list: RefObject<HTMLElement | null>, fitting: boolean) {
   const [room, setRoom] = useState(0);
   // Read after every draw (a title that wraps or a notice above the page moves the list without telling it) and when the window changes.
   useLayoutEffect(() => {
+    if (!fitting) return;
     const read = () => { const el = list.current, now = el ? Math.round(window.innerHeight - el.getBoundingClientRect().top - window.scrollY - 12) : 0; setRoom((was) => (el ? now : was)); };
     read();
     window.addEventListener("resize", read);
@@ -92,7 +94,13 @@ type Columns<R extends ColumnRow> = Omit<ListProps, "rows" | "ranked" | "href" |
 export function RankColumns<R extends ColumnRow>({ initial, ranked, rows, labs, limit, expanded, onToggle, showEffort, task, fresh, href, listRef }: Columns<R>) {
   const movement = useContext(RankMovement);
   const pal = useChartPalette();
-  const [measure, width] = useWidth<HTMLDivElement>();
+  const chart = useRef<HTMLDivElement>(null), [width, setWidth] = useState(0);
+  useEffect(() => {
+    if (!chart.current) return;
+    const ro = new ResizeObserver(([e]) => setWidth(Math.round(e.contentRect.width)));
+    ro.observe(chart.current);
+    return () => ro.disconnect();
+  }, [initial]);
   const attachList = useCallback((el: HTMLDivElement | null) => { listRef.current = el; }, [listRef]);
   const labById = useMemo(() => new Map(labs.map((l) => [l.id, l])), [labs]);
   const ties = useMemo(() => tiesOf(ranked.map((r) => ({ id: r.variant.id, rank: r.rank, text: r.score.toFixed(1) }))), [ranked]);
@@ -101,12 +109,15 @@ export function RankColumns<R extends ColumnRow>({ initial, ranked, rows, labs, 
   const t = pal.size?.row ?? 1;
   // Pointing at a column lights the model on the charts, as a row of the list does.
   useRankingSpotlight(listRef);
-  const fitting = useDrawerBeside() && !phone, room = useRoom(listRef);
-  const largest = phone ? 11.5 : 12 * t;
+  const fitting = useDrawerBeside() && !phone, room = useRoom(listRef, fitting);
+  const largest = 12 * t;
   const sizes = useMemo(() => { const all = [largest]; for (let s = Math.ceil(largest / STEP) * STEP - STEP; s >= SMALLEST; s -= STEP) all.push(s); return all; }, [largest]);
   const names = useMemo(() => (expanded ? ranked : ranked.slice(0, limit)).map(r => r.model.name), [ranked, expanded, limit]);
   const texts = useMemo(() => [...new Set(names.flatMap(wordsOf).flatMap((word) => [word, ...piecesOf(word)]))], [names]);
-  const { probe, at, stamp } = useInk(texts, sizes);
+  // The first measurement tells us whether this is a phone. Measure both sets
+  // together so a narrow chart never repeats layout for a subset of the sizes.
+  const samples = useMemo(() => [...new Set([...sizes, 11.5, SMALLEST])], [sizes]);
+  const { probe, at, stamp } = useInk(texts, samples, chart, setWidth);
   const inked = (text: string, size: number) => at.get(`${size}|${text}`) ?? text.length * size * 0.62;
   // Reserve enough for each unbreakable piece, not the longest hyphenated word.
   // On phones let the next column peek in as a scroll cue.
@@ -115,21 +126,21 @@ export function RankColumns<R extends ColumnRow>({ initial, ranked, rows, labs, 
     Math.ceil(PAD + Math.max(0, ...pieces.map((x) => inked(x, SMALLEST)))));
   const trackW = Math.max(width, rows.length * minCol);
   const col = trackW / Math.max(1, rows.length), inner = col - PAD;
-  const nameSize = sizes.find((s) => pieces.every((x) => inked(x, s) <= inner)) ?? SMALLEST;
+  const nameSize = (phone ? [11.5, SMALLEST] : sizes).find((s) => pieces.every((x) => inked(x, s) <= inner)) ?? SMALLEST;
   const long = (word: string) => inked(word, nameSize) > inner;
   const top = Math.round(18 * t) + 8;
   // Align the effort and task metrics below the tallest name.
   const [feet, setFeet] = useState<Record<string, readonly [number, number]>>({});
   const drawn = `${width} ${col} ${nameSize} ${t} ${phone} ${stamp} ${showEffort} ${!!task} ${fresh?.size ?? 0} ${rows.map((r) => r.variant.id).join()}`;
   useLayoutEffect(() => {
-    if (initial) return;
+    if (initial || !width || !stamp) return;
     const found = [...(listRef.current?.querySelectorAll<HTMLElement>(".cl-col") ?? [])].map((c) => {
       const name = c.querySelector<HTMLElement>(".cl-name")!, foot = c.querySelector<HTMLElement>(".cl-foot")!;
       return [c.dataset.k!, [Math.ceil(name.firstElementChild!.getBoundingClientRect().height), Math.round(foot.getBoundingClientRect().height - name.getBoundingClientRect().height)]] as const;
     });
     // Measured before paint; the same heights keep the same state.
     setFeet((f) => (found.some(([k, [n, r]]) => f[k]?.[0] !== n || f[k]?.[1] !== r) ? { ...f, ...Object.fromEntries(found) } : f));
-  }, [drawn, listRef, initial]);
+  }, [drawn, listRef, initial, width, stamp]);
   const best = shownScore(Math.max(...ranked.map((r) => r.score), 1), false);
   const share = (r: R) => barShare({ score: shownScore(r.score, false), method: r.method, eciScale: r.eciScale }, best);
   const nameHeight = Math.max(0, ...rows.map((r) => feet[r.variant.id]?.[0] ?? Math.ceil(nameSize * 2.5)));
@@ -162,7 +173,7 @@ export function RankColumns<R extends ColumnRow>({ initial, ranked, rows, labs, 
       </span>
     </Link>;
   };
-  return <div ref={initial ? undefined : measure} className="cl-chart" data-phone={phone || undefined}>
+  return <div ref={initial ? undefined : chart} className="cl-chart" data-phone={phone || undefined}>
     <div ref={attachList} className={initial ? "cl-list" : "cl-list ranking-list"} data-lab-ready data-fit={fitting || undefined}>
       <div className="cl-track" data-fluid={initial || undefined} style={initial ? undefined : { width: trackW, height: listH }}>
         {!initial && <span ref={probe} className="cl-rule" aria-hidden="true">Hydrogen 5.5 (Preview)</span>}

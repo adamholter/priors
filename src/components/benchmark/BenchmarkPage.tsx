@@ -115,7 +115,7 @@ export function BenchmarkPage({ snapshot: base, benchmarkId, models, relatives, 
   const embedBenchmark = { id: b.id, name: b.name, unit: b.unit, higherIsBetter: b.higherIsBetter !== false, url: b.url };
 
   return (
-    <main className="min-h-screen">
+    <main className="min-h-screen" data-defer-plots>
       <SiteHeader current="benchmarks" />
       <CreatorPageProvider page={creator ?? null} benchmark={embedBenchmark} rows={embedRows}><BenchmarkStars><HighlightContext.Provider value={highlightState}><ScoreAxisContext.Provider value={plotRaw ? axis : { ...INDEX_SCORE_AXIS, name: "Score (Priors scale)" }}>
         <div className="max-w-[1100px] mx-auto px-5 sm:px-8 py-10 grid gap-12">
@@ -133,10 +133,10 @@ export function BenchmarkPage({ snapshot: base, benchmarkId, models, relatives, 
           {quality && <QualityPanel view={quality} />}
 
           {hasCost && <section className="chart-panel">
-            <ParetoChart formulaInputs={formulaInputs(snapshot, result.ranked, result.timeSource)} anchor="cost" basis={basis} description={`${b.name} · measured cost per task${basis === "subscription" ? ", then priced by subscription where plan data exists (Real API Pricing, full allowance used)" : ""}`} ranked={plotted} mode={paretoMode} labs={snapshot.labs} height={440} view={paretoView} onView={setParetoView}
+            <ParetoChart formulaInputs={inputs} anchor="cost" basis={basis} description={`${b.name} · measured cost per task${basis === "subscription" ? ", then priced by subscription where plan data exists (Real API Pricing, full allowance used)" : ""}`} ranked={plotted} mode={paretoMode} labs={snapshot.labs} height={440} view={paretoView} onView={setParetoView}
               title={title(basis === "subscription" ? "Score vs subscription cost per task" : "Score vs cost per task")}
               actions={(barModels) => <ChartSettings anchor="cost" defaultScale="log" label="Pareto" mode={paretoMode} onChange={(paretoVariants) => patch({ paretoVariants })} view={paretoView} onView={setParetoView} {...releaseProps} {...effortProps} {...modelPicker} {...(barModels ?? {})}
-                freeTiers={freeTierSettings(snapshot, config.freeTiers, (freeTiers) => patch({ freeTiers }))} planReading={planReadingSettings(snapshot, config.planReading, (planReading) => patch({ planReading }))} costBasis={plans ? { value: effectiveBasis(config.costBasis), onChange: (next: CostBasis) => patch({ costBasis: next === "subscription" ? undefined : next }) } : undefined} subscriptionPlans={planPicker(snapshot, config, plansPref, (subscriptionPlans) => patch({ subscriptionPlans }))} planResets={planResetsProps(snapshot, config, resetsOn, patch)} />} />
+                pricing={() => ({ freeTiers: freeTierSettings(snapshot, config.freeTiers, (freeTiers) => patch({ freeTiers })), planReading: planReadingSettings(snapshot, config.planReading, (planReading) => patch({ planReading })), costBasis: plans ? { value: effectiveBasis(config.costBasis), onChange: (next: CostBasis) => patch({ costBasis: next === "subscription" ? undefined : next }) } : undefined, planResets: planResetsProps(snapshot, config, resetsOn, patch), subscriptionPlans: planPicker(snapshot, config, plansPref, (subscriptionPlans) => patch({ subscriptionPlans })) })} />} />
           </section>}
 
           {series.map((sr) => <section key={sr.id} className="chart-panel grid gap-2">

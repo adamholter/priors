@@ -4,7 +4,7 @@ import { planPicker, useAdjustedSnapshot, useSubscriptionPlansPref, withPlansPre
 import Link from "next/link";
 import { HeaderAccount } from "@/components/AccountMenu";
 import type { ProfileTheme, Section } from "../../../convex/validators";
-import { MixAssistant } from "../MixAssistant";
+import { AskPageRemote } from "../ask/AskPageRemote";
 import { VersionNotices, type PageNotices } from "../VersionNotices";
 import { upgradeIndex } from "@/lib/version-notices";
 import { SettingsButton } from "../SiteSettings";
@@ -273,7 +273,7 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
             const onShowAllModels = barModels?.onShowAllModels ?? (() => updateIndex(SHOW_ALL));
             const onHideAllModels = barModels?.onHideAllModels ?? (() => updateIndex({ excludeModels: pickerIds, onlyModels: undefined }));
             const onShowOnly = barModels?.onShowOnly ?? modelPicker.onShowOnly;
-            return <ChartSettings freeTiers={freeTierSettings(snapshot, idx.freeTiers, (freeTiers) => updateIndex({ freeTiers }))} planReading={planReadingSettings(snapshot, idx.planReading, (planReading) => updateIndex({ planReading }))} speedTiers={speedTiers} anchor={anchorOf(title)} defaultScale={barModels ? barModels.defaultScale : "log"} formula={barModels?.formula} dataSource={{ value: r.costSource, options: taskMetricOptions(snapshot, "cost"), onChange: (costSource) => updateIndex({ costSource }) }} costBasis={hasSubscriptionPrices(snapshot) ? { value: effectiveBasis(idx.costBasis), onChange: (basis) => updateIndex({ costBasis: basis === "subscription" ? undefined : basis }) } : undefined} subscriptionPlans={planPicker(snapshot, idx, plansPref, (subscriptionPlans) => updateIndex({ subscriptionPlans }))} planResets={planResetsProps(snapshot, idx, resetsOn, updateIndex)} label="Pareto" mode={paretoMode} onChange={(v) => updateIndex({ paretoVariants: v })} {...effortProps} view={paretoView} onView={setParetoView} releasedAfter={idx.releasedAfter} onChangeReleased={(v) => updateIndex({ releasedAfter: v })} models={models} excluded={excluded} onToggleModel={onToggleModel} onShowAllModels={onShowAllModels} onHideAllModels={onHideAllModels} onShowOnly={onShowOnly} />;
+            return <ChartSettings pricing={() => ({ freeTiers: freeTierSettings(snapshot, idx.freeTiers, (freeTiers) => updateIndex({ freeTiers })), planReading: planReadingSettings(snapshot, idx.planReading, (planReading) => updateIndex({ planReading })), costBasis: hasSubscriptionPrices(snapshot) ? { value: effectiveBasis(idx.costBasis), onChange: (basis) => updateIndex({ costBasis: basis === "subscription" ? undefined : basis }) } : undefined, planResets: planResetsProps(snapshot, idx, resetsOn, updateIndex), subscriptionPlans: planPicker(snapshot, idx, plansPref, (subscriptionPlans) => updateIndex({ subscriptionPlans })) })} speedTiers={speedTiers} anchor={anchorOf(title)} defaultScale={barModels ? barModels.defaultScale : "log"} formula={barModels?.formula} dataSource={{ value: r.costSource, options: () => taskMetricOptions(snapshot, "cost"), onChange: (costSource) => updateIndex({ costSource }) }} label="Pareto" mode={paretoMode} onChange={(v) => updateIndex({ paretoVariants: v })} {...effortProps} view={paretoView} onView={setParetoView} releasedAfter={idx.releasedAfter} onChangeReleased={(v) => updateIndex({ releasedAfter: v })} models={models} excluded={excluded} onToggleModel={onToggleModel} onShowAllModels={onShowAllModels} onHideAllModels={onHideAllModels} onShowOnly={onShowOnly} />;
           }} />}</WithView></section>);
           if (s.kind === "speed") return wrap(<section key={s.id} className="chart-panel min-w-0"><WithView id={`speed-${s.id}`} owner={s.view} onOwner={editing ? (view) => patchSection(s.id, { view }) : undefined}>{(speedView, setSpeedView) => <SpeedChart onView={setSpeedView} anchor={anchorOf(title)} pts={pickPoints(speedChart, speedRanked, paretoMode)} labs={snapshot.labs} view={speedView} title={<div className="flex items-center gap-1.5 min-w-0">{heading(s, title, "text-[21px] sm:text-[24px]")}{speedTierLegend(speedRanked, "speed") && <ChartMethod name="output speed"><span>{speedTierLegend(speedRanked, "speed")}</span></ChartMethod>}</div>} actions={<ChartSettings speedTiers={speedTiers} anchor={anchorOf(title)} label="Speed" {...effortProps} mode={paretoMode} onChange={(v) => updateIndex({ paretoVariants: v })} view={speedView} onView={setSpeedView} releasedAfter={idx.releasedAfter} onChangeReleased={(v) => updateIndex({ releasedAfter: v })} {...modelPicker} />} />}</WithView></section>);
           return null;
@@ -286,7 +286,7 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
       <header className="top-bar page-header flex sm:flex-wrap items-center gap-x-2 sm:gap-x-3 xl:gap-x-6 gap-y-2 px-4 sm:px-8 h-14 sm:h-auto sm:min-h-14 sm:py-2 border-b hairline relative lg:sticky top-0 z-10" style={{ background: surface + "E6", backdropFilter: "blur(8px)" }}>
         <Wordmark />
         <span className="text-grey text-[13px] max-xl:hidden">/ {p.handle}</span>
-        <span className="max-sm:hidden"><SiteNav /></span><span className="max-xl:hidden flex-1 min-w-[100px] max-w-[240px]"><SiteSearchButton wide /></span><span className="max-sm:hidden xl:hidden"><SiteSearchButton /></span>
+        <span className="max-sm:hidden"><SiteNav /></span><span className="max-xl:hidden flex-1 min-w-[100px] max-w-[240px]"><SiteSearchButton wide /></span><span className="xl:hidden"><SiteSearchButton /></span>
         <div className="ml-auto hidden sm:flex items-center justify-end gap-2 xl:gap-3 max-lg:w-full">
           <RankButton />
           <span className="flex items-center">
@@ -370,7 +370,7 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
         })}
         {editing && <AddSection onAdd={(kind) => addSection(kind, pageSections.length)} />}
 
-        {/* Bottom padding clears the fixed assistant composer so nothing here sits under it. */}
+        {/* Bottom padding clears a version notice, so nothing here sits under it. */}
         <footer className="border-t hairline pt-8 pb-28 grid gap-6">
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
             <div className="grid gap-1 min-w-0">
@@ -389,7 +389,7 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
           </details>
         </footer>
       </main>
-      {active && <MixAssistant config={active} date={snapshot.date} handle={p.handle} onApply={(next) => setP({ ...p, indices: p.indices.map((x) => x.id === next.id ? next : x) })} />}
+      {active && (() => { const r = results.get(active.id)!; return <AskPageRemote config={active} date={snapshot.date} handle={p.handle} snapshot={snapshot} rows={r.ranked} pool={[...new Set([...r.ranked.map((v) => v.model.id), ...r.candidateModelIds])]} autoHidden={r.autoHidden} names={p.indices.map((x) => x.name)} onApply={(next) => setP({ ...p, indices: p.indices.map((x) => x.id === next.id ? next : x) })} />; })()}
       {/* The owner's own page: benchmark version notices, saved through profiles.update and mirrored here. Kept out of the way while editing. */}
       {isOwner && <VersionNotices benchmarks={snapshot.benchmarks} page={ownerNotices} hidden={editing} />}
     </div>

@@ -12,8 +12,10 @@ export const metadata: Metadata = pageMeta({ title: "AI labs directory", descrip
 
 export default async function Page() {
   const snapshot = await loadSnapshot();
-  const { labs, indexName } = snapshot ? labDirectory(snapshot) : { labs: [], indexName: "General frontier" };
-  const ranked = snapshot ? modelDirectory(snapshot).items.flatMap(({ id, name, labId, rank, score }) => (rank != null && score != null ? [{ id, name, labId, rank, score }] : [])) : [];
+  // An error is never stored, so the CDN keeps its last good copy.
+  if (!snapshot) throw new Error("No model data");
+  const { labs, indexName } = labDirectory(snapshot);
+  const ranked = modelDirectory(snapshot).items.flatMap(({ id, name, labId, rank, score }) => (rank != null && score != null ? [{ id, name, labId, rank, score }] : []));
   return (
     <main className="min-h-screen">
       <SiteHeader current="models" />
@@ -22,7 +24,7 @@ export default async function Page() {
           <h1 className="text-[38px] leading-tight">Labs</h1>
           <p className="text-[13.5px] text-ink-2 max-w-[70ch]">Ranked by each lab&apos;s best model on {indexName}. &ldquo;First on&rdquo; counts the benchmarks where its best model beats every other lab&apos;s best.</p>
         </div>
-        {labs.length ? <LabList labs={labs} ranked={ranked} /> : <p className="text-ink-2">Lab data is temporarily unavailable.</p>}
+        <LabList labs={labs} ranked={ranked} />
       </div>
       <SiteFooter />
     </main>
