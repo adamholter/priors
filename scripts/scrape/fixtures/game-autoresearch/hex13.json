@@ -10,6 +10,31 @@
  "random": -2580,
  "models": [
   {
+   "model": "GPT-6.3 Astra",
+   "session": "hex-astra63-1",
+   "elo": 197,
+   "ci": [
+    147,
+    253
+   ],
+   "se": 28.2,
+   "winVsAnchor": 0.7969,
+   "games": 1152,
+   "perOpponent": {
+    "heuristic": 1.0,
+    "heuristic-e60": 1.0,
+    "heuristic-e80": 1.0,
+    "heuristic-e90": 1.0,
+    "mohex-100": 0.9688,
+    "mohex-100-e15": 1.0,
+    "mohex-2k": 0.8672,
+    "mohex-anchor": 0.7969,
+    "random": 1.0
+   },
+   "budgetUsed": 0.999,
+   "campaign": "astra63-six-20261219b-hex"
+  },
+  {
    "model": "Gemini 4 Neon",
    "session": "hex-neon-agy-1",
    "elo": -312,

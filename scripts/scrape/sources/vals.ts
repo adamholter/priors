@@ -12,7 +12,7 @@ interface PageDefinition {
   industry: string;
 }
 
-const PAGES: readonly PageDefinition[] = [
+export const PAGES: readonly PageDefinition[] = [
   { slug: "legal_research", id: "vals-legal-research", name: "Legal Research Bench", shortName: "Legal Research", category: "agentic", industry: "legal" },
   { slug: "hlab", id: "vals-harvey-legal-agent", name: "Harvey's Legal Agent Benchmark", shortName: "Harvey Legal", category: "agentic", industry: "legal" },
   { slug: "legal_bench", id: "vals-legalbench", name: "LegalBench", shortName: "LegalBench", category: "reasoning", industry: "legal" },
@@ -277,13 +277,21 @@ const source: Source = {
     }
 
     // The catalog bundle is imported by the view component, or (loader pages) by the component it loads.
-    const constantsUrls = new Set((await Promise.all(pages.map(({ html }) => valsConstantsUrl(html, (target) => ctx.fetchText(target))))).map((c) => c.url));
-    if (constantsUrls.size !== 1) throw new Error("VALS pages resolved to multiple model catalog bundles");
-
-    const constantsUrl = [...constantsUrls][0];
-    const catalogBundle = await ctx.fetchText(constantsUrl);
-    const requiredIds = [...new Set(pages.flatMap(({ page }) => page.metadata.models))];
-    const catalog = parseValsModelCatalog(catalogBundle, requiredIds);
+    // Its file name carries a content hash; the `?dpl=` deploy tag differs between pages read at different
+    // times (a page unchanged since an earlier deploy keeps that deploy's tag), so pages are grouped by the file
+    // itself. If VALS is mid-deploy and pages name different catalog files, each page uses its own.
+    const constantsUrls = await Promise.all(pages.map(({ html }) => valsConstantsUrl(html, (target) => ctx.fetchText(target)).then((c) => c.url)));
+    const byFile = new Map<string, { url: string; ids: Set<string> }>();
+    pages.forEach(({ page }, index) => {
+      const url = constantsUrls[index];
+      const file = new URL(url).pathname;
+      const group = byFile.get(file) ?? { url, ids: new Set<string>() };
+      for (const id of page.metadata.models) group.ids.add(id);
+      byFile.set(file, group);
+    });
+    const catalogs = new Map<string, Map<string, ValsModelName>>();
+    for (const [file, { url, ids }] of byFile) catalogs.set(file, parseValsModelCatalog(await ctx.fetchText(url), [...ids]));
+    const constantsUrl = [...byFile.values()].map(({ url }) => url).join(" ");
 
     const benchmarks: BenchmarkWithUpdate[] = [];
     const rows: RawRow[] = [];
@@ -291,7 +299,8 @@ const source: Source = {
     const pageCounts: string[] = [];
     const catalogRows: Record<string, ValsModelName> = {};
 
-    for (const { definition, url, page } of pages) {
+    for (const [index, { definition, url, page }] of pages.entries()) {
+      const catalog = catalogs.get(new URL(constantsUrls[index]).pathname)!;
       const metadata = page.metadata;
       if (metadata.industry !== definition.industry) {
         throw new Error("VALS " + definition.slug + " industry changed from " + definition.industry + " to " + metadata.industry);
