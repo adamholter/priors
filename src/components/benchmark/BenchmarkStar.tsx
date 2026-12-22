@@ -14,7 +14,7 @@ import { stashReturn } from "@/lib/share";
 import { track } from "@/lib/analytics";
 import "./benchmark-star.css";
 
-type Stars = { mine: Set<string>; toggle: (id: string) => Promise<void>; ready: boolean };
+type Stars = { mine: Set<string>; toggle: (id: string) => Promise<void>; /** Gives all of these the same answer. */ set: (ids: string[], on: boolean) => Promise<void>; ready: boolean };
 const StarsContext = createContext<Stars | null>(null);
 
 /** Wrap a page that shows stars: one subscription to the visitor's own stars, however many buttons it holds. */
@@ -41,10 +41,20 @@ function SignedIn({ children }: { children: ReactNode }) {
         catch (e) { console.error("Star failed", e); }
         finally { setPending((p) => { const next = new Map(p); next.delete(id); return next; }); }
       },
+      set: async (ids, on) => {
+        const change = ids.filter((id) => mine.has(id) !== on);
+        setPending((p) => new Map([...p, ...change.map((id) => [id, on] as const)]));
+        track("benchmark_star_many", { count: change.length, on });
+        await Promise.all(change.map((id) => send({ benchmarkId: id }).catch((e) => console.error("Star failed", e))));
+        setPending((p) => { const next = new Map(p); for (const id of change) next.delete(id); return next; });
+      },
     };
   }, [stored, pending, send]);
   return <StarsContext.Provider value={value}>{children}</StarsContext.Provider>;
 }
+
+/** The visitor's stars, for a control that sets many at once. Null when signed out. */
+export const useStarMany = () => { const s = useContext(StarsContext); return s?.ready ? s : null; };
 
 /**
  * `count` is what the server counted when the page was made; the visitor's own click moves it by one right away.

@@ -13,7 +13,7 @@ export type Route = { provider: Provider; model: string; effort: Effort; pool: "
 export type Keys = Partial<Record<Provider, string>>;
 
 export type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
-export type Msg = { role: "system" | "user" | "assistant" | "tool"; content: string | null; tool_calls?: ToolCall[]; tool_call_id?: string; raw?: Anthropic.ContentBlock[] };
+export type Msg = { role: "system" | "user" | "assistant" | "tool"; content: string | null; tool_calls?: ToolCall[]; tool_call_id?: string; raw?: Anthropic.ContentBlock[]; /** Pictures sent with a user turn, as data URLs. */ images?: string[] };
 export type ToolSpec = { readonly name: string; readonly description: string; readonly parameters: object };
 export type ModelReply = { content: string | null; tool_calls?: ToolCall[]; raw?: Anthropic.ContentBlock[]; usd: number; refused?: boolean };
 export type CallModel = (route: Route, req: { messages: Msg[]; tools: readonly ToolSpec[]; maxTokens: number; signal?: AbortSignal; referer?: string }) => Promise<ModelReply>;
@@ -33,12 +33,16 @@ export const priceOf = (model: string) => PRICES[model] ?? { input: 5, output: 2
 export const worstCase = (model: string, promptChars: number, maxTokens: number) => { const p = priceOf(model); return ((promptChars / 3) * p.input + maxTokens * p.output) / 1e6; };
 
 /** The conversation as Claude's Messages API takes it: system turns as the system prompt, tool results grouped into one user turn. */
+const anthropicImage = (url: string): Anthropic.ImageBlockParam => { const [head, data = ""] = url.split(",", 2); return { type: "image", source: { type: "base64", media_type: head.slice(5).split(";")[0] as "image/jpeg", data } }; };
+/** How long a request is for pricing its worst case. A picture is counted as what a full-size one costs to read, not as its bytes. */
+export const promptSize = (messages: Msg[]) => JSON.stringify(messages.map((m) => (m.images ? { ...m, images: undefined } : m))).length + messages.reduce((n, m) => n + (m.images?.length ?? 0) * 10_000, 0);
+
 export function toAnthropic(messages: Msg[], tools: readonly ToolSpec[]): { system: Anthropic.TextBlockParam[]; messages: Anthropic.MessageParam[]; tools: Anthropic.Tool[] } {
   const system: Anthropic.TextBlockParam[] = messages.filter((m) => m.role === "system").map((m) => ({ type: "text", text: m.content ?? "" }));
   const out: Anthropic.MessageParam[] = [];
   for (const m of messages) {
     if (m.role === "system") continue;
-    if (m.role === "user") out.push({ role: "user", content: m.content ?? "" });
+    if (m.role === "user") out.push({ role: "user", content: m.images?.length ? [...m.images.map(anthropicImage), { type: "text", text: m.content ?? "" }] : m.content ?? "" });
     else if (m.role === "assistant") {
       // Claude's own turn goes back exactly as it came (thinking blocks included); another model's turn becomes text and tool_use blocks.
       if (m.raw) { out.push({ role: "assistant", content: m.raw as Anthropic.ContentBlockParam[] }); continue; }
@@ -84,7 +88,7 @@ export class ModelError extends Error { constructor(message: string, readonly us
 const UNBILLED = new Set([400, 401, 402, 403, 404, 413, 422, 429]);
 
 /** A turn as OpenAI's chat API takes it: Claude's kept blocks stay behind. */
-const plain = (m: Msg) => ({ role: m.role, content: m.content, ...(m.tool_calls ? { tool_calls: m.tool_calls } : {}), ...(m.tool_call_id ? { tool_call_id: m.tool_call_id } : {}) });
+const plain = (m: Msg) => ({ role: m.role, content: m.images?.length ? [{ type: "text", text: m.content ?? "" }, ...m.images.map((url) => ({ type: "image_url", image_url: { url } }))] : m.content, ...(m.tool_calls ? { tool_calls: m.tool_calls } : {}), ...(m.tool_call_id ? { tool_call_id: m.tool_call_id } : {}) });
 
 /** One model call on a route. Throws `ModelError` when the provider fails or returns nothing usable. */
 export const callModel: CallModel = async (route, { messages, tools, maxTokens, signal, referer }) => {
@@ -102,7 +106,7 @@ export const callModel: CallModel = async (route, { messages, tools, maxTokens, 
   const usd = data.usage ? (typeof data.usage.cost === "number" ? data.usage.cost : openaiUsd(route.model, data.usage)) : undefined;
   if (!res.ok || !data.choices?.length) throw new ModelError(data.error?.message ?? `Model call failed (${res.status})`, usd ?? (UNBILLED.has(res.status) ? 0 : undefined));
   const msg = data.choices[0].message;
-  return { content: msg.content ?? null, ...(msg.tool_calls?.length ? { tool_calls: msg.tool_calls } : {}), usd: usd ?? worstCase(route.model, JSON.stringify(messages).length, maxTokens), ...(data.choices[0].finish_reason === "content_filter" ? { refused: true } : {}) };
+  return { content: msg.content ?? null, ...(msg.tool_calls?.length ? { tool_calls: msg.tool_calls } : {}), usd: usd ?? worstCase(route.model, promptSize(messages), maxTokens), ...(data.choices[0].finish_reason === "content_filter" ? { refused: true } : {}) };
 };
 
 const KEY_ENV: Record<Provider, string> = { anthropic: "ANTHROPIC_API_KEY", openai: "OPENAI_API_KEY", openrouter: "OPENROUTER_API_KEY" };
