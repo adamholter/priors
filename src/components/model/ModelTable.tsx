@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import { WarmLink } from "@/components/WarmLink";
 import { memo, useEffect, type RefObject } from "react";
 import { IconArrowDown, IconArrowUp } from "@tabler/icons-react";
 import { age, dateText, isNew, MODEL_SORTS, paramsHint, reasonWord, usd, type ModelItem, type ModelSort, type Order } from "@/lib/model-list";
@@ -76,7 +76,7 @@ const Row = memo(function Row({ x, showLab, cost, color, selected, locked, onTog
   return (
     <li className="md-li" data-picked={selected || undefined}>
       {onToggle && <label className="md-check"><input type="checkbox" aria-label={`Compare ${x.name}`} checked={selected} disabled={locked} onChange={() => onToggle(x)} /></label>}
-      <Link href={`/models/${encodeURIComponent(x.id)}` as "/"} prefetch={false} className="md-row" data-model={x.id}>
+      <WarmLink href={`/models/${encodeURIComponent(x.id)}` as "/"} prefetch={false} className="md-row" data-model={x.id}>
         <span className="md-c-rank num">{ranked ? x.rank : ""}</span>
         <span className="md-name">
           <LabLogo lab={x.labId} name={x.labName} color={x.labColor} size={20} />
@@ -92,7 +92,7 @@ const Row = memo(function Row({ x, showLab, cost, color, selected, locked, onTog
         <span className={isNew(x.releaseDate) ? "md-c-released num md-new" : "md-c-released num"} title={dateText(x.releaseDate)} suppressHydrationWarning>{when}</span>
         <span className="md-c-benchmarks num">{x.benchmarks}</span>
         {cost && <span className="md-c-cost num">{x.costUsd != null && usd(x.costUsd)}</span>}
-      </Link>
+      </WarmLink>
     </li>
   );
 });

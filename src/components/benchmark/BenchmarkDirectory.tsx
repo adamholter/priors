@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { WarmLink } from "@/components/WarmLink";
 import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import {
   IconBolt, IconBook2, IconBrain, IconBriefcase, IconChartPie, IconChess, IconCode, IconCube, IconDots, IconEye, IconFileText, IconFlask, IconHistory, IconLanguage, IconMathFunction, IconMoodSmile, IconPalette,
@@ -315,7 +316,7 @@ const Row = memo(function Row({ x, view, withAdjustments, on, selecting, shown, 
     : `Quality ${Math.round(x.quality)} of 100. ${TIP.quality}`;
   return (
     <li className="bench-li" data-drag-id={x.id} data-on={on || undefined} data-shown={shown || undefined}>
-      <Link href={benchmarkPath(x.id) as "/"} className="bench-row group" draggable={false} onClick={selecting ? (e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); onTick(x.id, e.shiftKey); } : undefined}>
+      <WarmLink prefetch={false} href={benchmarkPath(x.id) as "/"} className="bench-row group" draggable={false} onClick={selecting ? (e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); onTick(x.id, e.shiftKey); } : undefined}>
         <span className="bench-main">
           <span className="bench-cat-space" aria-hidden="true" />
           <span className="min-w-0">
@@ -337,7 +338,7 @@ const Row = memo(function Row({ x, view, withAdjustments, on, selecting, shown, 
         <span className="bench-cell bench-q"><Tip text={qTip} end><Quality v={x.quality} /></Tip></span>
         {/* The star's own column: the button sits over it, outside the link (a button cannot go inside one). */}
         <span className="bench-star-space" aria-hidden="true" />
-      </Link>
+      </WarmLink>
       {/* The category's icon, and the way into selecting: the box beside it shows on hover, and on every row once one is ticked. */}
       <button type="button" className="bench-pick" role="checkbox" aria-checked={on} aria-label={`Select ${x.name}`} data-drag-box onClick={(e) => onTick(x.id, e.shiftKey)}>
         <span className={`bench-check ${on ? "on" : ""}`} aria-hidden="true">{on && <IconCheck size={11} stroke={3} />}</span>
