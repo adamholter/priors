@@ -74,7 +74,7 @@ export function directoryItems(snapshot: Snapshot, quality: Map<string, Benchmar
     if (!top || (higher.get(o.benchmarkId) ? o.value > top.value : o.value < top.value)) best.set(o.benchmarkId, { value: o.value, modelId });
   }
   const modelById = new Map(snapshot.models.map((m) => [m.id, m])), labColor = new Map(snapshot.labs.map((l) => [l.id, l.color]));
-  const leaderOf = (id: string) => { const m = modelById.get(best.get(id)?.modelId ?? ""); return m ? { leader: { name: m.name, labId: m.labId, color: labColor.get(m.labId) ?? "" } } : {}; };
+  const leaderOf = (id: string) => { const top = best.get(id), m = modelById.get(top?.modelId ?? ""); return top && m ? { leader: { name: m.name, labId: m.labId, color: labColor.get(m.labId) ?? "", value: top.value } } : {}; };
   const superseded = new Set(snapshot.benchmarks.map((b) => b.versionPolicy?.kind === "fresh" ? b.versionPolicy.supersedes : b.versionPolicy?.kind === "fallback" ? b.versionPolicy.fallbackTo : undefined));
   const listed = snapshot.benchmarks.filter((b) => models.has(b.id) && !b.proxy);
   const splits = new Map<string, number>();
