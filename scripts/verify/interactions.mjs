@@ -1208,7 +1208,7 @@ try {
       const top = await p.locator(".bench-li").nth(2).locator(".bench-leader").innerText();
       assert.ok((await card.locator(".bench-best li").first().innerText()).startsWith(top.replace(/^Top model:\s*/, "")), "the card's first model is the one its row names");
       await p.getByRole("button", { name: "Sort: Recommended" }).click(); await p.getByRole("menuitemradio", { name: "Models" }).first().click();
-      const counts = (await p.locator(".bench-extra").allInnerTexts()).slice(0, 10).map((t) => +t.replace(/\D/g, ""));
+      const counts = (await p.locator(".bench-extra").allTextContents()).slice(0, 10).map((t) => +t.replace(/\D/g, ""));
       assert.ok(counts.length === 10 && counts.every((n, k) => !k || n <= counts[k - 1]), "sorting by models shows how many each has, most first");
       await p.getByRole("button", { name: /^Category/ }).click(); await p.locator(".bench-pop").getByRole("button", { name: /^Math/ }).click();
       await p.getByRole("button", { name: "Category: Math" }).waitFor();
