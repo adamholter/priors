@@ -73,7 +73,7 @@ launchd job `com.adam.priors-scrape` runs `scripts/ops/daily-scrape.sh` every 15
   - *Slow, every 12 hours.* Checks that take seconds: a slow server, a small browser page.
   - *Heavy, every 3 days.* Checks that take longer than that (a browser page with a slow site behind it).
   - *Live, every 12 hours.* Sources whose numbers move all day (`live: true`: OpenRouter's stats, PriorsBench votes, the T3 dashboards) are read with the batch, not when they change. OpenRouter's model count is asked every run, so a model added there is read at once.
-  - A source can name a cheaper signal than what it reads (`watch` in its file: KingBench's 40 YouTube pages are watched through the channel's feed), which of a browser page's requests decide (`watchUrls`), or the per-load noise in its pages (`strip`). When a source is slow to read, look for where the publisher keeps the data first: Benchmark Heaven's site takes most of a minute to send its dataset, and the same file in the publisher's repository takes two seconds and has an ETag.
+  - A source can name a cheaper signal than what it reads (`watch` in its file: KingBench's 40 YouTube pages are watched through the channel's feed), which of a browser page's requests decide (`watchUrls`), or the per-load noise in its pages (`strip`). What a publisher's own deploy renames counts as noise too: Vals' hashed script and stylesheet names, and the Next.js build id in the RSC payload (`"b":"…"`) on FrontierCode and KradleBench, which deploy several times a day. When a source is slow to read, look for where the publisher keeps the data first: Benchmark Heaven's site takes most of a minute to send its dataset, and the same file in the publisher's repository takes two seconds and has an ETag.
   - `npm run scrape:health` prints how many sources are in each lane, which are failing or overdue, and the last 24 hours against the old job.
   - **Coverage warnings** compare the local `latest.json.gz` with the most recent earlier dated snapshot. A successful source can still lose part of a board. For the same source, benchmark ID and version, flag a drop of more than 40% from at least 10 rows or recorded costs or durations. A missing board counts as zero rows unless a new version explicitly supersedes it. A row drop takes priority. Also flag fewer than half of at least 10 previous model/effort pairs remaining (ignore configuration suffixes), or unknown labels doubling and increasing by at least five between successful reads. Skip proxies and boards marked as no longer publishing. A prior failure can still supply retained rows. The text report shows up to three examples per source. `--json` includes every change in `coverage.changes` with both dates, or `coverage: null` when comparison is unavailable. These are review hints only. Check publisher changes and model renames before treating a warning as a scraper bug. Nothing is held back or republished.
 - **What a change is worth.** A model new to Priors, or a new benchmark: built and published in that run. A model released in the last 30 days (or first seen here in the last 14) reaching another board: published at once, at most once an hour. Anything else (scores moving, live stats, votes): the next routine batch, every 6 hours, and the first run of each day. A build that changes nothing meaningful (`scripts/ops/snapshot-changed.ts`) is not published.
@@ -93,6 +93,15 @@ launchd job `com.adam.priors-scrape` runs `scripts/ops/daily-scrape.sh` every 15
 - **Setting it up again.** `git worktree add --detach ~/priors-scrape origin/main`, `touch ~/priors-scrape/.scrape-checkout`, `npm ci` there, and a `.env.local` holding only `NEXT_PUBLIC_CONVEX_URL` set to the production deployment (the mix library reads the lineups real visitors recorded).
 
 The job pushes to `main` all day, so do feature work in a worktree and expect `main` to move.
+
+## The support page's costs
+
+`/support` and its share card read the bills from the Edge Config item `supportCosts` (`loadCosts` in `src/app/support/costs.ts`, with the last known figures in the code as the fallback), so a new bill shows without a deploy. `scripts/ops/update-costs.mts` writes it, only when a figure changed.
+
+- **Hosting** follows the last paid Vercel invoice. The first scrape run of each day works out Priors' share of it from Vercel's usage by project, plus the site's config, which Vercel files under no project. A run that cannot read it keeps the last figure and sends a notification.
+- **Clerk, Convex and PostHog** have no billing API, so their figures come from the receipts: `npx tsx scripts/ops/update-costs.mts --database=5.44 --signin=25 --analytics=0`. A monthly scheduled agent does this from Adam's email. Convex is the whole account's bill, which a few small apps share.
+- **Cover.** What supporters give is private and never goes in this repo or on the page. `~/.config/priors/support-monthly` holds the amount on the Mac that runs the job, and the run notifies when the bill passes it, because the page says supporters cover all of it.
+- **Where the money goes:** `npx vercel@latest billing usage --group-by project`, and `npx vercel@latest logs requests --since 2m --limit 5000 --json` for who is asking for what. On 2026-12-22, 83% of requests were five agents reconnecting to `/mcp` for an event stream it does not have (`GET` in `src/app/mcp/route.ts`).
 
 ## Screenshot to live (adding a benchmark fast)
 
@@ -162,6 +171,7 @@ Local storage keys are prefixed `priors:`.
 | `chart:<key>` | Per-chart display preferences |
 | `theme` | Pinned light or dark |
 | `seen-models` | Every model this visitor has been shown, for the New label |
+| `settings-pin` (sessionStorage) | Chart settings pinned beside the page: which kind of chart, page and tab, so a reload keeps them |
 | `replay` (sessionStorage) | Whether this session is in the PostHog replay sample |
 | `imports` | Benchmarks imported without an account |
 | `request-client` | A random id, made on the first request sent from `/request`, that spaces out requests from one browser |

@@ -487,7 +487,7 @@ export async function buildSnapshot(o: BuildOptions): Promise<BuildResult> {
   // Plain-language descriptions and categories, over whatever each source said.
   const catalogued = applyCatalog(snap.benchmarks);
   snap.benchmarks = catalogued.benchmarks;
-  if (catalogued.missing.length) console.log(`catalog: no entry for ${catalogued.missing.join(", ")} (source description and category kept)`);
+  if (catalogued.missing.length) console.log(`catalog: no entry for ${catalogued.missing.join(", ")} (source description kept)`);
   // Open-weights flags: AA's per-model metadata, then other sources' flags (Epoch ECI, Benchmark Heaven), then family rules.
   const signals = new Map<string, boolean>();
   for (const f of weightFlags) {

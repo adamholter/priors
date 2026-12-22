@@ -39,19 +39,24 @@ type CoreMeta = Pick<Snapshot, "date" | "generatedAt">;
 interface DataPointer { coreP2?: CoreMeta & { version: string }; sha: string; published?: string; checked?: string }
 let pointer: { core?: CoreMeta; at: number; sha: string | null; pending?: Promise<string | null> } = { at: 0, sha: null };
 
+/** A value the ops scripts keep in Edge Config (`writeConfigItem` in scripts/scrape/publish.ts), or null when there is none. Throws when it cannot be asked. */
+export async function configItem<T>(key: string): Promise<T | null> {
+  if (!process.env.EDGE_CONFIG) return null;
+  const u = new URL(process.env.EDGE_CONFIG), token = u.searchParams.get("token");
+  const res = await fetch(`${u.origin}${u.pathname}/item/${key}`, { headers: token ? { authorization: `Bearer ${token}` } : {}, cache: "no-store", signal: AbortSignal.timeout(3000) });
+  return res.ok ? (await res.json()) as T : null;
+}
+
 /** The data-live commit to read, or null to read the branch. Never throws. */
 export function liveCommit(now = Date.now()): Promise<string | null> {
-  const conn = process.env.EDGE_CONFIG;
-  if (!conn || remoteBase() !== REMOTE_DEFAULT) return Promise.resolve(null);
+  if (!process.env.EDGE_CONFIG || remoteBase() !== REMOTE_DEFAULT) return Promise.resolve(null);
   if (now - pointer.at < POINTER_TTL_MS) return Promise.resolve(pointer.sha);
   if (pointer.pending) return pointer.pending;
   let core: CoreMeta | undefined;
   const pending = (async () => {
     try {
-      const u = new URL(conn), token = u.searchParams.get("token");
-      const res = await fetch(`${u.origin}${u.pathname}/item/dataLive`, { headers: token ? { authorization: `Bearer ${token}` } : {}, cache: "no-store", signal: AbortSignal.timeout(3000) });
-      if (!res.ok) return null;
-      const p = (await res.json()) as DataPointer;
+      const p = await configItem<DataPointer>("dataLive");
+      if (!p) return null;
       if (p.coreP2?.date && p.coreP2.version && p.coreP2.version === process.env.PRIORS_CORE_VERSION && Number.isFinite(Date.parse(p.coreP2.generatedAt))) core = p.coreP2;
       const checked = Date.parse(p.checked ?? p.published ?? "");
       return /^[0-9a-f]{40}$/.test(p.sha ?? "") && Number.isFinite(checked) && Date.now() - checked < POINTER_STALE_MS ? p.sha : null;

@@ -104,6 +104,8 @@ if [ "$(cat "$CACHE/day" 2>/dev/null)" != "$DATE" ]; then
   if ! archive_finished_days; then
     notify "Priors: archiving finished days to main failed — see logs/scrape.log"
   fi
+  # The costs on /support follow the bills. Once a day is enough, and a bill it cannot read keeps its last figure.
+  node_modules/.bin/tsx scripts/ops/update-costs.mts || notify "Priors: the costs on the support page need a look — see logs/scrape.log"
   echo "$DATE" > "$CACHE/day"
 fi
 

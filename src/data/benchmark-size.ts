@@ -307,6 +307,8 @@ const OVERRIDES: Record<string, BenchmarkSize | null> = {
   // 21 tasks, three trials per agent and task (the leaderboard page).
   weightbench: { tasks: 21, runs: 3, url: "https://www.benchflow.ai/weightbench" },
   "game-autoresearch": { tasks: 6, runs: 1, url: "https://gameautoresearch.github.io/" },
+  // v2 (2026-12-21): the training-compute advantage over five RL training tasks; forecasting left the headline.
+  "game-autoresearch-v2": { tasks: 5, runs: 1, url: "https://gameautoresearch.github.io/" },
   // One bot-writing task; its five attempts are what vary (each plays 360 games, so each attempt's own score is precise).
   "polytopia-bench": { tasks: 1, runs: 5, url: "https://github.com/kevinz917/superhuman-polytopia-bot/blob/main/benchmark/INDEX.md" },
   // 12 prompts in three rounds, one clip per model and prompt (the site's data.json, 144 clips).

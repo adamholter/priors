@@ -11,7 +11,7 @@ import { featuredCards } from "./explore-cards";
 import { subsidySellers } from "./model-availability";
 import { directoryItems } from "./benchmark-page";
 import { modelStanding } from "./og-model";
-import { BILL, COSTS } from "@/app/support/costs";
+import { loadCosts } from "@/app/support/costs";
 import { readRuntimeFile } from "./runtime-files";
 import { barRows, card, clip, columns, e, H, heading, K, labHex, logo, shortDate, textWidth, wordmark, wrapText, X0, X1, type Column } from "./og-kit";
 import type { BoardData } from "./priorsbench-board";
@@ -259,16 +259,16 @@ export async function renderClaimCard(snapshot: Snapshot): Promise<Buffer> {
 
 /** /support: this month's bill as the page draws it, a ring of what it pays for around Adam's photo. */
 export async function renderSupportCard(): Promise<Buffer> {
-  const paid = COSTS.filter((c) => c.usd > 0), total = paid.reduce((t, c) => t + c.usd, 0);
+  const costs = await loadCosts(), paid = costs.lines.filter((c) => c.usd > 0);
   const tone: Record<string, string> = { analytics: "#3F3F3B", hosting: "#2F4FB0", signin: "#A96E24", small: "#2E7A3C" };
   const out: string[] = [];
-  const lines = wrapText(`Priors costs $${BILL} a month. Supporters cover all of it.`, 52 * 0.86, 640);
+  const lines = wrapText(`Priors costs $${costs.bill} a month. Supporters cover all of it.`, 52 * 0.86, 640);
   lines.forEach((l, i) => out.push(`<text x="${X0}" y="${120 + i * 60}" font-family="Newsreader" font-size="52" fill="${K.ink}">${e(l)}</text>`));
   let y = 120 + lines.length * 60 + 36;
-  for (const c of paid) { out.push(`<rect x="${X0}" y="${y - 14}" width="16" height="16" fill="${tone[c.id] ?? K.grey}"/><text x="${X0 + 30}" y="${y}" font-family="Inter" font-size="21" fill="${K.ink}">${e(c.name)}</text><text x="${X0 + 560}" y="${y}" text-anchor="end" font-family="JetBrains Mono" font-size="20" fill="${K.ink}">${e(c.note)}</text>`); y += 40; }
+  for (const c of paid) { out.push(`<rect x="${X0}" y="${y - 14}" width="16" height="16" fill="${tone[c.id] ?? K.grey}"/><text x="${X0 + 30}" y="${y}" font-family="Inter" font-size="21" fill="${K.ink}">${e(c.name)}</text><text x="${X0 + 560}" y="${y}" text-anchor="end" font-family="JetBrains Mono" font-size="20" fill="${K.ink}">$${c.usd}</text>`); y += 40; }
   const cx = 930, cy = 290, R = 190, C = 2 * Math.PI * R;
   let start = 0;
-  for (const c of paid) { const len = (c.usd / total) * C; out.push(`<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${tone[c.id] ?? K.grey}" stroke-width="26" stroke-dasharray="${Math.max(1.5, len - 3).toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-start).toFixed(1)}" transform="rotate(-90 ${cx} ${cy})"/>`); start += len; }
+  for (const c of paid) { const len = (c.usd / costs.bill) * C; out.push(`<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${tone[c.id] ?? K.grey}" stroke-width="26" stroke-dasharray="${Math.max(1.5, len - 3).toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-start).toFixed(1)}" transform="rotate(-90 ${cx} ${cy})"/>`); start += len; }
   const photo = await readRuntimeFile("public/support/adam.jpg").catch(() => null);
   if (photo) out.push(`<defs><clipPath id="face"><circle cx="${cx}" cy="${cy}" r="${R - 26}"/></clipPath></defs><image href="data:image/jpeg;base64,${photo.toString("base64")}" x="${cx - R + 26}" y="${cy - R + 26}" width="${(R - 26) * 2}" height="${(R - 26) * 2}" clip-path="url(#face)" preserveAspectRatio="xMidYMid slice"/>`);
   return card(out.join(""), "/support");

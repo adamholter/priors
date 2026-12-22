@@ -1,5 +1,5 @@
 /**
- * Ramp Accounting Bench (labs.ramp.com/ramp-accounting-bench, internally "APEX Accounting"). 137
+ * Ramp Accounting Bench (labs.ramp.com/accountingbench, formerly /ramp-accounting-bench; internally "APEX Accounting"). 137
  * long-horizon accounting tasks across realistic financial systems, three attempts each, every model in
  * the same Mercor Archipelago ReAct harness and graded by an LLM judge against per-task criteria.
  * The site is a Vite SPA with no data endpoint: the results ship as an object literal inside the
@@ -10,7 +10,7 @@
  */
 import type { Source, ScrapeResult, RawRow } from "../../../src/data/types";
 
-const SITE = "https://labs.ramp.com/ramp-accounting-bench";
+const SITE = "https://labs.ramp.com/accountingbench"; // moved from /ramp-accounting-bench (301) on 2026-12-21
 const ORIGIN = "https://labs.ramp.com";
 
 type Metrics = {
@@ -52,12 +52,26 @@ function literalToJson(lit: string): string {
   return out;
 }
 
-export function parseRampAccountingBench(js: string): ScrapeResult {
+/** The model list: a minified object literal (`=[{id:"…",displayName:…`) or, since 2026-12-21, a JSON string (`=JSON.parse('[{"id":"…`). */
+function modelList(js: string): Entry[] {
+  const quoted = /=JSON\.parse\('(\[\{"id":"[a-z0-9_]+","displayName":")/.exec(js);
+  if (quoted) {
+    const start = quoted.index + quoted[0].length - quoted[1].length, end = closing(js, start);
+    if (end < 0) throw new Error("Ramp Accounting Bench: model list unterminated");
+    // The JSON sits in a single-quoted JS string: refuse one with escapes rather than misread it.
+    const body = js.slice(start, end + 1);
+    if (/[\\']/.test(body)) throw new Error("Ramp Accounting Bench: escaped model list string");
+    return JSON.parse(body) as Entry[];
+  }
   const at = js.search(/=\[\{id:"[a-z0-9_]+",displayName:"/);
   if (at < 0) throw new Error("Ramp Accounting Bench: model list not found in bundle");
   const start = js.indexOf("[", at), end = closing(js, start);
   if (end < 0) throw new Error("Ramp Accounting Bench: model list unterminated");
-  const entries = JSON.parse(literalToJson(js.slice(start, end + 1))) as Entry[];
+  return JSON.parse(literalToJson(js.slice(start, end + 1))) as Entry[];
+}
+
+export function parseRampAccountingBench(js: string): ScrapeResult {
+  const entries = modelList(js);
   const meta = /name:"APEX Accounting",version:"([^"]*)",taskCount:(\d+),attemptCount:(\d+)[^}]*?harness:"([^"]*)",judgeModel:"([^"]*)",latestCompletedAt:"([^"]*)"/.exec(js);
   const [, version, tasks, attempts, harness, judge, updated] = meta ?? [];
   const rows: RawRow[] = [];

@@ -159,7 +159,7 @@ const FAMILIES: { re: RegExp; id: (m: RegExpMatchArray) => string; name: (m: Reg
   { re: /\bqwen[\s-]*(\d+(?:\.\d+)?)[\s-]+(\d+(?:\.\d+)?)([bt])(?:[\s-]*a(\d+)([bt]))?\b/, id: (m) => `qwen-${m[1]}-${m[2]}${m[3]}${m[4] ? `-a${m[4]}${m[5]}` : ""}`, name: (m) => `Qwen ${m[1]} ${m[2]}${m[3].toUpperCase()}${m[4] ? `-A${m[4]}${m[5].toUpperCase()}` : ""}`, lab: "alibaba" },
   { re: /\bqwen[\s-]*(\d+(?:\.\d+)?)[\s-]*(max|plus|turbo|coder|flash)?\b/, id: (m) => `qwen-${m[1]}${m[2] ? "-" + m[2] : ""}`, name: (m) => `Qwen ${m[1]}${m[2] ? " " + m[2][0].toUpperCase() + m[2].slice(1) : ""}`, lab: "alibaba" },
   // Moonshot
-  { re: /\bkimi[\s-]*k(\d+(?:\.\d+)?)[\s-]*(code|thinking|instruct)?\b/, id: (m) => `kimi-k${m[1]}${m[2] === "code" ? "-code" : ""}`, name: (m) => `Kimi K${m[1]}${m[2] === "code" ? " Code" : ""}`, lab: "moonshot", reasoning: true },
+  { re: /\bkimi[\s-]*k(\d+(?:\.\d+)?)[\s-]*(code|flash|thinking|instruct)?\b/, id: (m) => `kimi-k${m[1]}${m[2] === "code" || m[2] === "flash" ? "-" + m[2] : ""}`, name: (m) => `Kimi K${m[1]}${m[2] === "code" || m[2] === "flash" ? " " + cap(m[2]) : ""}`, lab: "moonshot", reasoning: true },
   // Mistral
   { re: /\bmercury[\s-]*(\d+(?:\.\d+)?)\b/, id: (m) => `mercury-${m[1]}`, name: (m) => `Mercury ${m[1]}`, lab: "inception" },
   { re: /\blaguna[\s-]*(m|xs)[\s.-]*(\d+(?:\.\d+)?)\b/, id: (m) => `laguna-${m[1]}-${m[2]}`, name: (m) => `Laguna ${m[1].toUpperCase()}.${m[2]}`, lab: "poolside" },

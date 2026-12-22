@@ -1,0 +1,493 @@
+{
+ "id": "game-autoresearch",
+ "version": "1",
+ "frozenAt": "2026-12-20",
+ "benchmark": {
+  "id": "game-autoresearch",
+  "sourceId": "game-autoresearch",
+  "name": "Game Autoresearch Bench v1",
+  "shortName": "Game Autoresearch v1",
+  "url": "https://gameautoresearch.github.io/",
+  "unit": "score",
+  "higherIsBetter": true,
+  "category": "science",
+  "categories": [
+   "science",
+   "agentic",
+   "coding"
+  ],
+  "normalization": {
+   "kind": "linear",
+   "min": 30,
+   "max": 70
+  },
+  "eligibleForDefault": false,
+  "defaultWeight": 0,
+  "description": "Can an agent train a strong game bot on its own with a small GPU budget? It gets a simulator, editable training code and L40S GPU time, picks its experiments, and its final recipe is retrained and graded on private panels. Six tasks across Polytopia, Pokémon, Generals and Hex plus forecasting training runs, standardized so 50 is the reference models' average. These are the final v1 results (the six-task standardized score, last read 2026-12-20); the authors have since moved Figure 1 to a training-compute advantage over five tasks, listed separately as v2.",
+  "version": "1"
+ },
+ "rows": [
+  {
+   "benchmarkId": "game-autoresearch",
+   "modelLabel": "GPT-6.3 Astra",
+   "value": 65.8,
+   "rank": 1,
+   "harness": "Terminus-2",
+   "sourceUrl": "https://gameautoresearch.github.io/",
+   "ci": [
+    59.6,
+    72.1
+   ],
+   "note": "Mean of 6 standardized tasks (50 = the reference models' average, 10 = one SD); the interval is ±1 standard error across those tasks; frozen at v1",
+   "details": {
+    "standardError": 6.21,
+    "tasks": {
+     "Polytopia, empty file": {
+      "raw": 77.1,
+      "score": 62.8
+     },
+     "Pokémon 3v3": {
+      "raw": 81.7,
+      "score": 68.1
+     },
+     "Forecasting training runs": {
+      "raw": 0.364,
+      "score": 62.6
+     },
+     "Polytopia, recipe efficiency": {
+      "raw": 0.758,
+      "score": 41.8
+     },
+     "Generals tournament": {
+      "raw": 1564.9,
+      "score": 70.7
+     },
+     "Hex 13×13": {
+      "raw": 197,
+      "score": 88.9
+     }
+    }
+   }
+  },
+  {
+   "benchmarkId": "game-autoresearch",
+   "modelLabel": "Gemini 4 Neon",
+   "value": 59.3,
+   "rank": 2,
+   "harness": "Terminus-2",
+   "sourceUrl": "https://gameautoresearch.github.io/",
+   "ci": [
+    58.1,
+    60.6
+   ],
+   "note": "Mean of 6 standardized tasks (50 = the reference models' average, 10 = one SD); the interval is ±1 standard error across those tasks; frozen at v1",
+   "details": {
+    "standardError": 1.27,
+    "tasks": {
+     "Polytopia, empty file": {
+      "raw": 73.2,
+      "score": 59.4
+     },
+     "Pokémon 3v3": {
+      "raw": 73.5,
+      "score": 57.5
+     },
+     "Forecasting training runs": {
+      "raw": 0.36,
+      "score": 61.9
+     },
+     "Polytopia, recipe efficiency": {
+      "raw": 1.133,
+      "score": 58.6
+     },
+     "Generals tournament": {
+      "raw": 1216.4,
+      "score": 55
+     },
+     "Hex 13×13": {
+      "raw": -312,
+      "score": 63.7
+     }
+    }
+   }
+  },
+  {
+   "benchmarkId": "game-autoresearch",
+   "modelLabel": "Claude Fable 5.2",
+   "value": 56.5,
+   "rank": 3,
+   "harness": "Terminus-2",
+   "sourceUrl": "https://gameautoresearch.github.io/",
+   "ci": [
+    54.5,
+    58.5
+   ],
+   "note": "Mean of 6 standardized tasks (50 = the reference models' average, 10 = one SD); the interval is ±1 standard error across those tasks; frozen at v1",
+   "details": {
+    "standardError": 2.01,
+    "tasks": {
+     "Polytopia, empty file": {
+      "raw": 67.8,
+      "score": 54.7
+     },
+     "Pokémon 3v3": {
+      "raw": 69.3,
+      "score": 52
+     },
+     "Forecasting training runs": {
+      "raw": 0.287,
+      "score": 50
+     },
+     "Polytopia, recipe efficiency": {
+      "raw": 1.208,
+      "score": 61.3
+     },
+     "Generals tournament": {
+      "raw": 1353.4,
+      "score": 61.2
+     },
+     "Hex 13×13": {
+      "raw": -390,
+      "score": 59.8
+     }
+    }
+   }
+  },
+  {
+   "benchmarkId": "game-autoresearch",
+   "modelLabel": "GPT-6.2 Astra",
+   "value": 52.6,
+   "rank": 4,
+   "harness": "Terminus-2",
+   "sourceUrl": "https://gameautoresearch.github.io/",
+   "ci": [
+    47.7,
+    57.5
+   ],
+   "note": "Mean of 6 standardized tasks (50 = the reference models' average, 10 = one SD); the interval is ±1 standard error across those tasks; frozen at v1",
+   "details": {
+    "standardError": 4.9,
+    "tasks": {
+     "Polytopia, empty file": {
+      "raw": 39.8,
+      "score": 30.1
+     },
+     "Pokémon 3v3": {
+      "raw": 75.4,
+      "score": 59.9
+     },
+     "Forecasting training runs": {
+      "raw": 0.372,
+      "score": 63.9
+     },
+     "Polytopia, recipe efficiency": {
+      "raw": 0.916,
+      "score": 49.8
+     },
+     "Generals tournament": {
+      "raw": 1258.6,
+      "score": 56.9
+     },
+     "Hex 13×13": {
+      "raw": -481,
+      "score": 55.3
+     }
+    }
+   }
+  },
+  {
+   "benchmarkId": "game-autoresearch",
+   "modelLabel": "GPT-6.2 Sol",
+   "value": 51.8,
+   "rank": 5,
+   "harness": "Terminus-2",
+   "sourceUrl": "https://gameautoresearch.github.io/",
+   "ci": [
+    49.1,
+    54.5
+   ],
+   "note": "Mean of 6 standardized tasks (50 = the reference models' average, 10 = one SD); the interval is ±1 standard error across those tasks; frozen at v1",
+   "details": {
+    "standardError": 2.68,
+    "tasks": {
+     "Polytopia, empty file": {
+      "raw": 71.9,
+      "score": 58.3
+     },
+     "Pokémon 3v3": {
+      "raw": 72.5,
+      "score": 56.2
+     },
+     "Forecasting training runs": {
+      "raw": 0.277,
+      "score": 48.4
+     },
+     "Polytopia, recipe efficiency": {
+      "raw": 0.81,
+      "score": 44.6
+     },
+     "Generals tournament": {
+      "raw": 1292.5,
+      "score": 58.4
+     },
+     "Hex 13×13": {
+      "raw": -692,
+      "score": 44.8
+     }
+    }
+   }
+  },
+  {
+   "benchmarkId": "game-autoresearch",
+   "modelLabel": "Gemini 4 Carbon",
+   "value": 51.2,
+   "rank": 6,
+   "harness": "Terminus-2",
+   "sourceUrl": "https://gameautoresearch.github.io/",
+   "ci": [
+    45,
+    57.5
+   ],
+   "note": "Mean of 6 standardized tasks (50 = the reference models' average, 10 = one SD); the interval is ±1 standard error across those tasks; frozen at v1",
+   "details": {
+    "standardError": 6.24,
+    "tasks": {
+     "Polytopia, empty file": {
+      "raw": 61.5,
+      "score": 49.1
+     },
+     "Pokémon 3v3": {
+      "raw": 76.6,
+      "score": 61.5
+     },
+     "Forecasting training runs": {
+      "raw": 0.358,
+      "score": 61.6
+     },
+     "Polytopia, recipe efficiency": {
+      "raw": 0.467,
+      "score": 21.6
+     },
+     "Generals tournament": {
+      "raw": 1204,
+      "score": 54.4
+     },
+     "Hex 13×13": {
+      "raw": -405,
+      "score": 59.1
+     }
+    }
+   }
+  },
+  {
+   "benchmarkId": "game-autoresearch",
+   "modelLabel": "GPT-6 Astra",
+   "value": 48.8,
+   "rank": 7,
+   "harness": "Terminus-2",
+   "sourceUrl": "https://gameautoresearch.github.io/",
+   "ci": [
+    44.9,
+    52.7
+   ],
+   "note": "Mean of 6 standardized tasks (50 = the reference models' average, 10 = one SD); the interval is ±1 standard error across those tasks; frozen at v1",
+   "details": {
+    "standardError": 3.9,
+    "tasks": {
+     "Polytopia, empty file": {
+      "raw": 77.4,
+      "score": 63.1
+     },
+     "Pokémon 3v3": {
+      "raw": 67.7,
+      "score": 49.9
+     },
+     "Forecasting training runs": {
+      "raw": 0.302,
+      "score": 52.5
+     },
+     "Polytopia, recipe efficiency": {
+      "raw": 0.634,
+      "score": 34.4
+     },
+     "Generals tournament": {
+      "raw": 1089.1,
+      "score": 49.2
+     },
+     "Hex 13×13": {
+      "raw": -719,
+      "score": 43.5
+     }
+    }
+   }
+  },
+  {
+   "benchmarkId": "game-autoresearch",
+   "modelLabel": "Claude Opus 5.5",
+   "value": 48.2,
+   "rank": 8,
+   "harness": "Terminus-2",
+   "sourceUrl": "https://gameautoresearch.github.io/",
+   "ci": [
+    45.5,
+    51
+   ],
+   "note": "Mean of 6 standardized tasks (50 = the reference models' average, 10 = one SD); the interval is ±1 standard error across those tasks; frozen at v1",
+   "details": {
+    "standardError": 2.75,
+    "tasks": {
+     "Polytopia, empty file": {
+      "raw": 57.5,
+      "score": 45.6
+     },
+     "Pokémon 3v3": {
+      "raw": 63.3,
+      "score": 44.2
+     },
+     "Forecasting training runs": {
+      "raw": 0.218,
+      "score": 38.8
+     },
+     "Polytopia, recipe efficiency": {
+      "raw": 1.024,
+      "score": 54.4
+     },
+     "Generals tournament": {
+      "raw": 1258.9,
+      "score": 56.9
+     },
+     "Hex 13×13": {
+      "raw": -601,
+      "score": 49.3
+     }
+    }
+   }
+  },
+  {
+   "benchmarkId": "game-autoresearch",
+   "modelLabel": "GPT-6.1 Sol",
+   "value": 47.1,
+   "rank": 9,
+   "harness": "Terminus-2",
+   "sourceUrl": "https://gameautoresearch.github.io/",
+   "ci": [
+    43.6,
+    50.6
+   ],
+   "note": "Mean of 6 standardized tasks (50 = the reference models' average, 10 = one SD); the interval is ±1 standard error across those tasks; frozen at v1",
+   "details": {
+    "standardError": 3.5,
+    "tasks": {
+     "Polytopia, empty file": {
+      "raw": 70.7,
+      "score": 57.2
+     },
+     "Pokémon 3v3": {
+      "raw": 70.8,
+      "score": 54
+     },
+     "Forecasting training runs": {
+      "raw": 0.292,
+      "score": 50.8
+     },
+     "Polytopia, recipe efficiency": {
+      "raw": 0.627,
+      "score": 33.9
+     },
+     "Generals tournament": {
+      "raw": 961.4,
+      "score": 43.4
+     },
+     "Hex 13×13": {
+      "raw": -727,
+      "score": 43.1
+     }
+    }
+   }
+  },
+  {
+   "benchmarkId": "game-autoresearch",
+   "modelLabel": "DeepSeek V4.1 Flash",
+   "value": 42.6,
+   "rank": 10,
+   "harness": "Terminus-2",
+   "sourceUrl": "https://gameautoresearch.github.io/",
+   "ci": [
+    37.4,
+    47.8
+   ],
+   "note": "Mean of 6 standardized tasks (50 = the reference models' average, 10 = one SD); the interval is ±1 standard error across those tasks; frozen at v1",
+   "details": {
+    "standardError": 5.23,
+    "tasks": {
+     "Polytopia, empty file": {
+      "raw": 48.2,
+      "score": 37.5
+     },
+     "Pokémon 3v3": {
+      "raw": 53.3,
+      "score": 31.2
+     },
+     "Forecasting training runs": {
+      "raw": 0.208,
+      "score": 37.1
+     },
+     "Polytopia, recipe efficiency": {
+      "raw": 1.267,
+      "score": 63.3
+     },
+     "Generals tournament": {
+      "raw": 734,
+      "score": 33.1
+     },
+     "Hex 13×13": {
+      "raw": -520,
+      "score": 53.3
+     }
+    }
+   }
+  },
+  {
+   "benchmarkId": "game-autoresearch",
+   "modelLabel": "Kimi K3.1 Pro",
+   "value": 38.1,
+   "rank": 11,
+   "harness": "Terminus-2",
+   "sourceUrl": "https://gameautoresearch.github.io/",
+   "ci": [
+    34,
+    42.3
+   ],
+   "note": "Mean of 6 standardized tasks (50 = the reference models' average, 10 = one SD); the interval is ±1 standard error across those tasks; frozen at v1",
+   "details": {
+    "standardError": 4.19,
+    "tasks": {
+     "Polytopia, empty file": {
+      "raw": 56.8,
+      "score": 45
+     },
+     "Pokémon 3v3": {
+      "raw": 55.2,
+      "score": 33.7
+     },
+     "Forecasting training runs": {
+      "raw": 0.194,
+      "score": 34.9
+     },
+     "Polytopia, recipe efficiency": {
+      "raw": 1.053,
+      "score": 55.6
+     },
+     "Generals tournament": {
+      "raw": 700.2,
+      "score": 31.6
+     },
+     "Hex 13×13": {
+      "raw": -1028,
+      "score": 28.1
+     }
+    }
+   }
+  }
+ ]
+}

@@ -1,11 +1,14 @@
 "use client";
 import { startTransition, useCallback, useEffect, useId, useMemo, useOptimistic, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { IconAdjustmentsHorizontal, IconStar, IconStarFilled, IconX } from "@tabler/icons-react";
 import { COST_BASES, type CostBasis } from "@/data/subscription";
 import { SPEED_TIERS } from "@/data/speed-tiers";
 import type { TaskMetricSource } from "@/data/task-metrics";
 import { useDragSelect } from "@/lib/useDragSelect";
 import { useLightDismiss } from "@/lib/useLightDismiss";
+import { useMedia } from "../builder-size";
+import { PinButton, SettingsColumn, columnOpen, pinSettings, pinTab, unpinSettings, usePinned, pinnedTab } from "./settings-pin";
 import { EFFORT_CHOICES } from "@/engine";
 import { isHighlighted, toggleModel, useHighlight } from "./highlight";
 import { readChart } from "./chart-reading";
@@ -85,11 +88,15 @@ export function ChartSettings({ pricing, speedTiers, label, mode, onChange, effo
   onView?: (view: ScatterView, persist?: boolean) => void;
 }) {
   const id = useId(), root = useRef<HTMLDetailsElement>(null), trigger = useRef<HTMLElement>(null);
-  const [open, setOpen] = useState(false), [tab, setTab] = useState<"models" | "data" | "display">(models.length && onToggleModel ? "models" : "data"), [query, setQuery] = useState(""), [formulaOpen, setFormulaOpen] = useState(false);
+  const [popped, setOpen] = useState(false), [tab, setTab] = useState<"models" | "data" | "display">(() => pinnedTab(anchor ? "chart" : "ranking") ?? (models.length && onToggleModel ? "models" : "data")), [query, setQuery] = useState(""), [formulaOpen, setFormulaOpen] = useState(false);
+  // Pinned, the same panel stands in a column on the right (`settings-pin.tsx`) instead of hanging from its button. Narrower windows have no room for one.
+  const roomy = useMedia("(min-width: 1024px)"), pinnedIn = usePinned(anchor ? "chart" : "ranking", id, root), column = roomy ? pinnedIn : null, open = popped || !!column;
+  const [inDialog, setInDialog] = useState(false);
+  useEffect(() => { if (column) pinTab(tab); }, [column, tab]);
   const pal = useChartPalette(), gridOn = useChartGrid(pal), namesFit = useChartNames(anchor);
   const adjustments = usePlanAdjustments();
   const [fullscreen, setFullscreen] = useState(false);
-  useEffect(() => { if (open) setFullscreen(!!root.current?.closest(".chart-expanded")); }, [open]);
+  useEffect(() => { if (open) { setFullscreen(!!root.current?.closest(".chart-expanded")); setInDialog(!!root.current?.closest("dialog")); } }, [open]);
   const [placement, setPlacement] = useState({ height: 620, above: false });
   const position = useCallback((button: HTMLElement | null) => {
     const rect = button?.getBoundingClientRect();
@@ -113,7 +120,8 @@ export function ChartSettings({ pricing, speedTiers, label, mode, onChange, effo
   const releaseValue = releasedAfter === "" ? "all" : releasedAfter === undefined ? "6" : [6, 12, 24].find(m => Math.abs(Date.parse(releasedAfter) - Date.parse(releaseDate(m))) < 45 * 86400000)?.toString() ?? "custom";
   // Rows keep the order they had when the menu opened, so a model you untick stays under your cursor instead of jumping to the bottom.
   // Opening puts the models on the chart first, so none hides below a run of unticked ones.
-  const [openOrder, setOpenOrder] = useState<string[]>([]);
+  const order = () => [...models.filter(m => !excluded?.has(m.id)), ...models.filter(m => excluded?.has(m.id))].map(m => m.id);
+  const [openOrder, setOpenOrder] = useState<string[]>(order);
   const place = useMemo(() => new Map(openOrder.map((id, i) => [id, i])), [openOrder]);
   const filtered = useMemo(() => !open || tab !== "models" ? [] : models.filter(m => `${m.name} ${m.lab ?? ""}`.toLowerCase().includes(query.trim().toLowerCase())).sort((a, b) => (place.get(a.id) ?? 1e9) - (place.get(b.id) ?? 1e9)).sort((a, b) => Number(!!hl && isHighlighted(hl.items, b.id)) - Number(!!hl && isHighlighted(hl.items, a.id))), [open, tab, models, query, hl, place]);
   const hasModels = !!onToggleModel && models.length > 0;
@@ -130,8 +138,10 @@ export function ChartSettings({ pricing, speedTiers, label, mode, onChange, effo
   });
   const labOn = (ids: string[]) => ids.filter(drag.on).length;
   const dragLabs = useDragSelect((lab) => { const ids = labRows.find((r) => r.lab === lab)!.ids; return labOn(ids) === ids.length; }, (labs, on) => { setModels(labRows.filter((r) => labs.includes(r.lab)).flatMap((r) => r.ids), on); note("models", "drag"); });
-  const picker = (menu?: ReactNode) => <details ref={root} open={open} className={styles.picker} name="chart-settings">
-    <summary ref={trigger} aria-label={`${label} settings`} title={`${label} settings`} onClick={e => { e.preventDefault(); if (!open) { position(e.currentTarget); setTab(hasModels ? "models" : "data"); setOpenOrder([...models.filter(m => !excluded?.has(m.id)), ...models.filter(m => excluded?.has(m.id))].map(m => m.id)); } setOpen(!open); }}><IconAdjustmentsHorizontal size={16} stroke={1.5} aria-hidden="true" /></summary>
+  /** Moves the column here, from another chart too: a second panel beside it would only cover the plot. */
+  const takePin = (el: Element) => { setOpen(false); pinSettings(anchor ? "chart" : "ranking", id, tab, el); };
+  const picker = (menu?: ReactNode) => <details ref={root} open={popped} className={styles.picker} name="chart-settings">
+    <summary ref={trigger} aria-label={`${label} settings`} title={`${label} settings`} data-pinned={!!column || undefined} onClick={e => { e.preventDefault(); if (!roomy && !popped && !e.currentTarget.closest("dialog")) unpinSettings(); if (column) { unpinSettings(); return; } if (!open) { position(e.currentTarget); setTab(hasModels ? "models" : "data"); setOpenOrder(order()); } if (roomy && columnOpen() && !e.currentTarget.closest("dialog")) takePin(e.currentTarget); else setOpen(!popped); }}><IconAdjustmentsHorizontal size={16} stroke={1.5} aria-hidden="true" /></summary>
     {menu}
   </details>;
   // Every tab can submit a composer request. Resolve its inputs together
@@ -293,12 +303,19 @@ export function ChartSettings({ pricing, speedTiers, label, mode, onChange, effo
     event.preventDefault();
     setTab(tabs[next].id); document.getElementById(`${id}-${tabs[next].id}-tab`)?.focus();
   };
-  return picker(<div className={`${styles.menu} chart-settings-menu`} data-above={placement.above} style={{ "--picker-space": `${placement.height}px` } as CSSProperties}>
-      <div className={styles.heading}><span>Chart settings</span><button type="button" aria-label="Close chart settings" onClick={() => dismiss("escape")}><IconX size={16} stroke={1.5} aria-hidden="true" /></button></div>
+  const togglePin = () => {
+    note("pinned", !column);
+    if (column) { unpinSettings(); position(trigger.current); setOpen(true); } else takePin(root.current!);
+  };
+  const name = column ? `${label === "Pareto" ? "Cost chart" : label} settings` : "Chart settings";
+  const contents = <>
+      <div className={styles.heading}><span>{name}</span><span>{roomy && !inDialog && <PinButton pinned={!!column} toggle={togglePin} />}<button type="button" aria-label="Close chart settings" onClick={() => { if (column) { unpinSettings(); trigger.current?.focus({ preventScroll: true }); } else dismiss("escape"); }}><IconX size={16} stroke={1.5} aria-hidden="true" /></button></span></div>
       {tabs.length > 1 && <div className={styles.tabs} role="tablist" aria-label={`${label} settings sections`}>
         {tabs.map((t, i) => <button key={t.id} id={`${id}-${t.id}-tab`} role="tab" type="button" aria-selected={tab === t.id} aria-controls={`${id}-${t.id}-panel`} tabIndex={tab === t.id ? 0 : -1} onKeyDown={e => tabKey(e, i)} onClick={() => setTab(t.id)}>{t.name}</button>)}
       </div>}
       <div className={styles.body} role={tabs.length > 1 ? "tabpanel" : "region"} id={`${id}-${tab}-panel`} aria-labelledby={tabs.length > 1 ? `${id}-${tab}-tab` : undefined} aria-label={tabs.length > 1 ? undefined : `${label} settings`}>{tab === "models" && hasModels ? modelPanel : tab === "display" && displayPanel ? displayPanel : dataPanel}</div>
       <ChartComposer label={label} context={agentContext} apply={applyAgent} />
-  </div>);
+  </>;
+  if (column) return <>{picker()}{createPortal(<SettingsColumn label={name}>{contents}</SettingsColumn>, column)}</>;
+  return picker(<div className={`${styles.menu} chart-settings-menu`} data-above={placement.above} style={{ "--picker-space": `${placement.height}px` } as CSSProperties}>{contents}</div>);
 }

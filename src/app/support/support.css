@@ -32,9 +32,8 @@
 .c-hosting { --c: var(--indigo-fill); }
 .c-signin { --c: var(--warn); }
 .c-small { --c: var(--good); }
-.c-database { --c: transparent; }
+.c-database { --c: var(--grey); }
 .sp-swatch { width: 14px; height: 14px; border-radius: 2px; background: var(--c); transform: translateY(3px); }
-.c-database .sp-swatch { border: 1.5px solid var(--grey); }
 .sp-lines { display: grid; gap: 2px; margin: 0 -12px; }
 .sp-line { display: grid; width: 100%; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 2px 12px; align-items: start; padding: 10px 12px; min-height: 52px; border: 0; border-radius: 4px; background: transparent; text-align: left; }
 .sp-line[data-lit], .sp-line[aria-pressed="true"] { background: var(--hair-2); }

@@ -124,7 +124,7 @@ export function publishLive(date: string, opts: { core?: { version: string; byte
 
 // ---- the site's pointer
 
-const TEAM = () => process.env.PRIORS_VERCEL_TEAM ?? "team_RQXowcVI5O6rxM5W3e98am65";
+export const TEAM = () => process.env.PRIORS_VERCEL_TEAM ?? "team_RQXowcVI5O6rxM5W3e98am65";
 const PROJECT = () => process.env.PRIORS_VERCEL_PROJECT ?? "prj_UCq5JtrC4t4aluiaZenVj7n56Ema";
 const EDGE_CONFIG = () => process.env.PRIORS_EDGE_CONFIG_ID ?? "ecfg_hlbegrdvcaofj38p3swfsojrvwpw";
 const TAG = "priors-data";
@@ -153,6 +153,12 @@ async function api(method: string, url: string, body?: unknown, retried = false)
   return res.json().catch(() => ({}));
 }
 
+/** A value the site reads from its config (`configItem` in src/data/load.ts). Each write costs a cent, so write only what changed. */
+export const writeConfigItem = (key: string, value: unknown) => api("PATCH", `/v1/edge-config/${EDGE_CONFIG()}/items`, { items: [{ operation: "upsert", key, value }] });
+export async function readConfigItem<T>(key: string): Promise<T | undefined> {
+  return (await api("GET", `/v1/edge-config/${EDGE_CONFIG()}/items`) as { key: string; value: T }[]).find((i) => i.key === key)?.value;
+}
+
 /**
  * Points the site at a live commit, or confirms the commit it already has (`published` is when that commit went
  * live: a confirmation keeps it). The site trusts the pointer only while it was confirmed recently (POINTER_STALE_MS
@@ -165,7 +171,7 @@ export async function pointSite(sha: string, published: string = new Date().toIS
   const raw = tryGit(["show", sha + ":core-p2-meta"]);
   const meta = raw && JSON.parse(raw);
   const coreP2 = meta && meta.latest === tryGit(["rev-parse", sha + ":data/snapshots/latest.json.gz"]) ? { version: meta.version, date: meta.date, generatedAt: meta.generatedAt } : undefined;
-  await api("PATCH", `/v1/edge-config/${EDGE_CONFIG()}/items`, { items: [{ operation: "upsert", key: "dataLive", value: { sha, published, coreP2, checked: new Date().toISOString() } }] });
+  await writeConfigItem("dataLive", { sha, published, coreP2, checked: new Date().toISOString() });
 }
 /** Drops the CDN's copies of every answer made from the live data (src/lib/data-cache-tag.ts). */
 export async function purgeSite(): Promise<void> {

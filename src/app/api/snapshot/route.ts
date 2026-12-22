@@ -39,7 +39,8 @@ export async function GET(req: Request) {
     if (requestedVersion && requestedVersion !== snapshot.generatedAt) return NextResponse.json({ error: "Snapshot changed. Reload to see the latest data." }, { status: 409 });
     if (view === "meta") return NextResponse.json({ date: snapshot.date, generatedAt: snapshot.generatedAt, refreshing: !!state.priorsRefresh, canRefresh: localRefresh }, { headers: { "Cache-Control": "no-store" } });
     const etag = `"${snapshot.generatedAt}${packed ? "-p2-" + (process.env.PRIORS_CORE_VERSION ?? "dev") : ""}"`;
-    const headers = { ETag: etag, "Cache-Control": "public, max-age=0, s-maxage=60, stale-while-revalidate=300", ...DATA_TAG_HEADER };
+    // An address that names its version never changes, so the CDN keeps it for the day; this file is most of what the server sends.
+    const headers = { ETag: etag, "Cache-Control": `public, max-age=0, s-maxage=${requestedVersion ? 86_400 : 60}, stale-while-revalidate=300`, ...DATA_TAG_HEADER };
     if (view === "core" && matchesETag(req, etag)) return new Response(null, { status: 304, headers });
     if (packed) {
       const bytes = "body" in snapshot ? await snapshot.body() : packedBody(snapshot);

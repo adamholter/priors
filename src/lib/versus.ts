@@ -1,4 +1,4 @@
-import { categoryName } from "@/data/categories";
+import { categoryName, categoryOrder } from "@/data/categories";
 import { fmtCost, fmtScore, secs } from "@/lib/compare-chooser";
 import type { CompareBench, CompareSide, ModelCompareView } from "@/lib/model-view";
 
@@ -51,16 +51,11 @@ export const benchWin = (x: CompareBench): Win => winner(x.a, x.b, x.higherIsBet
 export const fmtBench = (b: Pick<CompareBench, "unit">, v: number) => b.unit === "percent" ? `${v.toFixed(1)}%` : b.unit === "usd" ? (v >= 100 ? `$${Math.round(v).toLocaleString("en-US")}` : `$${v.toFixed(2)}`) : b.unit === "seconds" ? secs(v) : Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(1);
 export const winsOf = (list: CompareBench[]) => list.reduce((n, x) => { n[benchWin(x) ?? "tie"]++; return n; }, { a: 0, b: 0, tie: 0 });
 
-export interface VersusGroup { id: string; name: string; /** Average share of models beaten, 0 to 100, where enough benchmarks measured the model. */ a?: number; b?: number; benches: CompareBench[]; wins: { a: number; b: number; tie: number } }
-/** The site's categories in their own order, each with both standings and the benchmarks both models took. */
-export function groupsOf(view: Pick<ModelCompareView, "benches" | "domains">): VersusGroup[] {
-  const by = new Map<string, CompareBench[]>(), d = view.domains;
-  for (const x of view.benches) {
-    // The same result is the same place, whichever model the data lists first.
-    const top = Math.max(x.aPlace, x.bPlace), row = x.a === x.b ? { ...x, aPlace: top, bPlace: top } : x;
-    (by.get(x.category) ?? by.set(x.category, []).get(x.category)!).push(row);
-  }
-  const known = d?.axes.map((c, i) => ({ id: c.id.replace(/^cat:/, ""), a: d.me[i].value, b: d.leader?.points[i]?.value })) ?? [], ids = new Set(known.map((k) => k.id));
-  const rest = [...by.keys()].filter((c) => !ids.has(c)).map((id) => ({ id, a: undefined, b: undefined }));
-  return [...known, ...rest].map((k) => { const benches = by.get(k.id) ?? []; return { ...k, name: categoryName(k.id), benches, wins: winsOf(benches) }; });
+export interface VersusGroup { id: string; name: string; /** Average share of models beaten on `benches`, 0 to 100, when there are at least two. */ a?: number; b?: number; benches: CompareBench[]; wins: { a: number; b: number; tie: number } }
+/** The site's categories in their own order, each with the benchmarks both models took. The two standings and the wins count exactly those, and a benchmark in two categories is in both. */
+export function groupsOf(view: Pick<ModelCompareView, "benches">): VersusGroup[] {
+  const by = new Map<string, CompareBench[]>();
+  for (const x of view.benches) for (const c of x.categories) (by.get(c) ?? by.set(c, []).get(c)!).push(x);
+  const mean = (list: CompareBench[], side: "aPlace" | "bPlace") => (list.length < 2 ? undefined : (100 * list.reduce((n, x) => n + x[side], 0)) / list.length);
+  return [...by].sort(([p], [q]) => categoryOrder(p) - categoryOrder(q)).map(([id, benches]) => ({ id, name: categoryName(id), a: mean(benches, "aPlace"), b: mean(benches, "bPlace"), benches, wins: winsOf(benches) }));
 }

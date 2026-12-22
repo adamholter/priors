@@ -42,7 +42,10 @@ export function Versus({ view, a, b }: { view: ModelCompareView; a: CompareSide;
       {view.benches.length > 0 && <Mirror className="vs-big" a={`${wins.a}`} b={`${wins.b}`} fa={wins.a / most} fb={wins.b / most} win={winner(wins.a, wins.b, "higher")} label="Benchmarks won" />}
       {view.costFallback && <p className="cap">Cost per task from Artificial Analysis for both: T3 Code has no cost for {view.costFallback.missing.join(" or ")} yet.</p>}
     </section>
-    {groups.length > 0 && <section className="vs-lines"><h2>By category</h2>{groups.map((g) => <Category key={g.id} g={g} open={open.has(g.id)} toggle={() => toggle(g.id)} />)}</section>}
+    {groups.length > 0 && <section className="vs-lines"><h2>By category</h2>
+      <p className="cap">Average share of models beaten on the benchmarks both took. The small count is benchmarks won. A benchmark can count in several categories.</p>
+      {groups.map((g) => <Category key={g.id} g={g} open={open.has(g.id)} toggle={() => toggle(g.id)} />)}
+    </section>}
     {!view.benches.length && <p className="cap">No current benchmark measured both models.</p>}
   </div>
     {choosing && <ChooserDialog title={`Replace ${pair[choosing].name}`} options={view.options.filter((o) => o.id !== a.id && o.id !== b.id)} kept={choosing === "a" ? b : a} labColors={view.labColors} costBasis={view.costBasis} onClose={() => setChoosing(null)} onPick={(id) => (choosing === "a" ? go(id, b.id) : go(a.id, id))} />}

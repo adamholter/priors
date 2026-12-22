@@ -7,9 +7,11 @@ export const VALS_ORIGIN = "https://www.vals.ai";
  * Vals redeploys its site several times a day (8 to 10 deploys on 2026-12-17). Each deploy gives its scripts new hashed
  * names (`/_astro/page.DiUffism.js`), so every Vals page looked changed and was read again though its scores, rows and model
  * names (all in the page text) were not. The deploy id itself (`dpl_...`) is already in `NOISE`. The data file
- * (`benchmark_view_*.json`) keeps its hashed name across deploys, so a data change still shows.
+ * (`benchmark_view_*.json`) keeps its hashed name across deploys, so a data change still shows. The stylesheet's hashed name
+ * (`/_astro/Layout.DMYtC4Da.css`) changes with a deploy too: on 2026-12-22 that alone had all 17 single-page Vals sources read
+ * again twice in a day (runs of 44 s and 53 s).
  */
-export const VALS_STRIP = String.raw`\.[A-Za-z0-9_-]{8}\.js\b`;
+export const VALS_STRIP = String.raw`\.[A-Za-z0-9_-]{8}\.(?:js|css)\b`;
 
 export interface ValsSourceConfig {
   sourceId: string;

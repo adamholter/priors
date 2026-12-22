@@ -60,7 +60,8 @@ const source: Source = {
   id: "noahbench", name: "NoahBench", url: PAGE,
   // The header says how long ago the last push was ("Updated <b>22h ago</b>"), so the page differs every few hours with nothing new.
   // The push's own time (`title="Last push 11/12/2026, 23:22:22 UTC"`) stays compared.
-  strip: String.raw`>Updated <b>[^<]*</b>`,
+  // Since 2026-12 the page also carries the age as attributes (`data-ago="14h"`, next to the fixed `data-updated-iso`).
+  strip: String.raw`>Updated <b>[^<]*</b>|data-ago="[^"]*"`,
   async scrape(ctx) {
     const html = await ctx.fetchText(PAGE);
     const { rows, tasks, skipped, unknown } = parseNoahBench(html);
