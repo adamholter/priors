@@ -52,7 +52,7 @@ const source: Source = {
     return {
       benchmarks: [{
         id: HFE_ID, sourceId: "hfe", name: "Humanity's First Exam", shortName: "HFE", url: HFE_URL, unit: "percent", higherIsBetter: true,
-        category: "vision", categories: ["vision", "reasoning", "reliability"], eligibleForDefault: false, defaultWeight: 0,
+        category: "vision", categories: ["vision", "reasoning"], eligibleForDefault: false, defaultWeight: 0,
         description: "Google DeepMind's reliability test: 544 simple everyday prompts, mostly about pictures (count the mugs, name the object), in families of four slight variations. A family counts only if the model gets every variation right every time (family pass^4), so it catches models that are right on one try but not reliably.",
       }],
       rows, raw: { "leaderboard.json": JSON.stringify(json) }, notes: [`${rows.length} models; #1 ${rows[0]?.modelLabel} ${rows[0]?.value}%`],
