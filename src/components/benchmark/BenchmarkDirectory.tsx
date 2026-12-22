@@ -18,6 +18,7 @@ import { searchBenchmarks } from "@/lib/benchmark-search";
 import { recommendedScore } from "@/lib/benchmark-recommended";
 import { clickColumn, DIRECTORY_SORTS, dirNames, naturalDir, sortDirectory, withQualityAdjustments, type DirectorySort, type SortDir } from "@/lib/benchmark-directory-sort";
 import { useDragSelect } from "@/lib/useDragSelect";
+import { sourceFamily } from "@/lib/benchmark-groups";
 import { benchmarkPath } from "@/lib/benchmark-slug";
 import { BenchmarkCard, part } from "./BenchmarkCard";
 import { BulkBar, mixWith, weighable } from "./BulkBar";
@@ -47,6 +48,8 @@ const CATEGORY_ICON: Record<Benchmark["category"], Icon> = {
   knowledge: IconBook2, vision: IconEye, "long-context": IconFileText, creative: IconPalette, behavior: IconMoodSmile, safety: IconShieldCheck,
   multilingual: IconLanguage, preference: IconThumbUp, composite: IconChartPie, speed: IconBolt, cost: IconReceipt, reliability: IconRepeat, other: IconDots,
 };
+/** Dashboards that collect other people's benchmarks. */
+const COLLECTORS = new Set(["boggs", "benchmarkheaven"]);
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 type Order = { sort: DirectorySort; dir: SortDir };
@@ -83,6 +86,8 @@ export function BenchmarkDirectory({ items }: { items: DirectoryItem[] }) {
     addEventListener("keydown", onKey); return () => removeEventListener("keydown", onKey);
   }, []);
   const effective = useMemo(() => withQualityAdjustments(items, withAdjustments), [items, withAdjustments]);
+  // A dashboard's copy of a benchmark that is also here from its own site has the same name: its row says where it was collected.
+  const own = useMemo(() => new Set(items.flatMap((x) => (COLLECTORS.has(x.sourceId) ? [] : [x.name]))), [items]);
   const base = useMemo(() => effective.filter((x) => everything || (!x.superseded && !x.variantOf)), [effective, everything]);
   const categories = useMemo(() => {
     const count = new Map<string, number>();
@@ -174,7 +179,7 @@ export function BenchmarkDirectory({ items }: { items: DirectoryItem[] }) {
           <Head id="name" order={order} onClick={column} /><Head id="leader" order={order} onClick={column} />{extra && <Head id={extra} order={order} onClick={column} />}<Head id="quality" order={order} onClick={column} />
         </div>
         <ul {...drag.list} onPointerOver={over} onPointerMove={toward} onPointerLeave={() => point()} onFocus={(e) => point((e.target as Element).closest<HTMLElement>("[data-drag-id]")?.dataset.dragId)}>
-          {visible.map((x) => <Row key={x.id} x={x} on={drag.on(x.id)} selecting={selecting} shown={x.id === card?.id} extra={extra} onTick={onTick} />)}
+          {visible.map((x) => <Row key={x.id} x={x} on={drag.on(x.id)} selecting={selecting} shown={x.id === card?.id} via={COLLECTORS.has(x.sourceId) && own.has(x.name) ? sourceFamily(x.sourceId) : undefined} extra={extra} onTick={onTick} />)}
         </ul>
         {more && <div ref={end} aria-hidden="true" style={{ height: 1 }} />}
       </> : <p className="bench-none">Nothing matches &ldquo;{q}&rdquo;. Try a word for what you want measured, such as coding, math or agents.</p>}
@@ -230,11 +235,11 @@ function SortMenu({ sort, dir, searching, onChange }: { sort: DirectorySort; dir
   </>;
 }
 
-const Row = memo(function Row({ x, on, selecting, shown, extra, onTick }: { x: DirectoryItem; /** Ticked. */ on: boolean; selecting: boolean; /** The card is showing this one. */ shown: boolean; extra?: DirectorySort; onTick: (id: string, range: boolean) => void }) {
+const Row = memo(function Row({ x, on, selecting, shown, via, extra, onTick }: { x: DirectoryItem; /** Ticked. */ on: boolean; selecting: boolean; /** The card is showing this one. */ shown: boolean; /** Whose dashboard it was collected from, on a copy. */ via?: string; extra?: DirectorySort; onTick: (id: string, range: boolean) => void }) {
   const main = categoriesOf(x)[0], score = Math.round(x.quality);
   return <li className="bench-li" data-drag-id={x.id} data-on={on || undefined} data-shown={shown || undefined}>
     <WarmLink prefetch={false} href={benchmarkPath(x.id) as "/"} className="bench-line" draggable={false} onClick={selecting ? (e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); onTick(x.id, e.shiftKey); } : undefined}>
-      <span className="bench-name"><span><b>{x.name}</b>{x.recommended && <IconRosetteDiscountCheckFilled size={15} role="img" aria-label={RECOMMENDED_NAME}><title>{RECOMMENDED_TIP}</title></IconRosetteDiscountCheckFilled>}{x.superseded && <em>Older version</em>}</span><small>{x.description}</small></span>
+      <span className="bench-name"><span><b>{x.name}</b>{x.recommended && <IconRosetteDiscountCheckFilled size={15} role="img" aria-label={RECOMMENDED_NAME}><title>{RECOMMENDED_TIP}</title></IconRosetteDiscountCheckFilled>}{(via || x.superseded) && <em>{[via && `via ${via}`, x.superseded && "older version"].filter(Boolean).join(", ")}</em>}</span><small>{x.description}</small></span>
       <span className="bench-leader">{x.leader && <><LabLogo lab={x.leader.labId} name={x.leader.name} color={x.leader.color} size={15} /><span><span className="sr-only">Top model: </span>{x.leader.name}</span></>}</span>
       {extra && <span className="bench-extra"><span className="sr-only">{sortName(extra)}: </span>{sortedValue(x, extra)}</span>}
       <span className="bench-score"><i aria-hidden="true"><b style={{ width: `${score}%` }} /></i><span className="sr-only">Quality: </span><b>{score}</b></span>

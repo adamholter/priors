@@ -41,7 +41,7 @@
 .bench-name { display: grid; min-width: 0; padding: 0 32px 0 40px; color: var(--ink); }
 .bench-name > span { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .bench-name b { overflow: hidden; font-size: 15px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-.bench-name em { flex: none; color: var(--grey); font-size: 12.5px; font-style: normal; }
+.bench-name em { flex: 0 1 auto; min-width: 48px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--grey); font-size: 12.5px; font-style: normal; }
 .bench-name svg { flex: none; color: var(--indigo); }
 .bench-name small { display: none; overflow: hidden; color: var(--ink-2); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .bench-leader { display: flex; align-items: center; gap: 9px; min-width: 0; }
