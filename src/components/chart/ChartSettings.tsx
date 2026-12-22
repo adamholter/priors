@@ -1,14 +1,14 @@
 "use client";
 import { startTransition, useCallback, useEffect, useId, useMemo, useOptimistic, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { IconAdjustmentsHorizontal, IconPin, IconPinFilled, IconStar, IconStarFilled, IconX } from "@tabler/icons-react";
+import { IconAdjustmentsHorizontal, IconStar, IconStarFilled, IconX } from "@tabler/icons-react";
 import { COST_BASES, type CostBasis } from "@/data/subscription";
 import { SPEED_TIERS } from "@/data/speed-tiers";
 import type { TaskMetricSource } from "@/data/task-metrics";
 import { useDragSelect } from "@/lib/useDragSelect";
 import { useLightDismiss } from "@/lib/useLightDismiss";
 import { useMedia } from "../builder-size";
-import { SettingsColumn, pinSettings, pinTab, unpinSettings, usePinned, pinnedTab } from "./settings-pin";
+import { PinButton, SettingsColumn, columnOpen, pinSettings, pinTab, unpinSettings, usePinned, pinnedTab } from "./settings-pin";
 import { EFFORT_CHOICES } from "@/engine";
 import { isHighlighted, toggleModel, useHighlight } from "./highlight";
 import { readChart } from "./chart-reading";
@@ -91,7 +91,7 @@ export function ChartSettings({ pricing, speedTiers, label, mode, onChange, effo
   const [popped, setOpen] = useState(false), [tab, setTab] = useState<"models" | "data" | "display">(() => pinnedTab(anchor ? "chart" : "ranking") ?? (models.length && onToggleModel ? "models" : "data")), [query, setQuery] = useState(""), [formulaOpen, setFormulaOpen] = useState(false);
   // Pinned, the same panel stands in a column on the right (`settings-pin.tsx`) instead of hanging from its button. Narrower windows have no room for one.
   const roomy = useMedia("(min-width: 1024px)"), pinnedIn = usePinned(anchor ? "chart" : "ranking", id, root), column = roomy ? pinnedIn : null, open = popped || !!column;
-  const [inDialog, setInDialog] = useState(false), byHand = useRef(false);
+  const [inDialog, setInDialog] = useState(false);
   useEffect(() => { if (column) pinTab(tab); }, [column, tab]);
   const pal = useChartPalette(), gridOn = useChartGrid(pal), namesFit = useChartNames(anchor);
   const adjustments = usePlanAdjustments();
@@ -138,8 +138,10 @@ export function ChartSettings({ pricing, speedTiers, label, mode, onChange, effo
   });
   const labOn = (ids: string[]) => ids.filter(drag.on).length;
   const dragLabs = useDragSelect((lab) => { const ids = labRows.find((r) => r.lab === lab)!.ids; return labOn(ids) === ids.length; }, (labs, on) => { setModels(labRows.filter((r) => labs.includes(r.lab)).flatMap((r) => r.ids), on); note("models", "drag"); });
+  /** Moves the column here, from another chart too: a second panel beside it would only cover the plot. */
+  const takePin = (el: Element) => { setOpen(false); pinSettings(anchor ? "chart" : "ranking", id, tab, el); };
   const picker = (menu?: ReactNode) => <details ref={root} open={popped} className={styles.picker} name="chart-settings">
-    <summary ref={trigger} aria-label={`${label} settings`} title={`${label} settings`} data-pinned={!!column || undefined} onClick={e => { e.preventDefault(); if (column) { unpinSettings(); return; } if (!open) { position(e.currentTarget); setTab(hasModels ? "models" : "data"); setOpenOrder(order()); } setOpen(!popped); }}><IconAdjustmentsHorizontal size={16} stroke={1.5} aria-hidden="true" /></summary>
+    <summary ref={trigger} aria-label={`${label} settings`} title={`${label} settings`} data-pinned={!!column || undefined} onClick={e => { e.preventDefault(); if (column) { unpinSettings(); return; } if (!open) { position(e.currentTarget); setTab(hasModels ? "models" : "data"); setOpenOrder(order()); } if (roomy && columnOpen() && !e.currentTarget.closest("dialog")) takePin(e.currentTarget); else setOpen(!popped); }}><IconAdjustmentsHorizontal size={16} stroke={1.5} aria-hidden="true" /></summary>
     {menu}
   </details>;
   // Every tab can submit a composer request. Resolve its inputs together
@@ -302,15 +304,12 @@ export function ChartSettings({ pricing, speedTiers, label, mode, onChange, effo
     setTab(tabs[next].id); document.getElementById(`${id}-${tabs[next].id}-tab`)?.focus();
   };
   const togglePin = () => {
-    byHand.current = true;
     note("pinned", !column);
-    if (column) { unpinSettings(); position(trigger.current); setOpen(true); } else { setOpen(false); pinSettings(anchor ? "chart" : "ranking", id, tab, root.current!); }
+    if (column) { unpinSettings(); position(trigger.current); setOpen(true); } else takePin(root.current!);
   };
-  // The button moves with the panel, and keeps the keyboard's place when it was the one pressed.
-  const pinButton = roomy && !inDialog && <button ref={el => { if (el && byHand.current) { byHand.current = false; el.focus({ preventScroll: true }); } }} type="button" aria-pressed={!!column} aria-label={column ? "Unpin" : "Pin to the side"} title={column ? "Unpin" : "Pin to the side"} onClick={togglePin}>{column ? <IconPinFilled size={16} aria-hidden="true" /> : <IconPin size={16} stroke={1.5} aria-hidden="true" />}</button>;
   const name = column ? `${label === "Pareto" ? "Cost chart" : label} settings` : "Chart settings";
   const contents = <>
-      <div className={styles.heading}><span>{name}</span><span>{pinButton}<button type="button" aria-label="Close chart settings" onClick={() => { if (column) { unpinSettings(); trigger.current?.focus({ preventScroll: true }); } else dismiss("escape"); }}><IconX size={16} stroke={1.5} aria-hidden="true" /></button></span></div>
+      <div className={styles.heading}><span>{name}</span><span>{roomy && !inDialog && <PinButton pinned={!!column} toggle={togglePin} />}<button type="button" aria-label="Close chart settings" onClick={() => { if (column) { unpinSettings(); trigger.current?.focus({ preventScroll: true }); } else dismiss("escape"); }}><IconX size={16} stroke={1.5} aria-hidden="true" /></button></span></div>
       {tabs.length > 1 && <div className={styles.tabs} role="tablist" aria-label={`${label} settings sections`}>
         {tabs.map((t, i) => <button key={t.id} id={`${id}-${t.id}-tab`} role="tab" type="button" aria-selected={tab === t.id} aria-controls={`${id}-${t.id}-panel`} tabIndex={tab === t.id ? 0 : -1} onKeyDown={e => tabKey(e, i)} onClick={() => setTab(t.id)}>{t.name}</button>)}
       </div>}

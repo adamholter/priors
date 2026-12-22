@@ -160,7 +160,7 @@ const COMPACT = new Intl.NumberFormat("en", { notation: "compact", maximumFracti
 /** A phone's x axis has no room for a bare count with six or more digits ("100,000,000" ran into "1,000,000,000"): it reads 100M. */
 const tickText = (text: string, v: number, narrow?: boolean) => (narrow && /^[\d,]{6,}$/.test(text) ? COMPACT.format(v) : text);
 
-export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", scale = "linear", formatX, formatValue, view, pal, narrow, hasTitle = false, tooltipExtra, width, height, dots, highlight, fallen, onLabel, originalLabels, axis = INDEX_SCORE_AXIS, zoom, nameLimit, nameStats, nameGrid }: {
+export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", scale = "linear", formatX, formatValue, view, pal, narrow, tight, hasTitle = false, tooltipExtra, width, height, dots, highlight, fallen, onLabel, originalLabels, axis = INDEX_SCORE_AXIS, zoom, nameLimit, nameStats, nameGrid }: {
   /** How many names the page shows, from the slider (`view.density`) and how many fit; undefined shows all that fit. */
   nameLimit?: number;
   /** The label layout writes here how many names had room. */
@@ -171,7 +171,7 @@ export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", sc
   axis?: ScoreAxis;
   pts: ScatterPoint[]; labs: Lab[]; better: "lower" | "higher"; xName: string; xShort?: string; xUnit?: string;
   scale?: "linear" | "log" | "time"; formatX: (x: number) => string; formatValue?: (x: number) => string;
-  view: ScatterView; pal: ChartPalette; narrow: boolean; hasTitle?: boolean; tooltipExtra?: (p: ScatterPoint) => string;
+  view: ScatterView; pal: ChartPalette; narrow: boolean; tight?: boolean; hasTitle?: boolean; tooltipExtra?: (p: ScatterPoint) => string;
   /** Canvas width at layout time, so point labels near the right edge flip inward instead of clipping. */
   width?: () => number | undefined;
   height?: () => number | undefined;
@@ -304,7 +304,7 @@ export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", sc
   if (free) (series[series.length - 1] as { markLine?: unknown }).markLine = { silent: true, symbol: "none", z: 0, animation: false, lineStyle: { color: pal.grey, type: "dashed", width: 1, opacity: 0.7 }, label: { show: true, position: "insideEndBottom", rotate: 0, align: "left", padding: [0, 0, 0, 6], formatter: "free", color: pal.grey, fontSize: 10.5 * t }, data: [[{ xAxis: free.x, yAxis: yMin }, { xAxis: free.x, yAxis: yMax }]] };
   return {
     animation: !view.still,
-    grid: { ...(narrow ? { left: 38 * t, right: 12, top: hasTitle ? 24 : 48, bottom: 40 * t } : { left: 48 * t, right: view.text ? 20 : 130 * t, top: hasTitle ? 24 * t : 48, bottom: 44 * t }), ...CONTAIN_AXIS_LABELS },
+    grid: { ...(narrow ? { left: 38 * t, right: 12, top: hasTitle ? 24 : 48, bottom: 40 * t } : { left: 48 * t, right: view.text ? 20 : (tight ? 24 : 130) * t, top: hasTitle ? 24 * t : 48, bottom: 44 * t }), ...CONTAIN_AXIS_LABELS },
     xAxis: {
       type: scale === "linear" ? "value" : scale, name, nameLocation: "end", nameGap: 8, scale: scale === "linear",
       nameTextStyle: { color: pal.grey, fontSize: 11 * t, align: "right", verticalAlign: "top", padding: [26 * t, 0, 0, 0] },

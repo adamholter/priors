@@ -405,7 +405,7 @@ try {
     });
   }
 
-  await check("pinned chart settings stay open beside the page, follow the chart tab, and give way to the mix", async () => {
+  await check("pinned chart settings stay open beside the page and through a reload, follow the chart tab or gear, and give way to the mix", async () => {
     const p = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
     try {
       await p.goto(`${BASE}/builder`, { waitUntil: "domcontentloaded" });
@@ -418,6 +418,15 @@ try {
       await p.locator(".chart-tabs [role=tab]", { hasText: "Time per task" }).click();
       await column.getByText("Time per task settings").waitFor();
       assert.equal(await column.count(), 1, "one column");
+      await p.locator(".chart-tabs [role=tab]", { hasText: "Strengths" }).click();
+      await column.getByRole("tab", { name: "Settings" }).click();
+      await p.reload({ waitUntil: "domcontentloaded" });
+      await column.getByRole("tab", { name: "Display", selected: true }).waitFor();
+      await p.locator('summary[aria-label="Ranking settings"]').first().click();
+      await column.getByText("Ranking settings").waitFor();
+      await gear.click();
+      await column.getByText("Cost chart settings").waitFor();
+      assert.equal(await p.locator(".chart-settings-menu").count(), 1, "another gear moves the column instead of opening a second panel");
       await p.locator("#rankings .builder-change").first().click();
       await p.locator(".cl-drawer").waitFor();
       assert.equal(await column.count(), 0, "the mix takes the side");

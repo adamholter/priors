@@ -70,6 +70,11 @@
   .rl-strengths { grid-template-columns: minmax(0, 1fr); }
   .rl-rail { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
 }
+/* The same width, beside the pinned settings. */
+@media (max-width: 1200px) {
+  body:has(.settings-dock) .rl-strengths { grid-template-columns: minmax(0, 1fr); }
+  body:has(.settings-dock) .rl-rail { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+}
 .rl-caption { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .rl-caption b { font-weight: 500; }
 

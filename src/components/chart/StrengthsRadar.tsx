@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
+import { createPortal } from "react-dom";
 import { BenchBars, benchSheetSvg } from "./BenchBars";
 import { IconAdjustmentsHorizontal, IconX } from "@tabler/icons-react";
 import type { Lab, Snapshot } from "@/data/types";
@@ -9,6 +10,8 @@ import type { IndexConfig, IndexResult, RankedVariant } from "@/engine";
 import { benchmarkBlurb } from "@/lib/benchmark-blurb";
 import { useDragSelect } from "@/lib/useDragSelect";
 import { useLightDismiss } from "@/lib/useLightDismiss";
+import { useMedia } from "../builder-size";
+import { PinButton, SettingsColumn, columnOpen, pinSettings, pinTab, pinnedTab, unpinSettings, usePinned } from "./settings-pin";
 import { BenchmarkInfo } from "../BenchmarkInfo";
 import { DARK_PALETTE, LIGHT_PALETTE, markColor, useChartPalette, useLabColor } from "./echarts";
 import { fitBars, fitRadar } from "./radar-shot";
@@ -205,21 +208,28 @@ function RadarSettingsMenu({ view, top, models, series, selected, onPick, onTop,
   spokes: RadarSpokes; canGroup: boolean; onSpokes: (s: RadarSpokes) => void;
 }) {
   const id = useId(), root = useRef<HTMLDetailsElement>(null), trigger = useRef<HTMLElement>(null);
-  const [open, setOpen] = useState(false), [tab, setTab] = useState<"models" | "settings">("models"), [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false), [tab, setTab] = useState<"models" | "display">(() => pinnedTab("chart") === "display" ? "display" : "models"), [query, setQuery] = useState("");
   const dismiss = useCallback((reason: "outside" | "escape") => { setOpen(false); if (reason === "escape") trigger.current?.focus(); }, []);
   useLightDismiss(root, dismiss);
+  // Pinned as ChartSettings is, and not in the screenshot editor either.
+  const [inDialog, setInDialog] = useState(false);
+  useEffect(() => { setInDialog(!!root.current?.closest("dialog")); }, []);
+  const roomy = useMedia("(min-width: 1024px)") && !inDialog, pinnedIn = usePinned("chart", id, root), column = roomy ? pinnedIn : null;
+  useEffect(() => { if (column) pinTab(tab); }, [column, tab]);
+  const takePin = () => { setOpen(false); pinSettings("chart", id, tab, root.current!); };
+  const place = (contents: ReactNode) => column ? createPortal(<SettingsColumn label="Strengths settings">{contents}</SettingsColumn>, column) : <div className={`${styles.menu} chart-settings-menu`}>{contents}</div>;
   const q = query.trim().toLowerCase();
   // Selected models pin to the top, then index rank.
   const list = models.filter((m) => m.name.toLowerCase().includes(q)).sort((a, b) => Number(selected.includes(b.id)) - Number(selected.includes(a.id)));
   const seriesOf = new Map(series.map((s) => [s.id, s]));
   const drag = useDragSelect((x) => seriesOf.has(x), onPick);
   return <details ref={root} open={open} className={styles.picker} name="chart-settings">
-    <summary ref={trigger} aria-label="Strengths settings" title="Strengths settings" onClick={(e) => { e.preventDefault(); setOpen(!open); }}><IconAdjustmentsHorizontal size={16} stroke={1.5} aria-hidden="true" /></summary>
+    <summary ref={trigger} aria-label="Strengths settings" title="Strengths settings" data-pinned={!!column || undefined} onClick={(e) => { e.preventDefault(); if (column) unpinSettings(); else if (roomy && columnOpen()) takePin(); else setOpen(!open); }}><IconAdjustmentsHorizontal size={16} stroke={1.5} aria-hidden="true" /></summary>
     {/* Built only while open, like ChartSettings: its model list is every ranked model. */}
-    {open && <div className={`${styles.menu} chart-settings-menu`}>
-      <div className={styles.heading}><span>Chart settings</span><button type="button" aria-label="Close chart settings" onClick={() => dismiss("escape")}><IconX size={16} stroke={1.5} aria-hidden="true" /></button></div>
+    {(open || column) && place(<>
+      <div className={styles.heading}><span>{column ? "Strengths settings" : "Chart settings"}</span><span>{roomy && <PinButton pinned={!!column} toggle={() => { if (column) { unpinSettings(); setOpen(true); } else takePin(); }} />}<button type="button" aria-label="Close chart settings" onClick={() => { if (column) { unpinSettings(); trigger.current?.focus({ preventScroll: true }); } else dismiss("escape"); }}><IconX size={16} stroke={1.5} aria-hidden="true" /></button></span></div>
       <div className={styles.tabs} role="tablist" aria-label="Strengths settings sections">
-        {(["models", "settings"] as const).map((value) => <button key={value} id={`${id}-${value}-tab`} role="tab" type="button" aria-selected={tab === value} onClick={() => setTab(value)}>{value === "models" ? "Models" : "Settings"}</button>)}
+        {(["models", "display"] as const).map((value) => <button key={value} id={`${id}-${value}-tab`} role="tab" type="button" aria-selected={tab === value} onClick={() => setTab(value)}>{value === "models" ? "Models" : "Settings"}</button>)}
       </div>
       <div className={styles.body} role="tabpanel" aria-labelledby={`${id}-${tab}-tab`}>
         {tab === "models" ? <>
@@ -248,6 +258,6 @@ function RadarSettingsMenu({ view, top, models, series, selected, onPick, onTop,
           </div>}
         </>}
       </div>
-    </div>}
+    </>)}
   </details>;
 }

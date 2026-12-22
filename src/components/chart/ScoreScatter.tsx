@@ -37,6 +37,7 @@ import { focusPoints } from "@/lib/chart-focus";
 import { viewParam } from "@/lib/export-editor";
 import type { FallingDot } from "./GravityLayer";
 import ScaleMorphLayer, { type ScaleMorphProps } from "./ScaleMorphLayer";
+import { useColumnOpen } from "./settings-pin";
 import { useChartZoom, type Band } from "./ChartZoom";
 import { inBox, padBox, type ZoomBox } from "./chart-zoom";
 import { generationChange, isPlaced, isThinScore } from "@/lib/model-lineage";
@@ -216,7 +217,7 @@ export function ScoreScatter(props: ScatterProps) {
   const exportControl = useRef<ChartShareHandle>(null);
   const contextPick = useRef(context.pointMenu);
   useEffect(() => { contextPick.current = context.pointMenu; });
-  const narrow = plotW > 0 && plotW < 560;
+  const narrow = plotW > 0 && plotW < 560, tight = useColumnOpen() && !bare;
   useEffect(() => {
     const el = wrapRef.current; if (!el) return;
     const ro = new ResizeObserver(([e]) => setPlotW(Math.round(e.contentRect.width / 4) * 4));
@@ -282,8 +283,8 @@ export function ScoreScatter(props: ScatterProps) {
   const hasTitle = !!title;
   const nameGrid = useCallback(() => gridRect(handle.current), []);
   // eslint-disable-next-line react-hooks/refs
-  const option = useMemo<EChartsOption>(() => (labelAt.current.clear(), scatterOption({ axis, pts: shown, labs, better, xName, xShort, xUnit, scale, formatX, view, pal, narrow, hasTitle, width: plotWidth, height: plotHeight, dots, onLabel, originalLabels, highlight, fallen, nameLimit, nameStats: nameStats.current, nameGrid, zoom: zoomRange ? { range: zoomRange, context: pts } : undefined })),
-    [axis, shown, pts, zoomRange, labs, better, view, narrow, xName, xShort, xUnit, scale, formatX, hasTitle, pal, plotWidth, plotHeight, dots, onLabel, originalLabels, highlight, fallen, nameLimit, nameGrid]);
+  const option = useMemo<EChartsOption>(() => (labelAt.current.clear(), scatterOption({ axis, pts: shown, labs, better, xName, xShort, xUnit, scale, formatX, view, pal, narrow, tight, hasTitle, width: plotWidth, height: plotHeight, dots, onLabel, originalLabels, highlight, fallen, nameLimit, nameStats: nameStats.current, nameGrid, zoom: zoomRange ? { range: zoomRange, context: pts } : undefined })),
+    [axis, shown, pts, zoomRange, labs, better, view, narrow, tight, xName, xShort, xUnit, scale, formatX, hasTitle, pal, plotWidth, plotHeight, dots, onLabel, originalLabels, highlight, fallen, nameLimit, nameGrid]);
   const [hover, setHover] = useState<ScatterPoint | null>(null), [pinned, setPinned] = useState<ScatterPoint | null>(null);
   // Clicking a mark toggles that exact effort's highlight (several efforts per model are allowed).
   const pick = useRef<(p: ScatterPoint) => void>(() => {});
@@ -353,7 +354,8 @@ export function ScoreScatter(props: ScatterProps) {
     const models = new Set(shown.map((p) => p.r.model.id)).size, model = new Map(shown.map((p) => [p.r.variant.id, p.r.model.id]));
     const named = new Set([...labelAt.current.keys()].flatMap((id) => model.get(id) ?? []));
     const nameFraction = highlight || !models ? 0 : (labelAt.current.size ? named.size : Math.ceil(share * models)) / models;
-    const pageLayout = labelAt.current.size ? { key: layoutKey(size.w, size.h, nameFraction), labels: new Map(labelAt.current) } : undefined;
+    // A tight plot has another right margin than the picture, so its label positions do not carry over.
+    const pageLayout = labelAt.current.size && !tight ? { key: layoutKey(size.w, size.h, nameFraction), labels: new Map(labelAt.current) } : undefined;
     setEditor({ ...size, pageLayout, view: { split: false, nameFraction, bestFirst: true, zoomBox: zoom.box ?? undefined } });
   };
   const closeEditor = () => {
