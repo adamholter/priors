@@ -141,7 +141,7 @@ export function ChartSettings({ pricing, speedTiers, label, mode, onChange, effo
   /** Moves the column here, from another chart too: a second panel beside it would only cover the plot. */
   const takePin = (el: Element) => { setOpen(false); pinSettings(anchor ? "chart" : "ranking", id, tab, el); };
   const picker = (menu?: ReactNode) => <details ref={root} open={popped} className={styles.picker} name="chart-settings">
-    <summary ref={trigger} aria-label={`${label} settings`} title={`${label} settings`} data-pinned={!!column || undefined} onClick={e => { e.preventDefault(); if (column) { unpinSettings(); return; } if (!open) { position(e.currentTarget); setTab(hasModels ? "models" : "data"); setOpenOrder(order()); } if (roomy && columnOpen() && !e.currentTarget.closest("dialog")) takePin(e.currentTarget); else setOpen(!popped); }}><IconAdjustmentsHorizontal size={16} stroke={1.5} aria-hidden="true" /></summary>
+    <summary ref={trigger} aria-label={`${label} settings`} title={`${label} settings`} data-pinned={!!column || undefined} onClick={e => { e.preventDefault(); if (!roomy && !popped && !e.currentTarget.closest("dialog")) unpinSettings(); if (column) { unpinSettings(); return; } if (!open) { position(e.currentTarget); setTab(hasModels ? "models" : "data"); setOpenOrder(order()); } if (roomy && columnOpen() && !e.currentTarget.closest("dialog")) takePin(e.currentTarget); else setOpen(!popped); }}><IconAdjustmentsHorizontal size={16} stroke={1.5} aria-hidden="true" /></summary>
     {menu}
   </details>;
   // Every tab can submit a composer request. Resolve its inputs together
