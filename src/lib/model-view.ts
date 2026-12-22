@@ -143,7 +143,7 @@ function strengths(modelId: string, mixName: string, { axes, models, median }: R
 }
 
 /** Categories that are not a skill, so a model has no standing in them. */
-export const NOT_A_DOMAIN = new Set(["cost", "speed", "reliability", "composite", "other"]);
+const NOT_A_DOMAIN = new Set(["cost", "speed", "reliability", "composite", "other"]);
 /** A category needs this many benchmarks before one model's average in it means something. */
 const DOMAIN_MIN_BENCHMARKS = 2;
 /** A benchmark needs this many of the ranking's models before a place on it means something. */
