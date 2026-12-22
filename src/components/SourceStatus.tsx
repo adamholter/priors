@@ -4,7 +4,7 @@ import { rememberSnapshot, watchSnapshot } from "./snapshot-sync";
 import type { Snapshot } from "@/data/types";
 
 /** `open` draws the list without its disclosure, for a place that is already about sources (Calculation settings, Sources tab). */
-export function SourceStatus({ snapshot, onSnapshot, open }: { snapshot: Snapshot; onSnapshot: (s: Snapshot) => void; open?: boolean }) {
+export function SourceStatus({ snapshot, onSnapshot, open, visible = true }: { snapshot: Snapshot; onSnapshot: (s: Snapshot) => void; open?: boolean; visible?: boolean }) {
   const [canRefresh, setCanRefresh] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -21,6 +21,8 @@ export function SourceStatus({ snapshot, onSnapshot, open }: { snapshot: Snapsho
     },
     onError: () => setError("Could not check for updated data."),
   }), [snapshot.generatedAt, onSnapshot]);
+  // Keep the watcher alive while the Sources tab is hidden, without drawing every source.
+  if (!visible) return null;
   const refresh = async () => {
     setBusy(true); setError("");
     try {

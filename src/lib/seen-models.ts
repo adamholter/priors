@@ -23,7 +23,7 @@ export function useNewModels(models: { id: string }[]): Set<string> {
     if (!models.length) return;
     const id = requestAnimationFrame(() => {
       try {
-        if (!decided) { const { fresh: found, save } = newModels(models.map((m) => m.id), localStorage.getItem(KEY)); decided = found; localStorage.setItem(KEY, save); }
+        if (!decided) { const { fresh: found, save } = newModels(models.map((m) => m.id), localStorage.getItem(KEY)); decided = found.size ? found : EMPTY; localStorage.setItem(KEY, save); }
         setFresh(decided);
       } catch { /* storage can be disabled */ }
     });

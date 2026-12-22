@@ -30,6 +30,7 @@ export function useEChart(option: EChartsOption, deps: unknown[] = [], onReady?:
   const pal = useChartPalette(), grid = useChartGrid(pal), theme = themeSpec(pal, undefined, grid).name;
   // Effects in the calling chart read `chart.current`; a render after the first load lets them see it.
   const [, setLoaded] = useState(false);
+  const drawn = useRef(false);
   const latest = useRef(option);
   const mountedOption = useRef<EChartsOption | null>(null);
   useEffect(() => { latest.current = option; });
@@ -43,6 +44,7 @@ export function useEChart(option: EChartsOption, deps: unknown[] = [], onReady?:
       // Reachable before the first setOption: a label layout reads the chart (its marks' pixels) while setOption runs, and
       // on a theme switch the same option is not set again, so a layout that found no chart hid every name (2026-12-19).
       chart.current = c;
+      drawn.current = true;
       onReady?.(c);
       c.setOption(window.matchMedia("(prefers-reduced-motion: reduce)").matches ? { ...latest.current, animation: false } : latest.current);
       mountedOption.current = latest.current;
@@ -54,9 +56,28 @@ export function useEChart(option: EChartsOption, deps: unknown[] = [], onReady?:
       ro.observe(ref.current);
       undo = () => { ro.disconnect(); c.dispose(); chart.current = null; };
     };
-    if (runtime) mount(runtime);
-    else loadECharts().then((m) => { mount(m); if (live) setLoaded(true); }, () => { /* a failed download leaves the chart empty; the next chart asks again */ });
-    return () => { live = false; undo?.(); };
+    const el = ref.current;
+    let observer: IntersectionObserver | undefined, idle: number | undefined, started = false;
+    const load = () => {
+      if (!live || started) return;
+      started = true;
+      observer?.disconnect();
+      loadECharts().then((m) => { mount(m); if (live) setLoaded(true); }, () => { /* a failed download leaves the chart empty; the next chart asks again */ });
+    };
+    // Let the ranking paint before drawing distant plots. Once the runtime is warm,
+    // a plot can start either on approach or at idle, ahead of a jump down the page.
+    if (!drawn.current && el.closest("[data-defer-plots]") && !location.hash && !new URLSearchParams(location.search).has("c") && typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) load(); }, { rootMargin: runtime ? `${window.innerHeight}px 0px` : "256px 0px" });
+      observer.observe(el);
+      if (runtime && window.requestIdleCallback) idle = window.requestIdleCallback(load);
+    } else if (runtime) mount(runtime);
+    else load();
+    return () => {
+      live = false;
+      observer?.disconnect();
+      if (idle !== undefined) window.cancelIdleCallback(idle);
+      undo?.();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [theme]);
   useEffect(() => {

@@ -13,8 +13,8 @@ import { useLabColor } from "./chart/echarts";
 import { groupBySource, groupByTopic, tierBenchmarks } from "@/lib/benchmark-groups";
 import { benchmarkFamilies } from "@/lib/benchmark-family";
 import { FamilyGear } from "./FamilyGear";
-import { benchmarkQuality, type BenchmarkQuality } from "@/onboarding/quality";
-import { benchmarkLeaders, leaderReleases } from "@/lib/benchmark-leaders";
+import { pickerQuality, type BenchmarkQuality } from "@/onboarding/quality";
+import { benchmarkStats, leaderReleases } from "@/lib/benchmark-leaders";
 
 export function WeightsPanel({ snapshot, config: saved, onChange: save, onAdjustStart }: { onAdjustStart: (input: number | string) => void; snapshot: Snapshot; config: IndexConfig; result: IndexResult; onChange: (c: IndexConfig) => void }) {
   // A tick or a slider shows at once; the ranking and charts it changes redraw behind it, so the panel never waits for them.
@@ -49,36 +49,39 @@ export function WeightsPanel({ snapshot, config: saved, onChange: save, onAdjust
   const added = Number(unit.toPrecision(4));
   const set = (patch: Partial<IndexConfig>) => onChange({ ...config, ...patch });
   const setW = (id: string, w: number) => set({ weights: { ...config.weights, [id]: w } });
-  const counts = useMemo(() => { const m = new Map<string, Set<string>>(); for (const o of snapshot.observations) (m.get(o.benchmarkId) ?? m.set(o.benchmarkId, new Set()).get(o.benchmarkId)!).add(o.variantId.split("@")[0]); return m; }, [snapshot]);
-  const coverage = (id: string) => counts.get(id)?.size ?? 0;
   const [recent, setRecent] = useState<string | null>(null);
   const searchable = useMemo(() => snapshot.benchmarks.filter((b) => !b.proxy && b.category !== "speed").sort((a, b) => categoryOrder(a.category) - categoryOrder(b.category) || a.name.localeCompare(b.name)), [snapshot]);
   // A benchmark's other cuts (categories, prompts, subsets) hide behind its gear; searching still finds them.
   const listable = useMemo(() => searchable.filter((b) => !b.variantOf), [searchable]);
   const families = useMemo(() => benchmarkFamilies(snapshot.benchmarks), [snapshot]);
   // Who is on top of each benchmark right now, shown as a lab-colored dot.
-  const leaders = useMemo(() => benchmarkLeaders(snapshot), [snapshot]);
-  const quality = useMemo(() => new Map(benchmarkQuality(snapshot).map((q) => [q.id, q])), [snapshot]);
+  const { leaders, counts } = useMemo(() => benchmarkStats(snapshot), [snapshot]);
+  // Slider edits keep the same set of ids. Score the rest once, when the visitor browses benchmarks.
+  const [browsed, setBrowsed] = useState(false);
+  const quality = pickerQuality(snapshot, browsed ? undefined : [...active.map((b) => b.id), ...(info ? [info] : [])]);
   const labs = useMemo(() => new Map(snapshot.labs.map((l) => [l.id, l.color])), [snapshot]);
-  const tiers = useMemo(() => tierBenchmarks(listable, quality, leaderReleases(snapshot), snapshot.date), [listable, snapshot, quality]);
+  const tiers = useMemo(() => !browsed ? { main: [], popular: [], old: [] } : tierBenchmarks(listable, pickerQuality(snapshot), leaderReleases(snapshot), snapshot.date), [browsed, listable, snapshot]);
   const [by, setBy] = useState<"topic" | "source">("topic");
   // Rows hold still while the list is open: what was in the mix when it opened stays pinned on top,
   // and anything added while browsing is checked in place instead of jumping away.
   const [pinnedIds, setPinnedIds] = useState<Set<string>>(new Set());
-  const openList = () => { if (!open) setPinnedIds(new Set(active.map((b) => b.id))); setOpen(true); };
+  const openList = () => { setBrowsed(true); if (!open) setPinnedIds(new Set(active.map((b) => b.id))); setOpen(true); };
   // Typing stays ahead of the list, which is a few hundred rows.
+  // Commit a screen of choices with the input. Filling in the rest is interruptible by typing.
+  const fullList = useDeferredValue(open);
   const listed = useDeferredValue(query);
   const terms = listed.trim().split(/\s+/).filter(Boolean);
   const inactive = (terms.length ? searchable : listable).filter((b) => !pinnedIds.has(b.id));
   // Names rank first, then other fields, then descriptions (src/lib/benchmark-search.ts). A search shows one list, best match first; browsing groups by category.
-  const matches = searchBenchmarks(inactive, listed, categoryName);
-  const pinned = searchBenchmarks(searchable.filter((b) => pinnedIds.has(b.id)), listed, categoryName);
+  const matches = !open ? [] : searchBenchmarks(inactive, listed, categoryName);
+  const pinned = !open ? [] : searchBenchmarks(searchable.filter((b) => pinnedIds.has(b.id)), listed, categoryName);
   /** The best match for what is typed now, not for the list still on screen. */
   const addBest = () => { const best = query.trim() && searchBenchmarks(searchable.filter((b) => !pinnedIds.has(b.id)), query, categoryName)[0]; if (best) addBenchmark(best.id); };
   const unpinned = (l: Benchmark[]) => l.filter((b) => !pinnedIds.has(b.id));
   const mainList = unpinned(tiers.main), popularList = unpinned(tiers.popular), oldList = unpinned(tiers.old);
-  const sections = !open || terms.length ? [] : by === "source" ? groupBySource(mainList) : groupByTopic([...popularList, ...mainList]);
-  const row = (b: Benchmark) => <BenchRow key={b.id} b={b} on={config.weights[b.id] > 0} models={coverage(b.id)} fresh={recent === b.id} quality={quality.get(b.id)} leader={leaders.get(b.id)} labColor={labs.get(leaders.get(b.id)?.labId ?? "")} gear={gear(b, "add")} onToggle={() => toggle(b.id)} onInfo={() => setInfo(b.id)} />;
+  const groups = !open || terms.length ? [] : by === "source" ? groupBySource(mainList) : groupByTopic([...popularList, ...mainList]);
+  const sections = open && !fullList ? firstGroups(groups, Math.ceil(window.innerHeight / 28)) : groups;
+  const row = (b: Benchmark) => <BenchRow key={b.id} b={b} on={config.weights[b.id] > 0} models={counts.get(b.id) ?? 0} fresh={recent === b.id} quality={quality.get(b.id)} leader={leaders.get(b.id)} labColor={labs.get(leaders.get(b.id)?.labId ?? "")} gear={gear(b, "add")} onToggle={() => toggle(b.id)} onInfo={() => setInfo(b.id)} />;
   // Adding keeps the list open and the query intact: people often add several while browsing.
   const toggle = (id: string) => { const on = config.weights[id] > 0; setW(id, on ? 0 : added); setRecent(on ? null : id); };
   const addBenchmark = (id: string) => { setW(id, added); setRecent(id); };
@@ -150,7 +153,7 @@ export function WeightsPanel({ snapshot, config: saved, onChange: save, onAdjust
                     <div className="seg text-[12.5px]" role="group" aria-label="Group benchmarks"><button type="button" aria-pressed={by === "topic"} onClick={() => setBy("topic")}>By topic</button><button type="button" aria-pressed={by === "source"} onClick={() => setBy("source")}>By source</button></div>
                   </div>
                   {sections.map(([label, list]) => <BenchGroup key={label} label={label}>{list.map(row)}</BenchGroup>)}
-                  {oldList.length > 0 && <details className="bench-old">
+                  {fullList && oldList.length > 0 && <details className="bench-old">
                     <summary className="disclosure disclosure-inline cap hover:text-ink">Older and niche · {oldList.length}</summary>
                     <p className="text-[12px] text-ink-2 my-2 max-w-[48ch]">Earlier-generation tests, superseded versions and benchmarks no top model has been run on.</p>
                     <div className="grid">{oldList.map(row)}</div>
@@ -165,6 +168,16 @@ export function WeightsPanel({ snapshot, config: saved, onChange: save, onAdjust
       <BenchmarkInfo snapshot={snapshot} quality={info ? quality.get(info) : undefined} benchmarkId={info} inMix={!!info && config.weights[info] > 0} onAdd={(id) => setW(id, added)} onClose={() => setInfo(null)} />
     </div>
   );
+}
+
+function firstGroups(groups: [string, Benchmark[]][], limit: number) {
+  const first: typeof groups = [];
+  for (const [label, rows] of groups) {
+    first.push([label, rows.slice(0, limit)]);
+    limit -= rows.length;
+    if (limit <= 0) break;
+  }
+  return first;
 }
 
 function BenchGroup({ label, children }: { label: string; children: React.ReactNode }) {

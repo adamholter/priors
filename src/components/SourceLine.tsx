@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import { WarmLink } from "./WarmLink";
 import { useMemo, useRef, useState } from "react";
 import type { Snapshot } from "@/data/types";
 import type { IndexConfig } from "@/engine";
@@ -79,7 +79,7 @@ export function SourceLine({ snapshot, config }: { snapshot: Snapshot; config: I
   if (!n) return <div className="source-line">No benchmarks</div>;
   return <div className="source-line">
     <span className="source-credit">{si ? <>By <a href={SI_AUTHOR.url} target="_blank" rel="noreferrer" className="source-link hit">{SI_AUTHOR.handle}</a></>
-      : id ? <Link href={benchmarkPath(id) as "/"} className="source-link hit" transitionTypes={["nav-forward"]}>Artificial Analysis</Link>
+      : id ? <WarmLink prefetch={false} href={benchmarkPath(id) as "/"} className="source-link hit" transitionTypes={["nav-forward"]}>Artificial Analysis</WarmLink>
       : `${n} benchmark${n === 1 ? "" : "s"}`}</span>, {estimated && <><EffortNote />, </>}<Stamp snapshot={snapshot} config={config} />
   </div>;
 }

@@ -18,11 +18,14 @@ type Tab = (typeof TABS)[number][0];
  * The mix's calculation settings, in a dialog with four tabs: the settings themselves (one screen, each explanation behind its
  * info button), one model's breakdown, the variants the settings leave out, and the sources. `children` is the sources panel.
  */
-export function CalculationSettings({ trigger = true, config, result, snapshot, onChange, children }: { /** Shows the button. The rest stays mounted without it, for the check for newer data. */ trigger?: boolean; config: IndexConfig; result: IndexResult; snapshot: Snapshot; onChange: (config: IndexConfig) => void; children?: ReactNode }) {
+export function CalculationSettings({ trigger = true, config, result, snapshot, onChange, children }: { /** Shows the button. The rest stays mounted without it, for the check for newer data. */ trigger?: boolean; config: IndexConfig; result: IndexResult; snapshot: Snapshot; onChange: (config: IndexConfig) => void; children: (visible: boolean) => ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<Tab>("settings");
+  const [tab, select] = useState<Tab>("settings");
+  // Keep the native disclosure state once a visitor has inspected a model.
+  const [inspected, setInspected] = useState(false);
+  const setTab = (next: Tab) => { if (next === "breakdown") setInspected(true); select(next); };
   /** The one explanation that is open, if any. */
   const [how, setHow] = useState<"effort" | "peers" | "strictness" | null>(null);
   const backdropPress = useRef(false);
@@ -37,9 +40,9 @@ export function CalculationSettings({ trigger = true, config, result, snapshot, 
     return !!box && (x < box.left || x > box.right || y < box.top || y > box.bottom);
   };
   const [selected, setSelected] = useState("");
-  const row = result.ranked.find((r) => r.variant.id === selected) ?? result.ranked[0];
+  const row = selected ? result.ranked.find((r) => r.variant.id === selected) ?? result.ranked[0] : result.ranked[0];
   const strictness = Math.round(strictnessOf(config));
-  const benchmarks = Object.entries(config.weights).filter(([, w]) => w > 0).map(([b]) => ({ id: b, name: snapshot.benchmarks.find((x) => x.id === b)?.name ?? b }));
+  const benchmarks = !open ? [] : Object.entries(config.weights).filter(([, w]) => w > 0).map(([b]) => ({ id: b, name: snapshot.benchmarks.find((x) => x.id === b)?.name ?? b }));
   const tabKey = (e: KeyboardEvent, i: number) => {
     const n = TABS.length, to = e.key === "ArrowRight" ? (i + 1) % n : e.key === "ArrowLeft" ? (i + n - 1) % n : e.key === "Home" ? 0 : e.key === "End" ? n - 1 : -1;
     if (to < 0) return;
@@ -66,7 +69,7 @@ export function CalculationSettings({ trigger = true, config, result, snapshot, 
           </div>
         </div>
 
-        <div {...panel("settings")} className="calc-rows">
+        {open && <div {...panel("settings")} className="calc-rows">
           <div className="calc-row">
             <div className="calc-label"><span>Scoring method</span><a href="/methods/scoring" target="_blank" rel="noreferrer">How the methods differ</a></div>
             <ScoringMethodChoice config={config} onChange={onChange} />
@@ -106,19 +109,19 @@ export function CalculationSettings({ trigger = true, config, result, snapshot, 
               {config.required.length > 0 && <button type="button" className="calc-note" onClick={() => onChange({ ...config, required: [], optional: [] })}>Clear required benchmarks</button>}
             </div>
           </div>
-        </div>
+        </div>}
 
         <div {...panel("breakdown")} className="calc-panel">
-          {row ? <>
+          {inspected && (row ? <>
             <select aria-label="Inspect model calculation" value={row.variant.id} onChange={(e) => setSelected(e.target.value)} className="inp max-w-sm">
               {result.ranked.map((r) => <option key={r.variant.id} value={r.variant.id}>{r.variant.sourceModel?.name ?? `${r.model.name} · ${r.variant.effort}`}</option>)}
             </select>
             <ModelDetail r={row} snapshot={snapshot} result={result} />
-          </> : <p>No models qualify under the current settings.</p>}
+          </> : <p>No models qualify under the current settings.</p>)}
         </div>
 
         <div {...panel("excluded")} className="calc-panel">
-          <LeftOut excluded={result.excluded} snapshot={snapshot} strictness={strictness} />
+          {open && tab === "excluded" && <LeftOut excluded={result.excluded} snapshot={snapshot} strictness={strictness} />}
         </div>
 
         <div {...panel("sources")} className="calc-panel">
@@ -132,7 +135,7 @@ export function CalculationSettings({ trigger = true, config, result, snapshot, 
             <p>The Artificial Analysis option uses AA&rsquo;s published index score. A mix rebuilt from its evaluations at AA&rsquo;s weights can land a few tenths away, because AA freezes Elo when adding models. Omniscience has two components, accuracy and non-hallucination. Briefcase and GDPval use a fixed 500 to 2500 Elo scale.</p>
             <a href={AA_METHODOLOGY_URL} target="_blank" rel="noreferrer" className="text-indigo underline w-fit">Artificial Analysis methodology</a>
           </section>
-          {children}
+          {children(open && tab === "sources")}
         </div>
       </dialog>
     </>
