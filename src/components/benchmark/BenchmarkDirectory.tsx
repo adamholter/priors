@@ -5,7 +5,7 @@ import { useDirectoryRows } from "@/components/use-directory-rows";
 import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import {
   IconBolt, IconBook2, IconBrain, IconBriefcase, IconChartPie, IconChess, IconCode, IconCube, IconDots, IconEye, IconFileText, IconFlask, IconHistory, IconLanguage, IconMathFunction, IconMoodSmile, IconPalette,
-  IconArrowDown, IconArrowUp, IconCheck, IconFilter, IconReceipt, IconRepeat, IconRobot, IconRosetteDiscountCheck, IconSearch, IconShieldCheck, IconSquareCheck, IconStack2, IconThumbUp, IconTrophy, IconUsers, IconWorld,
+  IconArrowDown, IconArrowUp, IconCheck, IconFilter, IconReceipt, IconRepeat, IconRobot, IconRosetteDiscountCheck, IconSearch, IconShieldCheck, IconStack2, IconThumbUp, IconTrophy, IconUsers, IconWorld,
 } from "@tabler/icons-react";
 import { createPortal } from "react-dom";
 import { QUALITY_FACTORS, RECOMMENDED_NAME, RECOMMENDED_TIP, type QualityFactorId } from "@/onboarding/quality";
@@ -164,27 +164,25 @@ export function BenchmarkDirectory({ items }: { items: DirectoryItem[] }) {
         <span><IconStack2 size={16} stroke={1.5} aria-hidden />{plural(base.length, "benchmark")}</span>
         <span><IconCube size={16} stroke={1.5} aria-hidden />up to {plural(totals.models, "model")} each</span>
         <span><IconWorld size={16} stroke={1.5} aria-hidden />{plural(totals.publishers, "publisher")}</span>
+        <Link href="/benchmarks/methodology" className="underline decoration-dotted underline-offset-2 hover:text-ink">How scores work</Link>
       </div>
       <div className="bench-layout">
         <nav className="bench-rail" aria-label="Categories">
           <button type="button" aria-pressed={category === "all"} onClick={() => choose("all")}><IconStack2 size={17} stroke={1.5} aria-hidden /><span>All</span><span className="cap">{base.length}</span></button>
           {categories.map((c) => { const I = CATEGORY_ICON[c.id as Benchmark["category"]] ?? IconDots; return <button key={c.id} type="button" aria-pressed={category === c.id} title={categoryBlurb(c.id)} onClick={() => choose(c.id)}><I size={17} stroke={1.5} aria-hidden /><span>{categoryName(c.id)}</span><span className="cap">{c.count}</span></button>; })}
         </nav>
-        <div className="grid gap-5 content-start min-w-0">
+        <div className="grid gap-4 content-start min-w-0">
           <div className="grid gap-3">
-            <div className="relative">
+            <div className="bench-find"><div className="relative">
               <IconSearch size={18} stroke={1.5} className="absolute left-4 top-1/2 -translate-y-1/2 text-grey pointer-events-none" aria-hidden />
               <input ref={input} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or what it measures: coding agents, legal, chess…" aria-label="Search benchmarks" className="inp !text-[16px] !py-3 !pl-11 !pr-12 w-full" autoComplete="off" spellCheck={false} />
               <kbd className="absolute right-3 top-1/2 -translate-y-1/2 cap border hairline rounded px-1.5 max-sm:hidden" aria-hidden="true">/</kbd>
-            </div>
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-              <SortMenu sort={sort} dir={dir} searching={searching} onChange={setOrder} />
+            </div><SortMenu sort={sort} dir={dir} searching={searching} onChange={setOrder} /></div>
+            <div className="bench-opts">
               <div className="seg" role="group" aria-label="Columns">{(["overview", "factors"] as const).map((v) => <button key={v} type="button" className="!px-2.5 !py-1 text-[12px]" aria-pressed={view === v} onClick={() => setView(v)}>{v === "overview" ? "Overview" : "Quality factors"}</button>)}</div>
-              {!searching && <label className="cap flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={everything} onChange={(e) => setEverything(e.target.checked)} />Older versions and sub-boards</label>}
-              <label className="cap flex items-center gap-2 cursor-pointer" title="Include bonuses and penalties (+15 Priors Recommended or Epoch verified, -25 superseded, -20 stale) in quality scores"><input type="checkbox" data-quality-adjustments checked={withAdjustments} onChange={(e) => setWithAdjustments(e.target.checked)} />Bonuses and penalties</label>
-              <Link href="/benchmarks/methodology" className="cap underline decoration-dotted underline-offset-2 hover:text-ink">How scores work</Link>
-              <button type="button" className="bench-funnel cap ml-auto" aria-pressed={selecting} onClick={() => (selecting ? stop() : setSelecting(true))}><IconSquareCheck size={15} stroke={1.6} aria-hidden /><span className="normal-case">Select</span></button>
-              <span className="cap" role="status">{searching ? plural(found.length, "match", "matches") : plural(found.length, "benchmark")}</span>
+              {!searching && <label><input type="checkbox" checked={everything} onChange={(e) => setEverything(e.target.checked)} />Older versions and sub-boards</label>}
+              <label title="Include bonuses and penalties (+15 Priors Recommended or Epoch verified, -25 superseded, -20 stale) in quality scores"><input type="checkbox" data-quality-adjustments checked={withAdjustments} onChange={(e) => setWithAdjustments(e.target.checked)} />Bonuses and penalties</label>
+              <span className={searching ? "cap ml-auto" : "sr-only"} role="status">{searching ? plural(found.length, "match", "matches") : plural(found.length, "benchmark")}</span>
             </div>
           </div>
           {shown.length ? <div className="min-w-0">
@@ -343,7 +341,7 @@ const Row = memo(function Row({ x, view, withAdjustments, on, selecting, shown, 
         {/* The star's own column: the button sits over it, outside the link (a button cannot go inside one). */}
         <span className="bench-star-space" aria-hidden="true" />
       </WarmLink>
-      {/* The category's icon, and the way into selecting: the box beside it shows on hover, and on every row once one is ticked. */}
+      {/* The category's icon, and the way into selecting: the box beside it shows on hover and on the row the card is about, and on every row once one is ticked. */}
       <button type="button" className="bench-pick" role="checkbox" aria-checked={on} aria-label={`Select ${x.name}`} data-drag-box onClick={(e) => onTick(x.id, e.shiftKey)}>
         <span className={`bench-check ${on ? "on" : ""}`} aria-hidden="true">{on && <IconCheck size={11} stroke={3} />}</span>
         <Tip text={`Select. ${categoriesOf(x).map(categoryName).join(" · ")}`} className="bench-cat"><Use k={`cat-${icon}`} size={16} /></Tip>
