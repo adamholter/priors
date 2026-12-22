@@ -2,7 +2,7 @@
 import { planResetsProps, usePlanResetsOn, withResetsPref } from "@/lib/plan-resets-pref";
 import { planPicker, useAdjustedSnapshot, useSubscriptionPlansPref, withPlansPref } from "@/lib/subscription-plans-pref";
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
-import { MixAssistant } from "./MixAssistant";
+import { AskPageRemote } from "./ask/AskPageRemote";
 import { SharedChart } from "./SharedChart";
 import { track } from "@/lib/analytics";
 import { everyVersion } from "@/lib/model-lineage";
@@ -287,7 +287,7 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   };
   const remove = (id: string) => { setIndices((l) => { const n = l.filter((i) => i.id !== id); if (!n.length) n.push(defaultScoreMix(snapshot)); if (active.id === id) setActiveId(n[0].id); return n; }); };
 
-  return { snapshot, sourceSnapshot, comparison, movement, receiveSnapshot, indices, active, scoring, update, defaultModels, undoEdit, canUndo, removalToast, result, versions, rankingMode, paretoMode, rankingRows, mixChoice, setMixChoice, mixOpen, openMix, pristine, strengths, palette, pickerModels, modelPicker, paretoView, setParetoView, topNames, shareHint, setShareHint, effortProps, metricRanked, metricEstimated, costRanked, speedRanked, speedTiers, tierPlans, releaseProps, resetsOn, plansPref, phone, fresh, scoreAxis, mixEmpty, highlightState, add, addReference, switchScore, suggestSI, published, page, openPageMix, remove, setActiveId, notices };
+  return { snapshot, sourceSnapshot, comparison, movement, receiveSnapshot, indices, active, scoring, update, defaultModels, undoEdit, canUndo, removalToast, result, versions, rankingMode, paretoMode, rankingRows, mixChoice, setMixChoice, mixOpen, openMix, pristine, strengths, palette, pickerModels, modelPicker, paretoView, setParetoView, topNames, pickerIds, shareHint, setShareHint, effortProps, metricRanked, metricEstimated, costRanked, speedRanked, speedTiers, tierPlans, releaseProps, resetsOn, plansPref, phone, fresh, scoreAxis, mixEmpty, highlightState, add, addReference, switchScore, suggestSI, published, page, openPageMix, remove, setActiveId, notices };
 }
 export type BuilderModel = ReturnType<typeof useBuilder>;
 /** What the charts read: the data page's model, or one index of a profile page (IndexPage builds it). */
@@ -306,7 +306,7 @@ export function BuilderFrame({ b, className, children }: { b: BuilderModel; clas
       <SiteFooter />
       </ScoreAxisContext.Provider></HighlightContext.Provider>
       <SharedChart highlight={active.highlight} onHighlight={(items) => update({ ...active, highlight: items.length ? items : undefined })} />
-      <MixAssistant config={active} onApply={update} date={snapshot.date} />
+      <AskPageRemote config={active} onApply={update} date={snapshot.date} snapshot={snapshot} rows={b.rankingRows} pool={b.pickerIds} autoHidden={b.result.autoHidden} names={indices.map((i) => i.name)} openMix={b.openMix} />
       {notices && <VersionNotices benchmarks={snapshot.benchmarks} builder={notices} page={OWN_PAGE} />}
     </div>
     </ChartPaletteContext.Provider>

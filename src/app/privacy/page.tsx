@@ -3,7 +3,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 
 export const metadata = pageMeta({ title: "Privacy", description: "What Priors stores, what it measures, and how to have your data removed.", path: "/privacy", image: pageCard("privacy", "Privacy at Priors") });
 
-const UPDATED = "December 17, 2026";
+const UPDATED = "December 22, 2026";
 
 export default function PrivacyPage() {
   return (
@@ -31,12 +31,16 @@ export default function PrivacyPage() {
           <p>When you send a bug report or a request, we store what you wrote, the files you attached, the link and contact if you gave them, and your handle if you are signed in. A bug report also records your browser, your screen size and the Priors page you came from. To limit abuse, an uploaded file is counted against a scrambled form of the network address it came from; the address itself is not kept. Only Adam reads requests. They are never shown to other visitors.</p>
         </section>
         <section className="grid gap-2">
+          <h2 className="text-[22px] text-ink">The assistant</h2>
+          <p>When you ask the search bar a question it can&rsquo;t answer by itself, your message, the recent conversation and any pictures or files you attached go to OpenAI, or to OpenRouter when OpenAI is unavailable, to write the answer. We don&rsquo;t keep them. The conversation stays in your browser until you clear it.</p>
+        </section>
+        <section className="grid gap-2">
           <h2 className="text-[22px] text-ink">Service providers</h2>
-          <p>We use Vercel (hosting), Clerk (authentication), Convex (database), and PostHog (product analytics). They process data only to run Priors. The benchmarks directory loads publisher site icons from DuckDuckGo, which sees your IP address when it serves them. We do not sell personal data, show ads, or use third-party advertising trackers.</p>
+          <p>We use Vercel (hosting), Clerk (authentication), Convex (database), and PostHog (product analytics). They process data only to run Priors. The benchmarks directory loads publisher site icons from Google, which sees your IP address when it serves them. We do not sell personal data, show ads, or use third-party advertising trackers.</p>
         </section>
         <section className="grid gap-2">
           <h2 className="text-[22px] text-ink">Usage analytics</h2>
-          <p>We use PostHog to see how Priors is used: pages viewed, buttons clicked, page speed, errors, and recordings of some sessions (text you type is masked). This tells us which features help and where people get stuck. If you sign in, we link these to your account ID and name. We leave out your email address. Blocking or clearing cookies for mypriors.com stops it.</p>
+          <p>We use PostHog to see how Priors is used: pages viewed, buttons clicked, page speed, errors, and recordings of some sessions (text you type is masked). We also count what people look up in search, so we can add what is missing. Questions to the assistant are not recorded. This tells us which features help and where people get stuck. If you sign in, we link these to your account ID and name. We leave out your email address. Blocking or clearing cookies for mypriors.com stops it.</p>
         </section>
         <section className="grid gap-2">
           <h2 className="text-[22px] text-ink">Your choices</h2>

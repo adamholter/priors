@@ -10,31 +10,36 @@ type Paint = { ids: ReadonlySet<string>; on: boolean };
  * Drag down a list of checkboxes to set many at once. Every row from the one pressed to the one under the pointer takes the
  * state a click would have given the first; rows the pointer backs out of return to what they were. The list scrolls at its
  * edges, Escape drops the drag, and `commit` runs once, on release, with only the rows that change.
+ * A list as long as the page scrolls the window instead (`page`); links and buttons are left alone unless they match `grab`.
  * Rows carry `data-drag-id`. A finger scrolls the list as usual and selects only from the box itself (`data-drag-box`, `touch-action: none`).
  */
-export function useDragSelect(isOn: (id: string) => boolean, commit: (ids: string[], on: boolean) => void) {
+export function useDragSelect(isOn: (id: string) => boolean, commit: (ids: string[], on: boolean) => void, { page = false, grab = "" }: { page?: boolean; grab?: string } = {}) {
   const [paint, setPaint] = useState<Paint | null>(null), stop = useRef<(() => void) | null>(null);
   useEffect(() => () => stop.current?.(), []);
 
   const onPointerDown = (e: ReactPointerEvent<HTMLElement>) => {
     const target = e.target as Element, row = target.closest<HTMLElement>("[data-drag-id]"), list = e.currentTarget;
-    if (!row || e.button !== 0 || !e.isPrimary || target.closest("button, a") || (e.pointerType === "touch" && !target.closest("[data-drag-box]"))) return;
+    if (!row || e.button !== 0 || !e.isPrimary || (target.closest("button, a") && !(grab && target.closest(grab))) || (e.pointerType === "touch" && !target.closest("[data-drag-box]"))) return;
     stop.current?.();
-    const rows = [...list.querySelectorAll<HTMLElement>("[data-drag-id]")], ids = rows.map((r) => r.dataset.dragId!), start = rows.indexOf(row);
-    const on = !isOn(ids[start]), box = scroller(list), from = { x: e.clientX, y: e.clientY }, id = e.pointerId;
+    let rows: HTMLElement[] = [], ids: string[] = [], start = 0;
+    const first = row.dataset.dragId!, read = () => { rows = [...list.querySelectorAll<HTMLElement>("[data-drag-id]")]; ids = rows.map((r) => r.dataset.dragId!); start = ids.indexOf(first); };
+    read();
+    const on = !isOn(first), box = page ? null : scroller(list), from = { x: e.clientX, y: e.clientY }, id = e.pointerId;
     let at = { ...from }, end = -1, frame = 0, last = 0, part = 0;
-    const bounds = () => (box ?? list).getBoundingClientRect();
+    const bounds = () => (page ? { top: 0, bottom: innerHeight, left: 0, right: innerWidth } : (box ?? list).getBoundingClientRect());
     const update = () => {
+      // A long page draws more rows as it scrolls.
+      if (page) read();
       const b = bounds(), y = Math.min(b.bottom - 1, Math.max(b.top + 1, at.y)), next = nearestRow(rows.map((r) => r.getBoundingClientRect()), at.x, y);
       if (next === end) return;
       end = next;
       setPaint({ ids: new Set(rowsBetween(ids, start, end)), on });
     };
     const scroll = (now: number) => {
-      part += (box ? edgeScroll(at.y, bounds()) : 0) * Math.min(50, last ? now - last : 0);
+      part += (box || page ? edgeScroll(at.y, bounds()) : 0) * Math.min(50, last ? now - last : 0);
       last = now;
       const whole = Math.trunc(part);
-      if (whole) { part -= whole; box!.scrollTop += whole; update(); }
+      if (whole) { part -= whole; if (box) box.scrollTop += whole; else scrollBy(0, whole); update(); }
       frame = requestAnimationFrame(scroll);
     };
     const move = (ev: PointerEvent) => {

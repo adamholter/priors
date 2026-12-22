@@ -33,7 +33,7 @@ export default async function Page() {
   return (
     <main className="min-h-screen">
       <SiteHeader current="benchmarks" />
-      <div className="max-w-[1240px] mx-auto px-5 sm:px-8 py-10 grid gap-8">
+      <div className="max-w-[1440px] mx-auto px-5 sm:px-8 py-10 grid gap-8">
         <div>
           <h1 className="text-[38px] leading-tight">Benchmarks</h1>
           <p className="text-[14.5px] text-ink-2 mt-2 max-w-[66ch]">Every benchmark has its own leaderboard and everything its publisher releases beyond the score. Where one measures cost per task, Priors adjusts it for subscription plans, so you see what a model costs to actually use.</p>

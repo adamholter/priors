@@ -9,7 +9,7 @@ export function searchNames(...names: (string | undefined)[]) {
 }
 
 /** Edits between two short strings (a swap of neighbours counts as one), stopping early past one. */
-function withinOneEdit(a: string, b: string) {
+export function withinOneEdit(a: string, b: string) {
   if (Math.abs(a.length - b.length) > 1) return false;
   let prev2: number[] = [], prev = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) {

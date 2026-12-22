@@ -73,6 +73,6 @@ export function PhoneTabs({ current }: { current?: Id }) {
   return <nav aria-label="Site" className="site-tabs" data-away={away || undefined}>
     {NAV_PLACES.map((p) => <WarmLink key={p.id} href={p.href} prefetch={prefetch(p.id)} aria-current={current === p.id ? "page" : undefined}>
       <p.icon size={21} stroke={current === p.id ? 2.1 : 1.6} aria-hidden="true" />{p.short}</WarmLink>)}
-    <button type="button" onClick={openSiteSearch}><IconSearch size={21} stroke={1.6} aria-hidden="true" />Search</button>
+    <button type="button" onClick={() => openSiteSearch()}><IconSearch size={21} stroke={1.6} aria-hidden="true" />Search</button>
   </nav>;
 }

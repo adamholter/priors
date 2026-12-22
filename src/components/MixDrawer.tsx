@@ -7,7 +7,7 @@ import { setBeside } from "./builder-size";
 import "./mix-drawer.css";
 
 /** Anything drawn over the mix that Escape closes first: while one is up, the mix stays. */
-export const ABOVE_MIX = 'dialog[open], .bench-sheet, .family-menu, .mix-menu-panel, .source-pop, details[name="chart-settings"][open], .chart-share-pop, .share-options, .chart-context-menu, .star-panel, .star-sheet-root, .chart-expanded, .chart-method-pop, .account-popover, .site-search';
+export const ABOVE_MIX = 'dialog[open], .bench-sheet, .family-menu, .mix-menu-panel, .source-pop, details[name="chart-settings"][open], .chart-share-pop, .share-options, .chart-context-menu, .star-panel, .star-sheet-root, .chart-expanded, .chart-method-pop, .account-popover, .ask:not([data-beside])';
 /** How far the sheet's title row is dragged down before letting go closes it. */
 const PULL = 64;
 
@@ -65,7 +65,7 @@ export function MixDrawer({ b, wide }: { b: BuilderModel; wide: boolean }) {
       if (e.key !== "Escape") return;
       const t = e.target instanceof Element ? e.target : null, inside = !!t && !!box.current?.contains(t);
       const search = t instanceof HTMLInputElement && t.type === "search" ? t : null;
-      taken = !!document.querySelector(ABOVE_MIX) || !!t?.closest(".assistant") || !!search?.value || (!inside && !!document.querySelector('.cs-desc[data-open="true"]'));
+      taken = !!document.querySelector(ABOVE_MIX) || !!t?.closest(".ask") || !!search?.value || (!inside && !!document.querySelector('.cs-desc[data-open="true"]'));
       // The editor's own empty search box claims the key with nothing left to dismiss.
       idle = !!search && inside;
     };

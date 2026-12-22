@@ -6,6 +6,8 @@ const enabled = !!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && !!process.env
 
 export default enabled ? clerkMiddleware() : () => NextResponse.next();
 
+// Only the routes that read the session on the server (`auth()`, `currentUser()`), and Clerk's own page. Everywhere else the browser holds the session,
+// and running here would put a server between the visitor and a page the CDN already has. `proxy.test.ts` checks the list against the code.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|ingest|favicon.ico|sitemap.xml|robots.txt|.*\\..*).*)"],
+  matcher: ["/rank", "/admin", "/sign-in/:path*", "/api/admin", "/api/assistant/:path*", "/api/chart-agent"],
 };
