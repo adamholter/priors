@@ -1,4 +1,5 @@
 import type { Benchmark, BenchmarkCategory } from "../types";
+import { splitBase } from "../benchmark-versions";
 import { normalizeCategory } from "../categories";
 import type { Entry, Rule } from "./types";
 import { AA, AA_RULES } from "./aa";
@@ -13,7 +14,8 @@ import { VALS, VALS_RULES } from "./vals";
  * categories it sits in. A scraper says where the numbers come from; this says what they mean to a
  * reader. Descriptions open with what the model is asked to do, then how the number is scored, then
  * any caveat. A benchmark without an entry keeps its source's description and category, and the build
- * log names it so it can be written up.
+ * log names it so it can be written up. A new version under its own id (`gamefeel-v1.5.3`) takes its
+ * board's categories until then, but not its description, which may not hold for the new version.
  */
 export const CATALOG: Record<string, Entry> = { ...AA, ...ARENA, ...BOGGS, ...DIRECT, ...HEAVEN, ...VALS };
 export const RULES: Rule[] = [...AA_RULES, ...ARENA_RULES, ...BOGGS_RULES, ...DIRECT_RULES, ...HEAVEN_RULES, ...VALS_RULES];
@@ -36,8 +38,8 @@ export const LIVE_NOTE = " \u2063";
 
 /** A benchmark as the site shows it: catalog description and categories over the source's own. */
 export function withCatalog(b: Benchmark): Benchmark {
-  const entry = catalogEntry(b);
-  const categories = unique((entry?.c ?? [b.category, ...(b.categories ?? [])]).map(normalizeCategory));
+  const entry = catalogEntry(b), board = entry ? undefined : CATALOG[splitBase(b) ?? ""];
+  const categories = unique((entry?.c ?? board?.c ?? [b.category, ...(b.categories ?? [])]).map(normalizeCategory));
   const at = b.description.indexOf(LIVE_NOTE), note = at >= 0 ? b.description.slice(at + LIVE_NOTE.length) : "", own = at >= 0 ? b.description.slice(0, at) : b.description;
   // The mark stays in the result, so applying the catalog again (the build does, then the site) keeps the note.
   let description = (entry?.d ?? own) + (note ? `${LIVE_NOTE}${note}` : "");
