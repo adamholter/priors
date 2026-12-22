@@ -171,6 +171,7 @@ Local storage keys are prefixed `priors:`.
 | `chart:<key>` | Per-chart display preferences |
 | `theme` | Pinned light or dark |
 | `seen-models` | Every model this visitor has been shown, for the New label |
+| `settings-pin` (sessionStorage) | Chart settings pinned beside the page: which kind of chart, page and tab, so a reload keeps them |
 | `replay` (sessionStorage) | Whether this session is in the PostHog replay sample |
 | `imports` | Benchmarks imported without an account |
 | `request-client` | A random id, made on the first request sent from `/request`, that spaces out requests from one browser |
