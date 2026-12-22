@@ -25,7 +25,9 @@
 
 /* One grid for the labels and every row. What the list is sorted by gets a column when the row does not show it already. */
 .bench-head, .bench-line { display: grid; grid-template-columns: minmax(0, 1fr) var(--leader) var(--score); align-items: center; column-gap: var(--gap); }
+.bench-dir[data-extra] { --score: 56px; --leader: 152px; }
 .bench-dir[data-extra] :is(.bench-head, .bench-line) { grid-template-columns: minmax(0, 1fr) var(--leader) var(--extra) var(--score); }
+.bench-dir[data-extra] .bench-score i { display: none; }
 .bench-head { margin-top: 22px; padding-bottom: 8px; color: var(--grey); font-size: 12.5px; }
 .bench-head button { display: inline-flex; align-items: center; justify-self: start; gap: 3px; }
 .bench-head button:nth-child(n+3) { flex-direction: row-reverse; justify-self: end; }
@@ -104,8 +106,9 @@
 .bench-meta a { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
 .bench-meta a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .bench-about { display: -webkit-box; overflow: hidden; min-height: 4.5em; margin-top: 14px; color: var(--ink-2); line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
-.bench-best { display: grid; align-content: start; gap: 12px; margin-top: 20px; }
-.bench-best li { display: grid; grid-template-columns: 16px 124px minmax(0, 1fr) 52px; align-items: center; gap: 10px; }
+/* The names take the room the longest one needs, the bars the rest. */
+.bench-best { display: grid; grid-template-columns: 16px fit-content(206px) minmax(24px, 1fr) auto; align-content: start; gap: 12px 10px; margin-top: 20px; }
+.bench-best li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
 .bench-best li > span:nth-of-type(1) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bench-best i { height: 6px; border-radius: 3px; }
 .bench-best i b { display: block; height: 100%; border-radius: 3px; transition: width .32s cubic-bezier(.16, 1, .3, 1), background .2s; }
