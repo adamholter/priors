@@ -224,7 +224,7 @@ function RadarSettingsMenu({ view, top, models, series, selected, onPick, onTop,
   const seriesOf = new Map(series.map((s) => [s.id, s]));
   const drag = useDragSelect((x) => seriesOf.has(x), onPick);
   return <details ref={root} open={open} className={styles.picker} name="chart-settings">
-    <summary ref={trigger} aria-label="Strengths settings" title="Strengths settings" data-pinned={!!column || undefined} onClick={(e) => { e.preventDefault(); if (column) unpinSettings(); else if (roomy && columnOpen()) takePin(); else setOpen(!open); }}><IconAdjustmentsHorizontal size={16} stroke={1.5} aria-hidden="true" /></summary>
+    <summary ref={trigger} aria-label="Strengths settings" title="Strengths settings" data-pinned={!!column || undefined} onClick={(e) => { e.preventDefault(); if (!roomy && !open && !e.currentTarget.closest("dialog")) unpinSettings(); if (column) unpinSettings(); else if (roomy && columnOpen()) takePin(); else setOpen(!open); }}><IconAdjustmentsHorizontal size={16} stroke={1.5} aria-hidden="true" /></summary>
     {/* Built only while open, like ChartSettings: its model list is every ranked model. */}
     {(open || column) && place(<>
       <div className={styles.heading}><span>{column ? "Strengths settings" : "Chart settings"}</span><span>{roomy && <PinButton pinned={!!column} toggle={() => { if (column) { unpinSettings(); setOpen(true); } else takePin(); }} />}<button type="button" aria-label="Close chart settings" onClick={() => { if (column) { unpinSettings(); trigger.current?.focus({ preventScroll: true }); } else dismiss("escape"); }}><IconX size={16} stroke={1.5} aria-hidden="true" /></button></span></div>
