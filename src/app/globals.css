@@ -415,7 +415,7 @@ select:not([multiple], .rl-m-compare select) { appearance: none; text-overflow: 
 @media (max-width: 411.98px) { .builder-header .support-link { display: none; } }
 @media (max-width: 429.98px) { .builder-header .rank-more { display: none; } }
 @media (max-width: 389.98px) { .rank-more { display: none; } }
-@media (max-width: 359.98px) { .page-header .remix-word { display: none; } }
+@media (max-width: 459.98px) { .page-header .remix-word { display: none; } }
 @media (max-width: 339.98px) { .builder-header { padding-inline: 12px; } }
 /* The phone's bottom bar (PhoneTabs): the four places and Search. Whatever else sits at the bottom of the window moves up by its height. */
 .site-tabs { display: none; }
