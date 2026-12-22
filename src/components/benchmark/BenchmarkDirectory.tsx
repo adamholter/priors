@@ -122,10 +122,12 @@ export function BenchmarkDirectory({ items }: { items: DirectoryItem[] }) {
   const choose = (c: string) => setCategory(c);
 
   /* The card shows the row last pointed at, once the pointer has rested a moment, so crossing the list on the way to the card leaves it alone. */
-  const [at, setAt] = useState<string | null>(null), rest = useRef(0);
-  const point = useCallback((id?: string) => { window.clearTimeout(rest.current); if (id) rest.current = window.setTimeout(() => setAt(id), 90); }, []);
+  const [at, setAt] = useState<string | null>(null), rest = useRef(0), next = useRef<string | undefined>(undefined);
+  const point = useCallback((id?: string, ms = 90) => { window.clearTimeout(rest.current); next.current = id; if (id) rest.current = window.setTimeout(() => { next.current = undefined; setAt(id); }, ms); }, []);
   useEffect(() => () => window.clearTimeout(rest.current), []);
   const over = (e: ReactPointerEvent<HTMLElement>) => { if (e.pointerType === "mouse") point((e.target as Element).closest<HTMLElement>("[data-drag-id]")?.dataset.dragId); };
+  // Heading right is heading for the card: the rows crossed on the way wait until the pointer slows down.
+  const toward = (e: ReactPointerEvent<HTMLElement>) => { if (next.current && e.movementX > 0 && e.movementX > Math.abs(e.movementY) / 2) point(next.current, 160); };
   const card = found.find((x) => x.id === at) ?? found[0];
 
   /* Selecting: a click on a row's icon starts it, and then the whole row is the box. */
@@ -191,13 +193,13 @@ export function BenchmarkDirectory({ items }: { items: DirectoryItem[] }) {
               <Head id="quality" order={order} onClick={column} text={withAdjustments ? TIP.quality : "Base quality score from the eight weighted parts only (bonuses and penalties turned off)."} end>Quality</Head>
               <Head id="stars" order={order} onClick={column} text={TIP.stars} end>Stars</Head>
             </div>
-            <ul className="grid" {...drag.list} onPointerOver={over} onPointerLeave={() => point()} onFocus={(e) => point((e.target as Element).closest<HTMLElement>("[data-drag-id]")?.dataset.dragId)}>{shown.map((x) => <Row key={x.id} x={x} view={view} withAdjustments={withAdjustments} on={drag.on(x.id)} selecting={selecting} shown={view === "overview" && x.id === card?.id} onTick={onTick} />)}</ul>
+            <ul className="grid" {...drag.list} onPointerOver={over} onPointerMove={toward} onPointerLeave={() => point()} onFocus={(e) => point((e.target as Element).closest<HTMLElement>("[data-drag-id]")?.dataset.dragId)}>{shown.map((x) => <Row key={x.id} x={x} view={view} withAdjustments={withAdjustments} on={drag.on(x.id)} selecting={selecting} shown={view === "overview" && x.id === card?.id} onTick={onTick} />)}</ul>
             {more && <div ref={end} aria-hidden="true" style={{ height: 1 }} />}
           </div> : <p className="cap py-6">Nothing matches &ldquo;{q}&rdquo;. Try a word for what you want measured, such as coding, math or agents.</p>}
         </div>
         {view === "overview" && card && <aside className="bench-side" aria-label="Benchmark details"><BenchmarkCard x={card} onAdd={weighable(card) ? (x) => mixWith([x], false) : undefined} /></aside>}
       </div>
-      {selecting && <BulkBar picked={items.filter((x) => picked.has(x.id))} found={{ total: found.length, left }} onAll={(on) => set(on ? found.map((x) => x.id) : [...picked], on)} onClose={stop} />}
+      {(selecting || dragging) && <BulkBar picked={items.filter((x) => drag.on(x.id))} found={{ total: found.length, left }} onAll={(on) => set(on ? found.map((x) => x.id) : [...picked], on)} onClose={stop} />}
     </div></BenchmarkStars>
   );
 }
