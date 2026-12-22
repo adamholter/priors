@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { computeIndex, defaultConfig, PAGE_VIEW, selectVariants } from "@/engine";
 import { aaComponentWeights } from "@/data/aa-index";
+import { categoriesOf } from "@/data/categories";
 import { clientSnapshot } from "@/data/client-snapshot";
 import { loadSnapshot } from "@/data/load";
 import { labLogo } from "@/data/lab-logos";
@@ -10,6 +11,7 @@ import { modelAvailability, planSubsidies, plansOf, subsidySellers } from "./mod
 import { compareView, modelView } from "./model-view";
 import type { PlanPriceModel } from "./plan-prices";
 import { rankStability } from "./rank-stability";
+import { groupsOf, winsOf } from "./versus";
 
 const model = (over: Partial<PlanPriceModel>): PlanPriceModel => ({ id: "m", name: "M", lab: "l", aa: [], plan: "Pro", ratio: 0.1, confidence: "medium", ...over });
 
@@ -122,6 +124,18 @@ describe("on a finished day's snapshot", async () => {
     for (const x of view.benches) { expect(x.aRank).toBeLessThanOrEqual(x.of); expect(x.aPlace).toBeGreaterThanOrEqual(0); expect(x.bPlace).toBeLessThanOrEqual(1); }
     const gaps = view.benches.map((x) => Math.abs(x.aPlace - x.bPlace));
     expect(gaps).toEqual([...gaps].sort((p, q) => q - p));
+  });
+
+  it("a category's numbers, wins and list on a comparison are the same benchmarks: all that both models took there", () => {
+    const [a, b] = ids, view = compareView(snapshot, a, b, config, config), groups = groupsOf(view), cats = new Map(snapshot.benchmarks.map((x) => [x.id, categoriesOf(x)]));
+    expect(view.benches.some((x) => cats.get(x.id)!.length > 1)).toBe(true);
+    for (const g of groups) {
+      const both = view.benches.filter((x) => (cats.get(x.id) as string[]).includes(g.id)), mean = (side: "aPlace" | "bPlace") => (100 * g.benches.reduce((n, x) => n + x[side], 0)) / g.benches.length;
+      expect(g.benches.map((x) => x.id), g.name).toEqual(both.map((x) => x.id));
+      expect(g.wins).toEqual(winsOf(both));
+      if (both.length > 1) { expect(g.a).toBeCloseTo(mean("aPlace")); expect(g.b).toBeCloseTo(mean("bPlace")); } else expect([g.a, g.b]).toEqual([undefined, undefined]);
+    }
+    expect(new Set(view.benches.map((x) => x.id)).size).toBe(view.benches.length);
   });
 
   it("provider lists stay out of the browser's dataset", () => {

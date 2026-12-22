@@ -6,6 +6,7 @@
 .vs-split h2 { font-size: 26px; line-height: 1.2; text-align: center; margin: 12px 0 8px; }
 .vs-split em { font: 400 13px var(--font-sans); color: var(--grey); }
 .vs-in > p.cap, .vs-lines > p.cap { text-align: center; justify-self: center; max-width: 70ch; }
+.vs-lines > h2 + p.cap { margin-bottom: 10px; }
 .vs-split :is(a, button):focus-visible { outline: 2px solid var(--indigo); outline-offset: 2px; }
 
 .vs-faces { display: grid; grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr); gap: 0 32px; align-items: center; }
