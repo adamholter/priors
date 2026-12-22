@@ -30,7 +30,12 @@ export async function POST(req: Request) {
   return reply ? Response.json(reply, { headers: CORS }) : new Response(null, { status: 202, headers: CORS });
 }
 
-export async function GET() {
+/**
+ * There is no event stream here, and an agent's client asks for one as soon as it connects. Only a 405 tells it so: any 200 reads as a stream
+ * that dropped, and it reconnects at once, forever (83% of the site's requests on 2026-12-22 were this).
+ */
+export async function GET(req: Request) {
+  if (req.headers.get("accept")?.includes("text/event-stream")) return new Response(null, { status: 405, headers: { ...CORS, allow: "POST, OPTIONS" } });
   return Response.json({ ...SERVER_INFO, transport: "streamable-http", tools: TOOLS.length, docs: "https://mypriors.com/cli" }, { headers: CORS });
 }
 export const OPTIONS = () => new Response(null, { status: 204, headers: CORS });
