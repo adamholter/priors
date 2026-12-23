@@ -17,21 +17,16 @@ const board = unstable_cache(async (date: string) => { void date; return buildBo
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [snapshot, sp] = await Promise.all([loadSnapshot(), searchParams]);
-  let data: Awaited<ReturnType<typeof board>> | null = null;
-  try { data = await board(snapshot?.date ?? ""); } catch (e) { console.error("PriorsBench failed", e); }
+  // A failure is thrown, not drawn: the CDN keeps what this returns.
+  const data = await board(snapshot?.date ?? "");
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(sp)) if (typeof v === "string") params.set(k, v);
-  const initial = data ? parseExploreSearch(params.toString(), data.views) : undefined;
+  const initial = parseExploreSearch(params.toString(), data.views);
   return (
     <main className="min-h-screen">
       <SiteHeader />
       <div className="max-w-[1240px] mx-auto px-4 sm:px-8 py-10 sm:py-12 grid gap-12">
-        {data ? <PriorsBenchBoard data={data} initial={initial} /> : (
-          <div className="grid gap-4">
-            <h1 className="font-serif text-[40px] sm:text-[52px] leading-none text-ink">PriorsBench</h1>
-            <p className="text-ink-2">The rankings could not be loaded. Try again in a minute.</p>
-          </div>
-        )}
+        <PriorsBenchBoard data={data} initial={initial} />
 
         <details className="max-w-[720px] text-[14px] leading-[1.7] text-ink-2">
           <summary className="disclosure text-ink w-fit hit">How it&rsquo;s scored</summary>

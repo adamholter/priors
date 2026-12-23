@@ -26,7 +26,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 
 export default async function Page({ params, searchParams }: Props) {
   const [{ id }, { with: asked }, snapshot] = await Promise.all([params, searchParams, loadSnapshot()]);
-  if (!snapshot?.models.some((m) => m.id === id)) notFound();
+  if (!snapshot) throw new Error("No benchmark snapshot available."); // thrown, so the CDN never keeps it as a 404
+  if (!snapshot.models.some((m) => m.id === id)) notFound();
   const { mix, other } = pair(snapshot, id, asked);
   return <ModelCompare key={`${id}|${other ?? ""}`} view={compareView(snapshot, id, other, mix, defaultConfig(snapshot))} />;
 }

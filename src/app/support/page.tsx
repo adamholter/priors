@@ -10,8 +10,8 @@ export const metadata = pageMeta({ title: "Support Priors", absoluteTitle: true,
 
 export default async function SupportPage() {
   const [snap, costs] = await Promise.all([loadSnapshot(), loadCosts()]);
-  const benchmarks = snap?.benchmarks?.filter((b) => !b.variantOf).length ?? 0;
-  const models = snap?.models?.length ?? 0;
+  if (!snap) throw new Error("No benchmark snapshot available."); // thrown, so the CDN never keeps it
+  const benchmarks = snap.benchmarks.filter((b) => !b.variantOf).length, models = snap.models.length;
   return <main className="min-h-screen">
     <SiteHeader />
     <Ring costs={costs} lead={`You have compared ${models} models on ${benchmarks} benchmarks without paying anything, and there are no ads. That works because people who find Priors useful chip in. Thank you to everyone who does.`} />

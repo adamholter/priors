@@ -9,5 +9,6 @@ export default enabled ? clerkMiddleware() : () => NextResponse.next();
 // Only the routes that read the session on the server (`auth()`, `currentUser()`), and Clerk's own page. Everywhere else the browser holds the session,
 // and running here would put a server between the visitor and a page the CDN already has. `proxy.test.ts` checks the list against the code.
 export const config = {
-  matcher: ["/rank", "/admin", "/sign-in/:path*", "/api/admin", "/api/assistant/:path*", "/api/chart-agent"],
+  // Next reads this without running it, so the pattern is `SIGNED_IN` (src/lib/known-visitor.ts) spelled out: a signed-out visitor's /rank is the CDN's.
+  matcher: [{ source: "/rank", has: [{ type: "header", key: "cookie", value: "(?:.*;\\s*)?(?:__session(?:_[^=;]*)?=|__client_uat(?:_[^=;]*)?=[1-9]).*" }] }, "/admin", "/sign-in/:path*", "/api/admin", "/api/assistant/:path*", "/api/chart-agent"],
 };

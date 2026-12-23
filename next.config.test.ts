@@ -36,3 +36,14 @@ it("limits browser capabilities and keeps private calls out of shared caches", a
   expect(headers("/models")["Vercel-CDN-Cache-Control"]).toContain("public");
   expect(config.poweredByHeader).toBe(false);
 });
+
+it("gives a known visitor's /rank an address of its own, and keeps only the plain page", async () => {
+  const rewrites = await config.rewrites!() as { beforeFiles: { source: string; has?: { type: string; key: string; value?: string }[]; destination: string }[] };
+  const rule = rewrites.beforeFiles.find(r => r.source === "/rank")!, kept = (await config.headers!()).find(h => h.source === "/rank")!;
+  expect(rule.destination).toBe("/rank?mine=1");
+  // Whatever is not rewritten may be stored, so the two conditions have to be the same one.
+  expect(kept.missing).toEqual(rule.has);
+  const known = (cookie: string) => new RegExp(`^${rule.has![0].value}$`).test(cookie);
+  for (const cookie of ["priors:mix=a", "x=1; priors%3Amix=a", "__session=t", "__session_ab=t", "__client_uat=17664", "y=2; __client_uat_ab=1"]) expect({ cookie, known: known(cookie) }).toEqual({ cookie, known: true });
+  for (const cookie of ["", "__client_uat=0", "priors:mixture=1", "ph_x=1"]) expect({ cookie, known: known(cookie) }).toEqual({ cookie, known: false });
+});

@@ -9,9 +9,10 @@ export const metadata = pageMeta({ title: "AI index scoring methods", descriptio
 
 export default async function Page() {
   const d = await scoringData();
+  if (!d) throw new Error("Model data is temporarily unavailable."); // thrown, so the CDN never keeps it
   return <main className="min-h-screen">
     <SiteHeader />
-    {d ? <ScoringArticle d={d} /> : <p className="p-8 text-ink-2">Model data is temporarily unavailable.</p>}
+    <ScoringArticle d={d} />
     <SiteFooter />
   </main>;
 }

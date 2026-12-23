@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
-import { IconArrowsSort, IconChartPie, IconCheck, IconChevronDown, IconPencil, IconPlus, IconRestore, IconX } from "@tabler/icons-react";
+import { IconArrowsSort, IconChartPie, IconCheck, IconPencil, IconPlus, IconRestore, IconX } from "@tabler/icons-react";
 import type { Snapshot } from "@/data/types";
 import { computeIndex, PAGE_VIEW, rankingRows, type IndexConfig } from "@/engine";
 import { isPristineDefault, scoreSource } from "@/lib/default-index";
@@ -11,6 +11,7 @@ import { LabLogo } from "./LabLogo";
 import { openCopyOf, tabPageKey, type PageMixes } from "@/lib/page-mixes";
 import { PREFERRED } from "@/onboarding/quality";
 import { Recommended } from "./IndexTip";
+import { MixLabel } from "./MixName";
 import { useDismiss, useKeepOnScreen } from "./use-popover";
 import "./mix-menu.css";
 
@@ -129,13 +130,9 @@ function MixPanel({ snapshot, indices, active, mixOpen, openMix, published = NO_
 export function MixMenu({ onOpen, ...props }: MenuProps & { onOpen?: () => void }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null);
-  const name = props.active.name, cut = name.lastIndexOf(" ") + 1, head = name.slice(0, cut), tail = name.slice(cut);
   return <div ref={box} className="relative inline-block max-w-full">
     <button ref={trigger} type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => { setOpen(!open); onOpen?.(); }}
-      className="mix-menu-trigger" title="Switch index, or rename or add a mix">
-      {/* The chevron stays on the line with the name's last word, however the title wraps. */}
-      {head}<span className="whitespace-nowrap">{tail}<span className="mix-menu-chevron"><IconChevronDown size={18} stroke={2} aria-hidden="true" /></span></span>
-    </button>
+      className="mix-menu-trigger" title="Switch index, or rename or add a mix"><MixLabel name={props.active.name} /></button>
     {open && <MixPanel {...props} anchor={box} onClose={(restore) => { setOpen(false); if (restore) trigger.current?.focus(); }} />}
   </div>;
 }

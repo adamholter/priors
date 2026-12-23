@@ -2,6 +2,7 @@
 import { RankColumns, type ColumnRow } from "./RankColumns";
 import type { Lab } from "@/data/types";
 import type { IndexConfig } from "@/engine";
+import { MixName } from "./MixName";
 import { SiteFooter } from "./SiteFooter";
 import { SiteHeader } from "./SiteHeader";
 import { memo, useEffect, useRef } from "react";
@@ -28,7 +29,7 @@ export interface RankingPreview { name: string; si: boolean; rows: ColumnRow[]; 
 function Preview({ name, si, rows, labs, showEffort }: RankingPreview) {
   const listRef = useRef<HTMLDivElement>(null);
   return <section className="dp-board min-w-0" data-ranking-preview>
-    <div id="rankings"><h1>{name}</h1></div>
+    <div id="rankings"><h1><MixName name={name} /></h1></div>
     <div className="source-line mb-3 min-h-7">{si ? "Singularity Index" : "Artificial Analysis"}</div>
     <RankColumns initial ranked={rows} rows={rows} labs={labs} limit={rows.length} expanded={false} onToggle={() => {}} showEffort={showEffort}
       href={(r) => `/models/${encodeURIComponent(r.model.id)}?r=${si ? "si" : "aa"}`} listRef={listRef} />

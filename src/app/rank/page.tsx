@@ -5,6 +5,7 @@ import { mergeImports } from "@/lib/import";
 import type { Profile } from "@/components/page/IndexPage";
 import { encodeIndex, encodeIndices, prettyQuery } from "@/lib/url";
 import { cookies } from "next/headers";
+import { MINE_PARAM } from "@/lib/known-visitor";
 import { loadMixLibrary, loadSnapshot } from "@/data/load";
 import { rankingEvidence } from "@/onboarding/evidence";
 import { Onboarding } from "@/onboarding/Onboarding";
@@ -20,12 +21,15 @@ export const dynamic = "force-dynamic";
 export const metadata = pageMeta({ title: "Rank AI models: build your own index", description: RANK_DESCRIPTION, path: "/rank", image: pageCard("rank", "Rank AI models head to head on Priors") });
 
 /** The ranking onboarding: how a visitor makes their own index. `/` is the data. */
-export default async function Rank() {
+export default async function Rank({ searchParams }: PageProps<"/rank">) {
   let snapshot = await loadSnapshot();
-  if (!snapshot) return <main className="p-10">No benchmark snapshot available.</main>;
-  let mix = savedMix((await cookies()).get(PRIORS_MIX_COOKIE)?.value, snapshot);
+  // Thrown, so the CDN never keeps a page without data.
+  if (!snapshot) throw new Error("No benchmark snapshot available.");
+  // Everyone else shares one copy (`KNOWN_VISITOR` in next.config.ts), so nothing of the visitor may be read for it.
+  const mine = !!(await searchParams)[MINE_PARAM];
+  let mix = mine ? savedMix((await cookies()).get(PRIORS_MIX_COOKIE)?.value, snapshot) : null;
   // A returning account may have no saved browser cookie on this device.
-  if (!mix && process.env.NEXT_PUBLIC_CONVEX_URL && process.env.CLERK_SECRET_KEY && process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
+  if (mine && !mix && process.env.NEXT_PUBLIC_CONVEX_URL && process.env.CLERK_SECRET_KEY && process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
     try {
       const { userId, getToken } = await auth();
       const token = userId ? await getToken({ template: "convex" }) : null;

@@ -12,9 +12,10 @@ export const metadata: Metadata = pageMeta({ title: "Claim a benchmark", descrip
 
 export default async function Page() {
   const snapshot = await loadSnapshot();
+  if (!snapshot) throw new Error("No benchmark snapshot available."); // thrown, so the CDN never keeps it
   return <PageTransition>
     <Stage title="Claim a benchmark" lead="If you made it, its page is yours to edit. Adam checks that it’s yours first." current="benchmarks">
-      <div className="min-h-[36vh]"><ClaimBenchmark items={snapshot ? claimItems(snapshot) : []} /></div>
+      <div className="min-h-[36vh]"><ClaimBenchmark items={claimItems(snapshot)} /></div>
     </Stage>
   </PageTransition>;
 }

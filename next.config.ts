@@ -2,6 +2,7 @@ import { coreVersion } from "./scripts/core-version";
 import type { NextConfig } from "next";
 import { storageHosts } from "./src/lib/avatar";
 import { CRAWLER_PARAM, FROM_BROWSER, FROM_CRAWLER } from "./src/lib/crawlers";
+import { KNOWN_VISITOR, MINE_PARAM } from "./src/lib/known-visitor";
 
 /** Pages that answer a crawler with a smaller body or an added summary, and every browser alike. */
 const CRAWLED = ["/", "/builder", "/labs/:id", "/models/:id", "/benchmarks/:id((?!claim$)[^/]+)"];
@@ -31,8 +32,10 @@ const nextConfig: NextConfig = {
   // there rather than from the build.
   async rewrites() {
     const crawlers = CRAWLED.flatMap(source => FROM_CRAWLER.map(who => ({ source, ...who, destination: `${source.replace(/\(.*/, "")}?${CRAWLER_PARAM}=1` })));
-    if (!process.env.VERCEL && process.env.PRIORS_CLOUDFLARE !== "1") return { beforeFiles: crawlers, afterFiles: [], fallback: [] };
-    return { beforeFiles: [...crawlers, { source: "/intro/:file([a-z0-9-]+\\.png)", destination: "https://raw.githubusercontent.com/adamholter/priors/data-live/public/intro/:file" }], afterFiles: [], fallback: [] };
+    // /rank opens on a visitor's own mix or page when it knows one. They get an address of their own, so the CDN's copy is only ever the plain page.
+    const mine = KNOWN_VISITOR.map(has => ({ source: "/rank", has: [has], destination: `/rank?${MINE_PARAM}=1` }));
+    if (!process.env.VERCEL && process.env.PRIORS_CLOUDFLARE !== "1") return { beforeFiles: [...crawlers, ...mine], afterFiles: [], fallback: [] };
+    return { beforeFiles: [...crawlers, ...mine, { source: "/intro/:file([a-z0-9-]+\\.png)", destination: "https://raw.githubusercontent.com/adamholter/priors/data-live/public/intro/:file" }], afterFiles: [], fallback: [] };
   },
   async redirects() {
     // Legacy routes and common URL guesses redirected cleanly.
@@ -55,6 +58,9 @@ const nextConfig: NextConfig = {
     const restorable = { key: "Cache-Control", value: "private, no-cache" };
     // Only a browser's copy of these is stored, and `rewrites()` sends crawlers to an address of their own, so neither is handed the other's.
     const shared = CRAWLED.map(source => ({ source, ...FROM_BROWSER, headers: [...kept(60), restorable] }));
+    // Rendered from the address and the public data alone, for every visitor alike.
+    const open = ["/compare", "/3d", "/priorsbench", "/methods/scoring", "/benchmarks/claim", "/models/:id/compare", "/support"].map(source => ({ source, headers: [...kept(60), restorable] }));
+    const rank = { source: "/rank", missing: KNOWN_VISITOR, headers: kept(60) };
     const site = [
       { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'none'; object-src 'none'" },
       { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
@@ -68,7 +74,7 @@ const nextConfig: NextConfig = {
       { key: "Cache-Control", value: "private, no-store" },
       { key: "Referrer-Policy", value: "no-referrer" },
     ] }));
-    return [{ source: "/:path*", headers: site }, ...noStore, ...shared, { source: "/labs", headers: [...kept(60), restorable] }, { source: "/subsidies", headers: kept(300) }, { source: "/explore", headers: kept(60) }, { source: "/models", headers: [...kept(60), restorable] }, { source: "/benchmarks", headers: [...kept(60), restorable] }, { source: "/sitemap", headers: kept(300) }, { source: "/logos/:file([a-z0-9-]+\\.(?:png|svg))", headers: [{ key: "Cache-Control", value: "public, max-age=86400, s-maxage=604800" }] }, { source: "/intro/:file([a-z0-9-]+\\.png)", headers: [{ key: "X-Content-Type-Options", value: "nosniff" }, { key: "Cache-Control", value: "public, max-age=300, s-maxage=300" }] }];
+    return [{ source: "/:path*", headers: site }, ...noStore, ...shared, ...open, rank, { source: "/labs", headers: [...kept(60), restorable] }, { source: "/subsidies", headers: kept(300) }, { source: "/explore", headers: kept(60) }, { source: "/models", headers: [...kept(60), restorable] }, { source: "/benchmarks", headers: [...kept(60), restorable] }, { source: "/sitemap", headers: kept(300) }, { source: "/logos/:file([a-z0-9-]+\\.(?:png|svg))", headers: [{ key: "Cache-Control", value: "public, max-age=86400, s-maxage=604800" }] }, { source: "/intro/:file([a-z0-9-]+\\.png)", headers: [{ key: "X-Content-Type-Options", value: "nosniff" }, { key: "Cache-Control", value: "public, max-age=300, s-maxage=300" }] }];
   },
   outputFileTracingIncludes: {
     // Page cards draw lab logos and the support page's photo (src/lib/og-kit.ts, og-pages.ts).
