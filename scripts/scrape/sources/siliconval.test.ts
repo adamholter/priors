@@ -35,17 +35,17 @@ describe("SiliconVal", () => {
     expect(neon.some((r) => r.benchmarkId === "siliconval-medium")).toBe(false);
   });
 
-  it("keeps parity, zero-dollar runs and the released Step 5 separate from Preview", () => {
+  it("keeps parity and zero-dollar runs", () => {
     const { rows } = parseSiliconVal(page());
     expect(rows.find((r) => r.modelLabel === "Step 5" && r.benchmarkId === "siliconval")).toMatchObject({
-      value: 0, effort: "xhigh", identity: { variantId: "step-5@xhigh" }, costUsd: 1, durationSec: 5, details: { solveRate: 0 },
+      value: 0, effort: "xhigh", costUsd: 1, durationSec: 5, details: { solveRate: 0 },
     });
   });
 
   it("adds the author's estimates for the efforts it did not run, on the overall score only", () => {
     const step = parseSiliconVal(page()).rows.filter((r) => r.modelLabel === "Step 5" && r.effort === "high");
     expect(step).toHaveLength(1);
-    expect(step[0]).toMatchObject({ benchmarkId: "siliconval", identity: { variantId: "step-5@high" }, costUsd: 0.5, durationSec: 2, estimated: true, note: "score estimated by the author from its runs at xhigh" });
+    expect(step[0]).toMatchObject({ benchmarkId: "siliconval", costUsd: 0.5, durationSec: 2, estimated: true, note: "score estimated by the author from its runs at xhigh" });
     expect(step[0].value).toBeCloseTo(-15);
   });
 

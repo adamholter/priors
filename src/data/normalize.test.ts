@@ -85,10 +85,23 @@ const cases: Record<string, [string, string, string | undefined][]> = {
     ["Astra 6.2 (max)", "gpt-6.2-astra", "max"],
     ["Luna 5.6", "gpt-5.6-luna", undefined],
     ["Terra 6.1 (max)", "gpt-6.1-terra", "max"],
-    // Subquadratic's Savant: LLM Chess writes the slug with its effort, GameFeel drops the version.
+    // Subquadratic's Savant: LLM Chess writes the slug with its effort, the Singularity Index drops the brand.
     ["subq-savant-1.4-high", "subq-savant-1.4", "high"],
     ["SubQ Savant 1.4", "subq-savant-1.4", undefined],
-    ["SubQ Savant", "subq-savant-1.4", undefined],
+    ["SubQ Savant 1.5", "aa-subq-savant-1-5", undefined],
+    ["Savant 1.5", "aa-subq-savant-1-5", undefined],
+    // StepFun's Step 5 and its preview are two models: boards that ran both score them apart.
+    ["Step 5", "step-5", undefined],
+    ["Step 5 (high)¹", "step-5", "high"],
+    ["Stepfun Step 5", "step-5", undefined],
+    ["Step 5 Preview (high)", "aa-step-5", "high"],
+    // Boards that respell a model already in the catalog.
+    ["Quasar 1.2 358B (max)", "aa-quasar-1-2-358b", "max"],
+    ["Midm K 3.0 Pro", "aa-midm-k-3-0-pro", undefined],
+    ["Solar Mini 4.5", "aa-solar-mini-4-5", undefined],
+    ["MAI-Code-2.1", "aa-mai-code-2-1", undefined],
+    ["glm-5p4", "glm-5.4", undefined],
+    ["bytedance-seed/seed-2-1-turbo", "seed-2.1-turbo", undefined],
   ],
   "reads each family's plain id, and keeps the id a model was first listed under": [
     ["Kimi K2.6", "kimi-k2.6", undefined],
