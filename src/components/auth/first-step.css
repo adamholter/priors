@@ -1,0 +1,23 @@
+/* The first step of Clerk's sign-in form at the size and place Clerk draws it (`FirstStep.tsx`), so nothing moves when Clerk's own arrives. */
+.sign-in-slot { display: grid; width: 400px; max-width: calc(100vw - 40px); min-height: 387px; }
+.sign-in-slot > * { grid-area: 1 / 1; min-width: 0; }
+.sign-in-slot[data-waiting] > :last-child { visibility: hidden; }
+.first-step { align-self: start; border-radius: 8px; background: color-mix(in srgb, var(--ink) 3.5%, var(--white)); box-shadow: 0 5px 15px color-mix(in srgb, var(--shadow) 35%, transparent), 0 15px 35px -5px var(--shadow), 0 0 0 1px color-mix(in srgb, var(--ink) 7%, transparent); font-size: 13px; line-height: 18px; color: var(--ink); }
+.first-step-card { display: grid; margin: -1px; padding: 32px 40px; border-radius: 6px; background: var(--white); box-shadow: 0 0 2px color-mix(in srgb, var(--ink) 8%, transparent), 0 1px 2px color-mix(in srgb, var(--ink) 6%, transparent); }
+.first-step h1 { margin-bottom: 32px; font: 700 17px/24px var(--font-sans); letter-spacing: normal; text-align: center; }
+.first-step-card > button { display: flex; align-items: center; justify-content: center; height: 32px; border-radius: 4px; font-weight: 500; }
+.first-step-google { gap: 12px; color: color-mix(in srgb, var(--ink) 62%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 9%, transparent), 0 2px 3px -1px color-mix(in srgb, var(--ink) 8%, transparent); }
+.first-step-google img { transform: scale(1.14); }
+.first-step-google:hover { background: color-mix(in srgb, var(--ink) 3%, transparent); }
+.first-step-or { display: flex; align-items: center; gap: 16px; margin: 24px 0; color: color-mix(in srgb, var(--ink) 65%, transparent); }
+.first-step-or::before, .first-step-or::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.first-step label { justify-self: start; margin-bottom: 8px; font-weight: 500; }
+.first-step input { width: 100%; height: 32px; padding: 7px 12px; border: 0; border-radius: 4px; background: var(--white); color: var(--ink); font: inherit; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent); }
+:root[data-theme="dark"] .first-step input { background: var(--bone); }
+.first-step input::placeholder { color: color-mix(in srgb, var(--ink) 62%, transparent); }
+.first-step input:focus-visible { outline: 2px solid var(--indigo); outline-offset: 1px; }
+.first-step-card > .first-step-next { gap: 4px; margin-top: 32px; background: linear-gradient(color-mix(in srgb, white 11%, var(--indigo-fill)), var(--indigo-fill)); color: var(--on-accent); box-shadow: 0 0 0 1px var(--indigo-fill), 0 2px 3px color-mix(in srgb, var(--ink) 20%, transparent); }
+.first-step-next svg { opacity: .62; }
+.first-step [role="alert"] { margin-top: 16px; color: var(--danger); }
+.first-step [role="alert"] button { text-decoration: underline; }
+.first-step-foot { padding: 17px 32px 15px; font-size: 12px; font-weight: 500; line-height: 16px; text-align: center; color: color-mix(in srgb, var(--ink) 65%, transparent); }
