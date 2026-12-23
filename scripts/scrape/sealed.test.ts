@@ -1,9 +1,10 @@
 import { createCipheriv, createHash, randomBytes } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { bodyHash, noiseIn, sha, type Input } from "./fetch-record";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { bodyFile, bodyHash, inputKey, noiseIn, sha, type Input } from "./fetch-record";
 import { Prober } from "./probe";
-import { replayFrom } from "./source-run";
+import { bodiesDir, replayFrom } from "./source-run";
 import type { SourceState } from "./source-cache";
 import { SEAL_KEY, sealKeys, unseal } from "./sealed";
 import { PERSONALITY_PAIR } from "./sources/aa-personality";
@@ -79,5 +80,28 @@ describe("sealed files (Artificial Analysis)", () => {
     const [pg, file] = [replay(PAGE), replay(FILE)];
     expect(pg?.same && pg.body.equals(page(now.key))).toBe(true);
     expect(file?.same && unseal(file.body, sealKeys(pg!.body.toString()).get("/data/d90d35643f1066f1.txt")!).toString()).toBe(data);
+  });
+});
+
+describe("sealed files replayed after a CDN 304", () => {
+  it("does not hand over a kept file that the key its page names now cannot open", async () => {
+    const data = "{}", before = seal(data), now = seal(data);
+    const inputs = recorded(page(before.key), data);
+    const dir = bodiesDir("aa-sealed-cdn-test");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(bodyFile(dir, inputKey(inputs[1])), before.body);
+    inputs[1].etag = "W/\"old\"";
+    // The page renders now under a new key; the file's conditional ask is answered 304 by a CDN still holding the old sealing.
+    const p = new Prober(undefined, async (u) => u.pathname === "/models" ? { status: 200, headers: {}, body: page(now.key) } : { status: 304, headers: {}, body: Buffer.alloc(0) });
+    await p.source(inputs);
+    const replay = replayFrom({ id: "aa-sealed-cdn-test", inputs, unprobeable: [] } as unknown as SourceState, (i) => p.answer(i), () => false)!;
+    expect(replay(PAGE)?.body.equals(page(now.key))).toBe(true);
+    expect(replay(FILE)).toBeUndefined();
+    // When the page names the key the kept file opens with, the kept file is used.
+    const q = new Prober(undefined, async (u) => u.pathname === "/models" ? { status: 200, headers: {}, body: page(before.key) } : { status: 304, headers: {}, body: Buffer.alloc(0) });
+    await q.source(inputs);
+    const again = replayFrom({ id: "aa-sealed-cdn-test", inputs, unprobeable: [] } as unknown as SourceState, (i) => q.answer(i), () => false)!;
+    expect(again(FILE)?.body.equals(before.body)).toBe(true);
+    rmSync(dir, { recursive: true, force: true });
   });
 });

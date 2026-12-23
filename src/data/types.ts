@@ -297,8 +297,9 @@ export interface ScrapeContext {
   fetchText(url: string, init?: RequestInit): Promise<string>;
   fetchJson<T = unknown>(url: string, init?: RequestInit): Promise<T>;
   /** Render a page in headless Chromium and return the HTML after network idle, or run a callback. */
-  /** `waitUntil` defaults to "networkidle"; pass "domcontentloaded" for pages that never go idle. */
-  withPage<T>(url: string, fn: (page: import("playwright").Page) => Promise<T>, opts?: { waitUntil?: "load" | "domcontentloaded" | "networkidle" }): Promise<T>;
+  /** `waitUntil` defaults to "networkidle"; pass "domcontentloaded" for pages that never go idle. `record: false` leaves what the
+   *  page loads out of the run's recording (and skips waiting for its bodies): for pages the source's `watchUrls` leaves out anyway. */
+  withPage<T>(url: string, fn: (page: import("playwright").Page) => Promise<T>, opts?: { waitUntil?: "load" | "domcontentloaded" | "networkidle"; record?: boolean }): Promise<T>;
   now: string;
   log(msg: string): void;
 }

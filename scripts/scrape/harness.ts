@@ -55,7 +55,7 @@ export function makeContext(sourceId: string, log = (m: string) => console.log(`
       const browser = await sharedBrowser();
       const context = await browser.newContext({ userAgent: UA, viewport: { width: 1440, height: 1200 } });
       // What the page loads is recorded like a fetch (fetch-record.ts), so a later run can ask those addresses again instead of opening a browser.
-      const rec = currentRecording(), seen: Promise<void>[] = [];
+      const rec = opts?.record === false ? undefined : currentRecording(), seen: Promise<void>[] = [];
       if (rec) {
         context.on("response", (res) => {
           const req = res.request();

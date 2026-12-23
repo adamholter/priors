@@ -10,6 +10,7 @@ import { bodyFile, bodyHash, firstDifference, inputKey, recording, type Input, t
 import { makeContext, saveRaw } from "./harness";
 import type { ProbeResult } from "./probe";
 import { cacheDir, recordScrape, type CacheState, type Fresh, type SourceState } from "./source-cache";
+import { unseal } from "./sealed";
 
 /** In the job's bundle (bundle.mjs) every source file is a lazily loaded chunk listed here; from a checkout they are read from disk. */
 declare global { var __PRIORS_SOURCES__: Record<string, () => Promise<unknown>> | undefined; var __PRIORS_CODE__: { sources: Record<string, string>; build: string } | undefined }
@@ -72,6 +73,12 @@ export const bodiesDir = (id: string) => path.join(cacheDir(), "bodies", id);
 export function replayFrom(s: SourceState, answer: (i: Input) => ProbeResult | undefined, immutable: (url: string) => boolean): NonNullable<Recording["replay"]> | undefined {
   if (s.watching?.length || s.live || !s.inputs.length || s.unprobeable.length) return undefined;
   const byKey = new Map(s.inputs.filter((i) => !i.page).map((i) => [inputKey(i), i])), dir = bodiesDir(s.id);
+  // The keys the source's pages name now (sealed.ts), from the bodies their probe brought; asked once, when a sealed file needs one.
+  let keys: Map<string, string> | undefined;
+  const keyNow = (url: string) => {
+    keys ??= new Map(s.inputs.filter((i) => !i.sealed).flatMap((i) => [...(answer(i)?.keys ?? [])]));
+    try { return keys.get(new URL(url).pathname); } catch { return undefined; }
+  };
   return (key) => {
     const i = byKey.get(key);
     if (!i) return undefined;
@@ -90,6 +97,10 @@ export function replayFrom(s: SourceState, answer: (i: Input) => ProbeResult | u
     try { body = readFileSync(bodyFile(dir, key)); } catch { return undefined; }
     // A sealed file's hash is of what it holds, which takes its page's key to see: a 304 said it is the file kept.
     if (!i.sealed && bodyHash(body, i.strip) !== i.hash) return undefined;
+    // But a page that came now may name a new key, and a 304 may come from the publisher's CDN, which still holds the file
+    // sealed under the old one (2026-12-22: Artificial Analysis failed 16 h on "unable to authenticate data"). The kept file
+    // is handed over only if the key the page names now opens it; otherwise the scrape asks for the file itself.
+    if (i.sealed) { const k = keyNow(i.url); if (k) { try { unseal(body, k); } catch { return undefined; } } }
     return { status: 200, body, etag: i.etag, lastModified: i.lastModified, mime: i.mime, stored: true } satisfies Replayed;
   };
 }

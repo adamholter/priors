@@ -105,7 +105,14 @@ export async function runJob(o: JobOptions = {}): Promise<{ exit: number; ledger
     if (!m) return;
     const replay = was && p && verdicts.get(id)?.verdict === "changed" ? R.replayFrom(was, (i) => p.answer(i), immutableUrl) : undefined;
     const lines: string[] = [];
-    const out = await R.scrapeOne(m.src, m.file, date, state, (l) => lines.push(l), undefined, replay);
+    let out = await R.scrapeOne(m.src, m.file, date, state, (l) => lines.push(l), undefined, replay);
+    // A read from this run's answers that failed is read once more from the site itself: the answers may not fit together
+    // (a page and a file from two renders), and a source must not stay failing on what only the replay got wrong.
+    if (out.error && out.replayed) {
+      say(`[${id}] failed from the run's answers (${out.error.slice(0, 120)}); reading it from the site`);
+      lines.length = 0; sent += out.sent ?? 0; reread += out.replayed ?? 0;
+      out = await R.scrapeOne(m.src, m.file, date, state, (l) => lines.push(l));
+    }
     outs.set(id, out);
     sent += out.sent ?? 0; reread += out.replayed ?? 0;
     if (out.changed && !out.error) lines.forEach((l) => say(`[${id}] ${l}`));

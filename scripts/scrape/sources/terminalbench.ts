@@ -138,17 +138,25 @@ const source: Source = {
       notes.push(`${f.version} (frozen): ${frozenRows.length} rows`);
     }
 
-    // ---- older versions on Harbor Hub (client rendered)
-    for (const old of OLDER) {
+    // ---- older versions on Harbor Hub (client rendered). Both pages at once and left out of the recording: `watchUrls` drops
+    // what they load anyway, and the recording waited up to 15 s a page for bodies that never came (40 s a read in the job).
+    const tables = await Promise.all(OLDER.map(async (old) => {
       const url = `${HUB}/datasets/${old.hubPath}?tab=leaderboard`;
       try {
-        const table = await ctx.withPage(url, async (page) => {
+        return { old, url, table: await ctx.withPage(url, async (page) => {
           await page.waitForSelector("table tbody tr", { timeout: 60_000, state: "attached" });
           return page.$$eval("table", (tables) => tables.map((t) => ({
             headers: Array.from(t.querySelectorAll("thead th")).map((th) => (th.textContent ?? "").trim()),
             rows: Array.from(t.querySelectorAll("tbody tr")).map((tr) => Array.from(tr.querySelectorAll("td")).map((td) => (td.textContent ?? "").replace(/\s+/g, " ").trim())),
           })));
-        });
+        }, { record: false }) };
+      } catch (e) { return { old, url, error: e }; }
+    }));
+    for (const got of tables) {
+      const { old, url } = got;
+      try {
+        if ("error" in got) throw got.error;
+        const table = got.table;
         raw[`${old.slug}-table.json`] = JSON.stringify(table, null, 2);
         const t = table.find((x) => x.headers.some((h) => /accuracy/i.test(h)));
         if (!t) throw new Error("no accuracy table");
