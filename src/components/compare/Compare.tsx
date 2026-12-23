@@ -2,13 +2,14 @@
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import type { Snapshot } from "@/data/types";
-import { biggestGaps, mixRows, pairUp, topOverlap, type Placed } from "@/lib/compare";
+import type { Placed } from "@/lib/compare";
 import { compareUrl } from "@/lib/compare-ref";
 import { prettyQuery, encodeIndex } from "@/lib/url";
 import { track } from "@/lib/analytics";
 import { LabLogo } from "../LabLogo";
 import { markColor, useChartPalette } from "../chart/echarts";
-import { rankSide, type Choice } from "./choice";
+import type { Choice } from "./choice";
+import { compareModel, type CompareModel } from "./model";
 import { SidePicker, type Sources } from "./SidePicker";
 import { WhyDiffer } from "./WhyDiffer";
 import "./compare.css";
@@ -22,22 +23,19 @@ export const compareHref = (a?: Choice, b?: Choice, opts: { top?: number; same?:
 export type Logo = (labId: string, size?: number) => ReactNode;
 
 /** The two rankings as a face-off: the page splits down the middle, one ranking per half, with lines across the seam and, under them, the models that moved and why. */
-export function Compare({ snapshot, a, b, onA, onB, sources, top, onTop, same, onSame, onSwap, labs, note }: {
-  snapshot: Snapshot; a?: Choice; b?: Choice; onA: (c: Choice) => void; onB: (c: Choice) => void; sources: Sources;
-  top: number; onTop: (n: number) => void; same: boolean; onSame: (v: boolean) => void; onSwap: () => void; labs: Map<string, string>;
+export function Compare({ snapshot, model, a, b, onA, onB, sources, top, onTop, same, onSame, onSwap, note, loading }: {
+  snapshot: Snapshot | null; /** The comparison as the server made it, until the dataset is here. */ model?: CompareModel; a?: Choice; b?: Choice; onA: (c: Choice) => void; onB: (c: Choice) => void; sources: Sources;
+  top: number; onTop: (n: number) => void; same: boolean; onSame: (v: boolean) => void; onSwap: () => void;
   /** Why a side was filled in for the visitor, when it was. */
   note?: ReactNode;
+  /** Stands in for a comparison that needs the dataset. */
+  loading: ReactNode;
 }) {
-  const c = useMemo(() => {
-    if (!a || !b) return undefined;
-    const sa = rankSide(snapshot, a), sb = rankSide(snapshot, b);
-    const { a: pa, b: pb, pairs } = pairUp(sa.placed, sb.placed, same);
-    const n = Math.min(top, Math.max(pa.length, pb.length));
-    return { pa, pb, n, overlap: topOverlap(pa, pb, n), gap: biggestGaps(pairs, 1, 3, n)[0], mix: mixRows(sa.result.benchmarks, sb.result.benchmarks), byId: new Map(pairs.map((p) => [p.modelId, p])) };
-  }, [snapshot, a, b, top, same]);
+  const c = useMemo(() => a && b && (snapshot ? compareModel(snapshot, a, b, top, same) : model), [snapshot, model, a, b, top, same]);
+  const byId = useMemo(() => new Map(c?.pairs.map((p) => [p.modelId, p])), [c]);
   const pal = useChartPalette();
-  const labName = useMemo(() => new Map(snapshot.labs.map((l) => [l.id, l.name])), [snapshot]);
-  const logo: Logo = (labId, size = 18) => <LabLogo lab={labId} name={labName.get(labId) ?? labId} color={markColor(labs.get(labId), pal, labId)} size={size} />;
+  const labs = useMemo(() => new Map(c?.labs.map((l) => [l.id, l])), [c]);
+  const logo: Logo = (labId, size = 18) => <LabLogo lab={labId} name={labs.get(labId)?.name ?? labId} color={markColor(labs.get(labId)?.color, pal, labId)} size={size} />;
   return <div className="cmp">
     <div className="cmp-split">
       <div className="cmp-in">
@@ -48,7 +46,7 @@ export function Compare({ snapshot, a, b, onA, onB, sources, top, onTop, same, o
           </button>
           <div className="cmp-pick cmp-pick-b"><SidePicker tone="b" label="Second ranking" value={b} sources={sources} onPick={onB} /></div>
         </div>
-        {!c ? <Empty a={a} b={b} /> : <>
+        {!c ? a && b ? loading : <Empty a={a} b={b} /> : <>
           <div className="cmp-center">
             {note}
             <Summary c={c} />
@@ -57,9 +55,9 @@ export function Compare({ snapshot, a, b, onA, onB, sources, top, onTop, same, o
               <label className="cmp-check"><input type="checkbox" className="accent-indigo" checked={same} onChange={(e) => onSame(e.target.checked)} />Same models only</label>
             </div>
           </div>
-          <Board pa={c.pa} pb={c.pb} n={c.n} byId={c.byId} logo={logo} />
+          <Board pa={c.pa} pb={c.pb} n={c.n} byId={byId} logo={logo} />
           <h2 className="cmp-h2">Why they differ</h2>
-          <WhyDiffer rows={c.mix} snapshot={snapshot} a={a!} b={b!} pa={c.pa} pb={c.pb} top={c.n} logo={logo} />
+          <WhyDiffer c={c} a={a!} b={b!} logo={logo} />
         </>}
       </div>
     </div>

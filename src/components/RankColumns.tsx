@@ -159,8 +159,8 @@ export function RankColumns<R extends ColumnRow>({ initial, ranked, rows, labs, 
       title={`${base} · ${name}${note ? ` · ${note}` : ""}${tie ? ` · Tied at ${tie.text}` : ""}`} aria-label={`${r.rank}. ${base}, ${name}${isNew ? ", new" : ""}, ${score}${extra ? `, cost per task ${extra[0]}, time per task ${extra[1]}` : ""}${tie ? `, tied for rank ${tie.first}` : ""}${delta ? `, ${delta > 0 ? "up" : "down"} ${Math.abs(delta)} since weight edit` : ""}`}
       style={initial ? undefined : { width: col, height: listH, transform: `translateX(${i * col}px)` }}>
       <span className="cl-plot" style={initial ? undefined : { height: top + plot }}>
-        <span className="num cl-sc" style={{ bottom: initial ? `calc(${share(r) * 90}% + 4px)` : h + 4 }}>{score}</span>
-        <i className="cl-bar" style={{ height: initial ? `${share(r) * 90}%` : h, background: fill }} />
+        <span className="num cl-sc" style={{ bottom: initial ? `calc((100% - var(--top)) * ${share(r)} + 4px)` : h + 4 }}>{score}</span>
+        <i className="cl-bar" style={{ height: initial ? `calc((100% - var(--top)) * ${share(r)})` : h, background: fill }} />
       </span>
       <span className="cl-foot">
         <span className="cap cl-rk">{tieLabel(tie, r.rank)}{delta !== 0 && <span className="cl-move" data-up={delta > 0 || undefined} data-fade={movement?.fading || undefined}>{delta > 0 ? "↑" : "↓"}{Math.abs(delta)}</span>}</span>

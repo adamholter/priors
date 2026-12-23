@@ -26,6 +26,9 @@ import { Rankings } from "./Rankings";
 import { ParetoChart } from "./chart/ParetoChart";
 import { ChartPaletteContext, useChartPalette, useLabColor } from "./chart/echarts";
 import { useBuilderSize, useMedia } from "./builder-size";
+import { PLOT_HEIGHT } from "./chart/builder-sizes";
+import { ChartSectionPreview, PlotPreviewContext } from "./chart/PlotPreview";
+import type { ChartPreview } from "@/lib/chart-preview";
 import { RankMovement, useRankMovement } from "./rank-movement";
 import { RankColumns } from "./RankColumns";
 import { MixDrawer, useMixComparison } from "./MixDrawer";
@@ -370,25 +373,26 @@ function NearFrontier({ b }: { b: BuilderModel }) {
   return null;
 }
 
-function BuilderCharts({ b, height }: { b: ChartsModel; height: number }) {
+function BuilderCharts({ b, height, preview }: { b: ChartsModel; height: number; preview?: ChartPreview }) {
   // Let the ranking paint before mounting the chart controls and drawing the plot.
   const [charts, setCharts] = useState(false);
   useEffect(() => {
     const frame = requestAnimationFrame(() => startTransition(() => setCharts(true)));
     return () => cancelAnimationFrame(frame);
   }, []);
-  return charts ? <ChartTabs clientOnly b={b} height={height} /> : <ChartSkeleton />;
+  if (!charts) return preview ? <ChartSectionPreview preview={preview} /> : <ChartSkeleton />;
+  return <PlotPreviewContext value={preview}><ChartTabs clientOnly b={b} height={height} /></PlotPreviewContext>;
 }
 
 /** The data page: the ranking as upright columns, then one chart at a time under its name, with the mix in a drawer. */
-export function Builder({ snapshot: base, initialIndices }: { snapshot: Snapshot; initialIndices: IndexConfig[] }) {
+export function Builder({ snapshot: base, initialIndices, chart }: { snapshot: Snapshot; initialIndices: IndexConfig[]; /** The default mix's cost chart, already on screen. */ chart?: ChartPreview }) {
   const b = useBuilder(base, initialIndices);
   const wide = useMedia("(min-width: 1024px)");
   return (
     <BuilderFrame b={b} className={b.mixOpen ? (wide ? "mix-beside" : "mix-sheet-open") : undefined}>
       <main className="dp-main">
         <section className="dp-board"><RankMovement.Provider value={b.comparison.original ? null : b.movement.value}><Leaderboard b={b} list={RankColumns} limit={20} /></RankMovement.Provider>{!b.comparison.original && <NearFrontier b={b} />}</section>
-        <BuilderCharts b={b} height={wide ? 580 : 420} />
+        <BuilderCharts b={b} height={wide ? PLOT_HEIGHT.wide : PLOT_HEIGHT.phone} preview={wide && b.pristine ? chart : undefined} />
         <MixDrawer b={b} wide={wide} />
         {b.removalToast}
       </main>

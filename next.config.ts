@@ -33,7 +33,9 @@ const nextConfig: NextConfig = {
   async rewrites() {
     const crawlers = CRAWLED.flatMap(source => FROM_CRAWLER.map(who => ({ source, ...who, destination: `${source.replace(/\(.*/, "")}?${CRAWLER_PARAM}=1` })));
     // /rank opens on a visitor's own mix or page when it knows one. They get an address of their own, so the CDN's copy is only ever the plain page.
-    const mine = KNOWN_VISITOR.map(has => ({ source: "/rank", has: [has], destination: `/rank?${MINE_PARAM}=1` }));
+    // /compare and /3d open on it too when the address names no ranking: a known visitor's copy leaves out the starter the others get.
+    const mine = KNOWN_VISITOR.flatMap(has => [{ source: "/rank", has: [has], destination: `/rank?${MINE_PARAM}=1` },
+      ...["/compare", "/3d"].map(source => ({ source, has: [has], missing: ["a", "b"].map(key => ({ type: "query" as const, key })), destination: `${source}?${MINE_PARAM}=1` }))]);
     if (!process.env.VERCEL && process.env.PRIORS_CLOUDFLARE !== "1") return { beforeFiles: [...crawlers, ...mine], afterFiles: [], fallback: [] };
     return { beforeFiles: [...crawlers, ...mine, { source: "/intro/:file([a-z0-9-]+\\.png)", destination: "https://raw.githubusercontent.com/adamholter/priors/data-live/public/intro/:file" }], afterFiles: [], fallback: [] };
   },

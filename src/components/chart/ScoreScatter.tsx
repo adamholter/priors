@@ -8,7 +8,7 @@ import { clampSize, decodeEditor, encodeEditor, type EditorState } from "@/lib/e
 import { chartLinkUrl } from "@/lib/highlight-link";
 import type { ECharts, EChartsOption } from "echarts";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import type { Lab } from "@/data/types";
 import { DARK_PALETTE, LIGHT_PALETTE, markColor, useChartPalette, useEChart } from "./echarts";
@@ -27,6 +27,7 @@ import { scatterOption, leaderLine, frontierOf, pointOf, featuredPoints, guidePo
 import { keptNames, reportChartNames } from "./chart-names";
 import { gridRect } from "./chart-key-geometry";
 import { NoRoomNote } from "./NoRoomNote";
+import { PlotPreview, PlotPreviewContext } from "./PlotPreview";
 import { dimColor, textSize, type ChartPalette } from "./theme-tokens";
 import { IconX } from "@tabler/icons-react";
 import { labelScale } from "./label-size";
@@ -294,6 +295,8 @@ export function ScoreScatter(props: ScatterProps) {
   // Merge mode retains the previous graphic order even when the data array is reordered.
   // The chart library arrives after the first render; the label pass below has to run again once it has.
   const [mounted, setMounted] = useState(0);
+  // The builder's server drawing stands in until ECharts has drawn the same points.
+  const drawing = useContext(PlotPreviewContext), preview = !bare && drawing && !mounted && drawing.points === shown.map((p) => p.r.variant.id).sort().join(",") ? drawing : undefined;
   const { ref, chart } = useEChart(option, [option], (c) => {
     handle.current = c; setMounted((n) => n + 1);
     c.on("click", (e) => { const d = pointOf(e.data); if (d) pick.current(d); });
@@ -305,7 +308,7 @@ export function ScoreScatter(props: ScatterProps) {
       const event = e.event?.event as MouseEvent | undefined;
       if (d && event) { event.preventDefault(); event.stopPropagation(); contextPick.current(d, event.clientX, event.clientY); }
     });
-  }, true);
+  }, true, !!preview);
   // A touch has no mouseout: a tap anywhere outside the plot (page text, the title, another chart) closes the card, and a tap on the card itself or the plot is the chart's own.
   const open = !!(pinned || hover);
   useEffect(() => {
@@ -654,6 +657,7 @@ export function ScoreScatter(props: ScatterProps) {
       <div className={`relative ${expand.expanded ? "flex-1 min-h-0" : ""}`} style={zoom.surface}>
         {zoom.enabled && <span id={gestureHint} className="sr-only">Drag to zoom. Hold Control, Command or Shift and drag to select models.</span>}
         <div ref={ref} role="img" aria-label={aria} aria-describedby={zoom.enabled ? gestureHint : undefined} data-points={shown.map((p) => p.r.variant.id).sort().join(",")} data-zoomed={zoom.enabled ? String(zoom.zoomed) : undefined} tabIndex={0} onContextMenu={onContextMenu} onKeyDown={context.onKeyDown} style={{ width: "100%", height: expand.expanded ? "100%" : bare ? height : Math.round(height * (pal.size?.height ?? 1)), overflow: "hidden", position: "relative", isolation: "isolate", visibility: split ? "hidden" : undefined }} />
+        {preview && <div className="absolute inset-0 pointer-events-none"><PlotPreview preview={preview} /></div>}
         {!bare && !fallen?.size && <RankingSpotlight chart={chart} points={shown} labs={labs} pal={pal} links={view.links} dotScale={view.dotScale} />}
         {split && props.shot && <div className="absolute inset-0"><SplitPlot pts={shown} labs={labs} better={better} scale={scale === "log" ? "log" : "linear"} view={view} formatX={formatX} formatValue={formatValue} xName={xName} starred={hlItems} width={props.shot.width} height={height} svgRef={props.shot.svg} /></div>}
         {scaleMorph && <ScaleMorphLayer key={scaleMorph.run} {...scaleMorph} onDone={() => setScaleMorph(null)} />}

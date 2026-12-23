@@ -24,7 +24,7 @@ export function useLabColor() {
 }
 
 /** Mounts an ECharts instance and keeps it in sync with `option` (merge mode, so transitions animate). */
-export function useEChart(option: EChartsOption, deps: unknown[] = [], onReady?: (chart: ECharts) => void, resetSeries = false) {
+export function useEChart(option: EChartsOption, deps: unknown[] = [], onReady?: (chart: ECharts) => void, resetSeries = false, /** The same chart is already on screen: draw over it at once instead of growing in. */ still = false) {
   const ref = useRef<HTMLDivElement>(null);
   const chart = useRef<ECharts | null>(null);
   const pal = useChartPalette(), grid = useChartGrid(pal), theme = themeSpec(pal, undefined, grid).name;
@@ -46,7 +46,7 @@ export function useEChart(option: EChartsOption, deps: unknown[] = [], onReady?:
       chart.current = c;
       drawn.current = true;
       onReady?.(c);
-      c.setOption(window.matchMedia("(prefers-reduced-motion: reduce)").matches ? { ...latest.current, animation: false } : latest.current);
+      c.setOption(still || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? { ...latest.current, animation: false } : latest.current);
       mountedOption.current = latest.current;
       // The first observation also fires at the size ECharts just measured.
       const ro = new ResizeObserver(([entry]) => {

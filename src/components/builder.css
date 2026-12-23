@@ -74,7 +74,15 @@
 /* Native model links and proportional bars until the editable ranking measures its container. */
 .cl-track[data-fluid] { display: flex; }
 .cl-track[data-fluid] .cl-col { position: relative; flex: 1 0 76px; }
-.cl-track[data-fluid] .cl-plot { height: calc(300px * var(--t) + 26px); }
+.cl-track[data-fluid] { --top: calc(18px * var(--t) + 8px); }
+.cl-track[data-fluid] .cl-plot { height: calc(300px * var(--t) + var(--top)); }
+.cl-track[data-fluid] .cl-foot { padding-bottom: 6px; }
+/* The sizes the ranking measures its way to in a laptop window or wider, so nothing under it moves when it takes over. */
+@media (min-width: 1024px) {
+  .cl-track[data-fluid] .cl-name { font-size: calc(12px * var(--t)) !important; min-height: calc(30px * var(--t)) !important; }
+  .cl-track[data-fluid] .cl-foot > .lab-logo { width: round(calc(22px * var(--t)), 1px) !important; height: round(calc(22px * var(--t)), 1px) !important; }
+  [data-ranking-preview] .source-line { margin-bottom: 14px; }
+}
 .cl-track[data-fluid] .cl-word { white-space: normal; overflow-wrap: anywhere; }
 @media (max-width: 639.98px) { .cl-track[data-fluid] .cl-plot { height: 174px; } }
 .dp-near { margin-top: 10px; }
