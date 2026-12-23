@@ -5,6 +5,9 @@ import { isMark } from "@/lib/publish-intent";
 import { inAppBrowser } from "@/lib/in-app-browser";
 import { InAppNotice } from "./InAppNotice";
 
+// This page always needs Clerk: fetch its layer with the page, not after it has mounted.
+if (typeof window !== "undefined") void import("./ClerkLayer").catch(() => {});
+
 const noSubscribe = () => () => {};
 
 /** Where Clerk's sign-in form appears, once its code arrives. Inside an app's built-in browser it says how to get out, and leaves Google off the form. */

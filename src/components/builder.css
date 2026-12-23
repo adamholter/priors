@@ -81,7 +81,7 @@
 @media (min-width: 1024px) {
   .cl-track[data-fluid] .cl-name { font-size: calc(12px * var(--t)) !important; min-height: calc(30px * var(--t)) !important; }
   .cl-track[data-fluid] .cl-foot > .lab-logo { width: round(calc(22px * var(--t)), 1px) !important; height: round(calc(22px * var(--t)), 1px) !important; }
-  [data-ranking-preview] .source-line { margin-bottom: 14px; }
+  [data-ranking-preview] .source-line { margin-bottom: 16px; }
 }
 .cl-track[data-fluid] .cl-word { white-space: normal; overflow-wrap: anywhere; }
 @media (max-width: 639.98px) { .cl-track[data-fluid] .cl-plot { height: 174px; } }
