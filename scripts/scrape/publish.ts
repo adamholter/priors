@@ -178,3 +178,11 @@ export async function purgeSite(): Promise<void> {
   if (process.env.PRIORS_POINTER === "off") return;
   await api("POST", `/v1/edge-cache/dangerously-delete-by-tags?projectIdOrName=${PROJECT()}`, { tags: [TAG], target: "production" });
 }
+/** The pages most visits open on, and the slowest to work out from new data. */
+const WARMED = ["/", "/builder", "/models", "/benchmarks", "/benchmarks/methodology", "/explore", "/labs", "/subsidies", "/compare", "/3d", "/rank", "/priorsbench", "/methods/scoring"];
+/** Asks for them once after a purge, as a browser does (crawlers get other bodies), so a visitor does not wait for the first render. Never fails a run: how many answered. */
+export async function warmSite(site = "https://mypriors.com"): Promise<string> {
+  if (process.env.PRIORS_POINTER === "off") return "0";
+  const got = await Promise.allSettled(WARMED.map(async (path) => { const r = await fetch(site + path, { headers: { "user-agent": "Mozilla/5.0 (priors-scrape) AppleWebKit/537.36 Chrome/140 Safari/537.36" }, signal: AbortSignal.timeout(20_000) }); await r.arrayBuffer(); if (!r.ok) throw new Error(String(r.status)); }));
+  return `${got.filter((r) => r.status === "fulfilled").length} of ${WARMED.length}`;
+}

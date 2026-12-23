@@ -6,7 +6,7 @@ import { loadSnapshot } from "@/data/load";
 import type { Benchmark, Snapshot } from "@/data/types";
 import { computeIndex, defaultConfig, EPOCH_ECI, selectVariants, type RankedVariant, type ScoringFit, type ScoringMethod } from "@/engine";
 import { formatBenchValue } from "@/lib/benchmark-format";
-import { benchmarkCommunity } from "@/lib/benchmark-community";
+import { benchmarkCommunity, type Community } from "@/lib/benchmark-community";
 import { directoryItems, starIds } from "@/lib/benchmark-page";
 import { recommendedScore, STAR_LIFT, USE_LIFT } from "@/lib/benchmark-recommended";
 import { planPrices } from "@/lib/plan-prices";
@@ -92,11 +92,17 @@ function normalized(b: Benchmark, v: number): number | undefined {
 
 const SHOWN = 60;
 
+/** The last answer. It changes only with the snapshot or the community counts, which are the same object for as long as they are kept. */
+let made: { snapshot: Snapshot; community: Community; data: BenchData } | undefined;
 export async function benchData(): Promise<BenchData | undefined> {
   const snapshot: Snapshot | null | undefined = await loadSnapshot();
   if (!snapshot) return undefined;
-  const quality = new Map(benchmarkQuality(snapshot).map((q) => [q.id, q]));
   const community = await benchmarkCommunity(starIds(snapshot));
+  if (made?.snapshot !== snapshot || made.community !== community) made = { snapshot, community, data: buildBenchData(snapshot, community) };
+  return made.data;
+}
+function buildBenchData(snapshot: Snapshot, community: Community): BenchData {
+  const quality = new Map(benchmarkQuality(snapshot).map((q) => [q.id, q]));
   const items = directoryItems(snapshot, quality, community).filter((x) => !x.variantOf);
   const byId = new Map(snapshot.benchmarks.map((b) => [b.id, b])), modelName = new Map(snapshot.models.map((m) => [m.id, m.name]));
   const llms = new Set(snapshot.models.filter((m) => m.kind === "llm").map((m) => m.id));

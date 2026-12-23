@@ -357,6 +357,8 @@ export async function runJob(o: JobOptions = {}): Promise<{ exit: number; ledger
         writeJson("models.json", Object.fromEntries(built.snapshot.models.map((m) => [m.id, [m.releaseDate ?? "", known[m.id]?.[1] ?? (Object.keys(known).length ? date : "2000-01-01")]])));
         state.lastPublishAt = now;
         if (out.changed) await extras.requestExtras(built.snapshot, state, out.sha, date, say).catch((e) => say(`library and intro cards: ${e instanceof Error ? e.message : e}`));
+        // Not before every site instance has read the new pointer (8 s), or the CDN would be filled from the old data.
+        if (out.changed && state.live?.pointed === out.sha) { await new Promise((r) => setTimeout(r, Math.max(0, 9_000 - (Date.now() - (state.live?.confirmedAt ?? 0))))); say(`warmed ${await pub.warmSite()} pages`); }
       } else if (o.publish !== false) pub.materializeLive(); // what is on disk is what is published: the next build starts from that
       state.pending = []; state.urgent = [];
       if (now_.length || urgentDue) state.lastUrgentAt = now;

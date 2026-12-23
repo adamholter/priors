@@ -9,9 +9,11 @@ export const metadata = pageMeta({ title: "How benchmark quality scores work", d
 
 export default async function Page() {
   const d = await benchData();
+  // Never an error page at 200: the CDN would keep it.
+  if (!d) throw new Error("No benchmark snapshot");
   return <main className="min-h-screen">
     <SiteHeader current="benchmarks" />
-    {d ? <BenchArticle d={d} /> : <p className="p-8 text-ink-2">Benchmark data is temporarily unavailable.</p>}
+    <BenchArticle d={d} />
     <SiteFooter />
   </main>;
 }

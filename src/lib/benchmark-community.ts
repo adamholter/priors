@@ -5,6 +5,7 @@ import { api } from "../../convex/_generated/api";
 export interface Community { stars: Record<string, number>; uses: Map<string, number>; pages: { indices: { weights: Record<string, number> }[] }[] }
 
 const TTL_MS = 60_000;
+const NOBODY: Community = { stars: {}, uses: new Map(), pages: [] };
 let cached: { at: number; value: Promise<Community> } | undefined;
 
 /**
@@ -13,7 +14,7 @@ let cached: { at: number; value: Promise<Community> } | undefined;
  */
 export function benchmarkCommunity(ids: string[]): Promise<Community> {
   const url = process.env.NEXT_PUBLIC_CONVEX_URL;
-  if (!url) return Promise.resolve({ stars: {}, uses: new Map(), pages: [] });
+  if (!url) return Promise.resolve(NOBODY);
   if (cached && Date.now() - cached.at < TTL_MS) return cached.value;
   const client = new ConvexHttpClient(url);
   const value = Promise.all([
