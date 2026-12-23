@@ -7,16 +7,16 @@ import { notFound, permanentRedirect, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { api } from "../../../convex/_generated/api";
 import { loadSnapshot } from "@/data/load";
-import { mergeImports } from "@/lib/import";
+import { profileStandings } from "@/lib/profile-standings";
 import type { Profile } from "@/components/page/IndexPage";
 import { ProfileLoader } from "@/components/page/ProfileLoader";
 import { JsonLd } from "@/components/JsonLd";
 import { PageTransition } from "@/components/PageTransition";
-import { computeIndex, PAGE_VIEW, rankingRows } from "@/engine";
+import type { IndexConfig } from "@/engine";
 import { profileJsonLd } from "@/lib/json-ld";
 import { prettyQuery } from "@/lib/url";
 import { findTab } from "@/lib/page-layout";
-import { indexSummary, pageMeta, previewText } from "@/lib/site-meta";
+import { pageMeta, previewText } from "@/lib/site-meta";
 import type { Snapshot } from "@/data/types";
 import { linkedHighlights, linkedViews } from "@/lib/highlight-link";
 import { chartTitle } from "@/lib/metrics";
@@ -46,13 +46,15 @@ function profileWithLink(p: Profile, sp: Record<string, string | string[] | unde
   return { ...p, indices: linkedViews(linkedHighlights(p.indices, query), query) };
 }
 
+const standingsOf = (snapshot: Snapshot, p: Profile, index: IndexConfig) => { try { return profileStandings(snapshot, p.imports ?? [], index); } catch { return undefined; } };
+
 /** The words of a link preview: whose page, which index and chart, and who leads it today. */
 function profileCard(p: Profile, sp: Record<string, string | string[] | undefined>, snapshot: Snapshot | null) {
   const chart = resolveProfileChart(p, typeof sp.c === "string" ? sp.c : undefined);
   const index = findTab(p.indices, typeof sp.hi === "string" ? sp.hi : undefined) ?? p.indices[0];
   const sub = [index && index !== p.indices[0] ? index.name : undefined, chartTitle(chart)].filter(Boolean);
   const title = sub.length ? [p.displayName, ...sub].join(" · ") : `${p.displayName}'s AI rankings`;
-  const summary = index && snapshot ? indexSummary(mergeImports(snapshot, p.imports ?? []).snapshot, index) : undefined;
+  const summary = index && snapshot ? standingsOf(snapshot, p, index)?.summary : undefined;
   const description = previewText([p.bio, summary ? `${index.name}: ${summary}` : `${p.indices.map((i) => i.name).join(", ")}: a personal AI model index on Priors`]);
   return { chart, index, title, description };
 }
@@ -100,7 +102,7 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/[ha
 export default async function Page({ params, searchParams }: PageProps<"/[handle]">) {
   const { handle } = await params;
   const sp = await searchParams;
-  const saved = await getProfile(handle);
+  const [saved, snap] = await Promise.all([getProfile(handle), loadSnapshot()]);
   if (!saved) {
     const name = handle.toLowerCase(), alias = aliases.get(name);
     if (alias !== undefined) redirect((fullHandleHref(alias, sp) + (name === "cost" ? "#cost" : "")) as "/");
@@ -109,24 +111,22 @@ export default async function Page({ params, searchParams }: PageProps<"/[handle
   // Canonicalize mixed-case handles (e.g. /AdamHolter -> /adamholter) so SEO and analytics stay unified.
   if (saved.handle !== handle) permanentRedirect(fullHandleHref(saved.handle, sp) as "/");
   const p = profileWithLink(saved, sp);
-  const snap = await loadSnapshot();
   if (await isPreviewBot()) {
     // Link-preview crawlers cap response size — give them the tags plus a tiny body, not the app.
     const { title, description } = profileCard(p, sp, snap);
     return <PreviewPage title={title} description={description} href={shareHref(handle, sp)} />;
   }
   if (!snap) notFound();
-  const { snapshot } = mergeImports(snap, p.imports ?? []);
   const tab = typeof sp.hi === "string" ? sp.hi : undefined;
   const open = findTab(p.indices, tab) ?? p.indices[0];
   // The index whose selection came from the link: its share link has to keep spelling that selection out.
   const linkedHighlight = typeof sp.hl === "string" && sp.edit !== "1" ? open?.id : undefined;
   // Likewise the index whose display settings (hidden models and so on) came from the link.
   const linkedView = typeof sp.hv === "string" && sp.edit !== "1" ? open?.id : undefined;
-  const leaders = open ? rankingRows(computeIndex(snapshot, { ...open, variants: "all" }, PAGE_VIEW).ranked, open).slice(0, 10).map((r) => ({ id: r.model.id, name: r.model.name, score: r.score })) : [];
+  const leaders = open ? standingsOf(snap, p, open)?.leaders ?? [] : [];
   const { description } = profileCard(p, sp, snap);
   // Starts the data with the page instead of after its scripts have run. The address has to match the loader's fetch exactly.
   // Search bots also get this lightweight SSR view (~65 KB) instead of serializing the 13 MB snapshot into HTML.
-  preload(`/api/snapshot?view=core&packed=2&version=${encodeURIComponent(snapshot.generatedAt)}`, { as: "fetch", crossOrigin: "anonymous" });
-  return <><JsonLd data={profileJsonLd({ handle: p.handle, displayName: p.displayName, bio: p.bio, description, avatarUrl: p.avatarUrl })} /><PageTransition><ProfileLoader key={`${p.handle}-${snapshot.generatedAt}`} profile={p} version={snapshot.generatedAt} edit={sp.edit === "1"} tab={tab} linkedHighlight={linkedHighlight} linkedView={linkedView} leaders={leaders} /></PageTransition></>;
+  preload(`/api/snapshot?view=core&packed=2&version=${encodeURIComponent(snap.generatedAt)}`, { as: "fetch", crossOrigin: "anonymous" });
+  return <><JsonLd data={profileJsonLd({ handle: p.handle, displayName: p.displayName, bio: p.bio, description, avatarUrl: p.avatarUrl })} /><PageTransition><ProfileLoader key={`${p.handle}-${snap.generatedAt}`} profile={p} version={snap.generatedAt} edit={sp.edit === "1"} tab={tab} linkedHighlight={linkedHighlight} linkedView={linkedView} leaders={leaders} /></PageTransition></>;
 }

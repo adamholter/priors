@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { Snapshot } from "@/data/types";
-import { computeIndex, PAGE_VIEW, rankingRows, type IndexConfig } from "@/engine";
+import { computeIndex, PAGE_VIEW, rankingRows, type IndexConfig, type IndexResult } from "@/engine";
 
 export const SITE_NAME = "Priors";
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://mypriors.com";
@@ -39,16 +39,19 @@ export function pageMeta({ title, absoluteTitle, description = SITE_DESCRIPTION,
 /** "Opus 5.5 76.3, GPT-6 Astra 73.5, GPT-6.1 Sol 72.8. 6 benchmarks: Humanity's Last Exam 29%, …" */
 export function indexSummary(snapshot: Snapshot, index: IndexConfig): string | undefined {
   try {
-    const r = computeIndex(snapshot, { ...index, variants: "all" }, PAGE_VIEW);
-    const rows = rankingRows(r.ranked, index);
-    if (!rows.length) return undefined;
-    const leaders = rows.slice(0, 3).map((x) => `${x.model.name} ${x.score.toFixed(1)}`).join(", ");
-    const benches = [...r.benchmarks].sort((a, b) => b.share - a.share);
-    const mix = benches.slice(0, 3).map((b) => `${b.benchmark.shortName ?? b.benchmark.name} ${Math.round(b.share)}%`).join(", ");
-    return `${leaders}. ${benches.length} benchmark${benches.length === 1 ? "" : "s"}: ${mix}${benches.length > 3 ? " and more" : ""}.`;
+    return summaryOf(computeIndex(snapshot, { ...index, variants: "all" }, PAGE_VIEW), index);
   } catch {
     return undefined;
   }
+}
+
+export function summaryOf(r: IndexResult, index: IndexConfig): string | undefined {
+  const rows = rankingRows(r.ranked, index);
+  if (!rows.length) return undefined;
+  const leaders = rows.slice(0, 3).map((x) => `${x.model.name} ${x.score.toFixed(1)}`).join(", ");
+  const benches = [...r.benchmarks].sort((a, b) => b.share - a.share);
+  const mix = benches.slice(0, 3).map((b) => `${b.benchmark.shortName ?? b.benchmark.name} ${Math.round(b.share)}%`).join(", ");
+  return `${leaders}. ${benches.length} benchmark${benches.length === 1 ? "" : "s"}: ${mix}${benches.length > 3 ? " and more" : ""}.`;
 }
 
 /** One line for a preview: sentences joined, cut at a word. */
