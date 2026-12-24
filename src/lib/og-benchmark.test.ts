@@ -3,9 +3,10 @@ import { loadSnapshot } from "@/data/load";
 import { benchmarkStanding, renderBenchmarkCard, renderBenchmarkChart } from "./og-benchmark";
 import { encodeIndex } from "./url";
 import { benchmarkIndex, benchmarkSnapshot } from "./benchmark-page";
+import { FINISHED_DAY } from "@/data/finished-day";
 
 describe("benchmark share card", async () => {
-  const snap = (await loadSnapshot())!;
+  const snap = (await loadSnapshot(FINISHED_DAY))!;
 
   it("renders a PNG card with and without a cost chart, and nothing for an unknown id", async () => {
     for (const id of ["frontiercode-1.1-main", "arena-text"]) {

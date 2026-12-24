@@ -3,6 +3,7 @@ import { INDEX_CONFIG_FIELDS, storableIndex } from "../../convex/validators";
 import { defaultConfig, type IndexConfig } from "../engine";
 import { decodeIndex, encodeIndex } from "./url";
 import { loadSnapshot } from "../data/load";
+import { FINISHED_DAY } from "@/data/finished-day";
 
 // Every way the app produces an index must produce only fields the database stores. A new runtime
 // key (like `focus` was) fails here instead of failing the user's "Save to my page" in production.
@@ -17,7 +18,7 @@ const maximal: IndexConfig = {
 
 describe("stored index configs", () => {
   it("default, URL-decoded and onboarding configs carry no fields the database rejects", async () => {
-    const snapshot = (await loadSnapshot())!;
+    const snapshot = (await loadSnapshot(FINISHED_DAY))!;
     const decoded = decodeIndex(encodeIndex(maximal), "i0")!;
     for (const c of [defaultConfig(snapshot), decoded, maximal, { ...defaultConfig(snapshot), focus: "capabilities" as const }]) expect(unknownKeys(c)).toEqual([]);
   });

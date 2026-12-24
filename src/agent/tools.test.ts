@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { loadSnapshot } from "../data/load";
 import { aaIndexMix } from "../onboarding/defaults";
 import { runTool, type ToolContext } from "./tools";
+import { FINISHED_DAY } from "@/data/finished-day";
 
 const context = async () => {
-  const snapshot = (await loadSnapshot())!;
+  const snapshot = (await loadSnapshot(FINISHED_DAY))!;
   return { snapshot, original: aaIndexMix(snapshot), charts: [] } as unknown as ToolContext;
 };
 

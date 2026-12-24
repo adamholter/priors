@@ -3,6 +3,7 @@ import { defaultConfig } from "@/engine";
 import { loadSnapshot } from "@/data/load";
 import { ownRanking, standingIn, whyUnranked } from "./model-ranks";
 import { defaultPreset, modelView, presetConfig } from "./model-view";
+import { FINISHED_DAY } from "@/data/finished-day";
 
 const mix = (weights: Record<string, number>, extra: object = {}) => ({ ...defaultConfig(undefined as never), weights, ...extra });
 
@@ -27,7 +28,7 @@ describe("why a ranking leaves a model out", () => {
 });
 
 describe("where a model stands, on the committed snapshot", async () => {
-  const snap = (await loadSnapshot())!;
+  const snap = (await loadSnapshot(FINISHED_DAY))!;
   const config = defaultConfig(snap);
   const first = modelView(snap, snap.models[0].id, config, config);
   const ids = snap.models.map((m) => m.id);

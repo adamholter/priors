@@ -7,9 +7,10 @@ import { resolveBenchmark, resolveLab, resolveVariant } from "./resolve";
 import { runTool, type ToolContext } from "./tools";
 import { toShares } from "./solver";
 import { chartLink, decodeSpec, encodeSpec } from "../lib/answer-chart";
+import { FINISHED_DAY } from "@/data/finished-day";
 
 describe("assistant data tools on the real snapshot", async () => {
-  const snapshot = (await loadSnapshot())!, config = defaultConfig(snapshot), view = new DataView(snapshot, config);
+  const snapshot = (await loadSnapshot(FINISHED_DAY))!, config = defaultConfig(snapshot), view = new DataView(snapshot, config);
   const ctx = (): ToolContext => ({ snapshot, original: config, charts: [] });
 
   it("charts every value from the data, never from the model", () => {

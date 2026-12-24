@@ -4,6 +4,7 @@ import { loadSnapshot } from "../data/load";
 import { aaIndexMix } from "../onboarding/defaults";
 import { agentRoutes, runAgent, type AgentEvent, type Budget } from "./agent";
 import { anthropicUsd, envKeys, fromAnthropic, ModelError, openaiUsd, toAnthropic, worstCase, type CallModel, type Msg, type Route } from "./providers";
+import { FINISHED_DAY } from "@/data/finished-day";
 
 describe("assistant routes", () => {
   it("defaults to GPT-6 Luna on OpenAI, then OpenRouter; Claude only when turned on, never by default", () => {
@@ -50,7 +51,7 @@ describe("Claude's message shape", () => {
 });
 
 describe("falling back between routes", async () => {
-  const snapshot = (await loadSnapshot())!, config = aaIndexMix(snapshot);
+  const snapshot = (await loadSnapshot(FINISHED_DAY))!, config = aaIndexMix(snapshot);
   const claude: Route = { provider: "anthropic", model: "claude-sonnet-5-5", effort: "medium", pool: "premium" };
   const luna: Route = { provider: "openai", model: "gpt-6-luna", effort: "low", pool: "base" };
   const backup: Route = { provider: "openrouter", model: "openai/gpt-6-luna", effort: "low", pool: "base" };

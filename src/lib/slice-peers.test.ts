@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import { loadSnapshot } from "@/data/load";
 import { benchmarkRelatives } from "./benchmark-metrics";
 import { slicePeers } from "./slice-peers";
+import { FINISHED_DAY } from "@/data/finished-day";
 
 describe("slicePeers", () => {
   it("ranks every sibling board once: top five best first, one per model, the same answer on the next call", async () => {
-    const snapshot = (await loadSnapshot())!;
+    const snapshot = (await loadSnapshot(FINISHED_DAY))!;
     const board = snapshot.benchmarks.map((b) => benchmarkRelatives(snapshot, b)).find((r) => r.family.length > 1 || r.versions.length > 1)!;
     expect(board).toBeDefined();
     const peers = slicePeers(snapshot, board), ids = [...board.family, ...board.versions].map((x) => x.id);

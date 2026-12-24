@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import { loadSnapshot } from "@/data/load";
 import { modelDirectory } from "./model-directory";
 import { sortModels } from "./model-list";
+import { FINISHED_DAY } from "@/data/finished-day";
 
 describe("model directory", () => {
-  it("on today's snapshot: ranked models in index order with no gaps, counts, cost per task and efforts for known models", async () => {
-    const snapshot = (await loadSnapshot())!;
+  it("on a finished day's snapshot: ranked models in index order with no gaps, counts, cost per task and efforts for known models", async () => {
+    const snapshot = (await loadSnapshot(FINISHED_DAY))!;
     const { items, indexName } = modelDirectory(snapshot);
     expect(indexName).toBeTruthy();
     expect(items.length).toBeGreaterThan(100);
@@ -24,7 +25,7 @@ describe("model directory", () => {
     expect(items.every((x) => snapshot.models.find((m) => m.id === x.id)?.kind === "llm")).toBe(true);
   });
   it("gives every unranked model that is not an older version a reason, and no ranked model one", async () => {
-    const { items } = modelDirectory((await loadSnapshot())!);
+    const { items } = modelDirectory((await loadSnapshot(FINISHED_DAY))!);
     for (const x of items) {
       if (x.rank != null || x.superseded) expect(x.why, x.id).toBeUndefined();
       else expect(x.why, x.id).toBeDefined();
