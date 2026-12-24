@@ -2,13 +2,14 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { FINISHED_DAY } from "./finished-day";
 import { parseTopLevel } from "./parse-snapshot";
 
 const bytes = (v: unknown, pad?: number) => new TextEncoder().encode(JSON.stringify(v, null, pad));
 
 describe("parseTopLevel", () => {
   it("equals JSON.parse on the real snapshot", () => {
-    const raw = gunzipSync(readFileSync(path.resolve(process.cwd(), "data/snapshots/latest.json.gz")));
+    const raw = gunzipSync(readFileSync(path.resolve(process.cwd(), `data/snapshots/${FINISHED_DAY}.json.gz`)));
     expect(parseTopLevel(raw)).toEqual(JSON.parse(raw.toString("utf8")));
   });
 

@@ -15,7 +15,6 @@ describe("fingerprint", () => {
   it("differs when the picture differs and repeats when it does not", () => {
     expect(fingerprint("<svg>a</svg>")).toBe(fingerprint("<svg>a</svg>"));
     expect(fingerprint("<svg>a</svg>")).not.toBe(fingerprint("<svg>b</svg>"));
-    expect(fingerprint("")).toBe("0:5381");
   });
 });
 

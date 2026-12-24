@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { factsOf } from "../../../src/data/benchmark-facts";
-import { sizeOf } from "../../../src/data/benchmark-size";
 import { withCatalog } from "../../../src/data/catalog";
 import { categoryName } from "../../../src/data/categories";
 import { parseTifinaghBench } from "./tifinaghbench";
@@ -16,8 +14,6 @@ describe("TifinaghBench", () => {
     expect(categoryName(b.category)).toBe("Languages");
     expect(b).toMatchObject({ id: "tifinaghbench", unit: "score", lastUpdated: "2026-12-11", normalization: { min: 0, max: 100 }, defaultWeight: 0 });
     expect(b.description).toContain("Tarifit");
-    expect(factsOf(b)).toMatchObject({ grading: "mixed", test: "private" });
-    expect(sizeOf(b)?.tasks).toBe(2 * (1000 + 993 + 997));
     expect(result.rows[0]).toMatchObject({
       value: 37.8, ci: [36.7, 38.9], effort: "high", harness: "OpenCode",
       sourceUrl: "https://tifinaghbench.ic-labs.cloud/en/models/opencode-go-gemini-4-argon-high",

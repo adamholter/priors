@@ -31,15 +31,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Without --with-deps: the runner image already has the libraries Chromium needs, and apt took 12 s and could fail the job.
-      # --only-shell: the checks run headless, which never opens the full Chrome.
-      - run: npx playwright install --only-shell chromium
-      # `npm run build` first digests every dated snapshot (38 s for 110 days). The digests check their own key, so an older cache only
-      # costs a parse of the days it lacks.
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: data/raw/history-digests
-          key: history-digests-${{ hashFiles('data/snapshots/20*.json.gz', 'src/data/catalog/*.ts', 'src/lib/history-archive.ts', 'src/data/*.ts', 'scripts/scrape/retain-catalog.ts', 'scripts/scrape/history-archive.ts') }}
-          restore-keys: history-digests-
+      - run: npx playwright install --with-deps chromium
       - run: npm run build
       - run: npm run e2e

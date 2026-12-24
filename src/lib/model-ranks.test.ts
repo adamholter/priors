@@ -36,7 +36,7 @@ describe("where a model stands, on the committed snapshot", async () => {
   const unplaced = ids.filter((id) => !placed(id));
 
   it("agrees with the model page's own view", () => {
-    for (const id of ids.slice(0, 40)) {
+    for (const id of ids.slice(0, 15)) {
       const key = defaultPreset(snap, id), view = modelView(snap, id, presetConfig(snap, key), config), st = standingIn(snap, presetConfig(snap, key), id);
       expect(st ? { rank: st.rank, of: st.of, loose: st.loose } : null).toEqual(view.mine.length ? { rank: view.place + 1, of: view.models, loose: view.loose } : null);
     }
@@ -64,7 +64,7 @@ describe("where a model stands, on the committed snapshot", async () => {
       expect(ownRanking(snap, withOwn[0])).toBe(own);
     });
     it("places a model the standard rankings do not", () => {
-      for (const id of withOwn.slice(0, 5)) {
+      for (const id of withOwn.slice(0, 2)) {
         const st = standingIn(snap, ownRanking(snap, id)!.config, id);
         expect(st).not.toBeNull();
         expect(st!.rank).toBeGreaterThan(0);

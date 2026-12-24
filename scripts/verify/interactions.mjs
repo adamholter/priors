@@ -24,13 +24,12 @@ const checks = [];
 const failures = [];
 // SHARD="i/n" (e2e.mjs runs n of these at once against one server): the checks that drive the shared builder `page`,
 // between `sharedPage = true` and `sharedPage = false` below, stay together and in order in shard 0; every other check
-// opens its own context and is dealt round-robin to shards 1..n-1. A new check that uses `page` goes inside that block;
-// one inside it that opens its own page passes `{ own: true }` and is dealt out like the rest.
+// opens its own context and is dealt round-robin to shards 1..n-1. A new check that uses `page` goes inside that block.
 const [SHARD_I, SHARD_N] = (process.env.SHARD ?? "0/1").split("/").map(Number);
 let sharedPage = false, dealt = 0;
-const inShard = (own) => SHARD_N <= 1 || (sharedPage && !own ? SHARD_I === 0 : (dealt++ % (SHARD_N - 1)) + 1 === SHARD_I);
+const inShard = () => SHARD_N <= 1 || (sharedPage ? SHARD_I === 0 : (dealt++ % (SHARD_N - 1)) + 1 === SHARD_I);
 // ONLY="part of a check's name" runs just the matching checks while working on one.
-const check = async (name, fn, { own = false } = {}) => { if (!inShard(own)) return; if (process.env.ONLY && !process.env.ONLY.split("||").some((o) => name.includes(o))) return; try { await fn(); checks.push(name); } catch (e) { failures.push(`${name}: ${e.message}`); console.error(`FAIL ${name}: ${e.message}`); } };
+const check = async (name, fn) => { if (!inShard()) return; if (process.env.ONLY && !process.env.ONLY.split("||").some((o) => name.includes(o))) return; try { await fn(); checks.push(name); } catch (e) { failures.push(`${name}: ${e.message}`); console.error(`FAIL ${name}: ${e.message}`); } };
 // The ranking title's menu holds "Change the mix" (and Rank models, new, rename, close); `opts` is passed to both clicks.
 const mixTitle = (p) => p.locator(".dp-board h1 button[aria-haspopup=menu]");
 const changeTheMix = async (p, opts) => { await mixTitle(p).click(opts); await p.getByRole("menuitem", { name: "Change the mix" }).click(opts); };
@@ -349,7 +348,7 @@ try {
       await c.locator("[data-theme-toggle]").first().click();
       await c.waitForFunction(() => document.documentElement.dataset.theme === "light");
     } finally { await c.context().close(); }
-  }, { own: true });
+  });
 
   await check("default cost chart labels do not overlap", async () => {
     const chart = page.locator('[role="img"][aria-label*="cost per task"]').first();
@@ -432,7 +431,7 @@ try {
       await p.locator(".cl-drawer").waitFor();
       assert.equal(await column.count(), 0, "the mix takes the side");
     } finally { await p.context().close(); }
-  }, { own: true });
+  });
 
   await check("dragging down the model list sets every row passed, once, and Escape drops it", async () => {
     const menu = await openSettings("Pareto settings"), start = await selected(menu), rows = menu.locator("[class*=modelList] [data-drag-id]"), boxes = rows.locator("input[type=checkbox]");
@@ -489,7 +488,7 @@ try {
     const all = await menu.getByText(/\d+ of \d+ selected/).first().textContent();
     assert.match(all, new RegExp(`${total} of ${total}`), "All shows every model, and stays that way");
     await fresh.context().close();
-  }, { own: true });
+  });
 
   await check("the effort row filters the cost chart one effort at a time", async () => {
     const menu = await openSettings("Pareto settings");
@@ -782,7 +781,7 @@ try {
       await rowsA.first().hover();
       assert.equal(await c.locator(".cmp-board .cmp-line[data-state=on]").count() >= 0, true);
     } finally { await c.context().close(); }
-  }, { own: true });
+  });
   await check("builder: the title menu adds a named copy, closes it, and resets a lone custom mix", async () => {
     // The untouched default is judged on a fresh visit: the shared page has had its efforts, pricing basis and hidden models changed by the checks above, so its lone mix is rightly a custom one.
     const fresh = await (await browser.newContext({ viewport: { width: 1440, height: 1000 } })).newPage();

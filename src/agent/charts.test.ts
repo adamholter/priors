@@ -62,10 +62,7 @@ describe("assistant data tools on the real snapshot", async () => {
     expect(c.theme).toEqual({ id: "midnight", mode: "light" });
   });
 
-  it("draws exactly the model and effort pairs asked for, in any mix of efforts", async () => {
-    // Both efforts have index scores on this date. Later AA releases can drop either score.
-    const dated = (await loadSnapshot("2026-12-17"))!;
-    const view = new DataView(dated, defaultConfig(dated));
+  it("draws exactly the model and effort pairs asked for, in any mix of efforts", () => {
     const r = makeChart(view, { type: "bar", metric: "index", variants: ["GPT-6.2 Sol max", "Opus 5.5 low"] });
     expect(r.chart?.kind === "bar" && r.chart.items.map((i) => i.label).sort()).toEqual(["GPT-6.2 Sol max", "Opus 5.5 low"]);
     const missing = makeChart(view, { type: "bar", metric: "index", variants: ["Opus 5.5 low", "Nonexistent Model 9 max"] });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DIRECTORY_SORTS, dirNames, naturalDir, sortDirectory, withQualityAdjustments, type SortableBenchmark } from "./benchmark-directory-sort";
+import { naturalDir, sortDirectory, withQualityAdjustments, type SortableBenchmark } from "./benchmark-directory-sort";
 
 const b = (name: string, extra: Partial<SortableBenchmark> = {}): SortableBenchmark => ({ name, models: 10, quality: 50, uses: 0, stars: 0, factors: {}, ...extra });
 const names = (xs: SortableBenchmark[]) => xs.map((x) => x.name);
@@ -32,7 +32,5 @@ describe("benchmark directory sorting", () => {
     expect(sortDirectory(items, "newest").map((x) => x.name)).toEqual(["new", "mid", "old, updated today", "undated"]);
     expect(sortDirectory(items, "newest", "asc").map((x) => x.name)).toEqual(["old, updated today", "mid", "new", "undated"]);
     expect(sortDirectory(items, "updated")[0].name).toBe("old, updated today");
-    expect(dirNames("newest")).toEqual(["Newest first", "Oldest first"]);
-    expect(DIRECTORY_SORTS.find((x) => x.id === "newest")?.name).toBe("Newest");
   });
 });

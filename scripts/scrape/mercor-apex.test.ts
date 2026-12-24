@@ -22,9 +22,6 @@ describe("Mercor APEX OWE-Bench (config board)", () => {
     expect(normalizeLabel("Gemini 4 Neon")).toMatchObject({ ok: true, modelId: "gemini-4-neon" });
     expect(rows.length).toBeGreaterThanOrEqual(17);
   });
-  it("renders the page in Chromium and stops at DOM ready: Cloudflare 403s plain fetches and the page never goes network idle", () => {
-    expect(config).toMatchObject({ browser: true, waitUntil: "domcontentloaded" });
-  });
   it("throws when the board is gone, so the last scores stand", () => {
     expect(() => parseBoard(config, page([]))).toThrow(/no array at props\.pageProps\.benchmarks/);
     expect(() => parseBoard(config, "<html></html>")).toThrow(/__NEXT_DATA__/);

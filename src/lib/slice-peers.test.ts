@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { loadSnapshot } from "@/data/load";
+import type { Snapshot } from "@/data/types";
 import { benchmarkRelatives } from "./benchmark-metrics";
 import { slicePeers } from "./slice-peers";
 import { FINISHED_DAY } from "@/data/finished-day";
 
+/** The first benchmark with siblings: finding them for every benchmark took most of this test. */
+const firstWithSiblings = (s: Snapshot) => { for (const b of s.benchmarks) { const r = benchmarkRelatives(s, b); if (r.family.length > 1 || r.versions.length > 1) return r; } };
+
 describe("slicePeers", () => {
   it("ranks every sibling board once: top five best first, one per model, the same answer on the next call", async () => {
     const snapshot = (await loadSnapshot(FINISHED_DAY))!;
-    const board = snapshot.benchmarks.map((b) => benchmarkRelatives(snapshot, b)).find((r) => r.family.length > 1 || r.versions.length > 1)!;
+    const board = firstWithSiblings(snapshot)!;
     expect(board).toBeDefined();
     const peers = slicePeers(snapshot, board), ids = [...board.family, ...board.versions].map((x) => x.id);
     const named = Object.keys(peers);
