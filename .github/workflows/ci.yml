@@ -5,6 +5,10 @@ on:
   pull_request:
 permissions:
   contents: read
+# A new push to a pull request stops the run for the commit it replaced. Every commit on main still gets its own full run.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   check:
     runs-on: ubuntu-latest
