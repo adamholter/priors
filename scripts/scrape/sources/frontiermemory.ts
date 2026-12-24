@@ -7,6 +7,9 @@
  * Since the v1.2 corpus (mid-December 2026) the table is `#leaderboard-table`, a model may have a row per memory harness (Letta
  * Dream, Claude Managed Agents, Prime Agent, Hermes Agent, OpenAI Agents SDK; the build keeps its best), the task agent is
  * Opus 5.5 or GPT-6 Sol at medium, and the memory model's effort is in `data-tip-mem` ("Opus 5.5 (max)") instead of a badge.
+ * Since 2026-12-23 the table is `#dream-table`: Letta Dream only (the harness comparison moved to an archive page), one task agent
+ * for all (Kimi K3.1 Pro at low effort, named in the heading "Letta Dream · Task model: …"), rows carry `data-provider` instead of
+ * `data-harness`, and three baseline rows (provider "Baselines": gold memory, search only, no memory) are left out.
  */
 import type { RawRow, ScrapeResult, Source } from "../../../src/data/types";
 
@@ -16,13 +19,17 @@ const attr = (html: string, name: string) => new RegExp(`${name}="([^"]*)"`).exe
 const decode = (s: string) => s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 
 export function parseFrontierMemory(html: string): Pick<ScrapeResult, "benchmarks" | "rows" | "notes"> {
-  const at0 = html.indexOf("unified-leaderboard"), start = at0 >= 0 ? at0 : html.indexOf('id="leaderboard-table"');
+  const start = ["unified-leaderboard", 'id="leaderboard-table"', 'id="dream-table"'].map((k) => html.indexOf(k)).find((i) => i >= 0) ?? -1;
   if (start < 0) throw new Error("FrontierMemory: model table not found");
   const table = html.slice(start, html.indexOf("</table>", start));
   const rows: RawRow[] = [];
+  // Since the Letta Dream-only table the harness is in the heading ("Letta Dream · Task model: Kimi K3.1 Pro"), not on each row.
+  const headHarness = /Leaderboard\s*(?:<[^>]*>\s*)*v[\d.]+\s*(?:<[^>]*>\s*)*([A-Z][\w ]+?)\s*·\s*Task model/.exec(html)?.[1]?.trim();
   // Rows past the first ten are marked `data-model-table-extra hidden` (shown by "Show all"): read them too.
-  for (const m of table.matchAll(/<tr data-harness="([^"]*)" data-dream-model="([^"]*)"[^>]*>([\s\S]*?)<\/tr>/g)) {
-    const [, harness, label, cells] = m;
+  for (const m of table.matchAll(/<tr ([^>]*data-dream-model="[^"]*"[^>]*)>([\s\S]*?)<\/tr>/g)) {
+    const [, trAttrs, cells] = m;
+    const label = attr(trAttrs, "data-dream-model"), harness = attr(trAttrs, "data-harness") ?? headHarness ?? "";
+    if (attr(trAttrs, "data-provider") === "Baselines") continue;
     const effort = /lb-effort">\[([^\]]+)\]/.exec(cells)?.[1] ?? /\(([a-z]+)\)$/.exec(decode(attr(cells, "data-tip-mem") ?? ""))?.[1];
     const at = Number(attr(cells, "data-tip-at"));
     if (!label || !Number.isFinite(at) || at < 0 || at > 100) continue;

@@ -5,7 +5,8 @@ import { normalizeLabel } from "../../src/data/normalize";
 import { FRONTIERMEMORY_ID, parseFrontierMemory } from "./sources/frontiermemory";
 
 const html = readFileSync(path.join(__dirname, "fixtures/frontiermemory-v1.1.html"), "utf8");
-const v12 = readFileSync(path.join(__dirname, "fixtures/frontiermemory.html"), "utf8");
+const v12 = readFileSync(path.join(__dirname, "fixtures/frontiermemory-v1.2-harnesses.html"), "utf8");
+const dream = readFileSync(path.join(__dirname, "fixtures/frontiermemory.html"), "utf8");
 
 describe("FrontierMemory", () => {
   it("reads each memory model's score from the model table, with its task agent, spread and cost kept aside", () => {
@@ -29,6 +30,18 @@ describe("FrontierMemory", () => {
     expect(rows.at(-1)).toMatchObject({ modelLabel: "Muse Spark 1.3", value: 4.44 }); // behind "Show all"
     expect(rows.every((r) => r.costUsd === undefined)).toBe(true);
     expect(rows.map((r) => normalizeLabel(r.modelLabel, r.effort).ok).every(Boolean)).toBe(true);
+  });
+  it("reads the Letta Dream-only table (2026-12-23): one task agent for all, harness from the heading, baselines left out", () => {
+    const { rows, benchmarks } = parseFrontierMemory(dream);
+    expect(benchmarks[0]).toMatchObject({ name: "FrontierMemory v1.2", version: "1.2" });
+    expect(rows).toHaveLength(28);
+    expect(rows[0]).toMatchObject({ modelLabel: "Opus 5.6", effort: "max", value: 77.78, harness: "Letta Dream", details: { taskModel: "Kimi K3.1 Pro (low)", taskHarness: "Letta Code (0.34.82)", sdPts: 3.8, runs: 3, taskCostUsd: 0.5 } });
+    expect(rows.find((r) => r.modelLabel === "Gemini 4 Neon")).toMatchObject({ effort: "xhigh", value: 57.78 });
+    expect(rows.at(-1)).toMatchObject({ modelLabel: "Kimi K3.1 Pro", value: 4.44 }); // behind "Show all"
+    expect(rows.some((r) => /memory|Search only/.test(r.modelLabel))).toBe(false);
+    expect(rows.every((r) => r.harness === "Letta Dream" && r.costUsd === undefined)).toBe(true);
+    const bad = rows.filter((r) => !normalizeLabel(r.modelLabel, r.effort).ok).map((r) => r.modelLabel);
+    expect(bad).toEqual([]);
   });
   it("fails loudly when the table is gone", () => {
     expect(() => parseFrontierMemory("<html></html>")).toThrow(/model table not found/);
