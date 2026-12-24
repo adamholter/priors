@@ -23,7 +23,7 @@
     "check:unit": "vitest run",
     "check:types": "tsc-rs --noEmit -p .",
     "check:types:tsc": "tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/priors/tsc.tsbuildinfo",
-    "check:lint": "eslint --cache --cache-location node_modules/.cache/priors/eslint/ src scripts convex",
+    "check:lint": "eslint --cache --cache-strategy content --cache-location node_modules/.cache/priors/eslint/ src scripts convex",
     "history-archive": "tsx scripts/scrape/history-archive.ts",
     "build:checked": "next typegen && node scripts/ops/parallel.mjs check:unit check:types check:lint build:after-history",
     "build:after-history": "npm run -s history-archive && next build",

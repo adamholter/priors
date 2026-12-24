@@ -6,6 +6,16 @@ on:
 permissions:
   contents: read
 jobs:
+  # `check` and `unit` together are `npm run ci`. On one runner's 4 cores the tests and tsc each took nearly twice as long.
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: npx next typegen
+      - run: npm run check:unit
   check:
     runs-on: ubuntu-latest
     steps:
@@ -13,9 +23,18 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - run: npm run ci
-      # The checks above type-check with tsc-rs (a Rust port, ~20x faster); the reference compiler stays the backstop here.
-      - run: npm run check:types:tsc
+      # ESLint keeps results per file, by content (a checkout gives every file a new mtime). One rule reads beyond its file:
+      # no-html-link-for-pages looks at which pages exist, so the key carries the list of pages and a new page lints everything again.
+      - id: pages
+        run: echo "hash=$(git ls-files src/app | grep -E '/(page|route)\.[a-z]+$' | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.cache/priors/eslint
+          key: eslint-${{ hashFiles('package-lock.json', 'eslint.config.*', 'tsconfig.json', 'next.config.ts') }}-${{ steps.pages.outputs.hash }}-${{ hashFiles('src/**', 'scripts/**', 'convex/**') }}
+          restore-keys: eslint-${{ hashFiles('package-lock.json', 'eslint.config.*', 'tsconfig.json', 'next.config.ts') }}-${{ steps.pages.outputs.hash }}-
+      - run: npx next typegen
+      # tsc-rs is what `npm run ci` type-checks with (a Rust port, ~20x faster); the reference compiler stays the backstop here.
+      - run: node scripts/ops/parallel.mjs check:types check:lint check:types:tsc
   e2e:
     runs-on: ubuntu-latest
     steps:
