@@ -33,6 +33,6 @@ describe("labels matched by exact spelling", () => {
     expect(id("Claude 3.5 Sonnet")).toBeNull();
   });
   it("leaves stealth names, routers and other checkpoints unknown", () => {
-    for (const label of ["Ox Alpha", "Polaris Alpha", "Multiple", "Copilot Fusion", "AI co-mathematician", "ERNIE-5.0-Preview (1203)", "Seed-2.1-pro 0915", "Muse Spark Open - Provider Adapter (XHigh)"]) expect(id(label), label).toBeNull();
+    for (const label of ["Ox Alpha", "Polaris Alpha", "Multiple", "Copilot Fusion", "AI co-mathematician", "ERNIE-5.0-Preview (1203)", "Seed-2.1-pro 0915", "SubQ Savant", "Muse Spark Open - Provider Adapter (XHigh)"]) expect(id(label), label).toBeNull();
   });
 });

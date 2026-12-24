@@ -37,9 +37,11 @@ describe("KradleBench", () => {
     expect(() => parseKradle(html.replaceAll('\\"logic\\":{', '\\"stealth\\":{'))).toThrow(/new category "stealth"/);
   });
 
-  it("resolves every model but Step 5, which could be the preview or the release", () => {
+  it("resolves every model, with Step 5 as the release the page's own model id names", () => {
     const unmatched = board(KRADLE_ID).filter((r) => !normalizeLabel(r.modelLabel, r.effort).ok).map((r) => r.modelLabel);
-    expect(unmatched).toEqual(["Step 5"]);
+    expect(unmatched).toEqual([]);
+    expect(html).toContain('\\"modelId\\":\\"stepfun/step-5\\"');
+    expect(normalizeLabel("Step 5", "medium")).toMatchObject({ modelId: "step-5", effort: "medium" });
   });
 
   it("has a catalog entry, facts and size for each board", () => {

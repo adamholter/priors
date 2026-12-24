@@ -137,11 +137,6 @@ export function parseSiliconVal(html: string): ScrapeResult {
           costBasis: logged ? "logged" : priced ? "priced" : "estimated", apiCostPerTaskUsd: cost,
         },
       };
-      // This board lists the released Step 5 alongside Step 5 Preview (aa-step-5).
-      if (modelLabel === "Step 5" && row.labHint === "StepFun") {
-        row.identity = { modelId: "step-5", modelName: modelLabel, labId: "stepfun", effort: effort ?? "default",
-          variantId: `step-5@${effort ?? "default"}`, sourceModelId: "stepfun/step-5", sourceSlug: "stepfun/step-5" };
-      }
       rows.push(row);
       // Estimates exist for the overall score only: the page's category views repeat the same shift, and solve rate has none.
       if (id !== ID || !ladder) continue;
@@ -158,7 +153,6 @@ export function parseSiliconVal(html: string): ScrapeResult {
           estimated: true, note: `score estimated by the author from its runs at ${ladder.base}`,
           value: toScore(toPoints(row.value, room) + toPoints(estimate, room) - base, room),
           ...(costUsd != null ? { costUsd } : {}), ...(seconds != null ? { durationSec: seconds } : {}),
-          ...(row.identity ? { identity: { ...row.identity, effort: at, variantId: `${row.identity.modelId}@${at}` } } : {}),
         });
       }
     }
