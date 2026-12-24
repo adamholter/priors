@@ -14,7 +14,7 @@ import { chartVariantMode, computeIndex, DATA_PAGE_VIEW, DEFAULT_EFFORTS, EFFORT
 import { ShareCards } from "./ShareCards";
 import { encodeIndex, encodeIndices, decodeIndices, prettyQuery } from "@/lib/url";
 import { publishedSI, hasSingularity, SI_NAME } from "@/data/singularity";
-import { latestAAIndex } from "@/data/aa-index";
+import { latestAAIndex, onCurrentAA } from "@/data/aa-index";
 import { aaIndexMix, defaultScoreMix, singularityMix, PRIORS_MIX_COOKIE } from "@/onboarding/defaults";
 import { compositeParts } from "@/data/aa-index";
 import Link from "next/link";
@@ -105,9 +105,10 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
     } catch { return { own: null, restored: null }; }
   });
   const { value: indices, set: setIndices, undo, canUndo } = useUndoable<IndexConfig[]>(() => {
-    if (!initialIndices.length) return restored?.length ? restored : [start.mix];
+    const current = (list: IndexConfig[]) => list.map((i) => onCurrentAA(base, i));
+    if (!initialIndices.length) return restored?.length ? current(restored) : [start.mix];
     // The first ranking in a shared link is the one the sender selected, even beside a custom mix.
-    return scoreSource(initialIndices[0]) ? initialIndices : withoutPristineDefault(initialIndices);
+    return current(scoreSource(initialIndices[0]) ? initialIndices : withoutPristineDefault(initialIndices));
   });
   const notices = useMemo<BuilderNotices | null>(() => own && { indices: own, apply: (upgrades) => setIndices((list) => list.map((i) => upgrades.has(i.name) ? upgradeIndex(i, upgrades.get(i.name)!) : i)) }, [own, setIndices]);
   const [activeId, setActiveId] = useState(indices[0].id);
@@ -276,7 +277,8 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   const published = useMemo(() => canSwitch ? [singularityMix(), aaIndexMix(snapshot)].filter((p) => !indices.some((i) => scoreSource(i) === scoreSource(p))).map((p) => ({ ...p, id: `published-${p.id}` })) : [], [canSwitch, snapshot, indices]);
   const addReference = () => switchScore("aa");
   // A mix from your page opens beside the others (or is switched to, when a copy is already open), tied to the page so saving updates it.
-  const page = usePageMixes();
+  const savedPage = usePageMixes();
+  const page = useMemo(() => savedPage && { ...savedPage, indices: savedPage.indices.map((i) => onCurrentAA(snapshot, i)) }, [savedPage, snapshot]);
   const openPageMix = (mix: IndexConfig) => {
     if (!page) return;
     const key = tabPageKey(), have = openCopyOf(indices, page, mix, key);

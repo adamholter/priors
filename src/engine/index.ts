@@ -7,7 +7,7 @@ import { progressEstimates, type ScoreEstimate } from "./progress-estimate";
 import { costSourceOf, taskMetricData, taskMetricDescription, timeSourceOf, type TaskMetricSource } from "../data/task-metrics";
 import type { Benchmark, FocusId, Model, Observation, Snapshot, SpeedTierId, Variant } from "../data/types";
 import { columnsOf, DEFAULT_RANK, effortLocked, ROW_FLAGS, type Columns, type EstimationRoute } from "../data/columns";
-import { AA_V5_WEIGHTS, aaComponentWeights } from "../data/aa-index";
+import { AA_V5_WEIGHTS, aaComponentWeights, onCurrentAA } from "../data/aa-index";
 import { methodScorer, type MethodScore, type ScoringFit, type ScoringMethod } from "./scoring";
 
 export { barShare, EPOCH_ECI, isScoringMethod, scoreBarBase, scoringLabel, scoringNote, type MethodScore, type ScoringFit, type ScoringMethod } from "./scoring";
@@ -381,8 +381,8 @@ function defaultHidden(rows: RankedVariant[], config: IndexConfig, costFocus: bo
   return superseded;
 }
 
-export function computeIndex(snapshot: Snapshot, config: IndexConfig, view: ViewOptions = {}): IndexResult {
-  const c = columnsOf(snapshot);
+export function computeIndex(snapshot: Snapshot, asked: IndexConfig, view: ViewOptions = {}): IndexResult {
+  const c = columnsOf(snapshot), config = onCurrentAA(snapshot, asked);
   const shares = sharesOf(c, config);
   if (!shares.length) return { config, benchmarks: [], ranked: [], excluded: [], candidateModelIds: [], autoHidden: [], estimated: [], costSource: costSourceOf(config.costSource), timeSource: timeSourceOf(snapshot, config.timeSource) };
   const regular = effectiveBasis(config.costBasis) === "subscription" ? subscriptionPrices(snapshot, config.subscriptionPlans, { free: config.freeTiers === false ? false : config.freeTiers === "limited" ? "limited" : true, reading: config.planReading }) : undefined;

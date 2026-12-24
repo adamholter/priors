@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { onCurrentAA } from "@/data/aa-index";
 import { loadSnapshot } from "@/data/load";
 import { decodeIndex } from "@/lib/url";
 import { decodeSpec, type AnswerChart } from "@/lib/answer-chart";
@@ -24,7 +25,7 @@ export async function chartFromLink(i: string, c: string, date?: string): Promis
   if (!parsed.success || !config || !Object.keys(config.weights).length) return { error: "Invalid link.", status: 400 };
   const snapshot = await loadSnapshot(date);
   if (!snapshot) return { error: "Benchmark data unavailable.", status: 404 };
-  const r = makeChart(new DataView(snapshot, config, { pageView: parsed.data.view === "page" }), parsed.data);
+  const r = makeChart(new DataView(snapshot, onCurrentAA(snapshot, config), { pageView: parsed.data.view === "page" }), parsed.data);
   if (!r.chart) return { error: r.error ?? "That chart can't be drawn.", status: 422 };
   r.chart.title = r.chart.title.replace(/\s*[—–]\s*/g, ": ");
   return { chart: { ...r.chart, spec: parsed.data, index: i }, missing: r.missing?.length ? r.missing : undefined };

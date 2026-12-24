@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMyRankings } from "../my-rankings";
 import { SiteFooter } from "../SiteFooter";
 import { leaving } from "../nav-progress";
+import { onCurrentAA } from "@/data/aa-index";
+import type { IndexConfig } from "@/engine";
 import { PICKER_PRESETS } from "@/lib/compare-ref";
 import { Compare, compareHref } from "./Compare";
 import { CompareStart } from "./CompareStart";
@@ -31,7 +33,10 @@ export function CompareApp({ initialA, initialB, wantMine, top: top0, same: same
   // The left side nobody chose is the visitor's own ranking: their page, else the first index in their builder.
   // Without one (93% of those visitors left from an empty chooser), the page opens on two starter mixes instead.
   const mineReady = wantMine && handle !== undefined && builderReady && (!handle || page !== undefined);
-  const mine = useMemo(() => (page ? choiceFromPage(page, undefined, true) : builder[0] ? choiceFromIndex(builder[0], { title: "You", short: "you", mine: true }) : undefined), [page, builder]);
+  const mine = useMemo(() => {
+    const today = (i: IndexConfig) => snapshot ? onCurrentAA(snapshot, i) : i;
+    return page ? choiceFromPage({ ...page, indices: page.indices.map(today) }, undefined, true) : builder[0] ? choiceFromIndex(today(builder[0]), { title: "You", short: "you", mine: true }) : undefined;
+  }, [page, builder, snapshot]);
   const starter = mineReady && !mine && !pickA;
   const b = pickB ?? (starter ? presets[1] : undefined);
   const a = pickA ?? (mineReady ? mine ?? (starter && b ? presets.find((p) => !twin(p, b)) : undefined) : undefined);

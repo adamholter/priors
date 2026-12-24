@@ -1,4 +1,6 @@
+import type { IndexConfig } from "../engine";
 import type { Benchmark, Snapshot } from "./types";
+import { upgradeIndex } from "./upgrade-index";
 
 /** AA Intelligence Index v5.0's published weights (October 2026), for when no snapshot is at hand. Snapshots carry the fitted ones. */
 export const AA_V5_WEIGHTS: Record<string, number> = {
@@ -20,6 +22,28 @@ export function latestAAIndex(snapshot: Pick<Snapshot, "benchmarks">): Benchmark
 export function aaIndexName(snapshot: Pick<Snapshot, "benchmarks">): string {
   const version = latestAAIndex(snapshot)?.id.match(/v\d+(?:\.\d+)*$/)?.[0];
   return version ? `Artificial Analysis Index ${version}` : "Artificial Analysis Index";
+}
+
+/** Our own name for the index, version included, and what a copy of it is called ("Artificial Analysis Index v5.0.1 copy"). */
+const AA_NAME = /^Artificial Analysis Index (v\d+(?:\.\d+)*)(?= |$)/;
+
+/** The newest version's name, for a name whose version has left the data. Any other name is unchanged. */
+export function currentAAName(snapshot: Pick<Snapshot, "benchmarks">, name: string): string {
+  const version = name.match(AA_NAME)?.[1];
+  return version && !snapshot.benchmarks.some((b) => b.id === `aa-intelligence-index-${version}`) ? name.replace(AA_NAME, aaIndexName(snapshot)) : name;
+}
+
+/**
+ * A ranking with any retired Artificial Analysis Index version moved to the newest one in the snapshot, its name included.
+ * AA drops a version's scores when it replaces it, so a link, a saved ranking or a published page that names one would
+ * otherwise rank nothing. A version that still has scores stays as it was sent. Returns the same object when nothing moves.
+ */
+export function onCurrentAA<T extends IndexConfig>(snapshot: Pick<Snapshot, "benchmarks">, index: T): T {
+  const old = [...new Set([...Object.keys(index.weights), ...(index.required ?? [])])].filter((id) => id.startsWith("aa-intelligence-index-"));
+  if (!old.length) return index;
+  const gone = old.filter((id) => !snapshot.benchmarks.some((b) => b.id === id)), newest = gone.length ? latestAAIndex(snapshot)?.id : undefined;
+  if (!newest) return index;
+  return { ...index, ...upgradeIndex(index, gone.map((from) => ({ from, to: newest }))), name: currentAAName(snapshot, index.name) };
 }
 
 /**

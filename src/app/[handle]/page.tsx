@@ -17,6 +17,7 @@ import { profileJsonLd } from "@/lib/json-ld";
 import { prettyQuery } from "@/lib/url";
 import { findTab } from "@/lib/page-layout";
 import { indexSummary, pageMeta, previewText } from "@/lib/site-meta";
+import { onCurrentAA } from "@/data/aa-index";
 import type { Snapshot } from "@/data/types";
 import { linkedHighlights, linkedViews } from "@/lib/highlight-link";
 import { chartTitle } from "@/lib/metrics";
@@ -35,7 +36,8 @@ const aliases = new Map([
 const getProfile = cache(async function getProfile(handle: string): Promise<Profile | null> {
   const url = process.env.NEXT_PUBLIC_CONVEX_URL;
   if (!url) return null;
-  return (await new ConvexHttpClient(url).query(api.profiles.byHandle, { handle })) as Profile | null;
+  const [saved, snapshot] = await Promise.all([new ConvexHttpClient(url).query(api.profiles.byHandle, { handle }) as Promise<Profile | null>, loadSnapshot()]);
+  return saved && snapshot ? { ...saved, indices: saved.indices.map((i) => onCurrentAA(snapshot, i)) } : saved;
 });
 
 function profileWithLink(p: Profile, sp: Record<string, string | string[] | undefined>): Profile {

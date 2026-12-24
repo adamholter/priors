@@ -15,6 +15,7 @@ import type { Profile } from "@/components/page/IndexPage";
 import { readChartHidden } from "@/components/chart/chart-visibility";
 import { chartFromLink } from "@/agent/link-chart";
 import { cardPalette, linkFrame, renderAnswerChartPng } from "@/lib/og-chart";
+import { onCurrentAA } from "@/data/aa-index";
 import { readRadarParams } from "@/components/chart/radar-view";
 
 export const dynamic = "force-dynamic";
@@ -40,7 +41,7 @@ export async function GET(req: Request) {
   const profile = handle && process.env.NEXT_PUBLIC_CONVEX_URL ? await new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL).query(api.profiles.byHandle, { handle }) : null;
   const snapshot = profile ? mergeImports(snap, profile.imports).snapshot : snap;
   const list = decodeIndices(u.searchParams);
-  const indices = linkedViews(linkedHighlights(list.length ? list : profile?.indices.length ? profile.indices : [defaultScoreMix(snapshot)], u.searchParams), u.searchParams);
+  const indices = linkedViews(linkedHighlights(list.length ? list : profile?.indices.length ? profile.indices : [defaultScoreMix(snapshot)], u.searchParams), u.searchParams).map((i) => onCurrentAA(snapshot, i));
   const index = findTab(indices, u.searchParams.get("hi")) ?? indices[0];
   const chart = profile ? resolveProfileChart(profile as Profile, u.searchParams.get("c")) : u.searchParams.get("c") ?? undefined;
   // `theme` picks a page theme for this card (the share dialog lets people try others); `scheme` its light or dark version.

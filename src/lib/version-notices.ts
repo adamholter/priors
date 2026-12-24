@@ -1,7 +1,9 @@
 import type { Benchmark } from "../data/types";
 import type { IndexConfig } from "../engine";
-import { isTaskMetricSource } from "../data/task-metrics";
+import type { Upgrade } from "../data/upgrade-index";
 import { decodeIndices, encodeIndex } from "./url";
+
+export { upgradeIndex, type Upgrade } from "../data/upgrade-index";
 
 /**
  * Benchmark version notices: when a benchmark a visitor's own index weights has a newer version in the snapshot
@@ -9,7 +11,6 @@ import { decodeIndices, encodeIndex } from "./url";
  * `components/VersionNotices.tsx`. See docs/pages-and-sharing.md, "Benchmark version notices".
  */
 
-export interface Upgrade { from: string; to: string }
 /** One index that weights an old version. `scope` says where the index lives ("builder", "page"); `indexKey` names it there. */
 export interface NoticeItem extends Upgrade { scope: string; indexKey: string; indexName: string; key: string }
 export interface NoticeSource { scope: string; indices: IndexConfig[]; /** Builder ids are positional, so the builder keys by name. Default: id. */ keyOf?: (i: IndexConfig) => string }
@@ -66,27 +67,6 @@ export function findNotices(sources: NoticeSource[], benchmarks: Pick<Benchmark,
     }
   }
   return out;
-}
-
-/**
- * The index with each old id moved to its new id: the weight (added to the new id's when two old versions
- * meet there, so the family keeps its share), `required` and `optional`, and a cost or time source when the
- * new id is one. The weight keeps its place in the mix. Everything else is unchanged.
- */
-export function upgradeIndex(index: IndexConfig, upgrades: Upgrade[]): IndexConfig {
-  const to = new Map(upgrades.filter((u) => (index.weights[u.from] ?? 0) > 0 || index.required.includes(u.from)).map((u) => [u.from, u.to]));
-  if (!to.size) return index;
-  const rename = (id: string) => to.get(id) ?? id;
-  const weights: Record<string, number> = {};
-  for (const [id, w] of Object.entries(index.weights)) { const k = rename(id); weights[k] = k in weights ? weights[k] + w : w; }
-  const ids = (list: string[]) => [...new Set(list.map(rename))];
-  const source = <S extends string | undefined>(s: S): S => (s && to.has(s) && isTaskMetricSource(to.get(s)!) ? to.get(s) as S : s);
-  return {
-    ...index, weights, required: ids(index.required),
-    ...(index.optional ? { optional: ids(index.optional) } : {}),
-    ...(index.costSource ? { costSource: source(index.costSource) } : {}),
-    ...(index.timeSource ? { timeSource: source(index.timeSource) } : {}),
-  };
 }
 
 /** Per index key, the upgrades of one scope's notices: what a source's save needs. */

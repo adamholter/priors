@@ -42,8 +42,10 @@ export function tabKey(indices: Named[], index: Named): string {
 /** The index a link names, by id (older links, and ids always win) or by slug. */
 export function findTab<T extends Named>(indices: T[], key: string | null | undefined): T | undefined {
   if (!key) return undefined;
-  return indices.find((i) => i.id === key) ?? indices.find((i) => tabSlug(i.name) === key);
+  // A link to an Artificial Analysis tab outlives the version in its name: the tab is renamed when AA replaces it.
+  return indices.find((i) => i.id === key) ?? indices.find((i) => tabSlug(i.name) === key) ?? (AA_TAB.test(key) ? indices.find((i) => AA_TAB.test(tabSlug(i.name))) : undefined);
 }
+const AA_TAB = /^artificial-analysis-index-v[\d-]+$/;
 
 /** Where publishing lands: the owner's page, open on the index just published, whichever tab it is. */
 export function publishedHref(handle: string, indices: Named[], name: string): string {

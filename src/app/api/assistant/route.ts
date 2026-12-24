@@ -2,6 +2,7 @@ import { auth } from "@clerk/nextjs/server";
 import { ConvexHttpClient } from "convex/browser";
 import { z } from "zod";
 import { api } from "../../../../convex/_generated/api";
+import { onCurrentAA } from "@/data/aa-index";
 import { loadSnapshot } from "@/data/load";
 import { mergeImports } from "@/lib/import";
 import { decodeIndex } from "@/lib/url";
@@ -46,7 +47,7 @@ export async function POST(req: Request) {
     const profile = await convex.query(api.profiles.byHandle, { handle }) as Profile | null;
     if (profile?.imports?.length) snapshot = mergeImports(snapshot, profile.imports).snapshot;
   }
-  const config = decodeIndex(index, "assistant");
+  const asked = decodeIndex(index, "assistant"), config = asked && onCurrentAA(snapshot, asked);
   if (!config || !Object.keys(config.weights).length) return Response.json({ error: "Invalid index." }, { status: 400 });
 
   const encoder = new TextEncoder();

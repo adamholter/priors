@@ -1,6 +1,6 @@
 import { publishedSI } from "../data/singularity";
 import { computeIndex, PAGE_VIEW, rankingRows, type IndexConfig } from "../engine";
-import { aaComponentWeights, compositeParts, latestAAIndex } from "../data/aa-index";
+import { aaComponentWeights, compositeParts, currentAAName, latestAAIndex, onCurrentAA } from "../data/aa-index";
 import type { Snapshot } from "../data/types";
 import { featuredMixes } from "./featured-mixes";
 import { isAAWeights } from "./default-index";
@@ -121,13 +121,14 @@ export function buildCards(snapshot: Snapshot | null, pages: PublishedPage[], no
   const baseWeights = snapshot && latestAAIndex(snapshot) ? { [latestAAIndex(snapshot)!.id]: 100 } : undefined;
   const base = snapshot && baseWeights ? profileOf(snapshot, baseWeights, []) : undefined;
   return pages.flatMap((p): ExploreCardData[] => {
-    const index = p.indices[0];
-    if (!index) return [];
+    const saved = p.indices[0];
+    if (!saved) return [];
+    const index = snapshot ? onCurrentAA(snapshot, saved) : saved;
     const a = snapshot ? analyze(snapshot, index) : null;
     const dead = !a?.podium.length;
     return [{
       handle: p.handle, name: p.displayName, avatarUrl: p.avatarUrl, theme: p.theme, x: xHandle(p.socials),
-      updatedAt: p.updatedAt, createdAt: p.createdAt ?? p.updatedAt, when: ago(p.updatedAt, now), index: index.name ?? "Rankings", others: p.others, more: p.more,
+      updatedAt: p.updatedAt, createdAt: p.createdAt ?? p.updatedAt, when: ago(p.updatedAt, now), index: index.name ?? "Rankings", others: snapshot ? p.others.map((name) => currentAAName(snapshot, name)) : p.others, more: p.more,
       kind: dead ? "dead" : snapshot && isDefaultMix(snapshot, index) ? "default" : "custom",
       podium: a?.podium ?? [], mix: dead ? [] : a!.mix, dist: !dead && base ? profileDistance(a!.profile, base) : 0,
       pageHref: `/${p.handle}`, compareHref: `/compare?a=me&b=@${p.handle}`, remixHref: `/builder?${prettyQuery(encodeIndices([{ ...index, name: `From @${p.handle}` }]))}`,

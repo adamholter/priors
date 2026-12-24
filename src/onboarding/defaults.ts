@@ -2,7 +2,7 @@ import { SI_ID, SI_NAME } from "../data/singularity";
 import type { Snapshot } from "../data/types";
 import { computeIndex, selectVariants, type IndexConfig } from "../engine";
 import { decodeIndex } from "../lib/url";
-import { aaComponentWeights, aaIndexName, latestAAIndex } from "../data/aa-index";
+import { aaComponentWeights, aaIndexName, latestAAIndex, onCurrentAA } from "../data/aa-index";
 
 export const PRIORS_MIX_COOKIE = "priors:mix";
 
@@ -70,8 +70,9 @@ export function defaultLineup(snapshot: Snapshot, n = 16, mix?: IndexConfig): st
 export function savedMix(raw: string | undefined, snapshot: Snapshot): IndexConfig | null {
   if (!raw || raw.length > 2048) return null;
   try {
-    const decoded = decodeIndex(decodeURIComponent(raw), "saved-priors");
-    if (!decoded) return null;
+    const saved = decodeIndex(decodeURIComponent(raw), "saved-priors");
+    if (!saved) return null;
+    const decoded = onCurrentAA(snapshot, saved);
     const known = new Set(snapshot.benchmarks.map((b) => b.id));
     const weights = Object.fromEntries(Object.entries(decoded.weights).filter(([id, weight]) => known.has(id) && weight > 0));
     if (!Object.keys(weights).length || Object.keys(weights).length > 20) return null;

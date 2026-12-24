@@ -1,5 +1,6 @@
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "../../convex/_generated/api";
+import { onCurrentAA } from "@/data/aa-index";
 import { loadSnapshot } from "@/data/load";
 import { mergeImports } from "@/lib/import";
 import { decodeIndex } from "@/lib/url";
@@ -26,8 +27,15 @@ export async function publicPage(handle: string) {
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
+interface Resolved { snapshot: Snapshot; config: IndexConfig; page?: string; unknownImports: string[] }
+
 /** The snapshot (with a page's imports merged in, when the index names a page) and the index config to use. */
-export async function resolveIndex(ref: unknown, date?: string): Promise<{ snapshot: Snapshot; config: IndexConfig; page?: string; unknownImports: string[] }> {
+export async function resolveIndex(ref: unknown, date?: string): Promise<Resolved> {
+  const found = await readIndex(ref, date);
+  return { ...found, config: onCurrentAA(found.snapshot, found.config) };
+}
+
+async function readIndex(ref: unknown, date?: string): Promise<Resolved> {
   const base = await loadSnapshot(date);
   if (!base) throw new ToolError("Benchmark data is unavailable.", 503);
   const fallback = defaultConfig(base);

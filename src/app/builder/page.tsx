@@ -6,6 +6,7 @@ import { framedSize, linkFrame } from "@/lib/og-chart";
 import { BuilderLoader, type RankingPreview } from "@/components/BuilderLoader";
 import { chartVariantMode, computeIndex, DATA_PAGE_VIEW, rankingRows } from "@/engine";
 import { defaultScoreMix } from "@/onboarding/defaults";
+import { onCurrentAA } from "@/data/aa-index";
 import { loadSnapshot } from "@/data/load";
 import { decodeIndices, prettyQuery } from "@/lib/url";
 import { BUILDER_DESCRIPTION, indexSummary, pageMeta, previewText, SITE_IMAGE } from "@/lib/site-meta";
@@ -30,17 +31,17 @@ async function cardFor(sp: SP) {
     const value = sp[key];
     for (const item of Array.isArray(value) ? value : value ? [value] : []) query.append(key, item);
   }
-  const index = decodeIndices(query)[0];
+  const linked = decodeIndices(query)[0], snapshot = linked ? await loadSnapshot() : null;
+  const index = linked && snapshot ? onCurrentAA(snapshot, linked) : linked;
   const ct = chartTitle(typeof sp.c === "string" ? sp.c : undefined);
   // An assistant chart's link: the card is that chart, titled for it.
   if (typeof sp.chart === "string" && typeof sp.i === "string") {
     const r = await chartFromLink(sp.i, sp.chart, typeof sp.date === "string" ? sp.date : undefined);
-    if ("chart" in r) return { query, title: r.chart.title, desc: previewText([`${decodeIndices(query)[0]?.name ?? "Priors"} index.`, chartGist(r.chart)]) };
+    if ("chart" in r) return { query, title: r.chart.title, desc: previewText([`${index?.name ?? "Priors"} index.`, chartGist(r.chart)]) };
   }
   // No index in the link: the data page, canonicalized to `/` so bare `/builder` does not split SEO equity.
   const base = index?.name ?? "Index builder";
   const title = ct ? `${base} · ${ct}` : base;
-  const snapshot = index ? await loadSnapshot() : null;
   const summary = index && snapshot ? indexSummary(snapshot, index) : undefined;
   const desc = summary ? previewText([ct ? `${ct}: ${summary}` : summary]) : index ? undefined : BUILDER_DESCRIPTION;
   return { query, title, desc };
