@@ -340,9 +340,13 @@ export async function runJob(o: JobOptions = {}): Promise<{ exit: number; ledger
         const { parseSnapshot } = await import("../../src/data/load");
         const { coreBody } = await import("../../src/data/core-body");
         const { coreVersion } = await import("../core-version");
-        const { gzipSync } = await import("node:zlib");
-        const latest = parseSnapshot(readFileSync("data/snapshots/latest.json.gz"));
-        const core = { version: coreVersion(), date: latest.date, generatedAt: latest.generatedAt, bytes: gzipSync(coreBody(latest)) };
+        const { isRepaired } = await import("../../src/data/canonical-snapshot");
+        const { gunzipSync, gzipSync } = await import("node:zlib");
+        const file = readFileSync("data/snapshots/latest.json.gz"), latest = parseSnapshot(file), version = coreVersion();
+        // Lets the site skip the repair. Proven on the finished file, and only by a bundle made from the code that `version` names.
+        const repaired = (!code || code.core === version) && isRepaired(gunzipSync(file).toString("utf8"));
+        if (!repaired) say("identity repair still changes the published snapshot, or the job's bundle is older than its checkout: the site repairs it on load");
+        const core = { version, repaired, date: latest.date, generatedAt: latest.generatedAt, bytes: gzipSync(coreBody(latest)) };
         const out = pub.publishLive(date, { libraryBuiltAt, core });
         const at = new Date().toISOString();
         state.live = { sha: out.sha, pointed: state.live?.pointed, confirmedAt: state.live?.confirmedAt, published: at };

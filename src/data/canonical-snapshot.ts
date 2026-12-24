@@ -98,6 +98,8 @@ export function canonicalizeSnapshot(snapshot: Snapshot): Snapshot {
     ...(snapshot.estimates ? { estimates: snapshot.estimates.map(e => ({ ...e, variantId: remap(e.variantId), ...(e.sourceVariantId ? { sourceVariantId: remap(e.sourceVariantId) } : {}) })) } : {}),
   };
 }
+/** Whether the repair changes nothing in this snapshot file. Compared with the file's own text, so any difference, even in key order, says no. */
+export const isRepaired = (json: string) => JSON.stringify(canonicalizeSnapshot(JSON.parse(json))) === json;
 // Older scrapes discarded Ember's version before grouping by effort. A shared
 // effort can contain both releases, so only move rows carrying release evidence.
 function splitEmber(snapshot: Snapshot): Snapshot {

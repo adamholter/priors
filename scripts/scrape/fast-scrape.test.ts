@@ -751,7 +751,7 @@ describe("scrape health", () => {
 describe("publishing the live branch", () => {
   it("pushes only what changed as one commit, drops dated files past three days, and does nothing when nothing changed", async () => {
     const root = mkdtempSync(path.join(os.tmpdir(), "priors-live-")), remote = path.join(root, "remote.git"), work = path.join(root, "work");
-    const env = { PRIORS_SOURCE_CACHE: path.join(root, "cache"), PRIORS_LIVE_REMOTE: remote };
+    const env = { PRIORS_SOURCE_CACHE: path.join(root, "cache"), PRIORS_LIVE_REMOTE: remote, PRIORS_VERCEL_AUTH: path.join(root, "auth.json") };
     const saved = { ...process.env };
     Object.assign(process.env, env);
     try {
@@ -767,12 +767,22 @@ describe("publishing the live branch", () => {
       expect(tree("data-live")).toEqual(["data/snapshots/2026-12-02.json.gz", "data/snapshots/latest.json.gz", "public/intro/board.png", "vercel.json"]);
       expect(pub.publishLive("2026-12-02", { workTree: work, now })).toMatchObject({ changed: false, sha: first.sha });
       put("data/snapshots/latest.json.gz", "day six"); put("data/snapshots/2026-12-06.json.gz", "day six");
-      const core = { version: "v1", date: "2026-12-06", generatedAt: "2026-12-06T12:00:00Z", bytes: Buffer.from([0, 255, 31]) };
-      const later = pub.publishLive("2026-12-06", { workTree: work, core, now: Date.parse("2026-12-06T12:00:00Z") });
+      const core = { version: "v1", repaired: true, date: "2026-12-06", generatedAt: "2026-12-06T12:00:00Z", bytes: Buffer.from([0, 255, 31]) };
+      let later = pub.publishLive("2026-12-06", { workTree: work, core, now: Date.parse("2026-12-06T12:00:00Z") });
       expect(later.changed).toBe(true);
       expect(later.files).toEqual(["data/snapshots/latest.json.gz", "data/snapshots/2026-12-06.json.gz", "data/snapshots/latest.core-p2.json.gz"]);
       expect(execFileSync("git", ["--git-dir", remote, "show", "data-live:data/snapshots/latest.core-p2.json.gz"])).toEqual(core.bytes);
       expect(tree("data-live")).toEqual(["core-p2-meta", "data/snapshots/2026-12-06.json.gz", "data/snapshots/latest.core-p2.json.gz", "data/snapshots/latest.json.gz", "public/intro/board.png", "vercel.json"]);
+      // The pointer carries the proof about this exact latest file, and none once another publisher replaced the file.
+      writeFileSync(path.join(root, "auth.json"), '{"token":"t"}'); delete process.env.PRIORS_POINTER;
+      const sent: unknown[] = [];
+      globalThis.fetch = vi.fn(async (_url: unknown, init?: RequestInit) => { sent.push(JSON.parse(String(init?.body)).items[0].value.coreP2); return Response.json({}); }) as unknown as typeof fetch;
+      await pub.pointSite(later.sha);
+      put("data/snapshots/latest.json.gz", "day six, later");
+      await pub.pointSite(pub.publishLive("2026-12-06", { workTree: work, now: Date.parse("2026-12-06T13:00:00Z") }).sha);
+      expect(sent).toEqual([{ version: "v1", repaired: true, date: core.date, generatedAt: core.generatedAt }, undefined]);
+      put("data/snapshots/latest.json.gz", "day six");
+      later = pub.publishLive("2026-12-06", { workTree: work, core, now: Date.parse("2026-12-06T14:00:00Z") });
       // One commit, no history.
       expect(execFileSync("git", ["--git-dir", remote, "rev-list", "--count", "data-live"], { encoding: "utf8" }).trim()).toBe("1");
       // A checkout that lost its data files gets them back from what was published.

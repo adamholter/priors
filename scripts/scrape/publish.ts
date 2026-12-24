@@ -70,7 +70,7 @@ export interface PublishOut { sha: string; changed: boolean; files: string[]; by
  * and the intro cards, over whatever the branch held, less dated files older than three days. Pushes only when the
  * tree differs from what is live. Throws when the push fails after three tries.
  */
-export function publishLive(date: string, opts: { core?: { version: string; bytes: Buffer; date: string; generatedAt: string }; libraryBuiltAt?: number; workTree?: string; now?: number } = {}): PublishOut {
+export function publishLive(date: string, opts: { core?: { version: string; repaired?: boolean; bytes: Buffer; date: string; generatedAt: string }; libraryBuiltAt?: number; workTree?: string; now?: number } = {}): PublishOut {
   const t0 = Date.now(), cwd = opts.workTree ?? process.cwd(), now = opts.now ?? Date.now();
   ensureLiveRepo();
   const prev = liveSha();
@@ -89,7 +89,7 @@ export function publishLive(date: string, opts: { core?: { version: string; byte
     }
     const info = paths.map((p, i) => `100644 ${shas[i]}\t${p}`);
     if (opts.core) {
-      const meta = JSON.stringify({ latest: shas[0], version: opts.core.version, date: opts.core.date, generatedAt: opts.core.generatedAt });
+      const meta = JSON.stringify({ latest: shas[0], version: opts.core.version, repaired: opts.core.repaired, date: opts.core.date, generatedAt: opts.core.generatedAt });
       info.push(`100644 ${git(["hash-object", "-w", "--stdin"], { input: meta })}\tcore-p2-meta`);
     }
     // This branch is not the app: tell Vercel never to build it.
@@ -170,7 +170,7 @@ export async function pointSite(sha: string, published: string = new Date().toIS
   // Older publishers preserve unknown files. Only advertise a core built from this exact latest blob.
   const raw = tryGit(["show", sha + ":core-p2-meta"]);
   const meta = raw && JSON.parse(raw);
-  const coreP2 = meta && meta.latest === tryGit(["rev-parse", sha + ":data/snapshots/latest.json.gz"]) ? { version: meta.version, date: meta.date, generatedAt: meta.generatedAt } : undefined;
+  const coreP2 = meta && meta.latest === tryGit(["rev-parse", sha + ":data/snapshots/latest.json.gz"]) ? { version: meta.version, repaired: meta.repaired, date: meta.date, generatedAt: meta.generatedAt } : undefined;
   await writeConfigItem("dataLive", { sha, published, coreP2, checked: new Date().toISOString() });
 }
 /** Drops the CDN's copies of every answer made from the live data (src/lib/data-cache-tag.ts). */

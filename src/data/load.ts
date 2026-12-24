@@ -36,8 +36,9 @@ const POINTER_TTL_MS = 8_000;
 const POINTER_STALE_MS = 13 * 60 * 60_000;
 
 type CoreMeta = Pick<Snapshot, "date" | "generatedAt">;
-interface DataPointer { coreP2?: CoreMeta & { version: string }; sha: string; published?: string; checked?: string }
-let pointer: { core?: CoreMeta; at: number; sha: string | null; pending?: Promise<string | null> } = { at: 0, sha: null };
+interface DataPointer { coreP2?: CoreMeta & { version: string; repaired?: boolean }; sha: string; published?: string; checked?: string }
+/** `repaired`: the publisher proved that this build's identity repair changes nothing in the commit's latest file (`isRepaired`). */
+let pointer: { core?: CoreMeta; repaired?: boolean; at: number; sha: string | null; pending?: Promise<string | null> } = { at: 0, sha: null };
 
 /** A value the ops scripts keep in Edge Config (`writeConfigItem` in scripts/scrape/publish.ts), or null when there is none. Throws when it cannot be asked. */
 export async function configItem<T>(key: string): Promise<T | null> {
@@ -52,16 +53,16 @@ export function liveCommit(now = Date.now()): Promise<string | null> {
   if (!process.env.EDGE_CONFIG || remoteBase() !== REMOTE_DEFAULT) return Promise.resolve(null);
   if (now - pointer.at < POINTER_TTL_MS) return Promise.resolve(pointer.sha);
   if (pointer.pending) return pointer.pending;
-  let core: CoreMeta | undefined;
+  let core: CoreMeta | undefined, repaired = false;
   const pending = (async () => {
     try {
       const p = await configItem<DataPointer>("dataLive");
       if (!p) return null;
-      if (p.coreP2?.date && p.coreP2.version && p.coreP2.version === process.env.PRIORS_CORE_VERSION && Number.isFinite(Date.parse(p.coreP2.generatedAt))) core = p.coreP2;
+      if (p.coreP2?.date && p.coreP2.version && p.coreP2.version === process.env.PRIORS_CORE_VERSION && Number.isFinite(Date.parse(p.coreP2.generatedAt))) { core = p.coreP2; repaired = p.coreP2.repaired === true; }
       const checked = Date.parse(p.checked ?? p.published ?? "");
       return /^[0-9a-f]{40}$/.test(p.sha ?? "") && Number.isFinite(checked) && Date.now() - checked < POINTER_STALE_MS ? p.sha : null;
     } catch { return null; }
-  })().then((sha) => { pointer = { at: Date.now(), sha, core }; return sha; });
+  })().then((sha) => { pointer = { at: Date.now(), sha, core, repaired }; return sha; });
   pointer = { ...pointer, pending };
   return pending;
 }
@@ -90,16 +91,18 @@ const MAX_SNAPSHOTS = 6;
  * One remote file. Read at the pointer's commit it is kept until the pointer moves (that address never changes);
  * read from the branch it is kept for the TTL. When a refresh fails the last good copy keeps serving.
  */
-function remoteCache<T>(parse: (raw: Buffer) => T) {
+function remoteCache<T>(parse: (raw: Buffer, repaired: boolean) => T) {
   const entries = new Map<string, { at: number; sha: string | null; value: T | null; pending?: Promise<T | null> }>();
   return async (file: string): Promise<T | null> => {
     const sha = await liveCommit();
+    // Taken with the commit, before the download: the pointer can move while the file is on its way.
+    const repaired = !!sha && file === "latest.json.gz" && pointer.sha === sha && pointer.repaired === true;
     const hit = entries.get(file);
     if (hit && !hit.pending && (sha ? hit.sha === sha : !hit.sha && Date.now() - hit.at < REMOTE_TTL_MS)) return hit.value;
     if (hit?.pending && hit.sha === sha) return hit.pending;
     const pending = fetchRemote(file, sha).then((raw) => {
       let value: T | null = hit?.value ?? null, got = false;
-      if (raw) try { value = parse(raw); got = true; } catch { /* keep the last good copy */ }
+      if (raw) try { value = parse(raw, repaired); got = true; } catch { /* keep the last good copy */ }
       entries.delete(file); // re-inserted below as the most recently used
       // A failed read at a new commit keeps the old copy but not the new commit, so the next request tries again.
       entries.set(file, { at: Date.now(), sha: got ? sha : (hit?.sha ?? null), value });
@@ -110,8 +113,13 @@ function remoteCache<T>(parse: (raw: Buffer) => T) {
     return pending;
   };
 }
-/** A snapshot file, parsed, with its identities repaired and its repeated strings shared (40% less memory). */
-export const parseSnapshot = (raw: Buffer) => shareStrings(withLabIdentity(catalogued(canonicalizeSnapshot(parseTopLevel<Snapshot>(gunzipSync(raw))))));
+/** A Workers isolate has no room for JSON.parse of a whole snapshot; everywhere else it is the faster of the two. */
+const parseJson = (bytes: Buffer): Snapshot => (process.env.PRIORS_CLOUDFLARE === "1" ? parseTopLevel<Snapshot>(bytes) : JSON.parse(bytes.toString("utf8")));
+/** A snapshot file, parsed, with its identities repaired (unless `repaired` says they are) and its repeated strings shared (40% less memory). */
+export function parseSnapshot(raw: Buffer, repaired = false): Snapshot {
+  const s = parseJson(gunzipSync(raw));
+  return shareStrings(withLabIdentity(catalogued(repaired ? s : canonicalizeSnapshot(s))));
+}
 /** Today's descriptions and categories on every snapshot, so a day saved before they were written reads the same as the live one. */
 const catalogued = (s: Snapshot): Snapshot => ({ ...s, benchmarks: s.benchmarks.map(withCatalog) });
 const remoteSnapshot = remoteCache(parseSnapshot);
