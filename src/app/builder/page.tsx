@@ -7,7 +7,7 @@ import { BuilderLoader, type RankingPreview } from "@/components/BuilderLoader";
 import { chartVariantMode, computeIndex, DATA_PAGE_VIEW, rankingRows } from "@/engine";
 import { defaultScoreMix } from "@/onboarding/defaults";
 import { onCurrentAA } from "@/data/aa-index";
-import { loadSnapshot } from "@/data/load";
+import { liveCore, loadSnapshot } from "@/data/load";
 import { decodeIndices, prettyQuery } from "@/lib/url";
 import { BUILDER_DESCRIPTION, indexSummary, pageMeta, previewText, SITE_IMAGE } from "@/lib/site-meta";
 import { chartTitle } from "@/lib/metrics";
@@ -55,9 +55,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/builder">):
 
 /** The top of the default ranking, in the HTML: on slow 4G the dataset takes about 8 seconds, and this is most of what a first visit came for. */
 const previews = new WeakMap<Snapshot, RankingPreview>();
-async function rankingPreview(): Promise<RankingPreview | undefined> {
-  const snapshot = await loadSnapshot();
-  if (!snapshot) return undefined;
+function rankingPreview(snapshot: Snapshot): RankingPreview {
   const cached = previews.get(snapshot);
   if (cached) return cached;
   const mix = defaultScoreMix(snapshot);
@@ -81,8 +79,10 @@ export default async function Home({ searchParams }: PageProps<"/builder">) {
     return <PreviewPage title={title} description={desc} href={query.size ? `/builder?${prettyQuery(query)}` : "/builder"} />;
   }
   const i = sp.i == null ? [] : Array.isArray(sp.i) ? sp.i : [sp.i];
-  // Starts the data with the page instead of after its scripts have run. The address has to match the loader's fetch exactly.
+  // Starts the data with the page instead of after its scripts have run. The loader (snapshot-sync.ts) fetches the address it reads from this
+  // tag. Naming the version lets the CDN keep the file until the next publish; without one it keeps it for a minute.
   // Search bots also receive this lightweight SSR preview (under 450 KB) rather than a 13 MB serialized snapshot that exceeds Googlebot's 2 MB HTML cap.
-  preload("/api/snapshot?view=core&packed=2", { as: "fetch", crossOrigin: "anonymous" });
-  return <BuilderLoader initialIndices={decodeIndices(i)} preview={i.length ? undefined : await rankingPreview()} />;
+  const snapshot = i.length ? null : await loadSnapshot(), version = (snapshot ?? await liveCore())?.generatedAt;
+  preload(`/api/snapshot?view=core&packed=2${version ? `&version=${encodeURIComponent(version)}` : ""}`, { as: "fetch", crossOrigin: "anonymous" });
+  return <BuilderLoader initialIndices={decodeIndices(i)} preview={snapshot ? rankingPreview(snapshot) : undefined} />;
 }
