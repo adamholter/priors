@@ -26,11 +26,11 @@ export const SITE_IMAGE = pageCard("site", "Today's top AI models by index score
  * A route's `openGraph` replaces the layout's whole (Next merges metadata one level deep), so every
  * route goes through this instead of setting a bare title.
  */
-export function pageMeta({ title, absoluteTitle, description = SITE_DESCRIPTION, path, share = path, image = SITE_IMAGE, type = "website" }: {
-  title: string; /** Set when `title` already includes the site name, so the layout template does not append `· Priors`. */ absoluteTitle?: boolean; description?: string; /** The canonical address. */ path: string; /** The address a share should open, when it carries more than the canonical one. */ share?: string; image?: Card; type?: "website" | "profile";
+export function pageMeta({ title, absoluteTitle, description = SITE_DESCRIPTION, searchDescription = description, path, share = path, image = SITE_IMAGE, type = "website" }: {
+  title: string; /** Set when `title` already includes the site name, so the layout template does not append `· Priors`. */ absoluteTitle?: boolean; description?: string; /** What a search result shows, when it should differ from the link preview. */ searchDescription?: string; /** The canonical address. */ path: string; /** The address a share should open, when it carries more than the canonical one. */ share?: string; image?: Card; type?: "website" | "profile";
 }): Metadata {
   return {
-    title: absoluteTitle ? { absolute: title } : title, description, alternates: { canonical: path },
+    title: absoluteTitle ? { absolute: title } : title, description: searchDescription, alternates: { canonical: path },
     openGraph: { siteName: SITE_NAME, type, title, description, url: share, images: [image] },
     twitter: { card: "summary_large_image", title, description, images: [{ url: image.url, alt: image.alt }] },
   };

@@ -18,6 +18,7 @@ import { pageMeta } from "@/lib/site-meta";
 import { modelDescription, modelStanding } from "@/lib/og-model";
 import { modelTab } from "@/lib/model-tabs";
 import { modelAlias } from "@/lib/model-slug";
+import { benchmarkLinks, modelTitle } from "@/lib/benchmark-seo";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +29,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   if (!m || !snap) return { title: "Page not found" };
   const s = modelStanding(snap, id);
   return pageMeta({
-    title: `${m.name} benchmarks and cost`, description: s ? modelDescription(s) : `How ${m.name} scores on every benchmark Priors tracks, by reasoning effort.`, path: `/models/${id}`,
+    title: modelTitle(m), description: s ? modelDescription(s) : `How ${m.name} scores on every benchmark Priors tracks, by reasoning effort.`, path: `/models/${id}`,
     image: { url: `/models/${id}/opengraph-image?d=${snap.date}`, width: 1200, height: 630, alt: `${m.name} on Priors: index score, rank and strengths across benchmarks` },
   });
 }
@@ -49,7 +50,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (await isPreviewBot()) {
     // Link-preview crawlers cap response size — give them the tags plus a tiny body, not the app.
     const s = modelStanding(snapshot, id);
-    return <PreviewPage title={`${m.name} benchmarks and cost`} description={s ? modelDescription(s) : `How ${m.name} scores on every benchmark Priors tracks, by reasoning effort.`} href={`/models/${id}`} />;
+    return <PreviewPage title={modelTitle(m)} description={s ? modelDescription(s) : `How ${m.name} scores on every benchmark Priors tracks, by reasoning effort.`} href={`/models/${id}`} />;
   }
   // Everything on the page is in the response, worked out here. The visitor's browser needs the full dataset only for rankings of their own (`ModelLoader`).
   const costConfig = defaultConfig(snapshot), named = r === "aa" || r === "general" || (r === "si" && hasSingularity(snapshot));
@@ -68,6 +69,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const standing = modelStanding(snapshot, id);
   const desc = standing ? modelDescription(standing) : `How ${m.name} scores on every benchmark Priors tracks, by reasoning effort.`;
   const lab = snapshot.labs.find((l) => l.id === m.labId);
-  const searchSummary = await isSearchBot() && standing ? desc : undefined;
-  return <><JsonLd data={modelJsonLd({ id: m.id, name: m.name, description: desc, labName: lab?.name, labPath: lab ? labPath(lab.id) : undefined, releaseDate: m.releaseDate })} /><ModelLoader view={view} availability={modelAvailability(snapshot, id)} rankingKey={key} modelId={id} rank={typeof r === "string" ? r : undefined} tab={modelTab(tab)} summary={searchSummary} ranks={ranks} own={own ?? undefined} /></>;
+  const searching = await isSearchBot(), searchSummary = searching && standing ? desc : undefined;
+  return <><JsonLd data={modelJsonLd({ id: m.id, name: m.name, description: desc, labName: lab?.name, labPath: lab ? labPath(lab.id) : undefined, releaseDate: m.releaseDate })} /><ModelLoader view={view} availability={modelAvailability(snapshot, id)} rankingKey={key} modelId={id} rank={typeof r === "string" ? r : undefined} tab={modelTab(tab)} summary={searchSummary} links={searching ? benchmarkLinks(snapshot, id) : undefined} ranks={ranks} own={own ?? undefined} /></>;
 }

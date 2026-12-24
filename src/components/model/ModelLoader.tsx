@@ -13,6 +13,7 @@ import { useMyRankings } from "../my-rankings";
 import { useCoreSnapshot } from "../use-core-snapshot";
 import { ModelPage } from "./ModelPage";
 import { useRankSummaries } from "./use-rank-summaries";
+import type { BenchmarkLink } from "@/lib/benchmark-seo";
 
 /** What the page's field and stability requests name: the standard ranking's key, or the model's own. */
 const rankingQuery = (key: string) => (key === OWN_KEY ? OWN_PARAM : key.slice("preset:".length));
@@ -23,7 +24,7 @@ const rankingQuery = (key: string) => (key === OWN_KEY ? OWN_PARAM : key.slice("
  * picked here, their pricing choices, or a benchmark's details. `ranks` is where the model stands in each ranking the server
  * can place it in, and `own` the ranking made from its own benchmarks when no standard ranking places it.
  */
-export function ModelLoader({ view: serverView, availability, rankingKey, modelId, rank, tab, summary, ranks: serverRanks, own }: { view: ModelView; availability?: ModelAvailability; rankingKey: string; modelId: string; rank?: string; tab: ModelTab; summary?: string; ranks: Record<string, RankSummary>; own?: OwnRanking }) {
+export function ModelLoader({ view: serverView, availability, rankingKey, modelId, rank, tab, summary, links, ranks: serverRanks, own }: { view: ModelView; availability?: ModelAvailability; rankingKey: string; modelId: string; rank?: string; tab: ModelTab; summary?: string; links?: BenchmarkLink[]; ranks: Record<string, RankSummary>; own?: OwnRanking }) {
   const mine = useMyRankings();
   const options = useMemo(() => rankingOptions(mine.page, mine.builder, own?.config, !!serverRanks["preset:si"]), [mine.page, mine.builder, own, serverRanks]);
   // The ranking in the address (`?r=`), so a shared link opens in it; kept as the param, because a visitor's own rankings only load after mount.
@@ -53,5 +54,5 @@ export function ModelLoader({ view: serverView, availability, rankingKey, modelI
   // Not drawn anywhere: it puts the figure in the network tab for anyone who wants it.
   useEffect(() => { if (!rankingKey.startsWith("preset:")) return; const t = setTimeout(() => { void fetch(`/api/rank-stability?r=${rankingQuery(rankingKey)}&model=${encodeURIComponent(modelId)}`).catch(() => {}); }, 2000); return () => clearTimeout(t); }, [rankingKey, modelId]);
   const onPick = (param: string) => { setPicked(param); const url = new URL(window.location.href); url.searchParams.set("r", param); window.history.replaceState(window.history.state, "", url); };
-  return <ModelPage view={view} availability={availability} initialTab={tab} othersUrl={`/api/models/${encodeURIComponent(modelId)}/field?r=${rankingQuery(rankingKey)}`} summary={summary} options={options} current={rankParam(current)} onPick={onPick} ranks={ranks} own={own} onMenu={setMenu} pending={needsData && !chosen && !error} error={needsData || wantsRanks ? error : ""} retry={retry} infoSnapshot={chosen?.snapshot ?? snapshot} info={info} onInfo={setInfo} probe={mine.probe} />;
+  return <ModelPage view={view} availability={availability} initialTab={tab} othersUrl={`/api/models/${encodeURIComponent(modelId)}/field?r=${rankingQuery(rankingKey)}`} summary={summary} links={links} options={options} current={rankParam(current)} onPick={onPick} ranks={ranks} own={own} onMenu={setMenu} pending={needsData && !chosen && !error} error={needsData || wantsRanks ? error : ""} retry={retry} infoSnapshot={chosen?.snapshot ?? snapshot} info={info} onInfo={setInfo} probe={mine.probe} />;
 }

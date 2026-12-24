@@ -5,6 +5,7 @@ import { LabLogo } from "@/components/LabLogo";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import type { Snapshot } from "@/data/types";
+import type { BenchmarkLink } from "@/lib/benchmark-seo";
 import type { ModelAvailability } from "@/lib/model-availability";
 import { buildEfforts } from "@/lib/model-efforts";
 import type { RankingOption } from "@/lib/model-ranking-param";
@@ -29,6 +30,7 @@ interface Props {
   initialTab: ModelTab;
   /** Where a server-drawn page gets the rest of its benchmarks. */
   othersUrl: string;
+  /** Set for search engines only. */ links?: BenchmarkLink[];
   options: RankingOption[]; current: string; onPick: (param: string) => void;
   /** Where the model stands in each ranking the picker lists, and the ranking made from its own benchmarks when no standard ranking places it. */
   ranks: Record<string, RankSummary | undefined>; own?: OwnRanking;
@@ -42,7 +44,7 @@ interface Props {
 }
 
 /** A model's header over four tabs: overview, benchmarks, effort and cost, and where to run it. */
-export function ModelPage({ view, summary, availability, initialTab, othersUrl, options, current, onPick, ranks, own, onMenu, pending, error, retry, infoSnapshot, info, onInfo, probe }: Props) {
+export function ModelPage({ view, summary, links, availability, initialTab, othersUrl, options, current, onPick, ranks, own, onMenu, pending, error, retry, infoSnapshot, info, onInfo, probe }: Props) {
   const { model, lab, mine, field, cost } = view;
   const pal = useChartPalette();
   const labC = markColor(lab?.color ?? "#2F4FB0", pal, lab?.id);
@@ -93,7 +95,7 @@ export function ModelPage({ view, summary, availability, initialTab, othersUrl, 
             <ModelOverview view={view} availability={availability} color={labC} onCategory={(cat) => list({ cat })} onAll={() => list({ scope: "all" })} onRun={() => show("run")} />
           </ModelPanel>
           <ModelPanel id="benchmarks" tab={tab}>
-            <ModelBenchmarks view={view} othersUrl={othersUrl} open={listed} filter={filter} setFilter={setFilter} color={color} onInfo={onInfo} />
+            <ModelBenchmarks view={view} links={links} othersUrl={othersUrl} open={listed} filter={filter} setFilter={setFilter} color={color} onInfo={onInfo} />
           </ModelPanel>
           <ModelPanel id="effort" tab={tab}>
             <ModelEfforts data={efforts} color={labC} pending={pending} />

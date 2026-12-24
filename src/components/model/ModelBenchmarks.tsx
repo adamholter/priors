@@ -1,9 +1,12 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import type { EChartsOption } from "echarts";
 import { categoriesOf, categoryName, categoryOrder } from "@/data/categories";
 import { EFFORT_BASIS } from "@/data/effort-basis";
 import type { Benchmark } from "@/data/types";
+import type { BenchmarkLink } from "@/lib/benchmark-seo";
+import { benchmarkPath } from "@/lib/benchmark-slug";
 import { fmtValue } from "@/lib/bench-value";
 import { benchRows, modelPlace, type BenchRow as Row, type EndBench, type ModelView, type ViewBenchmark, type ViewField } from "@/lib/model-view";
 import { InfoIcon } from "../BenchmarkInfo";
@@ -43,7 +46,7 @@ function useOthers(data: ViewField | undefined, url: string, wanted: boolean) {
  * The model's benchmarks: its shape across this ranking's (`ModelStrengths`), then every benchmark that measured it, filtered and
  * ordered, as one line each with its gap to the nearest rival (`BenchMargins`) or as charts.
  */
-export function ModelBenchmarks({ view, othersUrl, open, filter, setFilter, color, onInfo }: { view: ModelView; othersUrl: string; /** The tab has been opened. */ open: boolean; filter: BenchFilter; setFilter: (f: BenchFilter) => void; color: Color; onInfo: (id: string) => void }) {
+export function ModelBenchmarks({ view, links, othersUrl, open, filter, setFilter, color, onInfo }: { view: ModelView; /** The whole list as plain links, for a search engine: it does not open the tab, which is what loads the rest. */ links?: BenchmarkLink[]; othersUrl: string; /** The tab has been opened. */ open: boolean; filter: BenchFilter; setFilter: (f: BenchFilter) => void; color: Color; onInfo: (id: string) => void }) {
   const { field, strengths, model, domains } = view;
   const scored = view.mine[0]?.effort;
   const others = useOthers(view.otherField, othersUrl, open && view.others > 0);
@@ -80,6 +83,7 @@ export function ModelBenchmarks({ view, othersUrl, open, filter, setFilter, colo
       {charts ? <div className="grid gap-8 lg:grid-cols-2">{shown.map((x) => <BenchCard key={x.id} b={x.b} view={x.field} modelId={model.id} color={{ lab: color.lab, name: (id) => x.field.names[id] ?? color.name(id) }} plan={plan} onInfo={() => onInfo(x.id)} />)}</div>
         : shown.length > 0 && <BenchMargins rows={shown} modelId={model.id} color={color} />}
       {loading && <p role="status" className="cap">{others.failed ? <>Could not load the rest. <button type="button" className="underline" onClick={others.retry}>Retry</button></> : "Loading benchmarks…"}</p>}
+      {links && !others.field && <ul>{links.map((x) => <li key={x.id}><Link href={benchmarkPath(x.id) as "/"} prefetch={false}>{x.name}</Link> {x.value}</li>)}</ul>}
       {!loading && !rows.length && <p className="cap">No benchmarks here.</p>}
       {rows.length > shown.length && <button type="button" className="btn-quiet eb-more" onClick={() => setMore({ key, n: (more.key === key ? more.n : 0) + (charts ? step * 2 : rows.length) })}>{charts ? "Show more" : `Show all ${rows.length}`}</button>}
     </section>

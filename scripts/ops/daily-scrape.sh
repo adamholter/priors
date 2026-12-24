@@ -106,6 +106,8 @@ if [ "$(cat "$CACHE/day" 2>/dev/null)" != "$DATE" ]; then
   fi
   # The costs on /support follow the bills. Once a day is enough, and a bill it cannot read keeps its last figure.
   node_modules/.bin/tsx scripts/ops/update-costs.mts || notify "Priors: the costs on the support page need a look — see logs/scrape.log"
+  # Pages that gained a result since yesterday, for Bing and DuckDuckGo. Missing a day costs nothing: they also read the sitemap.
+  node scripts/ops/index-now.mjs || echo "IndexNow did not take the list."
   echo "$DATE" > "$CACHE/day"
 fi
 

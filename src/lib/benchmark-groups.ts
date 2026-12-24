@@ -39,6 +39,9 @@ export function groupByTopic(list: Benchmark[]): [string, Benchmark[]][] {
   return [...groups];
 }
 
+/** Dashboards that collect other people's benchmarks. */
+export const COLLECTORS = new Set(["boggs", "benchmarkheaven"]);
+
 /** The publisher a benchmark comes from, as people know it. */
 export function sourceFamily(sourceId: string): string {
   if (sourceId === "aa" || sourceId.startsWith("aa-")) return "Artificial Analysis";

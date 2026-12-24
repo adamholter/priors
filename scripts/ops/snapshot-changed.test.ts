@@ -150,6 +150,7 @@ describe("scheduled snapshot change gate", () => {
       expect(git(cwd, "rev-parse", "HEAD")).toBe(initial);
       expect(git(cwd, "diff", "--cached", "--name-only")).toBe("");
       const made = calls();
+      expect(made.shift()).toBe("node scripts/ops/index-now.mjs"); // the first run of a day tells search engines what changed
       expect(made[0]).toMatch(/^node scripts\/scrape\/bundle\.mjs \.scrape-bundle\/[0-9a-f]{16}$/);
       expect(made[1]).toBe("node .scrape-bundle/current/job.mjs --scheduled --after-shell");
       expect(made[2]).toBe("job sees synced= t0="); // the same commit as before: nothing was deployed
@@ -181,7 +182,7 @@ describe("scheduled snapshot change gate", () => {
       const newDay = run("75", "2026-12-07");
       expect(newDay.status, newDay.stderr + newDay.stdout).toBe(0);
       expect(git(cwd, "rev-parse", "HEAD")).toBe(before);
-      expect(calls()).toEqual(["node .scrape-bundle/current/job.mjs --scheduled", "node .scrape-bundle/current/job.mjs --scheduled --after-shell", "job sees synced= t0=1700000000000"]);
+      expect(calls()).toEqual(["node .scrape-bundle/current/job.mjs --scheduled", "node scripts/ops/index-now.mjs", "node .scrape-bundle/current/job.mjs --scheduled --after-shell", "job sees synced= t0=1700000000000"]);
       expect(readFileSync(path.join(cache, "day"), "utf8").trim()).toBe("2026-12-07");
       expect(existsSync(path.join(cache, "run-t0"))).toBe(false);
       // A failing job's exit code is the script's. A job that died (a signal) is said so in the log: it could not say it itself.

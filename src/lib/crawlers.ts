@@ -3,7 +3,8 @@
  * summary; browsers get the app. Shared by the pages (`link-preview.tsx`), the CDN rules (`next.config.ts`) and the Cloudflare edge (`edge-cache.ts`).
  */
 const PREVIEW = "twitterbot|facebookexternalhit|facebot|linkedinbot|slackbot|slack-imgproxy|discordbot|telegrambot|whatsapp|applebot|redditbot|embedly|skypeuripreview|iframely|bluesky|cardyb|mastodon|pinterest|vkshare";
-const SEARCH = "googlebot|bingbot|duckduckbot|yandex|baiduspider";
+/** Search engines, and the assistants that search for people. Most assistants run no scripts, so what is not in the response does not exist for them. */
+const SEARCH = "googlebot|google-inspectiontool|bingbot|duckduckbot|yandex|baiduspider|gptbot|oai-searchbot|chatgpt-user|perplexity|claudebot|claude-user|claude-searchbot";
 const BROWSER = "applewebkit|gecko/|chrome/|safari/|firefox/";
 const PREVIEW_RE = new RegExp(PREVIEW, "i"), SEARCH_RE = new RegExp(SEARCH, "i"), BROWSER_RE = new RegExp(BROWSER, "i");
 

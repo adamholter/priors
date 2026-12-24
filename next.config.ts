@@ -4,7 +4,9 @@ import { storageHosts } from "./src/lib/avatar";
 import { CRAWLER_PARAM, FROM_BROWSER, FROM_CRAWLER } from "./src/lib/crawlers";
 
 /** Pages that answer a crawler with a smaller body or an added summary, and every browser alike. */
-const CRAWLED = ["/", "/builder", "/labs/:id", "/models/:id", "/benchmarks/:id((?!claim$)[^/]+)"];
+const CRAWLED = ["/", "/builder", "/labs/:id", "/models/:id", "/benchmarks", "/benchmarks/:id((?!claim$)[^/]+)"];
+/** Other addresses of this same site. Search engines had indexed all three and ranked them against each other. */
+const OTHER_HOSTS = ["www.mypriors.com", "priors-sigma.vercel.app"];
 
 const nextConfig: NextConfig = {
   env: { PRIORS_CORE_VERSION: coreVersion() },
@@ -37,6 +39,8 @@ const nextConfig: NextConfig = {
   async redirects() {
     // Legacy routes and common URL guesses redirected cleanly.
     return [
+      // Pages only: an agent or a script set up with the old address keeps working.
+      ...OTHER_HOSTS.map(host => ({ source: "/:path((?!api/|mcp|ingest/|_next/|\\.well-known/).*)", has: [{ type: "host" as const, value: host }], destination: "https://mypriors.com/:path", permanent: true })),
       { source: "/history", destination: "/", permanent: true },
       { source: "/model-finder", destination: "/explore", permanent: true },
       { source: "/subscriptions", destination: "/subsidies", permanent: true },
@@ -68,7 +72,7 @@ const nextConfig: NextConfig = {
       { key: "Cache-Control", value: "private, no-store" },
       { key: "Referrer-Policy", value: "no-referrer" },
     ] }));
-    return [{ source: "/:path*", headers: site }, ...noStore, ...shared, { source: "/labs", headers: [...kept(60), restorable] }, { source: "/subsidies", headers: kept(300) }, { source: "/explore", headers: kept(60) }, { source: "/models", headers: [...kept(60), restorable] }, { source: "/benchmarks", headers: [...kept(60), restorable] }, { source: "/sitemap", headers: kept(300) }, { source: "/logos/:file([a-z0-9-]+\\.(?:png|svg))", headers: [{ key: "Cache-Control", value: "public, max-age=86400, s-maxage=604800" }] }, { source: "/intro/:file([a-z0-9-]+\\.png)", headers: [{ key: "X-Content-Type-Options", value: "nosniff" }, { key: "Cache-Control", value: "public, max-age=300, s-maxage=300" }] }];
+    return [{ source: "/:path*", headers: site }, ...noStore, ...shared, { source: "/labs", headers: [...kept(60), restorable] }, { source: "/subsidies", headers: kept(300) }, { source: "/explore", headers: kept(60) }, { source: "/models", headers: [...kept(60), restorable] }, { source: "/sitemap", headers: kept(300) }, { source: "/logos/:file([a-z0-9-]+\\.(?:png|svg))", headers: [{ key: "Cache-Control", value: "public, max-age=86400, s-maxage=604800" }] }, { source: "/intro/:file([a-z0-9-]+\\.png)", headers: [{ key: "X-Content-Type-Options", value: "nosniff" }, { key: "Cache-Control", value: "public, max-age=300, s-maxage=300" }] }];
   },
   outputFileTracingIncludes: {
     // Page cards draw lab logos and the support page's photo (src/lib/og-kit.ts, og-pages.ts).

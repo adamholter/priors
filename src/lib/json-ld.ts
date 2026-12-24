@@ -44,13 +44,17 @@ export function modelJsonLd(m: { id: string; name: string; description: string; 
   };
 }
 
-export function benchmarkJsonLd(b: { path: string; name: string; description: string; sourceUrl?: string }): JsonLdObject {
+export function benchmarkJsonLd(b: { path: string; name: string; otherNames?: string[]; description: string; sourceUrl?: string; /** The day it last gained a result. */ modified?: string; keywords?: string[] }): JsonLdObject {
   const sameAs = safeHttp(b.sourceUrl);
   return {
     "@context": "https://schema.org",
     "@graph": [
       breadcrumbList([{ name: SITE_NAME, path: "/" }, { name: "Benchmarks", path: "/benchmarks" }, { name: b.name, path: b.path }]),
-      { "@type": "Dataset", name: b.name, description: b.description, url: abs(b.path), isAccessibleForFree: true, variableMeasured: "AI model benchmark score", ...(sameAs ? { sameAs } : {}) },
+      {
+        "@type": "Dataset", name: b.name, description: b.description, url: abs(b.path), isAccessibleForFree: true, variableMeasured: "AI model benchmark score",
+        publisher: { "@type": "Organization", "@id": `${SITE_URL}/#organization`, name: SITE_NAME, url: SITE_URL }, includedInDataCatalog: { "@type": "DataCatalog", name: `${SITE_NAME} AI benchmarks`, url: abs("/benchmarks") },
+        ...(b.otherNames?.length ? { alternateName: b.otherNames } : {}), ...(b.modified ? { dateModified: b.modified } : {}), ...(b.keywords?.length ? { keywords: b.keywords } : {}), ...(sameAs ? { sameAs } : {}),
+      },
     ],
   };
 }

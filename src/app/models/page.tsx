@@ -8,7 +8,7 @@ import { pageCard, pageMeta } from "@/lib/site-meta";
 import { SiteHeader } from "@/components/SiteHeader";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = pageMeta({ title: "AI models directory", description: "Search every AI model tracked on Priors by lab. Compare rankings, release dates, benchmark coverage, speed, and subscription cost per task.", path: "/models", image: pageCard("models", "AI models ranked on Priors") });
+export const metadata: Metadata = pageMeta({ title: "AI models: benchmarks, cost and speed", description: "Search every AI model tracked on Priors by lab. Compare rankings, release dates, benchmark coverage, speed, and subscription cost per task.", path: "/models", image: pageCard("models", "AI models ranked on Priors") });
 
 export default async function Page() {
   const { items, indexName } = await builtFromData("models", async () => {

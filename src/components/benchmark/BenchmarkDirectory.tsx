@@ -18,7 +18,7 @@ import { searchBenchmarks } from "@/lib/benchmark-search";
 import { recommendedScore } from "@/lib/benchmark-recommended";
 import { clickColumn, DIRECTORY_SORTS, dirNames, naturalDir, sortDirectory, withQualityAdjustments, type DirectorySort, type SortDir } from "@/lib/benchmark-directory-sort";
 import { useDragSelect } from "@/lib/useDragSelect";
-import { sourceFamily } from "@/lib/benchmark-groups";
+import { COLLECTORS, sourceFamily } from "@/lib/benchmark-groups";
 import { benchmarkPath } from "@/lib/benchmark-slug";
 import { BenchmarkCard, part } from "./BenchmarkCard";
 import { BulkBar, mixWith, weighable } from "./BulkBar";
@@ -48,8 +48,6 @@ const CATEGORY_ICON: Record<Benchmark["category"], Icon> = {
   knowledge: IconBook2, vision: IconEye, "long-context": IconFileText, creative: IconPalette, behavior: IconMoodSmile, safety: IconShieldCheck,
   multilingual: IconLanguage, preference: IconThumbUp, composite: IconChartPie, speed: IconBolt, cost: IconReceipt, reliability: IconRepeat, other: IconDots,
 };
-/** Dashboards that collect other people's benchmarks. */
-const COLLECTORS = new Set(["boggs", "benchmarkheaven"]);
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 type Order = { sort: DirectorySort; dir: SortDir };
