@@ -18,7 +18,20 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run ci
-      # The checks above type-check with tsc-rs (a Rust port, ~20x faster); the reference compiler stays the backstop here.
+  # `check` type-checks with tsc-rs (a Rust port, ~20x faster); the reference compiler stays the backstop, in its own job
+  # so nobody waits for one after the other.
+  types:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx next typegen
       - run: npm run check:types:tsc
   e2e:
     runs-on: ubuntu-latest
@@ -31,6 +44,17 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm run build
+      # The build starts by reading every finished day of data (38s of a 58s build). history-archive.ts keeps each day's digest here
+      # under a hash of the day's file and the code that reads it, so a restored copy is used only while both still match.
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: data/raw/history-digests
+          key: history-digests-${{ hashFiles('data/snapshots/*.json.gz', 'scripts/scrape/history-archive.ts') }}
+          restore-keys: history-digests-
+      # The browser downloads while the build runs.
+      - name: npm run build, with the browser install beside it
+        run: |
+          npx playwright install --with-deps chromium > "$RUNNER_TEMP/playwright.log" 2>&1 & install=$!
+          npm run build
+          wait $install || { cat "$RUNNER_TEMP/playwright.log"; exit 1; }
       - run: npm run e2e
