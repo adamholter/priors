@@ -1,7 +1,7 @@
 import { FOCUS_IDS, type Snapshot } from "@/data/types";
 import { computeIndex, defaultConfig, selectVariants } from "@/engine";
 import { FOCUSES } from "@/onboarding/focus";
-import { dedupe, headToHead, history, rankBands, rate, voteCount, type Ranking } from "./priorsbench";
+import { countVotes, dedupe, headToHead, history, rankBands, rateVotes, voteCount, type Ranking } from "./priorsbench";
 
 /** Everything the /priorsbench page draws, computed on the server from the rankings and the snapshot's model names and labs. */
 export interface ModelRef { id: string; name: string; labId: string; labName: string; color?: string }
@@ -103,13 +103,14 @@ export function buildBoard(rankings: Ranking[], snapshot: Snapshot | null, now =
   const view = (key: string, label: string, focus?: string): BoardView => {
     const sub = focus ? rankings.filter((r) => r.focus === focus) : rankings;
     const subKept = focus ? kept.filter((r) => r.focus === focus) : kept;
-    const now_ = rate(rankings, { asOf: now, bootstrap: focus ? 60 : 100, known, focus });
-    const before = rate(rankings, { asOf: now - 7 * DAY, known, focus });
+    const votes = countVotes(sub, { known });
+    const now_ = rateVotes(votes, now, focus ? 60 : 100);
+    const before = rateVotes(votes, now - 7 * DAY);
     const prev = new Map(before.map((r, i) => [r.modelId, { rating: r.rating, place: i + 1 }]));
     const bands = rankBands(now_);
 
     // Daily history across every model ever rated in this view, ordered by current rank then peak rating.
-    const days = history(sub, { now, known, stepDays: 1 });
+    const days = history(sub, { now, votes, stepDays: 1 });
     const dates = days.map((d) => d.date);
     const dayMaps = days.map((d) => new Map(d.ratings.map((r) => [r.modelId, r.rating])));
     const peaks = new Map<string, { rating: number; date: string }>();

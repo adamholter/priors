@@ -1,24 +1,21 @@
 import Link from "next/link";
-import { unstable_cache } from "next/cache";
 import { loadSnapshot } from "@/data/load";
 import { SiteFooter } from "@/components/SiteFooter";
 import { PriorsBenchBoard } from "@/components/PriorsBenchBoard";
 import { pageCard, pageMeta } from "@/lib/site-meta";
-import { fetchRankings, HALF_LIFE_DAYS, MIN_RANKINGS, PRIORS_CONVEX_URL } from "@/lib/priorsbench";
-import { buildBoard } from "@/lib/priorsbench-board";
+import { HALF_LIFE_DAYS, MIN_RANKINGS } from "@/lib/priorsbench";
+import type { BoardData } from "@/lib/priorsbench-board";
+import { priorsBenchBoard } from "@/lib/priorsbench-cached";
 import { parseExploreSearch } from "@/lib/priorsbench-explore";
 import { SiteHeader } from "@/components/SiteHeader";
 
 export const dynamic = "force-dynamic";
 export const metadata = pageMeta({ title: "PriorsBench: community AI leaderboard", description: "The AI models people rank highest on Priors: a live Elo leaderboard built from community head-to-head rankings, records, and history.", path: "/priorsbench", image: pageCard("priorsbench", "PriorsBench: the models people rank highest on Priors") });
 
-/** The votes and the whole board, recomputed at most every 15 minutes (and when the snapshot changes). */
-const board = unstable_cache(async (date: string) => { void date; return buildBoard(await fetchRankings(PRIORS_CONVEX_URL), await loadSnapshot()); }, ["priorsbench-board-v3"], { revalidate: 900 });
-
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [snapshot, sp] = await Promise.all([loadSnapshot(), searchParams]);
-  let data: Awaited<ReturnType<typeof board>> | null = null;
-  try { data = await board(snapshot?.date ?? ""); } catch (e) { console.error("PriorsBench failed", e); }
+  let data: BoardData | null = null;
+  try { data = await priorsBenchBoard(snapshot?.date ?? ""); } catch (e) { console.error("PriorsBench failed", e); }
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(sp)) if (typeof v === "string") params.set(k, v);
   const initial = data ? parseExploreSearch(params.toString(), data.views) : undefined;
