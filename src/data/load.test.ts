@@ -156,6 +156,53 @@ describe("data-live pointer", () => {
   });
 });
 
+describe("finished days left out of the build", () => {
+  const SHA = "c".repeat(40), at = (file: string) => `https://raw.githubusercontent.com/adamholter/priors/${SHA}/data/snapshots/${file}`;
+  const library = gzipSync(JSON.stringify({ date: "2026-10-14", settingsKey: "x", columns: {}, mixes: {} }));
+  beforeEach(() => { vi.stubEnv("SNAPSHOT_BASE_URL", undefined); vi.stubEnv("VERCEL", "1"); vi.stubEnv("EDGE_CONFIG", ""); vi.stubEnv("VERCEL_GIT_COMMIT_SHA", SHA); });
+  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+  /** The loader with an empty checkout, and how often each address at the build's commit was asked for. */
+  async function deployed(archive: (file: string) => Response) {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("/data-live/")) return url.endsWith("/latest.json.gz") ? new Response(latest) : new Response("", { status: 404 });
+      asked.push(url); return archive(url.split("/").pop()!);
+    }));
+    const load = await fresh();
+    vi.spyOn(await import("@/lib/runtime-files"), "readRuntimeFile").mockRejectedValue(new Error("not bundled"));
+    return { ...load, asked };
+  }
+
+  it("reads an old day once, for every reader, from the commit the build was made from", async () => {
+    const { loadSnapshot, readSnapshot, loadMixLibrary, asked } = await deployed((f) => new Response(f.includes("library") ? library : latest));
+    const day = await loadSnapshot("2026-10-14");
+    expect(day?.models.length).toBeGreaterThan(100);
+    expect(await loadSnapshot("2026-10-14")).toBe(day);
+    expect(await readSnapshot("2026-10-14")).not.toBeNull();
+    expect((await loadMixLibrary("2026-10-14"))?.date).toBe("2026-10-14");
+    expect((await loadMixLibrary("2026-10-14"))?.date).toBe("2026-10-14");
+    expect(asked).toEqual([at("2026-10-14.json.gz"), at("2026-10-14.library.json.gz")]);
+  });
+
+  it("remembers a day that does not exist, and asks again after a failure", async () => {
+    let status = 404;
+    const { loadSnapshot, loadMixLibrary, asked } = await deployed(() => (status === 200 ? new Response(latest) : new Response("", { status })));
+    for (let i = 0; i < 2; i++) expect(await loadMixLibrary("2026-09-06")).toBeNull();
+    expect(asked).toHaveLength(1);
+    status = 503; expect(await loadSnapshot("2026-10-14")).toBeNull();
+    status = 200; expect(await loadSnapshot("2026-10-14")).not.toBeNull();
+    expect(asked).toHaveLength(3);
+  });
+
+  it("asks for nothing outside the archive's days or its folder, or without a commit", async () => {
+    const { loadSnapshot, loadMixLibrary, asked } = await deployed(() => new Response(latest));
+    for (const date of ["2020-01-01", "2999-01-01", "2026-10-14/../../../../../other/repo/main/x"]) expect(await loadMixLibrary(date)).toBeNull();
+    expect(await loadSnapshot("2999-01-01")).toBeNull();
+    vi.stubEnv("VERCEL_GIT_COMMIT_SHA", ""); expect(await loadSnapshot("2026-10-14")).toBeNull();
+    expect(asked).toEqual([]);
+  });
+});
+
 describe("bundled snapshots only", () => {
   beforeEach(() => { vi.stubEnv("SNAPSHOT_BASE_URL", ""); });
   afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });

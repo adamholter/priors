@@ -77,6 +77,35 @@ async function fetchRemote(file: string, sha: string | null): Promise<Buffer | n
   } catch { return null; }
 }
 
+/**
+ * Finished days, which a Vercel build leaves out of its functions (`outputFileTracingExcludes` in next.config.ts): read from the repo at
+ * the commit the build was made from, an address that never changes. data-live keeps only the last days, so it cannot stand in. The gzipped
+ * bytes of the last few are kept. A 404 is remembered as "no such day"; any other failure is asked again. Off without a commit or live data,
+ * and on Cloudflare, which serves its own copies.
+ */
+const ARCHIVE_START = "2026-09-05", MAX_ARCHIVED = 6;
+const archived = new Map<string, Promise<Buffer | null>>(), absent = new Set<string>();
+function archivedFile(file: string): Promise<Buffer | null> {
+  const sha = process.env.VERCEL_GIT_COMMIT_SHA, day = file.slice(0, 10);
+  if (!sha || !remoteBase() || process.env.PRIORS_CLOUDFLARE === "1" || !/^\d{4}-\d{2}-\d{2}(\.library)?\.json\.gz$/.test(file)) return Promise.resolve(null);
+  if (absent.has(file) || day < ARCHIVE_START || day > new Date().toISOString().slice(0, 10)) return Promise.resolve(null);
+  let p = archived.get(file);
+  if (p) archived.delete(file); // re-inserted below as the most recently used
+  else p = fetch(`${REPO_RAW}/${sha}/data/snapshots/${file}`, { cache: "no-store", signal: AbortSignal.timeout(8000) }).then(async (res) => {
+    if (res.status === 404) absent.add(file);
+    if (!res.ok) throw new Error(`${file}: ${res.status}`);
+    return Buffer.from(await res.arrayBuffer());
+  }).catch(() => { archived.delete(file); return null; });
+  archived.set(file, p);
+  while (archived.size > MAX_ARCHIVED) archived.delete(archived.keys().next().value!);
+  return p;
+}
+/** A file of `data/snapshots`: the build's copy, else the archived one. Throws when there is neither. */
+async function snapshotFile(file: string): Promise<Buffer> {
+  try { return await readRuntimeFile(`data/snapshots/${file}`); }
+  catch (e) { const raw = await archivedFile(file); if (raw) return raw; throw e; }
+}
+
 const WINDOW_DAYS = 30;
 /** Only a dated file from the last month can be live: anything else is not worth a network call or a cache slot. */
 function withinLiveWindow(file: string, liveDate: string): boolean {
@@ -141,8 +170,8 @@ function bundledSnapshot(file: string): Promise<Snapshot | null> {
   if (p) { snapshots.delete(file); snapshots.set(file, p); } // most recently used last
   else {
     p = (async () => {
-      try { return parseSnapshot(await readRuntimeFile(`data/snapshots/${file}`)); }
-      catch { return null; }
+      try { return parseSnapshot(await snapshotFile(file)); }
+      catch { snapshots.delete(file); return null; } // a failed download is asked again
     })();
     snapshots.set(file, p);
     while (snapshots.size > MAX_SNAPSHOTS) snapshots.delete(snapshots.keys().next().value!);
@@ -152,7 +181,7 @@ function bundledSnapshot(file: string): Promise<Snapshot | null> {
 
 /** One snapshot by date, uncached: for walking every date without keeping them all in memory. */
 export async function readSnapshot(date: string): Promise<Snapshot | null> {
-  try { return parseSnapshot(await readRuntimeFile(`data/snapshots/${date}.json.gz`)); }
+  try { return parseSnapshot(await snapshotFile(`${date}.json.gz`)); }
   catch { return null; }
 }
 
@@ -169,7 +198,7 @@ export async function loadMixLibrary(date?: string): Promise<MixLibrary | null> 
   const file = date ? `${date}.library.json.gz` : "latest.library.json.gz";
   // Today's dated file is rewritten all day and a build may not have it, so the live latest answers for today, as in `loadSnapshot`.
   if (remoteBase()) { const live = await remoteLibrary("latest.library.json.gz"); if (live && (!date || live.date === date)) return live; }
-  const read = async (f: string) => { try { return JSON.parse(gunzipSync(await readRuntimeFile(`data/snapshots/${f}`)).toString("utf8")) as MixLibrary; } catch { return null; } };
+  const read = async (f: string) => { try { return JSON.parse(gunzipSync(await snapshotFile(f)).toString("utf8")) as MixLibrary; } catch { return null; } };
   const own = await read(file);
   if (own || !date) return own;
   const latest = await read("latest.library.json.gz");
