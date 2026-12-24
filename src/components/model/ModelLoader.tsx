@@ -51,8 +51,8 @@ export function ModelLoader({ view: serverView, availability, rankingKey, modelI
   // The ranking on screen is read from its view, so the picker agrees with the score above it.
   const strict = (current.config?.strictness ?? 50) >= 100;
   const ranks = useMemo(() => ({ ...found, [current.key]: { benchmarks: view.weighted, allRequired: found[current.key]?.allRequired ?? strict, standing: view.mine.length ? { rank: view.place + 1, of: view.models, loose: view.loose } : null } }), [found, current.key, strict, view]);
-  // Not drawn anywhere: it puts the figure in the network tab for anyone who wants it.
-  useEffect(() => { if (!rankingKey.startsWith("preset:")) return; const t = setTimeout(() => { void fetch(`/api/rank-stability?r=${rankingQuery(rankingKey)}&model=${encodeURIComponent(modelId)}`).catch(() => {}); }, 2000); return () => clearTimeout(t); }, [rankingKey, modelId]);
+  // Not drawn anywhere: it puts the figures in the network tab for anyone who wants them. The whole table, so every model page shares one CDN copy.
+  useEffect(() => { if (!rankingKey.startsWith("preset:")) return; const t = setTimeout(() => { void fetch(`/api/rank-stability?r=${rankingQuery(rankingKey)}`).catch(() => {}); }, 2000); return () => clearTimeout(t); }, [rankingKey, modelId]);
   const onPick = (param: string) => { setPicked(param); const url = new URL(window.location.href); url.searchParams.set("r", param); window.history.replaceState(window.history.state, "", url); };
   return <ModelPage view={view} availability={availability} initialTab={tab} othersUrl={`/api/models/${encodeURIComponent(modelId)}/field?r=${rankingQuery(rankingKey)}`} summary={summary} links={links} options={options} current={rankParam(current)} onPick={onPick} ranks={ranks} own={own} onMenu={setMenu} pending={needsData && !chosen && !error} error={needsData || wantsRanks ? error : ""} retry={retry} infoSnapshot={chosen?.snapshot ?? snapshot} info={info} onInfo={setInfo} probe={mine.probe} />;
 }
