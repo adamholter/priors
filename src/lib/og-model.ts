@@ -10,7 +10,7 @@ const W = 1200, H = 630;
 
 /** Where a model stands: its place in the default index, its best benchmark placements, its radar. */
 const standings = new WeakMap<Snapshot, Map<string, ReturnType<typeof computeStanding>>>();
-/** Memoized per loaded snapshot: link-preview metadata and the OG image both ask, and each ask re-ranks every model. */
+/** Memoized per loaded snapshot: link-preview metadata, the page and the OG image all ask. */
 export function modelStanding(snapshot: Snapshot, modelId: string) {
   // The id comes from the URL: only real models are remembered, so junk ids cannot grow the cache.
   if (!snapshot.models.some((m) => m.id === modelId)) return null;
@@ -19,42 +19,65 @@ export function modelStanding(snapshot: Snapshot, modelId: string) {
   return byModel.get(modelId)!;
 }
 
-function computeStanding(snapshot: Snapshot, modelId: string) {
-  const model = snapshot.models.find((m) => m.id === modelId);
-  if (!model) return null;
-  const lab = snapshot.labs.find((l) => l.id === model.labId);
-  const config = defaultConfig(snapshot);
-  // Like the model page: when the model has too little measured data to rank, rank it with estimates.
-  const strict = computeIndex(snapshot, { ...config, variants: "all" });
-  const estimated = !strict.ranked.some((r) => r.model.id === modelId);
-  const result = estimated ? computeIndex(snapshot, { ...config, variants: "all", strictness: 0 }) : strict;
-  const best = selectVariants(result.ranked, "best");
-  const at = best.findIndex((r) => r.model.id === modelId), mine = at >= 0 ? best[at] : undefined;
-  // Placement on every benchmark it has a result on: its best variant against every other variant's best.
-  const variants = new Map(snapshot.variants.map((v) => [v.id, v]));
+type Place = { name: string; rank: number; of: number };
+interface Ranking { at: Map<string, { place: number; score: number; effort: string }>; of: number; radar: Pick<ReturnType<typeof radarModelsFor>, "axes" | "models" | "median"> }
+interface Field { index: string; places: Map<string, { measured: number; standouts: Place[] }>; strict: Ranking; loose?: Ranking }
+const fields = new WeakMap<Snapshot, Field>();
+
+/** The default index as the cards read it. Only what they draw is kept, not the ranked rows, so the cache stays small. */
+function rankingOf(snapshot: Snapshot, strictness?: number): Ranking {
+  const config = { ...defaultConfig(snapshot), ...(strictness == null ? {} : { strictness }) };
+  const { ranked, benchmarks } = computeIndex(snapshot, { ...config, variants: "all" });
+  const best = selectVariants(ranked, "best"), { axes, models, median } = radarModelsFor(radarRows(snapshot, config, ranked, benchmarks), benchmarks, "field");
+  return { at: new Map(best.map((r, i) => [r.model.id, { place: i + 1, score: r.score, effort: r.variant.effort }])), of: best.length, radar: { axes, models, median } };
+}
+
+/** Every model's placement on each benchmark it has a result on: its best variant against every other variant's best. */
+function placesOf(snapshot: Snapshot): Field["places"] {
+  const variants = new Map(snapshot.variants.map((v) => [v.id, v.modelId]));
   const per = new Map<string, Map<string, number>>();
   for (const o of snapshot.observations) {
     const base = o.variantId.split("~")[0], m = per.get(o.benchmarkId) ?? per.set(o.benchmarkId, new Map()).get(o.benchmarkId)!;
     const prev = m.get(base);
     if (prev == null || o.value > prev) m.set(base, o.value);
   }
-  const places: { name: string; rank: number; of: number }[] = [];
+  const all = new Map<string, Place[]>();
   for (const b of snapshot.benchmarks) {
     const m = per.get(b.id);
     if (!m || b.proxy) continue;
-    const rows = [...m.entries()].map(([id, value]) => ({ modelId: variants.get(id)?.modelId ?? id.split("@")[0], value }));
-    const own = rows.filter((r) => r.modelId === modelId);
-    if (!own.length) continue;
-    const better = b.higherIsBetter === false ? (x: number, y: number) => x < y : (x: number, y: number) => x > y;
-    const top = own.reduce((a, r) => (better(r.value, a.value) ? r : a));
-    places.push({ name: b.shortName ?? b.name, rank: 1 + rows.filter((r) => better(r.value, top.value)).length, of: rows.length });
+    // Best first, so a model's first row is its top one, ranked behind the rows strictly better than it.
+    const rows = [...m].sort(b.higherIsBetter === false ? (x, y) => x[1] - y[1] : (x, y) => y[1] - x[1]), seen = new Set<string>();
+    let rank = 1;
+    rows.forEach(([id, value], i) => {
+      if (i && value !== rows[i - 1][1]) rank = i + 1;
+      const modelId = variants.get(id) ?? id.split("@")[0];
+      if (seen.has(modelId)) return;
+      seen.add(modelId);
+      (all.get(modelId) ?? all.set(modelId, []).get(modelId)!).push({ name: b.shortName ?? b.name, rank, of: rows.length });
+    });
   }
   // Best placements first; among equals, the more contested benchmark.
-  const standouts = places.filter((p) => p.of >= 5).sort((a, b) => a.rank - b.rank || b.of - a.of).slice(0, 3);
+  return new Map([...all].map(([id, places]) => [id, { measured: places.length, standouts: places.filter((p) => p.of >= 5).sort((a, b) => a.rank - b.rank || b.of - a.of).slice(0, 3) }]));
+}
+
+/** What every model's standing has in common, worked out once per snapshot and gone with it. */
+function fieldOf(snapshot: Snapshot): Field {
+  const field = fields.get(snapshot) ?? { index: defaultConfig(snapshot).name, places: placesOf(snapshot), strict: rankingOf(snapshot) };
+  fields.set(snapshot, field);
+  return field;
+}
+
+function computeStanding(snapshot: Snapshot, modelId: string) {
+  const model = snapshot.models.find((m) => m.id === modelId);
+  if (!model) return null;
+  const lab = snapshot.labs.find((l) => l.id === model.labId);
+  const field = fieldOf(snapshot), { measured, standouts } = field.places.get(modelId) ?? { measured: 0, standouts: [] };
+  // Like the model page: when the model has too little measured data to rank, rank it with estimates.
+  const estimated = !field.strict.at.has(modelId);
+  const ranking = estimated ? field.loose ??= rankingOf(snapshot, 0) : field.strict, mine = ranking.at.get(modelId);
   let radar: { svg: string; series: RadarSeries[] } | null = null;
   if (mine) {
-    const rows = radarRows(snapshot, estimated ? { ...config, strictness: 0 } : config, result.ranked, result.benchmarks);
-    const { axes, models, median } = radarModelsFor(rows, result.benchmarks, "field");
+    const { axes, models, median } = ranking.radar;
     const me = models.find((m) => m.id === modelId), leader = models[0];
     if (me && axes.length >= 3) {
       const color = (labId: string) => markColor(snapshot.labs.find((l) => l.id === labId)?.color, LIGHT_PALETTE, labId);
@@ -63,7 +86,7 @@ function computeStanding(snapshot: Snapshot, modelId: string) {
       radar = { svg: radarSvg({ axes, series, ghost: median, norm: "field", pal: RADAR_PALETTES.light, size: 330, legend: false }), series };
     }
   }
-  return { model, lab, index: config.name, place: at + 1, of: best.length, score: mine?.score, effort: mine?.variant.effort, estimated, measured: places.length, standouts, radar };
+  return { model, lab, index: field.index, place: mine?.place ?? 0, of: ranking.of, score: mine?.score, effort: mine?.effort, estimated, measured, standouts, radar };
 }
 
 /** One line for link previews: rank, score and the best placements. */
