@@ -6,6 +6,9 @@
  * about 140s of every push, side by side about a third of that. E2E_SHARDS sets the interaction shard count.
  */
 import { spawn } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
 const PORT = process.env.E2E_PORT ?? "48740";
 const BASE = `http://localhost:${PORT}`;
@@ -25,6 +28,8 @@ const run = (script, tag, env = {}) => new Promise((resolve) => {
   child.on("close", (code) => { took.push(`${tag} ${((Date.now() - t) / 1000).toFixed(0)}s`); resolve(code ?? 1); });
 });
 const SHARDS = Math.max(1, Number(process.env.E2E_SHARDS ?? 3));
+// Empty at the start of each run: a shard claims a check by making a folder here (interactions.mjs), so a free one takes the next.
+const CLAIMS = mkdtempSync(path.join(tmpdir(), "priors-e2e-"));
 
 let code = 1;
 try {
@@ -36,7 +41,7 @@ try {
   const t0 = Date.now();
   const codes = await Promise.all([
     run("scripts/verify/smoke.mjs", "smoke"),
-    ...Array.from({ length: SHARDS }, (_, i) => run("scripts/verify/interactions.mjs", SHARDS > 1 ? `interactions ${i}/${SHARDS}` : "interactions", SHARDS > 1 ? { SHARD: `${i}/${SHARDS}` } : {})),
+    ...Array.from({ length: SHARDS }, (_, i) => run("scripts/verify/interactions.mjs", SHARDS > 1 ? `interactions ${i}/${SHARDS}` : "interactions", SHARDS > 1 ? { SHARD: `${i}/${SHARDS}`, CLAIMS } : {})),
   ]);
   console.log(`e2e: ${codes.every((c) => c === 0) ? "all passed" : "FAILED"} in ${((Date.now() - t0) / 1000).toFixed(0)}s (${took.join(", ")})`);
   code = codes.find((c) => c !== 0) ?? 0;

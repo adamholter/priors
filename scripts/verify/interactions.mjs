@@ -7,6 +7,8 @@
  * that calculates. Keep it to walks like these: a cosmetic or one-off bug is checked by hand, not added here.
  */
 import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import path from "node:path";
 import { chromium } from "playwright";
 
 const BASE = process.env.BASE ?? "http://localhost:48740";
@@ -23,11 +25,19 @@ const checks = [];
 // One run reports every failure: stopping at the first let each red check hide the next for days.
 const failures = [];
 // SHARD="i/n" (e2e.mjs runs n of these at once against one server): the checks that drive the shared builder `page`,
-// between `sharedPage = true` and `sharedPage = false` below, stay together and in order in shard 0; every other check
-// opens its own context and is dealt round-robin to shards 1..n-1. A new check that uses `page` goes inside that block.
-const [SHARD_I, SHARD_N] = (process.env.SHARD ?? "0/1").split("/").map(Number);
-let sharedPage = false, dealt = 0;
-const inShard = () => SHARD_N <= 1 || (sharedPage ? SHARD_I === 0 : (dealt++ % (SHARD_N - 1)) + 1 === SHARD_I);
+// between `sharedPage = true` and `sharedPage = false` below, stay together and in order in shard 0. Every other check
+// opens its own context and goes to whichever shard is free first: making its numbered folder in CLAIMS claims it, so
+// each runs exactly once. Shard 0 starts on its own block and claims from the rest after it. Without CLAIMS they are
+// dealt round-robin. A new check that uses `page` goes inside that block, one that does not goes outside it.
+const [SHARD_I, SHARD_N] = (process.env.SHARD ?? "0/1").split("/").map(Number), CLAIMS = process.env.CLAIMS;
+let sharedPage = false, dealt = 0, sharedLeft = SHARD_I === 0;
+const claim = (n) => { try { mkdirSync(path.join(CLAIMS, String(n))); return true; } catch (e) { if (e.code === "EEXIST") return false; throw e; } };
+const inShard = () => {
+  if (SHARD_N <= 1) return true;
+  if (sharedPage) { sharedLeft = false; return SHARD_I === 0; }
+  const n = dealt++;
+  return CLAIMS ? !sharedLeft && claim(n) : (n % (SHARD_N - 1)) + 1 === SHARD_I;
+};
 // ONLY="part of a check's name" runs just the matching checks while working on one.
 const check = async (name, fn) => { if (!inShard()) return; if (process.env.ONLY && !process.env.ONLY.split("||").some((o) => name.includes(o))) return; try { await fn(); checks.push(name); } catch (e) { failures.push(`${name}: ${e.message}`); console.error(`FAIL ${name}: ${e.message}`); } };
 // The ranking title's menu holds "Change the mix" (and Rank models, new, rename, close); `opts` is passed to both clicks.
@@ -143,14 +153,18 @@ try {
 
   await check("mobile pages fit the viewport", async () => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
-    const mobile = await context.newPage();
     try {
-      for (const route of ["/models", "/explore", "/compare?a=preset:aa&b=preset:general", "/models/claude-opus-5.5", "/builder", "/privacy", "/skill", "/import", "/cli", "/tools", "/request", "/sitemap"]) {
-        await mobile.goto(`${BASE}${route}`, { waitUntil: "domcontentloaded" });
-        await mobile.waitForTimeout(800);
-        const widths = await mobile.evaluate(() => ({ inner: innerWidth, scroll: document.documentElement.scrollWidth }));
-        assert.ok(widths.scroll <= widths.inner, `${route} scrollWidth ${widths.scroll} exceeds innerWidth ${widths.inner}`);
-      }
+      const routes = ["/models", "/explore", "/compare?a=preset:aa&b=preset:general", "/models/claude-opus-5.5", "/builder", "/privacy", "/skill", "/import", "/cli", "/tools", "/request", "/sitemap"];
+      const walk = async () => {
+        const mobile = await context.newPage();
+        for (let route = routes.shift(); route; route = routes.shift()) {
+          await mobile.goto(`${BASE}${route}`, { waitUntil: "domcontentloaded" });
+          await mobile.waitForTimeout(800);
+          const widths = await mobile.evaluate(() => ({ inner: innerWidth, scroll: document.documentElement.scrollWidth }));
+          assert.ok(widths.scroll <= widths.inner, `${route} scrollWidth ${widths.scroll} exceeds innerWidth ${widths.inner}`);
+        }
+      };
+      await Promise.all([walk(), walk(), walk()]);
     } finally {
       await context.close();
     }
@@ -330,26 +344,6 @@ try {
   });
 
   sharedPage = true; // from here to `sharedPage = false`, checks share the builder `page` and run in order in shard 0
-  await check("the header's light/dark button switches the site and remembers it; there is no settings gear", async () => {
-    const c = await (await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: "light" })).newPage();
-    try {
-      await c.goto(`${BASE}/builder`, { waitUntil: "domcontentloaded" });
-      await c.locator(".ranking-list [data-k]").first().waitFor({ timeout: 30000 });
-      assert.equal(await c.getByRole("button", { name: "Settings", exact: true }).count(), 0, "no gear in the header");
-      const toggle = c.locator("[data-theme-toggle]").first();
-      assert.equal(await toggle.getAttribute("aria-label"), "Switch to dark mode");
-      assert.equal(await toggle.locator("svg:visible").count(), 1, "one icon shows");
-      await toggle.click();
-      await c.waitForFunction(() => document.documentElement.dataset.theme === "dark");
-      assert.equal(await c.evaluate(() => localStorage.getItem("priors:theme")), "dark");
-      assert.equal(await toggle.getAttribute("aria-label"), "Switch to light mode");
-      await c.reload({ waitUntil: "domcontentloaded" });
-      await c.waitForFunction(() => document.documentElement.dataset.theme === "dark");
-      await c.locator("[data-theme-toggle]").first().click();
-      await c.waitForFunction(() => document.documentElement.dataset.theme === "light");
-    } finally { await c.context().close(); }
-  });
-
   await check("default cost chart labels do not overlap", async () => {
     const chart = page.locator('[role="img"][aria-label*="cost per task"]').first();
     await chart.scrollIntoViewIfNeeded();
@@ -405,34 +399,6 @@ try {
     });
   }
 
-  await check("pinned chart settings stay open beside the page and through a reload, follow the chart tab or gear, and give way to the mix", async () => {
-    const p = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-    try {
-      await p.goto(`${BASE}/builder`, { waitUntil: "domcontentloaded" });
-      const gear = p.locator('summary[aria-label="Pareto settings"]').first(), pin = p.getByRole("button", { name: "Pin to the side" }), column = p.locator(".settings-dock");
-      await gear.waitFor();
-      for (let tries = 0; tries < 10 && !await pin.isVisible(); tries++) { await gear.click(); await p.waitForTimeout(500); }
-      await pin.click();
-      await column.waitFor();
-      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "the page fits beside the column");
-      await p.locator(".chart-tabs [role=tab]", { hasText: "Time per task" }).click();
-      await column.getByText("Time per task settings").waitFor();
-      assert.equal(await column.count(), 1, "one column");
-      await p.locator(".chart-tabs [role=tab]", { hasText: "Strengths" }).click();
-      await column.getByRole("tab", { name: "Settings" }).click();
-      await p.reload({ waitUntil: "domcontentloaded" });
-      await column.getByRole("tab", { name: "Display", selected: true }).waitFor();
-      await p.locator('summary[aria-label="Ranking settings"]').first().click();
-      await column.getByText("Ranking settings").waitFor();
-      await gear.click();
-      await column.getByText("Cost chart settings").waitFor();
-      assert.equal(await p.locator(".chart-settings-menu").count(), 1, "another gear moves the column instead of opening a second panel");
-      await p.locator("#rankings .builder-change").first().click();
-      await p.locator(".cl-drawer").waitFor();
-      assert.equal(await column.count(), 0, "the mix takes the side");
-    } finally { await p.context().close(); }
-  });
-
   await check("dragging down the model list sets every row passed, once, and Escape drops it", async () => {
     const menu = await openSettings("Pareto settings"), start = await selected(menu), rows = menu.locator("[class*=modelList] [data-drag-id]"), boxes = rows.locator("input[type=checkbox]");
     const ticks = () => boxes.evaluateAll((all) => all.slice(0, 8).map((b) => b.checked)), before = await ticks();
@@ -471,23 +437,6 @@ try {
     const all = await selected(menu);
     assert.equal(all.on, all.total, "All selects every model");
     await close();
-  });
-
-  await check("a new index starts without superseded model versions", async () => {
-    const fresh = await (await browser.newContext({ viewport: { width: 1440, height: 1000 } })).newPage();
-    await fresh.goto(`${BASE}/builder`, { waitUntil: "domcontentloaded" });
-    await fresh.locator(".ranking-list [data-k]").first().waitFor({ timeout: 30000 });
-    const summary = fresh.locator('summary[aria-label="Ranking settings"]').first();
-    for (let tries = 0; tries < 10; tries++) { await summary.click(); if (await fresh.locator("details[open] [class*=modelCount]").first().isVisible().catch(() => false)) break; await fresh.waitForTimeout(500); }
-    const menu = fresh.locator("details[open]").first();
-    const text = await menu.getByText(/\d+ of \d+ selected/).first().textContent();
-    const [on, total] = text.match(/\d+/g).map(Number);
-    assert.ok(on < total, `the default view hides some models (${on} of ${total})`);
-    await menu.getByRole("button", { name: "All", exact: true }).click();
-    await fresh.waitForTimeout(300);
-    const all = await menu.getByText(/\d+ of \d+ selected/).first().textContent();
-    assert.match(all, new RegExp(`${total} of ${total}`), "All shows every model, and stays that way");
-    await fresh.context().close();
   });
 
   await check("the effort row filters the cost chart one effort at a time", async () => {
@@ -740,48 +689,6 @@ try {
     assert.match((await page.context().request.get(empty.toString())).headers()["content-type"], /image\/png/, "no models: the card is an image, not chart data");
   });
 
-  await check("compare: two rankings side by side, switchable and linkable", async () => {
-    const c = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
-    c.on("pageerror", (e) => errors.push(`${c.url()}: ${e.message}`));
-    try {
-      await c.goto(`${BASE}/compare?a=preset:aa&b=preset:general`, { waitUntil: "domcontentloaded" });
-      const rowsA = c.locator(".cmp-board .cmp-list-a .cmp-row");
-      await rowsA.first().waitFor({ timeout: 30000 });
-      assert.equal(await rowsA.count(), 10, "top 10 on the left");
-      assert.equal(await c.locator(".cmp-board .cmp-list-b .cmp-row").count(), 10, "top 10 on the right");
-      // The two top tens can differ. Only models on both sides have a connector.
-      const destinations = side => c.locator(`.cmp-board .cmp-list-${side} .cmp-name`).evaluateAll(links => links.map(link => link.getAttribute("href")));
-      const right = new Set(await destinations("b"));
-      const shared = (await destinations("a")).filter(href => right.has(href));
-      assert.equal(await c.locator(".cmp-board .cmp-line").count(), shared.length, "one line per shared model");
-      assert.match(await c.locator(".cmp-lead").innerText(), /top 10/, "the headline names the top list");
-      assert.match(await c.locator(".cmp-board .cmp-list-a .cmp-name").first().getAttribute("href") ?? "", /^\/models\//, "a model name opens its page");
-      assert.ok(await c.locator(".wdf-col li").count() >= 1, "benchmark weights are listed");
-      const left = (await c.locator(".cmp-heads .cmp-card-title").first().innerText()).trim();
-      await c.getByRole("button", { name: "Top 5", exact: true }).click();
-      assert.equal(await rowsA.count(), 5, "Top 5 cuts the lists");
-      assert.match(c.url(), /[?&]n=5/, "the link carries the cut");
-      await c.getByLabel("Same models only").check();
-      assert.match(c.url(), /same=1/, "the link carries same models");
-      await c.getByRole("button", { name: "Swap the two rankings" }).click();
-      assert.notEqual((await c.locator(".cmp-heads .cmp-card-title").first().innerText()).trim(), left, "swap puts the other ranking on the left");
-      assert.match(c.url(), /a=preset(:|%3A)general&b=preset(:|%3A)aa/, "the link follows the swap");
-      // Choose the left side from the picker.
-      await c.getByRole("button", { name: /First ranking/ }).click();
-      await c.getByPlaceholder(/Search people/).fill("artificial");
-      // Visitors publish rankings named after it ("Artificial Analysis Index"), so pick the preset itself.
-      await c.getByRole("button", { name: /Artificial Analysis/ }).filter({ hasText: "Preset mix" }).first().click();
-      assert.equal((await c.locator(".cmp-heads .cmp-card-title").first().innerText()).trim(), "Artificial Analysis", "the picker sets the side");
-      // A reload from the link shows the same comparison.
-      await c.reload({ waitUntil: "domcontentloaded" });
-      await rowsA.first().waitFor({ timeout: 30000 });
-      assert.equal(await rowsA.count(), 5, "the link restores the cut");
-      assert.equal(await c.locator(".cmp-heads .cmp-card-title").first().innerText().then((t) => t.trim()), "Artificial Analysis", "the link restores the sides");
-      // Each model keeps its place: hovering a row lights its line.
-      await rowsA.first().hover();
-      assert.equal(await c.locator(".cmp-board .cmp-line[data-state=on]").count() >= 0, true);
-    } finally { await c.context().close(); }
-  });
   await check("builder: the title menu adds a named copy, closes it, and resets a lone custom mix", async () => {
     // The untouched default is judged on a fresh visit: the shared page has had its efforts, pricing basis and hidden models changed by the checks above, so its lone mix is rightly a custom one.
     const fresh = await (await browser.newContext({ viewport: { width: 1440, height: 1000 } })).newPage();
@@ -830,6 +737,114 @@ try {
     await page.locator(".ranking-list [data-k]").first().waitFor({ timeout: 30000 });
   });
   sharedPage = false;
+
+  await check("the header's light/dark button switches the site and remembers it; there is no settings gear", async () => {
+    const c = await (await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: "light" })).newPage();
+    try {
+      await c.goto(`${BASE}/builder`, { waitUntil: "domcontentloaded" });
+      await c.locator(".ranking-list [data-k]").first().waitFor({ timeout: 30000 });
+      assert.equal(await c.getByRole("button", { name: "Settings", exact: true }).count(), 0, "no gear in the header");
+      const toggle = c.locator("[data-theme-toggle]").first();
+      assert.equal(await toggle.getAttribute("aria-label"), "Switch to dark mode");
+      assert.equal(await toggle.locator("svg:visible").count(), 1, "one icon shows");
+      await toggle.click();
+      await c.waitForFunction(() => document.documentElement.dataset.theme === "dark");
+      assert.equal(await c.evaluate(() => localStorage.getItem("priors:theme")), "dark");
+      assert.equal(await toggle.getAttribute("aria-label"), "Switch to light mode");
+      await c.reload({ waitUntil: "domcontentloaded" });
+      await c.waitForFunction(() => document.documentElement.dataset.theme === "dark");
+      await c.locator("[data-theme-toggle]").first().click();
+      await c.waitForFunction(() => document.documentElement.dataset.theme === "light");
+    } finally { await c.context().close(); }
+  });
+
+  await check("pinned chart settings stay open beside the page and through a reload, follow the chart tab or gear, and give way to the mix", async () => {
+    const p = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+    try {
+      await p.goto(`${BASE}/builder`, { waitUntil: "domcontentloaded" });
+      const gear = p.locator('summary[aria-label="Pareto settings"]').first(), pin = p.getByRole("button", { name: "Pin to the side" }), column = p.locator(".settings-dock");
+      await gear.waitFor();
+      for (let tries = 0; tries < 10 && !await pin.isVisible(); tries++) { await gear.click(); await p.waitForTimeout(500); }
+      await pin.click();
+      await column.waitFor();
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "the page fits beside the column");
+      await p.locator(".chart-tabs [role=tab]", { hasText: "Time per task" }).click();
+      await column.getByText("Time per task settings").waitFor();
+      assert.equal(await column.count(), 1, "one column");
+      await p.locator(".chart-tabs [role=tab]", { hasText: "Strengths" }).click();
+      await column.getByRole("tab", { name: "Settings" }).click();
+      await p.reload({ waitUntil: "domcontentloaded" });
+      await column.getByRole("tab", { name: "Display", selected: true }).waitFor();
+      await p.locator('summary[aria-label="Ranking settings"]').first().click();
+      await column.getByText("Ranking settings").waitFor();
+      await gear.click();
+      await column.getByText("Cost chart settings").waitFor();
+      assert.equal(await p.locator(".chart-settings-menu").count(), 1, "another gear moves the column instead of opening a second panel");
+      await p.locator("#rankings .builder-change").first().click();
+      await p.locator(".cl-drawer").waitFor();
+      assert.equal(await column.count(), 0, "the mix takes the side");
+    } finally { await p.context().close(); }
+  });
+
+  await check("a new index starts without superseded model versions", async () => {
+    const fresh = await (await browser.newContext({ viewport: { width: 1440, height: 1000 } })).newPage();
+    await fresh.goto(`${BASE}/builder`, { waitUntil: "domcontentloaded" });
+    await fresh.locator(".ranking-list [data-k]").first().waitFor({ timeout: 30000 });
+    const summary = fresh.locator('summary[aria-label="Ranking settings"]').first();
+    for (let tries = 0; tries < 10; tries++) { await summary.click(); if (await fresh.locator("details[open] [class*=modelCount]").first().isVisible().catch(() => false)) break; await fresh.waitForTimeout(500); }
+    const menu = fresh.locator("details[open]").first();
+    const text = await menu.getByText(/\d+ of \d+ selected/).first().textContent();
+    const [on, total] = text.match(/\d+/g).map(Number);
+    assert.ok(on < total, `the default view hides some models (${on} of ${total})`);
+    await menu.getByRole("button", { name: "All", exact: true }).click();
+    await fresh.waitForTimeout(300);
+    const all = await menu.getByText(/\d+ of \d+ selected/).first().textContent();
+    assert.match(all, new RegExp(`${total} of ${total}`), "All shows every model, and stays that way");
+    await fresh.context().close();
+  });
+
+  await check("compare: two rankings side by side, switchable and linkable", async () => {
+    const c = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+    c.on("pageerror", (e) => errors.push(`${c.url()}: ${e.message}`));
+    try {
+      await c.goto(`${BASE}/compare?a=preset:aa&b=preset:general`, { waitUntil: "domcontentloaded" });
+      const rowsA = c.locator(".cmp-board .cmp-list-a .cmp-row");
+      await rowsA.first().waitFor({ timeout: 30000 });
+      assert.equal(await rowsA.count(), 10, "top 10 on the left");
+      assert.equal(await c.locator(".cmp-board .cmp-list-b .cmp-row").count(), 10, "top 10 on the right");
+      // The two top tens can differ. Only models on both sides have a connector.
+      const destinations = side => c.locator(`.cmp-board .cmp-list-${side} .cmp-name`).evaluateAll(links => links.map(link => link.getAttribute("href")));
+      const right = new Set(await destinations("b"));
+      const shared = (await destinations("a")).filter(href => right.has(href));
+      assert.equal(await c.locator(".cmp-board .cmp-line").count(), shared.length, "one line per shared model");
+      assert.match(await c.locator(".cmp-lead").innerText(), /top 10/, "the headline names the top list");
+      assert.match(await c.locator(".cmp-board .cmp-list-a .cmp-name").first().getAttribute("href") ?? "", /^\/models\//, "a model name opens its page");
+      assert.ok(await c.locator(".wdf-col li").count() >= 1, "benchmark weights are listed");
+      const left = (await c.locator(".cmp-heads .cmp-card-title").first().innerText()).trim();
+      await c.getByRole("button", { name: "Top 5", exact: true }).click();
+      assert.equal(await rowsA.count(), 5, "Top 5 cuts the lists");
+      assert.match(c.url(), /[?&]n=5/, "the link carries the cut");
+      await c.getByLabel("Same models only").check();
+      assert.match(c.url(), /same=1/, "the link carries same models");
+      await c.getByRole("button", { name: "Swap the two rankings" }).click();
+      assert.notEqual((await c.locator(".cmp-heads .cmp-card-title").first().innerText()).trim(), left, "swap puts the other ranking on the left");
+      assert.match(c.url(), /a=preset(:|%3A)general&b=preset(:|%3A)aa/, "the link follows the swap");
+      // Choose the left side from the picker.
+      await c.getByRole("button", { name: /First ranking/ }).click();
+      await c.getByPlaceholder(/Search people/).fill("artificial");
+      // Visitors publish rankings named after it ("Artificial Analysis Index"), so pick the preset itself.
+      await c.getByRole("button", { name: /Artificial Analysis/ }).filter({ hasText: "Preset mix" }).first().click();
+      assert.equal((await c.locator(".cmp-heads .cmp-card-title").first().innerText()).trim(), "Artificial Analysis", "the picker sets the side");
+      // A reload from the link shows the same comparison.
+      await c.reload({ waitUntil: "domcontentloaded" });
+      await rowsA.first().waitFor({ timeout: 30000 });
+      assert.equal(await rowsA.count(), 5, "the link restores the cut");
+      assert.equal(await c.locator(".cmp-heads .cmp-card-title").first().innerText().then((t) => t.trim()), "Artificial Analysis", "the link restores the sides");
+      // Each model keeps its place: hovering a row lights its line.
+      await rowsA.first().hover();
+      assert.equal(await c.locator(".cmp-board .cmp-line[data-state=on]").count() >= 0, true);
+    } finally { await c.context().close(); }
+  });
 
   await check("home: opens on AA's index, points at the other one once, remembers the pick and restores custom mixes", async () => {
     const ctx = await browser.newContext({ firstVisit: true, viewport: { width: 1440, height: 900 } });
