@@ -56,7 +56,7 @@ describe("benchmark pages", async () => {
   });
 
   it("prices every model at the same plan share as the builder, on every benchmark's page", () => {
-    const choices = [{}, { openai: "ChatGPT Plus" }].map((chosen) => ({ chosen, full: subscriptionPrices(snap, chosen) }));
+    const choices = ([{}, { openai: "ChatGPT Plus" }] as Record<string, string>[]).map((chosen) => ({ chosen, full: subscriptionPrices(snap, chosen) }));
     for (const b of snap.benchmarks) {
       if (b.proxy) continue;
       const small = benchmarkSnapshot(snap, b.id);
