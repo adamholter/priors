@@ -24,10 +24,13 @@ const checks = [];
 const failures = [];
 // SHARD="i/n" (e2e.mjs runs n of these at once against one server): the checks that drive the shared builder `page`,
 // between `sharedPage = true` and `sharedPage = false` below, stay together and in order in shard 0; every other check
-// opens its own context and is dealt round-robin to shards 1..n-1. A new check that uses `page` goes inside that block.
+// opens its own context and is dealt round-robin to the other shards. A new check that uses `page` goes inside that block.
+// With 4 or more shards the block is cut in two at `sharedPage = "parity"`, and the second half runs in shard 1 on its own
+// untouched page: a check after that line must not count on what one before it did to `page`.
 const [SHARD_I, SHARD_N] = (process.env.SHARD ?? "0/1").split("/").map(Number);
+const PAGE_SHARDS = SHARD_N >= 4 ? 2 : 1;
 let sharedPage = false, dealt = 0;
-const inShard = () => SHARD_N <= 1 || (sharedPage ? SHARD_I === 0 : (dealt++ % (SHARD_N - 1)) + 1 === SHARD_I);
+const inShard = () => SHARD_N <= 1 || (sharedPage ? SHARD_I === (sharedPage === "parity" ? PAGE_SHARDS - 1 : 0) : (dealt++ % (SHARD_N - PAGE_SHARDS)) + PAGE_SHARDS === SHARD_I);
 // ONLY="part of a check's name" runs just the matching checks while working on one.
 const check = async (name, fn) => { if (!inShard()) return; if (process.env.ONLY && !process.env.ONLY.split("||").some((o) => name.includes(o))) return; try { await fn(); checks.push(name); } catch (e) { failures.push(`${name}: ${e.message}`); console.error(`FAIL ${name}: ${e.message}`); } };
 // The ranking title's menu holds "Change the mix" (and Rank models, new, rename, close); `opts` is passed to both clicks.
@@ -649,6 +652,7 @@ try {
     assert.ok(shown.length > 3, `${what}: the chart draws points`);
     assert.deepEqual(await inCard(), shown, `${what}: the card draws what the page shows`);
   };
+  sharedPage = "parity"; // the second half of the block: shard 1 when there are 4 or more
   await check("link parity: default view", async () => { await same("default"); });
   await check("link parity: reasoning efforts", async () => {
     const menu = await settings();

@@ -29,6 +29,7 @@ Cloudflare serves static assets at their exact paths. Keep `html_handling` and `
 - **CI restores what it would otherwise rebuild**: `node_modules` (`.github/actions/setup`, keyed by the lockfile, saved right after `npm ci`), Playwright's headless shell, and the history digests `npm run build` parses. Each step still runs and fills in whatever the cache lacks, so a lost cache makes a run slower, never different.
 - Changes to the npm manifest or lockfile run `npm audit --package-lock-only --ignore-scripts --audit-level=high` on GitHub for production and development packages. Review the full report with `npm audit`. The Terser override keeps the Cloudflare minifier and Vite on the same patched release.
 
+- GitHub's `e2e` job runs on two runners, each building the site and running half of the browser checks. `E2E_GROUP=i/n` in `scripts/verify/e2e.mjs` deals the six lanes out, so the groups always cover all of them.
 - GitHub runs `npm run ci` as two jobs: `unit` (Vitest) and `check` (tsc-rs, the reference `tsc` and ESLint side by side, with ESLint's per-file results restored from the last run). A check added to `npm run ci` must be added to one of them.
 - `npm run ci` runs `next typegen`, Vitest, `tsc` (including `convex/`) and ESLint. `npm run validate` adds a production build.
 - **Tests read the checked-in snapshot everywhere** (`SNAPSHOT_BASE_URL: ""` in `vitest.config.ts`). On Vercel `loadSnapshot` reads data-live, so before this the deploy gate tested whatever data was live that minute and could fail where the local run passed.

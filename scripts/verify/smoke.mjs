@@ -2,12 +2,15 @@
  * End-to-end smoke check against a running dev server.
  *   BASE=http://localhost:48740 node scripts/verify/smoke.mjs
  * Loads every public route, then walks the ranking onboarding from the first matchup to the builder.
+ * SMOKE_PART=routes or SMOKE_PART=onboarding runs one half, so e2e.mjs can run them side by side; without it, both run.
  * Fails on a non-200 route, a page error, a missing landmark, or text a box cuts through (clipped-text.mjs), at 1440 and 390 wide.
  */
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { clippedText } from "./clipped-text.mjs";
 
+const PART = process.env.SMOKE_PART;
+assert.ok(!PART || PART === "routes" || PART === "onboarding", `unknown SMOKE_PART ${PART}`);
 const BASE = process.env.BASE ?? "http://localhost:48740";
 const browser = await chromium.launch();
 const errors = [];
@@ -15,7 +18,7 @@ const watch = (page) => page.on("pageerror", (e) => errors.push(`${page.url()}: 
 const clipped = [];
 const checkClipping = async (page, label) => { for (const c of await clippedText(page)) clipped.push(`${label}: "${c.text}" in ${c.selector}, cut ${c.cut} by ${c.clippedBy} (font ${c.fontSize}, line ${c.lineHeight})`); };
 
-try {
+async function walkRoutes() {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const page = await context.newPage();
   watch(page);
@@ -94,8 +97,11 @@ try {
   const card = await context.request.get(`${BASE}/og`);
   assert.equal(card.status(), 200, "/og status");
   assert.match(card.headers()["content-type"], /image\/png/, "/og is a PNG");
+  return `${routes.length + 2} routes`;
+}
 
-  // Onboarding: how it works, matchups, review list, search, finish, builder.
+// Onboarding: how it works, matchups, review list, search, finish, builder.
+async function walkOnboarding() {
   const fresh = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const rank = await fresh.newPage();
   watch(rank);
@@ -144,10 +150,16 @@ try {
   await skipping.getByRole("link", { name: "See the data" }).click();
   await skipping.waitForURL(/\/builder\?/, { timeout: 30000 });
   await skipping.locator(".ranking-list [data-k]").first().waitFor({ timeout: 30000 });
+  return `onboarding end to end (${wanted} models)`;
+}
 
+try {
+  const done = [];
+  if (PART !== "onboarding") done.push(await walkRoutes());
+  if (PART !== "routes") done.push(await walkOnboarding());
   assert.deepEqual(errors, [], "no page errors");
   assert.deepEqual(clipped, [], "no text cut by its box (a descender or cap sliced off: give the box line-height 1.3 or more, or padding)");
-  console.log(`PASS smoke: ${routes.length + 2} routes, onboarding end to end (${wanted} models), no page errors, no clipped text`);
+  console.log(`PASS smoke: ${done.join(", ")}, no page errors, no clipped text`);
 } finally {
   await browser.close();
 }
