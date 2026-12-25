@@ -22,6 +22,7 @@ describe("KingBench 4", () => {
     expect(opus.sourceUrl).toBe("https://www.youtube.com/watch?v=eXeJNYojT3A");
     expect(opus.note).toBe('34.7 of 60, from "Thanks Google! I am cancelling my Claude subscription..." (2026-11-18)');
     expect(score("Kimi K3.1 Pro")).toBe(53.7);
+    expect(benchmarks[0].lastUpdated).toBe("2026-11-18");
   });
 
   it("reads short names as the longer name in the same description", () => {
@@ -36,10 +37,6 @@ describe("KingBench 4", () => {
     expect(scoresIn(`${kb4}🏆 Opus with Sol has the highest comparable total at 44.2 out of 60, with Opus with Sonnet close behind at 43.7.`)).toEqual([]);
     expect(scoresIn(`${kb4}💸 On the same three projects, Haiku's estimated API cost is about 85% lower than Opus's, with an average score of 71.3% versus 78.0%.`)).toEqual([]);
     expect(scoresIn("Carbon scores 32 out of 60 on a test.")).toEqual([]);
-  });
-
-  it("is a coding benchmark kept out of default mixes", () => {
-    expect(benchmarks[0]).toMatchObject({ id: KINGBENCH_ID, name: "KingBench 4", category: "coding", eligibleForDefault: false, unit: "percent", lastUpdated: "2026-11-18" });
   });
 
   it("fails loudly when the descriptions stop yielding scores", () => {

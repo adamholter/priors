@@ -12,7 +12,7 @@ import type { Snapshot } from "@/data/types";
 import { builderInputs, defaultScoreCache } from "./builder-score";
 import { chartVariantMode, computeIndex, DATA_PAGE_VIEW, DEFAULT_EFFORTS, EFFORT_CHOICES, filterEfforts, rankingRows as rankingRowsOf, type IndexConfig, type PoolReuse, type RankedVariant } from "@/engine";
 import { ShareCards } from "./ShareCards";
-import { encodeIndex, encodeIndices, decodeIndices, prettyQuery } from "@/lib/url";
+import { encodeIndex, encodeIndices, decodeIndices, prettyQuery, type FromPage } from "@/lib/url";
 import { publishedSI, hasSingularity, SI_NAME } from "@/data/singularity";
 import { latestAAIndex, onCurrentAA } from "@/data/aa-index";
 import { aaIndexMix, defaultScoreMix, singularityMix, PRIORS_MIX_COOKIE } from "@/onboarding/defaults";
@@ -40,7 +40,8 @@ import { IndexTip, useIndexTip } from "./IndexTip";
 import { usePageMixes } from "./use-page-mixes";
 import { openCopyOf, openedFromPage, tabPageKey } from "@/lib/page-mixes";
 import { SourceLine } from "./SourceLine";
-import { derivedMixName } from "@/lib/mix-name";
+import { derivedMixName, renamed, withHonestAA } from "@/lib/mix-name";
+import { leadersLeftOut, withLeaders } from "@/lib/leaders";
 import { REFERENCE_ID, REFERENCE_LABEL, indexNote, isAAWeights, isPristineDefault, scoreSource, restorable, withoutPristineDefault } from "@/lib/default-index";
 import { CalculationSettings } from "./CalculationSettings";
 import { indexScoreAxis, ScoreAxisContext } from "./chart/score-axis";
@@ -105,7 +106,8 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
     } catch { return { own: null, restored: null }; }
   });
   const { value: indices, set: setIndices, undo, canUndo } = useUndoable<IndexConfig[]>(() => {
-    const current = (list: IndexConfig[]) => list.map((i) => onCurrentAA(base, i));
+    // `own`: what is on screen is this visitor's, not a link someone sent, so a ranking whose name stopped fitting gets put right.
+    const current = (list: IndexConfig[]) => withHonestAA(base, list.map((i) => onCurrentAA(base, i)), !!own);
     if (!initialIndices.length) return restored?.length ? current(restored) : [start.mix];
     // The first ranking in a shared link is the one the sender selected, even beside a custom mix.
     return current(scoreSource(initialIndices[0]) ? initialIndices : withoutPristineDefault(initialIndices));
@@ -246,7 +248,17 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
     return () => { if (t.current) window.clearTimeout(t.current); };
   }, [indices, active, plain]);
 
-  const update = useCallback((c: IndexConfig) => setIndices((list) => list.map((i) => (i.id === c.id ? c : i))), [setIndices]);
+  // The one way a ranking changes in place, so a name nobody typed always says what is under it.
+  const update = useCallback((c: IndexConfig) => setIndices((list) => list.map((i) => (i.id === c.id ? renamed(snapshot, i, c, list.map((x) => x.name)) : i))), [setIndices, snapshot]);
+  /** Puts a new ranking beside the open one, which stays as it is. */
+  const openBeside = (c: IndexConfig) => { const id = `i${Date.now().toString(36)}`, next: FromPage = { ...c, id, page: undefined }; setIndices((l) => [...l, next]); setActiveId(id); };
+  const backTo = (was: IndexConfig) => {
+    const open = indices.find((i) => i.id !== active.id && i.name === was.name && encodeIndex(i) === encodeIndex(was));
+    if (!open) return false;
+    setIndices((l) => l.filter((i) => i.id !== active.id));
+    setActiveId(open.id);
+    return true;
+  };
   const phone = usePhone(), fresh = useNewModels(snapshot.models);
   const scoreAxis = useMemo(() => indexScoreAxis(active), [active]);
   const mixEmpty = !Object.values(active.weights).some((w) => w > 0);
@@ -291,7 +303,7 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   };
   const remove = (id: string) => { setIndices((l) => { const n = l.filter((i) => i.id !== id); if (!n.length) n.push(defaultScoreMix(snapshot)); if (active.id === id) setActiveId(n[0].id); return n; }); };
 
-  return { snapshot, sourceSnapshot, comparison, movement, receiveSnapshot, indices, active, scoring, update, defaultModels, undoEdit, canUndo, removalToast, result, versions, rankingMode, paretoMode, rankingRows, mixChoice, setMixChoice, mixOpen, openMix, pristine, strengths, palette, pickerModels, modelPicker, paretoView, setParetoView, topNames, pickerIds, shareHint, setShareHint, effortProps, metricRanked, metricEstimated, costRanked, speedRanked, speedTiers, tierPlans, releaseProps, resetsOn, plansPref, phone, fresh, scoreAxis, mixEmpty, highlightState, add, addReference, switchScore, suggestSI, published, page, openPageMix, remove, setActiveId, notices };
+  return { snapshot, sourceSnapshot, comparison, movement, receiveSnapshot, indices, active, scoring, update, defaultModels, undoEdit, canUndo, removalToast, result, versions, rankingMode, paretoMode, rankingRows, mixChoice, setMixChoice, mixOpen, openMix, pristine, strengths, palette, pickerModels, modelPicker, paretoView, setParetoView, topNames, pickerIds, shareHint, setShareHint, effortProps, metricRanked, metricEstimated, costRanked, speedRanked, speedTiers, tierPlans, releaseProps, resetsOn, plansPref, phone, fresh, scoreAxis, mixEmpty, highlightState, add, openBeside, backTo, addReference, switchScore, suggestSI, published, page, openPageMix, remove, setActiveId, notices };
 }
 export type BuilderModel = ReturnType<typeof useBuilder>;
 /** What the charts read: the data page's model, or one index of a profile page (IndexPage builds it). */
@@ -310,7 +322,7 @@ export function BuilderFrame({ b, className, children }: { b: BuilderModel; clas
       <SiteFooter />
       </ScoreAxisContext.Provider></HighlightContext.Provider>
       <SharedChart highlight={active.highlight} onHighlight={(items) => update({ ...active, highlight: items.length ? items : undefined })} />
-      <AskPageRemote config={active} onApply={update} date={snapshot.date} snapshot={snapshot} rows={b.rankingRows} pool={b.pickerIds} autoHidden={b.result.autoHidden} names={indices.map((i) => i.name)} openMix={b.openMix} />
+      <AskPageRemote config={active} onApply={update} openBeside={b.openBeside} backTo={b.backTo} date={snapshot.date} snapshot={snapshot} rows={b.rankingRows} pool={b.pickerIds} autoHidden={b.result.autoHidden} names={indices.map((i) => i.name)} openMix={b.openMix} />
       {notices && <VersionNotices benchmarks={snapshot.benchmarks} builder={notices} page={OWN_PAGE} />}
     </div>
     </ChartPaletteContext.Provider>
@@ -366,6 +378,15 @@ export function MixEditor({ b, onHide, closeButton }: { b: BuilderModel; onHide?
   </>;
 }
 
+/** Under the ranking, when today's leading models are off it because too few of its benchmarks have tested them: who, and the way to have them in. */
+function LeadersLeftOut({ b }: { b: BuilderModel }) {
+  const { snapshot, result, active } = b;
+  const left = useMemo(() => leadersLeftOut(snapshot, result, b.modelPicker.excluded), [snapshot, result, b.modelPicker.excluded]);
+  if (!left.length) return null;
+  const names = left.slice(0, left.length > 3 ? 2 : 3).map((m) => m.name), more = left.length - names.length, all = more ? [...names, `${more} more`] : names;
+  return <p className="cap dp-near">{all.length > 1 ? `${all.slice(0, -1).join(", ")} and ${all[all.length - 1]} are` : `${all[0]} is`} not ranked: too few of these benchmarks have tested {left.length > 1 ? "them" : "it"}. <button type="button" className="hit underline underline-offset-2 hover:text-ink" onClick={() => b.update(withLeaders(snapshot, active, result))}>Include {left.length > 1 ? "them" : "it"}</button></p>;
+}
+
 /** Under the ranking, while the default view keeps to the top scores and the cost frontier: how many it shows, and the way to all of them. */
 function NearFrontier({ b }: { b: BuilderModel }) {
   const shown = new Set(b.rankingRows.map((r) => r.model.id)).size, hidden = b.result.autoHidden.length;
@@ -391,7 +412,7 @@ export function Builder({ snapshot: base, initialIndices }: { snapshot: Snapshot
   return (
     <BuilderFrame b={b} className={b.mixOpen ? (wide ? "mix-beside" : "mix-sheet-open") : undefined}>
       <main className="dp-main">
-        <section className="dp-board"><RankMovement.Provider value={b.comparison.original ? null : b.movement.value}><Leaderboard b={b} list={RankColumns} limit={20} /></RankMovement.Provider>{!b.comparison.original && <NearFrontier b={b} />}</section>
+        <section className="dp-board"><RankMovement.Provider value={b.comparison.original ? null : b.movement.value}><Leaderboard b={b} list={RankColumns} limit={20} /></RankMovement.Provider>{!b.comparison.original && <><LeadersLeftOut b={b} /><NearFrontier b={b} /></>}</section>
         <BuilderCharts b={b} height={wide ? 580 : 420} />
         <MixDrawer b={b} wide={wide} />
         {b.removalToast}

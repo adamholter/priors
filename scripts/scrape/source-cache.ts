@@ -88,6 +88,8 @@ export interface CacheState {
   buildCode?: string;
   /** The live branch as this machine last published it (`sha`, and when), the commit the site was last pointed at, and when that was last confirmed. */
   live?: { sha: string; pointed?: string; confirmedAt?: number; published?: string };
+  /** What a visitor would find missing from the last published snapshot (../ops/chart-gaps.ts); empty when nothing is. */
+  gaps?: string[];
   /** The mix library and intro cards, built on another machine (extras.ts): what the last one was built for, when one was asked for and collected. */
   extras?: { signature?: string; wanted?: string; requestedAt?: number; collectedAt?: number; publishedAt?: number; failedAt?: number };
 }

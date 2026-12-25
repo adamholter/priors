@@ -68,7 +68,7 @@ function t3Benchmark(snapshot: Snapshot, metric: TaskMetric): string {
 
 export function taskMetricData(snapshot: Snapshot, source: string, metric: TaskMetric) {
   const benchmarkId = source === "terminalbench-4" ? tbBoard(snapshot) : source === "t3-code" ? t3Benchmark(snapshot, metric) : source !== "aa" ? source : metric === "cost" ? "aa-cost-per-task-index"
-    : snapshot.benchmarks.filter((b) => b.id.startsWith("aa-intelligence-index")).sort((a, b) => b.id.localeCompare(a.id))[0]?.id;
+    : snapshot.benchmarks.filter((b) => b.id.startsWith("aa-intelligence-index")).sort((a, b) => b.id.localeCompare(a.id, undefined, { numeric: true }))[0]?.id;
   const rows = new Map<string, { value: number; observation: Observation }>();
   for (const o of benchmarkId === undefined ? [] : observationsOf(snapshot, benchmarkId)) {
     if (o.details?.priorsEstimate) continue;

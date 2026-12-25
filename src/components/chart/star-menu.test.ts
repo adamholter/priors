@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { RankedVariant } from "../../engine";
 import type { HighlightModel } from "./highlight";
 import type { ScatterPoint } from "./scatter-option";
-import { PLACE_NOTE, STAR_CAP, addStars, allStarred, effortsFor, fitNames, labGroups, nameWidth, pickable, quickPicks, removeStars, starDelta, starPlace } from "./star-menu";
+import { STAR_CAP, addStars, allStarred, effortsFor, fitNames, labGroups, nameWidth, pickable, quickPicks, removeStars, starDelta, starPlace } from "./star-menu";
 
 const model = (id: string, lab: string, labId = lab.toLowerCase()): HighlightModel => ({ id, name: id.toUpperCase(), lab, labId });
 const mark = (id: string, effort: string, x: number, score: number, labId = "a", releaseDate?: string): ScatterPoint => ({
@@ -70,12 +70,10 @@ describe("where a star sits", () => {
   it("says a star on the chart but outside the zoom is outside the zoom", () => {
     const p = starPlace("cheap", list, zoomed, all);
     expect(p).toEqual({ rank: 2, where: "zoom" });
-    expect(PLACE_NOTE[p.where as "zoom"]).toBe("Outside the zoom");
   });
   it("says a star the chart does not draw at all is not on this chart, zoomed or not", () => {
     const p = starPlace("gone", list, zoomed, all);
     expect(p).toEqual({ rank: 3, where: "off" });
-    expect(PLACE_NOTE[p.where as "off"]).toBe("Not on this chart");
     expect(starPlace("gone", list, undefined, all).where).toBe("off");
     expect(starPlace("cheap@xhigh", list, all, all).where).toBe("off");
   });

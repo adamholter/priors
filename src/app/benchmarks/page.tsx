@@ -7,7 +7,7 @@ import { BenchmarkDirectory } from "@/components/benchmark/BenchmarkDirectory";
 import { BenchmarkLinkList } from "@/components/benchmark/BenchmarkLinkList";
 import { directoryItems, starIds } from "@/lib/benchmark-page";
 import { isPreviewBot, isSearchBot, PreviewPage } from "@/lib/link-preview";
-import { benchmarkQuality } from "@/onboarding/quality";
+import { defaultQuality } from "@/onboarding/quality";
 import { benchmarkCommunity } from "@/lib/benchmark-community";
 import { pageCard, pageMeta } from "@/lib/site-meta";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -28,7 +28,7 @@ export default async function Page() {
     const community = benchmarkCommunity(starIds(snapshot));
     let rows = directories.get(snapshot);
     if (!rows) {
-      rows = directoryItems(snapshot, new Map(benchmarkQuality(snapshot).map((q) => [q.id, q])), { stars: {}, uses: new Map() });
+      rows = directoryItems(snapshot, new Map(defaultQuality(snapshot).map((q) => [q.id, q])), { stars: {}, uses: new Map() });
       directories.set(snapshot, rows);
     }
     const { stars, uses } = await community;

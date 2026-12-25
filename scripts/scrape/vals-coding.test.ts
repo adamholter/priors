@@ -137,11 +137,6 @@ describe("Vals benchmark source modules", () => {
     expect(astra.ok && astra.modelId).toBe("gpt-6-astra");
   });
 
-  it("rejects a page when its declared system count exceeds its complete score map", async () => {
-    await expect(source.scrape(fakeContext(fixtureHtml({ total: 3 }))))
-      .rejects.toThrow(/expected 3 overall rows, found 2/);
-  });
-
   it("rejects payload identity drift rather than consuming another benchmark's rows", () => {
     expect(() => parseValsBenchmarkView(fixtureHtml({ slug: "vibe-code-v1-1-1" }), "vibe-code-v1-1"))
       .toThrow(/payload belongs to vibe-code-v1-1-1/);

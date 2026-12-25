@@ -2,13 +2,14 @@ import { expect, test } from "vitest";
 import { computeIndex, defaultConfig } from "../engine";
 import { DEFAULT_PRIORS_MIX } from "../onboarding/defaults";
 import { clientSnapshot, coreSnapshot, onboardingSnapshot, slimObservation } from "./client-snapshot";
+import { FINISHED_DAY } from "./finished-day";
 import { loadSnapshot } from "./load";
 import type { Snapshot } from "./types";
 
 const result2 = (a: Snapshot, b: Snapshot) => { const ranked = (s: Snapshot) => JSON.stringify(computeIndex(s, defaultConfig(b)).ranked.map((r) => [r.variant.id, r.score, r.costUsd, r.speed, r.values])); return ranked(a) === ranked(b); };
 
 test("client snapshot preserves rankings and calculation details", async () => {
-  const full = await loadSnapshot();
+  const full = await loadSnapshot(FINISHED_DAY);
   expect(full).not.toBeNull();
   if (!full) return;
   const compact = clientSnapshot(full);

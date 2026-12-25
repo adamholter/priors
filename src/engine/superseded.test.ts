@@ -3,6 +3,7 @@ import { filterEfforts, rankingRows } from "./index";
 import type { IndexConfig } from "./index";
 import { modelLine, supersededModelIds } from "./superseded";
 import type { RankedVariant } from "./index";
+import { FINISHED_DAY } from "@/data/finished-day";
 
 const row = (name: string, score: number, costUsd: number | undefined, onFrontier = false, labId = "lab", releaseDate?: string, effort = "high"): RankedVariant =>
   ({ model: { id: `${labId}-${name}`, name, labId, releaseDate }, variant: { id: `${name}@${effort}`, effort }, score, costUsd, onFrontier }) as unknown as RankedVariant;
@@ -64,7 +65,7 @@ describe("the default view on the real snapshot", () => {
   it("leaves out superseded versions only for an uncurated page view, and never changes scores", async () => {
     const { loadSnapshot } = await import("../data/load");
     const { computeIndex, defaultConfig, PAGE_VIEW } = await import("./index");
-    const snapshot = (await loadSnapshot())!;
+    const snapshot = (await loadSnapshot(FINISHED_DAY))!;
     const config = { ...defaultConfig(snapshot), variants: "all" as const };
     const everything = computeIndex(snapshot, config);
     const page = computeIndex(snapshot, config, PAGE_VIEW);

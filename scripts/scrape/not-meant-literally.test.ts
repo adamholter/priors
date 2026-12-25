@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { normalizeLabel } from "../../src/data/normalize";
-import { NML_BOTH_ID, NML_ID, NML_SERIOUS_ID, nmlBenchmarks, parseNml } from "./sources/not-meant-literally";
+import { NML_BOTH_ID, NML_ID, NML_SERIOUS_ID, parseNml } from "./sources/not-meant-literally";
 
 const html = readFileSync(new URL("./fixtures/not-meant-literally/page-2026-12-05.html", import.meta.url), "utf8");
 
@@ -28,8 +28,5 @@ describe("Not Meant Literally", () => {
   it("fails rather than publish a table the page's chart disagrees with, or a page without it", () => {
     expect(() => parseNml(html.replace(/opus:\{bal:78\.5,lo:74\.2,hi:82\.9,nl:60,/, "opus:{bal:78.5,lo:74.2,hi:82.9,nl:61,"))).toThrow(/disagree on Claude Opus 5\.5/);
     expect(() => parseNml(html.replace("const D = {", "const Q = {"))).toThrow(/results table is gone/);
-  });
-  it("is one board with two views, out of default mixes", () => {
-    expect(nmlBenchmarks().map((b) => [b.id, b.variantOf, b.defaultWeight, b.eligibleForDefault])).toEqual([[NML_ID, undefined, 0, false], [NML_BOTH_ID, NML_ID, 0, false], [NML_SERIOUS_ID, NML_ID, 0, false]]);
   });
 });

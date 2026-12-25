@@ -7,8 +7,9 @@
  */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { gunzipSync } from "node:zlib";
 import type { Snapshot } from "../../src/data/types";
+import { parseSnapshot } from "../../src/data/load";
+import { chartGaps } from "./chart-gaps";
 import { coverage, coverageChanges } from "./coverage";
 import type { Ledger } from "../scrape/job";
 import { BUDGET_MS, cadence, everyRun, kindOf, laneOf, noisy, spent24 } from "../scrape/schedule";
@@ -53,14 +54,14 @@ export function readLedger(): Ledger[] {
   try { return readFileSync(path.join(cacheDir(), "ledger.jsonl"), "utf8").split("\n").filter(Boolean).flatMap((l) => { try { return [JSON.parse(l) as Ledger]; } catch { return []; } }); } catch { return []; }
 }
 
-const readSnapshot = (file: string): Snapshot => JSON.parse(gunzipSync(readFileSync(path.join("data/snapshots", file))).toString("utf8"));
+const readSnapshot = (file: string): Snapshot => parseSnapshot(readFileSync(path.join("data/snapshots", file)));
 
 function compareCoverage(latest: Snapshot) {
   // On main, latest is also archived under its own date. Never compare it with itself.
   const prior = readdirSync("data/snapshots").filter(f => /^\d{4}-\d{2}-\d{2}\.json\.gz$/.test(f) && f.slice(0, 10) < latest.date).sort().pop();
   if (!prior) return null;
   const previous = readSnapshot(prior);
-  return { from: previous.date, to: latest.date, changes: coverageChanges(coverage(previous), coverage(latest)) };
+  return { from: previous.date, to: latest.date, changes: coverageChanges(coverage(previous), coverage(latest)), missing: chartGaps(latest, previous) };
 }
 
 if (process.argv[1]?.endsWith("scrape-health.ts")) {
@@ -106,6 +107,7 @@ if (process.argv[1]?.endsWith("scrape-health.ts")) {
     if (kept.length) console.log(`Pages that differ on every load but stay on 15-minute checks, read after each change (${kept.length}): ${kept.join(", ")}.`);
   }
   if (held.length) console.log(`Reads held back because they lost benchmarks (${held.length}): ${held.map((h) => `${h.id} (${h.lost.slice(0, 3).join(", ")}${h.lost.length > 3 ? ", ..." : ""}; ${h.since})`).join("; ")}`);
+  if (comparison) console.log(comparison.missing.length ? `Missing from the charts (${comparison.missing.length}):\n${comparison.missing.map((g) => `  ${g}`).join("\n")}` : "Nothing is missing from the charts: every model and effort on Artificial Analysis' newest index is ranked and priced.");
   if (!comparison) console.log("Coverage comparison unavailable. Need two readable snapshot dates.");
   else if (comparison.changes.length) {
     console.log(`Coverage changes to review (${comparison.from} → ${comparison.to}, details in --json):`);

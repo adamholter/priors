@@ -9,6 +9,12 @@ export function removedBenchmarks(before: Record<string, number>, after: Record<
   return Object.keys(before).filter((id) => before[id] > 0 && !(after[id] > 0));
 }
 
+/** Other benchmarks in the place of every one that was there: a ranking swapped for another, not benchmarks taken out of it. */
+export const swapped = (before: Record<string, number>, after: Record<string, number>): boolean => {
+  const had = Object.keys(before).filter((id) => before[id] > 0);
+  return had.length > 0 && Object.values(after).some((w) => w > 0) && had.every((id) => !(after[id] > 0));
+};
+
 /** "⌘Z" on Apple keyboards, "Ctrl+Z" elsewhere. */
 const undoKey = () => (typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "⌘Z" : "Ctrl+Z");
 
@@ -24,8 +30,7 @@ export function useRemovalToast(config: IndexConfig, nameOf: (id: string) => str
     const before = prev.current;
     prev.current = config;
     if (undoing.current) { undoing.current = false; setRemoved(null); return; }
-    // A new name at the same moment is a preset taking this mix's place, not benchmarks taken out of it.
-    if (before === config || before.id !== config.id || before.name !== config.name) return;
+    if (before === config || before.id !== config.id || swapped(before.weights, config.weights)) return;
     const gone = removedBenchmarks(before.weights, config.weights);
     if (gone.length) setRemoved(gone);
     // Adding a benchmark back by hand makes the offer moot.

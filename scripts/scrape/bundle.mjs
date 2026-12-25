@@ -8,13 +8,14 @@
  *
  * Beside the bundle it writes code.json: for every source file a hash of all the code that file runs, and one for the
  * build. The job scrapes a source again when its hash changes and builds again when the build's does, so a push
- * re-reads exactly what it touched.
+ * re-reads exactly what it touched. `core` is the fingerprint of the data modules bundled here (core-version.ts).
  */
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { coreVersion } from "../core-version.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const out = path.resolve(process.argv[2] ?? path.join(root, ".scrape-bundle/dev"));
@@ -43,7 +44,7 @@ function closure(start) {
   while (stack.length) { const p = stack.pop(); if (seen.has(p) || !inputs[p]) continue; seen.add(p); for (const i of inputs[p].imports) if (!i.external) stack.push(i.path); }
   return createHash("sha1").update([...seen].sort().map((p) => `${p}:${fileHash(p)}`).join("\n")).digest("hex").slice(0, 16);
 }
-const code = { sources: Object.fromEntries(sources.map((f) => [f, closure(`scripts/scrape/sources/${f}`)])), build: closure("scripts/scrape/build.ts") };
+const code = { sources: Object.fromEntries(sources.map((f) => [f, closure(`scripts/scrape/sources/${f}`)])), build: closure("scripts/scrape/build.ts"), core: coreVersion() };
 writeFileSync(path.join(out, "code.json"), JSON.stringify(code));
 const size = (p) => Math.round(result.metafile.outputs[p].bytes / 1024);
 const outs = Object.keys(result.metafile.outputs);

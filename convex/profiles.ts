@@ -2,7 +2,8 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import { indexConfig, profileTheme, section, storableIndex } from "./validators";
 import { ConvexError, v } from "convex/values";
 import type { IndexConfig } from "../src/engine";
-import type { Id } from "./_generated/dataModel";
+import { countUses } from "../src/lib/benchmark-uses";
+import type { Doc, Id } from "./_generated/dataModel";
 import { profileByToken, sha256 } from "./agentToken";
 
 const HANDLE = /^[a-z0-9][a-z0-9-]{1,29}$/;
@@ -64,19 +65,29 @@ export const byHandle = query({
   },
 });
 
+/** The pages /explore lists, and the part of each it ranks: the main index. */
+const listed = (ctx: QueryCtx) => ctx.db.query("profiles").order("desc").take(300);
+const mainIndex = (p: Doc<"profiles">) => p.indices.slice(0, 1);
+
 /** Published pages for /explore, newest first: public fields only (never clerkId or token hash). */
 export const explore = query({
   args: {},
   handler: async (ctx) => {
-    const rows = await ctx.db.query("profiles").order("desc").take(300);
+    const rows = await listed(ctx);
     const list = await Promise.all(rows.map(async (p) => ({
       handle: p.handle, displayName: p.displayName, bio: p.bio, updatedAt: p.updatedAt, createdAt: p._creationTime, theme: p.theme, socials: p.socials,
       avatarUrl: (p.avatarStorageId ? await ctx.storage.getUrl(p.avatarStorageId) : p.avatarUrl) ?? undefined,
       // The card ranks the main index; the page's other tabs are listed by name.
-      indices: p.indices.slice(0, 1), others: p.indices.slice(1, 4).map((i) => i.name), more: Math.max(0, p.indices.length - 1),
+      indices: mainIndex(p), others: p.indices.slice(1, 4).map((i) => i.name), more: Math.max(0, p.indices.length - 1),
     })));
     return list.filter((p) => p.indices.length).sort((a, b) => b.updatedAt - a.updatedAt);
   },
+});
+
+/** How many of the pages /explore lists give each benchmark weight, without sending the pages. */
+export const benchmarkUses = query({
+  args: {},
+  handler: async (ctx) => countUses((await listed(ctx)).map((p) => ({ indices: mainIndex(p) }))),
 });
 
 export const handleAvailable = query({

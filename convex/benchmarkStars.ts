@@ -9,7 +9,8 @@ const ID = /^[a-z0-9][a-z0-9._:-]{0,119}$/i;
 /** Enough for anyone, and a ceiling on what one account can write. */
 const MAX_PER_USER = 500;
 
-/** More than the benchmarks there are: the most ids one read may ask about. */
+/** More than the benchmarks there are: the most ids one read may ask about. The lookups run at once and Convex allows 1,000
+ *  concurrent reads per function, so raising this needs chunks. */
 const MAX_IDS = 1000;
 
 /**
@@ -22,11 +23,9 @@ export const counts = query({
   args: { ids: v.optional(v.array(v.string())) },
   handler: async (ctx, { ids }) => {
     const out: Record<string, number> = {};
-    for (const id of [...new Set(ids ?? [])].slice(0, MAX_IDS)) {
-      if (!ID.test(id)) continue;
-      const row = await ctx.db.query("benchmarkStarCounts").withIndex("by_benchmark", (q) => q.eq("benchmarkId", id)).unique();
-      if (row && row.count > 0) out[id] = row.count;
-    }
+    const asked = [...new Set(ids ?? [])].slice(0, MAX_IDS).filter((id) => ID.test(id));
+    const rows = await Promise.all(asked.map((id) => ctx.db.query("benchmarkStarCounts").withIndex("by_benchmark", (q) => q.eq("benchmarkId", id)).unique()));
+    for (const row of rows) if (row && row.count > 0) out[row.benchmarkId] = row.count;
     return out;
   },
 });

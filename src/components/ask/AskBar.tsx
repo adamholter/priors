@@ -19,7 +19,7 @@ import { decodeIndices } from "@/lib/url";
 import type { IndexConfig } from "@/engine";
 import { STAR_CAP } from "../chart/star-menu";
 import { useLabColor } from "../chart/echarts";
-import { removedBenchmarks } from "../RemovalToast";
+import { removedBenchmarks, swapped } from "../RemovalToast";
 import { metricText } from "@/lib/ask-answers";
 import type { Icon } from "../SiteSearch";
 import { Card, Facts, Leaders, listOf, ListRow, Mark } from "./answers";
@@ -200,9 +200,9 @@ export default function AskBar({ signal, open, setOpen }: { signal: AskSignal; o
   const run = (c: Command) => {
     log("Command");
     let from: IndexConfig | undefined;
-    const undo = () => { if (from) { const back = from; chat.apply((now) => ({ ...back, id: now.id })); } setToast(null); };
-    // The data page has its own notice, with its own Undo, when a benchmark leaves the mix.
-    chat.apply((now, p) => { from = now; const next = c.change(p)(now); if (p.handle || !removedBenchmarks(now.weights, next.weights).length) setToast({ text: `${c.done}.`, undo }); return next; });
+    const undo = () => { if (from) chat.restore(from); setToast(null); };
+    // The data page has its own notice, with its own Undo, when some of a mix's benchmarks leave it.
+    chat.apply((now, p) => c.change(p)(now), (was, next, p, beside) => { from = was; if (p.handle || beside || swapped(was.weights, next.weights) || !removedBenchmarks(was.weights, next.weights).length) setToast({ text: `${c.done}.`, undo }); }, c.verb === "rank");
     if (chatting) setQ(""); else setOpen(false);
   };
   const act = useEffectEvent((c: Command) => run(c));

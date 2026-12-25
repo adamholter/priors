@@ -69,4 +69,12 @@ describe("plan prices", () => {
     expect(Object.keys(c.plans ?? {}).sort()).toEqual(["Claude Pro", "Claude Ultra"]);
     expect(c.plans!["Claude Pro"].ratio).toBeCloseTo(c.plans!["Claude Ultra"].ratio * 2, 4);
   });
+
+  it("keeps each reading of one snapshot apart", () => {
+    const s = snap();
+    Object.assign(s.observations.find((o) => o.variantId === "b@default" && o.benchmarkId === SUBSCRIPTION_BENCHMARK)!.details!, { readings: [{ id: "shared", ratio: 0.07 }, { id: "own", ratio: 0.14 }] });
+    const ratio = (reading?: string) => planPrices(s, reading).models.find((m) => m.id === "b")!.ratio;
+    expect([ratio(), ratio("own"), ratio(), ratio("own")]).toEqual([0.07, 0.14, 0.07, 0.14]);
+    expect(planPrices(s, "own")).toBe(planPrices(s, "own"));
+  });
 });
