@@ -394,7 +394,7 @@ export function computeIndex(snapshot: Snapshot, asked: IndexConfig, view: ViewO
     excluded: [], candidateModelIds: [],
   });
   const costSource = costSourceOf(config.costSource), detail = detailFor(costSource);
-  const ranked = rankVariants(c, config, shares, view, detail, reuse);
+  const ranked = rankVariants(c, config, shares, poolFor(c, config, shares.map((s) => s.benchmark), view, true, reuse), view, detail);
   const excluded = detail.excluded;
   let out = ordered(ranked, config);
   markFrontier(out);
@@ -412,7 +412,36 @@ export function computeIndex(snapshot: Snapshot, asked: IndexConfig, view: ViewO
 /** Scores alone, for a walk over many dates: rows carry no per-benchmark values, costs or exclusions. The same arithmetic as `computeIndex`. */
 export function rankScores(c: Columns, config: IndexConfig): RankedVariant[] {
   const shares = sharesOf(c, config);
-  return shares.length ? ordered(rankVariants(c, config, shares, {}), config) : [];
+  return shares.length ? ordered(rankVariants(c, config, shares, poolFor(c, config, shares.map((s) => s.benchmark), {}, false), {}), config) : [];
+}
+
+/** Pools a scorer keeps, each about 0.1 MB for a mix of 12 benchmarks. A search returns to the same few benchmarks with other weights. */
+const SCORER_POOLS = 64;
+/**
+ * Scores many mixes of the same benchmarks with `computeIndex`'s own arithmetic, for a search that tries thousands: what the
+ * weights and the choice among these benchmarks do not change is worked out once. The rows come in the same order with the same
+ * scores; only the models in `brief` say what each benchmark gave them, and no row has costs. `undefined`: the mix uses another benchmark.
+ */
+export function mixScorer(snapshot: Snapshot, benchmarkIds: string[], brief: Set<string>): (config: IndexConfig) => RankedVariant[] | undefined {
+  const c = columnsOf(snapshot), all = benchmarkIds.map((id) => c.bench[c.benchIndex.get(id) ?? -1]).filter((b) => b !== undefined);
+  const bases = new Map<string, Base>(), pools = new Map<string, Pool>();
+  return (asked) => {
+    const config = onCurrentAA(snapshot, asked), shares = sharesOf(c, config), after = config.releasedAfter ?? defaultReleasedAfter(c.date);
+    if (!shares.length) return [];
+    const settings: Partial<IndexConfig> & PoolConfig = { ...config };
+    for (const key of NOT_IN_POOL) delete settings[key];
+    const key = JSON.stringify([after, settings]), benchmarks = shares.map((s) => s.benchmark), poolKey = JSON.stringify([key, benchmarks.map((b) => b.id)]);
+    let pool = pools.get(poolKey);
+    if (!pool) {
+      let base = bases.get(key);
+      if (!base) bases.set(key, base = resolveBase(c, settings, all, after));
+      if (!base.has(Int32Array.from(benchmarks, (b) => c.benchIndex.get(b.id)!))) return undefined;
+      pool = resolvePool(c, settings, benchmarks, after, undefined, false, true, base);
+    }
+    pools.delete(poolKey); pools.set(poolKey, pool); // the one used longest ago goes first
+    if (pools.size > SCORER_POOLS) pools.delete(pools.keys().next().value!);
+    return ordered(rankVariants(c, config, shares, pool, {}, undefined, brief), config);
+  };
 }
 
 function sharesOf(c: Columns, config: IndexConfig): IndexResult["benchmarks"] {
@@ -516,39 +545,11 @@ function poolFor(c: Columns, config: IndexConfig, benchmarks: Benchmark[], view:
   return pool;
 }
 
-/**
- * Everything about an index that its weights do not decide: which variants are in the pool, their scores on each benchmark,
- * and (when asked) the peer estimates for missing ones. It holds numbers only: each result writes its own `BenchValue`s from them.
- */
-function resolvePool(c: Columns, config: PoolConfig, benchmarks: Benchmark[], after: string, peerMethod: ViewOptions["peerMethod"], detail: boolean, reused: boolean) {
-  const { nb, at, value, flags, panelLog, harness, variants, models, vIndex, vModel, vRank, vSiblings, mLlm, mReleaseMs, mTier, idRank, family, pairable, panel } = c;
-  const S = benchmarks.length, strictness = strictnessOf(config);
-  const shareBench = Int32Array.from(benchmarks, (b) => c.benchIndex.get(b.id)!);
-
-  // pool: llm variants with at least one used benchmark value, passing filters
-  const allowed = new Uint8Array(models.length);
-  for (let i = 0; i < models.length; i++) {
-    const m = models[i];
-    allowed[i] = mLlm[i] && !(config.labs?.length && !config.labs.includes(m.labId)) && !(after && m.releaseDate && m.releaseDate < after) ? 1 : 0;
-  }
-  const hidden = config.excludeModels?.length ? new Set(config.excludeModels) : undefined, only = config.onlyModels && new Set(config.onlyModels);
-  const candidateModels = detail ? new Set<string>() : undefined;
-  const pooled = new Int32Array(variants.length);
-  let P = 0;
-  for (let pos = 0; pos < variants.length; pos++) {
-    const m = vModel[pos];
-    if (m < 0 || !allowed[m]) continue;
-    let any = false;
-    for (let s = 0; s < S && !any; s++) any = lookup(c, shareBench[s], vIndex[pos]) >= 0;
-    if (!any) continue;
-    const modelId = variants[pos].modelId;
-    candidateModels?.add(modelId);
-    if (!hidden?.has(modelId) && (!only || only.has(modelId))) pooled[P++] = pos;
-  }
-
-  // Resolve every cell: raw values per benchmark over the pool, then their normalizers.
-  const n = S * P, keep = reused && n <= KEEP_CELLS ? KEEP_NUMBERS : 0;
-  const cell = new Uint8Array(n), raw = new Float64Array(n), norm = new Float64Array(n), observed = new Float64Array(n).fill(NaN);
+/** Every cell of these variants (positions in the dataset's list) on these benchmarks: its state, its raw value and, in `norm` until the pool's scales are known, the effort ratio it takes. A cell never depends on the other benchmarks. */
+function resolveCells(c: Columns, config: PoolConfig, benchmarks: Benchmark[], pooled: Int32Array, P: number, detail: boolean) {
+  const { nb, at, value, flags, harness, vIndex, vRank, vSiblings, idRank, family, pairable } = c;
+  const S = benchmarks.length, n = S * P, strictness = strictnessOf(config), shareBench = Int32Array.from(benchmarks, (b) => c.benchIndex.get(b.id)!);
+  const cell = new Uint8Array(n), raw = new Float64Array(n), norm = new Float64Array(n);
   const cellRow = detail ? new Int32Array(n) : undefined, cellBench = detail ? new Int32Array(n) : undefined, cellFactor = detail ? new Float64Array(n) : undefined;
   const cellRoute = detail ? new Map<number, EstimationRoute>() : undefined, cellEvidence = detail ? new Map<number, string[]>() : undefined;
   const strict = Uint8Array.from(benchmarks, (b) => config.effortMatching === "strict" || strictness === 100 || effortLocked(b) ? 1 : 0);
@@ -601,6 +602,153 @@ function resolvePool(c: Columns, config: PoolConfig, benchmarks: Benchmark[], af
       if (detail) { cellRow![k] = row; cellBench![k] = from; cellFactor![k] = factor; if (route) cellRoute!.set(k, route); }
     }
   }
+  return { cell, raw, norm, cellRow, cellBench, cellFactor, cellRoute, cellEvidence };
+}
+
+/** One variant's possible peers (places in the list it was asked over), and how close each is across every benchmark both have: `near` ranks them, `dist` and `ratio` are the exact figures, NaN until asked for. */
+interface Kin { t: number; n: number; peers: Int32Array; near: Float64Array; dist: Float64Array; ratio: Float64Array; read: boolean }
+/** Who resembles whom among these variants, which no mix changes. `keep`: each variant's `Kin` is kept, for a run of mixes; else the next one overwrites it. */
+function likenessOf(c: Columns, pos: Int32Array, P: number, strictness: number, keep: boolean) {
+  const { nb, at, value, flags, panelLog, variants, vIndex, vModel, mReleaseMs, mTier, panel } = c, np = panel.length;
+  const window = 365 - strictness * 2.75, minPanel = strictness >= 75 ? 10 : 8;
+  const all: Kin[] = [], targetPanelAt = new Int32Array(np), targetPanelValue = new Float64Array(np), targetPanelLog = new Float64Array(np), ratios = new Float64Array(np);
+  let last: Kin | undefined, panelFor = -1, panelCount = 0, poolLog: Float64Array | undefined;
+  const kinOf = (t: number): Kin => {
+    if (all[t]) return all[t];
+    const kin: Kin = last ?? { t, n: 0, peers: new Int32Array(P), near: new Float64Array(P), dist: new Float64Array(P), ratio: new Float64Array(P), read: false };
+    kin.t = t; kin.n = 0; kin.read = false;
+    const tm = vModel[pos[t]], tMs = mReleaseMs[tm], tTier = mTier[tm];
+    for (let q = 0; q < P; q++) {
+      const pm = vModel[pos[q]];
+      if (variants[pos[q]].modelId === variants[pos[t]].modelId) continue; // don't lean on sibling efforts; they share the gap
+      // NaN (no release date) compares false, so it never excludes.
+      if (Math.abs((tMs - mReleaseMs[pm]) / 86_400_000) > window) continue;
+      if (tTier && mTier[pm] && tTier !== mTier[pm]) continue;
+      kin.peers[kin.n++] = q;
+    }
+    if (keep) all[t] = kin; else last = kin;
+    return kin;
+  };
+  const target = (t: number) => {
+    if (panelFor === t) return;
+    panelFor = t; panelCount = 0;
+    const t0 = vIndex[pos[t]] * nb;
+    for (let i = 0; i < np; i++) {
+      const r = at[t0 + panel[i]];
+      if (r < 0 || flags[r] & ROW_INFERRED || !Number.isFinite(value[r]) || value[r] <= 0) continue;
+      targetPanelAt[panelCount] = i; targetPanelValue[panelCount] = value[r]; targetPanelLog[panelCount++] = Math.log(value[r]);
+    }
+  };
+  // Ranks peers by the difference of logs, which costs a subtraction and is within rounding of the ratio's log. Only the peers that can make the top get the exact figures.
+  const read = (kin: Kin) => {
+    if (kin.read) return;
+    kin.read = true;
+    if (!poolLog) {
+      poolLog = new Float64Array(P * np);
+      for (let q = 0, k = 0; q < P; q++) {
+        const v0 = vIndex[pos[q]] * nb;
+        for (let i = 0; i < np; i++, k++) { const r = at[v0 + panel[i]]; poolLog[k] = r < 0 ? NaN : panelLog[r]; }
+      }
+    }
+    target(kin.t);
+    for (let i = 0; i < kin.n; i++) {
+      const q = kin.peers[i] * np;
+      let shared = 0, d = 0;
+      for (let j = 0; j < panelCount; j++) {
+        const x = poolLog[q + targetPanelAt[j]];
+        if (x === x) { d += Math.abs(targetPanelLog[j] - x); shared++; }
+      }
+      kin.near[i] = shared < minPanel ? NaN : d / shared; kin.dist[i] = NaN;
+    }
+  };
+  const exact = (kin: Kin, i: number) => {
+    target(kin.t);
+    const q = vIndex[pos[kin.peers[i]]] * nb;
+    let shared = 0, d = 0;
+    for (let j = 0; j < panelCount; j++) {
+      const r = at[q + panel[targetPanelAt[j]]];
+      if (r < 0 || panelLog[r] !== panelLog[r]) continue;
+      const ratio = targetPanelValue[j] / value[r];
+      ratios[shared++] = ratio; d += Math.abs(Math.log(ratio));
+    }
+    kin.dist[i] = d / shared; kin.ratio[i] = select(ratios, shared, Math.floor(shared / 2));
+  };
+  return { kinOf, panel: read, exact };
+}
+
+/** Which models a config's filters let in, before its picks of single models. */
+function allowedModels(c: Columns, config: PoolConfig, after: string): Uint8Array {
+  const { models, mLlm } = c, allowed = new Uint8Array(models.length);
+  for (let i = 0; i < models.length; i++) {
+    const m = models[i];
+    allowed[i] = mLlm[i] && !(config.labs?.length && !config.labs.includes(m.labId)) && !(after && m.releaseDate && m.releaseDate < after) ? 1 : 0;
+  }
+  return allowed;
+}
+
+type Base = ReturnType<typeof resolveBase>;
+/** What every pool drawn from these benchmarks under these settings shares: each allowed variant's cells on all of them, and who resembles whom. A pool then copies its cells from here. */
+function resolveBase(c: Columns, config: PoolConfig, benchmarks: Benchmark[], after: string) {
+  const { variants, vIndex, vModel } = c, B = benchmarks.length, allowed = allowedModels(c, config, after);
+  const only = config.onlyModels && new Set(config.onlyModels), column = new Map(benchmarks.map((b, i) => [c.benchIndex.get(b.id)!, i]));
+  const pos = Int32Array.from(variants.keys()).filter((p) => vModel[p] >= 0 && allowed[vModel[p]] && !config.excludeModels?.includes(variants[p].modelId) && (!only || only.has(variants[p].modelId))), A = pos.length;
+  const placeOf = new Int32Array(variants.length); pos.forEach((p, a) => { placeOf[p] = a; });
+  const any = new Uint8Array(A * B), { cell, raw, norm } = resolveCells(c, config, benchmarks, pos, A, false);
+  for (let a = 0; a < A; a++) for (const [b, i] of column) if (lookup(c, b, vIndex[pos[a]]) >= 0) any[a * B + i] = 1;
+  return {
+    pos, likeness: likenessOf(c, pos, A, strictnessOf(config), true),
+    /** Whether a benchmark is one of these, and whether a variant has a value on any of some of them. */
+    has: (benches: Int32Array) => benches.every((b) => column.has(b)),
+    pooled(benches: Int32Array, into: Int32Array): number {
+      const cols = benches.map((b) => column.get(b)!);
+      let P = 0;
+      for (let a = 0; a < A; a++) for (let s = 0; s < cols.length; s++) if (any[a * B + cols[s]]) { into[P++] = pos[a]; break; }
+      return P;
+    },
+    cells(pooled: Int32Array, P: number, benches: Int32Array): ReturnType<typeof resolveCells> {
+      const S = benches.length, cols = benches.map((b) => column.get(b)!), own = { cell: new Uint8Array(P * S), raw: new Float64Array(P * S), norm: new Float64Array(P * S) };
+      for (let pp = 0, k = 0; pp < P; pp++) { const a0 = placeOf[pooled[pp]] * B; for (let s = 0; s < S; s++, k++) { const a = a0 + cols[s]; own.cell[k] = cell[a]; own.raw[k] = raw[a]; own.norm[k] = norm[a]; } }
+      return { ...own, cellRow: undefined, cellBench: undefined, cellFactor: undefined, cellRoute: undefined, cellEvidence: undefined };
+    },
+    /** Each pool position's place among the allowed variants, and back (-1: not in the pool). */
+    members(pooled: Int32Array, P: number) {
+      const at = new Int32Array(P), slot = new Int32Array(A).fill(-1);
+      for (let pp = 0; pp < P; pp++) slot[at[pp] = placeOf[pooled[pp]]] = pp;
+      return { at, slot };
+    },
+  };
+}
+
+/**
+ * Everything about an index that its weights do not decide: which variants are in the pool, their scores on each benchmark,
+ * and (when asked) the peer estimates for missing ones. It holds numbers only: each result writes its own `BenchValue`s from them.
+ */
+function resolvePool(c: Columns, config: PoolConfig, benchmarks: Benchmark[], after: string, peerMethod: ViewOptions["peerMethod"], detail: boolean, reused: boolean, base?: Base) {
+  const { variants, vIndex, vModel } = c;
+  const S = benchmarks.length, strictness = strictnessOf(config);
+  const shareBench = Int32Array.from(benchmarks, (b) => c.benchIndex.get(b.id)!);
+
+  // pool: llm variants with at least one used benchmark value, passing filters
+  const allowed = base ? undefined : allowedModels(c, config, after);
+  const hidden = config.excludeModels?.length ? new Set(config.excludeModels) : undefined, only = config.onlyModels && new Set(config.onlyModels);
+  const candidateModels = detail ? new Set<string>() : undefined;
+  const pooled = new Int32Array(variants.length);
+  let P = base ? base.pooled(shareBench, pooled) : 0;
+  if (!base) for (let pos = 0; pos < variants.length; pos++) {
+    const m = vModel[pos];
+    if (m < 0 || !allowed![m]) continue;
+    let any = false;
+    for (let s = 0; s < S && !any; s++) any = lookup(c, shareBench[s], vIndex[pos]) >= 0;
+    if (!any) continue;
+    const modelId = variants[pos].modelId;
+    candidateModels?.add(modelId);
+    if (!hidden?.has(modelId) && (!only || only.has(modelId))) pooled[P++] = pos;
+  }
+
+  // Every cell: raw values per benchmark over the pool, then their normalizers.
+  const n = S * P, keep = reused && n <= KEEP_CELLS ? KEEP_NUMBERS : 0;
+  const { cell, raw, norm, cellRow, cellBench, cellFactor, cellRoute, cellEvidence } = base ? base.cells(pooled, P, shareBench) : resolveCells(c, config, benchmarks, pooled, P, detail);
+  const observed = new Float64Array(n).fill(NaN);
   const normalizers = benchmarks.map((b, s) => {
     const values: number[] = [];
     for (let k = s; k < n; k += S) if (cell[k]) values.push(raw[k]);
@@ -618,23 +766,19 @@ function resolvePool(c: Columns, config: PoolConfig, benchmarks: Benchmark[], af
 
   // Peer estimates. A missing cell has no observed value and no panel score of its own (either would have resolved), so what a
   // target shares with a peer does not depend on which benchmark is missing: it is worked out once per target.
-  const window = 365 - strictness * 2.75, needShared = strictness >= 75 ? 3 : strictness >= 50 ? 2 : 1, needObserved = strictness >= 50 ? 2 : 1, minPanel = strictness >= 75 ? 10 : 8;
-  let peers: Int32Array | undefined, peerCount = 0, mixShared: Int32Array, mixGap: Float64Array, mixOffset: Float64Array, panelNear: Float64Array, panelDist: Float64Array, panelRatio: Float64Array;
-  let peersFor = -1, panelFor = -1, panelCount = 0, poolLog: Float64Array | undefined;
-  const targetObserved = new Int32Array(S), targetPanelAt = new Int32Array(panel.length), targetPanelValue = new Float64Array(panel.length), targetPanelLog = new Float64Array(panel.length), ratios = new Float64Array(panel.length);
-  let observedCount = 0;
+  const needShared = strictness >= 75 ? 3 : strictness >= 50 ? 2 : 1, needObserved = strictness >= 50 ? 2 : 1;
+  const likeness = base?.likeness ?? likenessOf(c, pooled, P, strictness, false), member = base?.members(pooled, P);
+  // A target's peers in this pool, and where each is in its `Kin`.
+  let peers: Int32Array | undefined, link: Int32Array, peerCount = 0, kin: Kin, mixShared: Int32Array, mixGap: Float64Array, mixOffset: Float64Array;
+  let peersFor = -1, observedCount = 0;
+  const targetObserved = new Int32Array(S);
   const preparePeers = (pp: number) => {
-    if (!peers) { peers = new Int32Array(P); mixShared = new Int32Array(P); mixGap = new Float64Array(P); mixOffset = new Float64Array(P); panelNear = new Float64Array(P); panelDist = new Float64Array(P); panelRatio = new Float64Array(P); }
-    peersFor = pp; panelFor = -1;
-    const tm = vModel[pooled[pp]], tMs = mReleaseMs[tm], tTier = mTier[tm];
-    peerCount = 0;
-    for (let q = 0; q < P; q++) {
-      const pm = vModel[pooled[q]];
-      if (variants[pooled[q]].modelId === variants[pooled[pp]].modelId) continue; // don't lean on sibling efforts; they share the gap
-      // NaN (no release date) compares false, so it never excludes.
-      if (Math.abs((tMs - mReleaseMs[pm]) / 86_400_000) > window) continue;
-      if (tTier && mTier[pm] && tTier !== mTier[pm]) continue;
-      peers[peerCount++] = q;
+    if (!peers) { peers = new Int32Array(P); link = new Int32Array(P); mixShared = new Int32Array(P); mixGap = new Float64Array(P); mixOffset = new Float64Array(P); }
+    peersFor = pp; peerCount = 0;
+    kin = likeness.kinOf(member ? member.at[pp] : pp);
+    for (let i = 0; i < kin.n; i++) {
+      const q = member ? member.slot[kin.peers[i]] : kin.peers[i];
+      if (q >= 0) { peers[peerCount] = q; link[peerCount++] = i; }
     }
     observedCount = 0;
     const t0 = pp * S;
@@ -651,44 +795,6 @@ function resolvePool(c: Columns, config: PoolConfig, benchmarks: Benchmark[], af
       mixShared[i] = shared; mixGap[i] = d; mixOffset[i] = off;
     }
   };
-  // Ranks peers by the difference of logs, which costs a subtraction and is within rounding of the ratio's log. Only the peers that can make the top get the exact figures.
-  const preparePanel = (pp: number) => {
-    panelFor = pp;
-    if (!poolLog) {
-      poolLog = new Float64Array(P * panel.length);
-      for (let q = 0, k = 0; q < P; q++) {
-        const v0 = vIndex[pooled[q]] * nb;
-        for (let i = 0; i < panel.length; i++, k++) { const r = at[v0 + panel[i]]; poolLog[k] = r < 0 ? NaN : panelLog[r]; }
-      }
-    }
-    const t = vIndex[pooled[pp]] * nb, np = panel.length;
-    panelCount = 0;
-    for (let i = 0; i < np; i++) {
-      const r = at[t + panel[i]];
-      if (r < 0 || flags[r] & ROW_INFERRED || !Number.isFinite(value[r]) || value[r] <= 0) continue;
-      targetPanelAt[panelCount] = i; targetPanelValue[panelCount] = value[r]; targetPanelLog[panelCount++] = Math.log(value[r]);
-    }
-    for (let i = 0; i < peerCount; i++) {
-      const q = peers![i] * np;
-      let shared = 0, d = 0;
-      for (let j = 0; j < panelCount; j++) {
-        const x = poolLog[q + targetPanelAt[j]];
-        if (x === x) { d += Math.abs(targetPanelLog[j] - x); shared++; }
-      }
-      panelNear[i] = shared < minPanel ? NaN : d / shared; panelDist[i] = NaN;
-    }
-  };
-  const panelExact = (i: number) => {
-    const q = vIndex[pooled[peers![i]]] * nb;
-    let shared = 0, d = 0;
-    for (let j = 0; j < panelCount; j++) {
-      const r = at[q + panel[targetPanelAt[j]]];
-      if (r < 0 || panelLog[r] !== panelLog[r]) continue;
-      const ratio = targetPanelValue[j] / value[r];
-      ratios[shared++] = ratio; d += Math.abs(Math.log(ratio));
-    }
-    panelDist[i] = d / shared; panelRatio[i] = select(ratios, shared, Math.floor(shared / 2));
-  };
   const mix = new Nearest(), byPanel = new Nearest(), near = new Nearest();
   let estimateValue = 0;
   /**
@@ -703,7 +809,7 @@ function resolvePool(c: Columns, config: PoolConfig, benchmarks: Benchmark[], af
     // a single strong benchmark must not seed estimates across the whole mix.
     if (observedCount < needObserved) return false;
     const b = benchmarks[s], usePanel = peerMethod !== "mix" && b.unit === "percent" && b.higherIsBetter;
-    if (usePanel && panelFor !== pp) preparePanel(pp);
+    if (usePanel) likeness.panel(kin);
     mix.n = byPanel.n = near.n = 0;
     for (let i = 0; i < peerCount; i++) {
       const q = peers![i], pv = observed[q * S + s];
@@ -712,16 +818,17 @@ function resolvePool(c: Columns, config: PoolConfig, benchmarks: Benchmark[], af
       // Shrink the peer offset by evidence: off/(n+1) applies half the gap on
       // one shared benchmark, converging to the full offset as evidence grows.
       if (shared >= needShared) mix.add(mixGap[i] / shared + (shared < 2 ? 10 : 0), pv + mixOffset[i] / (shared + 1), q);
-      if (usePanel && panelNear[i] === panelNear[i]) near.add(panelNear[i], 0, i);
+      if (usePanel) { const x = kin.near[link[i]]; if (x === x) near.add(x, 0, i); }
     }
     if (near.n) {
       const reach = near.n < DONORS ? Infinity : near.dist[DONORS - 1] + ROUNDING;
       for (let i = 0; i < peerCount; i++) {
-        if (!(panelNear[i] <= reach)) continue;
+        const k = link[i];
+        if (!(kin.near[k] <= reach)) continue;
         const q = peers![i], pv = observed[q * S + s];
         if (pv !== pv) continue;
-        if (panelDist[i] !== panelDist[i]) panelExact(i);
-        byPanel.add(panelDist[i], pv * panelRatio[i], q);
+        if (kin.dist[k] !== kin.dist[k]) likeness.exact(kin, k);
+        byPanel.add(kin.dist[k], pv * kin.ratio[k], q);
       }
     }
     if (!mix.n && !byPanel.n) return false;
@@ -761,7 +868,7 @@ function resolvePool(c: Columns, config: PoolConfig, benchmarks: Benchmark[], af
     if (keep && keptAt[k]) return keptAt[k];
     if (peersFor !== pp) preparePeers(pp);
     if (!estimate(pp, s)) { if (keep) keptAt[k] = -1; return -1; }
-    if (!detail) { kept[0] = estimateValue; return 0; }
+    if (!detail) { if (end >= keep) { kept[0] = estimateValue; return 0; } kept[end] = estimateValue; return keptAt[k] = end++; }
     const run = end, next = keepEstimate();
     if (next <= keep) { keptAt[k] = run; end = next; }
     return run;
@@ -779,10 +886,11 @@ function resolvePool(c: Columns, config: PoolConfig, benchmarks: Benchmark[], af
   return { keep, P, pooled, shareBench, cell, raw, norm, observed, cellRow, candidateModelIds: candidateModels ? [...candidateModels] : [], kept, peerRun, written };
 }
 
-function rankVariants(c: Columns, config: IndexConfig, shares: IndexResult["benchmarks"], view: ViewOptions, detail?: Detail, reuse?: PoolReuse): RankedVariant[] {
+/** `brief`: without a full `detail`, the models whose rows still say what each benchmark gave them (the value, and whether it is an estimate). */
+function rankVariants(c: Columns, config: IndexConfig, shares: IndexResult["benchmarks"], pool: Pool, view: ViewOptions, detail?: Detail, brief?: Set<string>): RankedVariant[] {
   const { nb, at, value, variants, models, vIndex, vModel } = c;
   const S = shares.length, strictness = strictnessOf(config), shareOf = Float64Array.from(shares, (s) => s.share);
-  const { P, pooled, shareBench, cell, raw, norm, observed, cellRow, candidateModelIds, kept, peerRun, written } = poolFor(c, config, shares.map((s) => s.benchmark), view, !!detail, reuse);
+  const { P, pooled, shareBench, cell, raw, norm, observed, cellRow, candidateModelIds, kept, peerRun, written } = pool;
   if (detail) detail.candidateModelIds = [...candidateModelIds];
 
   // A scoring method other than the average fits its curves once, over the pool. The default path never gets here.
@@ -813,18 +921,18 @@ function rankVariants(c: Columns, config: IndexConfig, shares: IndexResult["benc
       continue;
     }
 
-    const values: BenchValue[] = [];
+    const values: BenchValue[] = [], short = brief?.has(v.modelId);
     let num = 0, den = 0, covered = 0;
     for (let s = 0; s < S; s++) {
       const k = t0 + s, f = cell[k], share = shareOf[s];
       if (f) {
-        if (detail) values.push(written(pp, s));
+        if (detail) values.push(written(pp, s)); else if (short) values.push({ benchmarkId: shares[s].benchmark.id, value: norm[k], estimated: (f & CELL_SUBSTITUTED) !== 0 });
         num += norm[k] * share; den += share; if (!(f & CELL_SUBSTITUTED)) covered += share; continue;
       }
       if (!config.estimateMissing || strictness === 100) continue; // renormalize: just skip
       const run = peerRun(pp, s);
       if (run < 0) continue;
-      if (detail) values.push(written(pp, s, run));
+      if (detail) values.push(written(pp, s, run)); else if (short) values.push({ benchmarkId: shares[s].benchmark.id, value: kept[run], estimated: true, estimateKind: "peer" });
       num += kept[run] * share; den += share;
     }
     if (den <= 0) continue;

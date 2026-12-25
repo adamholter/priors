@@ -16,9 +16,9 @@ const rng = (seed: number) => () => ((seed = Math.imul(seed ^ (seed >>> 15), 1 |
 const softplus = (x: number) => (x > 30 ? x : Math.log1p(Math.exp(x)));
 const sigmoid = (x: number) => 1 / (1 + Math.exp(-x));
 
-function softmax(theta: Float64Array) {
-  let max = -Infinity; for (const t of theta) max = Math.max(max, t);
-  const w = new Float64Array(theta.length); let sum = 0;
+function softmax(theta: Float64Array, w = new Float64Array(theta.length)) {
+  let max = -Infinity; for (let i = 0; i < theta.length; i++) max = Math.max(max, theta[i]);
+  let sum = 0;
   for (let i = 0; i < theta.length; i++) { w[i] = Math.exp(theta[i] - max); sum += w[i]; }
   for (let i = 0; i < w.length; i++) w[i] /= sum;
   return w;
@@ -30,39 +30,43 @@ function descend(cols: SgdColumn[], n: number, theta: Float64Array, o: Required<
   const pairs: [number, number, number][] = [];
   for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) pairs.push([i, j, (j === i + 1 ? 2 : 1) / (i + 1)]);
   const pairTotal = pairs.reduce((s, p) => s + p[2], 0);
-  const s = new Float64Array(n), D = new Float64Array(n), M = new Float64Array(n), ds = new Float64Array(n), g = new Float64Array(B);
+  const above = Int32Array.from(pairs, (p) => p[0]), below = Int32Array.from(pairs, (p) => p[1]), cost = Float64Array.from(pairs, (p) => p[2] / pairTotal);
+  // The columns as flat arrays, benchmark by benchmark: these loops read them millions of times.
+  const score = new Float64Array(B * n), present = new Uint8Array(B * n), measured = new Uint8Array(B * n);
+  for (let b = 0, k = 0; b < B; b++) { const c = cols[b]; for (let m = 0; m < n; m++, k++) { if (c.present[m]) { present[k] = 1; score[k] = c.score[m]; } if ((c.measured ?? c.present)[m]) measured[k] = 1; } }
+  const s = new Float64Array(n), num = new Float64Array(n), D = new Float64Array(n), M = new Float64Array(n), ds = new Float64Array(n), g = new Float64Array(B), w = new Float64Array(B);
   for (let step = 0; step < o.steps; step++) {
     const t = step / o.steps, tau = 6 * Math.pow(0.05, t), lr = 0.35 * (1 - 0.8 * t);
-    const w = softmax(theta);
-    for (let m = 0; m < n; m++) {
-      let num = 0, den = 0, meas = 0;
-      for (let b = 0; b < B; b++) { if (cols[b].present[m]) { num += w[b] * cols[b].score[m]; den += w[b]; } if ((cols[b].measured ?? cols[b].present)[m]) meas += w[b]; }
-      D[m] = den; M[m] = meas; s[m] = den > 1e-12 ? num / den : 0;
-    }
-    ds.fill(0); g.fill(0);
-    for (const [i, j, c] of pairs) {
+    softmax(theta, w);
+    num.fill(0); D.fill(0); M.fill(0);
+    for (let b = 0, k = 0; b < B; b++) for (let m = 0; m < n; m++, k++) { if (present[k]) { num[m] += w[b] * score[k]; D[m] += w[b]; } if (measured[k]) M[m] += w[b]; }
+    for (let m = 0; m < n; m++) s[m] = D[m] > 1e-12 ? num[m] / D[m] : 0;
+    ds.fill(0);
+    for (let p = 0; p < above.length; p++) {
       if (t < 0.6 && rand() < 0.35) continue;
-      const gap = s[i] + o.offsets[i] - s[j] - o.offsets[j];
-      const d = c / pairTotal * sigmoid((o.margin - gap) / tau);
+      const i = above[p], j = below[p], gap = s[i] + o.offsets[i] - s[j] - o.offsets[j];
+      const d = cost[p] * sigmoid((o.margin - gap) / tau);
       ds[i] -= d; ds[j] += d;
     }
+    let mean = 0;
     for (let b = 0; b < B; b++) {
+      const k = b * n;
       let acc = 0;
-      for (let m = 0; m < n; m++) if (cols[b].present[m] && D[m] > 1e-12) acc += ds[m] * (cols[b].score[m] - s[m]) / D[m];
+      for (let m = 0; m < n; m++) if (present[k + m] && D[m] > 1e-12) acc += ds[m] * (score[k + m] - s[m]) / D[m];
       // Coverage floor: each model's measured share must reach the floor.
-      for (let m = 0; m < n; m++) if (M[m] < o.floor && (cols[b].measured ?? cols[b].present)[m]) acc -= 0.5;
+      for (let m = 0; m < n; m++) if (M[m] < o.floor && measured[k + m]) acc -= 0.5;
       g[b] = acc + 0.004 / Math.sqrt(w[b] + 1e-4) - (o.bonus[b] ?? 0) * 1e-4;
+      mean += w[b] * g[b];
     }
-    let mean = 0; for (let b = 0; b < B; b++) mean += w[b] * g[b];
+    const seen1 = 1 - Math.pow(0.9, step + 1), seen2 = 1 - Math.pow(0.999, step + 1);
     for (let b = 0; b < B; b++) {
       let grad = w[b] * (g[b] - mean) * B;
       if (t < 0.4) grad += (rand() - 0.5) * 0.02 * (1 - t / 0.4);
       m1[b] = 0.9 * m1[b] + 0.1 * grad; m2[b] = 0.999 * m2[b] + 0.001 * grad * grad;
-      const mh = m1[b] / (1 - Math.pow(0.9, step + 1)), vh = m2[b] / (1 - Math.pow(0.999, step + 1));
-      theta[b] -= lr * mh / (Math.sqrt(vh) + 1e-8);
+      theta[b] -= lr * (m1[b] / seen1) / (Math.sqrt(m2[b] / seen2) + 1e-8);
     }
   }
-  const w = softmax(theta);
+  softmax(theta, w);
   let loss = 0;
   for (let m = 0; m < n; m++) { let num = 0, den = 0; for (let b = 0; b < B; b++) if (cols[b].present[m]) { num += w[b] * cols[b].score[m]; den += w[b]; } s[m] = den ? num / den + o.offsets[m] : -1e9; }
   for (const [i, j, c] of pairs) loss += c * softplus((o.margin - (s[i] - s[j])) / 0.3);
