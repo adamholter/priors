@@ -206,7 +206,7 @@ header:has(.account-menu > [aria-expanded="true"]) { z-index: 60; }
 .chart-expand-backdrop { position: fixed; inset: 0; z-index: 70; background: var(--backdrop); backdrop-filter: blur(3px); animation: chart-fade .2s both; }
 .chart-expanded { position: fixed !important; inset: 2.5dvh 2.5vw; z-index: 71; margin: 0 !important; display: flex; flex-direction: column; padding: 16px 20px 12px; background: var(--bone); border: 1px solid var(--hair); border-radius: 10px; box-shadow: 0 30px 120px var(--shadow); animation: chart-pop .24s cubic-bezier(.16, 1, .3, 1) both; }
 .page-root[data-dark] .chart-expanded { background: var(--white); }
-@media (max-width: 639px) { .chart-expanded { inset: 0; border-radius: 0; border: 0; padding: 12px 4px 8px; } }
+@media (max-width: 639px) { .chart-expanded { inset: 0; border-radius: 0; border: 0; padding: 12px 4px 8px; } .chart-expanded > .chart-toolbar { padding-inline: 12px; } }
 @keyframes chart-fade { from { opacity: 0; } }
 @keyframes chart-pop { from { opacity: 0; transform: translateY(8px) scale(.985); } }
 @media (prefers-reduced-motion: reduce) { .chart-expanded, .chart-expand-backdrop { animation: none; } }
@@ -244,6 +244,8 @@ body:has(.settings-dock) .builder:not(.mix-beside) #rankings h1 { max-width: 100
 .version-notice-error { margin-top: 6px; color: var(--ink); font-size: 12px; }
 .version-notice :focus-visible { outline: 2px solid var(--indigo); outline-offset: 2px; }
 @keyframes version-notice-in { from { opacity: 0; transform: translateY(6px); } }
+/* No keyboard, no keyboard shortcut. */
+@media (pointer: coarse) { .assistant-toast > .cap { display: none; } }
 @media (max-width: 640px) { .version-notice { left: 12px; right: 12px; bottom: calc(14px + var(--tabs-h, 0px)); width: auto; } .assistant-toast { bottom: calc(24px + var(--tabs-h, 0px)) !important; } }
 @media (prefers-reduced-motion: reduce) { .version-notice { animation: none; } }
 .assistant-icon:disabled { opacity: .4; }

@@ -96,3 +96,26 @@
   .chart-share-check { animation: none; }
   .chart-share-ring { animation: none; border-color: var(--indigo); border-left-color: var(--hair-3); }
 }
+
+@media (max-width: 639.98px) {
+  /* The chart's tools on a phone: one row, from the title's left edge. `:root` puts these over each control's own sizes. */
+  :root .chart-toolbar > div:has(> .chart-share) { flex-wrap: nowrap; width: 100%; margin-left: 0; gap: 0; justify-content: flex-start; height: 44px; }
+  :root .chart-toolbar .chart-share { margin-left: auto; gap: 0; }
+  :root .chart-toolbar .star-menu { margin-left: -9px; }
+  :root .chart-toolbar .star-trigger { min-width: 36px; height: 44px; }
+  /* Unstar all is in the star sheet, and Undo is in the notice and the list of removed models. */
+  :root .chart-toolbar :is(.star-clearall, .chart-undo-slot) { display: none; }
+  /* Starring adds no line above the plot, so the chart stays where it was: the names are in the star sheet, one tap on the count. */
+  :root .chart-toolbar .star-listwrap { display: none; }
+  :root .chart-toolbar .seg { margin-inline: 2px; }
+  :root .chart-toolbar .seg > button { width: 36px; height: 36px; padding: 0; min-height: 0; min-width: 0; }
+  :root .chart-toolbar summary { min-width: 38px; min-height: 44px; padding: 0; }
+  :root .chart-toolbar .chart-share-icon { width: 36px; height: 44px; }
+  :root .chart-toolbar .chart-share-split { height: 38px; }
+  :root .chart-toolbar .chart-share-cell { width: 34px; }
+  :root .chart-toolbar .chart-share-copy { width: 38px; }
+  :root .chart-toolbar .chart-share-more { width: 28px; }
+  :root .chart-toolbar [data-chart-expand] { padding: 0; width: 36px; height: 44px; display: grid; place-items: center; margin-right: -9px; }
+  /* With models removed their count needs the room: editing the picture is in the share menu too. */
+  :root .chart-toolbar > div:has(> [data-chart-left-out]) .chart-share-brush { display: none; }
+}

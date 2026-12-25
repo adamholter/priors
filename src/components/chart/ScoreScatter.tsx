@@ -26,7 +26,6 @@ import { speedTierNote } from "@/data/speed-tiers";
 import { scatterOption, leaderLine, frontierOf, pointOf, featuredPoints, guidePoints, guideXLabel, highlightedModels, nameOrder, nameShare, DEFAULT_VIEW, restoreScatterView, type Highlight, type ScatterPoint, type ScatterView } from "./scatter-option";
 import { keptNames, reportChartNames } from "./chart-names";
 import { gridRect } from "./chart-key-geometry";
-import { NoRoomNote } from "./NoRoomNote";
 import { dimColor, textSize, type ChartPalette } from "./theme-tokens";
 import { IconX } from "@tabler/icons-react";
 import { labelScale } from "./label-size";
@@ -39,6 +38,7 @@ import type { FallingDot } from "./GravityLayer";
 import ScaleMorphLayer, { type ScaleMorphProps } from "./ScaleMorphLayer";
 import { useColumnOpen } from "./settings-pin";
 import { useChartZoom, type Band } from "./ChartZoom";
+import { TouchDock, TouchLabs, TouchLayer, useTouchChart } from "./touch/TouchChart";
 import { inBox, padBox, type ZoomBox } from "./chart-zoom";
 import { generationChange, isPlaced, isThinScore } from "@/lib/model-lineage";
 
@@ -139,7 +139,7 @@ function useKeepOnScreen(ref: RefObject<HTMLElement | null>, rest: number, mark?
 }
 
 /** The selected point's details, pinned to the chart's lower right so it never covers the marks it describes. */
-function PointCard({ history = [], previous, point, labs, pal, onFrontier, format, unit, extra, onClose, xLabel, mark }: { history?: ScatterPoint[]; previous?: ScatterPoint; mark?: () => { x: number; y: number } | undefined; point: ScatterPoint; labs: Lab[]; pal: ChartPalette; onFrontier: boolean; format: (v: number) => string; unit: string; extra?: string; onClose?: () => void; xLabel?: string }) {
+function PointCard({ docked, history = [], previous, point, labs, pal, onFrontier, format, unit, extra, onClose, xLabel, mark }: { /** The same facts as rows for the phone chart's bar, which has its own title and buttons. */ docked?: boolean; history?: ScatterPoint[]; previous?: ScatterPoint; mark?: () => { x: number; y: number } | undefined; point: ScatterPoint; labs: Lab[]; pal: ChartPalette; onFrontier: boolean; format: (v: number) => string; unit: string; extra?: string; onClose?: () => void; xLabel?: string }) {
   const axis = useScoreAxis();
   const r = point.r, lab = labs.find((l) => l.id === r.model.labId)?.name ?? r.model.labId;
   const effort = r.variant.effort !== "default" && !new RegExp(`\\b${r.variant.effort}\\b`, "i").test(r.model.name) ? r.variant.effort : undefined;
@@ -153,6 +153,11 @@ function PointCard({ history = [], previous, point, labs, pal, onFrontier, forma
   const change = previous ? generationChange(previous, point) : undefined;
   const card = useRef<HTMLDivElement>(null);
   useKeepOnScreen(card, 48, mark);
+  if (docked) return <div className="touch-facts">
+    <dl>{[[axis.format(r.score), "score"], [value, metric], ...(speed ? [[String(speed), "tok/s"]] : [])].map(([big, small]) => <div key={small}><dt>{small}</dt><dd>{big}</dd></div>)}</dl>
+    {planName && <p>{planName}{plan?.promo ? `, ${plan.promo.multiple}x usage to ${promoEnd(plan.promo)}` : ""}{apiPrice ? ` · ${apiPrice} at API price` : ""}</p>}
+    {plan?.preliminary ? <p>{plan.preliminary.label}. {plan.preliminary.short}</p> : point.users != null ? <p>Based on {point.users.toLocaleString("en-US")} T3 Code {point.users === 1 ? "user" : "users"}</p> : r.effortFit ? <p>Estimated from {r.effortFit.pairs} benchmarks</p> : r.scoreEstimate ? <p>Estimated: the index lacks its evaluations.</p> : null}
+  </div>;
   return <div ref={card} role="status" aria-label="Selected model" className="absolute right-3 bottom-12 z-10 w-[min(300px,calc(100%-24px))] rounded-[4px] border text-[12px] leading-[1.45] pointer-events-none" style={{ background: pal.tipBg, borderColor: pal.tipBorder, color: pal.ink }}>
     <div className="px-3 pt-2.5 pb-2">
       <div className="flex items-start justify-between gap-3"><div className="min-w-0"><span className="font-semibold">{modelLabel(r)}</span>{effort && <span style={{ color: pal.grey }}> {effort}</span>}{setup && <span style={{ color: pal.grey }}>, {setup}</span>}</div>{onClose && <StarCardButton point={point} grey={pal.grey} />}{onClose && <button type="button" aria-label="Close selection" className="pointer-events-auto -mr-1 -mt-0.5 p-0.5" style={{ color: pal.grey }} onClick={onClose}><IconX size={13} aria-hidden="true" /></button>}</div>
@@ -276,10 +281,10 @@ export function ScoreScatter(props: ScatterProps) {
   // spot, or a leader line runs from the dot to empty space.
   // `dots` only reads the chart handle later, when ECharts runs the label layout (never while this renders).
   // The "Model names" slider keeps a share of the names that had room, best score first: the layout counts them
-  // (`nameStats`), the chart's settings read the count by anchor, and at "All that fit" the note under the chart lists the rest.
+  // (`nameStats`), and the chart's settings read the count by anchor.
   const namesKey = bare ? undefined : anchor ?? exportName, share = nameShare(view.density), nameStats = useRef({ fit: 0 });
-  const [names, setNames] = useState<{ fit: number; noRoom: string[] }>();
-  const nameLimit = share < 1 && names ? keptNames(share, names.fit) : undefined;
+  const [namesFit, setNamesFit] = useState<number>();
+  const nameLimit = share < 1 && namesFit !== undefined ? keptNames(share, namesFit) : undefined;
   const hasTitle = !!title;
   const nameGrid = useCallback(() => gridRect(handle.current), []);
   // eslint-disable-next-line react-hooks/refs
@@ -306,17 +311,21 @@ export function ScoreScatter(props: ScatterProps) {
       if (d && event) { event.preventDefault(); event.stopPropagation(); contextPick.current(d, event.clientX, event.clientY); }
     });
   }, true);
+  const expand = useChartExpand(exportName);
+  // The phone chart (touch/TouchChart.tsx) answers touches itself, from a layer over the plot.
+  const { t: touch, surface: touchSurface } = useTouchChart({ handle, host: wrapRef, scale, bare, pal, shown, zoom, visibility, hl, expand, pinned, onPin: setPinned, formatX, layout: `${plotW}|${plotH}|${JSON.stringify(zoomRange)}|${shown.length}` });
+  const touching = touch.on;
   // A touch has no mouseout: a tap anywhere outside the plot (page text, the title, another chart) closes the card, and a tap on the card itself or the plot is the chart's own.
   const open = !!(pinned || hover);
   useEffect(() => {
-    if (!open) return;
+    if (!open || touching) return;
     const away = (e: PointerEvent) => { const el = ref.current; if (el && e.target instanceof Node && !el.contains(e.target)) { setPinned(null); setHover(null); } };
     document.addEventListener("pointerdown", away);
     return () => document.removeEventListener("pointerdown", away);
-  }, [open, ref]);
+  }, [open, ref, touching]);
 
   useEffect(() => { if (chartRef) chartRef.current = chart.current; });
-  // After each layout (a new option, a resize, a theme's new chart): how many names had room, and at "All that fit" which had none.
+  // After each layout (a new option, a resize, a theme's new chart): how many names had room.
   useEffect(() => {
     const c = chart.current;
     if (!c || c.isDisposed()) return;
@@ -325,17 +334,15 @@ export function ScoreScatter(props: ScatterProps) {
       if (scale === "time") { if (namesKey) reportChartNames(namesKey, undefined); return; }
       // Stars name only the starred models; the count stays as it was.
       if (highlight || view.nameFraction != null) return;
-      const fit = nameStats.current.fit, model = new Map(shown.map((p) => [p.r.variant.id, p.r.model.id]));
-      const named = new Set([...labelAt.current.keys()].map((id) => model.get(id)));
-      const noRoom = share >= 1 ? nameOrder(shown).flatMap((p) => named.has(p.r.model.id) ? [] : [p.r.model.id]) : [];
-      setNames((cur) => cur?.fit === fit && cur.noRoom.join() === noRoom.join() ? cur : { fit, noRoom });
+      const { fit } = nameStats.current;
+      setNamesFit(fit);
       if (namesKey) reportChartNames(namesKey, fit);
     };
     c.on("finished", read);
     // Without animation the first layout can finish synchronously, before this listener is attached.
     const frame = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? requestAnimationFrame(read) : undefined;
     return () => { if (frame !== undefined) cancelAnimationFrame(frame); if (!c.isDisposed()) c.off("finished", read); };
-  }, [chart, option, mounted, scale, highlight, view.nameFraction, shown, share, namesKey]);
+  }, [chart, option, mounted, scale, highlight, view.nameFraction, namesKey]);
   // The screenshot editor opens from the toolbar, or from a link (`xe` on this chart's own `c=`), and closing it leaves the page as it was.
   const [editor, setEditor] = useState<(EditorState & { viewOnly?: boolean; pageLayout?: PageLayout }) | null>(null);
   useEffect(() => {
@@ -608,7 +615,6 @@ export function ScoreScatter(props: ScatterProps) {
     c?.on("finished", save);
     return () => { cancelAnimationFrame(frame); if (c && !c.isDisposed()) c.off("finished", save); };
   }, [scale, bare, zoom.dragging, zoom.zoomed, shown, frontier, labs, pal, better, xName, formatX, view.links, view.frontier, view.density, chart, option]);
-  const expand = useChartExpand(exportName);
   const onFrontierIds = useMemo(() => new Set(frontier.map((p) => p.r.variant.id)), [frontier]);
   const getHtml = () => {
     // The page's names, in the order they were placed; before the chart has laid them out, the slider's share of the models.
@@ -652,7 +658,7 @@ export function ScoreScatter(props: ScatterProps) {
         </div>
       </div></StarScope>}
       <div className={`relative ${expand.expanded ? "flex-1 min-h-0" : ""}`} style={zoom.surface}>
-        {zoom.enabled && <span id={gestureHint} className="sr-only">Drag to zoom. Hold Control, Command or Shift and drag to select models.</span>}
+        {zoom.enabled && <span id={gestureHint} className="sr-only">{touching ? "Swipe across the chart to select models. Pinch to zoom." : "Drag to zoom. Hold Control, Command or Shift and drag to select models."}</span>}
         <div ref={ref} role="img" aria-label={aria} aria-describedby={zoom.enabled ? gestureHint : undefined} data-points={shown.map((p) => p.r.variant.id).sort().join(",")} data-zoomed={zoom.enabled ? String(zoom.zoomed) : undefined} tabIndex={0} onContextMenu={onContextMenu} onKeyDown={context.onKeyDown} style={{ width: "100%", height: expand.expanded ? "100%" : bare ? height : Math.round(height * (pal.size?.height ?? 1)), overflow: "hidden", position: "relative", isolation: "isolate", visibility: split ? "hidden" : undefined }} />
         {!bare && !fallen?.size && <RankingSpotlight chart={chart} points={shown} labs={labs} pal={pal} links={view.links} dotScale={view.dotScale} />}
         {split && props.shot && <div className="absolute inset-0"><SplitPlot pts={shown} labs={labs} better={better} scale={scale === "log" ? "log" : "linear"} view={view} formatX={formatX} formatValue={formatValue} xName={xName} starred={hlItems} width={props.shot.width} height={height} svgRef={props.shot.svg} /></div>}
@@ -660,13 +666,15 @@ export function ScoreScatter(props: ScatterProps) {
         {fall && !!fallen?.size && <GravityLayer key={fall.run} dots={fall.dots} width={fall.width} height={fall.height} floor={fall.floor} left={fall.left} right={fall.right} stroke={pal.bg} />}
         <ChartKeyEmpty empty={!pts.length} />
         {/* The editor's copy sits inside the page chart's key: its hover legend stays on the page. */}
-        {!bare && <ChartKeyPlot />}
+        {!bare && <ChartKeyPlot corner={!touching} />}
         <svg ref={pathLayer} aria-hidden="true" className="absolute inset-0 z-[5] pointer-events-none" width="100%" height="100%" />
         {zoom.overlay}
-        {!split && focus && !zoom.dragging && !selection && <PointCard history={lineageOnCard ? steps : undefined} previous={lineageOnCard && steps.at(-1)?.r.variant.effort === focus.r.variant.effort ? steps.at(-1) : undefined} mark={() => { try { const [x, y] = chart.current?.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [focus.x, focus.r.score]) as number[]; return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : undefined; } catch { return undefined; } }} point={focus} labs={labs} pal={pal} onFrontier={view.frontier && onFrontierIds.has(focus.r.variant.id)} format={formatValue ?? formatX} unit={xUnit} extra={[tooltipExtra?.(focus), focus.r.speedTier ? ` · ${speedTierNote(focus.r)}` : ""].filter(Boolean).join("") || undefined} xLabel={xShort ?? xName} onClose={pinned && !hover ? () => setPinned(null) : undefined} />}
+        {touching && <TouchLayer t={touch} surface={touchSurface} />}
+        {!split && !touching && focus && !zoom.dragging && !selection && <PointCard history={lineageOnCard ? steps : undefined} previous={lineageOnCard && steps.at(-1)?.r.variant.effort === focus.r.variant.effort ? steps.at(-1) : undefined} mark={() => { try { const [x, y] = chart.current?.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [focus.x, focus.r.score]) as number[]; return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : undefined; } catch { return undefined; } }} point={focus} labs={labs} pal={pal} onFrontier={view.frontier && onFrontierIds.has(focus.r.variant.id)} format={formatValue ?? formatX} unit={xUnit} extra={[tooltipExtra?.(focus), focus.r.speedTier ? ` · ${speedTierNote(focus.r)}` : ""].filter(Boolean).join("") || undefined} xLabel={xShort ?? xName} onClose={pinned && !hover ? () => setPinned(null) : undefined} />}
       </div>
-      {!bare && !highlight && share >= 1 && !!names?.noRoom.length && <NoRoomNote ids={names.noRoom} pts={shown} chart={chart} onPoint={setHover} />}
+      {touching && <TouchLabs t={touch} />}
       {!bare && zoom.box && <div className="mt-1 flex flex-wrap items-baseline gap-x-4 gap-y-0.5 max-sm:px-4 pr-16">{zoom.controls}<p className="cap" role="status">Zoomed to {formatX(zoom.box.x[0])} to {formatX(zoom.box.x[1])}, {axis.name.toLowerCase()} {axis.format(zoom.box.y[0])} to {axis.format(zoom.box.y[1])}: {new Set(shown.map((p) => p.r.model.id)).size} of {new Set(pts.map((p) => p.r.model.id)).size} models. <button type="button" className="underline hover:text-ink" onClick={zoom.reset}>Show all</button></p></div>}
+      {touching && <TouchDock t={touch} surface={touchSurface} facts={pinned && <PointCard docked point={pinned} labs={labs} pal={pal} onFrontier={false} format={formatValue ?? formatX} unit={xUnit} extra={tooltipExtra?.(pinned)} xLabel={xShort ?? xName} />} />}
       {!bare && <ChartContextMenu selectable exportControl={exportControl} state={context.menu} close={context.close} name={exportName} points={pts} visibility={visibility} chart={chart} wrap={wrapRef} expanded={expand.expanded} anchor={anchor} />}
       {editor && <ExportEditor name={exportName} initial={editor} viewOnly={editor.viewOnly} defaultScale={defaultScale === "log" ? "log" : "linear"} base={view} showScale={defaultScale !== "time"} onClose={closeEditor}
         splittable={!!props.splittable && defaultScale !== "time"}

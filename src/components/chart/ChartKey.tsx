@@ -214,11 +214,14 @@ function GhostLayer({ c, model, ids }: { c: KeyChart; model: KeyModel; ids: stri
   </svg>;
 }
 
+/** The labs drawn, in the key's order and colours: the phone chart lists them in a line of its own instead of over the plot. */
+export function useKeyLabs() { const k = useKey(); return k ? k.model.labRows : []; }
+
 /** The lab key and the previews, over the plot. */
-export function ChartKeyPlot() {
+export function ChartKeyPlot({ corner = true }: { /** The colour key in the plot's emptiest corner. */ corner?: boolean }) {
   const k = useKey();
   if (!k) return null;
-  return <div className="absolute inset-0 z-[4] pointer-events-none"><CornerKey c={k.chart} model={k.model} />{k.ghost.length > 0 && <GhostLayer c={k.chart} model={k.model} ids={k.ghost} />}</div>;
+  return <div className="absolute inset-0 z-[4] pointer-events-none">{corner && <CornerKey c={k.chart} model={k.model} />}{k.ghost.length > 0 && <GhostLayer c={k.chart} model={k.model} ids={k.ghost} />}</div>;
 }
 
 /**

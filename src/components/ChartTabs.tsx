@@ -84,6 +84,11 @@ export function ChartTabs({ b, height, pick, resolve, owners, clientOnly }: { cl
     find();
     return () => { changed.disconnect(); sized.disconnect(); };
   }, [value]);
+  // Where the names slide sideways (the phone chart), the chosen one comes into view.
+  useEffect(() => {
+    const list = row.current, tab = list?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (list && tab && list.scrollWidth > list.clientWidth + 1) list.scrollTo({ left: tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2, behavior: "smooth" });
+  }, [value]);
   const selectTab = (id: string) => {
     if (id !== value) track("chart_tab_changed", { tab: id });
     startTransition(() => setChosen(id));

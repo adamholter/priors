@@ -1,0 +1,50 @@
+/* The phone chart (TouchChart.tsx). Tokens only. */
+
+/* Takes every touch over the plot. Up and down is the page's; sideways and two fingers are the chart's. */
+.touch-surface { position: absolute; inset: 0; z-index: 8; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+.touch-surface[data-free] { touch-action: none; }
+.touch-marks { position: absolute; inset: 0; z-index: 7; pointer-events: none; overflow: visible; }
+.touch-fade { opacity: .72; animation: touch-in .14s ease-out; }
+.touch-box { fill: color-mix(in srgb, var(--indigo) 7%, transparent); stroke: var(--indigo); stroke-width: 1.5; }
+.touch-ring { fill: none; stroke: var(--indigo); stroke-width: 1.75; }
+.touch-ring-pin { stroke: var(--ink); stroke-width: 2; }
+.touch-corner { fill: var(--white); stroke: var(--indigo); stroke-width: 2; }
+/* Wider than a fingertip, so it shows around one. */
+.touch-armed { position: absolute; z-index: 7; width: 72px; height: 72px; margin: -36px 0 0 -36px; border: 2px solid var(--indigo); border-radius: 50%; background: color-mix(in srgb, var(--indigo) 8%, transparent); pointer-events: none; animation: touch-arm .18s cubic-bezier(.2, .8, .2, 1); }
+.touch-count { position: absolute; z-index: 9; padding: 3px 8px; border-radius: 4px; background: var(--ink); color: var(--bone); font: 500 12px/18px var(--font-sans); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+@keyframes touch-in { from { opacity: 0; } }
+@keyframes touch-arm { from { opacity: 0; transform: scale(.5); } }
+
+/* The bar: over the site's own bottom bar while something is picked. */
+.touch-dock { position: fixed; inset: auto 0 0; z-index: 40; max-width: 560px; margin-inline: auto; padding: 12px 16px calc(6px + env(safe-area-inset-bottom)); background: var(--white); color: var(--ink); border-top: 1px solid var(--hair); border-radius: 12px 12px 0 0; box-shadow: 0 -8px 28px var(--shadow); font-size: 13px; line-height: 1.4; animation: touch-up .2s cubic-bezier(.2, .8, .2, 1); }
+/* Full screen: the chart moves up when the bar would cover what it is about. */
+.chart-expanded > :not(.touch-dock) { transition: translate .2s cubic-bezier(.2, .8, .2, 1); }
+.chart-expanded[style*="--lift"] > :not(.touch-dock) { translate: 0 calc(-1 * var(--lift)); }
+@keyframes touch-up { from { transform: translateY(100%); } }
+.touch-head { display: flex; align-items: flex-start; gap: 8px; }
+.touch-title { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.touch-title b { font-size: 15px; font-weight: 600; }
+.touch-title span { color: var(--grey); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.touch-x { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -11px -12px -11px 0; color: var(--grey); }
+.touch-acts { display: flex; margin: 8px -8px 0; }
+.touch-acts button { flex: 1 1 auto; min-width: 0; padding: 0 7px; min-height: 52px; display: grid; place-content: center; justify-items: center; gap: 4px; border-radius: 8px; font-size: 12px; line-height: 1.2; color: var(--ink); white-space: nowrap; }
+.touch-acts svg { color: var(--ink-2); }
+.touch-acts button:active { background: var(--hair-2); }
+.touch-acts button[data-on] svg { color: var(--indigo); }
+
+/* A dot's numbers in the bar: the same facts as the card over the plot, in rows. */
+.touch-facts { display: grid; gap: 6px; margin-top: 8px; color: var(--grey); font-size: 12px; }
+.touch-facts dl { display: flex; gap: 22px; margin: 0; }
+.touch-facts dl div { display: grid; }
+.touch-facts dd { margin: 0; order: -1; color: var(--ink); font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.25; }
+.touch-facts p { margin: 0; }
+
+/* The labs under the plot. */
+.touch-labs { display: flex; gap: 16px; height: 52px; align-items: center; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+.touch-labs::-webkit-scrollbar { display: none; }
+.touch-labs button { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 13px; color: var(--ink-2); transition: opacity .12s ease; }
+.touch-labs button[data-dim] { opacity: .45; }
+.touch-labs button[aria-pressed="true"] { color: var(--ink); font-weight: 600; }
+.touch-labs i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+
+@media (prefers-reduced-motion: reduce) { .touch-dock, .touch-fade, .touch-armed { animation: none; } .chart-expanded > :not(.touch-dock) { transition: none; } }
