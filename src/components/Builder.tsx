@@ -10,7 +10,7 @@ import { HighlightContext, type HighlightModel } from "./chart/highlight";
 import { STAR_CAP } from "./chart/star-menu";
 import type { Snapshot } from "@/data/types";
 import { builderInputs, defaultScoreCache } from "./builder-score";
-import { chartVariantMode, computeIndex, DATA_PAGE_VIEW, DEFAULT_EFFORTS, EFFORT_CHOICES, filterEfforts, rankingRows as rankingRowsOf, type IndexConfig, type RankedVariant } from "@/engine";
+import { chartVariantMode, computeIndex, DATA_PAGE_VIEW, DEFAULT_EFFORTS, EFFORT_CHOICES, filterEfforts, rankingRows as rankingRowsOf, type IndexConfig, type PoolReuse, type RankedVariant } from "@/engine";
 import { ShareCards } from "./ShareCards";
 import { encodeIndex, encodeIndices, decodeIndices, prettyQuery } from "@/lib/url";
 import { publishedSI, hasSingularity, SI_NAME } from "@/data/singularity";
@@ -67,7 +67,7 @@ import { indexTask } from "@/lib/ranking-task";
 
 /** In the builder, version notices also cover the signed-in user's own page. */
 const OWN_PAGE = {};
-const scoreBuilder = defaultScoreCache((snapshot: Snapshot, config: IndexConfig) => computeIndex(snapshot, { ...config, variants: "all" }, DATA_PAGE_VIEW));
+const scoreBuilder = defaultScoreCache((snapshot: Snapshot, config: IndexConfig, reuse?: PoolReuse) => computeIndex(snapshot, { ...config, variants: "all" }, DATA_PAGE_VIEW, reuse));
 const scoreStrengths = defaultScoreCache((snapshot: Snapshot, config: IndexConfig) => {
   const r = computeIndex(snapshot, { ...config, variants: "all" }, DATA_PAGE_VIEW);
   return { ranked: filterEfforts(r.ranked, config.efforts), benchmarks: r.benchmarks };
@@ -120,7 +120,9 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   const [{ inputs, initialScoring }] = useState(() => { const inputs = builderInputs(); return { inputs, initialScoring: inputs(start.mix) }; });
   const scoring = useMemo(() => inputs(active), [inputs, active]);
   const cacheDefault = scoring === initialScoring && snapshot === start.base && !resetsOn && !Object.keys(plansPref).length;
-  const scored = useMemo(() => scoreBuilder(snapshot, withPlansPref(withResetsPref(scoring, resetsOn), plansPref), cacheDefault), [snapshot, scoring, resetsOn, plansPref, cacheDefault]);
+  // One pool per builder, so a weight slider re-weighs the scores without resolving and estimating them again. It goes with the page.
+  const [reuse] = useState<PoolReuse>(() => ({}));
+  const scored = useMemo(() => scoreBuilder(snapshot, withPlansPref(withResetsPref(scoring, resetsOn), plansPref), cacheDefault, reuse), [snapshot, scoring, resetsOn, plansPref, cacheDefault, reuse]);
   const result = useMemo(() => ({ ...scored, config: { ...active, ...scored.config } }), [scored, active]);
   // Every earlier version, for the model paths Easter egg. Worked out only if someone opens it.
   const versions = useMemo(() => everyVersion(snapshot, { ...withPlansPref(withResetsPref(active, resetsOn), plansPref), variants: "all" }), [snapshot, active, resetsOn, plansPref]);
