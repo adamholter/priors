@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/api/search/route";
 import { loadSnapshot } from "@/data/load";
 import type { Snapshot } from "@/data/types";
@@ -7,6 +7,10 @@ import { compareView } from "./model-view";
 import { catalogOf, type Catalog, type SearchIndex } from "./search-catalog";
 import { headToHead, leadsIn, splitVersus } from "./search-compare";
 import { searchFacts } from "./search-facts";
+import { FINISHED_DAY } from "@/data/finished-day";
+
+// The search route and the tools read the newest snapshot: give them a finished day.
+vi.mock("@/data/load", async (original) => { const m = await original<typeof import("@/data/load")>(); return { ...m, loadSnapshot: (date = FINISHED_DAY) => m.loadSnapshot(date) }; });
 
 let c: Catalog, s: Snapshot;
 beforeAll(async () => { s = (await loadSnapshot())!; c = catalogOf((await (await GET()).json()) as SearchIndex, searchFacts(s)); });

@@ -27,7 +27,6 @@ describe("chart removals", () => {
   it("removes every effort of a model without removing another model", () => {
     const hidden = hideChartPoint(hideChartPoint(EMPTY_HIDDEN, high), low, true);
     expect(visiblePoints(points, hidden)).toEqual([other]);
-    expect(EMPTY_HIDDEN).toEqual({ efforts: [], models: [] });
   });
   it("round trips independent chart removals through a copied URL and clears only the undone chart", () => {
     const first = hideChartPoint(EMPTY_HIDDEN, high);

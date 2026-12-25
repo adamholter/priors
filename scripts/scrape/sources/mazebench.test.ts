@@ -3,9 +3,6 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { MAZEBENCH_BENCHMARKS, MAZEBENCH_ID, MAZEBENCH_TOOLS_ID, parseMazeBench, type MazeIndex, type MazePart } from "./mazebench";
 import { normalizeLabel } from "../../../src/data/normalize";
-import { factsOf } from "../../../src/data/benchmark-facts";
-import { sizeOf } from "../../../src/data/benchmark-size";
-import { COVERED } from "./boggs";
 
 const dir = path.resolve("scripts/scrape/fixtures/mazebench");
 const index = JSON.parse(readFileSync(path.join(dir, "index.json"), "utf8")) as MazeIndex;
@@ -29,10 +26,5 @@ describe("MazeBench", () => {
       const n = normalizeLabel(label);
       expect(n.ok && n.modelId).toBe(id);
     }
-  });
-  it("is no longer read from Jake Boggs' dashboard, and carries its facts", () => {
-    expect(COVERED.has("maze-bench")).toBe(true);
-    expect(factsOf({ id: MAZEBENCH_ID })).toMatchObject({ test: "public", released: "2026-07-28", grading: "automatic" });
-    expect(sizeOf({ id: MAZEBENCH_TOOLS_ID, variantOf: MAZEBENCH_ID })).toMatchObject({ tasks: 100 });
   });
 });

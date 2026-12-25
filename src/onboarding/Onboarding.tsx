@@ -214,7 +214,7 @@ export function Onboarding({ snapshot, introMix, lineup, seeds, quality, observe
     window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
     // Precomputed mix library seeds the search; absent or stale, the worker computes live. Only a search reads it, so it downloads with the search's data.
     loadReasons();
-    const library = fetch("/api/library").then((r) => (r.ok ? r.json() as Promise<MixLibrary> : null)).then((l) => (l?.date === snapshot.date ? l : null)).catch(() => null);
+    const library = fetch(`/api/library?date=${encodeURIComponent(snapshot.date)}`).then((r) => (r.ok ? r.json() as Promise<MixLibrary> : null)).then((l) => (l?.date === snapshot.date ? l : null)).catch(() => null);
     let fullSnapshot = calculationSnapshot.current;
     if (!fullSnapshot || fullSnapshot.date !== snapshot.date) {
       try {

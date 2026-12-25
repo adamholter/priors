@@ -57,13 +57,26 @@ async function coordinatedUpdate(version: string) {
   }
 }
 
+let usedPreload: string | undefined;
+/** The page's own preload names the version it was drawn from, which the CDN keeps for a day. Used once per address, so a retry or a later load asks for the latest. */
+async function fetchInitial() {
+  const href = [...document.querySelectorAll(`link[rel="preload"][href^="${CORE}&version="]`)].at(-1)?.getAttribute("href");
+  if (href && href !== usedPreload) {
+    usedPreload = href;
+    const response = await fetch(href);
+    // 409: newer data was published after this HTML was made.
+    if (response.status !== 409) return response;
+  }
+  return fetch(CORE);
+}
+
 export function loadCoreSnapshot(version = ""): Promise<Snapshot> {
   const hit = cachedCoreSnapshot(version);
   if (hit) return Promise.resolve(hit);
   const existing = pending.get(version);
   if (existing) return existing;
   const order = nextOrder();
-  const request = version ? coordinatedUpdate(version) : fetch(CORE).then(r => {
+  const request = version ? coordinatedUpdate(version) : fetchInitial().then(r => {
     if (!r.ok) throw Error("Could not load benchmark data.");
     return readCoreSnapshot(r);
   });

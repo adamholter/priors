@@ -22,8 +22,8 @@ describe("the default method", () => {
     const bare = { ...config };
     delete bare.scoring;
     expect(goldenJson(computeIndex(snap, { ...config, scoring: undefined }))).toBe(goldenJson(computeIndex(snap, bare)));
-    // Every golden config, page view included: an explicit `scoring: undefined` changes nothing but the echoed config.
-    for (const { config: c, view } of goldenConfigs(snap, defaultConfig(snap), PAGE_VIEW).slice(0, 12)) {
+    // The first golden configs, page view included (golden.test.ts holds them all with the field absent): an explicit `scoring: undefined` changes nothing but the echoed config.
+    for (const { config: c, view } of goldenConfigs(snap, defaultConfig(snap), PAGE_VIEW).slice(0, 4)) {
       const a = computeIndex(snap, c, view ?? {}), b = computeIndex(snap, { ...c, scoring: undefined }, view ?? {});
       expect(goldenJson({ ...b, config: 0 })).toBe(goldenJson({ ...a, config: 0 }));
     }

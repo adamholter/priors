@@ -300,6 +300,13 @@ export function affinity(q: BenchmarkQuality, focus: Focus, benchmark: Benchmark
   return Math.max(0, Math.min(1, (q.score / 100) * focusMultiplier(focus, benchmark.category)));
 }
 
+// Server renders score the same loaded snapshot many times over, so the default cohort's full result is kept with it.
+const defaultScores = new WeakMap<Snapshot, readonly BenchmarkQuality[]>();
+/** `benchmarkQuality(snapshot)`, worked out once per snapshot object. Do not edit the snapshot afterwards. */
+export function defaultQuality(snapshot: Snapshot): readonly BenchmarkQuality[] {
+  return defaultScores.get(snapshot) ?? defaultScores.set(snapshot, benchmarkQuality(snapshot)).get(snapshot)!;
+}
+
 // The picker always uses the default cohort. Keep its scores across drawer visits,
 // filling only the missing rows when a visitor switches from sliders to the full list.
 const pickerScores = new WeakMap<Snapshot, Map<string, BenchmarkQuality>>();

@@ -44,9 +44,13 @@ describe("KradleBench", () => {
     expect(normalizeLabel("Step 5", "medium")).toMatchObject({ modelId: "step-5", effort: "medium" });
   });
 
-  it("has a catalog entry, facts and size for each board", () => {
+  it("has a catalog entry for each board", () => {
     for (const b of benchmarks) expect(catalogEntry(b)?.d, b.id).toBeTruthy();
-    expect(factsOf({ id: KRADLE_ID })).toMatchObject({ test: "private", grading: "mixed" });
-    expect(sizeOf({ id: `${KRADLE_ID}-logic`, variantOf: KRADLE_ID })).toMatchObject({ tasks: 16 });
+  });
+
+  it("gives a view its parent board's size and facts", () => {
+    const view = { id: `${KRADLE_ID}-logic`, variantOf: KRADLE_ID };
+    expect(sizeOf(view)).toBeDefined();
+    expect([sizeOf(view), factsOf(view)]).toEqual([sizeOf({ id: KRADLE_ID }), factsOf({ id: KRADLE_ID })]);
   });
 });

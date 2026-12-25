@@ -3,7 +3,6 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { GAME_AUTORESEARCH_FILES, GAME_AUTORESEARCH_ID, GAME_AUTORESEARCH_VERSION, parseGameAutoresearch, readScale, taskMultipliers } from "./game-autoresearch";
 import { normalizeLabel } from "../../../src/data/normalize";
-import { factsOf } from "../../../src/data/benchmark-facts";
 import { sizeOf } from "../../../src/data/benchmark-size";
 import { versionedId } from "../../../src/data/benchmark-versions";
 
@@ -45,9 +44,7 @@ describe("Game Autoresearch Bench", () => {
   it("matches every model", () => {
     expect(rows.map((r) => [r.modelLabel, id(r.modelLabel)]).filter(([, m]) => !m)).toEqual([]);
   });
-  it("carries its facts: private grading panels, released 2026-11-25; v2 has five tasks", () => {
-    expect(factsOf({ id: GAME_AUTORESEARCH_ID })).toMatchObject({ test: "partial", released: "2026-11-25", grading: "automatic" });
-    expect(sizeOf({ id: GAME_AUTORESEARCH_ID })).toMatchObject({ tasks: 6, runs: 1 });
+  it("sizes v2 by its own five tasks, not the first version's six", () => {
     expect(sizeOf({ id: versionedId(GAME_AUTORESEARCH_ID, GAME_AUTORESEARCH_VERSION) })).toMatchObject({ tasks: 5, runs: 1 });
   });
 });

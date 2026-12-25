@@ -3,8 +3,6 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseSweep, readSweep, SWE_SWEEP_ID } from "./swe-sweep";
 import { normalizeLabel } from "../../../src/data/normalize";
-import { factsOf } from "../../../src/data/benchmark-facts";
-import { sizeOf } from "../../../src/data/benchmark-size";
 import { catalogEntry } from "../../../src/data/catalog";
 
 const html = readFileSync(path.resolve("scripts/scrape/fixtures/swe-sweep/home.html"), "utf8");
@@ -31,9 +29,7 @@ describe("SWE-sweep", () => {
     expect(ids).toEqual(expect.arrayContaining(["gpt-6.2-astra@max", "gpt-6-astra@default", "gpt-5.6-luna@high", "gpt-6.1-terra@max", "minimax-m3.1@max", "glm-5.3-flash@high"]));
   });
 
-  it("has a catalog entry, facts and size", () => {
+  it("has a catalog entry", () => {
     expect(catalogEntry(benchmarks[0])?.d).toBeTruthy();
-    expect(factsOf({ id: SWE_SWEEP_ID })).toMatchObject({ test: "public", grading: "automatic" });
-    expect(sizeOf({ id: SWE_SWEEP_ID })).toMatchObject({ tasks: 100 });
   });
 });

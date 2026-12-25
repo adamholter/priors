@@ -11,7 +11,7 @@ import { Onboarding } from "@/onboarding/Onboarding";
 import { PageTransition } from "@/components/PageTransition";
 import { defined, onboardingSnapshot } from "@/data/client-snapshot";
 import { defaultScoreMix, defaultLineup, PRIORS_MIX_COOKIE, savedMix } from "@/onboarding/defaults";
-import { benchmarkQuality } from "@/onboarding/quality";
+import { defaultQuality } from "@/onboarding/quality";
 import { defaultConfig } from "@/engine";
 import { pageCard, pageMeta, RANK_DESCRIPTION } from "@/lib/site-meta";
 import { modelDirectory } from "@/lib/model-directory";
@@ -42,7 +42,7 @@ export default async function Rank() {
   }
   const lineup = defaultLineup(snapshot, 16, mix ?? undefined);
   // Indexes are not tests the search can weigh, so they carry no recommendation here.
-  const quality = benchmarkQuality(snapshot), indexes = new Set(snapshot.benchmarks.filter((b) => b.category === "composite").map((b) => b.id));
+  const quality = defaultQuality(snapshot), indexes = new Set(snapshot.benchmarks.filter((b) => b.category === "composite").map((b) => b.id));
   const library = await loadMixLibrary(snapshot.date);
   const evidence = rankingEvidence(snapshot, library, lineup);
   const variantModels = new Map(snapshot.variants.map((v) => [v.id, v.modelId]));

@@ -34,6 +34,16 @@ describe("PriorsBench", () => {
     expect(top.ci![1]).toBeGreaterThanOrEqual(top.rating);
     expect(history(rankings, { now }).at(-1)!.date).toBe("2026-11-22");
   });
+  it("keeps published ratings to the decimal: repeats, a busy day, an unknown model, a model named twice", () => {
+    const ids = ["a", "b", "c", "d", "e"], known = (id: string) => id !== "gone";
+    const rankings = Array.from({ length: 170 }, (_, i) => ({ lineup: [...ids.slice(i % 5), ...ids.slice(0, i % 3), "gone"], focus: i % 4 ? "general" : "knowledge", createdAt: now - (i < 100 ? 1 : i % 40) * DAY - i * 60_000 }));
+    expect(rate(rankings, { asOf: now, known, bootstrap: 20 }).map((r) => [r.modelId, r.rating, r.ci, r.rankings, r.weight])).toEqual([
+      ["c", 1156, [1102.9, 1217.8], 56, 41.6], ["d", 1041.3, [1003.7, 1096.8], 76, 56.3], ["b", 1024.3, [883.9, 1109.7], 56, 41.4], ["a", 891.8, [810.8, 987], 70, 51.7], ["e", 886.6, [827.6, 948.6], 90, 66.7],
+    ]);
+    expect(history(rankings, { now, known, stepDays: 14 }).map((d) => d.ratings.map((r) => `${r.modelId} ${r.rating}`).join(", "))).toEqual([
+      "", "c 1139.7, b 1043.2, d 1028.1, a 901.1, e 889", "c 1142.1, d 1031.7, b 1028.3, a 909.5, e 890.1", "c 1156, d 1041.3, b 1024.3, a 891.8, e 886.6",
+    ]);
+  });
   it("counts head-to-head placements, votes and rank bands", () => {
     const rankings = [{ lineup: ["a", "b", "c"], focus: "general", createdAt: now - DAY }, { lineup: ["b", "a"], focus: "knowledge", createdAt: now - 2 * DAY }];
     const m = headToHead(rankings, ["a", "b"]);

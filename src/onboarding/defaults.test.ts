@@ -8,6 +8,7 @@ import { encodeIndex } from "../lib/url";
 import { computeIndex, PAGE_VIEW, rankingRows } from "../engine";
 import { loadSnapshot } from "../data/load";
 import { latestAAIndex } from "../data/aa-index";
+import { FINISHED_DAY } from "@/data/finished-day";
 
 const benchmarkIds = Object.keys(DEFAULT_PRIORS_MIX.weights);
 
@@ -44,7 +45,7 @@ describe("default score source", () => {
 
 describe("aaIndexMix", () => {
   it("shows AA's published score for every model it ranks, to the decimal", async () => {
-    const snapshot = (await loadSnapshot())!, mix = aaIndexMix(snapshot), latest = latestAAIndex(snapshot)!;
+    const snapshot = (await loadSnapshot(FINISHED_DAY))!, mix = aaIndexMix(snapshot), latest = latestAAIndex(snapshot)!;
     const published = new Map(snapshot.observations.filter((o) => o.benchmarkId === latest.id).map((o) => [o.variantId, o.value]));
     const rows = rankingRows(computeIndex(snapshot, { ...mix, variants: "all" }, PAGE_VIEW).ranked, mix);
     expect(rows.length).toBeGreaterThan(20);

@@ -2,9 +2,10 @@ import { gunzipSync } from "node:zlib";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../data/types";
+import { FINISHED_DAY } from "../data/finished-day";
 import { modelStanding } from "./og-model";
 
-const snapshot = JSON.parse(gunzipSync(readFileSync("data/snapshots/latest.json.gz")).toString("utf8")) as Snapshot;
+const snapshot = JSON.parse(gunzipSync(readFileSync(`data/snapshots/${FINISHED_DAY}.json.gz`)).toString("utf8")) as Snapshot;
 
 describe("modelStanding", () => {
   it("ranks once per loaded snapshot: link-preview metadata and the OG image share the answer", () => {
