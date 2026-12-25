@@ -854,6 +854,8 @@ try {
     const ctx = await browser.newContext({ firstVisit: true, viewport: { width: 1440, height: 900 } });
     const h = await ctx.newPage();
     h.on("pageerror", (e) => errors.push(`${h.url()}: ${e.message}`));
+    // Written from a page without a ranking: an open one saves its own a moment after it loads, over what was put here.
+    const saved = async (list) => { await h.goto(`${BASE}/privacy`, { waitUntil: "domcontentloaded" }); await h.evaluate((v) => localStorage.setItem("priors:indices", JSON.stringify(v)), list); };
     try {
       const ua = { "user-agent": "Mozilla/5.0 AppleWebKit/537.36 Chrome/140 Safari/537.36" };
       const html = await (await h.request.get(`${BASE}/`, { headers: ua })).text();
@@ -919,17 +921,17 @@ try {
       await h.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
       await row.waitFor({ timeout: 30000 });
       // Someone who saved the old default gets today's default; someone with their own mix keeps it.
-      await h.evaluate(() => localStorage.setItem("priors:indices", JSON.stringify(["General%20frontier|aa-terminalbench-science:15,aa-briefcase:15,aa-automationbench-aa:5,aa-terminalbench-v4-0:10,aa-frontiercode-2-0:15,aa-omniscience-v1-1-accuracy:10,aa-omniscience-v1-1-non-hallucination:5,aa-gdp-pdf:5,aa-hle-diamond:10,aa-critpt-v2-hard:10|strict=50|var=best"])));
+      await saved(["General%20frontier|aa-terminalbench-science:15,aa-briefcase:15,aa-automationbench-aa:5,aa-terminalbench-v4-0:10,aa-frontiercode-2-0:15,aa-omniscience-v1-1-accuracy:10,aa-omniscience-v1-1-non-hallucination:5,aa-gdp-pdf:5,aa-hle-diamond:10,aa-critpt-v2-hard:10|strict=50|var=best"]);
       await h.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
       await row.waitFor({ timeout: 30000 });
       await h.waitForTimeout(300);
       assert.match(await h.getByRole("heading", { level: 1 }).innerText(), title, "the old default is not restored");
-      await h.evaluate(() => localStorage.setItem("priors:indices", JSON.stringify(["My%20mix|aa-briefcase:60,aa-hle-diamond:40"])));
+      await saved(["My%20mix|aa-briefcase:60,aa-hle-diamond:40"]);
       await h.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
       await h.getByRole("heading", { level: 1, name: "My mix" }).waitFor({ timeout: 30000 });
       assert.equal(await h.locator("#mix input[aria-label$=weight]").count(), 0, "their own mix opens on the ranking, the mix closed");
       // A ranking under Artificial Analysis' name that holds something else: the index is back under the name, and the mix is kept beside it, named for what it holds.
-      await h.evaluate(() => localStorage.setItem("priors:indices", JSON.stringify(["AA-II|bg-dayjob-finance:25,gdpx-finance:20,vals-finance-index:20,aa-analyst-agent:10|costsrc=aa|cost=api"])));
+      await saved(["AA-II|bg-dayjob-finance:25,gdpx-finance:20,vals-finance-index:20,aa-analyst-agent:10|costsrc=aa|cost=api"]);
       await h.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
       await h.getByRole("heading", { level: 1, name: "AA-II" }).waitFor({ timeout: 30000 });
       await h.locator(".builder-source").getByRole("link", { name: "Artificial Analysis" }).waitFor({ timeout: 10000 });
