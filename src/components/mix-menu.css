@@ -19,6 +19,8 @@
 .mix-menu-name { flex: 1; min-width: 0; font-family: var(--font-serif); font-size: 15px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mix-menu-item[aria-checked="true"] .mix-menu-name, .mix-menu-item:hover .mix-menu-name { color: var(--ink); }
 .mix-menu-tops { display: inline-flex; align-items: center; gap: 3px; flex: none; }
+/* Holds the room of three logos while a mix is being scored, so its name does not shift. */
+.mix-menu-wait { width: 48px; }
 .mix-menu-tops .lab-logo { border-radius: 3px; }
 .mix-menu-check { flex: none; width: 16px; display: inline-grid; place-items: center; color: var(--indigo); }
 .mix-menu-label { padding: 4px 12px 2px; font-size: 12px; color: var(--grey); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

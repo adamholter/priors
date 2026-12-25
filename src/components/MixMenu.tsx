@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
 import { IconArrowsSort, IconChartPie, IconCheck, IconChevronDown, IconPencil, IconPlus, IconRestore, IconX } from "@tabler/icons-react";
 import type { Snapshot } from "@/data/types";
-import { computeIndex, PAGE_VIEW, rankingRows, type IndexConfig } from "@/engine";
+import type { IndexConfig } from "@/engine";
 import { isPristineDefault, scoreSource } from "@/lib/default-index";
+import { knownLeaders, leadersKey, scoreLeaders, type Leader } from "@/lib/mix-leaders";
 import { usePlanResetsOn, withResetsPref } from "@/lib/plan-resets-pref";
 import { useSubscriptionPlansPref, withPlansPref } from "@/lib/subscription-plans-pref";
 import { LabLogo } from "./LabLogo";
@@ -14,27 +15,30 @@ import { Recommended } from "./IndexTip";
 import { useDismiss, useKeepOnScreen } from "./use-popover";
 import "./mix-menu.css";
 
-type Top = { labId: string; name: string };
 /** A published index on the Priors Recommended list. A mix that only weights one is the visitor's own. */
 const isRecommended = (i: IndexConfig) => !!scoreSource(i) && PREFERRED.some((id) => i.weights[id] > 0);
 const NO_MIXES: IndexConfig[] = [];
 
-/** The three leading labs of each mix, worked out after the menu has opened and only when there is more than one mix to compare. */
-function useTopThree(snapshot: Snapshot, indices: IndexConfig[]) {
-  const resetsOn = usePlanResetsOn(), plansPref = useSubscriptionPlansPref();
-  const configs = useDeferredValue(indices.length > 1 ? indices : NO_MIXES, NO_MIXES);
-  return useMemo(() => {
-    const out: Record<string, Top[]> = {};
-    for (const cfg of configs) {
-      out[cfg.id] = [];
-      if (!Object.values(cfg.weights).some((w) => w > 0)) continue;
-      try {
-        const r = computeIndex(snapshot, { ...withPlansPref(withResetsPref(cfg, resetsOn), plansPref), variants: "all" }, PAGE_VIEW);
-        out[cfg.id] = rankingRows(r.ranked, cfg).slice(0, 3).map((x) => ({ labId: x.model.labId, name: x.model.name }));
-      } catch { /* a mix that cannot be scored has no leaders to show */ }
-    }
-    return out;
-  }, [snapshot, configs, resetsOn, plansPref]);
+/**
+ * The three leading labs of each mix, worked out after the menu has painted, one mix per task, and only when there is more than one mix to compare.
+ * A mix still waiting has no entry. The active mix goes first: it holds focus, so its label settles before the others.
+ */
+function useTopThree(snapshot: Snapshot, indices: IndexConfig[], activeId: string) {
+  const resetsOn = usePlanResetsOn(), plansPref = useSubscriptionPlansPref(), [, scored] = useReducer((n: number) => n + 1, 0);
+  const mixes = useMemo(() => (indices.length > 1 ? indices : NO_MIXES).map((mix) => {
+    const config = withPlansPref(withResetsPref(mix, resetsOn), plansPref);
+    return { id: mix.id, config, key: leadersKey(config) };
+  }), [indices, resetsOn, plansPref]);
+  const tops: Record<string, Leader[] | undefined> = Object.fromEntries(mixes.map((m) => [m.id, knownLeaders(snapshot, m.key)]));
+  const waiting = mixes.filter((m) => !tops[m.id]), next = waiting.find((m) => m.id === activeId) ?? waiting[0], open = mixes.length;
+  useEffect(() => {
+    if (!next) return;
+    // A timer set in a frame runs after that frame is on screen, so the menu, and each click or key, is drawn before the next mix.
+    let timer = 0;
+    const frame = requestAnimationFrame(() => { timer = window.setTimeout(() => { scoreLeaders(snapshot, next.config, open); scored(); }); });
+    return () => { cancelAnimationFrame(frame); clearTimeout(timer); };
+  }, [snapshot, next, open]);
+  return tops;
 }
 
 type MenuProps = {
@@ -56,10 +60,9 @@ function MixPanel({ snapshot, indices, active, mixOpen, openMix, published = NO_
     const place = (i: IndexConfig) => ({ si: 0, aa: 1 })[scoreSource(i)!] ?? 2;
     return [...indices, ...published].sort((a, b) => place(a) - place(b));
   }, [indices, published]);
-  const tops = useTopThree(snapshot, rows);
+  const tops = useTopThree(snapshot, rows, active.id);
   // Leaders say something only where the mixes disagree about them: the same three logos on every row would be noise.
-  const leaders = (id: string) => (tops[id] ?? []).map((t) => t.labId).join();
-  const varied = rows.length > 1 && new Set(rows.map((i) => leaders(i.id))).size > 1;
+  const varied = new Set(rows.flatMap((i) => tops[i.id]?.map((t) => t.labId).join() ?? [])).size > 1;
   useDismiss(true, [panel, anchor], () => onClose(false), () => onClose(true));
   useKeepOnScreen(true, panel);
   useEffect(() => {
@@ -97,8 +100,9 @@ function MixPanel({ snapshot, indices, active, mixOpen, openMix, published = NO_
         </form>
         : <button key={i.id} type="button" role="menuitemradio" aria-checked={i.id === active.id} tabIndex={-1} title={i.name} onClick={() => { if (published.includes(i)) onPublished?.(i); else onSelect(i.id); close(true); }} className="mix-menu-item">
           <span className="mix-menu-main"><span className="mix-menu-name">{i.name}</span>{isRecommended(i) && <Recommended />}</span>
-          {varied && <span className="mix-menu-tops" role="img" aria-label={tops[i.id]?.length ? `Top 3: ${tops[i.id].map((t) => t.name).join(", ")}` : "No ranking"}>
-            {(tops[i.id] ?? []).map((t, k) => { const lab = snapshot.labs.find((l) => l.id === t.labId); return <LabLogo key={k} lab={t.labId} name={lab?.name ?? t.labId} color={lab?.color} size={14} />; })}
+          {varied && !tops[i.id] && <span className="mix-menu-tops mix-menu-wait" aria-hidden="true" />}
+          {varied && tops[i.id] && <span className="mix-menu-tops" role="img" aria-label={tops[i.id]!.length ? `Top 3: ${tops[i.id]!.map((t) => t.name).join(", ")}` : "No ranking"}>
+            {tops[i.id]!.map((t, k) => { const lab = snapshot.labs.find((l) => l.id === t.labId); return <LabLogo key={k} lab={t.labId} name={lab?.name ?? t.labId} color={lab?.color} size={14} />; })}
           </span>}
           <span className="mix-menu-check">{i.id === active.id && <IconCheck size={16} stroke={2} aria-hidden="true" />}</span>
         </button>)}
