@@ -183,7 +183,7 @@ describe("finished days left out of the build", () => {
   it("reads an old day once, for every reader, from the commit the build was made from", async () => {
     const { loadSnapshot, readSnapshot, loadMixLibrary, asked } = await deployed((f) => new Response(f.includes("library") ? library : latest));
     const day = await loadSnapshot("2026-10-14");
-    expect(day?.models.length).toBeGreaterThan(100);
+    expect(day?.date).toBe(LIVE);
     expect(await loadSnapshot("2026-10-14")).toBe(day);
     expect(await readSnapshot("2026-10-14")).not.toBeNull();
     expect((await loadMixLibrary("2026-10-14"))?.date).toBe("2026-10-14");
