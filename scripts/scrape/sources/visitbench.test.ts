@@ -40,9 +40,9 @@ describe("VisitBench December 2026 study", () => {
     expect(benchmark).toMatchObject({ id: VISITBENCH2_ID, versionPolicy: { kind: "fresh", supersedes: VISITBENCH_ID } });
     expect(benchmark.description).toContain("947 synthetic telehealth patients");
   });
-  it("names every model so Priors can file it, except Command A+, which Priors does not know and must not file as Command A", () => {
-    for (const r of rows) expect(normalizeLabel(r.modelLabel).ok, r.modelLabel).toBe(r.modelLabel !== "Command A Plus");
-    expect(rows.some((r) => r.modelLabel === "Command A Plus")).toBe(true);
+  it("names every model so Priors can file it, with Command A+ apart from Command A", () => {
+    for (const r of rows) expect(normalizeLabel(r.modelLabel).ok, r.modelLabel).toBe(true);
+    expect(normalizeLabel(rows.find((r) => r.modelLabel === "Command A Plus")!.modelLabel)).toMatchObject({ modelId: "aa-command-a-plus" });
   });
   it("fails loudly when a column changes", () => {
     expect(() => parseVisitBench2(front.replace("<th>Pass 2</th>", "<th>Second pass</th>"))).toThrow(/ranking columns/);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeLabel } from "./normalize";
+import { inferredEffort, normalizeLabel } from "./normalize";
 
 // A few labels per rule. A new parsing defect goes in scripts/benchmarks/fixtures/identity-cases.json (docs/data.md).
 const cases: Record<string, [string, string, string | undefined][]> = {
@@ -145,12 +145,12 @@ describe("normalizeLabel", () => {
   });
   it("normalizes exact VALS catalog labels for current frontier models", () => {
     expect(normalizeLabel("Gemma 4 31B IT")).toMatchObject({ modelId: "gemma-4-31b-it", labId: "google" });
-    expect(normalizeLabel("Ling 3.0 Flash")).toMatchObject({ modelId: "aa-ling-3-0-flash", labId: "ant-group" });
-    expect(normalizeLabel("Ling 3.0 Flash Fin")).toMatchObject({ modelId: "aa-ling-3-0-flash-fin", labId: "ant-group" });
+    expect(normalizeLabel("Ling 3.0 Flash")).toMatchObject({ modelId: "ling-3.0-flash", labId: "ant-group" });
+    expect(normalizeLabel("Ling 3.0 Flash Fin")).toMatchObject({ modelId: "ling-3.0-flash-fin", labId: "ant-group" });
     expect(normalizeLabel("LingSante 3.1 Flash")).toMatchObject({ modelId: "aa-lingsante-3-1-flash", labId: "ant-group" });
     expect(normalizeLabel("Hunyuan 4 Flash")).toMatchObject({ modelId: "hy-4-flash", labId: "tencent" });
-    expect(normalizeLabel("Nemotron 3 Ultra")).toMatchObject({ modelId: "aa-nvidia-nemotron-3-ultra-550b-a55b", labId: "nvidia" });
-    expect(normalizeLabel("Nemotron 3.5 Lightning")).toMatchObject({ modelId: "aa-nemotron-3-5-lightning", labId: "nvidia" });
+    expect(normalizeLabel("Nemotron 3 Ultra")).toMatchObject({ modelId: "nemotron-3-ultra", labId: "nvidia" });
+    expect(normalizeLabel("Nemotron 3.5 Lightning")).toMatchObject({ modelId: "nemotron-3.5-lightning", labId: "nvidia" });
     expect(normalizeLabel("Mercury 2.5")).toMatchObject({ modelId: "mercury-2.5", labId: "inception" });
     expect(normalizeLabel("Laguna M.1")).toMatchObject({ modelId: "laguna-m-1", labId: "poolside" });
     expect(normalizeLabel("Laguna XS.2")).toMatchObject({ modelId: "laguna-xs-2", labId: "poolside" });
@@ -240,6 +240,15 @@ describe("a tier named in the label is its own model", () => {
 });
 
 describe("labs hiding in other", () => {
+  it("reads a checkpoint date as a date, never as a version", () => {
+    for (const [label, id] of [["gpt-5-2025-08-07 (high)", "gpt-5"], ["grok-4-0709", "grok-4"], ["kimi-k2-0905", "kimi-k2"], ["deepseek-r1-0528", "deepseek-r1"], ["deepseek-r1-0528-qwen3-8b", "deepseek-r1-0528-distill-qwen-3-8b"], ["claude-opus-4-6", "claude-opus-4.6"], ["claude-opus-4-5-20251101", "claude-opus-4.5"]])
+      expect(normalizeLabel(label), label).toMatchObject({ modelId: id });
+  });
+  it("gives every spelling of one model one id, and Command A+ and Ling's vision model their own", () => {
+    for (const l of ["Nemotron 3 Ultra", "Nemotron 3 Ultra (high)", "Nemotron 3 Ultra 550B A55B (Reasoning)"]) expect(normalizeLabel(l), l).toMatchObject({ modelId: "nemotron-3-ultra" });
+    for (const l of ["Nemotron 3.5 Lightning", "nvidia/nemotron-3.5-lightning", "Nemotron Lightning 3.5 30B A3B (Thinking)"]) expect(normalizeLabel(l), l).toMatchObject({ modelId: "nemotron-3.5-lightning" });
+    for (const [l, id] of [["Command A+", "aa-command-a-plus"], ["command-a", "aa-command-a"], ["Command R+", "aa-command-r-plus-04-2024"], ["Ling-3.0-flash-VL", "ling-3.0-flash-vl"], ["inclusionai/ling-3.0-flash", "ling-3.0-flash"]]) expect(normalizeLabel(l), l).toMatchObject({ modelId: id });
+  });
   it("files Cohere's Command and AI21's Jamba under their labs, with the ids Artificial Analysis gave them", () => {
     for (const [label, id, lab] of [["Command A", "aa-command-a", "cohere"], ["Command R", "aa-command-r-03-2024", "cohere"], ["Command R+", "aa-command-r-plus-04-2024", "cohere"], ["Jamba 1.5 Large", "aa-jamba-1-5-large", "ai21"], ["Jamba 1.6 Mini", "aa-jamba-1-6-mini", "ai21"]])
       expect(normalizeLabel(label), label).toMatchObject({ modelId: id, labId: lab });
@@ -250,5 +259,24 @@ describe("labs hiding in other", () => {
   });
   it("leaves a model nobody can place under other, never a guessed lab", () => {
     for (const label of ["AlephProver", "Aristotle"]) expect(normalizeLabel(label), label).toMatchObject({ ok: true, labId: "other" });
+  });
+});
+
+describe("inferredEffort", () => {
+  it.each([
+    ["Gemini 4 Neon", "xhigh"], ["Gemini 4 Hydrogen", "xhigh"], ["Gemini 4 Helium", "xhigh"],
+    ["Gemini 4 Carbon", "high"], ["Gemini 4 Argon", "high"], ["Claude Opus 5.5", "max"],
+  ])("uses the highest supported effort seen for a bare %s label", (label, expected) => {
+    const n = normalizeLabel(label);
+    if (!n.ok) throw new Error(label);
+    expect(n.effort).toBeUndefined();
+    expect(inferredEffort(n.modelId, new Set(["high", "xhigh", "max", "persistent"]))).toBe(expected);
+  });
+
+  it("never invents an unseen setting or infers persistent", () => {
+    expect(inferredEffort("gemini-4-neon", new Set(["medium", "max"]))).toBe("medium");
+    expect(inferredEffort("gemini-4", new Set(["none", "minimal", "xhigh", "max"]))).toBe("default");
+    expect(inferredEffort("other", new Set(["persistent"]))).toBe("default");
+    expect(inferredEffort("other", undefined)).toBe("default");
   });
 });

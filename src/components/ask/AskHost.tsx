@@ -19,6 +19,8 @@ const DRAFT_KEY = "priors:ask-draft", DRAFT_LIFE = 30 * 60_000;
 export function AskHost() {
   const { isSignedIn } = useAuth(), early = useRef<string | null>(null), [open, setOpen] = useState(false), [signal, setSignal] = useState<AskSignal | null>(null);
   useEffect(() => {
+    // Closed with the mouse or by picking a result: the keys belong to the page again.
+    if (!open) early.current = null;
     const show = (more: Omit<AskSignal, "n"> = {}) => { early.current = more.text ?? "";  setSignal((s) => ({ n: (s?.n ?? 0) + 1, ...more })); setOpen(true); };
     const event = (e: Event) => show({ text: (e as CustomEvent<string | undefined>).detail });
     const act = (e: Event) => setSignal((s) => ({ n: (s?.n ?? 0) + 1, command: (e as CustomEvent<Command>).detail }));

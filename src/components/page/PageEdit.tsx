@@ -23,21 +23,26 @@ const SOCIAL_STUBS = ["https://", "https://x.com/", "https://github.com/", "http
 /** Saves page edits a moment after they stop. Mounted only while the owner edits. */
 export function Autosave({ profile, onState }: { profile: Profile; onState: (s: SaveState) => void }) {
   const update = useMutation(api.profiles.update);
-  const first = useRef(true);
+  const first = useRef(true), pending = useRef<(() => void) | null>(null);
   const { displayName, bio, socials, indices, sections, theme } = profile;
   const key = JSON.stringify({ displayName, bio, socials, indices, sections, theme });
   useEffect(() => {
     if (first.current) { first.current = false; return; }
     onState("dirty");
-    const t = setTimeout(() => {
+    const save = () => {
+      pending.current = null;
       onState("saving");
       update({ patch: { displayName, bio, socials: socials?.filter((x) => x.url && !SOCIAL_STUBS.includes(x.url.trim())), indices: indices.map(storableIndex), sections, theme } })
         .then(() => { markPublished(); onState("saved"); })
         .catch((e) => { console.error("Page save failed", e); onState("error"); });
-    }, 900);
+    };
+    pending.current = save;
+    const t = setTimeout(save, 900);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
+  // Done pressed before the wait is over: the last edit is sent on the way out.
+  useEffect(() => () => pending.current?.(), []);
   return null;
 }
 

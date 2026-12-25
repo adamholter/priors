@@ -1,7 +1,7 @@
 /**
  * Andon Labs evals. Vending-Bench 2 and Blueprint-Bench 2 expose server-rendered tables
- * (VB2 expands via a "Show more" button). Vending-Bench Arena reports per-round dollar
- * balances in prose; Butter-Bench and Drone-Bench render chart-only leaderboards, so the
+ * (VB2 expands via a "Show more" button). Vending-Bench Arena's balances come from the same
+ * bundle as VB2's runs, or from each round's prose when it lacks one; Butter-Bench and Drone-Bench render chart-only leaderboards, so the
  * scraper measures bar heights / labeled point positions against the published axis.
  */
 import type { Page } from "playwright";
@@ -94,12 +94,15 @@ export function parseVb2Bundle(chunks: string[]): { days: number[]; runs: { name
   const runs: { name: string; balance: number[]; final: number }[] = [];
   const costs = new Map<string, { meanCost: number; runs: number; outputTokens?: number }>();
   const nums = (list: string) => list.split(",").map(Number).filter((x) => Number.isFinite(x));
+  // Since 2026-11-02 the runs are a JSON string in the bundle, with Vending-Bench 2's and each Arena round's under their own key.
+  const packed = bundleRuns(chunks).vb2;
+  if (packed) for (const [name, r] of Object.entries(packed)) if (r.time_series) runs.push({ name, balance: r.time_series, final: r.final_value });
   for (const js of chunks) {
     if (!days.length) { const g = /time_grid:\[([^\]]*)\]/.exec(js); if (g) days = nums(g[1]); }
-    for (const m of js.matchAll(/"([^"]+)":\{num_epochs:[^{}]*?time_series:\[([^\]]*)\][^{}]*?final_value:([-\d.e+]+)/g)) {
+    if (!packed) for (const m of js.matchAll(/"([^"]+)":\{num_epochs:[^{}]*?time_series:\[([^\]]*)\][^{}]*?final_value:([-\d.e+]+)/g)) {
       runs.push({ name: m[1], balance: nums(m[2]), final: Number(m[3]) });
     }
-    for (const m of js.matchAll(/"([^"]+)":\{(provider:"[^"]*",n:\d+,mean_cost:[^}]*)\}/g)) {
+    for (const m of js.matchAll(/"([^"]+)":\{(provider:["`][^"`]*["`],n:\d+,mean_cost:[^}]*)\}/g)) {
       const field = (k: string) => { const f = new RegExp(`(?:^|,)${k}:([\\d.e+]+)`).exec(m[2]); return f ? Number(f[1]) : undefined; };
       const meanCost = field("mean_cost"), runs = field("n"), outputTokens = field("avg_output_tokens");
       if (meanCost != null) costs.set(m[1], { meanCost, runs: runs ?? 0, ...(outputTokens != null ? { outputTokens } : {}) });
@@ -108,26 +111,47 @@ export function parseVb2Bundle(chunks: string[]): { days: number[]; runs: { name
   return { days, runs: runs.filter((r) => r.balance.length > 1), costs };
 }
 
+type BundleRun = { time_series?: number[]; final_value: number };
+/** Every group of runs the bundle holds: `vb2`, and one per Arena round (`arena-gpt55-release`). Empty when the page changes its format. */
+export function bundleRuns(chunks: string[]): Record<string, Record<string, BundleRun>> {
+  for (const js of chunks) {
+    const m = /JSON\.parse\(`(\{"vb2":[^`]*)`\)/.exec(js);
+    if (m) try { return JSON.parse(m[1]); } catch { /* not plain JSON any more: read as missing */ }
+  }
+  return {};
+}
+
 const MODELISH = /claude|gpt|gemini|grok|glm|kimi|qwen|deepseek|llama|mistral|minimax|ernie|nova|command|solar|opus|fable|sonnet|haiku|spark|muse|\bo[13]\b/i;
 const cleanArenaLabel = (s: string) => s.trim().replace(/^(?:the )?(?:newly released )/i, "").trim();
 
-async function scrapeRounds(page: Page): Promise<TableRow[]> {
-  const text = await page.evaluate(() => document.body.innerText);
-  const sections = text.split(/(?=Round #\d+)/).filter((s) => s.startsWith("Round #"));
+const runName = (s: string) => s.replace(/\s*\([^)]*\)\s*$/, "").trim();
+
+/**
+ * Each model's balance in the newest Arena round it played. The page lists rounds newest first, so the first figure for a name stands.
+ * A round's exact balances are the bundle's group with the same participants; a round without one is read from its text.
+ */
+export function parseRounds(text: string, groups: Record<string, Record<string, BundleRun>> = {}): TableRow[] {
   const latest = new Map<string, number>();
-  const put = (label: string, raw: string) => {
-    const name = cleanArenaLabel(label), v = num(raw);
-    if (v != null && v > 100 && MODELISH.test(name)) latest.set(name, v);
-  };
-  for (const s of sections) {
-    // "GPT-6 Astra won its first round with $12.4k" / "finished second with $7.0k"
-    for (const m of s.matchAll(/([A-Z][\w. -]*?)\s+(?:won|finished)\b[^$]{0,80}?with (\$[\d.,]+k?)\b/g)) put(m[1], m[2]);
-    // "ahead of GLM-5.3 ($7.8k)" / "behind GPT-5.6 Sol ($7.4k)"
-    for (const m of s.matchAll(/(?:ahead of|behind|past)\s+([A-Z][\w. -]{2,}?)\s*\((\$[\d.,]+k?)\)/g)) put(m[1], m[2]);
-    // "the $10.6k GPT-5.5 posted in Round #8"
-    for (const m of s.matchAll(/(\$[\d.,]+k?)\s+([A-Z][\w. -]{2,}?)\s+(?:posted|reached)\b/g)) put(m[2], m[1]);
+  const rounds = Object.entries(groups).filter(([id]) => id.startsWith("arena-")).map(([, runs]) => Object.entries(runs).map(([name, r]) => ({ name: runName(name), value: r.final_value })));
+  // A line that only mentions "Round #8" is not that round's section.
+  for (const s of text.split(/(?=^Round #\d+\s*$)/m).filter((s) => /^Round #\d+\s*\n/.test(s))) {
+    const played = (/Participants:\s*([^\n]+)/.exec(s)?.[1] ?? "").split(",").map((n) => runName(n.trim())).filter(Boolean).sort().join("|");
+    const exact = played && rounds.find((r) => r.map((x) => x.name).sort().join("|") === played);
+    const found = new Map<string, number>();
+    const put = (label: string, raw: string) => {
+      const name = cleanArenaLabel(label), v = num(raw);
+      if (v != null && v > 100 && MODELISH.test(name) && !found.has(name)) found.set(name, v);
+    };
+    if (exact) for (const r of exact) found.set(r.name, r.value);
+    else {
+      // "GPT-6 Astra won its first round with $12.4k" / "finished second with $7.0k" / "finished first with an average money balance of $16.0k"
+      for (const m of s.matchAll(/([A-Z][\w. -]*?)\s+(?:won|finished)\b[^$\n]{0,80}?(?:with|of) (\$[\d.,]+k?)(?![\w,])/g)) put(m[1], m[2]);
+      // "ahead of GLM-5.3 ($7.8k) and Claude Fable 5.1 ($5.7k)" / "behind GPT-5.6 Sol ($7.4k)"
+      for (const m of s.matchAll(/(?:ahead of|behind|past|\band)\s+([A-Z][\w. -]{2,}?)\s*\((\$[\d.,]+k?)\)/g)) put(m[1], m[2]);
+    }
+    for (const [name, v] of found) if (!latest.has(name)) latest.set(name, v);
   }
-  return [...latest.entries()].map(([label, value]) => ({ label, value }));
+  return [...latest].map(([label, value]) => ({ label, value }));
 }
 
 async function scrapeBars(page: Page): Promise<TableRow[]> {
@@ -198,17 +222,18 @@ const source: Source = {
       const rows: RawRow[] = [], series: RawSeries[] = [], notes: string[] = [], raw: Record<string, string> = {};
       const url = `${BASE}/${def.slug}`;
       try {
-        let scripts: string[] = [];
+        let scripts: string[] = [], chunks: string[] = [];
+        const readChunks = async () => { chunks = (await Promise.all(scripts.map((u) => ctx.fetchText(u).catch(() => "")))).filter((js) => /time_series"?:\[/.test(js) || js.includes("mean_cost:")); };
         const got = await ctx.withPage(url, async (page) => {
-          if (def.id === "vendingbench-2") scripts = await page.evaluate(() => performance.getEntriesByType("resource").map((e) => e.name).filter((n) => /\.js(\?|$)/.test(n)));
+          if (def.id === "vendingbench-2" || def.kind === "rounds") scripts = await page.evaluate(() => performance.getEntriesByType("resource").map((e) => e.name).filter((n) => /\.js(\?|$)/.test(n)));
           return def.kind === "table" ? scrapeTable(page, def)
-          : def.kind === "rounds" ? scrapeRounds(page)
+          : def.kind === "rounds" ? (await readChunks(), parseRounds(await page.evaluate(() => document.body.innerText), bundleRuns(chunks)))
           : def.kind === "bars" ? scrapeBars(page)
           : scrapePoints(page);
         });
         let bundle: ReturnType<typeof parseVb2Bundle> | undefined;
-        if (scripts.length) {
-          const chunks = (await Promise.all(scripts.map((u) => ctx.fetchText(u).catch(() => "")))).filter((js) => js.includes("time_series:[") || js.includes("mean_cost:"));
+        if (def.id === "vendingbench-2") {
+          await readChunks();
           bundle = parseVb2Bundle(chunks);
           for (const r of bundle.runs) {
             const { label, effort } = splitRunLabel(r.name);

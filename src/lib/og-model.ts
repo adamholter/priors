@@ -35,11 +35,11 @@ function rankingOf(snapshot: Snapshot, strictness?: number): Ranking {
 /** Every model's placement on each benchmark it has a result on: its best variant against every other variant's best. */
 function placesOf(snapshot: Snapshot): Field["places"] {
   const variants = new Map(snapshot.variants.map((v) => [v.id, v.modelId]));
-  const per = new Map<string, Map<string, number>>();
+  const per = new Map<string, Map<string, number>>(), lower = new Set(snapshot.benchmarks.filter((b) => b.higherIsBetter === false).map((b) => b.id));
   for (const o of snapshot.observations) {
     const base = o.variantId.split("~")[0], m = per.get(o.benchmarkId) ?? per.set(o.benchmarkId, new Map()).get(o.benchmarkId)!;
     const prev = m.get(base);
-    if (prev == null || o.value > prev) m.set(base, o.value);
+    if (prev == null || (lower.has(o.benchmarkId) ? o.value < prev : o.value > prev)) m.set(base, o.value);
   }
   const all = new Map<string, Place[]>();
   for (const b of snapshot.benchmarks) {

@@ -91,8 +91,12 @@ export function ringLabels(norm: RadarNorm): string[] {
   return norm === "score" ? ["25", "50", "75", "100"] : norm === "rank" ? ["p25", "p50", "p75", "top"] : [];
 }
 
+/** A peer estimate is a 0 to 100 score with no figure in the benchmark's own unit; only a percent board's scores are that already. */
+export const inOwnUnit = (p: RadarPoint, axis: Pick<RadarAxis, "unit">) => p.raw != null || axis.unit === "percent";
+
 export function formatValue(p: RadarPoint, axis: RadarAxis): string {
   if (p.value == null) return "no data";
+  if (!inOwnUnit(p, axis)) return `${p.value.toFixed(0)}/100`;
   const raw = p.raw ?? p.value;
   if (axis.unit === "percent") return `${raw.toFixed(1)}%`;
   if (axis.unit === "usd") return `$${raw.toFixed(2)}`;
