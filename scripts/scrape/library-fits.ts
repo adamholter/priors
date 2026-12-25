@@ -15,36 +15,52 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { createInterface } from "node:readline";
 import { gunzipSync, gzipSync } from "node:zlib";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { FocusId, Snapshot } from "../../src/data/types";
 import type { LibraryFit, MixLibrary } from "../../src/onboarding/library";
-import { fitPriors } from "../../src/onboarding/optimizer";
+import { fitPriors, type FitUpdate } from "../../src/onboarding/optimizer";
 
 export interface FitTarget { lineup: string[]; focus: FocusId; budget: number }
 interface Job { snapshotGz: string; library: MixLibrary; quality: Record<string, number>; known: LibraryFit[]; fingerprint: string }
 interface Result { i: number; fit?: LibraryFit; rechecked: boolean; log?: string }
 
-/** One target: re-check the stored fit first (a zero soft budget stops at verification), search only if it no longer holds. */
-async function fitOne(snapshot: Snapshot, job: Omit<Job, "snapshotGz">, t: FitTarget, found: LibraryFit[], scale: number): Promise<Omit<Result, "i">> {
-  const key = `${t.focus}|${t.lineup.join(",")}`;
-  const prior = job.known.filter((k) => k.focus === t.focus && k.lineup.join(",") === t.lineup.join(",")).sort((a, b) => b.fitScore - a.fitScore)[0];
+type JobData = Omit<Job, "snapshotGz">;
+const priorOf = (job: JobData, t: FitTarget) => job.known.filter((k) => k.focus === t.focus && k.lineup.join(",") === t.lineup.join(",")).sort((a, b) => b.fitScore - a.fitScore)[0];
+const holds = (done: FitUpdate, prior: LibraryFit) => done.exactMatch || done.fitScore >= prior.fitScore - 1.5;
+
+function resultOf(job: JobData, t: FitTarget, done: FitUpdate, rechecked: boolean): Omit<Result, "i"> {
+  const c = done.config;
+  const fit: LibraryFit = { lineup: t.lineup, focus: t.focus, weights: done.weights, fingerprint: job.fingerprint, settings: { strictness: c.strictness ?? 50, estimateMissing: c.estimateMissing, effortMatching: c.effortMatching ?? "calibrated" }, exact: done.exactMatch, fitScore: done.fitScore };
+  return { fit, rechecked, log: `fit ${`${t.focus}|${t.lineup.join(",")}`.slice(0, 60)}…: ${done.exactMatch ? "exact" : "approx"} ${Math.round(done.fitScore)}%` };
+}
+
+/** The stored fit scored on today's data, if it still holds: no search at all (both budgets zero), some 15 to 200 ms. */
+export async function recheck(snapshot: Snapshot, job: JobData, t: FitTarget): Promise<Omit<Result, "i"> | undefined> {
+  const prior = priorOf(job, t);
+  if (!prior) return undefined;
+  const done = await fitPriors(snapshot, t.lineup, () => {}, job.quality, 0, { baseline: t.lineup }, { focus: t.focus, library: job.library, extraFits: job.known, budgetMs: { soft: 0, hard: 0 } });
+  return holds(done, prior) ? resultOf(job, t, done, true) : undefined;
+}
+
+/** One target whose stored fit is missing or no longer holds: polish the stored one for up to 8 s, and search if that is not enough. */
+async function fitOne(snapshot: Snapshot, job: JobData, t: FitTarget, found: LibraryFit[], scale: number): Promise<Omit<Result, "i">> {
+  const prior = priorOf(job, t);
   const run = (budget: { soft: number; hard: number }) => fitPriors(snapshot, t.lineup, () => {}, job.quality, 0, { baseline: t.lineup }, {
     focus: t.focus, library: job.library, extraFits: [...job.known, ...found], budgetMs: { soft: budget.soft * scale, hard: budget.hard * scale },
   });
   let done = prior ? await run({ soft: 0, hard: 8_000 }) : undefined;
   let rechecked = false;
-  if (done && (done.exactMatch || done.fitScore >= prior!.fitScore - 1.5)) rechecked = true;
+  if (done && holds(done, prior!)) rechecked = true;
   else done = await run({ soft: t.budget, hard: t.budget + 10_000 });
-  const c = done.config;
-  const fit: LibraryFit = { lineup: t.lineup, focus: t.focus, weights: done.weights, fingerprint: job.fingerprint, settings: { strictness: c.strictness ?? 50, estimateMissing: c.estimateMissing, effortMatching: c.effortMatching ?? "calibrated" }, exact: done.exactMatch, fitScore: done.fitScore };
-  return { fit, rechecked, log: `fit ${key.slice(0, 60)}…: ${done.exactMatch ? "exact" : "approx"} ${Math.round(done.fitScore)}%` };
+  return resultOf(job, t, done, rechecked);
 }
 
 /** Worker mode: `tsx scripts/scrape/library-fits.ts --worker`. */
 async function worker() {
   const scale = Number(process.env.FIT_BUDGET_SCALE) || 1;
   const lines = createInterface({ input: process.stdin });
-  let job: Omit<Job, "snapshotGz"> | undefined, snapshot: Snapshot | undefined;
+  let job: JobData | undefined, snapshot: Snapshot | undefined;
   const found: LibraryFit[] = [];
   const send = (o: unknown) => process.stdout.write(JSON.stringify(o) + "\n");
   for await (const line of lines) {
@@ -97,15 +113,37 @@ function prepareRemote(host: string, dir: string): Promise<boolean> {
   });
 }
 
-/** Run every target across the workers. Results come back in target order; a target no worker could fit is left out. */
-export async function fitInParallel(snapshot: Snapshot, job: Omit<Job, "snapshotGz">, targets: FitTarget[], log: (m: string) => void = console.log): Promise<{ fits: LibraryFit[]; rechecked: number; byWorker: Record<string, number> }> {
+function collect(targets: FitTarget[], results: Map<number, Result>, byWorker: Record<string, number>) {
+  const ordered = targets.map((_, i) => results.get(i)).filter((r): r is Result => !!r);
+  return { fits: ordered.flatMap((r) => (r.fit ? [r.fit] : [])), rechecked: ordered.filter((r) => r.rechecked).length, byWorker };
+}
+
+/** Bytes a new process can use without pushing others to swap. macOS counts cached files as used, so there only the setting decides. */
+function available(): number {
+  try { return Number(/^MemAvailable:\s+(\d+)/m.exec(readFileSync("/proc/meminfo", "utf8"))![1]) * 1024; } catch { return Infinity; }
+}
+/** PRIORS_FIT_LOCAL workers, fewer when that would leave under 1.5 GB of the machine's memory: six of them on a full adams-linux ran it out of memory four times in December. */
+export const localWorkers = (free = available()) => Math.max(1, Math.min(Number(process.env.PRIORS_FIT_LOCAL ?? 4), Math.floor((free - 1.5e9) / 400e6)));
+
+/** Run every target: stored fits that still hold are kept, the rest go to the workers. Results come back in target order; a target no worker could fit is left out. */
+export async function fitInParallel(snapshot: Snapshot, job: JobData, targets: FitTarget[], log: (m: string) => void = console.log): Promise<{ fits: LibraryFit[]; rechecked: number; byWorker: Record<string, number> }> {
   if (!targets.length) return { fits: [], rechecked: 0, byWorker: {} };
-  const jobLine = JSON.stringify({ ...job, snapshotGz: gzipSync(JSON.stringify(snapshot)).toString("base64") } satisfies Job) + "\n";
-  const tsx = path.resolve("node_modules/.bin/tsx"), self = path.resolve("scripts/scrape/library-fits.ts");
-  const nLocal = Math.max(1, Number(process.env.PRIORS_FIT_LOCAL ?? 4));
-  const queue = targets.map((target, i) => ({ i, target }));
   const results = new Map<number, Result>();
   const byWorker: Record<string, number> = {};
+  // Most stored fits still hold. They are checked here, in a second or two, so a worker (up to 400 MB each) starts only for the rest.
+  for (const [i, target] of targets.entries()) {
+    const kept = await recheck(snapshot, job, target).catch(() => undefined);
+    if (!kept) continue;
+    results.set(i, { i, ...kept });
+    byWorker.recheck = (byWorker.recheck ?? 0) + 1;
+    if (kept.log) log(kept.log);
+  }
+  const queue = targets.map((target, i) => ({ i, target })).filter(({ i }) => !results.has(i));
+  if (!queue.length) return collect(targets, results, byWorker);
+  const jobLine = JSON.stringify({ ...job, snapshotGz: gzipSync(JSON.stringify(snapshot)).toString("base64") } satisfies Job) + "\n";
+  const waiting = queue.length;
+  const tsx = path.resolve("node_modules/.bin/tsx"), self = path.resolve("scripts/scrape/library-fits.ts");
+  const nLocal = localWorkers();
   const lanes: Lane[] = [];
   let finish!: () => void;
   const allDone = new Promise<void>((r) => { finish = r; });
@@ -141,9 +179,9 @@ export async function fitInParallel(snapshot: Snapshot, job: Omit<Job, "snapshot
       tryFinish();
     });
   };
-  for (let k = 0; k < Math.min(nLocal, targets.length); k++) attach(startWorker(`local${k + 1}`, tsx, [self, "--worker"]));
+  for (let k = 0; k < Math.min(nLocal, waiting); k++) attach(startWorker(`local${k + 1}`, tsx, [self, "--worker"]));
   const host = process.env.PRIORS_FIT_REMOTE;
-  if (host && targets.length > nLocal) {
+  if (host && waiting > nLocal) {
     const dir = process.env.PRIORS_FIT_REMOTE_DIR ?? "priors-worker", n = Number(process.env.PRIORS_FIT_REMOTE_WORKERS ?? 3), scale = Number(process.env.PRIORS_FIT_REMOTE_SCALE ?? 2);
     void prepareRemote(host, dir).then((ok) => {
       if (!ok) { log(`fits: ${host} not available; local workers only`); return; }
@@ -155,8 +193,7 @@ export async function fitInParallel(snapshot: Snapshot, job: Omit<Job, "snapshot
   for (const l of lanes) { l.proc.stdin!.end(); if (!l.dead) l.proc.kill(); }
   // A remote still syncing or installing when the local workers finished is not waited for.
   for (const h of helpers) h.kill();
-  const ordered = targets.map((_, i) => results.get(i)).filter((r): r is Result => !!r);
-  return { fits: ordered.flatMap((r) => (r.fit ? [r.fit] : [])), rechecked: ordered.filter((r) => r.rechecked).length, byWorker };
+  return collect(targets, results, byWorker);
 }
 
 if (process.argv.includes("--worker")) worker().catch((e) => { console.error(e); process.exit(1); });

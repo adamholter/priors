@@ -76,7 +76,7 @@ export interface IndexConfig {
 
 export const DEFAULT_CUTOFF = 5;
 
-export function strictnessOf(config: IndexConfig): number {
+export function strictnessOf(config: Pick<IndexConfig, "strictness" | "cutoff">): number {
   return Math.min(100, Math.max(0, config.strictness ?? (config.cutoff <= 0 ? 100 : 50 * Math.log10(50 / config.cutoff))));
 }
 
@@ -381,7 +381,8 @@ function defaultHidden(rows: RankedVariant[], config: IndexConfig, costFocus: bo
   return superseded;
 }
 
-export function computeIndex(snapshot: Snapshot, asked: IndexConfig, view: ViewOptions = {}): IndexResult {
+/** `reuse`: pass one object to a run of calls that mostly change weights, and what weights cannot change is kept between them (see `poolFor`). */
+export function computeIndex(snapshot: Snapshot, asked: IndexConfig, view: ViewOptions = {}, reuse?: PoolReuse): IndexResult {
   const c = columnsOf(snapshot), config = onCurrentAA(snapshot, asked);
   const shares = sharesOf(c, config);
   if (!shares.length) return { config, benchmarks: [], ranked: [], excluded: [], candidateModelIds: [], autoHidden: [], estimated: [], costSource: costSourceOf(config.costSource), timeSource: timeSourceOf(snapshot, config.timeSource) };
@@ -393,7 +394,7 @@ export function computeIndex(snapshot: Snapshot, asked: IndexConfig, view: ViewO
     excluded: [], candidateModelIds: [],
   });
   const costSource = costSourceOf(config.costSource), detail = detailFor(costSource);
-  const ranked = rankVariants(c, config, shares, view, detail);
+  const ranked = rankVariants(c, config, shares, view, detail, reuse);
   const excluded = detail.excluded;
   let out = ordered(ranked, config);
   markFrontier(out);
@@ -484,20 +485,54 @@ class Nearest {
   }
 }
 
-function rankVariants(c: Columns, config: IndexConfig, shares: IndexResult["benchmarks"], view: ViewOptions, detail?: Detail): RankedVariant[] {
+// Config the pool never sees, so an edit to it keeps the pool. Any other field, and any added later, makes a new one.
+const NOT_IN_POOL = ["weights", "subscriptionPlans"] as const;
+type PoolConfig = Omit<IndexConfig, (typeof NOT_IN_POOL)[number]>;
+type Pool = ReturnType<typeof resolvePool>;
+/** The last pool a caller used, and a text copy of everything it was made from. Its owner decides how long it lives. */
+export interface PoolReuse { last?: { c: Columns; key: string; pool: Pool } }
+/**
+ * What a kept pool may hold, under 50 MB in all. A pool of more cells (45 bytes each) is not kept, so every call makes its own:
+ * that takes about 330 benchmarks with every model shown. Peer estimates past this many numbers (8 bytes each) are worked out again on every call.
+ */
+const KEEP_CELLS = 6e5, KEEP_NUMBERS = 1e6;
+
+/**
+ * The pool for these settings: `reuse`'s last one when only weights moved, else a new one. A benchmark reaching or leaving
+ * weight 0 changes `benchmarks`. Settings compare by content, so a list edited in place is a change too.
+ * Only for snapshots: the history walker refills one `Columns` in place, so `rankScores` takes no `reuse`.
+ */
+function poolFor(c: Columns, config: IndexConfig, benchmarks: Benchmark[], view: ViewOptions, detail: boolean, reuse?: PoolReuse): Pool {
+  const after = config.releasedAfter === undefined ? defaultReleasedAfter(c.date) : config.releasedAfter, peerMethod = view.peerMethod;
+  if (!reuse) return resolvePool(c, config, benchmarks, after, peerMethod, detail, false);
+  const seen: Partial<IndexConfig> & PoolConfig = { ...config };
+  for (const key of NOT_IN_POOL) delete seen[key];
+  // JSON writes NaN and the infinities as null.
+  const key = JSON.stringify([after, peerMethod, benchmarks.map((b) => b.id), seen], (_, v) => typeof v === "number" && !Number.isFinite(v) ? String(v) : v);
+  if (reuse.last?.c === c && reuse.last.key === key) return reuse.last.pool;
+  reuse.last = undefined; // never two at once
+  const pool = resolvePool(c, seen, benchmarks, after, peerMethod, detail, true);
+  if (pool.keep) reuse.last = { c, key, pool };
+  return pool;
+}
+
+/**
+ * Everything about an index that its weights do not decide: which variants are in the pool, their scores on each benchmark,
+ * and (when asked) the peer estimates for missing ones. It holds numbers only: each result writes its own `BenchValue`s from them.
+ */
+function resolvePool(c: Columns, config: PoolConfig, benchmarks: Benchmark[], after: string, peerMethod: ViewOptions["peerMethod"], detail: boolean, reused: boolean) {
   const { nb, at, value, flags, panelLog, harness, variants, models, vIndex, vModel, vRank, vSiblings, mLlm, mReleaseMs, mTier, idRank, family, pairable, panel } = c;
-  const S = shares.length, strictness = strictnessOf(config);
-  const shareBench = Int32Array.from(shares, (s) => c.benchIndex.get(s.benchmark.id)!), shareOf = Float64Array.from(shares, (s) => s.share);
+  const S = benchmarks.length, strictness = strictnessOf(config);
+  const shareBench = Int32Array.from(benchmarks, (b) => c.benchIndex.get(b.id)!);
 
   // pool: llm variants with at least one used benchmark value, passing filters
-  const after = config.releasedAfter === undefined ? defaultReleasedAfter(c.date) : config.releasedAfter;
   const allowed = new Uint8Array(models.length);
   for (let i = 0; i < models.length; i++) {
     const m = models[i];
     allowed[i] = mLlm[i] && !(config.labs?.length && !config.labs.includes(m.labId)) && !(after && m.releaseDate && m.releaseDate < after) ? 1 : 0;
   }
   const hidden = config.excludeModels?.length ? new Set(config.excludeModels) : undefined, only = config.onlyModels && new Set(config.onlyModels);
-  const candidateModels = detail && new Set<string>();
+  const candidateModels = detail ? new Set<string>() : undefined;
   const pooled = new Int32Array(variants.length);
   let P = 0;
   for (let pos = 0; pos < variants.length; pos++) {
@@ -510,14 +545,13 @@ function rankVariants(c: Columns, config: IndexConfig, shares: IndexResult["benc
     candidateModels?.add(modelId);
     if (!hidden?.has(modelId) && (!only || only.has(modelId))) pooled[P++] = pos;
   }
-  if (detail) detail.candidateModelIds = [...candidateModels!];
 
   // Resolve every cell: raw values per benchmark over the pool, then their normalizers.
-  const n = S * P;
+  const n = S * P, keep = reused && n <= KEEP_CELLS ? KEEP_NUMBERS : 0;
   const cell = new Uint8Array(n), raw = new Float64Array(n), norm = new Float64Array(n), observed = new Float64Array(n).fill(NaN);
-  const cellRow = detail && new Int32Array(n), cellBench = detail && new Int32Array(n), cellVariant = detail && new Int32Array(n), cellFactor = detail && new Float64Array(n);
-  const cellRoute = detail && new Map<number, EstimationRoute>(), cellEvidence = detail && new Map<number, number[]>();
-  const strict = Uint8Array.from(shares, (s) => config.effortMatching === "strict" || strictness === 100 || effortLocked(s.benchmark) ? 1 : 0);
+  const cellRow = detail ? new Int32Array(n) : undefined, cellBench = detail ? new Int32Array(n) : undefined, cellFactor = detail ? new Float64Array(n) : undefined;
+  const cellRoute = detail ? new Map<number, EstimationRoute>() : undefined, cellEvidence = detail ? new Map<number, string[]>() : undefined;
+  const strict = Uint8Array.from(benchmarks, (b) => config.effortMatching === "strict" || strictness === 100 || effortLocked(b) ? 1 : 0);
   // Effort pairs repeat across a variant's benchmarks, so the paired evidence is read once for each donor.
   const pairBench = new Int32Array(pairable.length), pairNum = new Float64Array(pairable.length), pairDen = new Float64Array(pairable.length);
   const minimumPairs = strictness >= 95 ? 3 : strictness >= 75 ? 2 : 1;
@@ -525,6 +559,7 @@ function rankVariants(c: Columns, config: IndexConfig, shares: IndexResult["benc
     const pos = pooled[pp], v = vIndex[pos];
     const to = vRank[pos] === DEFAULT_RANK ? -1 : vRank[pos];
     let pairDonor = -1, pairs = 0;
+    const names = new Map<number, string[]>(); // a donor's paired benchmarks, one list for all the cells that use them all
     for (let s = 0; s < S; s++) {
       const row = lookupEffort(c, shareBench[s], v, vRank[pos], vSiblings[pos], strict[s] === 1, strictness < 100);
       if (row < 0) continue;
@@ -553,19 +588,23 @@ function rankVariants(c: Columns, config: IndexConfig, shares: IndexResult["benc
         const adjusted = shrinkEffortFactor(top / bottom, count, to - was);
         if (adjusted === undefined) continue;
         factor = adjusted;
-        if (cellEvidence) { const list: number[] = []; for (let i = 0; i < pairs; i++) { const g = family[pairBench[i]]; if (g !== f1 && g !== f2) list.push(pairBench[i]); } cellEvidence.set(k, list); }
+        if (cellEvidence) {
+          let list = count === pairs ? names.get(donor) : undefined;
+          if (!list) { list = []; for (let i = 0; i < pairs; i++) { const g = family[pairBench[i]]; if (g !== f1 && g !== f2) list.push(c.benchIds[pairBench[i]]); } if (count === pairs) names.set(donor, list); }
+          cellEvidence.set(k, list);
+        }
       }
       cell[k] = CELL_PRESENT | (substituted || estimated ? CELL_SUBSTITUTED : 0) | (estimated ? CELL_ESTIMATED : 0)
         | ((estimated ? f & ROW_EFFORT : substituted) ? CELL_EFFORT : 0);
       raw[k] = route ? foundValue : value[row];
       norm[k] = factor;
-      if (detail) { cellRow![k] = row; cellBench![k] = from; cellVariant![k] = donor; cellFactor![k] = factor; if (route) cellRoute!.set(k, route); }
+      if (detail) { cellRow![k] = row; cellBench![k] = from; cellFactor![k] = factor; if (route) cellRoute!.set(k, route); }
     }
   }
-  const normalizers = shares.map((share, s) => {
+  const normalizers = benchmarks.map((b, s) => {
     const values: number[] = [];
     for (let k = s; k < n; k += S) if (cell[k]) values.push(raw[k]);
-    return makeNormalizer(share.benchmark, values);
+    return makeNormalizer(b, values);
   });
   for (let s = 0; s < S; s++) {
     const f = normalizers[s];
@@ -577,19 +616,16 @@ function rankVariants(c: Columns, config: IndexConfig, shares: IndexResult["benc
     }
   }
 
-  // A scoring method other than the average fits its curves once, over the pool. The default path never gets here.
-  const scoreBy = config.scoring && P ? methodScorer(config.scoring, { c, P, S, pooled, shareBench, shareOf, cell, norm, observed }) : undefined;
-  if (scoreBy && detail) detail.fit = scoreBy.fit;
-
   // Peer estimates. A missing cell has no observed value and no panel score of its own (either would have resolved), so what a
   // target shares with a peer does not depend on which benchmark is missing: it is worked out once per target.
   const window = 365 - strictness * 2.75, needShared = strictness >= 75 ? 3 : strictness >= 50 ? 2 : 1, needObserved = strictness >= 50 ? 2 : 1, minPanel = strictness >= 75 ? 10 : 8;
   let peers: Int32Array | undefined, peerCount = 0, mixShared: Int32Array, mixGap: Float64Array, mixOffset: Float64Array, panelNear: Float64Array, panelDist: Float64Array, panelRatio: Float64Array;
-  let panelFor = -1, panelCount = 0, poolLog: Float64Array | undefined;
+  let peersFor = -1, panelFor = -1, panelCount = 0, poolLog: Float64Array | undefined;
   const targetObserved = new Int32Array(S), targetPanelAt = new Int32Array(panel.length), targetPanelValue = new Float64Array(panel.length), targetPanelLog = new Float64Array(panel.length), ratios = new Float64Array(panel.length);
   let observedCount = 0;
   const preparePeers = (pp: number) => {
     if (!peers) { peers = new Int32Array(P); mixShared = new Int32Array(P); mixGap = new Float64Array(P); mixOffset = new Float64Array(P); panelNear = new Float64Array(P); panelDist = new Float64Array(P); panelRatio = new Float64Array(P); }
+    peersFor = pp; panelFor = -1;
     const tm = vModel[pooled[pp]], tMs = mReleaseMs[tm], tTier = mTier[tm];
     peerCount = 0;
     for (let q = 0; q < P; q++) {
@@ -666,7 +702,7 @@ function rankVariants(c: Columns, config: IndexConfig, shares: IndexResult["benc
     // Above moderate strictness a target needs real measured evidence of its own —
     // a single strong benchmark must not seed estimates across the whole mix.
     if (observedCount < needObserved) return false;
-    const b = shares[s].benchmark, usePanel = view.peerMethod !== "mix" && b.unit === "percent" && b.higherIsBetter;
+    const b = benchmarks[s], usePanel = peerMethod !== "mix" && b.unit === "percent" && b.higherIsBetter;
     if (usePanel && panelFor !== pp) preparePanel(pp);
     mix.n = byPanel.n = near.n = 0;
     for (let i = 0; i < peerCount; i++) {
@@ -695,21 +731,63 @@ function rankVariants(c: Columns, config: IndexConfig, shares: IndexResult["benc
     estimateValue = clamp(total, 0, 100);
     return true;
   };
-  const peerDetail = (value: number) => {
-    const methods = (mix.n ? 1 : 0) + (byPanel.n ? 1 : 0);
-    const guesses: { variantId: string; pred: number; weight: number }[] = [];
+  // Peer estimates are worked out when a ranked row first needs one: weights decide which rows clear the coverage floor. Each is a
+  // run of numbers in `kept`: the value, its range, how many donors, then each donor's pool position, value and weight, heaviest first.
+  // `keptAt` says where a cell's run starts, -1 for no estimate and 0 for not worked out. Past `keep` a run is overwritten by the next.
+  const kept: number[] = [0], keptAt = new Int32Array(keep ? n : 0);
+  let end = 1;
+  const keepEstimate = (): number => {
+    const methods = (mix.n ? 1 : 0) + (byPanel.n ? 1 : 0), donors: { q: number; pred: number; weight: number }[] = [];
+    let spread = 0;
     for (const [list, soft] of [[mix, 1], [byPanel, 0.05]] as const) {
-      if (!list.n) continue;
       let sum = 0;
       for (let i = 0; i < list.n; i++) sum += 1 / (soft + list.dist[i]);
-      for (let i = 0; i < list.n; i++) guesses.push({ variantId: variants[pooled[list.peer[i]]].id, pred: list.pred[i], weight: (1 / (soft + list.dist[i])) / sum / methods });
+      for (let i = 0; i < list.n; i++) {
+        const q = list.peer[i], pred = list.pred[i], weight = (1 / (soft + list.dist[i])) / sum / methods, both = donors.find((d) => d.q === q);
+        spread += weight * (pred - estimateValue) ** 2;
+        // A donor both methods chose is one donor: the second guess, and both weights.
+        if (both) { both.pred = pred; both.weight += weight; } else donors.push({ q, pred, weight });
+      }
     }
-    const sd = Math.sqrt(guesses.reduce((sum, g) => sum + g.weight * (g.pred - value) ** 2, 0));
-    const half = Math.max(1.5, 1.5 * sd);
-    const byVariant = new Map<string, PeerDonor>();
-    for (const g of guesses) { const prev = byVariant.get(g.variantId); byVariant.set(g.variantId, { variantId: g.variantId, value: g.pred, weight: (prev?.weight ?? 0) + g.weight }); }
-    return { range: [clamp(value - half, 0, 100), clamp(value + half, 0, 100)] as [number, number], donors: [...byVariant.values()].sort((x, y) => y.weight - x.weight) };
+    const half = Math.max(1.5, 1.5 * Math.sqrt(spread));
+    let i = end;
+    kept[i++] = estimateValue; kept[i++] = clamp(estimateValue - half, 0, 100); kept[i++] = clamp(estimateValue + half, 0, 100); kept[i++] = donors.length;
+    for (const d of donors.sort((x, y) => y.weight - x.weight)) { kept[i++] = d.q; kept[i++] = d.pred; kept[i++] = d.weight; }
+    return i;
   };
+  /** Where in `kept` a missing cell's estimate is, or -1 when too few peers can give one. Read it before asking for the next. */
+  const peerRun = (pp: number, s: number): number => {
+    const k = pp * S + s;
+    if (keep && keptAt[k]) return keptAt[k];
+    if (peersFor !== pp) preparePeers(pp);
+    if (!estimate(pp, s)) { if (keep) keptAt[k] = -1; return -1; }
+    if (!detail) { kept[0] = estimateValue; return 0; }
+    const run = end, next = keepEstimate();
+    if (next <= keep) { keptAt[k] = run; end = next; }
+    return run;
+  };
+  /** A new `BenchValue` for a present cell, or for the estimate `peerRun` found. */
+  const written = (pp: number, s: number, run?: number): BenchValue => {
+    const k = pp * S + s, benchmarkId = benchmarks[s].id;
+    if (run !== undefined) {
+      const donors: PeerDonor[] = [];
+      for (let d = 0, i = run + 4; d < kept[run + 3]; d++, i += 3) donors.push({ variantId: variants[pooled[kept[i]]].id, value: kept[i + 1], weight: kept[i + 2] });
+      return { benchmarkId, value: kept[run], estimated: true, estimateKind: "peer", estimateRange: [kept[run + 1], kept[run + 2]], donors };
+    }
+    return benchValue(c, benchmarkId, cell[k], norm[k], raw[k], cellRow![k], cellBench![k], cellFactor![k], cellRoute!.get(k), cellEvidence!.get(k), variants[pooled[pp]].id);
+  };
+  return { keep, P, pooled, shareBench, cell, raw, norm, observed, cellRow, candidateModelIds: candidateModels ? [...candidateModels] : [], kept, peerRun, written };
+}
+
+function rankVariants(c: Columns, config: IndexConfig, shares: IndexResult["benchmarks"], view: ViewOptions, detail?: Detail, reuse?: PoolReuse): RankedVariant[] {
+  const { nb, at, value, variants, models, vIndex, vModel } = c;
+  const S = shares.length, strictness = strictnessOf(config), shareOf = Float64Array.from(shares, (s) => s.share);
+  const { P, pooled, shareBench, cell, raw, norm, observed, cellRow, candidateModelIds, kept, peerRun, written } = poolFor(c, config, shares.map((s) => s.benchmark), view, !!detail, reuse);
+  if (detail) detail.candidateModelIds = [...candidateModelIds];
+
+  // A scoring method other than the average fits its curves once, over the pool. The default path never gets here.
+  const scoreBy = config.scoring && P ? methodScorer(config.scoring, { c, P, S, pooled, shareBench, shareOf, cell, norm, observed }) : undefined;
+  if (scoreBy && detail) detail.fit = scoreBy.fit;
 
   // eligibility: explicit required gates first, then the measured-coverage floor —
   // a variant is ranked only when observed or effort-substituted values cover at
@@ -736,20 +814,18 @@ function rankVariants(c: Columns, config: IndexConfig, shares: IndexResult["benc
     }
 
     const values: BenchValue[] = [];
-    let num = 0, den = 0, covered = 0, prepared = false;
+    let num = 0, den = 0, covered = 0;
     for (let s = 0; s < S; s++) {
       const k = t0 + s, f = cell[k], share = shareOf[s];
       if (f) {
-        const substituted = (f & CELL_SUBSTITUTED) !== 0;
-        if (detail) values.push(benchValue(c, shares[s].benchmark.id, f, norm[k], raw[k], cellRow![k], cellBench![k], cellVariant![k] !== vi, cellFactor![k], cellRoute!.size ? cellRoute!.get(k) : undefined, cellEvidence!.size ? cellEvidence!.get(k) : undefined, v.id));
-        num += norm[k] * share; den += share; if (!substituted) covered += share; continue;
+        if (detail) values.push(written(pp, s));
+        num += norm[k] * share; den += share; if (!(f & CELL_SUBSTITUTED)) covered += share; continue;
       }
       if (!config.estimateMissing || strictness === 100) continue; // renormalize: just skip
-      if (!prepared) { preparePeers(pp); prepared = true; }
-      if (estimate(pp, s)) {
-        if (detail) { const { range, donors } = peerDetail(estimateValue); values.push({ benchmarkId: shares[s].benchmark.id, value: estimateValue, estimated: true, estimateKind: "peer", estimateRange: range, donors }); }
-        num += estimateValue * share; den += share;
-      }
+      const run = peerRun(pp, s);
+      if (run < 0) continue;
+      if (detail) values.push(written(pp, s, run));
+      num += kept[run] * share; den += share;
     }
     if (den <= 0) continue;
     const model = models[vModel[pos]];
@@ -798,17 +874,15 @@ function fittedEffort(o: Observation): RankedVariant["effortFit"] {
 }
 
 /** A resolved cell as the charts and the model detail read it. */
-function benchValue(c: Columns, benchmarkId: string, f: number, normalized: number, raw: number, row: number, from: number, substituted: boolean, factor: number, route: EstimationRoute | undefined, evidence: number[] | undefined, variantId: string): BenchValue {
+function benchValue(c: Columns, benchmarkId: string, f: number, normalized: number, raw: number, row: number, from: number, factor: number, route: EstimationRoute | undefined, evidence: string[] | undefined, variantId: string): BenchValue {
   const o = c.rows[row], explicit = o.details?.priorsEstimate as { sourceBenchmarkId?: string; sourceVariantId?: string; evidence?: string[] } | undefined;
-  const estimated = (f & CELL_ESTIMATED) !== 0, rf = c.flags[row];
+  const estimated = (f & CELL_ESTIMATED) !== 0, rf = c.flags[row], substituted = factor === factor; // only another effort's score is converted
   const kind: BenchValue["estimateKind"] = estimated ? (rf & ROW_EFFORT ? "effort" : rf & ROW_PERFORMANCE ? "performance" : "calibrated-fallback") : substituted ? "effort" : undefined;
   const found = route ? [route.evidenceId, ...(route.variantFactors?.[variantId] == null ? [] : ["Release-specific paired calibration"]), ...(route.pairedCount == null ? [] : [`${route.pairedCount} paired configurations`])]
     : substituted ? undefined : explicit?.evidence ?? (rf & ROW_ASSUMED_TOP ? ["Real Index Top-effort assumption; native effort not published"] : undefined);
-  const list = found ? [...found] : [];
-  if (evidence) for (const b of evidence) list.push(c.benchIds[b]);
   return {
     benchmarkId, from: explicit?.sourceBenchmarkId ?? c.benchIds[from], sourceVariantId: explicit?.sourceVariantId ?? o.variantId, sourceUrl: o.sourceUrl,
-    substituted: (f & CELL_SUBSTITUTED) !== 0, estimateKind: kind, ...(factor === factor ? { effortFactor: factor } : {}), evidence: list, value: normalized,
+    substituted: (f & CELL_SUBSTITUTED) !== 0, estimateKind: kind, ...(factor === factor ? { effortFactor: factor } : {}), evidence: evidence ? evidence.slice() : found ? found.slice() : [], value: normalized,
     ...(explicit || kind === "calibrated-fallback" ? {} : { raw }), estimated: (f & CELL_SUBSTITUTED) !== 0,
   };
 }
