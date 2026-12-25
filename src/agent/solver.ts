@@ -93,13 +93,15 @@ export type Surrogate = {
   col(id: string): Col | undefined;
 };
 
-const surrogateCache = new Map<string, Surrogate>();
+/** Keyed by the snapshot object, so a replaced snapshot is freed and one with a page's imports merged in (same date and version) never shares another's columns. */
+const surrogateCache = new WeakMap<Snapshot, Map<string, Surrogate>>();
 /** Settings that change single-benchmark columns; weights don't. */
-const settingsKey = (snapshot: Snapshot, c: IndexConfig) => JSON.stringify([snapshot.date, snapshot.generatedAt, c.strictness, c.cutoff, c.estimateMissing, c.effortMatching, c.releasedAfter, c.labs, c.excludeModels, c.onlyModels]);
+const settingsKey = (c: IndexConfig) => JSON.stringify([c.strictness, c.cutoff, c.estimateMissing, c.effortMatching, c.releasedAfter, c.labs, c.excludeModels, c.onlyModels, c.scoring]);
 
 export function surrogate(snapshot: Snapshot, base: IndexConfig): Surrogate {
-  const key = settingsKey(snapshot, base);
-  const hit = surrogateCache.get(key);
+  let bySettings = surrogateCache.get(snapshot);
+  if (!bySettings) surrogateCache.set(snapshot, bySettings = new Map());
+  const key = settingsKey(base), hit = bySettings.get(key);
   if (hit) return hit;
   // Every variant the full pool can rank, in a stable order.
   const pool = computeIndex(snapshot, { ...base, weights: Object.fromEntries(addable(snapshot).map((id) => [id, 1])), required: [], strictness: 0, estimateMissing: false, variants: "all" });
@@ -115,8 +117,8 @@ export function surrogate(snapshot: Snapshot, base: IndexConfig): Surrogate {
   };
   const s: Surrogate = { variants, models: [...new Set(variants.map((v) => v.modelId))], cols, floor: minMeasuredShare(base), col: (id) => cols.get(id) ?? (snapshot.benchmarks.some((b) => b.id === id) ? build(id) : undefined) };
   for (const id of Object.keys(base.weights)) s.col(id);
-  surrogateCache.set(key, s);
-  if (surrogateCache.size > 12) surrogateCache.delete(surrogateCache.keys().next().value!);
+  bySettings.set(key, s);
+  if (bySettings.size > 12) bySettings.delete(bySettings.keys().next().value!);
   return s;
 }
 
