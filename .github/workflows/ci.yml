@@ -16,11 +16,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
+      - uses: ./.github/actions/setup
       - run: npm run ci
       # The checks above type-check with tsc-rs (a Rust port, ~20x faster); the reference compiler stays the backstop here.
       - run: npm run check:types:tsc
@@ -30,11 +26,23 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: ./.github/actions/setup
+      # The checks run headless, so only the headless shell is needed. The runner image has its system libraries already:
+      # apt and the full Chrome were most of this step, and one slow mirror took it to 412 s.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
+          path: ~/.cache/ms-playwright
+          key: playwright-shell-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --only-shell chromium
+      # `npm run build` digests every dated snapshot first, ~35 s from nothing. The key names all the code a digest comes from
+      # (the digests' own key, in scripts/scrape/history-archive.ts, lists only part of it): when that changes, every day is
+      # digested again; when only the snapshots do, just the new days are.
+      - id: digest-code
+        run: echo "hash=${{ hashFiles('src/data/**/*.ts', '!src/data/**/*.test.ts', 'src/lib/history-archive.ts', 'scripts/scrape/retain-catalog.ts', 'scripts/scrape/history-archive.ts') }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: data/raw/history-digests
+          key: history-digests-${{ steps.digest-code.outputs.hash }}-${{ hashFiles('data/snapshots/*.json.gz') }}
+          restore-keys: history-digests-${{ steps.digest-code.outputs.hash }}-
       - run: npm run build
       - run: npm run e2e

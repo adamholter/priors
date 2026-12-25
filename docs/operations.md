@@ -26,6 +26,7 @@ Cloudflare serves static assets at their exact paths. Keep `html_handling` and `
 ## Checks and deploys
 
 - CI has read-only repository access. Both workflows pin actions to commit hashes and leave checkout credentials out of the working tree. For action upgrades, verify the release commit in the publisher's repository and update both workflows.
+- **CI restores what it would otherwise rebuild**: `node_modules` (`.github/actions/setup`, keyed by the lockfile, saved right after `npm ci`), Playwright's headless shell, and the history digests `npm run build` parses. Each step still runs and fills in whatever the cache lacks, so a lost cache makes a run slower, never different.
 - Changes to the npm manifest or lockfile run `npm audit --package-lock-only --ignore-scripts --audit-level=high` on GitHub for production and development packages. Review the full report with `npm audit`. The Terser override keeps the Cloudflare minifier and Vite on the same patched release.
 
 - `npm run ci` runs `next typegen`, Vitest, `tsc` (including `convex/`) and ESLint. `npm run validate` adds a production build.
