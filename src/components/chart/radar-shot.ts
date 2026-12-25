@@ -1,5 +1,5 @@
 import { attrSafe, escapeSvg as esc } from "./export-frame";
-import { formatValue, type RadarAxis } from "./radar-data";
+import { formatValue, inOwnUnit, type RadarAxis } from "./radar-data";
 import { radarLabels, textWidth, wrapText } from "./radar-labels";
 import { radarSvg, type RadarSeries, type RadarSvgPalette } from "./radar-view";
 
@@ -57,7 +57,7 @@ const NAME = 11, VALUE = 10.5, HEAD = 12.5, HEAD_LINE = 15, ROW = 15, GAPX = 20,
 /** One block per benchmark, every model's bar named and valued, in as many columns as give the largest text that fits. */
 export function fitBars(axes: RadarAxis[], given: RadarSeries[], colors: Pick<RadarSvgPalette, "ink" | "grey">, width: number, height: number): string {
   const series = safeColors(given), pal = attrSafe({ ink: colors.ink, grey: colors.grey });
-  const blocks = axes.map((axis, i) => ({ axis, bars: series.flatMap((s) => { const p = s.points[i]; return p?.value == null ? [] : [{ s, p, size: Math.max(0, p.raw ?? p.value), text: formatValue(p, axis).replace(/\.0%$/, "%") }]; }).sort((a, b) => b.p.value! - a.p.value! || a.s.name.localeCompare(b.s.name)) }));
+  const blocks = axes.map((axis, i) => ({ axis, bars: series.flatMap((s) => { const p = s.points[i]; return p?.value == null || !inOwnUnit(p, axis) ? [] : [{ s, p, size: Math.max(0, p.raw ?? p.value), text: formatValue(p, axis).replace(/\.0%$/, "%") }]; }).sort((a, b) => b.p.value! - a.p.value! || a.s.name.localeCompare(b.s.name)) }));
   const nameW = Math.max(0, ...series.map((s) => textWidth(s.name, NAME))) + 8, valueW = Math.max(0, ...blocks.flatMap((b) => b.bars.map((x) => textWidth(x.text, VALUE) * 1.08))) + 6;
   const lay = (k: number, cols: number) => {
     const w = width / k, col = (w - GAPX * (cols - 1)) / cols;

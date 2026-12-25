@@ -4,7 +4,7 @@ import { fitBars, fitRadar, labelsTouch } from "./radar-shot";
 import { RADAR_PALETTES, type RadarSeries } from "./radar-view";
 
 const names = ["FrontierCode 2.0-AA", "Terminal-Bench v4.1-AA", "AutomationBench-AA", "AA-Briefcase v1.1", "GDP.pdf", "Terminal-Bench-Science-AA", "CritPt v2 Hard Subset", "AA-Omniscience v1.1 Accuracy", "HLE-Diamond", "AA-Omniscience v1.1 Non-hallucination"];
-const axes = names.map((name, i) => ({ id: `b${i}`, name, label: name, share: 10, unit: "%" })) as unknown as RadarAxis[];
+const axes = names.map((name, i) => ({ id: `b${i}`, name, label: name, share: 10, unit: "percent" })) as unknown as RadarAxis[];
 const series: RadarSeries[] = ["Fable 5.2", "GPT-6.2 Astra", "Gemini 4 Neon", "Gemini 4 Carbon"].map((name, k) => ({ id: name, name, color: `c${k}`, points: names.map((_, i) => ({ value: 40 + ((i * 7 + k * 11) % 50), r: 0.3 + ((i + k) % 7) / 10, estimated: false })) }));
 const pal = RADAR_PALETTES.light;
 /** Every text's box in the sheet's own units, after the sheet's scale. */

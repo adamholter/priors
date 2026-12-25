@@ -44,6 +44,7 @@ export function announce(lines: string[], unknown: string[], file: string): stri
   const fresh = (l: string) => !seen.has(l) && !add.includes(l);
   // Sources announce benchmarks the publisher added that Priors does not read yet.
   for (const l of [...new Set(lines.filter((x) => x.startsWith("NEW_BENCHMARK ")))].sort()) if (fresh(l)) { add.push(l); notes.push(`New benchmark to add: ${l.slice("NEW_BENCHMARK ".length).replace(/"/g, "")}`); }
+  for (const l of [...new Set(lines.filter((x) => x.startsWith("LOST_SERIES ")).map((x) => x.split(":")[0]))].sort()) if (fresh(l)) { add.push(l); notes.push(`Priors: ${l.slice("LOST_SERIES ".length)} stopped returning its curves — the publisher changed its page`); }
   // A label filed under a model it may not be: a new model hiding under an old one, so check normalize.ts.
   const merged = [...new Set(lines.filter((x) => x.startsWith("MERGED_LABELS ")))].sort();
   if (!seen.has("MERGED_LABELS_BASELINE")) { if (merged.length) add.push(...merged.filter(fresh), "MERGED_LABELS_BASELINE"); }

@@ -7,7 +7,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { profileByToken, sha256 } from "./agentToken";
 
 const HANDLE = /^[a-z0-9][a-z0-9-]{1,29}$/;
-const RESERVED = new Set(["sign-in", "sign-up", "api", "skill", "cli", "mcp", "install", "import", "me", "og", "about", "admin", "priors", "u", "settings", "privacy", "terms", "builder", "claim", "models", "explore", "rank", "compare", "3d", "support", "lab", "history", "model-finder", "ingest", "tools", "request", "benchmarks", "labs", "sitemap"]);
+const RESERVED = new Set(["sign-in", "sign-up", "api", "skill", "cli", "mcp", "install", "import", "me", "og", "about", "admin", "priors", "u", "settings", "privacy", "terms", "builder", "claim", "models", "explore", "rank", "compare", "3d", "support", "lab", "history", "model-finder", "ingest", "tools", "request", "benchmarks", "labs", "sitemap", "subsidies", "subscriptions", "priorsbench", "methods", "leaderboard", "model", "benchmark"]);
 
 async function me(ctx: QueryCtx | MutationCtx) {
   const identity = await ctx.auth.getUserIdentity();

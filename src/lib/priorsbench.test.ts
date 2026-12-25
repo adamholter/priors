@@ -38,11 +38,19 @@ describe("PriorsBench", () => {
     const ids = ["a", "b", "c", "d", "e"], known = (id: string) => id !== "gone";
     const rankings = Array.from({ length: 170 }, (_, i) => ({ lineup: [...ids.slice(i % 5), ...ids.slice(0, i % 3), "gone"], focus: i % 4 ? "general" : "knowledge", createdAt: now - (i < 100 ? 1 : i % 40) * DAY - i * 60_000 }));
     expect(rate(rankings, { asOf: now, known, bootstrap: 20 }).map((r) => [r.modelId, r.rating, r.ci, r.rankings, r.weight])).toEqual([
-      ["c", 1156, [1102.9, 1217.8], 56, 41.6], ["d", 1041.3, [1003.7, 1096.8], 76, 56.3], ["b", 1024.3, [883.9, 1109.7], 56, 41.4], ["a", 891.8, [810.8, 987], 70, 51.7], ["e", 886.6, [827.6, 948.6], 90, 66.7],
+      ["c", 1156.6, [1102.8, 1219.7], 56, 41.6], ["d", 1041.9, [1004.1, 1098.8], 76, 56.3], ["b", 1024.9, [884.7, 1110.9], 56, 41.4], ["a", 892.3, [812.7, 987.4], 70, 51.7], ["e", 887.2, [828.8, 949.4], 90, 66.7],
     ]);
     expect(history(rankings, { now, known, stepDays: 14 }).map((d) => d.ratings.map((r) => `${r.modelId} ${r.rating}`).join(", "))).toEqual([
-      "", "c 1139.7, b 1043.2, d 1028.1, a 901.1, e 889", "c 1142.1, d 1031.7, b 1028.3, a 909.5, e 890.1", "c 1156, d 1041.3, b 1024.3, a 891.8, e 886.6",
+      "", "c 1139.7, b 1043.2, d 1028.1, a 901.1, e 889.1", "c 1142.2, d 1031.8, b 1028.4, a 909.6, e 890.2", "c 1156.6, d 1041.9, b 1024.9, a 892.3, e 887.2",
     ]);
+  });
+  it("rates until settled: every model's expected wins match its own, even in a long one-sided chain", () => {
+    const ids = Array.from({ length: 40 }, (_, i) => `m${i}`);
+    const rankings = Array.from({ length: 1500 }, (_, i) => { const a = i % 37; return { lineup: i % 6 ? ids.slice(a, a + 4) : ids.slice(a, a + 4).reverse(), focus: "general", createdAt: now - (i % 25) * DAY - i }; });
+    const r = rate(rankings, { asOf: now });
+    expect(r.map((x) => x.modelId)).toEqual(ids);
+    // The virtual games are the only pull toward 1000, so their results have to balance out at half.
+    expect(r.reduce((t, x) => t + eloExpected(x.rating, 1000), 0) / r.length).toBeCloseTo(0.5, 3);
   });
   it("counts head-to-head placements, votes and rank bands", () => {
     const rankings = [{ lineup: ["a", "b", "c"], focus: "general", createdAt: now - DAY }, { lineup: ["b", "a"], focus: "knowledge", createdAt: now - 2 * DAY }];
