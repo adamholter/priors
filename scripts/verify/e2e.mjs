@@ -9,7 +9,8 @@
  * groups together always cover all six. LANES is ordered so that two groups take about the same time.
  */
 import { spawn } from "node:child_process";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
 /** What Vercel packs into a route's function. It refuses one over 250 MB, and the daily snapshots once came to 190 MB of every route. */
@@ -36,13 +37,16 @@ const run = (script, tag, env = {}) => new Promise((resolve) => {
 });
 const SHARDS = Math.max(1, Number(process.env.E2E_SHARDS ?? 3));
 const interactions = (i, n) => ["scripts/verify/interactions.mjs", n > 1 ? `interactions ${i}/${n}` : "interactions", n > 1 ? { SHARD: `${i}/${n}` } : {}];
+// Empty at the start of each run: a shard claims a check by making a folder here (interactions.mjs), so a free one takes the next.
+// Only for one machine: the groups of E2E_GROUP run on different runners, so their shards are dealt a fixed share.
+const CLAIMS = mkdtempSync(path.join(tmpdir(), "priors-e2e-"));
 const smoke = (part) => ["scripts/verify/smoke.mjs", `smoke ${part}`, { SMOKE_PART: part }];
 const LANES = [smoke("onboarding"), smoke("routes"), interactions(3, 4), interactions(2, 4), interactions(1, 4), interactions(0, 4)];
 const [GROUP, GROUPS] = (process.env.E2E_GROUP ?? "0/0").split("/").map(Number);
 if (process.env.E2E_GROUP && !(GROUP >= 1 && GROUP <= GROUPS && GROUPS <= LANES.length)) { console.error(`E2E_GROUP must be i/n with 1 <= i <= n <= ${LANES.length}, not ${process.env.E2E_GROUP}`); process.exit(2); }
 const lanes = GROUPS
   ? LANES.filter((_, i) => i % GROUPS === GROUP - 1)
-  : [["scripts/verify/smoke.mjs", "smoke", {}], ...Array.from({ length: SHARDS }, (_, i) => interactions(i, SHARDS))];
+  : [["scripts/verify/smoke.mjs", "smoke", {}], ...Array.from({ length: SHARDS }, (_, i) => { const [script, tag, env] = interactions(i, SHARDS); return [script, tag, { ...env, CLAIMS }]; })];
 
 // Next's own bin, not npx, so the kill reaches the server itself; and SIGKILL, because on SIGTERM it waited 5 s for idle connections.
 const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", PORT], { stdio: ["ignore", "inherit", "inherit"] });
