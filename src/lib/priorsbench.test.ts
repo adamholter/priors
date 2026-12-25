@@ -63,7 +63,7 @@ describe("PriorsBench", () => {
     expect(bands.get("c")).toEqual([3, 3]);
   });
 
-  it("builds full-model history, compact bidirectional h2h, daily activity, and explore helpers", () => {
+  it("builds full-model history, compact bidirectional h2h, daily activity, and explore helpers", async () => {
     const ids = Array.from({ length: 12 }, (_, i) => `m${i + 1}`);
     const snap = {
       date: "2026-11-22", generatedAt: "2026-11-22T00:00:00Z", sources: [], benchmarks: [], variants: [], observations: [],
@@ -74,7 +74,7 @@ describe("PriorsBench", () => {
       ...many(ids, 20, now - 40 * DAY, "capabilities"),
       ...many([...ids].reverse().slice(0, 6).concat(ids.slice(0, 6)), 12, now - 14 * DAY, "capabilities"),
     ];
-    const board = buildBoard(rankings, snap, now);
+    const board = await buildBoard(rankings, snap, now);
     const all = board.views[0];
     // Every rated model (all 12, not capped at 10) is in both history and h2h.
     expect(all.rows).toHaveLength(12);
