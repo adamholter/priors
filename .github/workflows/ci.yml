@@ -58,8 +58,8 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-shell-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --only-shell chromium
-      # `npm run build` digests every dated snapshot first, ~35 s from nothing. The key names all the code a digest comes from
-      # (the digests' own key, in scripts/scrape/history-archive.ts, lists only part of it): when that changes, every day is
+      # `npm run build` digests every dated snapshot first, ~35 s from nothing. The key names all the code a digest comes from,
+      # like the digests' own key in scripts/scrape/history-archive.ts: when that changes, every day is
       # digested again; when only the snapshots do, just the new days are.
       - id: digest-code
         run: echo "hash=${{ hashFiles('src/data/**/*.ts', '!src/data/**/*.test.ts', 'src/lib/history-archive.ts', 'scripts/scrape/retain-catalog.ts', 'scripts/scrape/history-archive.ts') }}" >> "$GITHUB_OUTPUT"
