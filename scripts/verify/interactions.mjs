@@ -825,7 +825,9 @@ try {
       assert.match(await c.locator(".cmp-board .cmp-list-a .cmp-name").first().getAttribute("href") ?? "", /^\/models\//, "a model name opens its page");
       assert.ok(await c.locator(".wdf-col li").count() >= 1, "benchmark weights are listed");
       const left = (await c.locator(".cmp-heads .cmp-card-title").first().innerText()).trim();
+      // The board is in the HTML, so this click can come before React starts: it is kept and made again.
       await c.getByRole("button", { name: "Top 5", exact: true }).click();
+      await rowsA.nth(5).waitFor({ state: "detached" });
       assert.equal(await rowsA.count(), 5, "Top 5 cuts the lists");
       assert.match(c.url(), /[?&]n=5/, "the link carries the cut");
       await c.getByLabel("Same models only").check();

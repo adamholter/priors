@@ -12,8 +12,8 @@ void LIGHT_PALETTE;
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 /** The words under a comparison's title, shared with the page's link-preview text. */
-export function compareLead(snapshot: Snapshot, a: Choice, b: Choice) {
-  const sa = rankSide(snapshot, a), sb = rankSide(snapshot, b);
+export function compareLead(snapshot: Snapshot, a: Choice, b: Choice, rank = rankSide) {
+  const sa = rank(snapshot, a), sb = rank(snapshot, b);
   const { shared, n } = topOverlap(sa.placed, sb.placed, 10);
   const { rho } = rankCorrelation(sa.placed, sb.placed);
   const pairs = pairUp(sa.placed, sb.placed).pairs;
