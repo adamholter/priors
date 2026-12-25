@@ -77,8 +77,15 @@ export function livePlanPromos(snapshot: Snapshot): { labId: string; plan: strin
 }
 /** How a lab's running promotion applies to one plan: only the lab's own plans, by name ("Claude Max 5x", never "Devin Pro"). */
 export const promoOn = (promos: ReturnType<typeof livePlanPromos>, labId: string | undefined, plan: string): PlanPromo | undefined => promos.find((p) => p.labId === labId && plan.startsWith(`${p.plan} `))?.promo;
-/** The last day of a promotion where its times are stated (Pacific): "Jan 3". */
-export const promoEnd = (p: PlanPromo, month: "short" | "long" = "short") => new Date(Date.parse(p.until) - 1).toLocaleDateString("en-US", { month, day: "numeric", timeZone: "America/Los_Angeles" });
+const ends = new Map<string, string>();
+/** The last day of a promotion where its times are stated (Pacific): "Jan 3". Written once per end time: a date in another time zone is slow to format, and every row priced on a promotion asks. */
+export function promoEnd(p: PlanPromo, month: "short" | "long" = "short"): string {
+  const key = `${p.until} ${month}`, known = ends.get(key);
+  if (known !== undefined) return known;
+  const end = new Date(Date.parse(p.until) - 1).toLocaleDateString("en-US", { month, day: "numeric", timeZone: "America/Los_Angeles" });
+  ends.set(key, end);
+  return end;
+}
 
 /**
  * Extra allowances the counted resets in the window gave a subscriber who spends every allowance, in the allowance of the
