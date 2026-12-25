@@ -11,7 +11,7 @@ beforeEach(async () => {
   vi.resetModules();
   sync = await import("./snapshot-sync");
   vi.useFakeTimers();
-  vi.stubGlobal("document", Object.assign(new EventTarget(), { visibilityState: "visible" }));
+  vi.stubGlobal("document", Object.assign(new EventTarget(), { visibilityState: "visible", querySelectorAll: () => [] }));
   vi.stubGlobal("window", new EventTarget());
   vi.stubGlobal("navigator", { onLine: true });
   vi.stubGlobal("BroadcastChannel", undefined);
@@ -32,6 +32,24 @@ it("skips the preview only while the navigation snapshot is fresh", () => {
   expect(sync.cachedCoreSnapshot()).toBeNull();
   expect(sync.cachedCoreSnapshot(first)).toBe(s);
   expect(sync.cachedCoreSnapshot(second)).toBeNull();
+});
+
+it("loads the version the page preloads once, and the latest when that version is gone", async () => {
+  const latest = "/api/snapshot?view=core&packed=2", href = `${latest}&version=${encodeURIComponent(first)}`;
+  Object.assign(document, { querySelectorAll: () => [{ getAttribute: () => href }] });
+  request.mockResolvedValueOnce(core(first)).mockResolvedValueOnce(core(second));
+  const initial = sync.loadCoreSnapshot();
+  expect(sync.loadCoreSnapshot()).toBe(initial);
+  expect((await initial).generatedAt).toBe(first);
+  vi.advanceTimersByTime(300_000);
+  expect((await sync.loadCoreSnapshot()).generatedAt).toBe(second);
+  expect(request.mock.calls.map(([url]) => url)).toEqual([href, latest]);
+
+  vi.resetModules();
+  sync = await import("./snapshot-sync");
+  request.mockReset().mockResolvedValueOnce(new Response(null, { status: 409 })).mockResolvedValueOnce(core(second));
+  expect((await sync.loadCoreSnapshot()).generatedAt).toBe(second);
+  expect(request.mock.calls.map(([url]) => url)).toEqual([href, latest]);
 });
 
 it("shares a refresh, updates the navigation cache and ignores an older initial response", async () => {
