@@ -191,7 +191,7 @@ The builder's benchmark browser (`WeightsPanel.tsx`) opens on what is in the mix
 
 ## Labs
 
-A lab is a noindex page under `/lab/` that shows three or four switchable variants of one design question, on the real page. When the question is settled, the winner goes live and the lab and losing variants are deleted.
+A lab is a noindex page under `/lab/` that shows three or four switchable variants of one design question, on the real page. It runs on localhost and is never pushed to `main`: Adam picks from the local page first. When the question is settled, the winner goes live and the lab and losing variants are deleted.
 
 No labs are open at the moment.
 
