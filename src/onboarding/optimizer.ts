@@ -127,9 +127,11 @@ const yieldUi=()=>options.alone?undefined:new Promise<void>(r=>setTimeout(r,0));
 const wanted=[...new Set(target)];if(wanted.length!==target.length||wanted.some(id=>!snapshot.models.some(m=>m.id===id&&m.kind==="llm")))throw new Error("Every preferred model must be a distinct known LLM in this snapshot.");if(wanted.length<2)throw new Error("Choose at least two models to fit.");const ids=snapshot.benchmarks.map(b=>b.id).filter(id=>eligible(snapshot,id,new Set(wanted)));if(!ids.length)throw new Error("No benchmark covers enough selected models.");ids.sort((a,b)=>Number(PREFERRED.includes(b as typeof PREFERRED[number]))-Number(PREFERRED.includes(a as typeof PREFERRED[number]))||a.localeCompare(b));const verifiedStarts:Exact[]=[];let tested=0,iteration=0,lastEmit=0;
 const focus=FOCUSES.find(f=>f.id===options.focus)??FOCUSES.find(f=>f.id===DEFAULT_FOCUS)!;
 const library=options.library;
-const budget={...(options.budgetMs??{soft:10_000,hard:25_000})};
+const budget={...(options.budgetMs??{soft:2_000,hard:5_000})},polish=options.scorer?1_000:2_500;
+// Without a budget of its own a search ends at 5 s, but only once it has scored this many mixes: a laptop is far past it by then, and a phone six times slower gets there in about 12 s.
+let owed=options.budgetMs?0:300;
 const t0=performance.now();
-const softOpen=()=>performance.now()-t0<budget.soft,hardOpen=()=>performance.now()-t0<budget.hard;
+const softOpen=()=>performance.now()-t0<budget.soft,hardOpen=()=>{const t=performance.now()-t0;return t<budget.hard||(iteration<owed&&t<25_000)};
 const benches=new Map(snapshot.benchmarks.map(b=>[b.id,b]));
 const aff=Object.fromEntries(ids.map(id=>[id,affinity({score:quality[id]??50} as BenchmarkQuality,focus,benches.get(id)!)]));
 const wantedSet=new Set(ids);
@@ -168,7 +170,8 @@ const sameLineup=(l:string[])=>l.length===wanted.length&&l.every((id,i)=>id===wa
 const storedFits=[...(library?.fits??[]),...(options.extraFits??[])].filter(f=>sameLineup(f.lineup)).sort((a,b)=>Number(b.focus===focus.id)-Number(a.focus===focus.id)||Number(b.exact)-Number(a.exact)||b.fitScore-a.fitScore);
 for(const f of storedFits.slice(0,6)){const known=SETTINGS.find(x=>settingsKey(x)===settingsKey(f.settings))??SETTINGS[0];const v=run(f.weights,known,"searching",++iteration,++tested,"Checking a known fit for this lineup.");verifiedStarts.push(v);if(compare(v.loss,best.loss)<0)best=v;}
 if(storedFits.length)await show({...best.update,phase:"searching",iteration,tested});
-for(let si=0;si<SETTINGS.length&&softOpen()&&!best.update.exactMatch;si++){const s=SETTINGS[si],floor=(s.strictness??50)/100,columns:Column[]=[];
+// Every setting gets its checks and one gradient round, however slow the device.
+for(let si=0;si<SETTINGS.length&&(softOpen()||(owed>0&&hardOpen()))&&!best.update.exactMatch;si++){const s=SETTINGS[si],floor=(s.strictness??50)/100,columns:Column[]=[];
 const useLibrary=library&&library.settingsKey===settingsKey(s);
 for(const id of ids){
  const libCol=useLibrary?library.columns[id]:undefined;
@@ -188,7 +191,7 @@ let sliceOpen=softOpen;
 {let offsets=wanted.map(()=>0),warm:Record<string,number>[]=[...lpStarts.slice(0,1),...seedMixes.slice(0,2)];
 // Each setting gets a fair slice of the soft budget so the later ones are still explored.
 sliceOpen=()=>softOpen()&&performance.now()-t0<budget.soft*(si+1)/SETTINGS.length;
-for(let round=0;round<6&&sliceOpen()&&!best.update.exactMatch;round++){
+for(let round=0;round<6&&(sliceOpen()||(owed>0&&round===0))&&!best.update.exactMatch;round++){
  let roundBest:Exact|undefined;
  for(const weights of sgdCandidates(columns,wanted.length,{floor,bonus,offsets,inits:warm,seed:si*31+round+1}).slice(0,8)){if(!hardOpen())break;const v=run(weights,s,"searching",++iteration,++tested,"Taking a gradient step across the benchmarks.");verifiedStarts.push(v);if(!roundBest||compare(v.loss,roundBest.loss)<0)roundBest=v;if(compare(v.loss,best.loss)<0){best=v;await show(best.update)}if(best.update.exactMatch)break}
  if(!roundBest)break;
@@ -208,7 +211,7 @@ const toVerify=finalists.slice(0,40);
 for(const candidate of toVerify){if(!hardOpen())break;const verified=run(candidate.weights,s,"searching",++iteration,++tested,`Check ${si+1}/${SETTINGS.length}: ${s.effortMatching}, strictness ${s.strictness}`);verifiedStarts.push(verified);if(compare(verified.loss,best.loss)<0)best=verified;await show({...best.update,phase:"searching",iteration,tested,log:verified.update.log});await yieldUi()}}
 await show({...best.update,phase:"searching",iteration,tested,log:best.update.exactMatch?"Refining the match.":"Refining the remaining disagreements"});
 // A matched order only needs a short polish (wider margins, fewer benchmarks), not the full budget.
-if(best.update.exactMatch)budget.hard=Math.min(budget.hard,performance.now()-t0+2500);
+if(best.update.exactMatch){owed=0;budget.hard=Math.min(budget.hard,performance.now()-t0+polish);}
 // Linearized descent on the exact engine: with every candidate benchmark at a sliver of weight, each
 // model's exact score is a weighted mean of its per-benchmark values under the current mix (chosen
 // effort, pool normalization and peer estimates included). Descend on that local model, verify, and
@@ -244,7 +247,7 @@ for(let round=0;round<200&&hardOpen()&&!best.update.exactMatch;round++){
  }
  await show({...best.update,phase:"searching",iteration,tested});await yieldUi();
 }}
-if(best.update.exactMatch)budget.hard=Math.min(budget.hard,performance.now()-t0+2500);
+if(best.update.exactMatch){owed=0;budget.hard=Math.min(budget.hard,performance.now()-t0+polish);}
 // Search the full scoring engine too: the best reasoning effort can switch between mixes.
 // Anneal first — the heavyweight refines below run inside the remaining hard budget.
 let converged=false;

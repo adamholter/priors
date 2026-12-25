@@ -32,14 +32,14 @@ function descend(cols: SgdColumn[], n: number, theta: Float64Array, o: Required<
   const pairTotal = pairs.reduce((s, p) => s + p[2], 0);
   const above = Int32Array.from(pairs, (p) => p[0]), below = Int32Array.from(pairs, (p) => p[1]), cost = Float64Array.from(pairs, (p) => p[2] / pairTotal);
   // The columns as flat arrays, benchmark by benchmark: these loops read them millions of times.
-  const score = new Float64Array(B * n), present = new Uint8Array(B * n), measured = new Uint8Array(B * n);
+  const score = new Float64Array(B * n), present = new Float64Array(B * n), measured = new Float64Array(B * n);
   for (let b = 0, k = 0; b < B; b++) { const c = cols[b]; for (let m = 0; m < n; m++, k++) { if (c.present[m]) { present[k] = 1; score[k] = c.score[m]; } if ((c.measured ?? c.present)[m]) measured[k] = 1; } }
   const s = new Float64Array(n), num = new Float64Array(n), D = new Float64Array(n), M = new Float64Array(n), ds = new Float64Array(n), g = new Float64Array(B), w = new Float64Array(B);
   for (let step = 0; step < o.steps; step++) {
     const t = step / o.steps, tau = 6 * Math.pow(0.05, t), lr = 0.35 * (1 - 0.8 * t);
     softmax(theta, w);
     num.fill(0); D.fill(0); M.fill(0);
-    for (let b = 0, k = 0; b < B; b++) for (let m = 0; m < n; m++, k++) { if (present[k]) { num[m] += w[b] * score[k]; D[m] += w[b]; } if (measured[k]) M[m] += w[b]; }
+    for (let b = 0, k = 0; b < B; b++) { const x = w[b]; for (let m = 0; m < n; m++, k++) { num[m] += x * score[k]; D[m] += x * present[k]; M[m] += x * measured[k]; } }
     for (let m = 0; m < n; m++) s[m] = D[m] > 1e-12 ? num[m] / D[m] : 0;
     ds.fill(0);
     for (let p = 0; p < above.length; p++) {
@@ -48,13 +48,14 @@ function descend(cols: SgdColumn[], n: number, theta: Float64Array, o: Required<
       const d = cost[p] * sigmoid((o.margin - gap) / tau);
       ds[i] -= d; ds[j] += d;
     }
-    let mean = 0;
+    let mean = 0, short = false;
+    for (let m = 0; m < n; m++) if (M[m] < o.floor) short = true;
     for (let b = 0; b < B; b++) {
       const k = b * n;
       let acc = 0;
       for (let m = 0; m < n; m++) if (present[k + m] && D[m] > 1e-12) acc += ds[m] * (score[k + m] - s[m]) / D[m];
       // Coverage floor: each model's measured share must reach the floor.
-      for (let m = 0; m < n; m++) if (M[m] < o.floor && measured[k + m]) acc -= 0.5;
+      if (short) for (let m = 0; m < n; m++) if (M[m] < o.floor && measured[k + m]) acc -= 0.5;
       g[b] = acc + 0.004 / Math.sqrt(w[b] + 1e-4) - (o.bonus[b] ?? 0) * 1e-4;
       mean += w[b] * g[b];
     }
