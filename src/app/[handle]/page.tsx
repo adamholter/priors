@@ -39,6 +39,8 @@ const getProfile = cache(async function getProfile(handle: string): Promise<Prof
   const [saved, snapshot] = await Promise.all([new ConvexHttpClient(url).query(api.profiles.byHandle, { handle }) as Promise<Profile | null>, loadSnapshot()]);
   return saved && snapshot ? { ...saved, indices: saved.indices.map((i) => onCurrentAA(snapshot, i)) } : saved;
 });
+// Metadata, the page and its description ask for the same merge and the same words: one of each per request. Never kept longer, so an owner's edit shows on the next load.
+const mergeOnce = cache(mergeImports), summaryOnce = cache(indexSummary);
 
 function profileWithLink(p: Profile, sp: Record<string, string | string[] | undefined>): Profile {
   // A link that opens the editor never applies its overrides: the editor autosaves what it shows, so a link must not be able to change the page.
@@ -54,7 +56,7 @@ function profileCard(p: Profile, sp: Record<string, string | string[] | undefine
   const index = findTab(p.indices, typeof sp.hi === "string" ? sp.hi : undefined) ?? p.indices[0];
   const sub = [index && index !== p.indices[0] ? index.name : undefined, chartTitle(chart)].filter(Boolean);
   const title = sub.length ? [p.displayName, ...sub].join(" · ") : `${p.displayName}'s AI rankings`;
-  const summary = index && snapshot ? indexSummary(mergeImports(snapshot, p.imports ?? []).snapshot, index) : undefined;
+  const summary = index && snapshot ? summaryOnce(mergeOnce(snapshot, p.imports ?? []).snapshot, index) : undefined;
   const description = previewText([p.bio, summary ? `${index.name}: ${summary}` : `${p.indices.map((i) => i.name).join(", ")}: a personal AI model index on Priors`]);
   return { chart, index, title, description };
 }
@@ -118,7 +120,7 @@ export default async function Page({ params, searchParams }: PageProps<"/[handle
     return <PreviewPage title={title} description={description} href={shareHref(handle, sp)} />;
   }
   if (!snap) notFound();
-  const { snapshot } = mergeImports(snap, p.imports ?? []);
+  const { snapshot } = mergeOnce(snap, p.imports ?? []);
   const tab = typeof sp.hi === "string" ? sp.hi : undefined;
   const open = findTab(p.indices, tab) ?? p.indices[0];
   // The index whose selection came from the link: its share link has to keep spelling that selection out.
