@@ -8,7 +8,7 @@ import { AskPageRemote } from "../ask/AskPageRemote";
 import { VersionNotices, type PageNotices } from "../VersionNotices";
 import { upgradeIndex } from "@/lib/version-notices";
 import { SettingsButton } from "../SiteSettings";
-import { Fragment, startTransition, useCallback, useEffect, useMemo, useOptimistic, useState, type ReactNode } from "react";
+import { createContext, Fragment, memo, startTransition, useCallback, useContext, useDeferredValue, useEffect, useMemo, useOptimistic, useState, type ReactNode } from "react";
 import type { Snapshot } from "@/data/types";
 import { chartVariantMode, computeIndex, PAGE_VIEW, DEFAULT_EFFORTS, EFFORT_CHOICES, filterEfforts, rankingRows, type IndexConfig } from "@/engine";
 import { track } from "@/lib/analytics";
@@ -83,17 +83,19 @@ export function VisitorBanner({ name, surface }: { name: string; surface: string
 
 export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linkedHighlight, linkedView }: { profile: Profile; snapshot: Snapshot; edit: boolean; /** The index a link opens on (`hi`: an id or a name slug). */ tab?: string; /** The id of the index whose display settings came from the link (`hv`: hidden models and so on). */ linkedView?: string; /** The id of the index whose selection came from the link (`hl`) rather than the saved page. */ linkedHighlight?: string; }) {
   const snapshot = useAdjustedSnapshot(base);
-  const [p, setPState] = useState(() => tidyProfile(profile));
+  const [{ p, history }, setPage] = useState(() => ({ p: tidyProfile(profile), history: [] as Profile[] }));
+  type Next = Profile | ((now: Profile) => Profile);
+  const setP = useCallback((next: Next) => setPage((s) => ({ ...s, p: typeof next === "function" ? next(s.p) : next })), []);
   // The page without what its owner changed while only looking: editing starts from this, so a model hidden for a moment is never saved.
   const [savedPage, setSavedPage] = useState(p);
   const [prevProfile, setPrevProfile] = useState(profile);
-  if (profile !== prevProfile) { const next = tidyProfile(profile); setPrevProfile(profile); setPState(next); setSavedPage(next); }
-  const setP = setPState;
+  if (profile !== prevProfile) { const next = tidyProfile(profile); setPrevProfile(profile); setP(next); setSavedPage(next); }
   const resetsOn = usePlanResetsOn(), plansPref = useSubscriptionPlansPref(), fresh = useNewModels(snapshot.models);
-  const results = useMemo(() => new Map(p.indices.map((i) => [i.id, computeIndex(snapshot, { ...withPlansPref(withResetsPref(i, resetsOn), plansPref), variants: "all" }, PAGE_VIEW)])), [snapshot, p.indices, resetsOn, plansPref]);
-  const versions = useMemo(() => new Map(p.indices.map((i) => [i.id, everyVersion(snapshot, { ...withPlansPref(withResetsPref(i, resetsOn), plansPref), variants: "all" })])), [snapshot, p.indices, resetsOn, plansPref]);
+  const scoreAll = useMemo(() => perIndex((i) => computeIndex(snapshot, { ...withPlansPref(withResetsPref(i, resetsOn), plansPref), variants: "all" }, PAGE_VIEW)), [snapshot, resetsOn, plansPref]);
+  const versionsOfAll = useMemo(() => perIndex((i) => everyVersion(snapshot, { ...withPlansPref(withResetsPref(i, resetsOn), plansPref), variants: "all" })), [snapshot, resetsOn, plansPref]);
+  const results = useMemo(() => scoreAll(p.indices), [scoreAll, p.indices]), versions = useMemo(() => versionsOfAll(p.indices), [versionsOfAll, p.indices]);
   const { dark: siteDark } = useTheme();
-  const preset = resolvePreset(p.theme, siteDark);
+  const theme = p.theme, preset = useMemo(() => resolvePreset(theme, siteDark), [theme, siteDark]);
   // The visitor's light/dark toggle matters only when the theme has both versions and the owner didn't lock one.
   const followsSite = !!presetOf(p.theme).pair && p.theme?.mode !== "fixed";
   const settingsNote = followsSite ? `This page keeps @${p.handle}'s theme. Mode applies here too.` : `This page keeps @${p.handle}'s theme and mode. Your choices apply to the builder, Explore and model pages.`;
@@ -101,7 +103,7 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
   const surface = preset.bg;
   // Dark schemes theme every chart: text, grid, marks, tooltips and exports follow the page palette.
   const size = useBuilderSize(), wide = useMedia("(min-width: 1024px)");
-  const palette = { ...paletteFor(preset), size };
+  const palette = useMemo(() => ({ ...paletteFor(preset), size }), [preset, size]);
   const [origin, setOrigin] = useState("");
   useEffect(() => { const id = requestAnimationFrame(() => setOrigin(window.location.origin)); return () => cancelAnimationFrame(id); }, []);
   // A page with several indices shows one at a time; the tab is the index everything below describes.
@@ -184,19 +186,20 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
   // The owner's gear: page settings live in the editor's drawer, so it starts editing and opens it (through the same reload a linked view needs).
   const openSettings = () => { if (!editing) toggleEditing(); setSettingsOpen(true); };
   const [saveState, setSaveState] = useState<SaveState>("saved");
-  const [history, setHistory] = useState<Profile[]>([]);
-  const change = useCallback((next: Profile) => { setHistory((h) => [...h.slice(-49), p]); setP(next); }, [p, setP]);
-  const undo = useCallback(() => { if (!history.length) return; setP(history[history.length - 1]); setHistory(history.slice(0, -1)); }, [history, setP]);
+  // An edit: the page before it goes on the undo list.
+  const change = useCallback((next: Next) => setPage((s) => ({ p: typeof next === "function" ? next(s.p) : next, history: [...s.history.slice(-49), s.p] })), []);
+  // Pages show some sections without saving them (see pageLayout); editing makes them real, movable sections.
+  const pageSections = useMemo(() => pageLayout(p.indices, p.sections), [p.sections, p.indices]);
+  // A section keeps its last drawing while the owner types elsewhere (EditedSection), so what its controls call takes the page as it is now, never the one they were drawn with.
+  const patchSection = (id: string, patch: Partial<Section>) => change((now) => ({ ...now, sections: pageLayout(now.indices, now.sections).map((x) => x.id === id ? { ...x, ...patch } : x) }));
+  const undo = useCallback(() => setPage((s) => s.history.length ? { p: s.history[s.history.length - 1], history: s.history.slice(0, -1) } : s), []);
   useEffect(() => {
     if (!editing) return;
     const onKey = (e: KeyboardEvent) => { if (!e.defaultPrevented && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !e.shiftKey && !(e.target as HTMLElement)?.closest("input,textarea")) { e.preventDefault(); undo(); } };
     window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey);
   }, [editing, undo]);
-  // Pages show some sections without saving them (see pageLayout); editing makes them real, movable sections.
-  const pageSections = useMemo(() => pageLayout(p.indices, p.sections), [p.sections, p.indices]);
   const shownSections = tabSections(pageSections, p.indices, active?.id);
   const setSections = (sections: Section[]) => change({ ...p, sections });
-  const patchSection = (id: string, patch: Partial<Section>) => setSections(pageSections.map((x) => x.id === id ? { ...x, ...patch } : x));
   const moveSection = (from: number, to: number) => { if (from === to || from < 0 || to < 0) return; const next = [...pageSections]; const [m] = next.splice(from, 1); next.splice(to, 0, m); setSections(next); };
   const addSection = (kind: Exclude<Section["kind"], "history">, at: number) => {
     const next = [...pageSections];
@@ -208,7 +211,7 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
   const moveIndex = (id: string, by: number) => { const from = p.indices.findIndex((i) => i.id === id), to = from + by; if (from < 0 || to < 0 || to >= p.indices.length) return; const indices = [...p.indices]; indices.splice(to, 0, ...indices.splice(from, 1)); change({ ...p, indices }); };
   const dropIndex = (id: string) => { if (p.indices.length < 2) return; const next = removeIndex(p.indices, pageSections, id); change({ ...p, ...next }); setTab(next.indices[0].id); };
   const heading = (s: Section, fallback: string, className: string) => editing
-    ? <h2 className={className}><InlineText editing label="Section title" value={s.title ?? ""} placeholder={fallback} onChange={(title) => patchSection(s.id, { title: title || undefined })} /></h2>
+    ? <h2 className={className}><SectionTitle id={s.id} placeholder={fallback} onChange={(title) => patchSection(s.id, { title: title || undefined })} /></h2>
     : <h2 className={className}>{s.title ?? fallback}</h2>;
   // Owner-controlled theme: preset fields become scoped rules, `css` is a raw
   // stylesheet for their page. .page-root scopes everything to this page.
@@ -232,7 +235,7 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
           if (!idx || !r) return null;
           const rankingMode = chartVariantMode(idx, "ranking"), paretoMode = chartVariantMode(idx, "pareto");
           // While editing, index tweaks (effort mode, filters, hidden models, highlights) are page edits; otherwise they stay local to this visit.
-          const updateIndex = (patch: Partial<IndexConfig>) => (editing ? change : setP)({ ...p, indices: p.indices.map((i) => i.id === idx.id ? { ...i, ...patch } : i) });
+          const updateIndex = (patch: Partial<IndexConfig>) => (editing ? change : setP)((now) => ({ ...now, indices: now.indices.map((i) => i.id === idx.id ? { ...i, ...patch } : i) }));
           const pickerModels = (() => {
             const col = new Map(snapshot.labs.map((l) => [l.id, markColor(l.color, palette, l.id)])), labName = new Map(snapshot.labs.map((l) => [l.id, l.name]));
             const seen = new Map<string, HighlightModel>();
@@ -353,6 +356,7 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
 
         {p.indices.length > 1 && active && <PageTabs indices={p.indices} activeId={shownTab ?? active.id} accent={accent} editing={editing} note={indexNote(active, p.displayName) || undefined} onSelect={openTab} onRename={(id, name) => patchIndex(id, { name })} onMove={moveIndex} onRemove={dropIndex} />}
 
+        <SectionsContext.Provider value={pageSections}>
         {shownSections.filter((s) => editing || !s.hidden).map((s, i, list) => {
           if (!editing) {
             if (!CHART_KINDS.has(s.kind)) return renderSection(s);
@@ -360,18 +364,18 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
             const tab = sectionTab(s, p.indices), group = list.filter((x) => CHART_KINDS.has(x.kind) && sectionTab(x, p.indices) === tab);
             return group[0] === s ? renderSection(s, group) : null;
           }
-          const el = renderSection(s);
           const at = pageSections.indexOf(s);
           return <Fragment key={s.id}>
             <AddSection onAdd={(kind) => addSection(kind, at)} />
             <SectionFrame section={s} index={i} count={list.length} label={SECTION_KINDS.find((k) => k.kind === s.kind)?.label ?? s.kind}
               onMove={(to) => moveSection(at, pageSections.indexOf(list[to]))} onDrop={(from) => moveSection(pageSections.indexOf(list[from]), at)}
               onPatch={(change) => patchSection(s.id, change)} onRemove={() => setSections(pageSections.filter((x) => x.id !== s.id))}>
-              {el ?? <p className="cap py-6">Nothing to show for this section yet.</p>}
+              <EditedSection section={s} draw={(x) => renderSection(x) ?? <p className="cap py-6">Nothing to show for this section yet.</p>} from={[p.indices, results, versions, snapshot, palette, resetsOn, plansPref, fresh]} />
             </SectionFrame>
           </Fragment>;
         })}
         {editing && <AddSection onAdd={(kind) => addSection(kind, pageSections.length)} />}
+        </SectionsContext.Provider>
 
         {/* Bottom padding clears a version notice, so nothing here sits under it. */}
         <footer className="border-t hairline pt-8 pb-28 grid gap-6">
@@ -399,6 +403,30 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
     </ChartPaletteContext.Provider>
   );
 }
+
+/** Runs `make` for each index of a page, and again only for an index that changed since the last call. */
+function perIndex<T>(make: (i: IndexConfig) => T) {
+  let kept = new Map<IndexConfig, T>();
+  return (indices: IndexConfig[]) => { kept = new Map(indices.map((i) => [i, kept.get(i) ?? make(i)])); return new Map(indices.map((i) => [i.id, kept.get(i)!])); };
+}
+
+/** The page's sections as they are now, for the title field inside a section that keeps its last drawing. */
+const SectionsContext = createContext<Section[]>([]);
+function SectionTitle({ id, placeholder, onChange }: { id: string; placeholder: string; onChange: (v: string) => void }) {
+  return <InlineText editing label="Section title" value={useContext(SectionsContext).find((s) => s.id === id)?.title ?? ""} placeholder={placeholder} onChange={onChange} />;
+}
+
+/**
+ * A section while the owner edits. It draws again only when the section itself or something in `from` changed, so typing a name or a bio
+ * leaves the charts alone: `from` must list everything `draw` reads, and its handlers must pass `change` a function of the page as it is now. A new title reaches the
+ * field at once (SectionTitle) and the drawing (chart link, export name) a moment later, without holding up the next key.
+ */
+function EditedSection({ section, draw, from }: { section: Section; draw: (s: Section) => ReactNode; from: unknown[] }) {
+  const title = useDeferredValue(section.title);
+  return <KeptSection section={title === section.title ? section : { ...section, title }} draw={draw} from={from} />;
+}
+const KeptSection = memo(function KeptSection({ section, draw }: { section: Section; draw: (s: Section) => ReactNode; from: unknown[] }) { return draw(section); }, (a, b) => sameFields(a.section, b.section) && sameFields(a.from, b.from));
+const sameFields = (a: object, b: object) => Object.keys({ ...a, ...b }).every((k) => Object.is(a[k as never], b[k as never]));
 
 /** Three-dots menu. Content stays mounted while closed so the editor keeps its state and drawer. */
 function MobileMenu({ children }: { children: React.ReactNode }) {
