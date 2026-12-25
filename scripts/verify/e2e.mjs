@@ -6,6 +6,16 @@
  * about 140s of every push, side by side about a third of that. E2E_SHARDS sets the interaction shard count.
  */
 import { spawn } from "node:child_process";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+
+/** What Vercel packs into a route's function. It refuses one over 250 MB, and the daily snapshots once came to 190 MB of every route. */
+const LIMIT_MB = 100;
+for (const file of readdirSync(".next/server/app", { recursive: true }).filter((f) => f.endsWith(".nft.json"))) {
+  const trace = path.join(".next/server/app", file);
+  const mb = JSON.parse(readFileSync(trace, "utf8")).files.reduce((sum, f) => sum + (statSync(path.join(path.dirname(trace), f), { throwIfNoEntry: false })?.size ?? 0), 0) / 1e6;
+  if (mb > LIMIT_MB) throw new Error(`${file} traces ${mb.toFixed(0)} MB into its function (limit ${LIMIT_MB}). See outputFileTracingExcludes in next.config.ts.`);
+}
 
 const PORT = process.env.E2E_PORT ?? "48740";
 const BASE = `http://localhost:${PORT}`;
