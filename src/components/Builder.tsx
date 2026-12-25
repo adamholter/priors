@@ -412,7 +412,7 @@ export function Builder({ snapshot: base, initialIndices }: { snapshot: Snapshot
   return (
     <BuilderFrame b={b} className={b.mixOpen ? (wide ? "mix-beside" : "mix-sheet-open") : undefined}>
       <main className="dp-main">
-        <section className="dp-board"><RankMovement.Provider value={b.comparison.original ? null : b.movement.value}><Leaderboard b={b} list={RankColumns} limit={20} /></RankMovement.Provider>{!b.comparison.original && <><LeadersLeftOut b={b} /><NearFrontier b={b} /></>}</section>
+        <section className="dp-board"><RankMovement.Provider value={b.comparison.original ? null : b.movement.value}><Leaderboard b={b} list={RankColumns} limit={20} /></RankMovement.Provider><div className="cap dp-under">{!b.comparison.original && <><LeadersLeftOut b={b} /><NearFrontier b={b} /></>}</div></section>
         <BuilderCharts b={b} height={wide ? 580 : 420} />
         <MixDrawer b={b} wide={wide} />
         {b.removalToast}

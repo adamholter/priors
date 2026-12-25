@@ -123,10 +123,11 @@ const SELLERS: { id: string; name: string; plans: RegExp; lab?: string }[] = [
   { id: "anthropic", name: "Anthropic", plans: /^Claude\b/, lab: "anthropic" }, { id: "openai", name: "OpenAI", plans: /^ChatGPT\b/, lab: "openai" }, { id: "google", name: "Google", plans: /^Google AI\b/, lab: "google" }, { id: "xai", name: "xAI", plans: /^(SuperGrok|X (Plus|Premium|Super|Ultra))\b/, lab: "xai" },
   { id: "cursor", name: "Cursor", plans: /^Cursor\b/, lab: "cursor" }, { id: "kimi", name: "Kimi", plans: /^Kimi\b/, lab: "moonshot" }, { id: "zhipu", name: "Z.ai", plans: /^GLM\b/, lab: "zhipu" }, { id: "minimax", name: "MiniMax", plans: /^MiniMax\b/, lab: "minimax" },
   { id: "xiaomi", name: "Xiaomi", plans: /^MiMo\b/, lab: "xiaomi" }, { id: "tencent", name: "Tencent", plans: /^Tencent\b/, lab: "tencent" }, { id: "alibaba", name: "Alibaba", plans: /^(阿里云|Alibaba\b|Qwen\b)/, lab: "alibaba" }, { id: "mistral", name: "Mistral", plans: /^Mistral\b/, lab: "mistral" },
-  { id: "meta", name: "Meta", plans: /^Muse Code\b/, lab: "meta" },
+  { id: "meta", name: "Meta", plans: /^Muse Code\b/, lab: "meta" }, { id: "stepfun", name: "StepFun", plans: /^Step Plan\b/, lab: "stepfun" },
   { id: "opencode", name: "OpenCode", plans: /^OpenCode\b/ }, { id: "commandcode", name: "Command Code", plans: /^Command Code\b/ }, { id: "factory", name: "Factory", plans: /^Droid\b/ }, { id: "ollama", name: "Ollama", plans: /^Ollama\b/ },
   { id: "devin", name: "Devin", plans: /^Devin\b/, lab: "cognition" }, { id: "deeprelay", name: "DeepRelay", plans: /^DeepRelay\b/ }, { id: "opendesign", name: "OpenDesign", plans: /^OpenDesign\b/ },
 ];
+const sharedWords = (a: string, b: string) => { const x = a.split(/\s+/), y = b.split(/\s+/), n = x.findIndex((w, i) => w !== y[i]); return x.slice(0, n < 0 ? x.length : n).join(" "); };
 const earlier = (a: number[], b: number[]) => { for (let i = 0; i < Math.max(a.length, b.length); i++) { const d = (a[i] ?? Infinity) - (b[i] ?? Infinity); if (d) return d; } return 0; };
 
 const sellersCache = new WeakMap<Snapshot, SubsidySeller[]>();
@@ -139,8 +140,10 @@ export function subsidySellers(snapshot: Snapshot): SubsidySeller[] {
   const place = new Map([...standings(snapshot)].map(([id, s]) => [id, s.place]));
   const groups = new Map<string, { seller: SubsidySeller; lab?: string }>();
   for (const plan of planSubsidies(snapshot)) {
-    const known = SELLERS.find((s) => s.plans.test(plan.plan)), id = known?.id ?? plan.plan;
-    (groups.get(id) ?? groups.set(id, { seller: { id, name: known?.name ?? plan.plan, plans: [] }, lab: known?.lab }).get(id)!).seller.plans.push(plan);
+    // A seller not listed yet still gets one row: its plans open with the same word, and the row takes the words they share ("Step Plan").
+    const known = SELLERS.find((s) => s.plans.test(plan.plan)), id = known?.id ?? plan.plan.split(/\s+/)[0], group = groups.get(id) ?? groups.set(id, { seller: { id, name: known?.name ?? plan.plan, plans: [] }, lab: known?.lab }).get(id)!;
+    if (!known) group.seller.name = sharedWords(group.seller.name, plan.plan);
+    group.seller.plans.push(plan);
   }
   const out = [...groups.values()].map(({ seller, lab }) => {
     const ranks = (p: PlanSubsidy) => p.models.flatMap((m) => (m.lab === lab ? place.get(m.id) ?? [] : [])).sort((a, b) => a - b);

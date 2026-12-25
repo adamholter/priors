@@ -128,8 +128,8 @@ async function buildFits(snapshot: Snapshot, library: MixLibrary, quality: Recor
     if (carried) { fits.push(carried); reused++; continue; }
     todo.push(t);
   }
-  // Data moves a little every run, so each worker first re-checks the fit we already have and keeps it while it still matches,
-  // or loses under 1.5 points; only then does it search. The targets are independent, so they run in parallel (library-fits.ts).
+  // Data moves a little every run, so the fit we already have is re-checked first and kept while it still matches, or loses
+  // under 1.5 points; only the others are searched, in parallel workers (library-fits.ts).
   const t0 = Date.now();
   const par = await fitInParallel(snapshot, { library, quality, known, fingerprint }, todo);
   fits.push(...par.fits);

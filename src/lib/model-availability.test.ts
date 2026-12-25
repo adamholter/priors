@@ -94,6 +94,14 @@ describe("on a finished day's snapshot", async () => {
     expect(plan.median).toBeGreaterThan(0);
   });
 
+  it("gives a company one row for all its plans, one it has never heard of included", () => {
+    const names = ["Step Plan Pro ¥199 (off-peak)", "Step Plan Max ¥399 (off-peak)", "Acme Code Pro", "Acme Code Max"];
+    const row = { benchmarkId: "plan-listed-models", variantId: "claude-opus-5.5@max", value: names.length, observedAt: "", sourceUrl: "", details: { plans: names.map((plan) => ({ plan })) } };
+    const sellers = subsidySellers({ ...snapshot, observations: [...snapshot.observations, row] }), of = (word: string) => sellers.filter((s) => s.plans.some((p) => p.plan.startsWith(word))).map((s) => [s.id, s.name, s.plans.length]);
+    expect(of("Step")).toEqual([["stepfun", "StepFun", 2]]);
+    expect(of("Acme")).toEqual([["Acme", "Acme Code", 2]]);
+  });
+
   it("never opens a company on a plan it no longer sells", () => {
     for (const s of subsidySellers(snapshot)) if (s.plans.some((p) => !/legacy|existing subscribers/i.test(p.plan))) expect(s.plans[0].plan).not.toMatch(/legacy|existing subscribers/i);
   });
