@@ -8,7 +8,7 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
 # Full mode, `npm run prepush:full`: tests, tsc-rs and eslint side by side with the history archive, next build and then the
 # browser checks (smoke and the interaction shards), so the build never waits for the tests and e2e starts the moment it is built.
 # Light mode, `npm run prepush:light` plus eslint on the changed files: for pushes that only touch the scrapers, ops scripts,
-# docs, benchmark descriptions or label rules (LIGHT below). Those cannot change a page except through data, which the build
+# docs, benchmark descriptions, label rules or Vitest files (LIGHT below). Those cannot change a page except through data, which the build
 # and browser checks do not see anyway; GitHub CI still runs everything on the push. PRIORS_PUSH_FULL=1 forces full mode.
 # Once the push lands, the scrape job is started at once (scripts/ops/scrape-now.sh --after-push); when only scrapers
 # changed, it scrapes just those (a few seconds) and carries the rest.
@@ -16,7 +16,7 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
 # PRIORS_PUSH_SKIP_E2E=1 skips the build and browser checks (ci still runs); CI will still run them.
 # Wired by `git config core.hooksPath .githooks`, relative so it resolves in every worktree.
 log="${TMPDIR:-/tmp}/priors-prepush.log"
-LIGHT='^(scripts/(scrape|radar|ops)/|\.githooks/|docs/|[^/]+\.md$|src/data/catalog/|src/data/(normalize|model-labels)(\.test)?\.ts$|src/engine/fixtures/expected\.json$|scripts/benchmarks/|data/|public/intro/)'
+LIGHT='^(scripts/(scrape|radar|ops)/|\.githooks/|docs/|[^/]+\.md$|src/data/catalog/|src/data/(normalize|model-labels)(\.test)?\.ts$|src/engine/fixtures/expected\.json$|scripts/benchmarks/|data/|public/intro/|.*\.test\.tsx?$)'
 root="${PRIORS_PREPUSH_DIR:-$HOME/.cache/priors-prepush}"
 fail() { echo "pre-push: $1 FAILED (log: $log). Not pushing." >&2; tail -30 "$log" >&2; exit 1; }
 clean() { env -i HOME="$HOME" USER="${USER:-}" PATH="$PATH" TMPDIR="${TMPDIR:-/tmp}" CI=true E2E_PORT="${E2E_PORT:-48797}" "$@"; }
@@ -40,7 +40,7 @@ while read -r _ local_sha remote_ref remote_sha; do
   start=$(date +%s)
   changed=$(git diff --name-only $range)
   if [ -z "${PRIORS_PUSH_FULL:-}" ] && ! printf '%s\n' "$changed" | grep -qvE "$LIGHT"; then
-    echo "pre-push: light (only scrapers, ops, docs, descriptions or label rules changed): tsc-rs, the tests of the changed files, eslint on them..." >&2
+    echo "pre-push: light (only scrapers, ops, docs, descriptions, label rules or tests changed): tsc-rs, the tests of the changed files, eslint on them..." >&2
     lintable=$(printf '%s\n' "$changed" | grep -E '^(src|scripts|convex)/.*\.(ts|tsx|mjs|mts)$' | while read -r f; do [ -f "$f" ] && echo "$f"; done)
     clean npm run prepush:light >>"$log" 2>&1 || fail "npm run prepush:light"
     # vitest related: every test that imports a changed file, directly or not (a changed test runs itself).
