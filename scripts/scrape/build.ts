@@ -389,6 +389,13 @@ export async function buildSnapshot(o: BuildOptions): Promise<BuildResult> {
       console.log(`CARRIED ${bm.id}: no longer returned by ${bm.sourceId}; keeping the scores from ${since}`);
       dropped++;
     }
+    // A board still read, whose curves went missing: the page changed its format (Vending-Bench 2 lost its balances unnoticed on 2026-11-02).
+    const curved = new Set(snap.series.map((s) => s.benchmarkId)), fresh = new Set(snap.benchmarks.map((x) => x.id));
+    for (const id of new Set(prev.series.map((s) => s.benchmarkId))) if (have.has(id) && fresh.has(id) && !curved.has(id)) {
+      snap.series.push(...prev.series.filter((s) => s.benchmarkId === id));
+      console.log(`LOST_SERIES ${id}: its source returned scores but no curves; keeping the curves from ${prev.date}`);
+      dropped++;
+    }
     if (retained.length || dropped) {
       snap = retainCarried(prev, snap);
     }

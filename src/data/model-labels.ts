@@ -95,7 +95,7 @@ export const LABELED_MODELS: LabeledModel[] = [
   { id: "aa-nanbeige4-1-3b", name: "Nanbeige4.1-3B", lab: "nanbeige", reasoning: true, labels: ["Nanbeige/Nanbeige4.1-3B"] },
   { id: "aa-nanbeige4-3-33b", name: "Nanbeige4.3-33B", lab: "nanbeige", reasoning: true, labels: ["Nanbeige4.3-33B"] },
   { id: "aa-nemotron-3-5-bolt-e4b-4gb", name: "Nemotron 3.5 Bolt E4B 4GB (Reasoning)", lab: "nvidia", reasoning: true, labels: ["nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB-BF16"] },
-  { id: "aa-nemotron-3-5-lightning", name: "Nemotron 3.5 Lightning", lab: "nvidia", reasoning: true, labels: ["Nemotron Lightning 3.5 30B A3B (Thinking)", "Nemotron Lightning 3.5 30B A3B (Thinking on)"] },
+  { id: "nemotron-3.5-lightning", name: "Nemotron 3.5 Lightning", lab: "nvidia", reasoning: true, labels: ["Nemotron Lightning 3.5 30B A3B (Thinking)", "Nemotron Lightning 3.5 30B A3B (Thinking on)"] },
   { id: "aa-nemotron-3-5-super-vl", name: "Nemotron 3.5 Super VL", lab: "nvidia", reasoning: true, labels: ["Nemotron 3.5 Super", "Nemotron Super 3.5", "NVIDIA-Nemotron-3.5-Super-VL-120B-A12B (NVFP4)", "Nemotron 3.5 Super VL (High)", "Nemotron 3.5 Super VL (Medium)", "Nemotron 3.5 Super VL (None)", "Nemotron 3.5 Super VL (max)", "Nemotron-3.5-Super-VL", "nemotron-3.5-super-vl"] },
   { id: "aa-north-mini-code", name: "North Mini Code", lab: "cohere", reasoning: true, labels: ["North Mini Code", "north-mini-code"] },
   { id: "aa-nova-2-0-lite", name: "Nova 2.0 Lite (Non-reasoning)", lab: "amazon", reasoning: true, labels: ["Amazon Nova 2 Lite", "nova-2-lite-v1"] },

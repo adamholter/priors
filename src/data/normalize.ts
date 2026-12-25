@@ -153,7 +153,7 @@ const FAMILIES: { re: RegExp; id: (m: RegExpMatchArray) => string; name: (m: Reg
   { re: /\bdeepseek[\s-]*r1(?:[\s-]+(\d{4}))?[\s-]+(?:distill[\s-]+)?(qwen|llama)[\s-]*(\d+(?:\.\d+)?)?[\s-]+(\d+(?:\.\d+)?)b\b/, id: (m) => `deepseek-r1${m[1] ? "-" + m[1] : ""}-distill-${m[2]}${m[3] ? "-" + m[3] : ""}-${m[4]}b`, name: (m) => `DeepSeek R1${m[1] ? " " + m[1] : ""} Distill ${cap(m[2])}${m[3] ? " " + m[3] : ""} ${m[4]}B`, lab: "deepseek", reasoning: true },
   { re: /\bdeepseek[\s-]*r(\d+(?:\.\d+)?)\b/, id: (m) => `deepseek-r${m[1]}`, name: (m) => `DeepSeek R${m[1]}`, lab: "deepseek", reasoning: true },
   // Alibaba
-  { re: /\bling[\s-]*(\d+(?:\.\d+)?)[\s-]*flash(?:[\s-]+(fin))?\b/, id: (m) => `ling-${m[1]}-flash${m[2] ? "-fin" : ""}`, name: (m) => `Ling ${m[1]} Flash${m[2] ? " Fin" : ""}`, lab: "ant-group" },
+  { re: /\bling[\s-]*(\d+(?:\.\d+)?)[\s-]*flash(?:[\s-]+(fin|vl))?\b/, id: (m) => `ling-${m[1]}-flash${m[2] ? "-" + m[2] : ""}`, name: (m) => `Ling ${m[1]} Flash${m[2] ? (m[2] === "vl" ? " VL" : " Fin") : ""}`, lab: "ant-group", reasoning: true },
   // VL, Omni, Next and Coder Next are separate Qwen models, each with its own sizes, never sizes or efforts of the base.
   { re: /\bqwen[\s-]*(\d+(?:\.\d+)?)[\s-]+(coder[\s-]+next|vl|omni|next)(?:[\s-]+(\d+(?:\.\d+)?)([bt])(?:[\s-]*a(\d+)([bt]))?)?\b/, id: (m) => `qwen-${m[1]}-${m[2].replace(/[\s-]+/, "-")}${m[3] ? `-${m[3]}${m[4]}` : ""}${m[5] ? `-a${m[5]}${m[6]}` : ""}`, name: (m) => `Qwen ${m[1]} ${m[2] === "vl" ? "VL" : m[2].split(/[\s-]+/).map(cap).join(" ")}${m[3] ? ` ${m[3]}${m[4].toUpperCase()}` : ""}${m[5] ? `-A${m[5]}${m[6].toUpperCase()}` : ""}`, lab: "alibaba" },
   { re: /\bqwen[\s-]*(\d+(?:\.\d+)?)[\s-]+(\d+(?:\.\d+)?)([bt])(?:[\s-]*a(\d+)([bt]))?\b/, id: (m) => `qwen-${m[1]}-${m[2]}${m[3]}${m[4] ? `-a${m[4]}${m[5]}` : ""}`, name: (m) => `Qwen ${m[1]} ${m[2]}${m[3].toUpperCase()}${m[4] ? `-A${m[4]}${m[5].toUpperCase()}` : ""}`, lab: "alibaba" },
@@ -173,7 +173,7 @@ const FAMILIES: { re: RegExp; id: (m: RegExpMatchArray) => string; name: (m: Reg
   // Xiaomi
   { re: /\bmimo[\s-]*(?:v)?(\d+(?:\.\d+)?)[\s-]*(pro|flash)?\b/, id: (m) => `mimo-v${m[1]}${m[2] ? "-" + m[2] : ""}`, name: (m) => `MiMo V${m[1]}${m[2] ? " " + m[2][0].toUpperCase() + m[2].slice(1) : ""}`, lab: "xiaomi", reasoning: true },
   // Meta
-  { re: /\bnemotron[\s-]*(\d+(?:\.\d+)?)[\s-]*(ultra|lightning)\b/, id: (m) => `nemotron-${m[1]}-${m[2]}`, name: (m) => `Nemotron ${m[1]} ${cap(m[2])}`, lab: "nvidia" },
+  { re: /\bnemotron[\s-]*(\d+(?:\.\d+)?)[\s-]*(ultra|lightning)\b/, id: (m) => `nemotron-${m[1]}-${m[2]}`, name: (m) => `Nemotron ${m[1]} ${cap(m[2])}`, lab: "nvidia", reasoning: true },
   { re: /\bmuse[\s-]*spark[\s-]*(\d+(?:\.\d+)?)\b/, id: (m) => `muse-spark-${m[1]}`, name: (m) => `Muse Spark ${m[1]}`, lab: "meta", reasoning: true },
   { re: /\bmuse[\s-]*ember[\s-]*1\.1\b/, id: () => "muse-ember-1.1", name: () => "Muse Ember 1.1", lab: "meta", reasoning: true },
   // Muse Wonder's and Muse Ember's efforts are efforts: AA's "Muse Wonder (High)" and "Muse Ember (Xhigh)" were their own models, so the cost chart labeled each name twice. The ids stay as AA first made them.
@@ -272,12 +272,8 @@ export const ALIASES: Record<string, string> = {
 
 /** Exact public catalog and benchmark labels with known model identities. */
 const VALS_PUBLISHED_MODELS: Record<string, { id: string; name: string; lab: string; reasoning: boolean }> = {
-  "ling 3.0 flash": { id: "aa-ling-3-0-flash", name: "Ling 3.0 Flash", lab: "ant-group", reasoning: true },
-  "ling 3.0 flash fin": { id: "aa-ling-3-0-flash-fin", name: "Ling 3.0 Flash Fin", lab: "ant-group", reasoning: true },
   // VisitBench's name for it; Artificial Analysis lists it as LingSante-3.1-flash.
   "lingsante 3.1 flash": { id: "aa-lingsante-3-1-flash", name: "LingSante-3.1-flash", lab: "ant-group", reasoning: true },
-  "nemotron 3 ultra": { id: "aa-nvidia-nemotron-3-ultra-550b-a55b", name: "Nemotron 3 Ultra 550B A55B", lab: "nvidia", reasoning: true },
-  "nemotron 3.5 lightning": { id: "aa-nemotron-3-5-lightning", name: "Nemotron 3.5 Lightning", lab: "nvidia", reasoning: true },
   // RWE-Bench, GameFeel and Benchmark Heaven name it this way; Artificial Analysis already lists it under this id.
   "nemotron 3.5 super vl": { id: "aa-nemotron-3-5-super-vl", name: "Nemotron 3.5 Super VL", lab: "nvidia", reasoning: true },
   "mercury 2.5": { id: "mercury-2.5", name: "Mercury 2.5", lab: "inception", reasoning: true },
@@ -296,6 +292,8 @@ const VALS_PUBLISHED_MODELS: Record<string, { id: string; name: string; lab: str
   "claude 3.7 sonnet nonthinking": { id: "claude-sonnet-3.7", name: "Sonnet 3.7", lab: "anthropic", reasoning: true },
   "claude 3.5 haiku latest": { id: "claude-haiku-3.5", name: "Haiku 3.5", lab: "anthropic", reasoning: true },
   "command a": { id: "aa-command-a", name: "Command A", lab: "cohere", reasoning: true },
+  "command a+": { id: "aa-command-a-plus", name: "Command A+", lab: "cohere", reasoning: true },
+  "command a plus": { id: "aa-command-a-plus", name: "Command A+", lab: "cohere", reasoning: true },
   "command r": { id: "aa-command-r-03-2024", name: "Command-R (Mar '24)", lab: "cohere", reasoning: true },
   "command r+": { id: "aa-command-r-plus-04-2024", name: "Command-R+ (Apr '24)", lab: "cohere", reasoning: true },
   "jamba 1.5 large": { id: "aa-jamba-1-5-large", name: "Jamba 1.5 Large", lab: "ai21", reasoning: true },
@@ -333,8 +331,9 @@ export function cleanLabel(label: string): string {
     .replace(/(\d)_(\d)(?!\d)/g, "$1.$2") // "gemini_2_5_pro" -> "gemini 2.5 pro"
     .replace(/[_/]+/g, " ")
     .replace(/\((.*?)\)|\[(.*?)\]/g, " $1$2 ") // keep bracket contents as words
+    .replace(/([a-z\d])\+(?![a-z\d])/g, "$1 plus") // "Command A+" is not Command A
     .replace(/[^\w\s.-]/g, " ")
-    .replace(/(\d)-(\d)(?!\d*[bk]\b)/g, "$1.$2") // "opus-4-6" -> "opus-4.6" (but keep 120b, 32k)
+    .replace(/(\d)-(\d)(?!\d{3}|\d*[bk]\b)/g, "$1.$2") // "opus-4-6" -> "opus-4.6" (but keep 120b, 32k and dates: "grok-4-0709", "gpt-5-2025-08-07")
     .replace(/\s+/g, " ")
     .trim();
 }

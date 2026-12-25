@@ -7,7 +7,8 @@ import type { Model, Snapshot, SourceRun, Variant } from "../../src/data/types";
  */
 export function splitHy4Preview<S extends { models: Model[] }>(snapshot: S): S {
   const old = snapshot.models.find((m) => m.id === "hy-4");
-  if (!old?.releaseDate || old.releaseDate >= "2026-11-04") return snapshot;
+  // Final Hy4 is dated 2026-11-03 on some days and 11-04 on others, so its own preview beside it is what says the split is done.
+  if (!old?.releaseDate || old.releaseDate >= "2026-11-04" || snapshot.models.some((m) => m.id === "hy-4-preview")) return snapshot;
   const moved = JSON.parse(JSON.stringify(snapshot).replace(/"hy-4(@[^"]*)?"/g, '"hy-4-preview$1"')) as S;
   const preview = moved.models.find((m) => m.id === "hy-4-preview")!;
   preview.name = "Hy4 preview";

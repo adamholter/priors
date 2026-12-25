@@ -93,17 +93,17 @@ function field(snapshot: Snapshot, mix: IndexConfig, costConfig: IndexConfig) {
   const costs = new Map<string, number>();
   for (const x of computeIndex(snapshot, { ...costConfig, variants: "all", releasedAfter: "", strictness: 0 }).ranked) if (x.costUsd) { costs.set(x.variant.id, x.costUsd); const base = x.variant.id.split("~")[0]; if (!costs.has(base)) costs.set(base, x.costUsd); }
   const variants = new Map(snapshot.variants.map((v) => [v.id, v]));
+  const benchmarks = new Map(snapshot.benchmarks.map((b) => [b.id, b]));
   const perBench = new Map<string, BenchRow[]>(), byVariant = new Map<string, Map<string, BenchRow>>();
   for (const o of snapshot.observations) {
     const base = o.variantId.split("~")[0], v = variants.get(o.variantId) ?? variants.get(base);
     const list = perBench.get(o.benchmarkId) ?? perBench.set(o.benchmarkId, []).get(o.benchmarkId)!;
     const seen = byVariant.get(o.benchmarkId) ?? byVariant.set(o.benchmarkId, new Map()).get(o.benchmarkId)!;
     const prev = seen.get(base);
-    if (prev) { if (o.value > prev.value) prev.value = o.value; continue; }
+    if (prev) { if (benchmarks.get(o.benchmarkId)?.higherIsBetter === false ? o.value < prev.value : o.value > prev.value) prev.value = o.value; continue; }
     const row: BenchRow = { variantId: base, modelId: v?.modelId ?? base.split("@")[0], effort: v?.effort ?? "default", value: o.value, cost: costs.get(base), rank: 0 };
     list.push(row); seen.set(base, row);
   }
-  const benchmarks = new Map(snapshot.benchmarks.map((b) => [b.id, b]));
   for (const [id, list] of perBench) { const b = benchmarks.get(id); list.sort((a, c) => b?.higherIsBetter === false ? a.value - c.value : c.value - a.value).forEach((r, i) => { r.rank = i + 1; }); }
   out = { result, perBench };
   forSnapshot.set(key, out);

@@ -3,12 +3,12 @@ import type { EChartsOption } from "echarts";
 import { useEffect, useMemo } from "react";
 import { useChartPalette, useEChart } from "./echarts";
 import { CONTAIN_AXIS_LABELS, markFill, markSize, textSize, type ChartPalette } from "./theme-tokens";
-import { formatValue, type RadarAxis } from "./radar-data";
+import { formatValue, inOwnUnit, type RadarAxis } from "./radar-data";
 import type { RadarSeries } from "./radar-view";
 
-/** What one benchmark's chart plots: every selected model that has a value, best first. */
+/** What one benchmark's chart plots: every selected model that has a value in its unit, best first. */
 export function benchBars(axis: RadarAxis, index: number, series: RadarSeries[]) {
-  return series.flatMap((s) => { const p = s.points[index]; return p?.value == null ? [] : [{ s, p, height: p.raw ?? p.value }]; })
+  return series.flatMap((s) => { const p = s.points[index]; return p?.value == null || !inOwnUnit(p, axis) ? [] : [{ s, p, height: p.raw ?? p.value }]; })
     .sort((a, b) => b.p.value! - a.p.value! || a.s.name.localeCompare(b.s.name));
 }
 
@@ -33,7 +33,7 @@ function BenchBarCard({ axis, index, series, focus, onInfo, register }: { axis: 
   const option = useMemo(() => barOption(axis, index, series, pal, focus, false), [axis, index, series, pal, focus]);
   const { ref, chart } = useEChart(option, [option]);
   useEffect(() => { register(axis.id, () => chart.current?.renderToSVGString()); return () => register(axis.id, null); }, [axis.id, chart, register]);
-  const empty = !series.some((s) => s.points[index]?.value != null);
+  const empty = !benchBars(axis, index, series).length;
   return <section className="rl-bench">
     <button type="button" className="rl-bench-head" onClick={() => onInfo(axis.id)} title={`About ${axis.name}`}>
       <span className="rl-bench-name">{axis.name}</span>

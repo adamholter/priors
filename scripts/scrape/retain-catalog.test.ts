@@ -101,6 +101,9 @@ describe("splitHy4Preview", () => {
   });
   it("leaves a snapshot from after the split alone", () => {
     expect(splitHy4Preview(hy("2026-11-04")).models[0].id).toBe("hy-4");
+    // Final Hy4's own date is 2026-11-03 on most days, so the preview beside it is what says the split is done.
+    const after = hy("2026-11-03"); after.models.push({ ...after.models[0], id: "hy-4-preview", name: "Hy4 preview", releaseDate: "2026-08-28" });
+    expect(splitHy4Preview(after)).toBe(after);
     expect(splitHy4Preview({ models: [model] }).models).toEqual([model]);
   });
 });

@@ -84,8 +84,10 @@ export function VisitorBanner({ name, surface }: { name: string; surface: string
 export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linkedHighlight, linkedView }: { profile: Profile; snapshot: Snapshot; edit: boolean; /** The index a link opens on (`hi`: an id or a name slug). */ tab?: string; /** The id of the index whose display settings came from the link (`hv`: hidden models and so on). */ linkedView?: string; /** The id of the index whose selection came from the link (`hl`) rather than the saved page. */ linkedHighlight?: string; }) {
   const snapshot = useAdjustedSnapshot(base);
   const [p, setPState] = useState(() => tidyProfile(profile));
+  // The page without what its owner changed while only looking: editing starts from this, so a model hidden for a moment is never saved.
+  const [savedPage, setSavedPage] = useState(p);
   const [prevProfile, setPrevProfile] = useState(profile);
-  if (profile !== prevProfile) { setPrevProfile(profile); setPState(tidyProfile(profile)); }
+  if (profile !== prevProfile) { const next = tidyProfile(profile); setPrevProfile(profile); setPState(next); setSavedPage(next); }
   const setP = setPState;
   const resetsOn = usePlanResetsOn(), plansPref = useSubscriptionPlansPref(), fresh = useNewModels(snapshot.models);
   const results = useMemo(() => new Map(p.indices.map((i) => [i.id, computeIndex(snapshot, { ...withPlansPref(withResetsPref(i, resetsOn), plansPref), variants: "all" }, PAGE_VIEW)])), [snapshot, p.indices, resetsOn, plansPref]);
@@ -144,11 +146,12 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
       window.location.assign(`/${p.handle}?edit=1${tabParam}`);
       return;
     }
+    if (editing) setSavedPage(p); else setP(savedPage);
     setEditing(!editing);
   };
   const [isOwner, setIsOwner] = useState(false);
   const onOwner = useCallback((o: boolean) => setIsOwner(o), []);
-  const ownerNotices = useMemo<PageNotices>(() => ({ handle: p.handle, onApplied: (upgrades) => setP((prev) => ({ ...prev, indices: prev.indices.map((i) => upgrades.has(i.id) ? upgradeIndex(i, upgrades.get(i.id)!) : i) })) }), [p.handle, setP]);
+  const ownerNotices = useMemo<PageNotices>(() => ({ handle: p.handle, onApplied: (upgrades) => { const applied = (prev: Profile) => ({ ...prev, indices: prev.indices.map((i) => upgrades.has(i.id) ? upgradeIndex(i, upgrades.get(i.id)!) : i) }); setP(applied); setSavedPage(applied); } }), [p.handle, setP]);
   // For the owner, each index remembers the page index it came from, so saving from the builder updates that one
   // even after a rename. The key makes the reference good for this tab only (see FromPage); visitors get a plain link.
   const [pageKey] = useState(() => crypto.randomUUID().replace(/-/g, ""));
@@ -323,7 +326,7 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
         <span className="edit-bar-status" role="status">{saveState === "saving" ? "Saving…" : saveState === "dirty" ? "Unsaved changes" : saveState === "error" ? "Couldn’t save. Retrying on your next change." : "All changes saved"}</span>
         <button type="button" className="btn-quiet" disabled={!history.length} onClick={undo}>Undo</button>
         <button type="button" className="btn-quiet" onClick={() => setSettingsOpen(true)}>Settings</button>
-        <button type="button" className="btn" onClick={() => { setEditing(false); setSettingsOpen(false); }}>Done</button>
+        <button type="button" className="btn" onClick={() => { toggleEditing(); setSettingsOpen(false); }}>Done</button>
       </div>}
       <PageSettings profile={p} set={(patch) => change({ ...p, ...patch })} open={editing && settingsOpen} onClose={() => setSettingsOpen(false)} />
 
