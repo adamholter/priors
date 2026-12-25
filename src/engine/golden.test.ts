@@ -105,7 +105,8 @@ describe("golden outputs", () => {
     let seed = 3;
     const r = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32), ids = fixture.benchmarks.map((b) => b.id), keep = new Set(expected.lineup), score = mixScorer(fixture, ids, keep), wrong: string[] = [];
     // Every setting the search uses, and some it does not: one scorer serves them all.
-    const settings: Partial<IndexConfig>[] = [...SETTINGS, { strictness: 0, releasedAfter: "" }, { strictness: 80, estimateMissing: true, variants: "all" }, { excludeModels: expected.lineup.slice(0, 2), labs: ["openai", "anthropic", "google"] }];
+    const settings: Partial<IndexConfig>[] = [...SETTINGS, { strictness: 0, releasedAfter: "" }, { strictness: 80, estimateMissing: true, variants: "all" }, { excludeModels: expected.lineup.slice(0, 2), labs: ["openai", "anthropic", "google"] },
+      { scoring: "irt" }, { scoring: "eci" }, { effortMatching: "strict", required: ids.slice(0, 2) }];
     let peers = 0, moved = 0;
     for (let mix = 0; mix < 240; mix++) {
       const weights = Object.fromEntries(Array.from({ length: r() < 0.05 ? ids.length : 1 + Math.floor(r() * 12) }, () => [ids[Math.floor(r() * ids.length)], 1 + r() * 99])), set = settings[mix % settings.length];

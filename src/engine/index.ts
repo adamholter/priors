@@ -426,7 +426,7 @@ export function mixScorer(snapshot: Snapshot, benchmarkIds: string[], brief: Set
   const c = columnsOf(snapshot), all = benchmarkIds.map((id) => c.bench[c.benchIndex.get(id) ?? -1]).filter((b) => b !== undefined);
   const bases = new Map<string, Base>(), pools = new Map<string, Pool>();
   return (asked) => {
-    const config = onCurrentAA(snapshot, asked), shares = sharesOf(c, config), after = config.releasedAfter ?? defaultReleasedAfter(c.date);
+    const config = onCurrentAA(snapshot, asked), shares = sharesOf(c, config), after = config.releasedAfter === undefined ? defaultReleasedAfter(c.date) : config.releasedAfter;
     if (!shares.length) return [];
     const settings: Partial<IndexConfig> & PoolConfig = { ...config };
     for (const key of NOT_IN_POOL) delete settings[key];

@@ -52,6 +52,8 @@ Results on 2026-11-17 (snapshot as pinned, 39 cases; budget cap now counts actua
 - A fast surrogate (single-benchmark engine columns) screens candidates; the exact engine verifies.
 - Excluding a benchmark excludes its mirrors and versions (`withFamilies`).
 - Auto-adds skip price, speed, arena, vision and creative boards.
+- Exact checks go through `mixScorer`, which works out once what the weights do not change: `computeIndex`'s scores without costs or exclusions.
+- Past the time limit (9 s from the tool) the search stops, during screening too, and answers with the best mix found so far, so a faster engine can answer a big mix differently.
 
 ### Spend safety
 

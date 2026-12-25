@@ -16,7 +16,7 @@ import type { AnswerChart } from "../lib/answer-chart";
 import { THEME_CHOICES, themeById } from "../lib/page-presets";
 import { compactVisibility, hiddenIds } from "../lib/model-visibility";
 import { compareModels } from "./compare";
-import { benchmarksFor, distance, exactRanking, explainModel, mixMetrics, solveEdit, toShares, toWeights, qualityOf, churn, type Goal, type Move } from "./solver";
+import { benchmarksFor, distance, exactRanking, explainModel, mixMetrics, rankingOf, solveEdit, toShares, toWeights, qualityOf, churn, type Goal, type Move } from "./solver";
 
 export type Proposal = { weights: Record<string, number>; required: string[]; summary: string; question?: string; suggestions: string[] };
 export type ThemeMode = "system" | "light" | "dark";
@@ -25,6 +25,8 @@ export type ViewState = { page: "builder" | "page"; theme: string; mode: ThemeMo
 export type ToolContext = {
   snapshot: Snapshot; original: IndexConfig; proposal?: Proposal; warned?: boolean;
   view?: ViewState; data?: DataView;
+  /** `original`'s ranking, which every mix described this turn is compared with. */
+  before?: ReturnType<typeof rankingOf>;
   /** Charts built this turn, referenced from the reply as [[chart:N]] (1-based). */
   charts: AnswerChart[];
   /** Highlight list to apply (model or variant ids), when the agent changed it. */
@@ -55,7 +57,7 @@ const benchName = (snapshot: Snapshot, id: string) => { const b = snapshot.bench
 export function describe(ctx: ToolContext, weights: Record<string, number>, top = 20) {
   const { snapshot, original } = ctx, q = qualityOf(snapshot);
   const shares = toShares(weights), cfg = { ...original, weights, required: original.required.filter((id) => weights[id]) };
-  const before = exactRanking(snapshot, original).rows, after = exactRanking(snapshot, cfg).rows;
+  const before = ctx.before ??= rankingOf(snapshot, original), after = rankingOf(snapshot, cfg);
   const was = new Map(before.map((r, i) => [r.modelId, i + 1]));
   const m = mixMetrics(snapshot, shares);
   return {
