@@ -18,6 +18,6 @@ function build(date: string): Promise<BoardData> {
 /**
  * The votes and the whole board, for the page and its preview card, recomputed at most every 15 minutes (and when the snapshot changes).
  * `unstable_cache` puts the function's text in its key, and the page's bundle and the card's name things differently. A bound function has the same
- * text everywhere, so both read one entry. It outlives a deploy: raise the version when `BoardData` changes.
+ * text everywhere, so both read one entry. It outlives a deploy: raise the version when `BoardData` or the ratings change.
  */
-export const priorsBenchBoard = unstable_cache(build.bind(null), ["priorsbench-board-v4"], { revalidate: 900 });
+export const priorsBenchBoard = unstable_cache(build.bind(null), ["priorsbench-board-v5"], { revalidate: 900 });

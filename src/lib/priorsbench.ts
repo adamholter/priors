@@ -108,10 +108,61 @@ export function countVotes(rankings: Ranking[], { known, focus }: { known?: (id:
   return { ids, created: Float64Array.from(kept, (r) => r.createdAt), day, days: kept.length ? days + 1 : 0, start, slots: Int32Array.from(slots), pairStart, pairs, lo: Int32Array.from(keys, (k) => Math.floor(k / n)), hi: Int32Array.from(keys, (k) => k % n) };
 }
 
+/** `strength` is in natural log, so 0 is a 1000 rating. */
 interface Fit { strength: Float64Array; rankings: Int32Array; weight: Float64Array }
 
-/** Fits the first `count` rankings as of `asOf`; `times` is how often a resample drew each. */
-function fit(v: Votes, count: number, asOf: number, times?: Int32Array): Fit {
+/**
+ * The log strengths that best explain the games, each model also having drawn one virtual game against a strength-1 (1000-rated) opponent.
+ * Newton's method. The usual one-model-at-a-time updates (Hunter 2004) need thousands of rounds here, because a single virtual game holds
+ * the whole scale in place: stopped at 300, they left ratings hundreds of points short and models out of order. `near` is a starting guess.
+ */
+function settle(wins: Float64Array, begin: Int32Array, rival: Int32Array, games: Float64Array, near?: Float64Array): Float64Array {
+  const n = wins.length, soft = (x: number) => (x > 0 ? x + Math.log1p(Math.exp(-x)) : Math.log1p(Math.exp(x)));
+  /** Minus the log likelihood, which only has one low point. */
+  const cost = (t: Float64Array) => {
+    let sum = 0;
+    for (let i = 0; i < n; i++) {
+      sum += soft(t[i]) - (wins[i] + 0.5) * t[i];
+      for (let g = begin[i]; g < begin[i + 1]; g++) sum += games[g] * (t[rival[g]] + soft(t[i] - t[rival[g]]));
+    }
+    return sum;
+  };
+  let at = near ? near.slice() : new Float64Array(n), now = cost(at);
+  const h = Array.from({ length: n }, (_, i) => new Float64Array(i + 1)), step = new Float64Array(n);
+  for (let round = 0; round < 100; round++) {
+    for (const row of h) row.fill(0);
+    for (let i = 0; i < n; i++) { const q = 1 / (1 + Math.exp(-at[i])); step[i] = wins[i] + 0.5 - q; h[i][i] = q * (1 - q); }
+    for (let i = 0; i < n; i++) for (let g = begin[i]; g < begin[i + 1]; g++) {
+      const j = rival[g], q = 1 / (1 + Math.exp(at[j] - at[i])), c = games[g] * q * (1 - q);
+      step[i] -= games[g] * q; step[j] -= games[g] * (1 - q);
+      h[i][i] += c; h[j][j] += c; h[j][i] -= c;
+    }
+    // Cholesky, then solve for the step in place.
+    for (let i = 0; i < n; i++) {
+      const row = h[i];
+      for (let j = 0; j <= i; j++) {
+        const other = h[j];
+        let sum = row[j];
+        for (let k = 0; k < j; k++) sum -= row[k] * other[k];
+        row[j] = i === j ? Math.sqrt(sum) : sum / other[j];
+      }
+      for (let k = 0; k < i; k++) step[i] -= row[k] * step[k];
+      step[i] /= row[i];
+    }
+    for (let i = n - 1; i >= 0; i--) { step[i] /= h[i][i]; for (let k = 0; k < i; k++) step[k] -= h[i][k] * step[i]; }
+    const far = step.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
+    // A step that overshoots is halved until it helps. Under 1e-3 it cannot overshoot, and the cost is too flat to compare.
+    let size = 1, to = at.map((x, i) => x + step[i]), then = cost(to);
+    while (far > 1e-3 && !(then <= now) && size > 1e-6) { size /= 2; to = at.map((x, i) => x + size * step[i]); then = cost(to); }
+    at = to; now = then;
+    // Each step roughly squares the error, so what is left after one this small is about 1e-6.
+    if (far < 1e-3) break;
+  }
+  return at;
+}
+
+/** Fits the first `count` rankings as of `asOf`; `times` is how often a resample drew each, and `near` a starting guess. */
+function fit(v: Votes, count: number, asOf: number, times?: Int32Array, near?: Float64Array): Fit {
   const n = v.ids.length, wins = new Float64Array(n), both = new Float64Array(v.lo.length), rankings = new Int32Array(n), weight = new Float64Array(n), size = new Int32Array(v.days);
   for (let r = 0; r < count; r++) size[v.day[r]] += times ? times[r] : 1;
   const cap = dayCap(size.filter((s) => s > 0));
@@ -127,34 +178,10 @@ function fit(v: Votes, count: number, asOf: number, times?: Int32Array): Fit {
   let m = 0;
   for (let g = 0; g < both.length; g++) if (both[g] > 0) { rival[m] = v.hi[g]; games[m++] = both[g]; begin[v.lo[g] + 1] = m; }
   for (let i = 1; i <= n; i++) if (!begin[i]) begin[i] = begin[i - 1];
-  // Minorization-maximization (Hunter 2004), with one drawn virtual game against a strength-1 (1000-rated) opponent per model.
-  let p = new Float64Array(n).fill(1), next = new Float64Array(n);
-  const denom = new Float64Array(n);
-  for (let iter = 0; iter < 300; iter++) {
-    denom.fill(0);
-    let moving = false;
-    for (let i = 0; i < n; i++) {
-      // Two sums side by side: the processor works on both at once.
-      const pi = p[i], end = begin[i + 1];
-      let a = 0, b = 0, g = begin[i];
-      for (; g + 1 < end; g += 2) {
-        const j = rival[g], k = rival[g + 1], d = games[g] / (pi + p[j]), e = games[g + 1] / (pi + p[k]);
-        a += d; b += e; denom[j] += d; denom[k] += e;
-      }
-      if (g < end) { const j = rival[g], d = games[g] / (pi + p[j]); a += d; denom[j] += d; }
-      // Every game against a lower slot is already in denom[i].
-      const x = (wins[i] + 0.5) / (denom[i] + a + b + 1 / (pi + 1));
-      next[i] = x;
-      if (Math.abs(x - pi) > 2e-7 * pi) moving = true;
-    }
-    [p, next] = [next, p];
-    // Settled: no strength moved by 1e-7 in log. The cheap test above rules most rounds out first.
-    if (!moving && p.every((x, i) => Math.abs(Math.log(x / next[i])) < 1e-7)) break;
-  }
-  return { strength: p, rankings, weight };
+  return { strength: settle(wins, begin, rival, games, near), rankings, weight };
 }
 
-const elo = (strength: number) => 1000 + 400 * Math.log10(strength);
+const elo = (strength: number) => 1000 + (400 / Math.LN10) * strength;
 const round1 = (x: number) => Math.round(x * 10) / 10;
 
 /** Ratings as of `asOf`, best first, for models with at least `MIN_RANKINGS` rankings; `bootstrap` resamples give a 95% interval. */
@@ -170,7 +197,7 @@ export function rateVotes(v: Votes, asOf: number, bootstrap = 0, seed = 1): Rati
     for (let b = 0; b < bootstrap; b++) {
       times.fill(0);
       for (let k = 0; k < count; k++) times[Math.floor(rand() * count)]++;
-      const g = fit(v, count, asOf, times);
+      const g = fit(v, count, asOf, times, f.strength);
       rated.forEach(({ i }, k) => { if (g.rankings[i]) samples[k].push(elo(g.strength[i])); });
     }
     rated.forEach(({ r }, k) => {
