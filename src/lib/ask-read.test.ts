@@ -66,7 +66,7 @@ describe("the ask bar's reading", () => {
 });
 
 describe("the ask bar's commands", () => {
-  const page = (): CommandPage => ({ snapshot: s, pool: c.models.filter((m) => m.rank).map((m) => m.id), autoHidden: [], names: [] });
+  const page = (): CommandPage => ({ snapshot: s, pool: c.models.filter((m) => m.rank).map((m) => m.id), autoHidden: [] });
   const done = (q: string) => { const mix = aaIndexMix(s), p = page(), [cmd] = commandsFor(q, c, { ...p, config: mix }); if (!cmd) throw new Error(`nothing to do for "${q}"`); return { was: mix, now: cmd.change(p)(mix), cmd }; };
 
   it("hides, narrows and stars", () => {

@@ -4,7 +4,7 @@ import { hasSingularity, SI_ID, SI_NAME } from "@/data/singularity";
 import { aaIndexMix, singularityMix } from "@/onboarding/defaults";
 import { latestAAIndex } from "@/data/aa-index";
 import { scoreSource } from "./default-index";
-import { derivedMixName } from "./mix-name";
+import { withLeaders } from "./leaders";
 import { compactVisibility, hiddenIds, SHOW_ALL } from "./model-visibility";
 import { boardNamed, exactModel, repaired } from "./ask-read";
 import { boardOrder, type Catalog, type CatalogBenchmark } from "./search-catalog";
@@ -15,7 +15,7 @@ import { answerNeed, readNeed, type SearchModel } from "./search-needs";
  * "rank by gpqa". Each is a plain function of the mix, so it runs on the page that is open or on the data page once that has been brought up.
  */
 export type Verb = "hide" | "only" | "add" | "star" | "rank" | "remove";
-export interface CommandPage { snapshot: Snapshot; pool: string[]; autoHidden: string[]; names: string[] }
+export interface CommandPage { snapshot: Snapshot; pool: string[]; autoHidden: string[] }
 export interface Command {
   key: string; verb: Verb; /** "Hide Google", said whole. */ label: string; /** What it says once done: "Hid Google". */ done: string;
   labId?: string; models?: string[]; meta?: string;
@@ -31,22 +31,23 @@ export const PROMPTS: { verb: Verb; text: string }[] = [{ verb: "add", text: "ad
 
 /* ---------- the changes ---------- */
 
-const renamed = (p: CommandPage, was: IndexConfig, next: IndexConfig): IndexConfig => (scoreSource(was) ? { ...next, name: derivedMixName(p.snapshot, next, p.names) } : next);
 const hide = (ids: string[]) => (p: CommandPage) => (c: IndexConfig): IndexConfig => ({ ...c, ...compactVisibility(new Set([...hiddenIds(c, p.pool, p.autoHidden), ...ids]), p.pool) });
 const only = (ids: string[]) => (p: CommandPage) => (c: IndexConfig): IndexConfig => { const keep = new Set(ids); return { ...c, excludeModels: p.pool.filter((id) => !keep.has(id)), onlyModels: undefined }; };
 const star = (ids: string[]) => () => (c: IndexConfig): IndexConfig => ({ ...c, highlight: ids.slice(0, 12) });
+// None of these names the result: `apply` (components/ask/use-assistant.ts) does, for every change the bar and the assistant make.
 /** A benchmark at `share` percent of the mix; what was there keeps its proportions in the rest. */
-export const addBenchmark = (id: string, share: number) => (p: CommandPage) => (c: IndexConfig): IndexConfig => {
+export const addBenchmark = (id: string, share: number) => () => (c: IndexConfig): IndexConfig => {
   const others = Object.fromEntries(Object.entries(c.weights).filter(([k, w]) => w > 0 && k !== id)), total = Object.values(others).reduce((a, w) => a + w, 0);
-  return renamed(p, c, { ...c, weights: { ...others, [id]: total ? Number(((total * share) / (100 - share)).toPrecision(4)) : 100 } });
+  return { ...c, weights: { ...others, [id]: total ? Number(((total * share) / (100 - share)).toPrecision(4)) : 100 } };
 };
-/** Several benchmarks at once: beside what is there, or in its place. */
+/** Several benchmarks at once: beside what is there, or in its place. A ranking by many benchmarks keeps today's leading models, which the older ones never tested. */
 export const addBenchmarks = (ids: string[], fresh: boolean) => (p: CommandPage) => (c: IndexConfig): IndexConfig => {
   const kept = fresh ? {} : Object.fromEntries(Object.entries(c.weights).filter(([, w]) => w > 0)), had = Object.values(kept), each = had.length ? had.reduce((a, w) => a + w, 0) / had.length : 20;
-  return renamed(p, c, { ...c, weights: { ...kept, ...Object.fromEntries(ids.filter((id) => !(id in kept)).map((id) => [id, Number(each.toPrecision(4))])) }, required: fresh ? [] : c.required, ...(fresh ? { optional: undefined } : {}) });
+  const next = { ...c, weights: { ...kept, ...Object.fromEntries(ids.filter((id) => !(id in kept)).map((id) => [id, Number(each.toPrecision(4))])) }, required: fresh ? [] : c.required, ...(fresh ? { optional: undefined } : {}) };
+  return fresh && ids.length > 1 ? withLeaders(p.snapshot, next) : next;
 };
-const drop = (id: string) => (p: CommandPage) => (c: IndexConfig): IndexConfig => { const weights = Object.fromEntries(Object.entries(c.weights).filter(([k]) => k !== id)); return Object.values(weights).some((w) => w > 0) ? renamed(p, c, { ...c, weights, required: c.required.filter((k) => k !== id) }) : c; };
-const rankBy = (id: string) => (p: CommandPage) => (c: IndexConfig): IndexConfig => renamed(p, c, { ...c, weights: { [id]: 100 }, required: [], optional: undefined });
+const drop = (id: string) => () => (c: IndexConfig): IndexConfig => { const weights = Object.fromEntries(Object.entries(c.weights).filter(([k]) => k !== id)); return Object.values(weights).some((w) => w > 0) ? { ...c, weights, required: c.required.filter((k) => k !== id) } : c; };
+const rankBy = (id: string) => () => (c: IndexConfig): IndexConfig => ({ ...c, weights: { [id]: 100 }, required: [], optional: undefined });
 const published = (mix: () => IndexConfig) => () => (c: IndexConfig): IndexConfig => { const m = mix(); return { ...c, name: m.name, weights: m.weights, required: [], optional: undefined }; };
 
 /* ---------- reading them ---------- */

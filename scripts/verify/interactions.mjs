@@ -909,6 +909,14 @@ try {
       await h.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
       await h.getByRole("heading", { level: 1, name: "My mix" }).waitFor({ timeout: 30000 });
       assert.equal(await h.locator("#mix input[aria-label$=weight]").count(), 0, "their own mix opens on the ranking, the mix closed");
+      // A ranking under Artificial Analysis' name that holds something else: the index is back under the name, and the mix is kept beside it, named for what it holds.
+      await h.evaluate(() => localStorage.setItem("priors:indices", JSON.stringify(["AA-II|bg-dayjob-finance:25,gdpx-finance:20,vals-finance-index:20,aa-analyst-agent:10|costsrc=aa|cost=api"])));
+      await h.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
+      await h.getByRole("heading", { level: 1, name: "AA-II" }).waitFor({ timeout: 30000 });
+      await h.locator(".builder-source").getByRole("link", { name: "Artificial Analysis" }).waitFor({ timeout: 10000 });
+      await mixTitle(h).click();
+      assert.equal(await h.getByRole("menuitemradio", { name: /\+ 3 more/ }).count(), 1, "the mix that was under the name is kept");
+      await h.keyboard.press("Escape");
     } finally { await ctx.close(); }
   });
 
