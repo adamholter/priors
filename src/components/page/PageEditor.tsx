@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useUser } from "@/lib/auth";
 import { IMAGE_ACCEPT, useImageUpload } from "../useImageUpload";
+import { avatarSrc } from "@/lib/avatar";
 import { ACCENTS, THEME_CHOICES, pickerThemeOf, presetOf, type PagePreset } from "@/lib/page-presets";
 import { ExploreThemes } from "../ExploreThemes";
 import { ThemeSwatch } from "../ThemeSwatch";
@@ -131,7 +132,7 @@ function MediaFields({ profile, set }: { profile: Profile; set: (patch: Partial<
     {googleName && googleName !== profile.displayName && <button type="button" className="cap text-left hover:text-ink" onClick={() => set({ displayName: googleName })}>Use the name {googleName}</button>}
     <Field label="Photo"><div className="flex flex-wrap items-center gap-2">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {profile.avatarUrl && <img src={profile.avatarUrl} alt="" className="w-10 h-10 rounded-full object-cover" />}
+      {profile.avatarUrl && <img src={avatarSrc(profile.avatarUrl, 40)} alt="" className="w-10 h-10 rounded-full object-cover" />}
       {googlePhoto && googlePhoto !== profile.avatarUrl && <button type="button" className="btn-quiet" onClick={async () => { set({ avatarUrl: googlePhoto }); await update({ patch: { avatarUrl: googlePhoto } }); router.refresh(); }}>Use Google photo</button>}
       <button type="button" className="btn-quiet" onClick={() => fileRef.current?.click()}>Upload</button>
       <input ref={fileRef} type="file" accept={IMAGE_ACCEPT} hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />

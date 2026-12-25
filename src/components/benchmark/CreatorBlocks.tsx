@@ -14,6 +14,7 @@ import { IconBook2, IconBrandDiscord, IconBrandGithub, IconBrandX, IconBrandYout
 import { api } from "../../../convex/_generated/api";
 import type { BenchmarkLink } from "../../../convex/validators";
 import { videoOf } from "../../../convex/benchmarkPageRules";
+import { avatarSrc } from "@/lib/avatar";
 import { inPlace, type DraftBlock, type Placement } from "@/lib/creator-draft";
 import { useCreatorSession, type CreatorSession } from "./creator-session";
 import { authEnabled, convexEnabled } from "@/app/providers";
@@ -126,7 +127,7 @@ export function CreatorByline() {
         {view.creators.map((c, i) => <span key={c.handle} className="inline-flex items-center gap-1.5">{i > 0 && <span aria-hidden="true">·</span>}
           {c.avatarUrl && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={c.avatarUrl} alt="" width={18} height={18} className="w-[18px] h-[18px] rounded-full object-cover" />
+            <img src={avatarSrc(c.avatarUrl, 18)} alt="" width={18} height={18} className="w-[18px] h-[18px] rounded-full object-cover" />
           )}
           <Link href={`/${c.handle}` as "/"} className="text-ink hover:underline underline-offset-2">{c.displayName}</Link></span>)}
       </p>
