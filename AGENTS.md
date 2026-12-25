@@ -62,7 +62,8 @@ Read the one for the area you are changing. Update it in the same change when be
 
 - `npm run dev`: dev server. The main checkout uses port 48740 (`npx next dev -p 48740`); give each worktree its own port.
 - `npm test`: Vitest (engine, normalizer, optimizer, solver, scrapers, share cards).
-- `npm run ci`: route types, tests, `tsc`, ESLint. This is the deploy gate.
+- `npm run check:types`: the type check to run while working (tsc-rs, about a second; `npx tsc` takes 6 to 32). GitHub CI also runs the reference `tsc`.
+- `npm run ci`: route types, tests, types, ESLint. This is the deploy gate.
 - `npm run validate`: `ci` plus a production build. A push to `main` runs all of it, and the browser checks, on the exact commit (`.githooks/pre-push`), and GitHub runs them on every pull request. Do not run it just before either. The hook is per clone: if `git config core.hooksPath` does not print `.githooks`, run `git config core.hooksPath .githooks` once.
 - `BASE=http://localhost:<port> node scripts/verify/smoke.mjs`: every route plus the onboarding end to end, in a headless browser. Other checks in `scripts/verify/` take the same `BASE`.
 - `npm run shot -- /models /builder [--dark] [--click SEL] [--eval JS]`: desktop and phone screenshots from `BASE` (or `--base https://mypriors.com`), taken as soon as each page stops changing, with the HTTP status, sideways scroll and console errors. Use it to look at a page instead of writing a Playwright script.
