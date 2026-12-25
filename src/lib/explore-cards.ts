@@ -117,6 +117,17 @@ export async function rankMixes(snapshot: Snapshot, pages: PublishedPage[]): Pro
   }
 }
 
+/** A server's rankings of one day's data as plain JSON, for the servers that have not done them. */
+export interface RankedMixes { generatedAt: string; mixes: [key: string, analysis: Analysis][] }
+export const rankedMixes = (snapshot: Snapshot): RankedMixes => ({ generatedAt: snapshot.generatedAt, mixes: [...analyses.get(snapshot) ?? []] });
+/** Takes over another server's rankings, if they are of the same data. A mix they do not hold (a page edited since) is ranked here as before. */
+export function takeRankedMixes(snapshot: Snapshot, ranked: RankedMixes | null): void {
+  if (ranked?.generatedAt !== snapshot.generatedAt) return;
+  let memo = analyses.get(snapshot);
+  if (!memo) analyses.set(snapshot, memo = new Map());
+  for (const [key, analysis] of ranked.mixes) if (!memo.has(key)) memo.set(key, analysis);
+}
+
 /** A model's name alone: starting points show who leads, not at what effort. */
 const nameOnly = (l: ExploreLead): ExploreLead => ({ ...l, effort: "default" });
 
