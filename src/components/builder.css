@@ -17,7 +17,8 @@
 @media (min-width: 640px) { .builder .dp-main { padding-inline: 32px; } }
 @media (min-width: 1024px) { .builder .dp-main { padding: 40px var(--pad, 32px) 96px; } }
 @media (max-width: 639.98px) { .builder .dp-main { gap: 44px; padding-top: 18px; } }
-.builder .dp-board { min-width: 0; }
+/* Never the browser's scroll anchor. Its last line sits behind the sticky header, so Chrome held that in place and let the chart under it jump whenever the ranking changed height. */
+.builder .dp-board { min-width: 0; overflow-anchor: none; }
 .builder #rankings { align-items: center; margin-bottom: 8px; }
 .builder #rankings h1 { font-size: 46px; line-height: 1.08; letter-spacing: -.02em; margin-bottom: 6px; }
 @media (max-width: 1023.98px) { .builder #rankings h1 { font-size: 34px; } }
@@ -78,3 +79,5 @@
 .cl-track[data-fluid] .cl-word { white-space: normal; overflow-wrap: anywhere; }
 @media (max-width: 639.98px) { .cl-track[data-fluid] .cl-plot { height: 174px; } }
 .dp-near { margin-top: 10px; }
+/* Keeps its one line when there is nothing to say, so the chart below stays put. */
+.dp-under { display: flow-root; min-height: calc(10px + 1lh); }

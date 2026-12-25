@@ -143,7 +143,8 @@ export function RankColumns<R extends ColumnRow>({ initial, ranked, rows, labs, 
   }, [drawn, listRef, initial, width, stamp]);
   const best = shownScore(Math.max(...ranked.map((r) => r.score), 1), false);
   const share = (r: R) => barShare({ score: shownScore(r.score, false), method: r.method, eciScale: r.eciScale }, best);
-  const nameHeight = Math.max(0, ...rows.map((r) => feet[r.variant.id]?.[0] ?? Math.ceil(nameSize * 2.5)));
+  // Room for two lines even when every name fits on one: a model ticked in a chart's settings must not move the chart below.
+  const nameHeight = Math.max(Math.ceil(largest * 2.5), ...rows.map((r) => feet[r.variant.id]?.[0] ?? Math.ceil(nameSize * 2.5)));
   const rest = Math.max(0, ...rows.map((r) => feet[r.variant.id]?.[1] ?? Math.round((phone ? 52 : 57) * t) + (showEffort ? 15 : 0) + (task ? 32 : 0)));
   const usual = phone ? 148 : width < 900 ? 250 : Math.round(300 * t);
   const plot = fitting && room > 0 ? Math.max(LEAST_PLOT, Math.min(usual, room - top - nameHeight - rest - 6)) : usual;
