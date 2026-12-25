@@ -68,6 +68,17 @@ jobs:
           path: data/raw/history-digests
           key: history-digests-${{ steps.digest-code.outputs.hash }}-${{ hashFiles('data/snapshots/*.json.gz') }}
           restore-keys: history-digests-${{ steps.digest-code.outputs.hash }}-
+      # Turbopack's own build cache, as Vercel keeps between deploys, not all of .next/cache: that can also hold fetched data.
+      # The two info files hold keys Next makes up when they are missing, and new keys make Turbopack compile most of it again.
+      # They only ever serve this throwaway build: Vercel makes its own.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .next/cache/turbopack
+            .next/cache/.rscinfo
+            .next/cache/.previewinfo
+          key: turbopack-${{ hashFiles('package-lock.json', 'next.config.ts') }}-${{ hashFiles('src/**', 'convex/**') }}
+          restore-keys: turbopack-${{ hashFiles('package-lock.json', 'next.config.ts') }}-
       - run: npm run build
       - run: npm run e2e
         env:
