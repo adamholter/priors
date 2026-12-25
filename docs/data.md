@@ -18,7 +18,7 @@
 
 - Regex families plus exact `ALIASES`. Unknown labels are excluded, never guessed.
 - `src/data/model-labels.ts` lists exact spellings the families cannot read, each checked by hand, with a release date for a model no source dates yet. Unnamed stealth models, routers, products and dated checkpoints stay out, so they stay unknown.
-- A variant (model + reasoning effort) is the ranked unit. An unspecified effort uses the highest known setting through max. Persistent is a separate, explicit effort above max. Old AA links for the original Persistent configuration still resolve.
+- A variant (model + reasoning effort) is the ranked unit. An unspecified effort uses the highest known setting through max. For Gemini 4, only observed native levels qualify for inference (low through high for Argon and Carbon, low through xhigh for Neon and Hydrogen, minimal through xhigh for Helium). Explicit source labels stay intact. If the inferred variant already has an explicit Gemini 4 result on the same board and harness, keep the bare result under default. Imports follow the same rule. Persistent is a separate, explicit effort above max. Old AA links for the original Persistent configuration still resolve.
 - `none`, `minimal` and `low` are distinct efforts. Explicit model sizes (Qwen 27B versus 35B-A3B), Instant variants and dated DeepSeek revisions stay distinct too.
 - `preview` is normally noise in a label, because a preview and its release are the same model. Hy4 is the exception: `hy-4-preview` and `hy-4` differ in weights, vision and scores.
 - A generation number is a new model: `Inkling 2 Small` (594B) is `inkling-2-small`, never the original 975B `inkling`.
