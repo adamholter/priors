@@ -12,21 +12,38 @@ const storage = new Set(storageHosts());
 const storagePhoto = (u: URL) => u.protocol === "https:" && !u.username && !u.password && !u.port && !u.search &&
   storage.has(u.hostname) && /^\/api\/storage\/[a-zA-Z0-9_-]+$/.test(u.pathname);
 
-/** The widths `/_next/image` makes (Next's defaults) that a photo is shown at. */
+/** The widths a stored photo is made at. */
 const WIDTHS = [32, 48, 64, 96, 128, 256, 384];
+/** The widths `/_next/image` makes (some of Next's defaults) that a banner is shown at: phones, laptops, and sharp screens (never larger than the upload). */
+const BANNER_WIDTHS = [640, 828, 1200, 1920, 3840];
+const optimized = (url: string, w: number) => `/_next/image?url=${encodeURIComponent(url)}&w=${w}&q=75`;
 
 /** Clerk's image host resizes on request; a sign-in photo is otherwise sent at full size for a small circle. Twice the shown size, for sharp screens. An upload stored before
- * uploads were shrunk can be megabytes (one is 2.2 MB, shown at 36px), so those go through the site's own image resizer (`next.config.ts` lists the host). */
+ * uploads were shrunk can be megabytes (one is 2.2 MB, shown at 36px), so those come from `/api/photo`, which also shrinks animated photos: Next's resizer passes them on whole. */
 export function avatarSrc(url: string, shownPx: number): string {
   try {
     const u = new URL(url);
-    if (storagePhoto(u)) return `/_next/image?url=${encodeURIComponent(url)}&w=${WIDTHS.find((w) => w >= shownPx * 2) ?? 384}&q=75`;
+    if (storagePhoto(u)) return `/api/photo?url=${encodeURIComponent(url)}&w=${WIDTHS.find((w) => w >= shownPx * 2) ?? 384}`;
     if (u.hostname !== "img.clerk.com") return url;
     u.searchParams.set("width", String(shownPx * 2));
     u.searchParams.set("height", String(shownPx * 2));
     u.searchParams.set("fit", "crop");
     return u.toString();
   } catch { return url; }
+}
+
+/** A stored photo and width as `avatarSrc` writes them, or null for any other request. */
+export function photoRequest(params: URLSearchParams): { url: string; width: number; whole: string } | null {
+  const url = params.get("url") ?? "", width = Number(params.get("w"));
+  try { return WIDTHS.includes(width) && storagePhoto(new URL(url)) ? { url, width, whole: optimized(url, width) } : null; } catch { return null; }
+}
+
+/** What a page's banner `<img>` loads. An upload is kept up to 2400px wide, so the browser picks the copy that fits the screen (`.page-banner` stops growing at 1440px). */
+export function bannerSrc(url: string): { src: string; srcSet?: string; sizes?: string } {
+  try {
+    if (!storagePhoto(new URL(url))) return { src: url };
+  } catch { return { src: url }; }
+  return { src: optimized(url, 1920), srcSet: BANNER_WIDTHS.map((w) => `${optimized(url, w)} ${w}w`).join(", "), sizes: "(min-width: 1440px) 1440px, 100vw" };
 }
 
 /** Hosts of Clerk sign-in photos and Google account photos. */

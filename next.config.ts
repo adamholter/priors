@@ -16,7 +16,7 @@ const nextConfig: NextConfig = {
   typescript: { ignoreBuildErrors: true },
   serverExternalPackages: ["@resvg/resvg-js"],
   ...(process.env.PRIORS_CLOUDFLARE === "1" ? {
-    turbopack: { resolveAlias: { "@/lib/rasterize": "./src/lib/rasterize-cloudflare.ts" } },
+    turbopack: { resolveAlias: { "@/lib/rasterize": "./src/lib/rasterize-cloudflare.ts", "@/lib/shrink-photo": "./src/lib/shrink-photo-cloudflare.ts" } },
   } : {}),
   // Profile photos stored in Convex, for `avatarSrc` (src/lib/avatar.ts). Only our own deployments: the resizer must not fetch anyone's images.
   images: {
