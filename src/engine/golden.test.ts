@@ -67,8 +67,12 @@ describe("golden outputs", () => {
       () => ({ onlyModels: pick([undefined, llm.slice(4)]) }), () => ({ required: pick([[], [pick(ids)]]) }), () => ({ estimateMissing: r() < 0.7 }), () => ({ effortMatching: pick(["strict", undefined]) }), () => ({ variants: pick(["all", "best"]) }),
       () => ({ scoring: pick([undefined, undefined, "eci"]) }), () => ({ costBasis: pick(["api", "subscription"]), subscriptionPlans: { openai: "ChatGPT Pro 20x" } }),
     ];
+    // The caller's own list, changed where it stands: a config edited this way is the same object with other contents.
+    const inPlace = (config: IndexConfig) => { const list = config[pick(["excludeModels", "onlyModels", "labs", "required"] as const)]; if (list?.length) list.splice(0, Math.ceil(r() * 3)); else (config.excludeModels ??= []).push(...llm.slice(3, 9)); };
+    // Everything a result says about its scores, overwritten.
+    const wreck = (x: IndexResult) => { for (const row of x.ranked) { for (const v of row.values) { v.value = v.raw = -7; v.evidence?.push("wrecked"); if (v.estimateRange) v.estimateRange[0] = -7; v.donors?.forEach((d) => (d.weight = d.value = -7)); v.donors?.pop(); } row.values.reverse(); } x.candidateModelIds.pop(); x.benchmarks.pop(); x.excluded.pop(); };
     const reuse: PoolReuse = {}, wrong: string[] = [], kept: [IndexResult, IndexResult][] = [];
-    let reused = 0, joined = 0;
+    let reused = 0, joined = 0, wrecked = false, afterWreck = 0, edited = 0;
     for (let mix = 0; mix < 30; mix++) {
       let snap = fixture, view: ViewOptions = PAGE_VIEW, config: IndexConfig = { ...defaultConfig(fixture), strictness: pick([0, 30, 50, 75]), releasedAfter: "", weights: Object.fromEntries(Array.from({ length: 1 + Math.floor(r() * 14) }, () => [pick(ids), 1 + r() * 99])) };
       for (let edit = 0; edit < 15; edit++) {
@@ -78,19 +82,23 @@ describe("golden outputs", () => {
         else if (x < 0.73) config = { ...config, weights: Object.fromEntries(Object.entries(config.weights).reverse()) };
         else if (x < 0.76) snap = snap === fixture ? other : fixture;
         else if (x < 0.8) view = pick([PAGE_VIEW, { peerMethod: "mix" }]);
+        else if (x < 0.86) { inPlace(config); edited++; }
         else config = { ...config, ...pick(settings)() };
         const fresh = computeIndex(snap, config, view), again = computeIndex(snap, config, view, reuse);
         if (!isDeepStrictEqual(again, fresh)) wrong.push(`${mix}/${edit}`);
-        if (reuse.last?.pool === before) { reused++; if (fresh.ranked.some((row) => !shown.has(row.variant.id))) joined++; }
-        kept.push([fresh, again]);
+        if (reuse.last?.pool === before) { reused++; if (wrecked) afterWreck++; if (fresh.ranked.some((row) => !shown.has(row.variant.id))) joined++; }
+        if ((wrecked = r() < 0.3)) wreck(again); else kept.push([fresh, again]);
       }
     }
     expect(wrong).toEqual([]);
-    expect(kept.filter(([fresh, again]) => !isDeepStrictEqual(again, fresh))).toEqual([]); // results made from one pool share values: later edits left them alone
-    expect(reused).toBeGreaterThan(200); expect(joined).toBeGreaterThan(20); // and moving weights brought in rows not yet estimated
+    expect(kept.filter(([fresh, again]) => !isDeepStrictEqual(again, fresh))).toEqual([]); // a result stays as it was through later edits
+    expect(reused).toBeGreaterThan(200); expect(joined).toBeGreaterThan(20); expect(afterWreck).toBeGreaterThan(50); expect(edited).toBeGreaterThan(20); // and moving weights brought in rows not yet estimated
     const config = defaultConfig(fixture), pool = (computeIndex(fixture, config, {}, reuse), reuse.last!.pool);
     computeIndex(fixture, { ...config, weights: { ...config.weights } }, {}, reuse); expect(reuse.last!.pool).toBe(pool);
-    computeIndex(fixture, { ...config, notYetInvented: 1 } as IndexConfig, {}, reuse); expect(reuse.last!.pool).not.toBe(pool);
+    for (const change of [{ notYetInvented: 1 }, { notYetInvented: NaN }, { notYetInvented: null }]) { const was = reuse.last!.pool; computeIndex(fixture, { ...config, ...change }, {}, reuse); expect(reuse.last!.pool).not.toBe(was); }
+    // A snapshot with no date takes its default cutoff from the clock.
+    const undated = { ...fixture, date: undefined } as unknown as Snapshot; vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2026-12-01") });
+    try { computeIndex(undated, config, {}, reuse); const was = reuse.last!.pool; vi.setSystemTime(Date.parse("2027-02-01")); computeIndex(undated, config, {}, reuse); expect(reuse.last!.pool).not.toBe(was); } finally { vi.useRealTimers(); }
   });
 
   it("optimizer: the same fit, step by step, under a virtual clock", async () => {
