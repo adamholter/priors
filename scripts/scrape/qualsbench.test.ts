@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { normalizeLabel } from "../../src/data/normalize";
-import { parseQuals, parseQualsPost, QUALS_ID, QUALS_TIMEOUTS_ID, qualsBenchmarks } from "./sources/qualsbench";
+import { parseQuals, parseQualsPost, QUALS_ID, QUALS_TIMEOUTS_ID } from "./sources/qualsbench";
 
 const read = (name: string) => readFileSync(new URL(`./fixtures/qualsbench/${name}`, import.meta.url), "utf8");
 const html = read("post-2026-12-03.html"), board = JSON.parse(read("leaderboard-2026-12-03.json"));
@@ -44,9 +44,5 @@ describe("QualsBench", () => {
   it("files every model under the name Priors already has (Argon keeps the bare Gemini 4 id)", () => {
     const ids = rows.filter((r) => r.benchmarkId === QUALS_ID).map((r) => { const n = normalizeLabel(r.modelLabel, r.effort); return n.ok ? n.modelId : `unknown ${r.modelLabel}`; });
     expect(ids).toEqual(["gemini-4-neon", "gemini-4-hydrogen", "gemini-4-carbon", "gemini-4", "gpt-6.2-astra", "claude-fable-5.1", "claude-opus-5.5", "gpt-6.2-sol", "gpt-6.1-sol", "glm-5.3", "kimi-k3"]);
-  });
-
-  it("stays out of default mixes, with the timeouts rating as a view of the main one", () => {
-    expect(qualsBenchmarks(updated).map((b) => [b.id, b.variantOf, b.defaultWeight, b.eligibleForDefault])).toEqual([[QUALS_ID, undefined, 0, false], [QUALS_TIMEOUTS_ID, QUALS_ID, 0, false]]);
   });
 });

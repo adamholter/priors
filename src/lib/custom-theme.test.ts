@@ -61,8 +61,8 @@ describe("custom themes", () => {
     expect(light.dark).toBe(false); expect(dark.dark).toBe(true);
     expect(light.pair).toBe(dark.id); expect(dark.pair).toBe(light.id);
     expect(light.library && light.family).toBe("classic");
-    expect(light.labColors?.anthropic).toBe("#C2410C");
-    expect(paletteFor(dark).labColors?.anthropic).toBe("#F08A5D");
+    expect(light.labColors?.anthropic).toBe(EXAMPLE_THEME.light!.labs!.anthropic);
+    expect(paletteFor(dark).labColors?.anthropic).toBe(EXAMPLE_THEME.dark!.labs!.anthropic);
     expect(paletteFor(dark).style?.frontierColor).toBe("#5CC0EC");
     expect(light.fonts?.sans).toContain("Inter");
     for (const f of light.cardFonts ?? []) expect(existsSync(path.join(process.cwd(), "src/lib/og-fonts", f)), f).toBe(true);

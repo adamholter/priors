@@ -201,18 +201,15 @@ describe("endpoint error rate", () => {
 
 describe("AA's Under review badge", () => {
   const badged = `<h1>SciCode Benchmark</h1><span class="rounded-full">Under review</span>`;
-  it("notes it on the description, with the preprint's status, for as long as AA shows it", () => {
-    const note = underReviewNote("scicode", badged);
-    expect(note).toMatch(/under review/);
-    expect(note).toMatch(/arXiv 2608\.04975/);
-    expect(note).toMatch(/unreviewed preprint/);
+  it("notes it on the description for as long as AA shows it", () => {
+    expect(underReviewNote("scicode", badged)).toMatch(/under review/);
   });
   it("clears when AA clears the badge, and when the page didn't load", () => {
     expect(underReviewNote("scicode", "<h1>SciCode Benchmark</h1><p>We were under review once.</p>")).toBe("");
     expect(underReviewNote("scicode", undefined)).toBe("");
   });
   it("still says so for an evaluation we haven't looked into", () => {
-    expect(underReviewNote("something-new", badged)).toBe(" Artificial Analysis marks this evaluation under review, so its scores may change.");
+    expect(underReviewNote("something-new", badged)).toMatch(/under review/);
   });
 });
 

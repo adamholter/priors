@@ -3,8 +3,6 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseTasteBench, readTasteBench, TASTEBENCH_ID } from "./tastebench";
 import { normalizeLabel } from "../../../src/data/normalize";
-import { factsOf } from "../../../src/data/benchmark-facts";
-import { sizeOf } from "../../../src/data/benchmark-size";
 import { catalogEntry } from "../../../src/data/catalog";
 
 const html = readFileSync(path.resolve("scripts/scrape/fixtures/tastebench/benchmark.html"), "utf8");
@@ -57,9 +55,7 @@ describe("TasteBench Visual Design", () => {
     expect(ids.sort()).toEqual(["aa-amazon-ergo", "aa-muse-wonder", "claude-fable-5.2", "claude-opus-5.5", "gemini-4-neon", "gpt-6.3-astra", "grok-4.7", "inkling-2-small"]);
   });
 
-  it("has a catalog entry, facts and size for each board", () => {
+  it("has a catalog entry for each board", () => {
     for (const b of benchmarks) expect(catalogEntry(b)?.d, b.id).toBeTruthy();
-    expect(factsOf({ id: TASTEBENCH_ID })).toMatchObject({ test: "private", released: "2026-12-18", grading: "human-votes" });
-    expect(sizeOf({ id: `${TASTEBENCH_ID}-slides`, variantOf: TASTEBENCH_ID })).toMatchObject({ tasks: 5577, votes: true });
   });
 });

@@ -1,8 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { handle } from "./protocol";
 import { TOOLS, callTool } from "./tools";
 import { decodeSpec } from "@/lib/answer-chart";
 import { chartFromLink } from "@/agent/link-chart";
+import { FINISHED_DAY } from "@/data/finished-day";
+
+// The search route and the tools read the newest snapshot: give them a finished day.
+vi.mock("@/data/load", async (original) => { const m = await original<typeof import("@/data/load")>(); return { ...m, loadSnapshot: (date = FINISHED_DAY) => m.loadSnapshot(date) }; });
 
 const env = { origin: "https://mypriors.com" };
 const rpc = (method: string, params?: Record<string, unknown>) => handle({ jsonrpc: "2.0", id: 1, method, params }, env);

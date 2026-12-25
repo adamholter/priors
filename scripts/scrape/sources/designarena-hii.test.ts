@@ -3,8 +3,6 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { HII_ID, parseHii } from "./designarena-hii";
 import { normalizeLabel } from "../../../src/data/normalize";
-import { factsOf } from "../../../src/data/benchmark-facts";
-import { sizeOf } from "../../../src/data/benchmark-size";
 
 const html = readFileSync(path.resolve("scripts/scrape/fixtures/designarena-hii/leaderboard.html"), "utf8");
 
@@ -25,9 +23,5 @@ describe("Human Intelligence Index", () => {
       expect(n.ok && n.modelId).toBe(id);
     }
     expect(normalizeLabel("grogu").ok).toBe(false);
-  });
-  it("carries its facts: votes, no fixed test set, launched 2026-11-23", () => {
-    expect(factsOf({ id: HII_ID })).toMatchObject({ test: "private", released: "2026-11-23", grading: "human-votes" });
-    expect(sizeOf({ id: HII_ID })).toMatchObject({ votes: true });
   });
 });

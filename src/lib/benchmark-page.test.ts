@@ -6,9 +6,10 @@ import { newestVersions } from "./version-notices";
 import { subscriptionPrices } from "@/data/subscription";
 import { benchmarkQuality } from "@/onboarding/quality";
 import { benchmarkIndex, benchmarkSnapshot, benchmarkView, directoryItems, hasOwnCost } from "./benchmark-page";
+import { FINISHED_DAY } from "@/data/finished-day";
 
 describe("benchmark pages", async () => {
-  const snap = (await loadSnapshot())!;
+  const snap = (await loadSnapshot(FINISHED_DAY))!;
   const id = "frontiercode-1.1-main";
 
   it("repairs GameFeel's forked release histories in the first v1.5.3 snapshot", async () => {
@@ -55,13 +56,13 @@ describe("benchmark pages", async () => {
   });
 
   it("prices every model at the same plan share as the builder, on every benchmark's page", () => {
-    const openAiPlans = { openai: "ChatGPT Plus" };
-    for (const chosen of [{}, openAiPlans]) {
-      const full = subscriptionPrices(snap, chosen);
-      for (const b of snap.benchmarks) {
-        if (b.proxy) continue;
-        const small = benchmarkSnapshot(snap, b.id), page = subscriptionPrices(small, chosen);
-        const shown = new Set(computeIndex(small, benchmarkIndex(small, b.id), benchmarkView(small, b.id)).ranked.map((r) => r.model.id));
+    const choices = ([{}, { openai: "ChatGPT Plus" }] as Record<string, string>[]).map((chosen) => ({ chosen, full: subscriptionPrices(snap, chosen) }));
+    for (const b of snap.benchmarks) {
+      if (b.proxy) continue;
+      const small = benchmarkSnapshot(snap, b.id);
+      const shown = new Set(computeIndex(small, benchmarkIndex(small, b.id), benchmarkView(small, b.id)).ranked.map((r) => r.model.id));
+      for (const { chosen, full } of choices) {
+        const page = subscriptionPrices(small, chosen);
         for (const id of shown) expect([b.id, id, page.get(id)?.plan, page.get(id)?.ratio]).toEqual([b.id, id, full.get(id)?.plan, full.get(id)?.ratio]);
       }
     }

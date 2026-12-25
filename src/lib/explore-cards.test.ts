@@ -4,6 +4,7 @@ import { aaComponentWeights, latestAAIndex } from "@/data/aa-index";
 import type { IndexConfig } from "@/engine";
 import { AA_INDEX_SETTINGS } from "@/onboarding/defaults";
 import { bucketOf, buildCards, featuredCards, isDefaultMix, plain, profileDistance, type PublishedPage } from "./explore-cards";
+import { FINISHED_DAY } from "@/data/finished-day";
 
 const NOW = Date.UTC(2026, 10, 28, 12);
 const H = 3_600_000;
@@ -26,7 +27,7 @@ describe("small helpers", () => {
 });
 
 describe("pages on today's snapshot", async () => {
-  const snapshot = (await loadSnapshot())!;
+  const snapshot = (await loadSnapshot(FINISHED_DAY))!;
   const latest = latestAAIndex(snapshot)!, parts = aaComponentWeights(snapshot)!;
   const coding = { "aa-frontiercode-2-0": 40, "vals-programbench-v1": 30, bughunt: 30 };
   const pages = [
@@ -80,7 +81,7 @@ describe("pages on today's snapshot", async () => {
 });
 
 describe("featured starting points", async () => {
-  const snapshot = (await loadSnapshot())!;
+  const snapshot = (await loadSnapshot(FINISHED_DAY))!;
   const f = featuredCards(snapshot);
   it("lists the Intelligence Index first, each with three models and its mix", () => {
     expect(f.length).toBeGreaterThanOrEqual(2);
