@@ -1,4 +1,4 @@
-import { computeIndex, selectVariants, type IndexConfig } from "@/engine";
+import { computeIndex, selectVariants, type IndexConfig, type PoolReuse } from "@/engine";
 import type { Snapshot } from "@/data/types";
 
 export interface RankBand { id: string; name: string; rank: number; p10: number; median: number; p90: number; runs: number }
@@ -11,7 +11,8 @@ const quantile = (sorted: number[], q: number) => sorted[Math.min(sorted.length 
 /** How far each model's rank moves when every benchmark weight is multiplied by a random log-normal factor. An API figure: no page draws it. */
 export function rankStability(snapshot: Snapshot, config: IndexConfig, { runs = 120, jitter = 0.36, seed = 42 } = {}): RankStability {
   const random = seeded(seed), normal = () => Math.sqrt(-2 * Math.log(random() || 1e-9)) * Math.cos(2 * Math.PI * random());
-  const order = (weights: IndexConfig["weights"]) => selectVariants(computeIndex(snapshot, { ...config, weights, variants: "all" }).ranked, "best");
+  const reuse: PoolReuse = {}; // only weights differ between the runs; freed when the last one is done
+  const order = (weights: IndexConfig["weights"]) => selectVariants(computeIndex(snapshot, { ...config, weights, variants: "all" }, {}, reuse).ranked, "best");
   const base = order(config.weights), places = new Map<string, number[]>();
   for (let i = 0; i < runs; i++) {
     const weights = Object.fromEntries(Object.entries(config.weights).map(([id, w]) => [id, w * Math.exp(jitter * normal())]));
