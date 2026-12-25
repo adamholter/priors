@@ -170,7 +170,10 @@ const sameLineup=(l:string[])=>l.length===wanted.length&&l.every((id,i)=>id===wa
 const storedFits=[...(library?.fits??[]),...(options.extraFits??[])].filter(f=>sameLineup(f.lineup)).sort((a,b)=>Number(b.focus===focus.id)-Number(a.focus===focus.id)||Number(b.exact)-Number(a.exact)||b.fitScore-a.fitScore);
 for(const f of storedFits.slice(0,6)){const known=SETTINGS.find(x=>settingsKey(x)===settingsKey(f.settings))??SETTINGS[0];const v=run(f.weights,known,"searching",++iteration,++tested,"Checking a known fit for this lineup.");verifiedStarts.push(v);if(compare(v.loss,best.loss)<0)best=v;}
 if(storedFits.length)await show({...best.update,phase:"searching",iteration,tested});
-// Every setting gets its checks and one gradient round, however slow the device.
+// Every setting gets its checks and one gradient round, however slow the device. A device whose first round alone takes
+// the whole soft budget gets up to three while the best mix has an outsider in the top places or leaves a listed model
+// out, and those extra rounds do not count toward the mixes owed above.
+let slow=false;
 for(let si=0;si<SETTINGS.length&&(softOpen()||(owed>0&&hardOpen()))&&!best.update.exactMatch;si++){const s=SETTINGS[si],floor=(s.strictness??50)/100,columns:Column[]=[];
 const useLibrary=library&&library.settingsKey===settingsKey(s);
 for(const id of ids){
@@ -191,10 +194,12 @@ let sliceOpen=softOpen;
 {let offsets=wanted.map(()=>0),warm:Record<string,number>[]=[...lpStarts.slice(0,1),...seedMixes.slice(0,2)];
 // Each setting gets a fair slice of the soft budget so the later ones are still explored.
 sliceOpen=()=>softOpen()&&performance.now()-t0<budget.soft*(si+1)/SETTINGS.length;
-for(let round=0;round<6&&(sliceOpen()||(owed>0&&round===0))&&!best.update.exactMatch;round++){
- let roundBest:Exact|undefined;
+for(let round=0;round<6&&(sliceOpen()||(owed>0&&hardOpen()&&(round===0||(slow&&round<3&&(best.loss[0]>0||best.loss[1]>0)))))&&!best.update.exactMatch;round++){
+ const extra=owed>0&&round>0&&!sliceOpen(),from=iteration;let roundBest:Exact|undefined;
  for(const weights of sgdCandidates(columns,wanted.length,{floor,bonus,offsets,inits:warm,seed:si*31+round+1}).slice(0,8)){if(!hardOpen())break;const v=run(weights,s,"searching",++iteration,++tested,"Taking a gradient step across the benchmarks.");verifiedStarts.push(v);if(!roundBest||compare(v.loss,roundBest.loss)<0)roundBest=v;if(compare(v.loss,best.loss)<0){best=v;await show(best.update)}if(best.update.exactMatch)break}
  if(!roundBest)break;
+ if(extra)owed+=iteration-from;
+ if(owed>0&&si===0&&round===0)slow=!softOpen();
  const sur=approxScoresFor(wanted,columns,roundBest.update.weights,floor),ex=new Map(roundBest.update.ranking.map(r=>[r.modelId,r.score]));
  offsets=wanted.map((id,m)=>{const a=ex.get(id),b=sur.get(id);return a!=null&&b!=null?.3*offsets[m]+.7*(a-b):offsets[m]});
  warm=[roundBest.update.weights];
