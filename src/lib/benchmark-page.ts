@@ -4,7 +4,7 @@ import type { Snapshot } from "@/data/types";
 import type { DirectoryItem } from "@/components/benchmark/BenchmarkDirectory";
 import type { QualityView } from "@/components/benchmark/QualityPanel";
 import { factsOf } from "@/data/benchmark-facts";
-import { benchmarkQuality, type BenchmarkQuality } from "@/onboarding/quality";
+import { defaultQuality, type BenchmarkQuality } from "@/onboarding/quality";
 import { DEFAULT_CUTOFF, inferredObservation, type IndexConfig, type ViewOptions } from "@/engine";
 
 /**
@@ -97,6 +97,6 @@ export const starIds = (snapshot: Snapshot) => snapshot.benchmarks.filter((b) =>
 
 /** One benchmark's quality as its page shows it. */
 export function qualityView(snapshot: Snapshot, benchmarkId: string, community: { stars: Record<string, number>; uses: Map<string, number> }): QualityView | undefined {
-  const quality = benchmarkQuality(snapshot).find((q) => q.id === benchmarkId), b = snapshot.benchmarks.find((x) => x.id === benchmarkId);
+  const quality = defaultQuality(snapshot).find((q) => q.id === benchmarkId), b = snapshot.benchmarks.find((x) => x.id === benchmarkId);
   return quality && b ? { quality, facts: factsOf(b), stars: community.stars[benchmarkId] ?? 0, uses: community.uses.get(benchmarkId) ?? 0 } : undefined;
 }

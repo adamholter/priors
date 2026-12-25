@@ -4,7 +4,7 @@ import type { Benchmark, Snapshot } from "@/data/types";
 import { categoriesOf, categoryName } from "@/data/categories";
 import { computeIndex, DATA_PAGE_VIEW, rankingRows } from "@/engine";
 import { defaultScoreMix } from "@/onboarding/defaults";
-import { benchmarkQuality } from "@/onboarding/quality";
+import { defaultQuality } from "@/onboarding/quality";
 import { modelDirectory } from "./model-directory";
 import { labDirectory, labPage } from "./lab-page";
 import { featuredCards } from "./explore-cards";
@@ -101,7 +101,7 @@ const CATEGORY_ICON: Partial<Record<Benchmark["category"], Icon>> = {
 
 /** /benchmarks: how many there are, and the categories they fall in, with the site's category icons. */
 export async function renderBenchmarksCard(snapshot: Snapshot): Promise<Buffer> {
-  const items = directoryItems(snapshot, new Map(benchmarkQuality(snapshot).map((q) => [q.id, q])), { stars: {}, uses: new Map() }).filter((x) => !x.variantOf && !x.superseded);
+  const items = directoryItems(snapshot, new Map(defaultQuality(snapshot).map((q) => [q.id, q])), { stars: {}, uses: new Map() }).filter((x) => !x.variantOf && !x.superseded);
   const publishers = new Set(items.map((x) => x.host).filter(Boolean)).size;
   const by = new Map<Benchmark["category"], number>();
   for (const x of items) for (const c of categoriesOf(x)) if (c !== "other") by.set(c, (by.get(c) ?? 0) + 1);
@@ -242,7 +242,7 @@ export async function renderToolsCard(): Promise<Buffer> {
 
 /** /benchmarks/claim: the boards a maker can claim, each with the model on top of it. */
 export async function renderClaimCard(snapshot: Snapshot): Promise<Buffer> {
-  const items = directoryItems(snapshot, new Map(benchmarkQuality(snapshot).map((q) => [q.id, q])), { stars: {}, uses: new Map() }).filter((x) => !x.variantOf && !x.superseded && x.leader);
+  const items = directoryItems(snapshot, new Map(defaultQuality(snapshot).map((q) => [q.id, q])), { stars: {}, uses: new Map() }).filter((x) => !x.variantOf && !x.superseded && x.leader);
   const picks = items.sort((a, b) => Number(!!b.recommended) - Number(!!a.recommended) || b.quality - a.quality).slice(0, 6);
   const h = heading("Claim a benchmark", "If you made it, its page on Priors is yours to edit");
   const out = [h.svg], top = h.below + 26;
