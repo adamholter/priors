@@ -9,7 +9,7 @@ export function storageHosts(deployment = process.env.NEXT_PUBLIC_CONVEX_URL) {
 }
 
 const storage = new Set(storageHosts());
-const storagePhoto = (u: URL) => u.protocol === "https:" && !u.username && !u.password && !u.port && !u.search &&
+const storagePhoto = (u: URL) => u.protocol === "https:" && !u.username && !u.password && !u.port && !u.search && !u.hash &&
   storage.has(u.hostname) && /^\/api\/storage\/[a-zA-Z0-9_-]+$/.test(u.pathname);
 
 /** The widths a stored photo is made at. */
@@ -18,12 +18,14 @@ const WIDTHS = [32, 48, 64, 96, 128, 256, 384];
 const BANNER_WIDTHS = [640, 828, 1200, 1920, 3840];
 const optimized = (url: string, w: number) => `/_next/image?url=${encodeURIComponent(url)}&w=${w}&q=75`;
 
+const resized = (url: string, w: number) => `/api/photo?url=${encodeURIComponent(url)}&w=${w}`;
+
 /** Clerk's image host resizes on request; a sign-in photo is otherwise sent at full size for a small circle. Twice the shown size, for sharp screens. An upload stored before
  * uploads were shrunk can be megabytes (one is 2.2 MB, shown at 36px), so those come from `/api/photo`, which also shrinks animated photos: Next's resizer passes them on whole. */
 export function avatarSrc(url: string, shownPx: number): string {
   try {
     const u = new URL(url);
-    if (storagePhoto(u)) return `/api/photo?url=${encodeURIComponent(url)}&w=${WIDTHS.find((w) => w >= shownPx * 2) ?? 384}`;
+    if (storagePhoto(u)) return resized(url, WIDTHS.find((w) => w >= shownPx * 2) ?? 384);
     if (u.hostname !== "img.clerk.com") return url;
     u.searchParams.set("width", String(shownPx * 2));
     u.searchParams.set("height", String(shownPx * 2));
@@ -32,10 +34,12 @@ export function avatarSrc(url: string, shownPx: number): string {
   } catch { return url; }
 }
 
-/** A stored photo and width as `avatarSrc` writes them, or null for any other request. */
-export function photoRequest(params: URLSearchParams): { url: string; width: number; whole: string } | null {
-  const url = params.get("url") ?? "", width = Number(params.get("w"));
-  try { return WIDTHS.includes(width) && storagePhoto(new URL(url)) ? { url, width, whole: optimized(url, width) } : null; } catch { return null; }
+/** The stored photo and width an `/api/photo` address asks for. Null unless it is written exactly as `avatarSrc` writes it, so a copy has one address and the cache cannot be filled with others. */
+export function photoRequest(address: string): { url: string; width: number; whole: string } | null {
+  try {
+    const { pathname, search, searchParams } = new URL(address), url = searchParams.get("url") ?? "", width = Number(searchParams.get("w"));
+    return WIDTHS.includes(width) && storagePhoto(new URL(url)) && pathname + search === resized(url, width) ? { url, width, whole: optimized(url, width) } : null;
+  } catch { return null; }
 }
 
 /** What a page's banner `<img>` loads. An upload is kept up to 2400px wide, so the browser picks the copy that fits the screen (`.page-banner` stops growing at 1440px). */
