@@ -41,5 +41,5 @@ it("uses the same storage policy for profile resizes and share cards", () => {
     expect(bannerSrc(url)).toEqual({ src: url });
     expect(at(`/api/photo?url=${encodeURIComponent(url)}&w=96`)).toBeNull();
   }
-  for (const other of [good.replace("w=96", "w=5000"), `${good}.0`, `${good}&x=1`, good.replace("%3A", ":"), `/api/photo?w=96&url=${encodeURIComponent(photo)}`, good.replace("&w", "%23a&w")]) expect(at(other)).toBeNull();
+  for (const other of [good.replace("w=96", "w=5000"), `${good}.0`, `${good}&x=1`, good.replace("%3A", ":"), `/api/photo?w=96&url=${encodeURIComponent(photo)}`, good.replace("&w", "%23a&w"), good.replace("&w", "%23&w"), good.replace("&w", "%3F&w"), good.replace("https", "HTTPS"), good.replace("=https", "=%20https"), good.replace("storage%2F", "storage%2Fx%2F..%2F")]) expect(at(other)).toBeNull();
 });

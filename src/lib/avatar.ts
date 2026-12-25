@@ -25,7 +25,7 @@ const resized = (url: string, w: number) => `/api/photo?url=${encodeURIComponent
 export function avatarSrc(url: string, shownPx: number): string {
   try {
     const u = new URL(url);
-    if (storagePhoto(u)) return resized(url, WIDTHS.find((w) => w >= shownPx * 2) ?? 384);
+    if (storagePhoto(u)) return resized(u.href, WIDTHS.find((w) => w >= shownPx * 2) ?? 384);
     if (u.hostname !== "img.clerk.com") return url;
     u.searchParams.set("width", String(shownPx * 2));
     u.searchParams.set("height", String(shownPx * 2));
@@ -37,8 +37,8 @@ export function avatarSrc(url: string, shownPx: number): string {
 /** The stored photo and width an `/api/photo` address asks for. Null unless it is written exactly as `avatarSrc` writes it, so a copy has one address and the cache cannot be filled with others. */
 export function photoRequest(address: string): { url: string; width: number; whole: string } | null {
   try {
-    const { pathname, search, searchParams } = new URL(address), url = searchParams.get("url") ?? "", width = Number(searchParams.get("w"));
-    return WIDTHS.includes(width) && storagePhoto(new URL(url)) && pathname + search === resized(url, width) ? { url, width, whole: optimized(url, width) } : null;
+    const { pathname, search, searchParams } = new URL(address), photo = new URL(searchParams.get("url") ?? ""), url = photo.href, width = Number(searchParams.get("w"));
+    return WIDTHS.includes(width) && storagePhoto(photo) && pathname + search === resized(url, width) ? { url, width, whole: optimized(url, width) } : null;
   } catch { return null; }
 }
 
