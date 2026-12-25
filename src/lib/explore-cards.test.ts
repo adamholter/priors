@@ -3,7 +3,7 @@ import { loadSnapshot } from "@/data/load";
 import { aaComponentWeights, latestAAIndex } from "@/data/aa-index";
 import type { IndexConfig } from "@/engine";
 import { AA_INDEX_SETTINGS } from "@/onboarding/defaults";
-import { bucketOf, buildCards, featuredCards, isDefaultMix, plain, profileDistance, type PublishedPage } from "./explore-cards";
+import { bucketOf, buildCards, featuredCards, isDefaultMix, plain, profileDistance, rankedMixes, takeRankedMixes, type PublishedPage } from "./explore-cards";
 import { FINISHED_DAY } from "@/data/finished-day";
 
 const NOW = Date.UTC(2026, 10, 28, 12);
@@ -72,6 +72,18 @@ describe("pages on today's snapshot", async () => {
   it("a different setting on the same weights is its own ranking", () => {
     const [a, b] = buildCards(snapshot, [page("a", index("a", coding, { strictness: 100 })), page("b", index("b", coding, { strictness: 10, releasedAfter: "" }))], NOW);
     expect(a.podium).not.toBe(b.podium);
+  });
+  it("another server's rankings, stored as text, draw the same cards, and rankings of other data are not used", () => {
+    const stored = JSON.parse(JSON.stringify(rankedMixes(snapshot))) as ReturnType<typeof rankedMixes>, other = structuredClone(snapshot), later = { ...structuredClone(snapshot), generatedAt: "later" };
+    expect(stored.mixes.length).toBeGreaterThan(0);
+    takeRankedMixes(other, stored);
+    expect(rankedMixes(other)).toEqual(stored);
+    expect(buildCards(other, pages, NOW)).toEqual(cards);
+    // A page changed since the rankings were stored is ranked, not guessed.
+    const changed = [page("coder", index("Coding agents", { ...coding, bughunt: 60 }))];
+    expect(buildCards(other, changed, NOW)).toEqual(buildCards(snapshot, changed, NOW));
+    takeRankedMixes(later, stored); takeRankedMixes(later, null);
+    expect(rankedMixes(later).mixes).toEqual([]);
   });
   it("without a snapshot every page reads as nothing ranked, and nothing throws", () => {
     const none = buildCards(null, pages, NOW);
