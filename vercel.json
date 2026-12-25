@@ -1,5 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "if [ -n \"$CONVEX_DEPLOY_KEY\" ]; then npx convex deploy --cmd 'npm run build:checked'; else npm run build:checked; fi",
+  "buildCommand": "B=build:checked; if [ \"$VERCEL_ENV\" = preview ]; then B=build:after-history; fi; if [ -n \"$CONVEX_DEPLOY_KEY\" ]; then npx convex deploy --cmd \"npm run $B\"; else npm run $B; fi",
   "ignoreCommand": "bash scripts/ops/vercel-ignore.sh"
 }

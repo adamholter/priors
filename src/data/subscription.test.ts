@@ -408,6 +408,8 @@ describe("time-of-day plan options", () => {
     expect(planDisplayName("GLM Coding Pro (新客 ¥538) 闲时")).toBe("GLM Coding Pro ¥538 (off-peak)");
     expect(planDisplayName("GLM Coding Lite (老客 ¥49), 忙时")).toBe("GLM Coding Lite ¥49, existing subscribers (peak)");
     expect(planDisplayName("GLM Coding Max (新客 ¥1078) 中间值")).toBe("GLM Coding Max ¥1078 (mixed)");
+    expect(planDisplayName("Step Plan Max (老客 ¥699) 闲时")).toBe("Step Plan Max ¥699, existing subscribers (off-peak)");
+    expect([planDisplayName("Step Plan Pro (¥199) 忙时"), planDisplayName("Step Plan Pro (¥199)")]).toEqual(["Step Plan Pro ¥199 (peak)", "Step Plan Pro ¥199"]);
     expect(planDisplayName("MiMo Token Plan Max (Day)")).toBe("MiMo Token Plan Max (peak)");
     expect(planDisplayName("MiMo Token Plan Max (Night 0.8x)")).toBe("MiMo Token Plan Max (off-peak)");
     for (const p of ["Claude Ultra", "ChatGPT Pro 10x", "Google AI Pro", "Cursor Ultra (Day)"]) expect(planDisplayName(p)).toBe(p);

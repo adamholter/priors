@@ -32,7 +32,9 @@ export function useField({ initial, wantMine, axes: fromLink, efforts, radar: ra
     const today = (i: IndexConfig) => snapshot ? onCurrentAA(snapshot, i) : i;
     return page ? choiceFromPage({ ...page, indices: page.indices.map(today) }, undefined, true) : builder[0] ? choiceFromIndex(today(builder[0]), { title: "You", short: "you", mine: true }) : undefined;
   }, [page, builder, snapshot]);
-  const choice = picked ?? (mineReady ? mine ?? (snapshot ? choiceFromPreset(snapshot, "aa") : undefined) : undefined);
+  // Everything drawn hangs off this object: a new one ranks again and rebuilds the scene, and this runs on every camera frame.
+  const fallback = useMemo(() => (snapshot ? choiceFromPreset(snapshot, "aa") : undefined), [snapshot]);
+  const choice = picked ?? (mineReady ? mine ?? fallback : undefined);
   const sources = useMemo<Sources>(() => ({ page: page ?? undefined, builder, published, loadPage, presets: snapshot ? PICKER_PRESETS.map((id) => choiceFromPreset(snapshot, id)).filter((c): c is Choice => !!c) : [] }), [page, builder, published, snapshot]);
 
   const [wanted, setWanted] = useState<Tri<string>>(() => { const p = fromLink?.split(".") ?? []; return p.length === 3 ? [p[0], p[1], p[2]] : DEFAULT_AXES; });

@@ -8,7 +8,7 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
 # Full mode, `npm run prepush:full`: tests, tsc-rs and eslint side by side with the history archive, next build and then the
 # browser checks (smoke and the interaction shards), so the build never waits for the tests and e2e starts the moment it is built.
 # Light mode, `npm run prepush:light` plus eslint on the changed files: for pushes that only touch the scrapers, ops scripts,
-# docs, benchmark descriptions or label rules (LIGHT below). Those cannot change a page except through data, which the build
+# docs, benchmark descriptions, label rules or Vitest files (LIGHT below). Those cannot change a page except through data, which the build
 # and browser checks do not see anyway; GitHub CI still runs everything on the push. PRIORS_PUSH_FULL=1 forces full mode.
 # Once the push lands, the scrape job is started at once (scripts/ops/scrape-now.sh --after-push); when only scrapers
 # changed, it scrapes just those (a few seconds) and carries the rest.
@@ -16,15 +16,43 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
 # PRIORS_PUSH_SKIP_E2E=1 skips the build and browser checks (ci still runs); CI will still run them.
 # Wired by `git config core.hooksPath .githooks`, relative so it resolves in every worktree.
 log="${TMPDIR:-/tmp}/priors-prepush.log"
-LIGHT='^(scripts/(scrape|radar|ops)/|\.githooks/|docs/|[^/]+\.md$|src/data/catalog/|src/data/(normalize|model-labels)(\.test)?\.ts$|src/engine/fixtures/expected\.json$|scripts/benchmarks/|data/|public/intro/)'
+LIGHT='^(scripts/(scrape|radar|ops)/|\.githooks/|docs/|[^/]+\.md$|src/data/catalog/|src/data/(normalize|model-labels)(\.test)?\.ts$|src/engine/fixtures/expected\.json$|scripts/benchmarks/|data/|public/intro/|.*\.test\.tsx?$)'
 root="${PRIORS_PREPUSH_DIR:-$HOME/.cache/priors-prepush}"
 fail() { echo "pre-push: $1 FAILED (log: $log). Not pushing." >&2; tail -30 "$log" >&2; exit 1; }
 clean() { env -i HOME="$HOME" USER="${USER:-}" PATH="$PATH" TMPDIR="${TMPDIR:-/tmp}" CI=true E2E_PORT="${E2E_PORT:-48797}" "$@"; }
+# One push at a time: they share the checkout, its .next and the browser checks' port. On 2026-11-16 a second push replaced the
+# files under the first, which failed after 7 minutes. The lock names its process, so one left by a killed push is cleared.
+turn="$root.lock"
+release() { [ "$(cat "$turn/pid" 2>/dev/null)" = "$$" ] && /bin/rm -rf "$turn"; }
+take_turn() {
+  waited=0
+  until mkdir "$turn" 2>/dev/null; do
+    pid=$(cat "$turn/pid" 2>/dev/null)
+    # No pid yet: its owner is about to write it, unless it died in between.
+    if { [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; } || { [ -z "$pid" ] && [ "$waited" -ge 10 ]; }; then /bin/rm -rf "$turn"; continue; fi
+    [ "$waited" -eq 0 ] && echo "pre-push: another push is being checked (pid ${pid:-?}); waiting for it..." >&2
+    [ "$waited" -ge 900 ] && { echo "pre-push: waited 15 minutes for pid $pid. Not pushing." >&2; exit 1; }
+    sleep 2; waited=$((waited + 2))
+  done
+  echo $$ > "$turn/pid"
+  trap release EXIT; trap 'exit 1' HUP INT TERM
+}
 while read -r _ local_sha remote_ref remote_sha; do
   [ "$remote_ref" = "refs/heads/main" ] || continue
   [ "$local_sha" = "0000000000000000000000000000000000000000" ] && continue
   range="$local_sha"; git cat-file -e "$remote_sha^{commit}" 2>/dev/null && range="$remote_sha..$local_sha"
   git diff --name-only $range | grep -qvE '^(data/|public/intro/)' || continue
+  if [ "$(cat "$turn/pid" 2>/dev/null)" != "$$" ]; then
+    mkdir -p "$(dirname "$root")"; take_turn
+    # The push it waited for moves main, and GitHub then refuses this one: say so now, not after two minutes of checks.
+    # That push lands a few seconds after its checks end, so look for up to ten.
+    n=0
+    while [ "$waited" -gt 0 ] && [ "$n" -lt 5 ]; do
+      now=$(git ls-remote "$2" refs/heads/main 2>/dev/null | cut -f1)
+      [ -n "$now" ] && [ "$now" != "$remote_sha" ] && { echo "pre-push: main moved while this push waited. Rebase on origin/main and push again." >&2; exit 1; }
+      sleep 2; n=$((n + 1))
+    done
+  fi
   : >"$log"
   if [ ! -e "$root/.git" ]; then mkdir -p "$(dirname "$root")"; git worktree prune; git worktree add -q --detach "$root" "$local_sha" >>"$log" 2>&1 || fail "preparing the clean checkout"; fi
   git -C "$root" checkout -q -f --detach "$local_sha" >>"$log" 2>&1 || fail "checking out the commit"
@@ -40,7 +68,7 @@ while read -r _ local_sha remote_ref remote_sha; do
   start=$(date +%s)
   changed=$(git diff --name-only $range)
   if [ -z "${PRIORS_PUSH_FULL:-}" ] && ! printf '%s\n' "$changed" | grep -qvE "$LIGHT"; then
-    echo "pre-push: light (only scrapers, ops, docs, descriptions or label rules changed): tsc-rs, the tests of the changed files, eslint on them..." >&2
+    echo "pre-push: light (only scrapers, ops, docs, descriptions, label rules or tests changed): tsc-rs, the tests of the changed files, eslint on them..." >&2
     lintable=$(printf '%s\n' "$changed" | grep -E '^(src|scripts|convex)/.*\.(ts|tsx|mjs|mts)$' | while read -r f; do [ -f "$f" ] && echo "$f"; done)
     clean npm run prepush:light >>"$log" 2>&1 || fail "npm run prepush:light"
     # vitest related: every test that imports a changed file, directly or not (a changed test runs itself).
