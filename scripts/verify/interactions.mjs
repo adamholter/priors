@@ -1026,12 +1026,12 @@ try {
       await c.getByRole("link", { name: "See the mix in the builder" }).waitFor({ timeout: 5000 });
       assert.equal(data(), 0, "the score's note downloads the dataset");
       await c.keyboard.press("Escape");
-      // A benchmark's details do need the dataset (a benchmark's "About <name>" button, not the page's own notes: the header's score and ranking, the efforts' best value).
+      // A benchmark's details come from the server on their own (a benchmark's "About <name>" button, not the page's own notes: the header's score and ranking, the efforts' best value).
       // A ranking of one published index has no strengths chart to carry one, so the charts do.
       await c.getByRole("combobox", { name: "Shown as" }).selectOption("charts");
       await c.getByRole("button", { name: /^About (?!(this (score|ranking)|these categories|best value)$)/ }).first().click();
       await c.locator("dialog.bench-dialog[open] h3", { hasText: "Top models" }).waitFor({ timeout: 30000 });
-      assert.equal(data(), 1, "the details load the dataset once");
+      assert.equal(data(), 0, "a benchmark's details download the dataset");
       await c.keyboard.press("Escape");
       // The other standard ranking draws the same page from the dataset, and a link to it is drawn by the server.
       await c.getByRole("tab", { name: "Overview" }).click();
