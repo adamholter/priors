@@ -39,7 +39,12 @@ jobs:
       - run: npx next typegen
       # tsc-rs is what `npm run ci` type-checks with (a Rust port, ~20x faster); the reference compiler stays the backstop here.
       - run: node scripts/ops/parallel.mjs check:types check:lint check:types:tsc
+  # Two runners, each with its own build and half of the browser checks (E2E_GROUP in scripts/verify/e2e.mjs).
   e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [1, 2]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -65,3 +70,5 @@ jobs:
           restore-keys: history-digests-${{ steps.digest-code.outputs.hash }}-
       - run: npm run build
       - run: npm run e2e
+        env:
+          E2E_GROUP: ${{ matrix.group }}/${{ strategy.job-total }}
