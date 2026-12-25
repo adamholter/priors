@@ -62,7 +62,8 @@ Read the one for the area you are changing. Update it in the same change when be
 
 - `npm run dev`: dev server. The main checkout uses port 48740 (`npx next dev -p 48740`); give each worktree its own port.
 - `npm test`: Vitest (engine, normalizer, optimizer, solver, scrapers, share cards).
-- `npm run ci`: route types, tests, `tsc`, ESLint. This is the deploy gate.
+- `npm run check:types`: the type check to run while working (tsc-rs, about a second; `npx tsc` takes 6 to 32). GitHub CI also runs the reference `tsc`.
+- `npm run ci`: route types, tests, types, ESLint. This is the deploy gate.
 - `npm run validate`: `ci` plus a production build. Run it before handoff.
 - `BASE=http://localhost:<port> node scripts/verify/smoke.mjs`: every route plus the onboarding end to end, in a headless browser. Other checks in `scripts/verify/` take the same `BASE`.
 - `npm run build && npm run e2e`: serves the production build and runs `smoke.mjs` plus `interactions.mjs` (the builder's controls: model checkboxes, effort row, default view, point card, and link parity: for each setting it asks `/og?...&c=cost&debug=points` for the points the card would draw and compares them with the chart's `data-points`). CI runs it as its own job.
