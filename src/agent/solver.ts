@@ -8,7 +8,6 @@
  * exclusions), so candidates are scored in microseconds; finalists are verified with the engine's own scorer.
  */
 import type { Snapshot } from "../data/types";
-import { onCurrentAA } from "../data/aa-index";
 import { columnsOf } from "../data/columns";
 import { computeIndex, minMeasuredShare, mixScorer, rankScores, type IndexConfig, type RankedVariant } from "../engine";
 import { benchmarkQuality } from "../onboarding/quality";
@@ -163,8 +162,6 @@ export function exactRanking(snapshot: Snapshot, config: IndexConfig) {
   const result = computeIndex(snapshot, { ...config, variants: "all" });
   return { rows: modelRows(result.ranked), result };
 }
-/** `exactRanking`'s rows alone, without working out each benchmark's value, costs and exclusions. */
-export const rankingOf = (snapshot: Snapshot, config: IndexConfig) => modelRows(rankScores(columnsOf(snapshot), onCurrentAA(snapshot, { ...config, variants: "all" as const })));
 
 const MARGIN = 0.3;
 /** Rank churn among everyone except the moved models, weighted toward the top of the original order. */
@@ -196,7 +193,7 @@ export type Candidate = {
 
 type Eval = { shares: Shares; gap: number; dist: number; churn: number; metrics: MixMetrics; cost: number; key: string };
 
-export function solveEdit(snapshot: Snapshot, base: IndexConfig, goal: Goal, opts: { beam?: number; depth?: number; budgetMs?: number } = {}): { candidates: Candidate[]; note: string; evaluated: number } {
+export function solveEdit(snapshot: Snapshot, base: IndexConfig, goal: Goal, opts: { beam?: number; depth?: number; budgetMs?: number; /** Score every mix with `computeIndex`, about ten times slower. */ full?: boolean } = {}): { candidates: Candidate[]; note: string; evaluated: number } {
   const t0 = Date.now(), budget = opts.budgetMs ?? 8000, open = () => Date.now() - t0 < budget;
   const S = surrogate(snapshot, base);
   const exclude = withFamilies(snapshot, goal.exclude ?? []), include = new Set(goal.include ?? []);
@@ -204,11 +201,11 @@ export function solveEdit(snapshot: Snapshot, base: IndexConfig, goal: Goal, opt
   let start: Shares = normalizeShares(Object.fromEntries(Object.entries(original).filter(([id]) => !exclude.has(id))));
   for (const id of include) if (!start[id]) start = { ...scaleAll(start, 0.9), [id]: 0.1 };
   const cfgFor = (sh: Shares): IndexConfig => { const weights = toWeights(sh); return { ...base, weights, required: base.required.filter((id) => !exclude.has(id) && weights[id]) }; };
-  const baseRows = rankingOf(snapshot, base);
+  const baseRows = exactRanking(snapshot, base).rows;
   const before = baseRows.map((r) => r.modelId);
   const moved = new Set((goal.moves ?? []).map((m) => m.model));
   const pairs = movePairs(goal, before);
-  const maxB = goal.maxBenchmarks ?? 12;
+  const maxB = goal.maxBenchmarks ?? Math.max(12, Object.keys(original).length); // a mix that is already bigger is only cut down on request
   let exactCount = 0;
   const exactMemo = new Map<string, Map<string, number>>();
   const keyOf = (sh: Shares) => Object.entries(toWeights(sh)).map(([id, w]) => `${id}:${w}`).sort().join(",");
@@ -216,7 +213,7 @@ export function solveEdit(snapshot: Snapshot, base: IndexConfig, goal: Goal, opt
   const rowsFor = (config: IndexConfig) => {
     const cfg = { ...config, variants: "all" as const };
     scorer ??= mixScorer(snapshot, [...new Set([...Object.keys(start), ...adds])], new Set());
-    return modelRows(scorer(cfg) ?? computeIndex(snapshot, cfg).ranked);
+    return modelRows((opts.full ? undefined : scorer(cfg)) ?? computeIndex(snapshot, cfg).ranked);
   };
   const exactScores = (sh: Shares) => {
     const k = keyOf(sh); let m = exactMemo.get(k);
@@ -340,7 +337,12 @@ export function solveEdit(snapshot: Snapshot, base: IndexConfig, goal: Goal, opt
   const candidates: Candidate[] = [];
   for (const { label, e } of picks) {
     if (seen.has(e.key)) continue; seen.add(e.key);
-    const cfg = cfgFor(e.shares), rows = rowsFor(cfg);
+    const cfg = cfgFor(e.shares), { rows } = exactRanking(snapshot, cfg), fast = exactScores(e.shares);
+    // An engine change that missed the fast scorer would have steered the whole search, so search again without it.
+    if (!opts.full && (rows.length !== fast.size || rows.some((r) => !Object.is(fast.get(r.modelId), r.score)))) {
+      console.error("solve_edit: mixScorer disagrees with computeIndex, searching with computeIndex");
+      return solveEdit(snapshot, base, goal, { ...opts, full: true });
+    }
     candidates.push({ label, shares: e.shares, weights: cfg.weights, satisfied: e.gap === 0, moved: Math.round(e.dist * 1000) / 10, churn: Math.round(e.churn * 10) / 10, metrics: e.metrics, ranking: rows.slice(0, 25).map((r) => ({ modelId: r.modelId, name: r.name, score: Math.round(r.score * 10) / 10, was: wasPos.get(r.modelId) ?? null })) });
   }
   const note = solved.length ? "" : "No mix in the search satisfied every requirement; these are the closest found. Try a looser target, allow added benchmarks, or adjust by hand with try_mix.";
