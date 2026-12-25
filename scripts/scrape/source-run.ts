@@ -13,7 +13,7 @@ import { cacheDir, recordScrape, type CacheState, type Fresh, type SourceState }
 import { unseal } from "./sealed";
 
 /** In the job's bundle (bundle.mjs) every source file is a lazily loaded chunk listed here; from a checkout they are read from disk. */
-declare global { var __PRIORS_SOURCES__: Record<string, () => Promise<unknown>> | undefined; var __PRIORS_CODE__: { sources: Record<string, string>; build: string } | undefined }
+declare global { var __PRIORS_SOURCES__: Record<string, () => Promise<unknown>> | undefined; var __PRIORS_CODE__: { sources: Record<string, string>; build: string; core?: string } | undefined }
 const sourcesDir = () => path.resolve(typeof __dirname === "string" ? __dirname : "scripts/scrape", "sources");
 
 export async function sourceFiles(): Promise<string[]> {

@@ -231,3 +231,46 @@ describe("bundled snapshots only", () => {
     expect(await loadMixLibrary("1999-01-01")).toBeNull();
   });
 });
+
+describe("skipping the identity repair", () => {
+  const SHA_A = "a".repeat(40), SHA_B = "b".repeat(40), OLD = "aa-k-exaone-2-0@default~aa-k-exaone-2-0-18721247", FIXED = "aa-k-exaone-2-0@default";
+  // A file the repair changes, so the id that comes back says whether it ran.
+  const file = gzipSync(JSON.stringify({ date: "2026-12-24", generatedAt: "2026-12-24T12:00:00Z", labs: [], models: [], benchmarks: [], series: [],
+    observations: [{ benchmarkId: "x", variantId: OLD, value: 1 }],
+    variants: [{ id: OLD, modelId: "aa-k-exaone-2-0", effort: "default", configuration: "aa-k-exaone-2-0-18721247", sourceModel: { id: "18721247-4e56", slug: "k-exaone-2-0", name: "K-EXAONE 2.0", url: "https://artificialanalysis.ai/models/k-exaone-2-0" } }] }));
+  const pointed = (sha: string, core: object = {}) => ({ sha, checked: new Date().toISOString(), coreP2: { version: "v1", repaired: true, date: "2026-12-24", generatedAt: "2026-12-24T12:00:00Z", ...core } });
+  const ids = (s: Awaited<ReturnType<typeof import("./load").loadSnapshot>>) => [s?.variants[0].id, s?.observations[0].variantId];
+  beforeEach(() => { vi.stubEnv("SNAPSHOT_BASE_URL", undefined); vi.stubEnv("VERCEL", "1"); vi.stubEnv("EDGE_CONFIG", "https://edge-config.vercel.com/ecfg_test?token=t0k"); vi.stubEnv("PRIORS_CORE_VERSION", "v1"); });
+  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+  const serve = (pointer: () => unknown) => vi.stubGlobal("fetch", vi.fn(async (url: string) => (url.includes("edge-config") ? Response.json(pointer()) : new Response(file))));
+
+  it.each([
+    ["skips it for a file this build's code was proven on", pointed(SHA_A), undefined, OLD],
+    ["repairs without the proof (an older publisher)", pointed(SHA_A, { repaired: undefined }), undefined, FIXED],
+    ["repairs when the proof was made by other code", pointed(SHA_A, { version: "v0" }), undefined, FIXED],
+    ["repairs without core data", { ...pointed(SHA_A), coreP2: undefined }, undefined, FIXED],
+    ["repairs the branch's file when the pointer is out of date", { ...pointed(SHA_A), checked: "2026-01-01T00:00:00Z" }, undefined, FIXED],
+    ["repairs the branch's file when there is no pointer", null, undefined, FIXED],
+    ["repairs a dated file", pointed(SHA_A), "2026-12-23", FIXED],
+  ])("%s", async (_name, pointer, date, id) => {
+    serve(() => pointer);
+    const load = await fresh();
+    vi.spyOn(await import("@/lib/runtime-files"), "readRuntimeFile").mockRejectedValue(new Error("not bundled"));
+    expect(ids(await load.loadSnapshot(date))).toEqual([id, id]);
+    vi.restoreAllMocks();
+  });
+
+  it.each([[true, OLD, FIXED], [false, FIXED, OLD]])("keeps a commit's own proof (%s) when the pointer moves during the download", async (proof, first, second) => {
+    let pointer = pointed(SHA_A, { repaired: proof }), arrive = () => {};
+    const held = new Promise<void>((r) => { arrive = r; });
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => { if (url.includes("edge-config")) return Response.json(pointer); if (url.includes(SHA_A)) await held; return new Response(file); }));
+    const { loadSnapshot, resetLiveCommit, liveCommit } = await fresh();
+    const a = loadSnapshot();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    pointer = pointed(SHA_B, { repaired: !proof }); resetLiveCommit();
+    expect(await liveCommit()).toBe(SHA_B);
+    arrive();
+    expect(ids(await a)).toEqual([first, first]);
+    expect(ids(await loadSnapshot())).toEqual([second, second]);
+  });
+});

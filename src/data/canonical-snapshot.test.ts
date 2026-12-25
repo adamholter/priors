@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { canonicalizeSnapshot } from "./canonical-snapshot";
+import { canonicalizeSnapshot, isRepaired } from "./canonical-snapshot";
 import type { Snapshot, Variant } from "./types";
 import { computeIndex, defaultConfig } from "../engine";
 import { clientSnapshot } from "./client-snapshot";
@@ -124,4 +124,5 @@ it("separates archived Muse Ember 1.1 measurements without reassigning the origi
   expect(fixed.observations.map(o => o.variantId)).toEqual(["aa-muse-ember@max", "muse-ember-1.1@max", "muse-ember-1.1@max"]);
   expect(fixed.models.find(m => m.id === "aa-muse-ember")?.aliases).toEqual(["muse ember"]);
   expect(canonicalizeSnapshot(fixed)).toEqual(fixed);
+  expect([snapshot, fixed].map(s => isRepaired(JSON.stringify(s)))).toEqual([false, true]);
 });
