@@ -11,7 +11,7 @@ import { directoryItems, starIds } from "@/lib/benchmark-page";
 import { recommendedScore, STAR_LIFT, USE_LIFT } from "@/lib/benchmark-recommended";
 import { planPrices } from "@/lib/plan-prices";
 import { encodeIndices, prettyQuery } from "@/lib/url";
-import { benchmarkQuality, EPOCH_VERIFIED, FRONTIER_RELEASE_DATE, PREFERRED, QUALITY_ADJUST, QUALITY_FACTORS, QUALITY_WEIGHTS, RECOMMENDED_NAME, SIZE_MAX_RUNS, SIZE_VOTE } from "@/onboarding/quality";
+import { defaultQuality, EPOCH_VERIFIED, FRONTIER_RELEASE_DATE, PREFERRED, QUALITY_ADJUST, QUALITY_FACTORS, QUALITY_WEIGHTS, RECOMMENDED_NAME, SIZE_MAX_RUNS, SIZE_VOTE } from "@/onboarding/quality";
 import type { Bench, BenchData, CostExample, ScoringData, SpeedExample, Traced } from "./method-types";
 
 const TOP = 10;
@@ -95,7 +95,7 @@ const SHOWN = 60;
 export async function benchData(): Promise<BenchData | undefined> {
   const snapshot: Snapshot | null | undefined = await loadSnapshot();
   if (!snapshot) return undefined;
-  const quality = new Map(benchmarkQuality(snapshot).map((q) => [q.id, q]));
+  const quality = new Map(defaultQuality(snapshot).map((q) => [q.id, q]));
   const community = await benchmarkCommunity(starIds(snapshot));
   const items = directoryItems(snapshot, quality, community).filter((x) => !x.variantOf);
   const byId = new Map(snapshot.benchmarks.map((b) => [b.id, b])), modelName = new Map(snapshot.models.map((m) => [m.id, m.name]));

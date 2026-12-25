@@ -1,7 +1,7 @@
 import type { Snapshot } from "@/data/types";
 import type { MixLibrary } from "./library";
 import type { RankingEvidence } from "./adaptive";
-import { benchmarkQuality } from "./quality";
+import { defaultQuality } from "./quality";
 import { PRIORSBENCH_ID } from "@/lib/priorsbench";
 
 /** Fresh snapshot rankings, not a table of assumed model strengths. Balance
@@ -11,7 +11,7 @@ export function rankingEvidence(snapshot: Snapshot, library: MixLibrary | null, 
  const order = (scores: Record<string, number>) => lineup.filter(id => Number.isFinite(scores[id])).sort((a, b) => scores[b] - scores[a]);
  const evidence: RankingEvidence[] = [];
  for (const mixes of Object.values(library.mixes)) for (const mix of mixes) evidence.push({ order: order(mix.ranking), weight: 8 / Math.max(1, mixes.length) });
- const quality = new Map(benchmarkQuality(snapshot).map(q => [q.id, q.score]));
+ const quality = new Map(defaultQuality(snapshot).map(q => [q.id, q.score]));
  for (const benchmark of snapshot.benchmarks) {
   if (benchmark.proxy || benchmark.id === PRIORSBENCH_ID || ["cost", "speed", "composite", "reliability"].includes(benchmark.category)) continue;
   const scores = library.columns[benchmark.id];

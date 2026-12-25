@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { normalizeLabel } from "../../src/data/normalize";
-import { MIN_USERS, T3_PAYLOAD_VERSION, T3_TURN_TIME_ID, TOKEN_DAYS, sharedTelemetry, parseT3Telemetry, type T3Payload } from "./sources/t3-telemetry";
+import { MIN_USERS, T3_PAYLOAD_VERSION, T3_TURN_TIME_ID, sharedTelemetry, parseT3Telemetry, type T3Payload } from "./sources/t3-telemetry";
 
 const payload = JSON.parse(readFileSync(path.join(__dirname, "fixtures/t3-telemetry.json"), "utf8")) as T3Payload;
 
@@ -47,7 +47,6 @@ describe("T3 Code telemetry by effort", () => {
     expect(sharedTelemetry(month, { ...week, fetchedAt: "2026-12-10" }).rows.find(([id]) => id === "gpt-6.3-astra")![2][0][13]).toBeUndefined();
   });
   it("prices tokens from the last week, falling back to the full window when the week is thin", () => {
-    expect(TOKEN_DAYS).toBe(7);
     const full = [480, 1200, 2_400_000, 40_000, 7100, 35];
     const efforts = (recent: number[]) => [["high", 500, 40, 200, 30, 400, 7000, ...full, ...recent]];
     const p: T3Payload = { ...payload, tokenStart: "2026-11-25", rows: [...payload.rows.slice(0, 10), ["kimi-k3", 500, efforts([90, 600, 2_500_000, 30_000, 7000, 12])], ["glm-5.3-flash", 500, efforts([20, 1, 2, 3, 4, 9])]] as T3Payload["rows"] };

@@ -3,10 +3,11 @@ import { loadSnapshot } from "@/data/load";
 import { defaultConfig } from "@/engine";
 import { compareView } from "./model-view";
 import { searchFacts } from "./search-facts";
+import { FINISHED_DAY } from "@/data/finished-day";
 
 describe("search facts", () => {
   it("count the same benchmarks and wins as the compare page, for any pair", async () => {
-    const s = (await loadSnapshot())!, facts = searchFacts(s), mix = defaultConfig(s);
+    const s = (await loadSnapshot(FINISHED_DAY))!, facts = searchFacts(s), mix = defaultConfig(s);
     const ranked = facts.models.filter((m) => m.rank).sort((a, b) => a.rank! - b.rank!), at = new Map(facts.models.map((m, i) => [m.id, i]));
     const pairs = [[0, 1], [3, 11], [5, 30], [20, 60], [1, ranked.length - 1]].map(([i, j]) => [ranked[i].id, ranked[j].id]);
     for (const [a, b] of pairs) {

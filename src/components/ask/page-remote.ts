@@ -9,6 +9,8 @@ export type Change = (c: IndexConfig, page: AskPage) => IndexConfig;
 export interface AskPage {
   config: IndexConfig;
   onApply: (c: IndexConfig) => void;
+  /** Where several rankings can be open: puts one beside this, and its undo, which closes this one when the ranking it came from is still open as it was. */
+  openBeside?: (c: IndexConfig) => void; backTo?: (was: IndexConfig) => boolean;
   date: string;
   handle?: string;
   snapshot: Snapshot;

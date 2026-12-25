@@ -72,15 +72,17 @@ const nextConfig: NextConfig = {
       { key: "Cache-Control", value: "private, no-store" },
       { key: "Referrer-Policy", value: "no-referrer" },
     ] }));
-    return [{ source: "/:path*", headers: site }, ...noStore, ...shared, { source: "/labs", headers: [...kept(60), restorable] }, { source: "/subsidies", headers: kept(300) }, { source: "/explore", headers: kept(60) }, { source: "/models", headers: [...kept(60), restorable] }, { source: "/sitemap", headers: kept(300) }, { source: "/logos/:file([a-z0-9-]+\\.(?:png|svg))", headers: [{ key: "Cache-Control", value: "public, max-age=86400, s-maxage=604800" }] }, { source: "/intro/:file([a-z0-9-]+\\.png)", headers: [{ key: "X-Content-Type-Options", value: "nosniff" }, { key: "Cache-Control", value: "public, max-age=300, s-maxage=300" }] }];
+    return [{ source: "/:path*", headers: site }, ...noStore, ...shared, { source: "/labs", headers: [...kept(60), restorable] }, { source: "/methods/scoring", headers: [...kept(60), restorable] }, { source: "/subsidies", headers: kept(300) }, { source: "/explore", headers: kept(60) }, { source: "/models", headers: [...kept(60), restorable] }, { source: "/sitemap", headers: kept(300) }, { source: "/logos/:file([a-z0-9-]+\\.(?:png|svg))", headers: [{ key: "Cache-Control", value: "public, max-age=86400, s-maxage=604800" }] }, { source: "/intro/:file([a-z0-9-]+\\.png)", headers: [{ key: "X-Content-Type-Options", value: "nosniff" }, { key: "Cache-Control", value: "public, max-age=300, s-maxage=300" }] }];
   },
+  // Finished days would be 190 MB of every function (Vercel's limit is 250): src/data/load.ts reads them from the repo instead.
+  outputFileTracingExcludes: { "/**": ["./data/snapshots/????-??-??*.json.gz"] },
   outputFileTracingIncludes: {
     // Page cards draw lab logos and the support page's photo (src/lib/og-kit.ts, og-pages.ts).
     "/og": ["./src/lib/og-fonts/*", "./public/logos/*"],
     "/og/\\[card\\]": ["./src/lib/og-fonts/*", "./public/logos/*", "./public/support/adam.jpg"],
     "/og/compare": ["./src/lib/og-fonts/*", "./public/logos/*"],
     "/labs/\\[id\\]/opengraph-image": ["./src/lib/og-fonts/*", "./public/logos/*"],
-    "/api/history": ["./data/snapshots/????-??-??.json.gz", "./data/snapshots/history.bin.gz"],
+    "/api/history": ["./data/snapshots/history.bin.gz"],
     "/\\[handle\\]/opengraph-image": ["./src/lib/og-fonts/*"],
   },
 };

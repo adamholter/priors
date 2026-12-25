@@ -4,8 +4,7 @@ import type { IndexConfig } from "@/engine";
 import { track } from "@/lib/analytics";
 import type { AnswerChart } from "@/lib/answer-chart";
 import { useAuth } from "@/lib/auth";
-import { scoreSource } from "@/lib/default-index";
-import { derivedMixName } from "@/lib/mix-name";
+import { renamed, replaces } from "@/lib/mix-name";
 import { encodeIndex } from "@/lib/url";
 import type { AnswerHighlight } from "../AssistantAnswer";
 import { useTheme, type ThemeMode } from "../Theme";
@@ -31,12 +30,6 @@ export function load<T>(key: string): T | null {
 }
 export function store(key: string, value: unknown) {
   try { if (value == null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage blocked or full */ }
-}
-
-/** The mix with the agent's weights. A published index with something else in it is no longer that index, so it is named for what it holds; a name someone chose stays. */
-function reweighed(c: IndexConfig, p: AskPage, to: { weights: Record<string, number>; required: string[] }): Partial<IndexConfig> {
-  const next = { weights: to.weights, required: to.required };
-  return scoreSource(c) ? { ...next, name: derivedMixName(p.snapshot, { ...c, ...next }, p.names) } : next;
 }
 
 /**
@@ -65,10 +58,19 @@ export function useAssistant({ home, openData, onChanged }: { home: () => { conf
   }, [turns, userId, owner]);
   const config = page?.config, highlight = useMemo<AnswerHighlight>(() => ({ items: config?.highlight ?? NONE, set: (items) => apply((c) => ({ ...c, highlight: items.length ? items : undefined })) }), [config?.highlight]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** Changes the ranking on screen, bringing the data page up first where there is none, and says what it was before. */
-  function apply(change: Change, before?: (was: IndexConfig) => void) {
-    withAskPage((p) => { const was = p.config; before?.(was); p.onApply({ ...change(was, p), id: was.id }); }, openData);
+  /**
+   * Changes the ranking on screen, bringing the data page up first where there is none, and says what it was before. With `swap` the
+   * change can be another ranking altogether: that opens beside one the visitor named, which stays as it was, and gets its own name.
+   */
+  function apply(change: Change, before?: (was: IndexConfig, next: IndexConfig, page: AskPage, beside: boolean) => void, swap = false) {
+    withAskPage((p) => {
+      const was = p.config, next = { ...change(was, p), id: was.id }, other = swap && replaces(p.snapshot, was, next), open = other ? p.openBeside : undefined;
+      before?.(was, next, p, !!open);
+      (open ?? p.onApply)(renamed(p.snapshot, was, next, p.names, other));
+    }, openData);
   }
+  /** Undoes a change: back to the ranking it was made on. */
+  const restore = (was: IndexConfig) => withAskPage((p) => { if (!p.backTo?.(was)) p.onApply({ ...was, id: p.config.id }); }, openData);
 
   async function send(text: string, attachments: Attachment[] = []) {
     const message = text.trim() || (attachments.length ? "What does this show?" : "");
@@ -106,8 +108,8 @@ export function useAssistant({ home, openData, onChanged }: { home: () => { conf
             const turn: Turn = { role: "assistant", content: e.reply, question: e.question, suggestions: e.suggestions, view: e.proposal?.view, charts: e.charts?.map((c) => ({ ...c, index: encodeIndex(before) })), ...(theme ? { undo: { theme } } : {}) };
             setTurns((t) => [...t, turn]);
             if (changed) apply(
-              (c, p) => ({ ...c, ...(e.proposal ? reweighed(c, p, e.proposal) : {}), ...(e.highlight ? { highlight: e.highlight.length ? e.highlight : undefined } : {}), ...(e.visibility ? { excludeModels: e.visibility.excludeModels?.length ? e.visibility.excludeModels : undefined, onlyModels: undefined } : {}) }),
-              (was) => setTurns((t) => t.map((x) => (x === turn ? { ...x, undo: { ...x.undo, config: was } } : x))));
+              (c) => ({ ...c, ...(e.proposal ? { weights: e.proposal.weights, required: e.proposal.required } : {}), ...(e.highlight ? { highlight: e.highlight.length ? e.highlight : undefined } : {}), ...(e.visibility ? { excludeModels: e.visibility.excludeModels?.length ? e.visibility.excludeModels : undefined, onlyModels: undefined } : {}) }),
+              (was) => setTurns((t) => t.map((x) => (x === turn ? { ...x, undo: { ...x.undo, config: was } } : x))), true);
             if (e.theme?.id) setSiteTheme(e.theme.id);
             if (e.theme?.mode) setMode(e.theme.mode);
             if (changed || theme) onChanged();
@@ -122,7 +124,7 @@ export function useAssistant({ home, openData, onChanged }: { home: () => { conf
   const undo = (i: number) => {
     const u = turns[i]?.undo;
     if (!u) return;
-    if (u.config) apply((c) => ({ ...u.config!, id: c.id }));
+    if (u.config) restore(u.config);
     if (u.theme) { setSiteTheme(u.theme.id); setMode(u.theme.mode); }
     setTurns((list) => list.map((x, j) => (j === i ? { ...x, undone: true } : x)));
   };
@@ -134,6 +136,6 @@ export function useAssistant({ home, openData, onChanged }: { home: () => { conf
     printDocument(chatDocument(turns, { title, index: name, date, url: location.href }), title);
     track("assistant_saved", { turns: turns.length });
   };
-  return { turns, steps, busy, send, stop: () => abort.current?.abort(), undo, answer, clear, save, apply, highlight };
+  return { turns, steps, busy, send, stop: () => abort.current?.abort(), undo, answer, clear, save, apply, restore, highlight };
 }
 export type Assistant = ReturnType<typeof useAssistant>;

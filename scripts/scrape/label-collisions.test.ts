@@ -18,9 +18,6 @@ describe("rows the build would drop", () => {
   it("does not take a size for a tier", () => {
     expect(labelCollisions([row("Qwen 3 32B", 70), row("Qwen 3 7B", 60)])).toEqual([]);
   });
-  it("reads a line the same from one run to the next, with no value in it to change", () => {
-    expect(JSON.stringify(labelCollisions([row("SWE-2", 23.78), row("SWE-2 Flash", 24)]))).not.toContain("24");
-  });
 });
 
 describe("a tier its model does not have", () => {

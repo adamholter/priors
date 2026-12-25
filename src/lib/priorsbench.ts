@@ -54,90 +54,146 @@ export function dedupe(rankings: Ranking[]): Ranking[] {
   });
 }
 
-interface Fit { ids: string[]; strength: Float64Array; rankings: Map<string, number>; weight: Map<string, number> }
+/** The most rankings a day counts as, given how many every day with rankings had. */
+const dayCap = (sizes: Int32Array) => Math.max(BURST_FLOOR, BURST * (sizes.sort()[Math.floor(sizes.length / 2)] ?? 0));
 
 /** Per ranking, the share of its weight it keeps once its day is capped at `BURST` times the median day. */
 function dayScale(rankings: Ranking[]): Map<Ranking, number> {
   const byDay = new Map<number, Ranking[]>();
   for (const r of rankings) { const d = Math.floor(r.createdAt / DAY), list = byDay.get(d); if (list) list.push(r); else byDay.set(d, [r]); }
-  const sizes = [...byDay.values()].map((l) => l.length).sort((a, b) => a - b);
-  const cap = Math.max(BURST_FLOOR, BURST * (sizes[Math.floor(sizes.length / 2)] ?? 0));
+  const cap = dayCap(Int32Array.from(byDay.values(), (l) => l.length));
   const out = new Map<Ranking, number>();
   for (const list of byDay.values()) for (const r of list) out.set(r, Math.min(1, cap / list.length));
   return out;
 }
 
-function fit(rankings: Ranking[], asOf: number, known?: (id: string) => boolean): Fit {
-  const scale = dayScale(rankings);
-  const index = new Map<string, number>(), ids: string[] = [];
-  const at = (id: string) => { let i = index.get(id); if (i == null) { i = ids.length; index.set(id, i); ids.push(id); } return i; };
-  const pairs = new Map<number, number>(), counts = new Map<string, number>(), weights = new Map<string, number>();
-  for (const r of rankings) {
-    if (r.createdAt > asOf) continue;
-    const lineup = r.lineup.filter((id, k, all) => all.indexOf(id) === k && (!known || known(id)));
-    if (lineup.length < 2) continue;
-    const decay = 0.5 ** ((asOf - r.createdAt) / (HALF_LIFE_DAYS * DAY)) * (scale.get(r) ?? 1), w = decay / (lineup.length - 1);
-    for (const id of lineup) { counts.set(id, (counts.get(id) ?? 0) + 1); weights.set(id, (weights.get(id) ?? 0) + decay); }
-    const slots = lineup.map(at);
-    // Key: winner * 4096 + loser.
-    for (let a = 0; a < slots.length; a++) for (let b = a + 1; b < slots.length; b++) { const k = slots[a] * 4096 + slots[b]; pairs.set(k, (pairs.get(k) ?? 0) + w); }
+/** The counted rankings, oldest first, as flat arrays: one pass over the ids, then the hundreds of fits behind a board only do sums. */
+export interface Votes {
+  /** Model ids in the order the rankings first name them. */
+  ids: string[];
+  created: Float64Array;
+  /** Which day with rankings each ranking fell on, counted from the first. */
+  day: Int32Array;
+  days: number;
+  /** Ranking `r` holds the models `slots[start[r]..start[r + 1]]`, best first, and the pairs `pairs[pairStart[r]..pairStart[r + 1]]`. */
+  start: Int32Array; slots: Int32Array; pairStart: Int32Array; pairs: Int32Array;
+  /** The two models of each pair, lower slot first, sorted by the first. */
+  lo: Int32Array; hi: Int32Array;
+}
+
+/** Repeats, other focuses and unknown models dropped. A ranking left with one model holds no pairs, but still counts toward its day's size. */
+export function countVotes(rankings: Ranking[], { known, focus }: { known?: (id: string) => boolean; focus?: string } = {}): Votes {
+  const kept = dedupe(rankings.filter((r) => FOCUSES.has(r.focus) && (!focus || r.focus === focus)));
+  const index = new Map<string, number>(), ids: string[] = [], slots: number[] = [], start = new Int32Array(kept.length + 1), pairStart = new Int32Array(kept.length + 1), day = new Int32Array(kept.length);
+  let days = 0;
+  kept.forEach((r, k) => {
+    if (k && Math.floor(r.createdAt / DAY) !== Math.floor(kept[k - 1].createdAt / DAY)) days++;
+    day[k] = days;
+    const lineup = [...new Set(r.lineup)].filter((id) => !known || known(id)), n = lineup.length < 2 ? 0 : lineup.length;
+    if (n) for (const id of lineup) { let i = index.get(id); if (i == null) { i = ids.length; index.set(id, i); ids.push(id); } slots.push(i); }
+    start[k + 1] = slots.length; pairStart[k + 1] = pairStart[k] + (n * (n - 1)) / 2;
+  });
+  // Number the pairs as they come up, then renumber them in (lo, hi) order.
+  const n = ids.length, pairs = new Int32Array(pairStart[kept.length]), found = new Map<number, number>();
+  let at = 0;
+  for (let r = 0; r < kept.length; r++) for (let a = start[r]; a < start[r + 1]; a++) for (let b = a + 1; b < start[r + 1]; b++) {
+    const key = Math.min(slots[a], slots[b]) * n + Math.max(slots[a], slots[b]);
+    let g = found.get(key);
+    if (g == null) found.set(key, (g = found.size));
+    pairs[at++] = g;
   }
-  const n = ids.length, wins = new Float64Array(n), games: { i: number; j: number; w: number }[] = [];
-  const both = new Map<number, number>();
-  for (const [k, w] of pairs) {
-    const i = Math.floor(k / 4096), j = k % 4096;
-    wins[i] += w;
-    const key = Math.min(i, j) * 4096 + Math.max(i, j);
-    both.set(key, (both.get(key) ?? 0) + w);
+  const keys = Float64Array.from(found.keys()).sort(), place = new Int32Array(keys.length);
+  keys.forEach((key, i) => { place[found.get(key)!] = i; });
+  for (let i = 0; i < pairs.length; i++) pairs[i] = place[pairs[i]];
+  return { ids, created: Float64Array.from(kept, (r) => r.createdAt), day, days: kept.length ? days + 1 : 0, start, slots: Int32Array.from(slots), pairStart, pairs, lo: Int32Array.from(keys, (k) => Math.floor(k / n)), hi: Int32Array.from(keys, (k) => k % n) };
+}
+
+interface Fit { strength: Float64Array; rankings: Int32Array; weight: Float64Array }
+
+/** Fits the first `count` rankings as of `asOf`; `times` is how often a resample drew each. */
+function fit(v: Votes, count: number, asOf: number, times?: Int32Array): Fit {
+  const n = v.ids.length, wins = new Float64Array(n), both = new Float64Array(v.lo.length), rankings = new Int32Array(n), weight = new Float64Array(n), size = new Int32Array(v.days);
+  for (let r = 0; r < count; r++) size[v.day[r]] += times ? times[r] : 1;
+  const cap = dayCap(size.filter((s) => s > 0));
+  for (let r = 0; r < count; r++) {
+    const drawn = times ? times[r] : 1, from = v.start[r], to = v.start[r + 1];
+    if (!drawn || from === to) continue;
+    const decay = 0.5 ** ((asOf - v.created[r]) / (HALF_LIFE_DAYS * DAY)) * Math.min(1, cap / size[v.day[r]]) * drawn, w = decay / (to - from - 1);
+    for (let a = from; a < to; a++) { const i = v.slots[a]; rankings[i] += drawn; weight[i] += decay; wins[i] += w * (to - 1 - a); }
+    for (let k = v.pairStart[r], end = v.pairStart[r + 1]; k < end; k++) both[v.pairs[k]] += w;
   }
-  for (const [k, w] of both) games.push({ i: Math.floor(k / 4096), j: k % 4096, w });
+  // The games of model i against higher slots are `begin[i]..begin[i + 1]`.
+  const begin = new Int32Array(n + 1), rival = new Int32Array(both.length), games = new Float64Array(both.length);
+  let m = 0;
+  for (let g = 0; g < both.length; g++) if (both[g] > 0) { rival[m] = v.hi[g]; games[m++] = both[g]; begin[v.lo[g] + 1] = m; }
+  for (let i = 1; i <= n; i++) if (!begin[i]) begin[i] = begin[i - 1];
   // Minorization-maximization (Hunter 2004), with one drawn virtual game against a strength-1 (1000-rated) opponent per model.
-  let p = new Float64Array(n).fill(1);
+  let p = new Float64Array(n).fill(1), next = new Float64Array(n);
+  const denom = new Float64Array(n);
   for (let iter = 0; iter < 300; iter++) {
-    const denom = new Float64Array(n);
-    for (const g of games) { const d = g.w / (p[g.i] + p[g.j]); denom[g.i] += d; denom[g.j] += d; }
-    const next = new Float64Array(n);
-    let change = 0;
-    for (let i = 0; i < n; i++) { next[i] = (wins[i] + 0.5) / (denom[i] + 1 / (p[i] + 1)); change = Math.max(change, Math.abs(Math.log(next[i] / p[i]))); }
-    p = next;
-    if (change < 1e-7) break;
+    denom.fill(0);
+    let moving = false;
+    for (let i = 0; i < n; i++) {
+      // Two sums side by side: the processor works on both at once.
+      const pi = p[i], end = begin[i + 1];
+      let a = 0, b = 0, g = begin[i];
+      for (; g + 1 < end; g += 2) {
+        const j = rival[g], k = rival[g + 1], d = games[g] / (pi + p[j]), e = games[g + 1] / (pi + p[k]);
+        a += d; b += e; denom[j] += d; denom[k] += e;
+      }
+      if (g < end) { const j = rival[g], d = games[g] / (pi + p[j]); a += d; denom[j] += d; }
+      // Every game against a lower slot is already in denom[i].
+      const x = (wins[i] + 0.5) / (denom[i] + a + b + 1 / (pi + 1));
+      next[i] = x;
+      if (Math.abs(x - pi) > 2e-7 * pi) moving = true;
+    }
+    [p, next] = [next, p];
+    // Settled: no strength moved by 1e-7 in log. The cheap test above rules most rounds out first.
+    if (!moving && p.every((x, i) => Math.abs(Math.log(x / next[i])) < 1e-7)) break;
   }
-  return { ids, strength: p, rankings: counts, weight: weights };
+  return { strength: p, rankings, weight };
 }
 
 const elo = (strength: number) => 1000 + 400 * Math.log10(strength);
 const round1 = (x: number) => Math.round(x * 10) / 10;
 
 /** Ratings as of `asOf`, best first, for models with at least `MIN_RANKINGS` rankings; `bootstrap` resamples give a 95% interval. */
-export function rate(rankings: Ranking[], { asOf = Date.now(), bootstrap = 0, known, seed = 1, focus }: { asOf?: number; bootstrap?: number; known?: (id: string) => boolean; seed?: number; focus?: string } = {}): Rating[] {
-  const kept = dedupe(rankings).filter((r) => r.createdAt <= asOf && FOCUSES.has(r.focus) && (!focus || r.focus === focus));
-  const f = fit(kept, asOf, known);
-  const out: Rating[] = f.ids.map((id, i) => ({ modelId: id, rating: round1(elo(f.strength[i])), rankings: f.rankings.get(id) ?? 0, weight: round1(f.weight.get(id) ?? 0) })).filter((r) => r.rankings >= MIN_RANKINGS);
-  if (bootstrap > 0 && kept.length > 0) {
+export function rateVotes(v: Votes, asOf: number, bootstrap = 0, seed = 1): Rating[] {
+  let count = v.created.length;
+  while (count && v.created[count - 1] > asOf) count--;
+  const f = fit(v, count, asOf);
+  const rated = v.ids.flatMap((modelId, i) => (f.rankings[i] >= MIN_RANKINGS ? [{ i, r: { modelId, rating: round1(elo(f.strength[i])), rankings: f.rankings[i], weight: round1(f.weight[i]) } as Rating }] : []));
+  if (bootstrap > 0 && count > 0) {
     let s = seed >>> 0 || 1;
     const rand = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
-    const samples = new Map<string, number[]>();
+    const samples = rated.map((): number[] => []), times = new Int32Array(count);
     for (let b = 0; b < bootstrap; b++) {
-      const resample = kept.map(() => kept[Math.floor(rand() * kept.length)]);
-      const g = fit(resample, asOf, known);
-      g.ids.forEach((id, i) => { const list = samples.get(id) ?? []; list.push(elo(g.strength[i])); samples.set(id, list); });
+      times.fill(0);
+      for (let k = 0; k < count; k++) times[Math.floor(rand() * count)]++;
+      const g = fit(v, count, asOf, times);
+      rated.forEach(({ i }, k) => { if (g.rankings[i]) samples[k].push(elo(g.strength[i])); });
     }
-    for (const r of out) {
-      const list = (samples.get(r.modelId) ?? []).sort((a, b) => a - b);
+    rated.forEach(({ r }, k) => {
+      const list = samples[k].sort((a, b) => a - b);
       if (list.length >= bootstrap / 2) r.ci = [round1(list[Math.floor(list.length * 0.025)]), round1(list[Math.min(list.length - 1, Math.floor(list.length * 0.975))])];
-    }
+    });
   }
-  return out.sort((a, b) => b.rating - a.rating);
+  return rated.map(({ r }) => r).sort((a, b) => b.rating - a.rating);
+}
+
+/** `rateVotes` straight from the rankings. */
+export function rate(rankings: Ranking[], { asOf = Date.now(), bootstrap = 0, known, seed = 1, focus }: { asOf?: number; bootstrap?: number; known?: (id: string) => boolean; seed?: number; focus?: string } = {}): Rating[] {
+  return rateVotes(countVotes(rankings, { known, focus }), asOf, bootstrap, seed);
 }
 
 /** The board every `stepDays` from a week after the first ranking to `now`, each from only the rankings made by then. */
-export function history(rankings: Ranking[], { now = Date.now(), known, stepDays = 7 }: { now?: number; known?: (id: string) => boolean; stepDays?: number } = {}): { date: string; ratings: Rating[] }[] {
+export function history(rankings: Ranking[], { now = Date.now(), known, stepDays = 7, votes = countVotes(rankings, { known }) }: { now?: number; known?: (id: string) => boolean; stepDays?: number; votes?: Votes } = {}): { date: string; ratings: Rating[] }[] {
   if (!rankings.length) return [];
-  const first = Math.min(...rankings.map((r) => r.createdAt));
+  const first = rankings.reduce((t, r) => Math.min(t, r.createdAt), Infinity);
   const out: { date: string; ratings: Rating[] }[] = [];
   for (let t = first + 7 * DAY; ; t += stepDays * DAY) {
     const asOf = Math.min(t, now);
-    out.push({ date: new Date(asOf).toISOString().slice(0, 10), ratings: rate(rankings, { asOf, known }) });
+    out.push({ date: new Date(asOf).toISOString().slice(0, 10), ratings: rateVotes(votes, asOf) });
     if (asOf === now) return out;
   }
 }

@@ -1,9 +1,16 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const latest = readFileSync(path.resolve(process.cwd(), "data/snapshots/latest.json.gz"));
+// Two small snapshots of different days, one served as the live file and one in the checkout, so a test can tell which it got.
+const fixture = (date: string) => readFileSync(path.resolve("src/engine/fixtures", `${date}.json.gz`));
+const LIVE = "2026-10-31", CHECKOUT = "2026-10-15", latest = fixture(LIVE);
+const checkout = mkdtempSync(path.join(tmpdir(), "priors-load-"));
+mkdirSync(path.join(checkout, "data/snapshots"), { recursive: true });
+writeFileSync(path.join(checkout, "data/snapshots/latest.json.gz"), fixture(CHECKOUT));
+afterAll(() => rmSync(checkout, { recursive: true, force: true }));
 
 async function fresh() {
   vi.resetModules();
@@ -11,8 +18,8 @@ async function fresh() {
 }
 
 describe("live snapshot source", () => {
-  beforeEach(() => { vi.stubEnv("SNAPSHOT_BASE_URL", "https://data.example/snapshots/"); });
-  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+  beforeEach(() => { vi.stubEnv("SNAPSHOT_BASE_URL", "https://data.example/snapshots/"); vi.spyOn(process, "cwd").mockReturnValue(checkout); });
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
   it("shares the pinned core download and retries after a corrupt gzip", async () => {
     vi.stubEnv("SNAPSHOT_BASE_URL", undefined);
@@ -42,7 +49,7 @@ describe("live snapshot source", () => {
     const fetchMock = vi.fn(async () => new Response(latest));
     vi.stubGlobal("fetch", fetchMock);
     const { loadSnapshot } = await fresh();
-    expect((await loadSnapshot())?.models.length).toBeGreaterThan(100);
+    expect((await loadSnapshot())?.date).toBe(LIVE);
     expect(fetchMock).toHaveBeenCalledWith("https://raw.githubusercontent.com/adamholter/priors/data-live/data/snapshots/latest.json.gz", expect.any(Object));
   });
 
@@ -52,7 +59,7 @@ describe("live snapshot source", () => {
     const { loadSnapshot } = await fresh();
     const a = await loadSnapshot();
     const b = await loadSnapshot();
-    expect(a?.models.length).toBeGreaterThan(100);
+    expect(a?.date).toBe(LIVE);
     expect(b).toBe(a);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0]?.[0]).toBe("https://data.example/snapshots/latest.json.gz");
@@ -80,13 +87,13 @@ describe("live snapshot source", () => {
   it("falls back to the checkout when the live base is down", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
     const { loadSnapshot } = await fresh();
-    expect((await loadSnapshot())?.models.length).toBeGreaterThan(100);
+    expect((await loadSnapshot())?.date).toBe(CHECKOUT);
   });
 
   it("ignores a live file that does not parse", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("not gzip")));
     const { loadSnapshot } = await fresh();
-    expect((await loadSnapshot())?.models.length).toBeGreaterThan(100);
+    expect((await loadSnapshot())?.date).toBe(CHECKOUT);
   });
 
   it("reads only the checkout when no live base is set", async () => {
@@ -94,7 +101,7 @@ describe("live snapshot source", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     const { loadSnapshot } = await fresh();
-    expect(await loadSnapshot()).not.toBeNull();
+    expect((await loadSnapshot())?.date).toBe(CHECKOUT);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -111,8 +118,8 @@ describe("live snapshot source", () => {
 
 describe("data-live pointer", () => {
   const SHA_A = "a".repeat(40), SHA_B = "b".repeat(40);
-  beforeEach(() => { vi.stubEnv("SNAPSHOT_BASE_URL", undefined); vi.stubEnv("VERCEL", "1"); vi.stubEnv("EDGE_CONFIG", "https://edge-config.vercel.com/ecfg_test?token=t0k"); });
-  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.useRealTimers(); });
+  beforeEach(() => { vi.stubEnv("SNAPSHOT_BASE_URL", undefined); vi.stubEnv("VERCEL", "1"); vi.stubEnv("EDGE_CONFIG", "https://edge-config.vercel.com/ecfg_test?token=t0k"); vi.spyOn(process, "cwd").mockReturnValue(checkout); });
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.useRealTimers(); });
   const fetcher = (pointer: () => unknown) => vi.fn(async (url: string, _init?: RequestInit) => (url.includes("edge-config") ? Response.json(pointer()) : new Response(latest)));
 
   it("reads files at the commit the pointer names, and again only when it moves", async () => {
@@ -151,8 +158,55 @@ describe("data-live pointer", () => {
     const fetchMock = vi.fn(async (url: string) => (url.includes("edge-config") ? new Response("no", { status: 401 }) : new Response(latest)));
     vi.stubGlobal("fetch", fetchMock);
     const { loadSnapshot } = await fresh();
-    expect((await loadSnapshot())?.models.length).toBeGreaterThan(100);
+    expect((await loadSnapshot())?.date).toBe(LIVE);
     expect(fetchMock.mock.calls.map((c) => c[0])).toContain("https://raw.githubusercontent.com/adamholter/priors/data-live/data/snapshots/latest.json.gz");
+  });
+});
+
+describe("finished days left out of the build", () => {
+  const SHA = "c".repeat(40), at = (file: string) => `https://raw.githubusercontent.com/adamholter/priors/${SHA}/data/snapshots/${file}`;
+  const library = gzipSync(JSON.stringify({ date: "2026-10-14", settingsKey: "x", columns: {}, mixes: {} }));
+  beforeEach(() => { vi.stubEnv("SNAPSHOT_BASE_URL", undefined); vi.stubEnv("VERCEL", "1"); vi.stubEnv("EDGE_CONFIG", ""); vi.stubEnv("VERCEL_GIT_COMMIT_SHA", SHA); });
+  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+  /** The loader with an empty checkout, and how often each address at the build's commit was asked for. */
+  async function deployed(archive: (file: string) => Response) {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("/data-live/")) return url.endsWith("/latest.json.gz") ? new Response(latest) : new Response("", { status: 404 });
+      asked.push(url); return archive(url.split("/").pop()!);
+    }));
+    const load = await fresh();
+    vi.spyOn(await import("@/lib/runtime-files"), "readRuntimeFile").mockRejectedValue(new Error("not bundled"));
+    return { ...load, asked };
+  }
+
+  it("reads an old day once, for every reader, from the commit the build was made from", async () => {
+    const { loadSnapshot, readSnapshot, loadMixLibrary, asked } = await deployed((f) => new Response(f.includes("library") ? library : latest));
+    const day = await loadSnapshot("2026-10-14");
+    expect(day?.date).toBe(LIVE);
+    expect(await loadSnapshot("2026-10-14")).toBe(day);
+    expect(await readSnapshot("2026-10-14")).not.toBeNull();
+    expect((await loadMixLibrary("2026-10-14"))?.date).toBe("2026-10-14");
+    expect((await loadMixLibrary("2026-10-14"))?.date).toBe("2026-10-14");
+    expect(asked).toEqual([at("2026-10-14.json.gz"), at("2026-10-14.library.json.gz")]);
+  });
+
+  it("remembers a day that does not exist, and asks again after a failure", async () => {
+    let status = 404;
+    const { loadSnapshot, loadMixLibrary, asked } = await deployed(() => (status === 200 ? new Response(latest) : new Response("", { status })));
+    for (let i = 0; i < 2; i++) expect(await loadMixLibrary("2026-09-06")).toBeNull();
+    expect(asked).toHaveLength(1);
+    status = 503; expect(await loadSnapshot("2026-10-14")).toBeNull();
+    status = 200; expect(await loadSnapshot("2026-10-14")).not.toBeNull();
+    expect(asked).toHaveLength(3);
+  });
+
+  it("asks for nothing outside the archive's days or its folder, or without a commit", async () => {
+    const { loadSnapshot, loadMixLibrary, asked } = await deployed(() => new Response(latest));
+    for (const date of ["2020-01-01", "2999-01-01", "2026-10-14/../../../../../other/repo/main/x"]) expect(await loadMixLibrary(date)).toBeNull();
+    expect(await loadSnapshot("2999-01-01")).toBeNull();
+    vi.stubEnv("VERCEL_GIT_COMMIT_SHA", ""); expect(await loadSnapshot("2026-10-14")).toBeNull();
+    expect(asked).toEqual([]);
   });
 });
 

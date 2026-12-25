@@ -37,8 +37,15 @@ export const soldAs = (plan: string) => currentPlanName(plan.replace(/\s*\(assum
  * Every model a first-party plan sells, with the share of API price its subscribers pay: the figures
  * behind the cost charts' Subscription pricing, for tools that reprice someone else's API-priced costs
  * (the AA Plus browser extension reads this at `/api/plan-prices`). Models without a plan are absent. `reading` picks one of `PlanReading`.
+ * Kept per loaded snapshot and reading, so the result is shared: read it, never change it.
  */
 export function planPrices(snapshot: Snapshot, reading?: string): PlanPrices {
+  const kept = cache.get(snapshot) ?? cache.set(snapshot, new Map()).get(snapshot)!;
+  return kept.get(reading) ?? kept.set(reading, build(snapshot, reading)).get(reading)!;
+}
+const cache = new WeakMap<Snapshot, Map<string | undefined, PlanPrices>>();
+
+function build(snapshot: Snapshot, reading?: string): PlanPrices {
   const withFree = subscriptionPrices(snapshot, {}, { reading }), paid = subscriptionPrices(snapshot, {}, { free: false, reading });
   const modelOf = new Map(snapshot.variants.map((v) => [v.id, v.modelId]));
   const slugs = new Map<string, Set<string>>();
