@@ -1,5 +1,5 @@
 import { attrSafe, escapeSvg as esc } from "./export-frame";
-import { formatValue, type RadarAxis } from "./radar-data";
+import { formatValue, inOwnUnit, type RadarAxis } from "./radar-data";
 import { radarLabels, textWidth, wrapText } from "./radar-labels";
 import { radarSvg, type RadarSeries, type RadarSvgPalette } from "./radar-view";
 
