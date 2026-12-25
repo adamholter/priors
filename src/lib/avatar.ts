@@ -9,7 +9,7 @@ export function storageHosts(deployment = process.env.NEXT_PUBLIC_CONVEX_URL) {
 }
 
 const storage = new Set(storageHosts());
-const storagePhoto = (u: URL) => u.protocol === "https:" && !u.username && !u.password && !u.port && !u.search && !u.hash &&
+const storagePhoto = (u: URL) => u.protocol === "https:" && !u.port && u.href === u.origin + u.pathname &&
   storage.has(u.hostname) && /^\/api\/storage\/[a-zA-Z0-9_-]+$/.test(u.pathname);
 
 /** The widths a stored photo is made at. */
