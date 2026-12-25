@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Benchmark, Model, Variant } from "@/data/types";
-import type { IndexResult, RankedVariant } from "@/engine";
+import type { Benchmark, Model, Snapshot, Variant } from "@/data/types";
+import { computeIndex, type IndexConfig, type IndexResult, type RankedVariant } from "@/engine";
 import { fillFromSiblings, medianPoints, normalize, radarAxes, radarModels, type RadarAxis } from "./radar-data";
 
 const bench = (id: string, category: Benchmark["category"], share: number) => ({
@@ -49,9 +49,25 @@ describe("radar data", () => {
     expect(filled.values.find((v) => v.benchmarkId === "know")).toMatchObject({ value: 30, estimated: true });
     expect(filled.score).toBe(ranked.score);
   });
+
+  it("settles a gap between two equally near efforts by the index's score order, peer estimates included", () => {
+    // m@medium has no `know`. m@low (35 on what was run) leads m@high (30) until a peer estimates the `code` m@high lacks.
+    const scores: [string, Record<string, number>][] = [["m@low", { code: 60, know: 10 }], ["m@medium", { code: 99 }], ["m@high", { know: 30 }], ["p@high", { code: 90, know: 30 }]];
+    const snapshot = {
+      date: "2026-07-01", generatedAt: "", labs: [], sources: [], unresolved: [], benchmarks: benchmarks.map((b) => b.benchmark),
+      models: ["m", "p"].map((id) => ({ id, name: id, labId: id, kind: "llm", reasoning: true, aliases: [] })),
+      variants: scores.map(([id]) => ({ id, modelId: id[0], effort: id.slice(2) })),
+      observations: scores.flatMap(([variantId, v]) => Object.entries(v).map(([benchmarkId, value]) => ({ benchmarkId, variantId, value, observedAt: "" }))),
+    } as unknown as Snapshot;
+    const config: IndexConfig = { id: "t", name: "t", weights: { code: 1, know: 1 }, required: [], cutoff: 5, estimateMissing: true, variants: "all", strictness: 50, effortMatching: "strict", releasedAfter: "" };
+    const { ranked, benchmarks: used } = computeIndex(snapshot, { ...config, estimateMissing: false }), medium = ranked.filter((r) => r.variant.id === "m@medium");
+    const know = (estimateMissing: boolean) => radarRows(snapshot, { ...config, estimateMissing }, medium, used)[0].values.find((v) => v.benchmarkId === "know")?.value;
+    expect(know(false)).toBe(10);
+    expect(know(true)).toBe(30);
+  });
 });
 
-import { radarByCategory, radarModelsFor, radarSpokes, readRadarParams, radarParams, DEFAULT_RADAR, RADAR_MAX_BENCHMARK_SPOKES } from "./radar-view";
+import { radarByCategory, radarModelsFor, radarRows, radarSpokes, readRadarParams, radarParams, DEFAULT_RADAR, RADAR_MAX_BENCHMARK_SPOKES } from "./radar-view";
 
 describe("category spokes", () => {
   const bm = (id: string, category: string, share: number) => ({ required: false, share, benchmark: { id, name: id.toUpperCase(), sourceId: "s", url: "", description: "", unit: "percent" as const, higherIsBetter: true, category: category as never } });

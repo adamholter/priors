@@ -88,8 +88,13 @@ export function radarParams(s: RadarSettings): Record<(typeof RADAR_PARAM_KEYS)[
 /** Best variant per ranked model, gaps filled from the model's other source configurations. */
 export function radarRows(snapshot: Snapshot, config: IndexConfig, ranked: RankedVariant[], benchmarks: IndexResult["benchmarks"]): RankedVariant[] {
   // Strictness 0 ranks every variant with any value, so other configurations of a ranked model can fill its gaps.
-  const siblings = computeIndex(snapshot, { ...config, strictness: 0, required: [], variants: "all" }).ranked;
-  return fillFromSiblings(selectVariants(ranked, "best"), siblings, benchmarks.map((b) => b.benchmark.id));
+  // The fill never takes a peer estimate, so that run skips them (most of its time). They can still move the score order, which
+  // decides between two equally near configurations: when one gap comes down to that, fill from the full run.
+  const best = selectVariants(ranked, "best"), ids = benchmarks.map((b) => b.benchmark.id);
+  let tied = false;
+  const fill = (estimateMissing: boolean) => fillFromSiblings(best, computeIndex(snapshot, { ...config, estimateMissing, strictness: 0, required: [], variants: "all" }).ranked, ids, () => { tied = true; });
+  const rows = fill(false);
+  return tied && config.estimateMissing ? fill(true) : rows;
 }
 
 /**
@@ -130,6 +135,7 @@ export const effortName = (e: Effort) => e === "xhigh" ? "xhigh" : e === "none" 
  */
 export function radarEffortRows(snapshot: Snapshot, config: IndexConfig, best: RankedVariant[], benchmarks: IndexResult["benchmarks"], effort: Exclude<RadarEffort, "best">): { rows: RankedVariant[]; layers: Map<string, RankedVariant[]>; efforts: Effort[] } {
   const all = computeIndex(snapshot, { ...config, variants: "all" }).ranked;
+  // With peer estimates, unlike radarRows: a variant only this run ranks is returned as a row, with its score and estimated values.
   const siblings = computeIndex(snapshot, { ...config, strictness: 0, required: [], variants: "all" }).ranked;
   const ids = benchmarks.map((b) => b.benchmark.id);
   const group = (list: RankedVariant[]) => { const m = new Map<string, RankedVariant[]>(); for (const r of list) m.set(r.model.id, [...(m.get(r.model.id) ?? []), r]); return m; };

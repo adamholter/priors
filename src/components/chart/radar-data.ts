@@ -105,8 +105,9 @@ export function formatValue(p: RadarPoint, axis: RadarAxis): string {
  * and the engine keeps those as separate variants, so the ranked one can lack a benchmark another
  * source measured. Fill each gap from the same model's other variants (`siblings`, e.g. a
  * strictness-0 run): same effort counts as measured; another effort is marked estimated.
+ * Equally good variants go to the first in `siblings`; `onTie` hears of each such gap, the only case where their order matters.
  */
-export function fillFromSiblings(rows: RankedVariant[], siblings: RankedVariant[], benchmarkIds: string[]): RankedVariant[] {
+export function fillFromSiblings(rows: RankedVariant[], siblings: RankedVariant[], benchmarkIds: string[], onTie?: () => void): RankedVariant[] {
   const byModel = new Map<string, RankedVariant[]>();
   for (const s of siblings) byModel.set(s.model.id, [...(byModel.get(s.model.id) ?? []), s]);
   const effortAt = (r: RankedVariant) => EFFORT_ORDER.indexOf(r.variant.effort as (typeof EFFORT_ORDER)[number]);
@@ -118,8 +119,9 @@ export function fillFromSiblings(rows: RankedVariant[], siblings: RankedVariant[
     const filled: BenchValue[] = [];
     for (const id of missing) {
       // Nearest effort first; at equal distance a direct measurement beats an effort-substituted one.
-      const best = pool.flatMap((sib) => sib.values.filter((x) => x.benchmarkId === id && (!x.estimated || x.estimateKind === "effort")).map((v) => ({ sib, v })))
-        .sort((a, b) => Math.abs(effortAt(a.sib) - target) - Math.abs(effortAt(b.sib) - target) || Number(a.v.estimated) - Number(b.v.estimated))[0];
+      const order = (a: { sib: RankedVariant; v: BenchValue }, b: typeof a) => Math.abs(effortAt(a.sib) - target) - Math.abs(effortAt(b.sib) - target) || Number(a.v.estimated) - Number(b.v.estimated);
+      const [best, next] = pool.flatMap((sib) => sib.values.filter((x) => x.benchmarkId === id && (!x.estimated || x.estimateKind === "effort")).map((v) => ({ sib, v }))).sort(order);
+      if (next && !order(best, next)) onTie?.();
       if (best) filled.push({ ...best.v, estimated: best.v.estimated || best.sib.variant.effort !== row.variant.effort, sourceVariantId: best.v.sourceVariantId ?? best.sib.variant.id });
     }
     return filled.length ? { ...row, values: [...row.values, ...filled] } : row;
