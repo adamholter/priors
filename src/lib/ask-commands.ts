@@ -64,10 +64,10 @@ export function readVerb(query: string): { verb: Verb; noun: string; share?: num
   for (const [verb, re] of VERBS) {
     if (!re.test(q)) continue;
     let noun = q.replace(re, "").trim();
-    const pct = /\s+(?:at\s+|to\s+)?(\d{1,2})\s*(?:%|percent)$/.exec(noun);
+    const pct = /\s+(?:at\s+|to\s+)?([1-9]\d?)\s*(?:%|percent)$/.exec(noun);
     if (pct) noun = noun.slice(0, pct.index);
     noun = noun.replace(/\s+(?:to|from|in|on|out of|for) (?:the |my )?(?:mix|page|charts?|ranking|list)$/, "").replace(/^(?:the|all|all the|any|every)\s+/, "").trim();
-    return { verb, noun, ...(pct && Number(pct[1]) > 0 ? { share: Number(pct[1]) } : {}) };
+    return { verb, noun, ...(pct ? { share: Number(pct[1]) } : {}) };
   }
 }
 

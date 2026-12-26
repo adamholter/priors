@@ -39,7 +39,7 @@ export function store(key: string, value: unknown) {
 export function useAssistant({ home, openData, onChanged }: { home: () => { config: IndexConfig; date: string } | null; openData: () => void; /** The agent changed what the page shows. */ onChanged: () => void }) {
   const { userId } = useAuth(), { mode, setMode, siteTheme, setSiteTheme } = useTheme(), page = useAskPage();
   const [turns, setTurns] = useState<Turn[]>([]), [steps, setSteps] = useState<string[]>([]), [busy, setBusy] = useState(false), [owner, setOwner] = useState<string | null>(null);
-  const abort = useRef<AbortController | null>(null), restored = useRef<string | null>(null), pictures = useRef(new Map<string, string[]>());
+  const abort = useRef<AbortController | null>(null), restored = useRef<string | null>(null), pictures = useRef(new WeakMap<Turn, string[]>());
   useEffect(() => () => abort.current?.abort(), []);
   // The conversation survives reloads in this browser only (never on our servers). Undo doesn't: the page it undid is gone.
   // Whose conversation is held. Signing out, or in as someone else, drops it before anything else can be sent or stored under the wrong account.
@@ -47,7 +47,7 @@ export function useAssistant({ home, openData, onChanged }: { home: () => { conf
     const was = restored.current;
     if (was === (userId ?? null)) return;
     restored.current = userId ?? null;
-    if (was) { abort.current?.abort(); pictures.current.clear(); setSteps([]); }
+    if (was) { abort.current?.abort(); setSteps([]); }
     const saved = userId ? load<Turn[]>(chatKey(userId)) : null, own = Array.isArray(saved) ? saved : [];
     setTurns((t) => (was || !t.length ? own : t));
     setOwner(userId ?? null);
@@ -76,13 +76,15 @@ export function useAssistant({ home, openData, onChanged }: { home: () => { conf
     const message = text.trim() || (attachments.length ? "What does this show?" : "");
     if (!message || busy) return;
     const files = attachments.filter((a) => a.kind === "text"), images = attachments.filter((a) => a.kind === "image"), said = [message, ...files.map((f) => `Attached file ${f.name}:\n${f.data}`)].join("\n\n").slice(0, 16000);
-    if (images.length) pictures.current.set(said, images.map((i) => i.data));
-    const past = turns.filter((t) => !t.error).map((t) => ({ role: t.role, content: (t.role === "assistant" ? [t.content.replace(/\[\[chart:(\d+)\]\]/g, (_, n: string) => `(chart: ${t.charts?.[Number(n) - 1]?.title ?? "chart"})`), t.question].filter(Boolean).join(" ") : t.content).slice(0, 4000) }));
-    const history = [...past, { role: "user" as const, content: said }].slice(-12);
+    const asked: Turn = { role: "user", content: message, ...(images.length ? { thumbs: images.map((i) => i.thumb!) } : {}), ...(files.length ? { files: files.map((f) => f.name) } : {}) };
+    // Kept by turn, not by words: "What does this show?" asked twice is about two pictures.
+    if (images.length) pictures.current.set(asked, images.map((i) => i.data));
+    const past = turns.filter((t) => !t.error).map((t) => ({ turn: t, role: t.role, content: (t.role === "assistant" ? [t.content.replace(/\[\[chart:(\d+)\]\]/g, (_, n: string) => `(chart: ${t.charts?.[Number(n) - 1]?.title ?? "chart"})`), t.question].filter(Boolean).join(" ") : t.content).slice(0, 4000) }));
+    const history = [...past, { turn: asked, role: "user" as const, content: said }].slice(-12);
     // A follow-up can still be about the last pictures; older ones stay behind.
     let left = 3;
-    const messages = [...history].reverse().map((m) => { const own = m.role === "user" && left > 0 ? pictures.current.get(m.content)?.slice(0, left) : undefined; if (own) left -= own.length; return own ? { ...m, images: own } : m; }).reverse();
-    setTurns((t) => [...t, { role: "user", content: message, ...(images.length ? { thumbs: images.map((i) => i.thumb!) } : {}), ...(files.length ? { files: files.map((f) => f.name) } : {}) }]); setSteps([]); setBusy(true);
+    const messages = [...history].reverse().map(({ turn, ...m }) => { const own = left > 0 ? pictures.current.get(turn)?.slice(0, left) : undefined; if (own) left -= own.length; return own ? { ...m, images: own } : m; }).reverse();
+    setTurns((t) => [...t, asked]); setSteps([]); setBusy(true);
     const p = askPage(), own = p ? { config: p.config, date: p.date } : home(), ctrl = new AbortController(); abort.current = ctrl;
     try {
       if (!own) throw new Error("Rankings are still loading. Try again in a moment.");
@@ -130,7 +132,7 @@ export function useAssistant({ home, openData, onChanged }: { home: () => { conf
   };
   /** Puts an answer the bar worked out by itself into the conversation, so a follow-up can build on it. */
   const answer = (query: string, words: string) => setTurns((t) => [...t, { role: "user", content: query }, { role: "assistant", content: words, local: query }]);
-  const clear = () => { abort.current?.abort(); pictures.current.clear(); setTurns([]); setSteps([]); };
+  const clear = () => { abort.current?.abort(); setTurns([]); setSteps([]); };
   const save = async (name: string, date: string) => {
     const title = `Priors · ${name} · ${date}`, { chatDocument, printDocument } = await import("../assistant-print");
     printDocument(chatDocument(turns, { title, index: name, date, url: location.href }), title);

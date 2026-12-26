@@ -37,6 +37,7 @@ describe("pasted links", () => {
     expect(parsePasted("https://mypriors.com/adam")).toEqual({ kind: "page", handle: "adam", tab: undefined });
     expect(parsePasted("https://mypriors.com/adam?hi=coding-picks&c=cost")).toEqual({ kind: "page", handle: "adam", tab: "coding-picks" });
     expect(parsePasted("https://mypriors.com/builder?i=Mine|aa-omniscience:100")).toMatchObject({ kind: "index", config: { name: "Mine" } });
+    expect(parsePasted("https://mypriors.com/?i=Mine|simplebench:1")).toMatchObject({ kind: "index", config: { name: "Mine" } });
     expect(parsePasted("tommaso")).toEqual({ kind: "page", handle: "tommaso", tab: undefined });
     expect(parsePasted("@tommaso")).toEqual({ kind: "page", handle: "tommaso", tab: undefined });
   });

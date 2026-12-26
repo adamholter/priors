@@ -44,7 +44,6 @@ a.wdf-bench:hover { text-decoration: underline; text-underline-offset: 3px; }
   .wdf-head > .wdf-a { flex-direction: column-reverse; }
   .wdf-head > .wdf-b { align-items: flex-start; }
   .wdf-head b { font-size: 34px; }
-  .wdf-head > .wdf-a > b { order: -1; }
   .wdf-head small { font-size: 15px; }
   .wdf-bench { font-size: 13px; }
 }
