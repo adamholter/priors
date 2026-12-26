@@ -4,7 +4,7 @@ import { loadHistoryArchive, loadSnapshot } from "@/data/load";
 import { BenchmarkPage } from "@/components/benchmark/BenchmarkPage";
 import { JsonLd } from "@/components/JsonLd";
 import { benchmarkJsonLd } from "@/lib/json-ld";
-import { benchmarkIndex, benchmarkSnapshot, benchmarkView, qualityView, starIds } from "@/lib/benchmark-page";
+import { benchmarkIndex, benchmarkPageSnapshot, benchmarkSnapshot, benchmarkView, qualityView, starIds } from "@/lib/benchmark-page";
 import { benchmarkCommunity } from "@/lib/benchmark-community";
 import { creatorPage } from "@/lib/benchmark-creator-page";
 import { benchmarkPath, resolveBenchmark } from "@/lib/benchmark-slug";
@@ -99,5 +99,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   return <><JsonLd data={benchmarkJsonLd({
     path: benchmarkPath(primaryBenchmark(snapshot.benchmarks, b).id), name: b.name, otherNames: otherNames(b), description: `${benchmarkSearchDescription(b, benchmarkStanding(snapshot, b.id))} ${b.description}`,
     sourceUrl: b.url, modified: changeDates(snapshot, archive).benchmarks.get(b.id), keywords: categoriesOf(b).map(categoryName),
-  })} /><BenchmarkPage snapshot={small} benchmarkId={b.id} models={count} relatives={relatives} initial={initial} quality={b.proxy ? undefined : quality} creator={creator} failingSince={stuckSince(snapshot, b)} /></>;
+  })} /><BenchmarkPage snapshot={benchmarkPageSnapshot(small, b.id)} benchmarkId={b.id} models={count} relatives={relatives} initial={initial} quality={b.proxy ? undefined : quality} creator={creator} failingSince={stuckSince(snapshot, b)} /></>;
 }
