@@ -81,33 +81,43 @@ export function benchRows(view: Pick<ViewField, "variants">, b: Pick<ViewBenchma
 
 interface Shared { result: IndexResult; perBench: Map<string, BenchRow[]>; standing?: Standing; loose?: IndexResult; aa?: { strict?: [IndexResult, ReturnType<typeof panelValues>]; loose?: [IndexResult, ReturnType<typeof panelValues>] }; panels?: ReturnType<typeof panelValues>; loosePanels?: ReturnType<typeof panelValues>; radar?: ReturnType<typeof radarModelsFor>; options?: CompareOption[]; rows?: { byVariant: Map<string, RankedVariant>; byModel: Map<string, RankedVariant> } }
 const shared = new WeakMap<Snapshot, Map<string, Shared>>();
+/** Rankings kept per snapshot. A model no standard ranking places has one of its own, so without a limit a crawler's walk over the model pages kept hundreds. */
+const MAX_FIELDS = 32;
+/** The value under `key`, made when missing. Only the `max` most recently used stay. */
+function kept<T>(map: Map<string, T>, key: string, max: number, make: () => T): T {
+  const value = map.has(key) ? map.get(key)! : make();
+  map.delete(key); map.set(key, value);
+  if (map.size > max) map.delete(map.keys().next().value!);
+  return value;
+}
+
+const tables = new WeakMap<Snapshot, Map<string, Map<string, BenchRow[]>>>();
+/** Every benchmark's results, best first, one per variant with its cost. The same on every ranking, so rankings share it. */
+function benchTable(snapshot: Snapshot, costConfig: IndexConfig): Map<string, BenchRow[]> {
+  return kept(tables.get(snapshot) ?? tables.set(snapshot, new Map()).get(snapshot)!, JSON.stringify(costConfig), 4, () => {
+    // Cost per task is measured per variant; the full-pool "all time" index supplies it for every variant.
+    const costs = new Map<string, number>();
+    for (const x of computeIndex(snapshot, { ...costConfig, variants: "all", releasedAfter: "", strictness: 0 }).ranked) if (x.costUsd) { costs.set(x.variant.id, x.costUsd); const base = x.variant.id.split("~")[0]; if (!costs.has(base)) costs.set(base, x.costUsd); }
+    const variants = new Map(snapshot.variants.map((v) => [v.id, v]));
+    const benchmarks = new Map(snapshot.benchmarks.map((b) => [b.id, b]));
+    const perBench = new Map<string, BenchRow[]>(), byVariant = new Map<string, Map<string, BenchRow>>();
+    for (const o of snapshot.observations) {
+      const base = o.variantId.split("~")[0], v = variants.get(o.variantId) ?? variants.get(base);
+      const list = perBench.get(o.benchmarkId) ?? perBench.set(o.benchmarkId, []).get(o.benchmarkId)!;
+      const seen = byVariant.get(o.benchmarkId) ?? byVariant.set(o.benchmarkId, new Map()).get(o.benchmarkId)!;
+      const prev = seen.get(base);
+      if (prev) { if (benchmarks.get(o.benchmarkId)?.higherIsBetter === false ? o.value < prev.value : o.value > prev.value) prev.value = o.value; continue; }
+      const row: BenchRow = { variantId: base, modelId: v?.modelId ?? base.split("@")[0], effort: v?.effort ?? "default", value: o.value, cost: costs.get(base), rank: 0 };
+      list.push(row); seen.set(base, row);
+    }
+    for (const [id, list] of perBench) { const b = benchmarks.get(id); list.sort((a, c) => b?.higherIsBetter === false ? a.value - c.value : c.value - a.value).forEach((r, i) => { r.rank = i + 1; }); }
+    return perBench;
+  });
+}
 
 /** What every model page on one ranking has in common. A snapshot is immutable, so it is worked out once per snapshot and goes away with it. */
-function field(snapshot: Snapshot, mix: IndexConfig, costConfig: IndexConfig) {
-  const key = JSON.stringify([mix, costConfig]);
-  const forSnapshot = shared.get(snapshot) ?? shared.set(snapshot, new Map()).get(snapshot)!;
-  let out = forSnapshot.get(key);
-  if (out) return out;
-  const result = computeIndex(snapshot, { ...mix, variants: "all" });
-  // Cost per task is measured per variant; the full-pool "all time" index supplies it for every variant.
-  const costs = new Map<string, number>();
-  for (const x of computeIndex(snapshot, { ...costConfig, variants: "all", releasedAfter: "", strictness: 0 }).ranked) if (x.costUsd) { costs.set(x.variant.id, x.costUsd); const base = x.variant.id.split("~")[0]; if (!costs.has(base)) costs.set(base, x.costUsd); }
-  const variants = new Map(snapshot.variants.map((v) => [v.id, v]));
-  const benchmarks = new Map(snapshot.benchmarks.map((b) => [b.id, b]));
-  const perBench = new Map<string, BenchRow[]>(), byVariant = new Map<string, Map<string, BenchRow>>();
-  for (const o of snapshot.observations) {
-    const base = o.variantId.split("~")[0], v = variants.get(o.variantId) ?? variants.get(base);
-    const list = perBench.get(o.benchmarkId) ?? perBench.set(o.benchmarkId, []).get(o.benchmarkId)!;
-    const seen = byVariant.get(o.benchmarkId) ?? byVariant.set(o.benchmarkId, new Map()).get(o.benchmarkId)!;
-    const prev = seen.get(base);
-    if (prev) { if (benchmarks.get(o.benchmarkId)?.higherIsBetter === false ? o.value < prev.value : o.value > prev.value) prev.value = o.value; continue; }
-    const row: BenchRow = { variantId: base, modelId: v?.modelId ?? base.split("@")[0], effort: v?.effort ?? "default", value: o.value, cost: costs.get(base), rank: 0 };
-    list.push(row); seen.set(base, row);
-  }
-  for (const [id, list] of perBench) { const b = benchmarks.get(id); list.sort((a, c) => b?.higherIsBetter === false ? a.value - c.value : c.value - a.value).forEach((r, i) => { r.rank = i + 1; }); }
-  out = { result, perBench };
-  forSnapshot.set(key, out);
-  return out;
+function field(snapshot: Snapshot, mix: IndexConfig, costConfig: IndexConfig): Shared {
+  return kept(shared.get(snapshot) ?? shared.set(snapshot, new Map()).get(snapshot)!, JSON.stringify([mix, costConfig]), MAX_FIELDS, () => ({ result: computeIndex(snapshot, { ...mix, variants: "all" }), perBench: benchTable(snapshot, costConfig) }));
 }
 
 function panelValues(snapshot: Snapshot, ranked: RankedVariant[], mix: IndexConfig) {
