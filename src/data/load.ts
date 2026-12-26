@@ -35,10 +35,11 @@ const POINTER_TTL_MS = 8_000;
  */
 const POINTER_STALE_MS = 13 * 60 * 60_000;
 
-type CoreMeta = Pick<Snapshot, "date" | "generatedAt">;
-interface DataPointer { coreP2?: CoreMeta & { version: string; repaired?: boolean }; sha: string; published?: string; checked?: string }
+/** `hash`: SHA-256 of the packed dataset. */
+type CoreMeta = Pick<Snapshot, "date" | "generatedAt"> & { hash?: string };
+interface DataPointer { coreP2?: CoreMeta & { version: string; repaired?: boolean; deltas?: string[] }; sha: string; published?: string; checked?: string }
 /** `repaired`: the publisher proved that this build's identity repair changes nothing in the commit's latest file (`isRepaired`). */
-let pointer: { core?: CoreMeta; repaired?: boolean; at: number; sha: string | null; pending?: Promise<string | null> } = { at: 0, sha: null };
+let pointer: { core?: CoreMeta; deltas?: string[]; repaired?: boolean; at: number; sha: string | null; pending?: Promise<string | null> } = { at: 0, sha: null };
 
 /** A value the ops scripts keep in Edge Config (`writeConfigItem` in scripts/scrape/publish.ts), or null when there is none. Throws when it cannot be asked. */
 export async function configItem<T>(key: string): Promise<T | null> {
@@ -53,24 +54,24 @@ export function liveCommit(now = Date.now()): Promise<string | null> {
   if (!process.env.EDGE_CONFIG || remoteBase() !== REMOTE_DEFAULT) return Promise.resolve(null);
   if (now - pointer.at < POINTER_TTL_MS) return Promise.resolve(pointer.sha);
   if (pointer.pending) return pointer.pending;
-  let core: CoreMeta | undefined, repaired = false;
+  let core: CoreMeta | undefined, deltas: string[] | undefined, repaired = false;
   const pending = (async () => {
     try {
       const p = await configItem<DataPointer>("dataLive");
       if (!p) return null;
-      if (p.coreP2?.date && p.coreP2.version && p.coreP2.version === process.env.PRIORS_CORE_VERSION && Number.isFinite(Date.parse(p.coreP2.generatedAt))) { core = p.coreP2; repaired = p.coreP2.repaired === true; }
+      if (p.coreP2?.date && p.coreP2.version && p.coreP2.version === process.env.PRIORS_CORE_VERSION && Number.isFinite(Date.parse(p.coreP2.generatedAt))) { core = p.coreP2; deltas = p.coreP2.deltas; repaired = p.coreP2.repaired === true; }
       const checked = Date.parse(p.checked ?? p.published ?? "");
       return /^[0-9a-f]{40}$/.test(p.sha ?? "") && Number.isFinite(checked) && Date.now() - checked < POINTER_STALE_MS ? p.sha : null;
     } catch { return null; }
-  })().then((sha) => { pointer = { at: Date.now(), sha, core, repaired }; return sha; });
+  })().then((sha) => { pointer = { at: Date.now(), sha, core, deltas, repaired }; return sha; });
   pointer = { ...pointer, pending };
   return pending;
 }
 /** Test hook: forget the cached pointer. */
 export const resetLiveCommit = () => { pointer = { at: 0, sha: null }; };
 
-async function fetchRemote(file: string, sha: string | null): Promise<Buffer | null> {
-  const base = sha ? `${REPO_RAW}/${sha}/data/snapshots` : remoteBase();
+async function fetchRemote(file: string, sha: string | null, dir = "data/snapshots"): Promise<Buffer | null> {
+  const base = sha ? `${REPO_RAW}/${sha}/${dir}` : remoteBase();
   if (!base) return null;
   try {
     const res = await fetch(`${base}/${file}`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
@@ -216,9 +217,12 @@ export async function loadMixLibrary(date?: string): Promise<MixLibrary | null> 
 // Keep only one immutable response. A failed download falls through to the regular snapshot loader.
 let prepared: { sha: string; body: Promise<ArrayBuffer | null> } | undefined;
 export async function liveCore() {
-  const sha = await liveCommit(), meta = pointer.core;
+  const sha = await liveCommit(), { core: meta, deltas } = pointer;
   if (!sha || pointer.sha !== sha || !meta) return null;
-  return { ...meta, body() {
+  return { ...meta,
+    /** What changed since the dataset whose hash starts so (src/lib/core-delta.ts), or null when this publish has none for it. */
+    delta: (from: string) => deltas?.includes(from) ? fetchRemote(`${from}.json.gz`, sha, "core-deltas").then((raw) => raw && gunzipSync(raw).toString("utf8")).catch(() => null) : Promise.resolve(null),
+    body() {
     if (prepared?.sha === sha) return prepared.body;
     const body = fetchRemote("latest.core-p2.json.gz", sha).then(raw => {
       if (!raw) return null;

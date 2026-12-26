@@ -1,6 +1,7 @@
 import { coreVersion } from "./scripts/core-version";
 import type { NextConfig } from "next";
 import { storageHosts } from "./src/lib/avatar";
+import { CORE_COOKIE, HASH_CHARS, HELD, WHOLE } from "./src/lib/core-delta";
 import { CRAWLER_PARAM, FROM_BROWSER, FROM_CRAWLER } from "./src/lib/crawlers";
 
 /** Pages that answer a crawler with a smaller body or an added summary, and every browser alike. */
@@ -33,8 +34,11 @@ const nextConfig: NextConfig = {
   // there rather than from the build.
   async rewrites() {
     const crawlers = CRAWLED.flatMap(source => FROM_CRAWLER.map(who => ({ source, ...who, destination: `${source.replace(/\(.*/, "")}?${CRAWLER_PARAM}=1` })));
-    if (!process.env.VERCEL && process.env.PRIORS_CLOUDFLARE !== "1") return { beforeFiles: crawlers, afterFiles: [], fallback: [] };
-    return { beforeFiles: [...crawlers, { source: "/intro/:file([a-z0-9-]+\\.png)", destination: "https://raw.githubusercontent.com/adamholter/priors/data-live/public/intro/:file" }], afterFiles: [], fallback: [] };
+    // A browser that has an earlier dataset asks for the usual address. Its cookie makes that the address of what changed since, which the CDN keeps apart.
+    const changes = { source: "/api/snapshot", has: [{ type: "query" as const, key: "view", value: "core" }, { type: "query" as const, key: "packed", value: "2" }, { type: "cookie" as const, key: CORE_COOKIE, value: `(?<held>[0-9a-f]{${HASH_CHARS}})` }],
+      missing: [WHOLE, HELD, "date"].map(key => ({ type: "query" as const, key })), destination: `/api/snapshot?${HELD}=:held` };
+    if (!process.env.VERCEL && process.env.PRIORS_CLOUDFLARE !== "1") return { beforeFiles: [...crawlers, changes], afterFiles: [], fallback: [] };
+    return { beforeFiles: [...crawlers, changes, { source: "/intro/:file([a-z0-9-]+\\.png)", destination: "https://raw.githubusercontent.com/adamholter/priors/data-live/public/intro/:file" }], afterFiles: [], fallback: [] };
   },
   async redirects() {
     // Legacy routes and common URL guesses redirected cleanly.
