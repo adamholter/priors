@@ -146,14 +146,14 @@ function MediaFields({ profile, set }: { profile: Profile; set: (patch: Partial<
       {profile.avatarUrl && <img src={avatarSrc(profile.avatarUrl, 40)} alt="" className="w-10 h-10 rounded-full object-cover" />}
       {googlePhoto && googlePhoto !== profile.avatarUrl && <button type="button" className="btn-quiet" onClick={async () => { set({ avatarUrl: googlePhoto }); await update({ patch: { avatarUrl: googlePhoto } }); router.refresh(); }}>Use Google photo</button>}
       <button type="button" className="btn-quiet" onClick={() => fileRef.current?.click()}>Upload</button>
-      <input ref={fileRef} type="file" accept={IMAGE_ACCEPT} hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+      <input ref={fileRef} type="file" accept={IMAGE_ACCEPT} hidden onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void upload(file); }} />
     </div></Field>
     <Field label="Banner"><div className="flex flex-wrap items-center gap-2">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {profile.bannerUrl && <img src={profile.bannerUrl} alt="" className="h-10 w-40 rounded-sm object-cover" />}
       <button type="button" className="btn-quiet" onClick={() => bannerRef.current?.click()}>{profile.bannerUrl ? "Replace" : "Upload"}</button>
       {profile.bannerUrl && <button type="button" className="btn-quiet" onClick={async () => { await update({ patch: { bannerStorageId: null } }); router.refresh(); }}>Remove</button>}
-      <input ref={bannerRef} type="file" accept={IMAGE_ACCEPT} hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0], "banner")} />
+      <input ref={bannerRef} type="file" accept={IMAGE_ACCEPT} hidden onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void upload(file, "banner"); }} />
     </div></Field>
     {uploadError && <p role="alert">{uploadError}</p>}
     <Field label="Agent access">

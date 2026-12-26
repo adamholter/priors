@@ -14,6 +14,7 @@ import { IconBook2, IconBrandDiscord, IconBrandGithub, IconBrandX, IconBrandYout
 import { api } from "../../../convex/_generated/api";
 import type { BenchmarkLink } from "../../../convex/validators";
 import { videoOf } from "../../../convex/benchmarkPageRules";
+import { cleanUrl } from "../../../convex/requestRules";
 import { avatarSrc } from "@/lib/avatar";
 import { inPlace, type DraftBlock, type Placement } from "@/lib/creator-draft";
 import { useCreatorSession, type CreatorSession } from "./creator-session";
@@ -112,7 +113,7 @@ export function CreatorLinks() {
   if (session) return <EditLinks session={session} />;
   if (!view?.links.length) return null;
   return <p className="creator-links" data-creator-links>
-    {view.links.map((l) => { const I = linkIcon(l), url = safeExternalUrl(l.url); return url && <a key={`${l.label} ${l.url}`} href={url} target="_blank" rel="noopener noreferrer nofollow ugc"><I size={16} stroke={1.6} aria-hidden="true" />{l.label}</a>; })}
+    {view.links.map((l) => { const I = linkIcon(l), url = cleanUrl(l.url); return url && <a key={`${l.label} ${l.url}`} href={url} target="_blank" rel="noopener noreferrer nofollow ugc"><I size={16} stroke={1.6} aria-hidden="true" />{l.label}</a>; })}
   </p>;
 }
 
