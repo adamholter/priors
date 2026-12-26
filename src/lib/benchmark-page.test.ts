@@ -3,9 +3,9 @@ import { computeIndex } from "@/engine";
 import { loadSnapshot } from "@/data/load";
 import { benchmarkRelatives } from "./benchmark-metrics";
 import { newestVersions } from "./version-notices";
-import { subscriptionPrices } from "@/data/subscription";
+import { subscriptionPlanOptions, subscriptionPrices } from "@/data/subscription";
 import { benchmarkQuality } from "@/onboarding/quality";
-import { benchmarkIndex, benchmarkSnapshot, benchmarkView, directoryItems, hasOwnCost } from "./benchmark-page";
+import { benchmarkIndex, benchmarkPageSnapshot, benchmarkSnapshot, benchmarkView, directoryItems, hasOwnCost } from "./benchmark-page";
 import { FINISHED_DAY } from "@/data/finished-day";
 
 describe("benchmark pages", async () => {
@@ -66,6 +66,19 @@ describe("benchmark pages", async () => {
         for (const id of shown) expect([b.id, id, page.get(id)?.plan, page.get(id)?.ratio]).toEqual([b.id, id, full.get(id)?.plan, full.get(id)?.ratio]);
       }
     }
+  }, 120_000);
+
+  it("sends the browser less and ranks, prices and offers plans the same", () => {
+    const text = (x: unknown) => JSON.stringify(x), bare = (r: ReturnType<typeof computeIndex>) => text({ ...r, ranked: r.ranked.map((x) => ({ ...x, model: { ...x.model, aliases: [] } })), excluded: r.excluded.map((x) => ({ ...x, model: { ...x.model, aliases: [] } })) });
+    let before = 0, after = 0;
+    for (const b of snap.benchmarks) {
+      const small = benchmarkSnapshot(snap, b.id), page = benchmarkPageSnapshot(small, b.id), cfg = benchmarkIndex(small, b.id);
+      for (const picked of [{}, { subscriptionPlans: { openai: "ChatGPT Plus" } }, { freeTiers: false as const }])
+        expect([b.id, bare(computeIndex(page, { ...cfg, ...picked }, benchmarkView(page, b.id)))]).toEqual([b.id, bare(computeIndex(small, { ...cfg, ...picked }, benchmarkView(small, b.id)))]);
+      if (hasOwnCost(small, b.id)) expect(subscriptionPlanOptions(page)).toEqual(subscriptionPlanOptions(small));
+      else { before += text(small).length; after += text(page).length; }
+    }
+    expect(after).toBeLessThan(before / 3);
   }, 120_000);
 
   it("takes cost from the benchmark and adjusts it by subscription plan", () => {
