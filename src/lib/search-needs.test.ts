@@ -11,7 +11,7 @@ vi.mock("@/data/load", async (original) => { const m = await original<typeof imp
 
 const NOW = Date.parse("2026-12-21T12:00:00Z");
 let c: Catalog;
-beforeAll(async () => { c = catalogOf((await (await GET()).json()) as SearchIndex, searchFacts((await loadSnapshot())!)); });
+beforeAll(async () => { c = catalogOf((await (await GET(new Request("https://x.test/"))).json()) as SearchIndex, searchFacts((await loadSnapshot())!)); });
 const read = (q: string) => readNeed(q, c.models, c.labs, NOW);
 const ask = (q: string) => { const r = read(q); if (!r) throw new Error(`"${q}" was not read as an ask`); return { ...answerNeed(r.need, c.models), need: r.need, understood: r.spans.map((s) => q.slice(s.start, s.end)) }; };
 const model = (name: string) => c.models.find((m) => m.name === name)!;

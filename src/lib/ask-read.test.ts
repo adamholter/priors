@@ -14,7 +14,7 @@ import { FINISHED_DAY } from "@/data/finished-day";
 vi.mock("@/data/load", async (original) => { const m = await original<typeof import("@/data/load")>(); return { ...m, loadSnapshot: (date = FINISHED_DAY) => m.loadSnapshot(date) }; });
 
 let c: Catalog, s: Snapshot;
-beforeAll(async () => { s = (await loadSnapshot())!; c = catalogOf((await (await GET()).json()) as SearchIndex, searchFacts(s)); });
+beforeAll(async () => { s = (await loadSnapshot())!; c = catalogOf((await (await GET(new Request("https://x.test/"))).json()) as SearchIndex, searchFacts(s)); });
 const best = (family: string) => c.models.filter((m) => m.rank && m.name.includes(family)).sort((a, b) => a.rank! - b.rank!)[0];
 const read = (q: string) => readAsk(q, c, Date.parse("2026-12-21T12:00:00Z"));
 const two = (r: Read) => (r.kind === "versus" ? r.ids : r.kind);
