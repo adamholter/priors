@@ -90,9 +90,13 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
   const [prevProfile, setPrevProfile] = useState(profile);
   if (profile !== prevProfile) { const next = tidyProfile(profile); setPrevProfile(profile); setP(next); setSavedPage(next); }
   const resetsOn = usePlanResetsOn(), plansPref = useSubscriptionPlansPref(), fresh = useNewModels(snapshot.models);
-  const scoreAll = useMemo(() => perIndex((i) => computeIndex(snapshot, { ...withPlansPref(withResetsPref(i, resetsOn), plansPref), variants: "all" }, PAGE_VIEW)), [snapshot, resetsOn, plansPref]);
+  // The indices as the charts draw them. A new name reaches the tab's field at once and the charts when the typing pauses, so no key waits for them.
+  const [later, setLater] = useState(p.indices);
+  useEffect(() => { const t = setTimeout(() => startTransition(() => setLater(p.indices)), 400); return () => clearTimeout(t); }, [p.indices]);
+  const drawn = p.indices.length === later.length && p.indices.every((i, k) => sameButName(i, later[k])) ? later : p.indices;
+  const scoreAll = useMemo(() => perIndex((i) => computeIndex(snapshot, { ...withPlansPref(withResetsPref(i, resetsOn), plansPref), variants: "all" }, PAGE_VIEW), (r, i) => ({ ...r, config: { ...r.config, name: i.name } })), [snapshot, resetsOn, plansPref]);
   const versionsOfAll = useMemo(() => perIndex((i) => everyVersion(snapshot, { ...withPlansPref(withResetsPref(i, resetsOn), plansPref), variants: "all" })), [snapshot, resetsOn, plansPref]);
-  const results = useMemo(() => scoreAll(p.indices), [scoreAll, p.indices]), versions = useMemo(() => versionsOfAll(p.indices), [versionsOfAll, p.indices]);
+  const results = useMemo(() => scoreAll(drawn), [scoreAll, drawn]), versions = useMemo(() => versionsOfAll(drawn), [versionsOfAll, drawn]);
   const { dark: siteDark } = useTheme();
   const theme = p.theme, preset = useMemo(() => resolvePreset(theme, siteDark), [theme, siteDark]);
   // The visitor's light/dark toggle matters only when the theme has both versions and the owner didn't lock one.
@@ -226,7 +230,7 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
           const heading = (s: Section, fallback: string, className: string) => editing
             ? <h2 className={className}><SectionTitle id={s.id} placeholder={fallback} onChange={(title) => patchSection(s.id, { title: title || undefined })} /></h2>
             : <h2 className={className}>{s.title ?? fallback}</h2>;
-          const idx = p.indices.find((i) => i.id === sectionTab(s, p.indices));
+          const idx = drawn.find((i) => i.id === sectionTab(s, drawn));
           const r = idx ? results.get(idx.id) : undefined;
           const title = s.title ?? defaultTitle(s, idx?.name, effectiveBasis(idx?.costBasis, hasSubscriptionPrices(snapshot)) === "subscription");
           if (s.kind === "text") return <section key={s.id} className="max-w-[68ch]">{(s.title || editing) && heading(s, "Title (optional)", "text-[21px] sm:text-[24px] mb-3")}{editing ? <InlineText editing multiline label="Text" value={s.body ?? ""} placeholder="Write something." className="text-[15.5px] leading-[1.7] w-full" onChange={(body) => patchSection(s.id, { body })} /> : <p className="text-[15.5px] leading-[1.7] text-ink-2 whitespace-pre-wrap">{s.body}</p>}</section>;
@@ -256,10 +260,10 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
           // A chart's "Hide model" and its Undo set this list, as the model picker does.
           const setModelHidden = (id: string, hide: boolean) => { if (excludedIds.has(id) !== hide) toggleModel(id); };
           const modelPicker = { models: pickerModels, excluded: excludedIds, onToggleModel: toggleModel, onShowAllModels: () => updateIndex(SHOW_ALL), onHideAllModels: () => updateIndex({ excludeModels: pickerIds, onlyModels: undefined }), onShowOnly: (ids: string[]) => updateIndex({ excludeModels: pickerIds.filter((id) => !ids.includes(id)), onlyModels: undefined }) };
-          const wrap = (inner: React.ReactNode) => { const el = <ScoreAxisContext.Provider value={indexScoreAxis(idx)}>{inner}</ScoreAxisContext.Provider>; return <HighlightContext.Provider key={s.id} value={{ items: idx.highlight ?? [], indexId: tabKey(p.indices, idx), view: viewParam(idx, savedViews.get(idx.id)), set: (h) => {
+          const wrap = (inner: React.ReactNode) => { const el = <ScoreAxisContext.Provider value={indexScoreAxis(idx)}>{inner}</ScoreAxisContext.Provider>; return <HighlightContext.Provider key={s.id} value={{ items: idx.highlight ?? [], indexId: tabKey(drawn, idx), view: viewParam(idx, savedViews.get(idx.id)), set: (h) => {
             h = h.slice(0, STAR_CAP);
             updateIndex({ highlight: h.length ? h : undefined });
-            window.history.replaceState(null, "", setHighlightParams(new URL(window.location.href), tabKey(p.indices, idx), h).toString());
+            window.history.replaceState(null, "", setHighlightParams(new URL(window.location.href), tabKey(drawn, idx), h).toString());
           }, models: pickerModels, ranked: rankedCount, curated: idx.excludeModels !== undefined || idx.onlyModels !== undefined, setModelHidden }}>{el}</HighlightContext.Provider>; };
           if (charts) {
             const cost = charts.find((x) => x.kind === "pareto"), gallery = charts.find((x) => x.kind === "gallery");
@@ -283,7 +287,7 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
           }} />}</WithView></section>);
           if (s.kind === "speed") return wrap(<section key={s.id} className="chart-panel min-w-0"><WithView id={`speed-${s.id}`} owner={s.view} onOwner={editing ? (view) => patchSection(s.id, { view }) : undefined}>{(speedView, setSpeedView) => <SpeedChart onView={setSpeedView} anchor={anchorOf(title)} pts={pickPoints(speedChart, speedRanked, paretoMode)} labs={snapshot.labs} view={speedView} title={<div className="flex items-center gap-1.5 min-w-0">{heading(s, title, "text-[21px] sm:text-[24px]")}{speedTierLegend(speedRanked, "speed") && <ChartMethod name="output speed"><span>{speedTierLegend(speedRanked, "speed")}</span></ChartMethod>}</div>} actions={<ChartSettings speedTiers={speedTiers} anchor={anchorOf(title)} label="Speed" {...effortProps} mode={paretoMode} onChange={(v) => updateIndex({ paretoVariants: v })} view={speedView} onView={setSpeedView} releasedAfter={idx.releasedAfter} onChangeReleased={(v) => updateIndex({ releasedAfter: v })} {...modelPicker} />} />}</WithView></section>);
           return null;
-  }, [p.indices, results, versions, snapshot, palette, accent, wide, editing, savedViews, resetsOn, plansPref, fresh, change, setP, patchSection]);
+  }, [drawn, results, versions, snapshot, palette, accent, wide, editing, savedViews, resetsOn, plansPref, fresh, change, setP, patchSection]);
   return (
     <ChartPaletteContext.Provider value={palette}>
     <div className={`page-root min-h-screen ${editing ? "is-editing" : ""}`} data-dark={preset.dark || undefined} data-family={preset.family ?? "priors"} style={presetStyle(preset, accent) as React.CSSProperties}>
@@ -404,10 +408,14 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
   );
 }
 
-/** Runs `make` for each index of a page, and again only for an index that changed since the last call. */
-function perIndex<T>(make: (i: IndexConfig) => T) {
+/** The same index, or one that was only renamed. */
+const sameButName = (a: IndexConfig, b: IndexConfig) => a === b || [...new Set([...Object.keys(a), ...Object.keys(b)] as (keyof IndexConfig)[])].every((k) => k === "name" || Object.is(a[k], b[k]));
+
+/** Runs `make` for each index of a page, and again only for an index that changed since the last call. A name is in no score: `rename` puts a new one on the result there is. */
+function perIndex<T>(make: (i: IndexConfig) => T, rename: (made: T, i: IndexConfig) => T = (made) => made) {
   let kept = new Map<IndexConfig, T>();
-  return (indices: IndexConfig[]) => { kept = new Map(indices.map((i) => [i, kept.get(i) ?? make(i)])); return new Map(indices.map((i) => [i.id, kept.get(i)!])); };
+  const madeFor = (i: IndexConfig) => { if (kept.has(i)) return kept.get(i)!; const was = [...kept.keys()].find((k) => sameButName(k, i)); return was ? rename(kept.get(was)!, i) : make(i); };
+  return (indices: IndexConfig[]) => { kept = new Map(indices.map((i) => [i, madeFor(i)])); return new Map(indices.map((i) => [i.id, kept.get(i)!])); };
 }
 
 /** The page's sections as they are now, for the title field inside a section that keeps its last drawing. */
