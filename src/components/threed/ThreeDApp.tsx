@@ -23,7 +23,9 @@ export function ThreeDApp(props: ThreeProps) {
   const [beaten, setBeaten] = useState(false);
   const cam = useGlide<[number, number, number]>([HOME.az, HOME.el, 1], 800);
   const flat = cam.value[1] > 72;
-  const view = (to: typeof HOME) => cam.to([to.az, to === HOME ? homeEl() : to.el, 1]);
+  // Leaving the radar mounts the surface, whose opening turn has to end on the view that was asked for.
+  const [map, setMap] = useState(false);
+  const view = (to: typeof HOME) => { setMap(to === MAP); cam.to([to.az, to === HOME ? homeEl() : to.el, 1]); };
   // Typing Ethan in the console turns the radar round to @EthanBuckle10's chart, best at the center; again turns it back.
   useConsoleWord("Ethan", () => {
     const on = !(state.radar && state.centerBest);
@@ -53,7 +55,7 @@ export function ThreeDApp(props: ThreeProps) {
         <p className="cap">{error ? <>{error} <button type="button" className="underline" onClick={retry}>Retry</button></> : "Loading benchmark data…"}</p></div>
         : !field ? <p className="t3d-empty">This ranking does not have three measures with enough models to chart. Choose another ranking above.</p>
         : state.radar ? <Radar field={field} centerBest={state.centerBest} selected={selected && field.byId.has(selected) ? selected : null} setSelected={setSelected} />
-        : <Terrain field={field} cam={cam} selected={selected && field.byId.has(selected) ? selected : null} setSelected={setSelected} probe={probe} setProbe={setProbe} beaten={beaten} />}
+        : <Terrain field={field} cam={cam} map={map} selected={selected && field.byId.has(selected) ? selected : null} setSelected={setSelected} probe={probe} setProbe={setProbe} beaten={beaten} />}
     </main>
     <SiteFooter />
   </div>;
