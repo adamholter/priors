@@ -48,10 +48,12 @@ Results on 2026-11-17 (snapshot as pinned, 39 cases; budget cap now counts actua
 `src/agent/solver.ts` finds the smallest change to the mix that satisfies the requested moves.
 
 - Moves are pairwise against models from the original order, so a newly ranked model cannot satisfy a "drop".
-- It minimizes weight moved, rank churn (new top-20 entrants are penalized) and mix complexity (few benchmarks, even shares, a soft 5 to 40% band; never hard caps).
+- It minimizes weight moved, rank churn (new top-20 entrants are penalized) and mix complexity (few benchmarks, even shares, a soft 5 to 40% band; never hard caps). Past 12 benchmarks each extra one costs a lot, or past the mix's own count when it already has more, so a big mix is cut down only when `max_benchmarks` asks for it.
 - A fast surrogate (single-benchmark engine columns) screens candidates; the exact engine verifies. Its columns are cached per snapshot object: a snapshot with a page's imports merged in has the same date and version as the plain one but its own scores.
 - Excluding a benchmark excludes its mirrors and versions (`withFamilies`).
 - Auto-adds skip price, speed, arena, vision and creative boards.
+- Exact checks go through `mixScorer`, which works out once what the weights do not change: `computeIndex`'s scores without costs or exclusions. Each mix it returns is scored again with `computeIndex`; if the two disagree, it logs an error and searches again with `computeIndex` alone, under a new time limit.
+- Past the time limit (9 s from the tool) the search stops, during screening too, and answers with the best mix found so far, so a faster engine can answer a big mix differently.
 
 ### Spend safety
 

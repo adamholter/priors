@@ -26,6 +26,8 @@ export type ViewState = { page: "builder" | "page"; theme: string; mode: ThemeMo
 export type ToolContext = {
   snapshot: Snapshot; original: IndexConfig; proposal?: Proposal; warned?: boolean;
   view?: ViewState; data?: DataView;
+  /** `original`'s ranking, which every mix described this turn is compared with. */
+  before?: ReturnType<typeof exactRanking>["rows"];
   /** Charts built this turn, referenced from the reply as [[chart:N]] (1-based). */
   charts: AnswerChart[];
   /** Highlight list to apply (model or variant ids), when the agent changed it. */
@@ -56,7 +58,7 @@ const benchName = (snapshot: Snapshot, id: string) => { const b = snapshot.bench
 export function describe(ctx: ToolContext, weights: Record<string, number>, top = 20) {
   const { snapshot, original } = ctx, q = qualityOf(snapshot);
   const shares = toShares(weights), cfg = { ...original, weights, required: original.required.filter((id) => weights[id]) };
-  const before = exactRanking(snapshot, original).rows, after = exactRanking(snapshot, cfg).rows;
+  const before = ctx.before ??= exactRanking(snapshot, original).rows, after = exactRanking(snapshot, cfg).rows;
   const was = new Map(before.map((r, i) => [r.modelId, i + 1]));
   const m = mixMetrics(snapshot, shares);
   return {

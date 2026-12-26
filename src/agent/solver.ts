@@ -5,10 +5,11 @@
  * Surrogate: an index score is a weighted mean of single-benchmark scores over the benchmarks a
  * variant has (renormalized), gated by the strictness coverage floor. Each benchmark's column is the
  * engine's own single-benchmark index under the base settings (effort matching, release window,
- * exclusions), so candidates are scored in microseconds; finalists are verified with computeIndex.
+ * exclusions), so candidates are scored in microseconds; finalists are verified with the engine's own scorer.
  */
 import type { Snapshot } from "../data/types";
-import { computeIndex, minMeasuredShare, type IndexConfig } from "../engine";
+import { columnsOf } from "../data/columns";
+import { computeIndex, minMeasuredShare, mixScorer, rankScores, type IndexConfig, type RankedVariant } from "../engine";
 import { benchmarkQuality } from "../onboarding/quality";
 
 export type Shares = Record<string, number>; // benchmarkId -> share (sum 1)
@@ -88,6 +89,9 @@ type Col = Float64Array; // per variant, NaN = missing
 export type Surrogate = {
   variants: { id: string; modelId: string }[];
   models: string[];
+  /** Each variant's place in `models`, and each model's variants as places in `variants`. */
+  modelAt: Int32Array;
+  rowsOf: Map<string, number[]>;
   cols: Map<string, Col>;
   floor: number;
   col(id: string): Col | undefined;
@@ -109,13 +113,16 @@ export function surrogate(snapshot: Snapshot, base: IndexConfig): Surrogate {
   const pos = new Map(variants.map((v, i) => [v.id, i]));
   const cols = new Map<string, Col>();
   const build = (id: string) => {
-    const r = computeIndex(snapshot, { ...base, weights: { [id]: 1 }, required: [], strictness: 0, estimateMissing: false, variants: "all" });
     const col = new Float64Array(variants.length).fill(NaN);
-    for (const x of r.ranked) { const i = pos.get(x.variant.id); const v = x.values.find((y) => y.benchmarkId === id); if (i != null && v && !v.estimated) col[i] = x.score; }
+    // One benchmark's coverage is 1 where its value is the variant's own, 0 where it is an estimate or another effort's.
+    for (const x of rankScores(columnsOf(snapshot), { ...base, weights: { [id]: 1 }, required: [], strictness: 0, estimateMissing: false, variants: "all" })) { const i = pos.get(x.variant.id); if (i != null && x.coverage === 1) col[i] = x.score; }
     cols.set(id, col);
     return col;
   };
-  const s: Surrogate = { variants, models: [...new Set(variants.map((v) => v.modelId))], cols, floor: minMeasuredShare(base), col: (id) => cols.get(id) ?? (snapshot.benchmarks.some((b) => b.id === id) ? build(id) : undefined) };
+  const rowsOf = new Map<string, number[]>();
+  variants.forEach((v, i) => { const rows = rowsOf.get(v.modelId); if (rows) rows.push(i); else rowsOf.set(v.modelId, [i]); });
+  const models = [...rowsOf.keys()], place = new Map(models.map((m, i) => [m, i]));
+  const s: Surrogate = { variants, models, modelAt: Int32Array.from(variants, (v) => place.get(v.modelId)!), rowsOf, cols, floor: minMeasuredShare(base), col: (id) => cols.get(id) ?? (snapshot.benchmarks.some((b) => b.id === id) ? build(id) : undefined) };
   for (const id of Object.keys(base.weights)) s.col(id);
   bySettings.set(key, s);
   if (bySettings.size > 12) bySettings.delete(bySettings.keys().next().value!);
@@ -124,26 +131,38 @@ export function surrogate(snapshot: Snapshot, base: IndexConfig): Surrogate {
 
 /** Model → best-variant surrogate score for a mix. */
 export function surrogateScores(s: Surrogate, shares: Shares): Map<string, number> {
-  const active = Object.entries(shares).filter(([, v]) => v > 0).map(([id, v]) => [s.col(id), v] as const).filter((x): x is [Col, number] => !!x[0]);
-  const total = active.reduce((n, [, v]) => n + v, 0) || 1;
-  const out = new Map<string, number>();
-  for (let i = 0; i < s.variants.length; i++) {
-    let num = 0, den = 0;
-    for (const [c, w] of active) { const v = c[i]; if (!Number.isNaN(v)) { num += v * w; den += w; } }
-    if (!den || den / total < s.floor - 1e-9) continue;
-    const m = s.variants[i].modelId, sc = num / den;
-    if (!out.has(m) || sc > out.get(m)!) out.set(m, sc);
+  const V = s.variants.length, num = new Float64Array(V), den = new Float64Array(V), best = new Float64Array(s.models.length), out = new Map<string, number>(), seen: number[] = [];
+  let total = 0;
+  for (const [id, w] of Object.entries(shares)) {
+    const c = w > 0 ? s.col(id) : undefined;
+    if (!c) continue;
+    total += w;
+    for (let i = 0; i < V; i++) { const v = c[i]; if (v === v) { num[i] += v * w; den[i] += w; } }
   }
+  const ranked = new Uint8Array(s.models.length);
+  for (let i = 0; i < V; i++) {
+    if (!den[i] || den[i] / total < s.floor - 1e-9) continue;
+    const m = s.modelAt[i], sc = num[i] / den[i];
+    if (!ranked[m]) { ranked[m] = 1; best[m] = sc; seen.push(m); } else if (sc > best[m]) best[m] = sc;
+  }
+  for (const m of seen) out.set(s.models[m], best[m]);
   return out;
 }
+/** A model's best score on one benchmark, over its efforts; NaN when it has none. */
+const bestOn = (s: Surrogate, col: Col, model: string) => { let best = NaN; for (const i of s.rowsOf.get(model) ?? []) if (!Number.isNaN(col[i]) && !(col[i] <= best)) best = col[i]; return best; };
 const orderOf = (scores: Map<string, number>) => [...scores.entries()].sort((a, b) => b[1] - a[1]).map(([m]) => m);
 
+type Row = { modelId: string; name: string; score: number; variantId: string };
+/** One row per model, its best effort's, from variants in score order. */
+function modelRows(ranked: RankedVariant[]): Row[] {
+  const seen = new Set<string>(), rows: Row[] = [];
+  for (const x of ranked) if (!seen.has(x.model.id)) { seen.add(x.model.id); rows.push({ modelId: x.model.id, name: x.model.name, score: x.score, variantId: x.variant.id }); }
+  return rows;
+}
 /** Exact model ranking (best effort per model) under the real engine. */
 export function exactRanking(snapshot: Snapshot, config: IndexConfig) {
-  const r = computeIndex(snapshot, { ...config, variants: "all" });
-  const seen = new Set<string>(), rows: { modelId: string; name: string; score: number; variantId: string }[] = [];
-  for (const x of r.ranked) if (!seen.has(x.model.id)) { seen.add(x.model.id); rows.push({ modelId: x.model.id, name: x.model.name, score: x.score, variantId: x.variant.id }); }
-  return { rows, result: r };
+  const result = computeIndex(snapshot, { ...config, variants: "all" });
+  return { rows: modelRows(result.ranked), result };
 }
 
 const MARGIN = 0.3;
@@ -176,7 +195,7 @@ export type Candidate = {
 
 type Eval = { shares: Shares; gap: number; dist: number; churn: number; metrics: MixMetrics; cost: number; key: string };
 
-export function solveEdit(snapshot: Snapshot, base: IndexConfig, goal: Goal, opts: { beam?: number; depth?: number; budgetMs?: number } = {}): { candidates: Candidate[]; note: string; evaluated: number } {
+export function solveEdit(snapshot: Snapshot, base: IndexConfig, goal: Goal, opts: { beam?: number; depth?: number; budgetMs?: number; /** Score every mix with `computeIndex`, about ten times slower. */ full?: boolean } = {}): { candidates: Candidate[]; note: string; evaluated: number } {
   const t0 = Date.now(), budget = opts.budgetMs ?? 8000, open = () => Date.now() - t0 < budget;
   const S = surrogate(snapshot, base);
   const exclude = withFamilies(snapshot, goal.exclude ?? []), include = new Set(goal.include ?? []);
@@ -188,27 +207,33 @@ export function solveEdit(snapshot: Snapshot, base: IndexConfig, goal: Goal, opt
   const before = baseRows.map((r) => r.modelId);
   const moved = new Set((goal.moves ?? []).map((m) => m.model));
   const pairs = movePairs(goal, before);
-  const maxB = goal.maxBenchmarks ?? 12;
+  const maxB = goal.maxBenchmarks ?? Math.max(12, Object.keys(original).length); // a mix that is already bigger is only cut down on request
   let exactCount = 0;
   const exactMemo = new Map<string, Map<string, number>>();
   const keyOf = (sh: Shares) => Object.entries(toWeights(sh)).map(([id, w]) => `${id}:${w}`).sort().join(",");
+  let scorer: ReturnType<typeof mixScorer> | undefined; // made after `adds`: a search only ever weighs these benchmarks
+  const rowsFor = (config: IndexConfig) => {
+    const cfg = { ...config, variants: "all" as const };
+    scorer ??= mixScorer(snapshot, [...new Set([...Object.keys(start), ...adds])], new Set());
+    return modelRows((opts.full ? undefined : scorer(cfg)) ?? computeIndex(snapshot, cfg).ranked);
+  };
   const exactScores = (sh: Shares) => {
     const k = keyOf(sh); let m = exactMemo.get(k);
-    if (!m) { m = new Map(exactRanking(snapshot, cfgFor(sh)).rows.map((r) => [r.modelId, r.score])); exactMemo.set(k, m); exactCount++; }
+    if (!m) { m = new Map(rowsFor(cfgFor(sh)).map((r) => [r.modelId, r.score])); exactMemo.set(k, m); exactCount++; }
     return m;
   };
-  const costOf = (sh: Shares, scores: Map<string, number>): Eval => {
+  const costOf = (sh: Shares, scores: Map<string, number>): Omit<Eval, "key"> => {
     const after = orderOf(scores);
     const gap = pairGap(pairs, scores), dist = distance(original, sh), ch = churn(before, after, moved) + entrants(before, after, moved), metrics = mixMetrics(snapshot, sh);
     const keep = goal.keepTop ? 50 * inversionsInTop(before, after, moved, goal.keepTop) : 0;
     const overCount = Math.max(0, metrics.count - maxB) * 100;
     const missingInclude = [...include].filter((id) => !sh[id]).length * 100;
-    return { shares: sh, gap, dist, churn: ch, metrics, cost: 1000 * gap + 100 * dist + 2 * ch + 0.6 * metrics.complexity + keep + overCount + missingInclude, key: keyOf(sh) };
+    return { shares: sh, gap, dist, churn: ch, metrics, cost: 1000 * gap + 100 * dist + 2 * ch + 0.6 * metrics.complexity + keep + overCount + missingInclude };
   };
-  const exactEval = (sh: Shares) => costOf(normalizeShares(sh), exactScores(normalizeShares(sh)));
+  const exactEval = (raw: Shares): Eval => { const sh = normalizeShares(raw); return { ...costOf(sh, exactScores(sh)), key: keyOf(sh) }; };
   /** Surrogate scores shifted by the exact-vs-surrogate residual at a nearby exact point: accurate for small moves. */
-  const corrected = (sh: Shares, anchor: Shares) => {
-    const ex = exactScores(anchor), su = surrogateScores(S, anchor), mine = surrogateScores(S, sh), out = new Map<string, number>();
+  const corrected = (sh: Shares, ex: Map<string, number>, su: Map<string, number>) => {
+    const mine = surrogateScores(S, sh), out = new Map<string, number>();
     for (const [m, v] of mine) { const e = ex.get(m), u = su.get(m); out.set(m, e != null && u != null ? v + (e - u) : v); }
     // Models the exact engine ranks but the surrogate can't (estimates fill their gaps) keep their exact score.
     for (const [m, e] of ex) if (!out.has(m)) out.set(m, e);
@@ -229,20 +254,19 @@ export function solveEdit(snapshot: Snapshot, base: IndexConfig, goal: Goal, opt
       if (hi) for (const x of others.slice(hi - 1, hi + 2)) pairs.push([m.model, x, 1]);
     }
     // Without moves (e.g. "drop TerminalBench, keep the ranking"), substitutes are benchmarks that rank the current top models alike.
-    const bestOf = (col: Col, model: string) => { let best = NaN; for (let i = 0; i < S.variants.length; i++) if (S.variants[i].modelId === model && !Number.isNaN(col[i]) && !(col[i] <= best)) best = col[i]; return best; };
     const top = order.slice(0, 30);
     return addable(snapshot).filter((id) => !exclude.has(id) && !start[id]).map((id) => {
       const col = S.col(id)!;
-      const cover = top.filter((m) => !Number.isNaN(bestOf(col, m))).length / Math.max(1, top.length);
+      const cover = top.filter((m) => !Number.isNaN(bestOn(S, col, m))).length / Math.max(1, top.length);
       if (cover < 0.5) return { id, score: -Infinity };
       let score: number;
       if (pairs.length) {
         let help = 0, n = 0;
-        for (const [m, x, dir] of pairs) { const a = bestOf(col, m), b = bestOf(col, x); if (!Number.isNaN(a) && !Number.isNaN(b)) { help += dir * (a - b); n++; } }
+        for (const [m, x, dir] of pairs) { const a = bestOn(S, col, m), b = bestOn(S, col, x); if (!Number.isNaN(a) && !Number.isNaN(b)) { help += dir * (a - b); n++; } }
         score = n === pairs.length ? (help / n) * (0.5 + (q.get(id) ?? 50) / 100) : -Infinity;
       } else {
         // Rank agreement with the current top 12 (concordant pairs share).
-        const t = top.slice(0, 12).map((m) => bestOf(col, m)); let c = 0, d = 0;
+        const t = top.slice(0, 12).map((m) => bestOn(S, col, m)); let c = 0, d = 0;
         for (let i = 0; i < t.length; i++) for (let j = i + 1; j < t.length; j++) if (!Number.isNaN(t[i]) && !Number.isNaN(t[j])) { if (t[i] > t[j]) c++; else d++; }
         score = c + d ? ((c - d) / (c + d)) * cover * (0.5 + (q.get(id) ?? 50) / 100) : -Infinity;
       }
@@ -264,8 +288,9 @@ export function solveEdit(snapshot: Snapshot, base: IndexConfig, goal: Goal, opt
     const found: Eval[] = [];
     for (const node of beam) {
       // Screen every neighbor with the corrected surrogate, then verify the most promising exactly.
-      const screened = neighbors(node.shares).map((n) => costOf(n, corrected(n, node.shares))).sort((a, b) => a.cost - b.cost).slice(0, 8);
-      for (const c of screened) { if (!open()) break; found.push(keep(exactEval(c.shares))); }
+      const ex = exactScores(node.shares), su = surrogateScores(S, node.shares), screened: Omit<Eval, "key">[] = [];
+      for (const n of neighbors(node.shares)) { if (!open()) break; screened.push(costOf(n, corrected(n, ex, su))); }
+      for (const c of screened.sort((a, b) => a.cost - b.cost).slice(0, 8)) { if (!open()) break; found.push(keep(exactEval(c.shares))); }
     }
     const next = [...new Map([...beam, ...found].map((e) => [e.key, e])).values()].sort((a, b) => a.cost - b.cost).slice(0, opts.beam ?? 3);
     const improved = next[0].cost < beam[0].cost - 1e-6;
@@ -314,7 +339,12 @@ export function solveEdit(snapshot: Snapshot, base: IndexConfig, goal: Goal, opt
   const candidates: Candidate[] = [];
   for (const { label, e } of picks) {
     if (seen.has(e.key)) continue; seen.add(e.key);
-    const cfg = cfgFor(e.shares), { rows } = exactRanking(snapshot, cfg);
+    const cfg = cfgFor(e.shares), { rows } = exactRanking(snapshot, cfg), fast = exactScores(e.shares);
+    // An engine change that missed the fast scorer would have steered the whole search, so search again without it.
+    if (!opts.full && (rows.length !== fast.size || rows.some((r) => !Object.is(fast.get(r.modelId), r.score)))) {
+      console.error("solve_edit: mixScorer disagrees with computeIndex, searching with computeIndex");
+      return solveEdit(snapshot, base, goal, { ...opts, full: true });
+    }
     candidates.push({ label, shares: e.shares, weights: cfg.weights, satisfied: e.gap === 0, moved: Math.round(e.dist * 1000) / 10, churn: Math.round(e.churn * 10) / 10, metrics: e.metrics, ranking: rows.slice(0, 25).map((r) => ({ modelId: r.modelId, name: r.name, score: Math.round(r.score * 10) / 10, was: wasPos.get(r.modelId) ?? null })) });
   }
   const note = solved.length ? "" : "No mix in the search satisfied every requirement; these are the closest found. Try a looser target, allow added benchmarks, or adjust by hand with try_mix.";
@@ -403,12 +433,11 @@ export function benchmarksFor(snapshot: Snapshot, config: IndexConfig, modelId: 
   const current = orderOf(surrogateScores(S, toShares(config.weights)));
   const comp = (against?.length ? against : current.filter((m) => m !== modelId).slice(0, 10));
   const names = new Map(snapshot.benchmarks.map((b) => [b.id, b.shortName ?? b.name]));
-  const best = (col: Col, model: string) => { let b = NaN; for (let i = 0; i < S.variants.length; i++) if (S.variants[i].modelId === model && !Number.isNaN(col[i]) && !(col[i] <= b)) b = col[i]; return b; };
   const inMix = toShares(config.weights);
   return addable(snapshot).map((id) => {
-    const col = S.col(id)!, mine = best(col, modelId);
+    const col = S.col(id)!, mine = bestOn(S, col, modelId);
     if (Number.isNaN(mine)) return null;
-    const vals = comp.map((m) => best(col, m)).filter((x) => !Number.isNaN(x));
+    const vals = comp.map((m) => bestOn(S, col, m)).filter((x) => !Number.isNaN(x));
     if (vals.length < Math.min(4, comp.length)) return null;
     const mean = vals.reduce((n, x) => n + x, 0) / vals.length, rank = 1 + vals.filter((x) => x > mine).length;
     return { id, name: names.get(id) ?? id, inMixShare: inMix[id] ? +(inMix[id] * 100).toFixed(1) : 0, modelValue: +mine.toFixed(1), comparisonMean: +mean.toFixed(1), edge: +(mine - mean).toFixed(1), rankAmongComparison: `${rank}/${vals.length + 1}`, quality: Math.round(q.get(id) ?? 50) };
