@@ -44,7 +44,8 @@ export function parseFrontierMath(csv: string): Pick<ScrapeResult, "benchmarks" 
   for (const r of latest.values()) {
     const b = definition(r.task)!;
     benchmarks.set(b.id, b);
-    const effort = r.model.match(/_(none|minimal|low|medium|high|xhigh|max)$/i)?.[1]?.toLowerCase();
+    // "Claude Sonnet 5 (no thinking)" says so in its display name only. Read as unstated, it took the place of the model's own max run.
+    const effort = r.model.match(/_(none|minimal|low|medium|high|xhigh|max)$/i)?.[1]?.toLowerCase() ?? (/\(no thinking\)$/i.test(r["Display name"]?.trim() ?? "") ? "none" : undefined);
     const assumedMax = !effort && latest.has(`${r.task}|${r.model}_none`);
     const standardError = r.stderr?.trim() ? Number(r.stderr) : undefined;
     rows.push({

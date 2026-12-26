@@ -49,11 +49,14 @@ export function parseEpochTasks(csv: string): Pick<ScrapeResult, "benchmarks" | 
     const b = benchmark(t);
     benchmarks.push(b);
     for (const r of latest.values()) {
-      const effort = r.model.match(/_(none|minimal|low|medium|high|xhigh|max)$/i)?.[1]?.toLowerCase();
+      // "Claude Sonnet 5 (no thinking)" says so in its display name only. Read as unstated, it took the place of the model's own max run.
+      const effort = r.model.match(/_(none|minimal|low|medium|high|xhigh|max)$/i)?.[1]?.toLowerCase() ?? (/\(no thinking\)$/i.test(r["Display name"]?.trim() ?? "") ? "none" : undefined);
       const assumedMax = !effort && latest.has(`${r.model}_none`);
+      // A run with no effort beside stated ones ("Claude Opus 5" next to its max run) is at a setting Epoch does not name.
+      const unstated = !effort && !assumedMax && ["minimal", "low", "medium", "high", "xhigh", "max"].some((e) => latest.has(`${r.model}_${e}`));
       const stderr = r.stderr?.trim() ? Number(r.stderr) : undefined;
       rows.push({
-        benchmarkId: b.id, modelLabel: (r["Display name"] || r["Unique display name"] || r.Model || r.model).trim(), effort: effort ?? (assumedMax ? "max" : undefined),
+        benchmarkId: b.id, modelLabel: (r["Display name"] || r["Unique display name"] || r.Model || r.model).trim(), effort: effort ?? (assumedMax ? "max" : undefined), ...(unstated ? { effortUnstated: true } : {}),
         value: Number(r["Best score (across scorers)"]) * 100, sourceUrl: b.url, harness: "Epoch AI",
         labHint: r.Organization || undefined, releaseDateHint: r["Version release date"] || undefined,
         note: [`Epoch AI (CC BY); run ${r.id_runs}; evaluated ${r.started_at || "date unspecified"}`, stderr != null && Number.isFinite(stderr) && `standard error ${+(stderr * 100).toFixed(2)} percentage points`, r.comments, assumedMax && "effort unspecified; assumed maximum, separate from the explicit no-reasoning run"].filter(Boolean).join("; "),
