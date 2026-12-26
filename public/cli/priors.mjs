@@ -11,20 +11,23 @@ const VERSION = "1.0.0";
 const CONFIG = process.env.PRIORS_CONFIG || join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "priors", "config.json");
 const readConfig = () => { try { return JSON.parse(readFileSync(CONFIG, "utf8")); } catch { return {}; } };
 const cfg = readConfig();
-const BASE = (process.env.PRIORS_URL || cfg.url || "https://mypriors.com").replace(/\/$/, "");
+let BASE = (process.env.PRIORS_URL || cfg.url || "https://mypriors.com").replace(/\/$/, "");
 const TOKEN = process.env.PRIORS_TOKEN || cfg.token || "";
 
 /* ------------------------------ arguments ------------------------------ */
 
+/** Flags that take no value, so the word after one is not swallowed. */
+const SWITCHES = new Set(["json", "all", "open", "closed", "help", "version"]);
 function parse(argv) {
   const pos = [], flags = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--") { pos.push(...argv.slice(i + 1)); break; }
+    if (a === "-h") { flags.help = true; continue; }
     if (a.startsWith("--")) {
       const [k, v] = a.slice(2).split(/=(.*)/s);
       if (v !== undefined) flags[k] = v;
-      else if (i + 1 < argv.length && !argv[i + 1].startsWith("--")) flags[k] = argv[++i];
+      else if (!SWITCHES.has(k) && i + 1 < argv.length && !argv[i + 1].startsWith("--")) flags[k] = argv[++i];
       else flags[k] = true;
     } else pos.push(a);
   }
@@ -40,7 +43,9 @@ function indexArg(flags) {
     for (const kv of String(flags.weights).split(",")) { const [k, v] = kv.split(":"); weights[k.trim()] = Number(v ?? 1); }
     return { name: flags.name || "Custom", weights };
   }
-  const x = flags.index;
+  return indexRef(flags.index);
+}
+function indexRef(x) {
   if (x === undefined || x === true) return undefined;
   if (String(x).trim().startsWith("{")) return JSON.parse(x);
   if (String(x).startsWith("@file:")) return JSON.parse(readFileSync(String(x).slice(6), "utf8"));
@@ -145,8 +150,9 @@ async function prompt(q) {
 async function main() {
   const { pos, flags } = parse(process.argv.slice(2));
   const cmd = pos[0], rest = pos.slice(1);
+  if (typeof flags.url === "string") BASE = flags.url.replace(/\/$/, "");
   if (cmd === "version" || flags.version) return console.log(VERSION);
-  if (!cmd || cmd === "help" || flags.help || flags.h) return console.log(HELP);
+  if (!cmd || cmd === "help" || flags.help) return console.log(HELP);
   const index = indexArg(flags);
   const withIndex = (a) => (index === undefined ? a : { ...a, index });
 
@@ -164,7 +170,7 @@ async function main() {
       const weights = {};
       for (const kv of String(flags.weights || "").split(",").filter(Boolean)) { const [k, v] = kv.split(":"); weights[k] = Number(v ?? 1); }
       if (!Object.keys(weights).length) fail("usage: priors try --weights simplebench:50,arc-agi-3:50 [--index <ref>]");
-      return json(await call("try_mix", { weights, ...(typeof flags.index === "string" ? { index: flags.index } : {}) }));
+      return json(await call("try_mix", { weights, index: indexRef(flags.index) }));
     }
     case "history": return show("index_history", flags, await call("index_history", withIndex({ mode: flags.mode, top: asNum(flags.top) })));
     case "link": return show("index_link", flags, await call("index_link", withIndex({})));
@@ -191,7 +197,7 @@ async function main() {
     case "login": {
       const token = rest[0] || process.env.PRIORS_TOKEN || (await prompt("Agent token (pri_...): "));
       if (!/^pri_[0-9a-f]{48}$/.test(token)) fail("That does not look like a Priors agent token (pri_ and 48 hex characters). Mint one on your page under Edit page, Agent access.");
-      const saved = { ...readConfig(), token, ...(process.env.PRIORS_URL ? { url: BASE } : {}) };
+      const saved = { ...readConfig(), token, ...(process.env.PRIORS_URL || flags.url ? { url: BASE } : {}) };
       const res = await fetch(`${BASE}/api/tools/whoami`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: "{}" });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) fail(body.error || "The server did not accept that token.");
