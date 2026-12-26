@@ -7,16 +7,20 @@ import {
   IconRestore, IconTags, IconTrash, IconTypography, IconWand, IconX, IconZoomOut,
 } from "@tabler/icons-react";
 import { LIBRARY_CHOICES, PAGE_PRESETS, THEME_CHOICES, themeById } from "@/lib/page-presets";
-import { EDITOR_RATIOS, isTall, ratioOf, sizeForRatio, splitShown, type EditorState, type EditorView } from "@/lib/export-editor";
+import { EDITOR_RATIOS, isTall, plotZoom, ratioOf, sizeForRatio, splitShown, type EditorState, type EditorView } from "@/lib/export-editor";
 import { PLACE_DEFAULT, cleanPlace } from "@/lib/canvas-editor";
 import { copyLink } from "@/lib/short-link";
 import { ChartPaletteContext, paletteFor, useChartPalette } from "./echarts";
 import { ChartShare } from "./ChartShare";
-import { placeGeometry, type ImagePlace } from "./export-frame";
+import { TITLE_PITCH, placeGeometry, type ImagePlace } from "./export-frame";
 import { labelScale } from "./label-size";
 import type { LabelPlace, ScatterView } from "./scatter-option";
 import type { ChartGeometry } from "./ScoreScatter";
 import type { EditorProps } from "./ExportEditor";
+import { SERIF } from "./poster";
+import { measure as lineWidth } from "./poster-parts";
+import { scaledLayout } from "./scaled-layout";
+import { ZoomedPlot } from "./zoomed-plot";
 import "./phone-editor.css";
 
 type Doc = { w: number; h: number; ratio: string; theme: string; title: string; place: Required<ImagePlace>; view: EditorView };
@@ -44,7 +48,10 @@ const dist = (a: XY, b: XY) => Math.hypot(a.x - b.x, a.y - b.y);
 const toRect = (p: XY, r: Rect) => Math.hypot(Math.max(r.x - p.x, 0, p.x - r.x - r.w), Math.max(r.y - p.y, 0, p.y - r.y - r.h));
 const same = (a: Target | null, b: Target | null) => a?.kind === b?.kind && (a && "id" in a ? a.id : "") === (b && "id" in b ? b.id : "");
 const buzz = (ms = 8) => { try { navigator.vibrate?.(ms); } catch { /* no motor */ } };
-const SLOP = 5, TITLE_RISE = 5 / 6, TITLE_LINE = 13 / 12, FOOT_RISE = 8 / 11, FOOT_LINE = 14 / 11;
+/** A picture scaled in the desktop editor: how much its chart is enlarged, and the title lines and spacing its text size gives it. */
+const zoomOf = (d: Doc) => d.view.text != null ? plotZoom(d.w, d.h, d.view.text) : d.view.pageText ?? 1;
+const layoutOf = (d: Doc, name: string) => d.view.text != null ? scaledLayout(d.w, d.h, d.view.text, d.title.trim() || name, (line, size) => lineWidth(line, size, SERIF)) : null;
+const SLOP = 5, TITLE_RISE = 5 / 6, TITLE_LINE = TITLE_PITCH, FOOT_RISE = 8 / 11, FOOT_LINE = 14 / 11;
 
 /**
  * The screenshot editor for fingers: everything in the image is dragged where it should go. A name drags freely (or onto the bin),
@@ -66,7 +73,7 @@ export default function PhoneEditor({ name, initial, base, showScale, onClose, l
   const redo = () => { merged.current.key = ""; setSelected(null); setHist((h) => h.future.length ? { past: [...h.past, h.now], now: h.future[0], future: h.future.slice(1) } : h); };
 
   const site = useChartPalette(), preset = doc.theme === "site" ? undefined : themeById(doc.theme), pal = preset ? paletteFor(preset) : site;
-  const plotW = doc.w + doc.place.pw, plotH = doc.h + doc.place.ph, geo0 = placeGeometry(plotW, plotH, doc.place), heading = doc.title.trim() || name;
+  const plotW = doc.w + doc.place.pw, plotH = doc.h + doc.place.ph, geo0 = placeGeometry(plotW, plotH, doc.place), heading = layoutOf(doc, name)?.heading ?? (doc.title.trim() || name);
   const [selected, setSelected] = useState<Target | null>(null), [lifted, setLifted] = useState<string | null>(null), [dragKind, setDragKind] = useState<"name" | Part | null>(null);
   const [sheet, setSheet] = useState<Sheet | null>(null), [zoomed, setZoomed] = useState(false), [copied, setCopied] = useState(false), [moreThemes, setMoreThemes] = useState(() => MORE_THEMES.some((t) => t.id === start.theme));
   const [, setDrawn] = useState(0);
@@ -90,7 +97,7 @@ export default function PhoneEditor({ name, initial, base, showScale, onClose, l
   const getSvg = () => provided.current?.() ?? chartRef.current?.renderToSVGString();
 
   const state = (): EditorState => ({ w: doc.w, h: doc.h, ratio: doc.ratio, theme: doc.theme === "site" ? undefined : doc.theme, title: doc.title.trim() || undefined, heading, place: cleanPlace(doc.place),
-    view: { scale: showScale ? view.scale : undefined, frontier: !!view.frontier, links: !!view.links, guides: view.guides !== false, density: view.density, nameFraction: view.nameFraction, bestFirst: view.bestFirst, zoomBox: view.zoomBox, labelScale: view.labelScale, allModels: view.allModels || undefined, paretoOnly: view.paretoOnly || undefined, split: splittable ? split : undefined, names: doc.view.names } });
+    view: { scale: showScale ? view.scale : undefined, frontier: !!view.frontier, links: !!view.links, guides: view.guides !== false, density: view.density, nameFraction: view.nameFraction, bestFirst: view.bestFirst, zoomBox: view.zoomBox, labelScale: view.labelScale, allModels: view.allModels || undefined, paretoOnly: view.paretoOnly || undefined, split: splittable ? split : undefined, names: doc.view.names, text: doc.view.text, pageText: doc.view.pageText } });
   useEffect(() => { report(state()); });
   useEffect(() => { const d = dialog.current; if (d && !d.open) d.showModal(); }, []);
 
@@ -98,7 +105,7 @@ export default function PhoneEditor({ name, initial, base, showScale, onClose, l
   const parts = () => { const d = docRef.current, pw = d.w + d.place.pw, ph = d.h + d.place.ph; return { pw, ph, g: placeGeometry(pw, ph, d.place) }; };
   const fromImage = (p: XY): XY => ({ x: g.current.cam.x + p.x * g.current.cam.s, y: g.current.cam.y + p.y * g.current.cam.s });
   const toImage = (p: XY): XY => ({ x: (p.x - g.current.cam.x) / g.current.cam.s, y: (p.y - g.current.cam.y) / g.current.cam.s });
-  const fromPlot = (p: XY): XY => { const o = parts().g.plot; return fromImage({ x: o.x + p.x, y: o.y + p.y }); };
+  const fromPlot = (p: XY): XY => { const o = parts().g.plot, k = zoomOf(docRef.current); return fromImage({ x: o.x + p.x * k, y: o.y + p.y * k }); };
   const imageRect = (r: Rect): Rect => ({ ...fromImage(r), w: r.w * g.current.cam.s, h: r.h * g.current.cam.s });
   const dotAt = (id: string) => geom.current?.dots.find((d) => d.id === id);
   const textWidth = (text: string, font: number) => { const c = measure.current ??= document.createElement("canvas").getContext("2d"); if (!c) return text.length * font * 0.58; c.font = `500 ${font}px ${family.current}`; return c.measureText(text).width; };
@@ -114,8 +121,8 @@ export default function PhoneEditor({ name, initial, base, showScale, onClose, l
   const named = () => (geom.current?.dots ?? []).flatMap((d) => nameBox(d.id) ? [d.id] : []);
   function targetRect(t: Target): Rect | null {
     const p = parts();
-    if (t.kind === "name" || t.kind === "dot") { const b = nameBox(t.id); if (b) return { ...fromPlot(b), w: b.w * g.current.cam.s, h: b.h * g.current.cam.s }; const d = dotAt(t.id); if (!d) return null; const c = fromPlot(d); return { x: c.x - 9, y: c.y - 9, w: 18, h: 18 }; }
-    if (t.kind === "title") return imageRect({ x: p.g.title.x, y: p.g.title.y - p.g.title.size * TITLE_RISE, w: titleEl.current?.offsetWidth ?? 120, h: p.g.title.size * TITLE_LINE });
+    if (t.kind === "name" || t.kind === "dot") { const b = nameBox(t.id), k = g.current.cam.s * zoomOf(docRef.current); if (b) return { ...fromPlot(b), w: b.w * k, h: b.h * k }; const d = dotAt(t.id); if (!d) return null; const c = fromPlot(d); return { x: c.x - 9, y: c.y - 9, w: 18, h: 18 }; }
+    if (t.kind === "title") return imageRect({ x: p.g.title.x, y: p.g.title.y - p.g.title.size * TITLE_RISE, w: titleEl.current?.offsetWidth ?? 120, h: titleEl.current?.offsetHeight ?? p.g.title.size * TITLE_LINE });
     if (t.kind === "foot") return imageRect({ x: p.g.foot.x, y: p.g.H - 16 + docRef.current.place.fy - p.g.foot.size * FOOT_RISE, w: footEl.current?.offsetWidth ?? 80, h: p.g.foot.size * FOOT_LINE });
     return imageRect({ x: p.g.plot.x, y: p.g.plot.y, w: p.pw, h: p.ph });
   }
@@ -176,12 +183,14 @@ export default function PhoneEditor({ name, initial, base, showScale, onClose, l
   const showName = (id: string) => nameEdit(id, { ...docRef.current.view.names?.[id], hidden: false, show: true });
   const grow = (id: string, k: number) => { const o = docRef.current.view.names?.[id] ?? {}; nameEdit(id, { ...o, show: true, hidden: false, size: Math.round(clamp((o.size ?? 1) * k, 0.75, 2.4) * 100) / 100 }, "size"); };
   const hide = (id: string) => { buzz(); nameEdit(id, { hidden: true }); setSelected(null); };
-  const shape = (id: string) => { const r = ratioOf(id); edit({ ratio: id, ...(r ? sizeForRatio(start.w, r) : { w: start.w, h: start.h }) }); };
+  /** A new title or shape gives a scaled picture its title lines and spacing again. */
+  const relay = (patch: Partial<Doc>, merge?: string) => { const next = { ...docRef.current, ...patch }; edit({ ...patch, place: { ...next.place, ...layoutOf(next, name)?.place } }, merge); };
+  const shape = (id: string) => { const r = ratioOf(id); relay({ ratio: id, ...(r ? sizeForRatio(start.w, r) : { w: start.w, h: start.h }) }); };
 
   // ---- dragging ----
   function startName(id: string, p: XY) {
     const m = g.current, b = nameBox(id), d = dotAt(id); if (!d) return;
-    const font = fontOf(id), w = b?.w ?? textWidth(d.name, font), h = b?.h ?? font * 1.25, c = fromPlot(b ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : d);
+    const k = zoomOf(docRef.current), font = fontOf(id) * k, w = b ? b.w * k : textWidth(d.name, font), h = b ? b.h * k : font * 1.25, c = fromPlot(b ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : d);
     // A lifted name rides above the fingertip, so it is never under the thing moving it.
     const offset = { x: clamp(c.x - p.x, -30, 30), y: Math.min(c.y - p.y, m.zoomed ? -44 : -56) };
     m.drag = { type: "name", id, offset, center: { x: p.x + offset.x, y: p.y + offset.y }, w, h, text: d.name, font, over: false };
@@ -221,7 +230,7 @@ export default function PhoneEditor({ name, initial, base, showScale, onClose, l
     if (d.type === "name") {
       const was = docRef.current.view.names?.[d.id], dot = dotAt(d.id);
       if (!cancel && d.over) nameEdit(d.id, { hidden: true });
-      else if (!cancel && dot) { const o = parts().g.plot, i = toImage(d.center); nameEdit(d.id, { ...was, hidden: false, show: true, dx: Math.round((i.x - o.x - dot.x) * 10) / 10, dy: Math.round((i.y - o.y - dot.y) * 10) / 10 }); }
+      else if (!cancel && dot) { const o = parts().g.plot, i = toImage(d.center), k = zoomOf(docRef.current); nameEdit(d.id, { ...was, hidden: false, show: true, dx: Math.round(((i.x - o.x) / k - dot.x) * 10) / 10, dy: Math.round(((i.y - o.y) / k - dot.y) * 10) / 10 }); }
       setLifted(null); buzz(6);
     } else if (cancel) showPlace(docRef.current.place); else commit({ ...docRef.current, place: d.now });
     if (trash.current) trash.current.dataset.over = ""; setDragKind(null); paint();
@@ -320,7 +329,7 @@ export default function PhoneEditor({ name, initial, base, showScale, onClose, l
       {toggle("Pareto frontier", !!view.frontier, (v) => ({ frontier: v }))}{toggle("Effort lines", !!view.links, (v) => ({ links: v }))}{!split && toggle("Guide lines", view.guides !== false, (v) => ({ guides: v }))}
     </>,
     title: () => <>
-      <input className="pe-text" aria-label="Title" value={doc.title} placeholder={name} maxLength={120} enterKeyHint="done" onChange={(e) => edit({ title: e.target.value }, "title")} onKeyDown={(e) => { if (e.key === "Enter") { e.currentTarget.blur(); setSheet(null); } }} />
+      <input className="pe-text" aria-label="Title" value={doc.title} placeholder={name} maxLength={120} enterKeyHint="done" onChange={(e) => relay({ title: e.target.value }, "title")} onKeyDown={(e) => { if (e.key === "Enter") { e.currentTarget.blur(); setSheet(null); } }} />
       <label className="pe-slider">Size<input type="range" aria-label="Title size" min={13} max={48} value={doc.place.ts} onChange={(e) => placeEdit({ ts: Number(e.target.value) }, "ts")} /></label>
     </>,
     foot: () => <label className="pe-slider">Size<input type="range" aria-label="Footer size" min={8} max={24} value={doc.place.fs} onChange={(e) => placeEdit({ fs: Number(e.target.value) }, "fs")} /></label>,
@@ -342,9 +351,9 @@ export default function PhoneEditor({ name, initial, base, showScale, onClose, l
         <div ref={world} className="pe-world">
           <div className="pe-card" style={{ width: geo0.W, height: geo0.H, background: pal.bg, color: pal.ink }}>
             <div ref={plotEl} className="pe-plot" data-testid="xe-box" style={{ left: geo0.plot.x, top: geo0.plot.y, width: plotW, height: plotH }}>
-              {plot(view, plotH, chartRef, { width: plotW, svg: provided, onGeometry })}
+              <ZoomedPlot plot={plot} view={view} width={plotW} height={plotH} zoom={zoomOf(doc)} chartRef={chartRef} svgRef={provided} onGeometry={onGeometry} />
             </div>
-            <div ref={titleEl} className="pe-title" style={{ left: geo0.title.x, top: geo0.title.y - geo0.title.size * TITLE_RISE, fontSize: geo0.title.size, lineHeight: `${geo0.title.size * TITLE_LINE}px` }}>{heading}</div>
+            <div ref={titleEl} className="pe-title" style={{ left: geo0.title.x, top: geo0.title.y - geo0.title.size * TITLE_RISE, fontSize: geo0.title.size, lineHeight: `${geo0.title.size * TITLE_LINE}px` }}>{heading.split("\n").map((line, i) => <div key={i}>{line}</div>)}</div>
             <div ref={footEl} className="pe-foot" style={{ left: geo0.foot.x, top: geo0.H - 16 + doc.place.fy - geo0.foot.size * FOOT_RISE, fontSize: geo0.foot.size, lineHeight: `${geo0.foot.size * FOOT_LINE}px`, color: pal.grey }}>mypriors.com</div>
           </div>
         </div>
