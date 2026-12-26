@@ -29,14 +29,15 @@ const value = (p: ScatterPoint) => p.raw ?? p.x;
  * applies: best mode shows one bar per model, all mode shows every effort. Capped at `limit`
  * points by index score so the axis stays readable.
  */
-export function MetricBars({ pts: allPoints, labs, better, xName, formatValue, height = 400, aria, title, actions, limit = 24, exportName, anchor, linkParams, labelScale, bestFirst, zoomAxis }: {
+export function MetricBars({ pts: allPoints, labs, better, xName: named, formatValue, height = 400, aria, title, actions, limit = 24, exportName, anchor, linkParams, labelScale, bestFirst, zoomAxis }: {
   /** Custom formulas: draw the best value first (descending when higher is better) rather than always ascending. */
   bestFirst?: boolean;
   zoomAxis?: boolean;
   pts: ScatterPoint[]; labs: Lab[]; better: "lower" | "higher"; xName: string; formatValue: (x: number) => string;
   labelScale?: number; height?: number; aria: string; title?: ReactNode; actions?: ReactNode; limit?: number; exportName: string; anchor?: string; linkParams?: ChartLinkParams;
 }) {
-  const axis = useScoreAxis();
+  // The metric's name may say its scatter is on a log scale; bars are always linear.
+  const axis = useScoreAxis(), xName = named.replace(/, log| \(log\)/g, "");
   const wrap = useRef<HTMLDivElement>(null);
   const fontScale = normalizeLabelScale(labelScale);
   const effectiveLinkParams = { ...linkParams, ls: Math.round(fontScale * 100) };
@@ -69,13 +70,13 @@ export function MetricBars({ pts: allPoints, labs, better, xName, formatValue, h
     const highlightItems = highlight ?? [], focusedModels = highlightedModels(highlightItems);
     const featured = new Set(featuredPoints(bars, highlightItems).map((p) => p.r.variant.id));
     return barsHtml({
-      title: exportName, grid, labelScale: fontScale, yName: xName, unit: unitOf(formatValue), highlight: highlightItems,
+      title: exportName, grid, labelScale: fontScale, yName: xName, yMin: (option.yAxis as { min?: number }).min, unit: unitOf(formatValue), highlight: highlightItems,
       bars: bars.map((p) => {
         const lab = labs.find((l) => l.id === p.r.model.labId), c = markColor(lab?.color, LIGHT_PALETTE, p.r.model.labId), d = markColor(lab?.color, DARK_PALETTE, p.r.model.labId);
         return {
           n: chartLabel(p.r), v: value(p), c, d, dc: dimColor(c, LIGHT_PALETTE), dd: dimColor(d, DARK_PALETTE),
           m: p.r.model.id, mn: p.r.model.name, id: p.r.variant.id, e: p.r.variant.effort,
-          h: focusedModels.has(p.r.model.id), a: featured.has(p.r.variant.id),
+          h: focusedModels.has(p.r.model.id), a: featured.has(p.r.variant.id), free: p.free,
           t: `<b>${chartLabel(p.r)}</b><div style="font-family:'JetBrains Mono',monospace;margin-top:4px">${p.free ? "free" : compact(formatValue)(value(p))} · ${axis.fit ? "" : "index "}${axis.format(p.r.score)}</div>`,
         };
       }),
