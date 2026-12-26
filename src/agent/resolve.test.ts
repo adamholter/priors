@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveModel } from "./resolve";
+import { resolveBenchmark, resolveModel } from "./resolve";
 import type { Snapshot } from "../data/types";
 
 const names = ["MiMo V2", "MiMo V2 Flash", "MiMo V2.5", "MiMo V2.6 Flash", "MiMo V2.6 Pro", "Opus 5", "Opus 5.5", "GPT-6 Astra", "GPT-6.1 Sol", "Gemini 4", "Kimi K3"];
@@ -20,5 +20,23 @@ describe("resolving model names", () => {
     expect(id("GPT 7 Astra")).toBeNull();
     expect(id("Llama 5")).toBeNull();
     expect(id("MiMo V9 Flash")).toBeNull();
+  });
+});
+
+describe("resolving benchmark names", () => {
+  const list = [["aa-3d", "AA-3D v2"], ["aa-itbench-aa", "ITBench-AA"], ["visitbench", "VisitBench"], ["terminalbench-2", "Terminal-Bench 2.0"], ["terminalbench-4.1", "Terminal-Bench 4.1"], ["cwe-refusal", "CWE-Bench Refusal Rate"], ["cwe", "CWE-Bench"], ["aa-intelligence-index-v5.1.1", "AA Intelligence Index v5.1.1"], ["aa-cost", "AA Intelligence Index Cost per Task"]];
+  const data = { benchmarks: list.map(([id, name]) => ({ id, name })) } as unknown as Snapshot, bench = (name: string, mix?: Record<string, number>) => resolveBenchmark(data, name, mix);
+  it("takes a family's newest version and its main board", () => {
+    expect(bench("terminal bench")).toBe("terminalbench-4.1");
+    expect(bench("terminal bench", { "terminalbench-2": 10 })).toBe("terminalbench-2");
+    expect(bench("cwe bench r")).toBe("cwe-refusal");
+    expect(bench("CWE")).toBe("cwe");
+    expect(bench("ITBench")).toBe("aa-itbench-aa");
+  });
+  it("reads a retired Artificial Analysis index as the latest, and nothing from a name without letters", () => {
+    expect(bench("aa-intelligence-index-v4.3.2")).toBe("aa-intelligence-index-v5.1.1");
+    expect(bench("aa-intelligence-index-v9.0")).toBeNull();
+    expect(bench("")).toBeNull();
+    expect(bench("数学")).toBeNull();
   });
 });
