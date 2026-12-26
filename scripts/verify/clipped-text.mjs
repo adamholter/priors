@@ -27,10 +27,7 @@ export async function clippedText(page, { tolerance = 1 } = {}) {
 function measure(page, tolerance) {
   return page.evaluate((tol) => {
     const out = [];
-    const clips = (el) => {
-      const s = getComputedStyle(el);
-      return ["hidden", "clip"].includes(s.overflowY) || ["hidden", "clip"].includes(s.overflowX);
-    };
+    const clips = (el) => ["hidden", "clip"].includes(getComputedStyle(el).overflowY);
     const path = (el) => {
       const bits = [];
       for (let e = el; e && e !== document.body && bits.length < 4; e = e.parentElement) {

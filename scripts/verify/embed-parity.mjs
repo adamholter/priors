@@ -263,28 +263,35 @@ async function runEditor(page, wrap, name, applied) {
   await dialog.waitFor({ timeout: 15000 });
   await page.waitForTimeout(800);
   const xe = {};
-  if (chance(0.75)) { const r = pick(RATIOS); await dialog.getByRole("group", { name: "Aspect ratio" }).getByRole("button", { name: r === "free" ? "Free" : r, exact: true }).click(); xe.ratio = r; }
-  if (chance(0.3)) { const w = pick([640, 900, 1200, 1600]); await dialog.getByLabel("Width").fill(String(w)); xe.w = w; }
-  if (chance(0.6)) {
-    const sel = dialog.getByLabel("Theme");
-    const values = await sel.locator("option").evaluateAll((os) => os.map((o) => o.value));
-    const v = pick(values); await sel.selectOption(v); xe.theme = v;
-  }
-  if (chance(0.4)) { const t = pick(TITLES); await dialog.getByLabel("Title").fill(t); xe.title = t; }
-  for (const [label, key] of [["Pareto frontier", "frontier"], ["Effort lines", "links"], ["Guide lines", "guides"]]) {
-    if (chance(0.3)) { const cb = dialog.locator("label.xe-check", { hasText: label }).locator("input"); await cb.click(); xe[key] = await cb.isChecked(); }
-  }
-  if (chance(0.3)) { const s = dialog.getByLabel("Scale"); if (await s.count()) { const v = pick(["log", "linear"]); await s.selectOption(v); xe.scale = v; } }
-  const ranges = dialog.locator('label.xe-field input[type="range"]');
-  if (chance(0.35)) { const v = pick([0, 0.3, 0.6, 1]); await setRange(ranges.nth(0), v); xe.density = v; }
-  if (chance(0.35)) { const v = pick([75, 125, 175]); await setRange(ranges.nth(1), v); xe.labelScale = v / 100; }
+  /** A dock menu, opened by its button; `Shape` closes itself on a pick, the others close here. */
+  const inMenu = async (label, change) => {
+    const button = dialog.locator(".dk-dock").getByRole("button", { name: label, exact: true }).first();
+    if (!await button.count()) return;
+    await button.click();
+    await change(dialog.locator(".dk-menu-pop"));
+    if (await button.getAttribute("aria-expanded") === "true") await button.click();
+  };
+  const toggle = async (menu, label, key) => { const box = menu.getByLabel(label, { exact: true }); if (await box.count()) { await box.click(); xe[key] = await box.isChecked(); } };
+  if (chance(0.75)) { const r = pick(RATIOS); await inMenu("Shape", (menu) => menu.getByRole("button", { name: r === "free" ? "Free" : r, exact: true }).click()); xe.ratio = r; }
+  if (chance(0.6)) await inMenu("Theme", async (menu) => { const all = menu.locator(".dk-themes button"), b = all.nth(Math.floor(rand() * await all.count())); xe.theme = (await b.getAttribute("aria-label") ?? await b.innerText()).trim(); await b.click(); });
+  if (chance(0.4)) { const t = pick(TITLES); await dialog.locator(".dk-title").click(); await dialog.getByLabel("Title", { exact: true }).fill(t); await page.keyboard.press("Enter"); xe.title = t; }
+  if (chance(0.5)) await inMenu("Chart", async (menu) => {
+    for (const [label, key] of [["Frontier", "frontier"], ["Effort lines", "links"], ["Guide lines", "guides"]]) if (chance(0.5)) await toggle(menu, label, key);
+    const scale = menu.getByRole("group", { name: "Scale", exact: true });
+    if (chance(0.5) && await scale.count()) { const v = pick(["Log", "Linear"]); await scale.getByRole("button", { name: v, exact: true }).click(); xe.scale = v.toLowerCase(); }
+  });
+  if (chance(0.5)) await inMenu("Names", async (menu) => {
+    if (chance(0.7)) { const v = pick([0, 0.3, 0.6, 1]); await setRange(menu.getByRole("slider", { name: "Names shown", exact: true }), v); xe.density = v; }
+    if (chance(0.7)) { const v = pick([0.75, 1.25, 1.75]); await setRange(menu.getByRole("slider", { name: "Name size", exact: true }), v); xe.labelScale = v; }
+  });
   applied.xe = xe;
   await page.waitForTimeout(1500);
   await dialog.getByRole("button", { name: /^(Copy link|Link copied)$/ }).click();
   await page.waitForTimeout(400);
   let link = await readClipboard(page);
   if (!link) link = page.url();
-  const png = await download(page, await pngItem(page, dialog));
+  await dialog.getByRole("button", { name: "Download", exact: true }).click();
+  const png = await download(page, dialog.getByRole("menuitem", { name: "Download PNG", exact: true }));
   return { link, png };
 }
 
