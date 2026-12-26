@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { ScrapeContext } from "../../../src/data/types";
 import { normalizeLabel } from "../../../src/data/normalize";
 import videos from "../fixtures/kingbench/videos.json";
-import { KINGBENCH_ID, parseKingBench, scoresIn, type Video } from "./kingbench";
+import source, { KINGBENCH_ID, parseKingBench, scoresIn, type Video } from "./kingbench";
 
 describe("KingBench 4", () => {
   const { rows, benchmarks } = parseKingBench(videos as Video[]);
@@ -51,5 +52,24 @@ describe("KingBench 4", () => {
 
   it("fails loudly when the descriptions stop yielding scores", () => {
     expect(() => parseKingBench([])).toThrow(/KingBench 4: 0 models/);
+  });
+
+  it("asks the channel search again when YouTube answers with an empty page", async () => {
+    vi.useFakeTimers();
+    try {
+      const list = videos as Video[];
+      const page = (name: string, data: unknown) => `<script>var ${name} = ${JSON.stringify(data)};</script>`;
+      const results = page("ytInitialData", { contents: list.map((v) => ({ videoRenderer: { videoId: v.id, title: { runs: [{ text: v.title }] } } })) });
+      const watch = (v: Video) => page("ytInitialPlayerResponse", { videoDetails: { title: v.title, shortDescription: v.description }, microformat: { playerMicroformatRenderer: { publishDate: v.date } } });
+      const run = async (empties: number) => {
+        let searches = 0;
+        const ctx = { now: "", log: () => {}, fetchText: async (url: string) => url.includes("/search?") ? (++searches > empties ? results : "<title>YouTube</title>") : watch(list.find((v) => url.endsWith(v.id))!) } as unknown as ScrapeContext;
+        const done = source.scrape(ctx).then((r) => r.rows.length, (e: Error) => e.message);
+        await vi.runAllTimersAsync();
+        return { result: await done, searches };
+      };
+      expect(await run(2)).toEqual({ result: rows.length, searches: 3 });
+      expect((await run(9)).result).toMatch(/no videos in 3 tries \(last page: 22 characters, title "YouTube"\)/);
+    } finally { vi.useRealTimers(); }
   });
 });
