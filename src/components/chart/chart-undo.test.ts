@@ -13,6 +13,17 @@ describe("chart undo", () => {
     expect(undo.undo()).toBe(false);
     expect(restored).toEqual(["bars model", "scatter model", "bars effort"]);
   });
+  it("names what each chart's next undo brings back, before and after an undo", () => {
+    const undo = createChartUndo(), bars = {}, scatter = {};
+    undo.record(bars, () => {}, "Alpha");
+    undo.record(bars, () => {}, "Beta");
+    undo.record(scatter, () => {}, "Gamma");
+    expect(undo.next(bars)).toBe("Beta");
+    undo.undo(bars);
+    expect([undo.next(bars), undo.next(scatter)]).toEqual(["Alpha", "Gamma"]);
+    undo.undo(bars);
+    expect(undo.next(bars)).toBeUndefined();
+  });
   it("lets a chart's Undo button reverse its own action without consuming another chart's action", () => {
     const undo = createChartUndo(), bars = {}, scatter = {}, restored: string[] = [];
     undo.record(bars, () => restored.push("bars"));
