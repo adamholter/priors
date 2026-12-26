@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { IndexConfig } from "@/engine";
+import { avatarSrc } from "@/lib/avatar";
 import { parsePasted } from "@/lib/compare-ref";
 import { useLightDismiss } from "@/lib/useLightDismiss";
 import { choiceFromIndex, choiceFromPage, type Choice, type PageData, type Published } from "./choice";
@@ -17,9 +18,11 @@ export interface Sources {
   loadPage: (handle: string) => Promise<PageData | null>;
 }
 
-const Avatar = ({ src, name, size = 28 }: { src?: string; name: string; size?: number }) => src
+/** Every photo is asked for at 44px, the largest it is drawn (`.cmp-pick`), so choosing a row reuses the copy the list loaded. The list holds every
+ * published page, so its photos load as they scroll near. `loading` comes before `src`: some browsers start the download when `src` is set. */
+const Avatar = ({ src, name, size = 28, loading = "lazy" }: { src?: string; name: string; size?: number; loading?: "lazy" | "eager" }) => src
   // eslint-disable-next-line @next/next/no-img-element
-  ? <img src={src} alt="" width={size} height={size} className="cmp-avatar" style={{ width: size, height: size }} />
+  ? <img loading={loading} decoding="async" src={avatarSrc(src, 44)} alt="" width={size} height={size} className="cmp-avatar" style={{ width: size, height: size }} />
   : <span aria-hidden="true" className="cmp-avatar cmp-avatar-ph" style={{ width: size, height: size }}>{name.slice(0, 1).toUpperCase()}</span>;
 
 /** One side's card. It is also the control: it opens a list of rankings to switch to. */
@@ -31,7 +34,7 @@ export function SidePicker({ tone, value, sources, onPick, label }: { tone: "a" 
   return <div ref={root} className="cmp-side" data-tone={tone}>
     <button type="button" className="cmp-card" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)} aria-label={`${label}: ${value ? `${value.title}, ${value.sub}` : "choose a ranking"}. Change`}>
       {value ? <>
-        <Avatar src={value.avatarUrl} name={value.title} size={36} />
+        <Avatar src={value.avatarUrl} name={value.title} size={36} loading="eager" />
         <span className="cmp-card-text"><span className="cmp-card-title">{value.title}</span><span className="cap cmp-card-sub">{value.handle ? `@${value.handle} · ` : ""}{value.sub}</span></span>
       </> : <span className="cmp-card-text"><span className="cmp-card-title cmp-card-empty">Choose a ranking</span><span className="cap">Yours, a friend&apos;s or any link</span></span>}
       <svg className="cmp-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
