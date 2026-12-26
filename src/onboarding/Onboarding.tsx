@@ -263,7 +263,7 @@ export function Onboarding({ snapshot, introMix, lineup, seeds, quality, observe
         if (e.data.phase === "complete") w.terminate();
       };
       w.onerror = () => { setError("The search stopped unexpectedly. Your order is still here."); w.terminate(); };
-      w.postMessage({ snapshot: fullSnapshot, target, priorities: { baseline: original }, reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches, quality: Object.fromEntries(quality.map(q => [q.id, q.score])), focus, library: seeds });
+      w.postMessage({ snapshot: fullSnapshot, target, priorities: { baseline: original }, quality: Object.fromEntries(quality.map(q => [q.id, q.score])), focus, library: seeds });
     } catch { setError("Could not start the search. Please try again."); }
   }
   function edit() { ++searchAttempt.current; resetFinish(); worker.current?.terminate(); worker.current = null; if (displayTimer.current) clearTimeout(displayTimer.current); displayTimer.current = null; latest.current = null; setStage("order"); setUpdate(null); setError(""); }
