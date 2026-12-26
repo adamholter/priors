@@ -123,13 +123,10 @@ export function dedupe<T extends { id: string }>(items: T[], seen: Seen, now: Da
   return { fresh, seen: next };
 }
 
-/** The `NEW_BENCHMARK` lines of the last finished run in the scrape log (from its `== <time> scrape` line to its `== done`). */
+/** The `NEW_BENCHMARK` lines of every finished run in the scrape log: a run prints only what it found first, and several run between two radar passes. */
 export function lastRunAnnouncements(log: string): string[] {
   const lines = log.split("\n"), done = lines.findLastIndex((l) => l.startsWith("== done"));
-  if (done < 0) return [];
-  let start = done - 1;
-  while (start >= 0 && !(/^== \S+ scrape \d{4}-\d{2}-\d{2}/.test(lines[start]) || lines[start].startsWith("== done"))) start--;
-  return [...new Set(lines.slice(start + 1, done).filter((l) => l.startsWith("NEW_BENCHMARK ")).map((l) => l.slice("NEW_BENCHMARK ".length).trim()))];
+  return [...new Set(lines.slice(0, Math.max(done, 0)).filter((l) => l.startsWith("NEW_BENCHMARK ")).map((l) => l.slice("NEW_BENCHMARK ".length).trim()))];
 }
 
 /** Post id from its status path ("/ArtificialAnlys/status/2121137661180256653") and the author handle. */

@@ -13,7 +13,7 @@ files=$(git diff --name-only "$prev" HEAD) || exit 1
 [ -n "$files" ] || exit 0
 while read -r f; do
   case "$f" in
-    scripts/ops/parallel.mjs|scripts/ops/cloudflare-*) exit 1 ;;
+    scripts/ops/parallel.mjs|scripts/ops/cloudflare-*|public/skill/*) exit 1 ;;
     data/snapshots/*|public/intro/*|scripts/scrape/*|scripts/radar/*|scripts/ops/*|scripts/benchmarks/*|.githooks/*|docs/*|*.md) ;;
     # Model label rules reach the site through the next scrape's data, so they ride along with the next real deploy.
     src/data/normalize.ts|src/data/normalize.test.ts|src/data/model-labels.ts|src/data/model-labels.test.ts|src/engine/fixtures/expected.json) ;;
