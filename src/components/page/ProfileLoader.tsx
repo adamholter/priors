@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { readCoreSnapshot } from "@/data/packed-snapshot";
+import { readCore } from "../core-store";
 import { useEffect, useState } from "react";
 import type { Snapshot } from "@/data/types";
 import { mergeImports } from "@/lib/import-merge";
@@ -24,13 +24,14 @@ export function ProfileLoader({ profile, version, edit, tab, linkedHighlight, li
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`/api/snapshot?view=core&packed=2&version=${encodeURIComponent(version)}`, { signal: controller.signal })
+    const address = `/api/snapshot?view=core&packed=2&version=${encodeURIComponent(version)}`;
+    fetch(address, { signal: controller.signal })
       .then(async (response) => {
         // New data was published after this page rendered: the page's own numbers are from the old
         // snapshot, so reload it (once) instead of showing an error.
         if (response.status === 409 && reloadForNewData()) return null;
         if (!response.ok) throw new Error(response.status === 409 ? "Benchmark data changed. Please reload the page." : "Could not load benchmark data.");
-        return readCoreSnapshot(response);
+        return readCore(response, address, { signal: controller.signal });
       })
       .then((data) => {
         if (!data) return;

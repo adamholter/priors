@@ -7,6 +7,7 @@ import { clientSnapshot } from "@/data/client-snapshot";
 import { coreBody } from "@/data/core-body";
 import type { Snapshot } from "@/data/types";
 import { DATA_TAG_HEADER } from "@/lib/data-cache-tag";
+import { FROM_HEADER, HELD, nothingNew } from "@/lib/core-delta";
 import { matchesETag } from "@/lib/etag";
 
 export const runtime = "nodejs";
@@ -34,15 +35,19 @@ export async function GET(req: Request) {
   if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return NextResponse.json({ error: "Invalid snapshot date." }, { status: 400 });
   const packed = view === "core" && url.searchParams.get("packed") === "2";
   const live = !date && (packed || view === "meta") ? await liveCore() : null;
+  // The dataset this browser has, from its cookie (`rewrites()` in next.config.ts): it is sent only what changed since.
+  const held = live && url.searchParams.get(HELD);
   const requestedVersion = url.searchParams.get("version");
   async function respond(snapshot: Snapshot | NonNullable<typeof live>) {
     if (requestedVersion && requestedVersion !== snapshot.generatedAt) return NextResponse.json({ error: "Snapshot changed. Reload to see the latest data." }, { status: 409 });
     if (view === "meta") return NextResponse.json({ date: snapshot.date, generatedAt: snapshot.generatedAt, refreshing: !!state.priorsRefresh, canRefresh: localRefresh }, { headers: { "Cache-Control": "no-store" } });
-    const etag = `"${snapshot.generatedAt}${packed ? "-p2-" + (process.env.PRIORS_CORE_VERSION ?? "dev") : ""}"`;
+    const etag = `"${snapshot.generatedAt}${packed ? "-p2-" + (process.env.PRIORS_CORE_VERSION ?? "dev") : ""}${held ? `-${held}` : ""}"`;
     // An address that names its version never changes, so the CDN keeps it for the day; this file is most of what the server sends.
     const headers = { ETag: etag, "Cache-Control": `public, max-age=0, s-maxage=${requestedVersion ? 86_400 : 60}, stale-while-revalidate=300`, ...DATA_TAG_HEADER };
     if (view === "core" && matchesETag(req, etag)) return new Response(null, { status: 304, headers });
     if (packed) {
+      const delta = held && "delta" in snapshot ? snapshot.hash?.startsWith(held) ? JSON.stringify(nothingNew(snapshot.hash)) : await snapshot.delta(held) : null;
+      if (delta) return new Response(delta, { headers: { ...headers, "Content-Type": "application/json", [FROM_HEADER]: held! } });
       const bytes = "body" in snapshot ? await snapshot.body() : packedBody(snapshot);
       return bytes && new Response(bytes, { headers: { ...headers, "Content-Type": "application/json" } });
     }
