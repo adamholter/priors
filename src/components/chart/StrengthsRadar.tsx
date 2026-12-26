@@ -17,7 +17,7 @@ import { DARK_PALETTE, LIGHT_PALETTE, markColor, useChartPalette, useLabColor } 
 import { fitBars, fitRadar } from "./radar-shot";
 import { designSize, type EditorState } from "@/lib/export-editor";
 import { ChartShare } from "./ChartShare";
-import { hashId } from "./ChartLink";
+import { hashAnchor } from "@/lib/hash-anchor";
 import { useChartExpand } from "./ChartExpand";
 import { radarHtml } from "./embed";
 import { Radar, RadarSwatch } from "./Radar";
@@ -36,7 +36,7 @@ export const radarReady = (benchmarks: IndexResult["benchmarks"]) => benchmarks.
 function linkedHere(anchor: string) {
   if (typeof window === "undefined") return false;
   const url = new URL(window.location.href);
-  return hashId(url) === anchor || url.searchParams.get("c") === anchor;
+  return hashAnchor(url.hash) === anchor || url.searchParams.get("c") === anchor;
 }
 
 /**

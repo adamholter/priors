@@ -1,7 +1,7 @@
 "use client";
 import { startTransition, useEffect, useMemo, useOptimistic, useState, type ReactNode } from "react";
 import { ChartMethod } from "./ChartMethod";
-import { hashId } from "./ChartLink";
+import { hashAnchor } from "@/lib/hash-anchor";
 import { MetricBars } from "./MetricBars";
 import type { Lab } from "@/data/types";
 import { subscriptionShare, type RankedVariant } from "@/engine";
@@ -33,7 +33,7 @@ export function ParetoChart({ everyVersion, ranked, mode = "all", labs, height =
   useEffect(() => {
     if (!anchor) return;
     const url = new URL(window.location.href);
-    if (hashId(url) !== anchor && url.searchParams.get("c") !== anchor) return;
+    if (hashAnchor(url.hash) !== anchor && url.searchParams.get("c") !== anchor) return;
     const kind = url.searchParams.get("cv") === "bars" ? "bars" : "scatter";
     // eslint-disable-next-line react-hooks/set-state-in-effect -- apply chart deep link after hydration
     setLinkedKind(kind);
@@ -47,7 +47,7 @@ export function ParetoChart({ everyVersion, ranked, mode = "all", labs, height =
   const changeKind = (kind: "bars" | "scatter") => {
     startTransition(() => { showBars(kind === "bars"); setLinkedKind(kind); onView({ ...savedView, kind }); });
     const url = new URL(window.location.href);
-    if (anchor && (hashId(url) === anchor || url.searchParams.get("c") === anchor)) {
+    if (anchor && (hashAnchor(url.hash) === anchor || url.searchParams.get("c") === anchor)) {
       if (kind === "bars") url.searchParams.set("cv", "bars"); else url.searchParams.delete("cv");
       window.history.replaceState(null, "", url.toString());
     }
@@ -77,7 +77,7 @@ export function ParetoChart({ everyVersion, ranked, mode = "all", labs, height =
   useEffect(() => {
     if (!anchor) return;
     const url = new URL(window.location.href);
-    if (hashId(url) !== anchor && url.searchParams.get("c") !== anchor) return;
+    if (hashAnchor(url.hash) !== anchor && url.searchParams.get("c") !== anchor) return;
     if (!bars && view.scale) url.searchParams.set("cs", view.scale);
     else if (bars) url.searchParams.delete("cs");
     for (const [key, value] of Object.entries(formula.link)) { if (value) url.searchParams.set(key, value); else url.searchParams.delete(key); }
