@@ -157,7 +157,7 @@ export function carriedFreeTiers(previous: Snapshot, snapshot: Snapshot): Observ
   const modelIds = new Set(snapshot.models.map((m) => m.id));
   const variants = new Map(snapshot.variants.map((v) => [v.id, v.modelId]));
   return previous.observations.filter((o) => o.benchmarkId === SUBSCRIPTION_BENCHMARK && (o.details as { free?: boolean } | undefined)?.free
-    && modelIds.has(variants.get(o.variantId) ?? "")).map((o) => ({ ...o, note: [o.note, `carried from ${previous.date}`].filter(Boolean).join("; ") }));
+    && modelIds.has(variants.get(o.variantId) ?? "")).map((o) => ({ ...o, note: o.note?.includes("carried from") ? o.note : [o.note, `carried from ${previous.date}`].filter(Boolean).join("; ") }));
 }
 
 /** Which free tiers price a model at nothing: generous ones (the default), those plus rate-limited ones, or none. */

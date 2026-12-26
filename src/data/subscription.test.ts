@@ -259,6 +259,13 @@ describe("plan limit resets", () => {
     expect(cost(sn, on, "a@max").costUsd).toBeCloseTo(cost(snap(), on, "a@max").costUsd! / (1 + 7 / 30), 9);
   });
 
+  it("a reset refills the lab's own plans, never a reseller's", () => {
+    const on = { ...base, costBasis: "subscription" as const, planResets: true }, resold = (sn: Snapshot): Snapshot => ({ ...sn, observations: sn.observations.map((o) => (o.benchmarkId === SUBSCRIPTION_BENCHMARK && o.variantId.startsWith("b@") ? { ...o, details: { ...o.details, plan: "Devin Max", plans: [] } } : o)) });
+    const plain = cost(resold(snap()), on, "b@xhigh");
+    expect(plain.costPlan!.plan).toBe("Devin Max");
+    expect(cost(resold(withResets()), on, "b@xhigh").costUsd).toBeCloseTo(plain.costUsd!, 9);
+  });
+
   it("a Claude Fable grant adds half a week for Opus and a whole Fable allowance for Fable 5.2, per grant held", () => {
     const asOf = Date.parse("2026-11-13T12:00:00Z");
     const events = [ev("2026-11-09T19:21:45Z", "banked", "paid plans", "fable"), ev("2026-11-10T21:59:58Z", "banked", "Pro, Max, Ultra + Team")];

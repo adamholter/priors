@@ -1,5 +1,6 @@
 import { publishedSI } from "../data/singularity";
 import { planResetBoosts, promoEnd, resetBoostFor } from "../data/plan-resets";
+import { isOwnPlan } from "../data/plan-defaults";
 import { effectiveBasis, subscriptionPrices, type CostBasis, type SubscriptionPrice } from "../data/subscription";
 import { supersededModelIds } from "./superseded";
 import { fillModels, qualifyingModelIds } from "../lib/chart-focus";
@@ -126,8 +127,10 @@ export function selectVariants(ranked: RankedVariant[], mode: "all" | "best"): R
 export function defaultReleasedAfter(from?: string): string {
   // UTC throughout: local-time month math shifts the date across DST and timezones, so server
   // (UTC) and browser would pick different cutoffs and render different rankings.
-  const d = from ? new Date(from) : new Date();
+  const d = from ? new Date(from) : new Date(), day = d.getUTCDate();
   d.setUTCMonth(d.getUTCMonth() - 6);
+  // A month too short for the day rolls over (Aug 31 to Mar 3), which would move the cutoff back on Sep 1: end on its last day.
+  if (d.getUTCDate() !== day) d.setUTCDate(0);
   return d.toISOString().slice(0, 10);
 }
 
@@ -957,11 +960,12 @@ function rankVariants(c: Columns, config: IndexConfig, shares: IndexResult["benc
     // Subscription basis: the measured API cost scaled by the share of API price the plan works out to.
     // Models without a first-party plan keep their API cost — that is what they cost to use.
     // Limit resets (src/data/plan-resets.ts) give the plan's subscribers extra usage, so its share of API price falls by that factor.
+    // They refill the lab's own plans only, never a reseller's (Devin, Droid).
     // A Claude Fable grant refills Fable's own cap, so Fable 5.2 gets its own (larger) boost (resetBoostFor).
     // A free tier needs no token measurement. A paid plan still needs the selected source's cost.
     const offer = detail.plans?.get(model.id);
     const listed = (cost || offer?.ratio === 0) ? offer : undefined;
-    const reset = listed && listed.ratio > 0 ? detail.resetBoosts?.get(model.labId) : undefined, boost = resetBoostFor(reset, model.id);
+    const reset = listed && listed.ratio > 0 && isOwnPlan(model.labId, listed.plan) ? detail.resetBoosts?.get(model.labId) : undefined, boost = resetBoostFor(reset, model.id);
     const plan = listed && boost > 1 ? { ...listed, ratio: listed.ratio / boost, ...(listed.aaCostRatio ? { aaCostRatio: listed.aaCostRatio / boost } : {}) } : listed;
     if (cost && plan) { cost.usd *= (!view.costBenchmark && detail.costSource === "aa" ? plan.aaCostRatio : undefined) ?? plan.ratio; cost.source += plan.ratio === 0 ? ` · free on ${plan.plan}` : ` · ${plan.plan}, ${subscriptionShare(plan.ratio)} of API price at full use${reset && boost > 1 ? `, with ${reset.resets} limit reset${reset.resets === 1 ? "" : "s"} in 30 days${reset.banked ? ` (${reset.banked} banked)` : ""}` : ""}${plan.promo ? `, ${plan.promo.multiple}x usage to ${promoEnd(plan.promo)}` : ""}`; }
     else if (plan?.ratio === 0) cost = { usd: 0, source: `Free on ${plan.plan}` };

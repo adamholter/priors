@@ -1,15 +1,16 @@
+import { SCORE_ESTIMATED } from "./columns";
 import { SUBSCRIPTION_BENCHMARK } from "./subscription";
 import type { Benchmark, Lab, Model, Observation, Snapshot } from "./types";
 
 /**
  * Observation fields the browser never reads, dropped to shrink the download and the parse: the scrape
  * time (the snapshot has one date), the source's model id (read only beside a measured cost, for AA's
- * mix-weighted cost) and any note except the "estimated" marker the engine checks before using a score as calibration.
+ * mix-weighted cost) and any note except the "estimated by" marker the engine checks before using a score as calibration.
  */
 export function slimObservation(o: Observation): Observation {
   const { note, sourceModelId, observedAt: _observedAt, ...rest } = o;
   void _observedAt;
-  return { ...rest, observedAt: "", ...(note && /estimated/i.test(note) ? { note } : {}), ...(sourceModelId && o.costUsd != null ? { sourceModelId } : {}) };
+  return { ...rest, observedAt: "", ...(note && SCORE_ESTIMATED.test(note) ? { note } : {}), ...(sourceModelId && o.costUsd != null ? { sourceModelId } : {}) };
 }
 
 /** Source-model metadata the browser reads (release date, reasoning, API prices) or shows in the builder's
