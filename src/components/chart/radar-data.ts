@@ -1,6 +1,7 @@
 import { EFFORT_ORDER, type Benchmark, type BenchmarkCategory, type Effort } from "../../data/types";
 import { categoryOrder } from "../../data/categories";
 import type { BenchValue, IndexResult, RankedVariant } from "@/engine";
+import { formatBenchValue } from "@/lib/benchmark-format";
 
 type IndexBenchmarks = IndexResult["benchmarks"];
 
@@ -106,7 +107,7 @@ export function formatValue(p: RadarPoint, axis: RadarAxis): string {
   if (!inOwnUnit(p, axis)) return `${p.value.toFixed(0)}/100`;
   const raw = p.raw ?? p.value;
   if (axis.unit === "percent") return `${raw.toFixed(1)}%`;
-  if (axis.unit === "usd") return `$${raw.toFixed(2)}`;
+  if (axis.unit === "usd") return formatBenchValue(axis, raw);
   if (axis.unit === "seconds") return `${raw.toFixed(raw < 10 ? 1 : 0)}s`;
   return Math.abs(raw) >= 100 ? raw.toFixed(0) : raw.toFixed(1);
 }

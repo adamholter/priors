@@ -3,7 +3,7 @@ import type { Lab, Snapshot } from "../data/types";
 import type { IndexConfig, RankedVariant } from "../engine";
 import { LIGHT_PALETTE } from "../components/chart/theme";
 import { MIN_MODELS } from "./chart-focus";
-import { cardPreset, renderChartPng, renderSplitPng, scatterSpec } from "./og-chart";
+import { cardPreset, renderChartPng, renderFramedPng, renderSplitPng, scatterSpec } from "./og-chart";
 
 const labs: Lab[] = [
   { id: "anthropic", name: "Anthropic", color: "#C76B55" },
@@ -67,6 +67,11 @@ describe("share-card chart highlights", () => {
     const spec = scatterSpec({} as Snapshot, points, index([]), "cost", "all")!, frame = { w: 600, h: 700, heading: "Score vs\ncost per task" };
     const image = await renderSplitPng(spec, labs, LIGHT_PALETTE, { ...frame, place: { ts: 44, py: 74, ph: -74 } });
     expect(Buffer.compare(image, await renderSplitPng(spec, labs, LIGHT_PALETTE, frame))).not.toBe(0);
+  });
+  it("draws a starred model's guides and a moved name's lead line in one preview", async () => {
+    const spec = scatterSpec({} as Snapshot, points, index(["beta@low"]), "cost", "all")!, frame = { w: 600, h: 400 };
+    const image = await renderFramedPng(spec, labs, LIGHT_PALETTE, { ...frame, view: { names: { "beta@low": { dx: 60, dy: 60 } } } });
+    expect(image && Buffer.compare(image, (await renderFramedPng(spec, labs, LIGHT_PALETTE, frame))!)).not.toBe(0);
   });
   it("filters saved removals before selecting and rendering preview marks", async () => {
     const spec = scatterSpec({} as Snapshot, points, index(["beta@low"]), "cost", "all", "linear", { models: ["alpha"], efforts: ["beta@high"] });
