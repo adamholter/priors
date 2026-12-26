@@ -15,6 +15,8 @@ import { gunzipSync } from "node:zlib";
 import type { Snapshot } from "../../src/data/types";
 import { normalizeLabel } from "../../src/data/normalize";
 import { catalogEntry } from "../../src/data/catalog";
+import { BENCHMARK_FACTS } from "../../src/data/benchmark-facts";
+import { checkName, isFlagged, type NameCheck } from "../radar/name-check";
 import { closeBrowser, makeContext } from "./harness";
 import { BOARDS } from "./boards/configs";
 import { detectCandidates, jsonCandidates, jsonLinks, type Candidate } from "./boards/detect";
@@ -48,13 +50,14 @@ function readerOptions(flags: Record<string, string | true>): Record<string, unk
   return o;
 }
 
-let models: Set<string> | undefined, benchmarks: Snapshot["benchmarks"] = [];
+let models: Set<string> | undefined, modelList: Snapshot["models"] = [], benchmarks: Snapshot["benchmarks"] = [];
 function snapshotModels(): Set<string> {
   if (models) return models;
   try {
     const snap = JSON.parse(gunzipSync(readFileSync(path.resolve(__dirname, "../../data/snapshots/latest.json.gz"))).toString("utf8")) as Snapshot;
     models = new Set(snap.models.map((m) => m.id));
     benchmarks = snap.benchmarks;
+    modelList = snap.models;
   } catch { models = new Set(); console.log("(no data/snapshots/latest.json.gz: cannot say which models Priors already has)"); }
   return models;
 }
@@ -71,8 +74,9 @@ type Fix = Pick<BoardConfig, "labelMap" | "labelPrefix" | "skip">;
 function norm(label: string, effort: string | undefined, fix: Fix) {
   const shown = fixLabel(fix, label), n = normalizeLabel(shown, effort);
   if (!n.ok) return { shown, text: `UNKNOWN (cleaned "${n.cleaned}")`, known: false, inSnap: false };
-  const inSnap = snapshotModels().has(n.modelId);
-  return { shown, text: `${n.modelId}@${n.effort ?? "default"}${inSnap ? "" : "  (NEW: not in the current snapshot)"}`, known: true, inSnap };
+  const inSnap = snapshotModels().has(n.modelId), check = checkName(shown, modelList);
+  const lost = isFlagged(check) ? `  WARNING: "${check.extra!.join(" ")}" is lost` : "";
+  return { shown, text: `${n.modelId}@${n.effort ?? "default"}${inSnap ? "" : "  (NEW: not in the current snapshot)"}${lost}`, known: true, inSnap, ...(lost ? { lost: check } : {}) };
 }
 
 function score(rows: BoardRow[], fix: Fix) {
@@ -125,15 +129,21 @@ function printConfig(c: Candidate, url: string, fetchUrl: string | undefined, ht
   const vals = c.rows.map((r) => r.value), max = Math.max(...vals), min = Math.min(...vals);
   const fraction = max <= 1 && min >= 0, percent = fraction || (max <= 100 && min >= 0);
   const unit = percent ? "percent" : max > 400 ? "elo" : "score";
-  const kept = score(c.rows, fix).kept.length;
+  const scored = score(c.rows, fix).kept, kept = scored.length;
+  // Boards list the best model first, so a list that climbs all the way is one where a low score wins.
+  const lowWins = scored.length > 2 && scored[0].value < scored[scored.length - 1].value && scored.every((x, i) => !i || x.value >= scored[i - 1].value);
   const lines = [
     `id: ${ts(id)}, name: ${ts(name)}, shortName: ${ts(name)}, url: ${ts(url)},${fetchUrl ? ` fetch: ${ts(fetchUrl)},` : ""}${browser ? " browser: true," : ""}`,
     `reader: ${ts(c.reader)}, ${ts(c.options).slice(2, -2)},`,
-    `unit: ${ts(unit)}, higherIsBetter: true, category: "other", ${percent ? `normalization: { kind: "linear", min: 0, max: 100 }, ` : ""}minRows: ${Math.max(3, Math.floor(kept * 0.6))},${fraction ? " scale: 100," : ""}`,
+    `unit: ${ts(unit)}, higherIsBetter: ${!lowWins}, category: "other", ${percent ? `normalization: { kind: "linear", min: 0, max: 100 }, ` : ""}minRows: ${Math.max(3, Math.floor(kept * 0.6))},${fraction ? " scale: 100," : ""}`,
     `description: "TODO: what the model is asked to do, then how the number is scored.",`,
     ...(fix.labelPrefix ? [`labelPrefix: ${ts(fix.labelPrefix)},`] : []),
   ];
   console.log(`\n=== Config for scripts/scrape/boards/configs.ts (check id, category, higherIsBetter, unit and description) ===\n  {\n${lines.map((l) => `    ${l}`).join("\n")}\n  },`);
+  if (scored.length) {
+    const ends = [...scored].sort((a, b) => b.value - a.value), [best, worst] = lowWins ? [ends[ends.length - 1], ends[0]] : [ends[0], ends[ends.length - 1]];
+    console.log(`  With higherIsBetter: ${!lowWins}, ${best.modelLabel} (${best.value}) is best and ${worst.modelLabel} (${worst.value}) is worst. Read what the page says the number counts and flip it if that is backwards.`);
+  }
   if (c.rows.some((r) => r.costUsd !== undefined)) console.log("  Cost per task was read from the page. Keep it only if it is measured run cost, never token price.");
   sameSite(url, id);
   const unknown = [...new Set(score(c.rows, fix).kept.filter((r) => !norm(r.modelLabel, r.effort, fix).known).map((r) => r.modelLabel))];
@@ -141,14 +151,26 @@ function printConfig(c: Candidate, url: string, fetchUrl: string | undefined, ht
     console.log(`  ${unknown.length} labels match no model, and the build drops them: ${unknown.slice(0, 12).join(" | ")}${unknown.length > 12 ? " …" : ""}`);
     console.log(`  A real model among them needs an alias or family in src/data/normalize.ts; anything else (products, baselines) can be skipped: skip: /^(${unknown.slice(0, 12).map((u) => u.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")).join("|")})$/,`);
   }
+  printLost(scored, fix);
   printCatalogStub(id);
+}
+
+/** Labels whose id drops one of their words: usually a new model about to be filed under an older sibling. */
+function printLost(rows: BoardRow[], fix: Fix) {
+  const lost = new Map<string, NameCheck>();
+  for (const r of rows) { const n = norm(r.modelLabel, r.effort, fix); if (n.lost) lost.set(n.shown, n.lost); }
+  if (!lost.size) return;
+  console.log(`\n=== ${lost.size} label${lost.size > 1 ? "s" : ""} may be filed under the wrong model ===`);
+  for (const [label, c] of lost) console.log(`  ${label} → ${c.modelId}${c.existingName ? ` (${c.existingName})` : ""}, which lacks "${c.extra!.join(" ")}"`);
+  console.log("  If that word names a model of its own, give it a family rule in src/data/normalize.ts and a test before adding the board. If it is a date or a setting, leave it.");
 }
 
 function printCatalogStub(id: string) {
   if (catalogEntry({ id } as never)) { console.log(`\nCatalog: "${id}" already has an entry in src/data/catalog/.`); return; }
   console.log(`\n=== Catalog entry, required (src/data/catalog/direct.ts; rules in docs/data.md "Descriptions and categories") ===`);
   console.log(`  ${JSON.stringify(id)}: { c: ["other"], d: "TODO: what the model is asked to do, in plain words, then how the number is scored, then any caveat. From <publisher>." },`);
-  console.log("  Then run: npx vitest run scripts/scrape src/data, and npm run scrape -- --only <id> for a real snapshot row.");
+  if (!BENCHMARK_FACTS[id]) console.log(`\n=== Facts, when the page states them (OVERRIDES in src/data/benchmark-facts.ts and src/data/benchmark-size.ts) ===\n  ${JSON.stringify(id)}: { test: "public" | "partial" | "private", grading: "automatic" | "llm-judge" | "human-votes" | ... },\n  ${JSON.stringify(id)}: { tasks: <number scored>, runs: <runs per model> },`);
+  console.log("  Then run: npx vitest run scripts/scrape src/data, and npm run board:try -- --config <id>. Commit no file under data/: the scrape job adds the scores once the push lands.");
 }
 
 async function main() {
@@ -164,7 +186,9 @@ async function main() {
 
   if (config) {
     console.log(`\n=== config ${config.id} (${config.reader}) ===`);
-    show(readBoard(config as never, body).map((r) => ({ ...r, value: r.value * (config.scale ?? 1) })), config, true);
+    const rows = readBoard(config as never, body).map((r) => ({ ...r, value: r.value * (config.scale ?? 1) }));
+    show(rows, config, true);
+    printLost(rows, config);
     printCatalogStub(config.id);
     return;
   }
