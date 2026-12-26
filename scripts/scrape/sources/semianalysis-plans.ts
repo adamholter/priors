@@ -89,6 +89,7 @@ type Table = { source: string; checked: string; confidence?: "medium"; prelimina
 const DECEMBER = { source: "https://x.com/SemiAnalysis_/status/2128294233232585031", checked: "2026-12-03" };
 const ASTRA_63 = { source: "https://x.com/SemiAnalysis_/status/2132309660434571639", checked: "2026-12-14" };
 const HELIUM = { source: "https://x.com/SemiAnalysis_/status/2134000809830412641", checked: "2026-12-21" };
+const OPUS_56 = { source: "https://x.com/SemiAnalysis_/status/2135903620822401129", checked: "2026-12-26" };
 const ARTICLE = { source: "https://newsletter.semianalysis.com/p/anthropic-subscriptions-offer-5x", checked: "2026-10-05" };
 /** GPT-6.3 Astra's $10,474 on Pro 200 over GPT-6.2 Astra's $3,538. */
 const ASTRA_63_GAIN = 10474 / 3538;
@@ -125,12 +126,17 @@ const TABLES: Table[] = [
       note: "Opus 5.5 and Sonnet 5.5 give about the same value per dollar on both plans.", source: DECEMBER.source,
     },
   },
-  // Opus 5.6 and Sonnet 5.6 (2026-12-21) launched at their predecessors' API prices and nobody has published plan figures for them yet:
-  // the 5.5 figures stand in until SemiAnalysis posts their own. The holiday doubling is not in here (scripts/scrape/plan-resets.ts).
-  ...([["claude-opus-5.6", "Opus 5.5", { claude_pro: 58.9, claude_max_5x: 57.3, claude_max_20x: 58.6 }], ["claude-sonnet-5.6", "Sonnet 5.5", { claude_pro: 41.9, claude_max_5x: 42.1, claude_max_20x: 42.7 }]] as const).map(([model, from, plans]): Table => ({
-    ...DECEMBER, checked: "2026-12-21", confidence: "medium", models: { [model]: plans },
-    preliminary: { label: "Estimated", short: `Not measured on a plan yet. These are SemiAnalysis' figures for ${from}.`, note: `It has the same API price as ${from}. Whether Claude plans count it the same way has not been measured.`, source: DECEMBER.source },
-  })),
+  // Opus 5.6: $1,163, $5,841 and $11,463 a month of API value on Pro, Max and Ultra. SemiAnalysis also measured the holiday doubling, a full 2x
+  // (Ultra $22,926); that is a promotion (scripts/scrape/plan-resets.ts), so it is not in these figures.
+  { ...OPUS_56, models: { "claude-opus-5.6": { claude_pro: 1163 / 20, claude_max_5x: 5841 / 100, claude_max_20x: 11463 / 200 } } },
+  // Sonnet 5.6 launched at Sonnet 5.5's API prices with no published figure: 5.5's stand in until SemiAnalysis posts its own.
+  {
+    ...DECEMBER, checked: "2026-12-26", confidence: "medium", models: { "claude-sonnet-5.6": { claude_pro: 41.9, claude_max_5x: 42.1, claude_max_20x: 42.7 } },
+    preliminary: {
+      label: "Estimated", short: "Not measured on a plan yet. These are SemiAnalysis' figures for Sonnet 5.5.",
+      note: "It has the same API price as Sonnet 5.5. On Opus, where SemiAnalysis measured both, 5.6 came within 3% of 5.5 on every plan.", source: DECEMBER.source,
+    },
+  },
   // Gemini 4 Helium: $521, $2,608 and $10,416 a month of API value on AI Pro, Ultra 5x and Ultra 20x, measured on launch day.
   { ...HELIUM, models: { "gemini-4-helium": { google_ai_pro_us: 521 / 20, google_ai_ultra_5x_us: 2608 / 100, google_ai_ultra_20x_us: 10416 / 200 } } },
   {

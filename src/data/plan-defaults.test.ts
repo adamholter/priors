@@ -75,6 +75,20 @@ describe("common plans", () => {
     expect(planOf(out, "k1")).toBe("OpenCode Go");
   });
 
+  it("keeps a model on its best common plan when SemiAnalysis measured that one and not the lab's default", () => {
+    const s = snapshot([
+      { id: "flash", lab: "moonshot", released: "2026-12-10", plans: [["OpenCode Go", 1.5, 10]] },
+      { id: "k3", lab: "moonshot", released: "2026-11-10", plans: [["OpenCode Go", 6, 10], ["Kimi Max", 6.6, 99]] },
+      { id: "k2", lab: "moonshot", released: "2026-08-01", plans: [["OpenCode Go", 20, 10], ["Kimi Max", 9, 99]] },
+    ]);
+    expect(planOf(withCommonDefaults(s).snapshot, "k3")).toBe("OpenCode Go");
+    const published = (_: string, plan: string) => plan === "Kimi Max", out = withCommonDefaults(s, published).snapshot;
+    expect(planOf(out, "k3")).toBe("Kimi Max");
+    // Measured by SemiAnalysis or not, a plan that gives less than another common one does not win.
+    expect(planOf(out, "k2")).toBe("OpenCode Go");
+    expect(withCommonDefaults(out, published).moved).toBe(0);
+  });
+
   it("does not let a newer flagship with only estimated plan figures choose the lab's default", () => {
     const s = snapshot([
       { id: "new", lab: "anthropic", released: "2026-12-21", plans: [["Claude Pro", 59, 20], ["Claude Max 5x", 57, 100]] },

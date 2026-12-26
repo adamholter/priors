@@ -1,3 +1,4 @@
+import { planNote } from "@/data/plan-notes";
 import type { PlanSubsidy, SubsidySeller } from "./model-availability";
 
 /** Plans a new subscriber can no longer buy. */
@@ -34,12 +35,12 @@ export function beatenOnPlan(ids: string[], standing: (id: string) => Standing |
 
 /** What a search found in one company: every plan when its name matched, else the plans and models that did. `deep` opens the row. */
 export interface Hit { s: SubsidySeller; plans: PlanSubsidy[]; models: Set<string> | null; deep: boolean }
-/** Every word must appear in the company's name, a plan's name or a model's name. Companies with nothing found are left out. */
+/** Every word must appear in the company's name, a plan's name (or the tool it is spent in, such as Antigravity) or a model's name. Companies with nothing found are left out. */
 export function searchSellers(sellers: SubsidySeller[], query: string): Hit[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean), has = (text: string) => words.every((w) => text.toLowerCase().includes(w));
   return sellers.map((s): Hit => {
     if (!words.length || has(s.name)) return { s, plans: s.plans, models: null, deep: false };
-    const models = new Set(s.plans.flatMap((p) => p.models.filter((m) => has(m.name)).map((m) => m.id))), plans = s.plans.filter((p) => has(`${s.name} ${p.plan}`) || p.models.some((m) => models.has(m.id)));
+    const models = new Set(s.plans.flatMap((p) => p.models.filter((m) => has(m.name)).map((m) => m.id))), plans = s.plans.filter((p) => has(`${s.name} ${p.plan} ${planNote(p.plan)?.usedIn ?? ""}`) || p.models.some((m) => models.has(m.id)));
     return { s, plans, models: models.size ? models : null, deep: true };
   }).filter((h) => h.plans.length);
 }

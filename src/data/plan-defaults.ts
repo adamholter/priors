@@ -7,7 +7,8 @@
  * China-only rows where a global one exists) plus resellers people use (OpenCode Go, Ollama, Cursor). Each lab gets one default,
  * the common plan with the biggest subsidy for its flagship (newest model with plan data, the priciest on a tie); a model takes it
  * when it is within 10% of its own best common plan, else that plan, then any plan but Command Code. Adam, 2026-11-19. Command Code
- * is the default only when no other plan beats the API price and a Command Code plan does. Adam, 2026-12-07.
+ * is the default only when no other plan beats the API price and a Command Code plan does. Adam, 2026-12-07. A model whose own best
+ * common plan SemiAnalysis measured keeps it over a lab default it did not measure (Kimi K3.1: Kimi Max, not OpenCode Go). Adam, 2026-12-26.
  *
  * Adjustments (`adjustSnapshot`, in the browser): a plan's allowance or a model's cost scaled by a factor, which the chart
  * settings agent writes when a visitor says they get more than the data knows (bonus credits, a discount).
@@ -105,12 +106,13 @@ const rewrite = (r: Row, plans: Plan[], pick: Plan, note?: string): Observation 
     : { ...r.o, value: pick.usdPerMtok, ...(note ? { note } : {}), details: d as unknown as Observation["details"] };
 };
 
-/** The snapshot with every model's default subscription row on its common-plan default. Running it again changes nothing. */
-export function withCommonDefaults(snapshot: Snapshot): { snapshot: Snapshot; moved: number; dropped: string[] } {
+/** The snapshot with every model's default subscription row on its common-plan default. Running it again changes nothing. `published`: whether SemiAnalysis measured a model on a plan. */
+export function withCommonDefaults(snapshot: Snapshot, published: (modelId: string, plan: string) => boolean = () => false): { snapshot: Snapshot; moved: number; dropped: string[] } {
   const defaults = commonLabDefaults(snapshot), changed = new Map<Observation, Observation | null>(), dropped: string[] = [];
   for (const r of rowsOf(snapshot)) {
     const own = bestOf(commonOf(r.labId, r.d.plans)), labDefault = defaults.get(r.labId), lab = r.d.plans.find((p) => positive(p.usdPerMtok) && planDisplayName(p.plan) === labDefault);
-    let pick = (lab && (!own || lab.usdPerMtok <= own.usdPerMtok / LAB_DEFAULT_SLACK) ? lab : own) ?? bestOf(r.d.plans.filter((p) => !UNPOPULAR.test(p.plan)));
+    const keepsOwn = !!own && !!lab && published(r.modelId, planDisplayName(own.plan)) && !published(r.modelId, planDisplayName(lab.plan));
+    let pick = (lab && (!own || (!keepsOwn && lab.usdPerMtok <= own.usdPerMtok / LAB_DEFAULT_SLACK)) ? lab : own) ?? bestOf(r.d.plans.filter((p) => !UNPOPULAR.test(p.plan)));
     // No other plan beats the API price: a Command Code plan that does is shown rather than none.
     if (!pick || pick.usdPerMtok >= r.api) pick = bestOf(r.d.plans.filter((p) => UNPOPULAR.test(p.plan) && p.usdPerMtok < r.api)) ?? pick;
     if (!pick) { changed.set(r.o, null); dropped.push(r.modelId); continue; }

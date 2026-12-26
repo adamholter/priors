@@ -1,6 +1,7 @@
 import { currentPlanName, planReadings, subscriptionPlanOptions, subscriptionPrices, type PlanCaveat, type PlanReading, type SubscriptionPrice } from "@/data/subscription";
 import type { Snapshot } from "@/data/types";
 import { PLAN_TIERS, plansAtTier } from "@/data/plan-defaults";
+import { planNote, type PlanNote } from "@/data/plan-notes";
 
 /** One plan's price for a model: `ratio` is the share of API cost a subscriber pays (0.07 = 7% of API price). */
 export interface PlanPrice { plan: string; feeUsd?: number; ratio: number; confidence: string; /** The figure is early and pending more data. */ preliminary?: PlanCaveat; /** The share for costs already at today's list price, when `ratio` is adjusted for an Artificial Analysis cost priced at an older one. */ listRatio?: number }
@@ -20,8 +21,8 @@ export interface PlanPrices {
   date: string;
   /** When the snapshot these figures come from was built: the scrape job rebuilds it every 15 minutes. */
   generatedAt: string;
-  /** Labs that sell more than one plan, with the plans a viewer can pick between, and the plan the chart settings' "Plan budget per lab" puts the lab on at each monthly budget (absent when none fits). */
-  labs: { id: string; name: string; plans: { plan: string; feeUsd?: number }[]; tiers?: Partial<Record<(typeof PLAN_TIERS)[number], string>> }[];
+  /** Labs that sell more than one plan, with the plans a viewer can pick between, and the plan the chart settings' "Plan budget per lab" puts the lab on at each monthly budget (absent when none fits). A plan whose figures hold in one tool names it (`usedIn`) and says what the plan gives elsewhere. */
+  labs: { id: string; name: string; plans: ({ plan: string; feeUsd?: number } & Partial<PlanNote>)[]; tiers?: Partial<Record<(typeof PLAN_TIERS)[number], string>> }[];
   models: PlanPriceModel[];
 }
 
@@ -80,7 +81,7 @@ function build(snapshot: Snapshot, reading?: string): PlanPrices {
     date: snapshot.date, generatedAt: snapshot.generatedAt,
     labs: options.map((l) => {
       const at = Object.fromEntries(tiers.flatMap(([tier, picks]) => picks[l.labId] ? [[tier, picks[l.labId]]] : []));
-      return { id: l.labId, name: labName.get(l.labId) ?? l.labId, plans: l.plans.map((p) => ({ plan: currentPlanName(p.plan), ...(p.feeUsd != null ? { feeUsd: p.feeUsd } : {}) })), ...(Object.keys(at).length ? { tiers: at } : {}) };
+      return { id: l.labId, name: labName.get(l.labId) ?? l.labId, plans: l.plans.map((p) => ({ plan: currentPlanName(p.plan), ...(p.feeUsd != null ? { feeUsd: p.feeUsd } : {}), ...planNote(currentPlanName(p.plan)) })), ...(Object.keys(at).length ? { tiers: at } : {}) };
     }),
     models,
   };

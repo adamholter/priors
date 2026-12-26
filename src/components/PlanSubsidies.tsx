@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { IconChevronRight, IconSearch } from "@tabler/icons-react";
+import { planNote } from "@/data/plan-notes";
 import type { PlanSubsidy, SubsidySeller } from "@/lib/model-availability";
 import { measured, searchSellers, times, type Measured } from "@/lib/plan-subsidies";
 import { PlanMarket } from "./PlanMarket";
@@ -80,12 +81,14 @@ const order = (i: number) => ({ "--i": i }) as CSSProperties;
 
 /** A plan's models, then the way back to the main page's cost chart, which prices each model at its plan (subscription pricing is its default). */
 function ModelBars({ models, scale, seller, plan }: { models: Model[]; scale: Scale; seller: string; plan: string }) {
+  const note = planNote(plan);
   return <><ul className="sub-models pt-1">{models.map((m, i) => <li key={m.id} style={order(i)} className={`${GRID} items-center gap-y-1 py-[5px] text-[13px]`} data-beaten={m.beatenBy ? "" : undefined} title={notCounted(m) || (m.halfLimit ? "Counts the half of the weekly limit Fable can use" : undefined)}>
     <span className="min-w-0 flex items-baseline gap-2 pl-[42px]">{m.beatenBy && <span className="sr-only">{notCounted(m)}.</span>}<Link href={`/models/${encodeURIComponent(m.id)}` as "/"} prefetch={false} className="truncate hover:underline" title={m.name}>{m.name}</Link>{m.preliminary ? <span className="cap shrink-0" title={`${m.preliminary.short} ${m.preliminary.note}`}>{m.preliminary.label.toLowerCase()}</span> : m.assumed && <span className="cap shrink-0">assumed</span>}{m.multiple != null && <span className="num ml-auto shrink-0 sm:hidden">{times(m.multiple)}</span>}</span>
     {m.multiple != null ? <span className="relative block h-[7px] max-sm:ml-[42px] rounded-[2px] bg-hair-2" aria-hidden="true"><i className="sub-bar absolute inset-y-0 left-0 rounded-[2px]" style={{ width: `max(3px, ${scale.pct(m.multiple)})`, background: dotColor(m, scale) }} /></span> : <span className="cap max-sm:ml-[42px]">not measured</span>}
     <span className="num text-right max-sm:hidden">{m.multiple != null ? times(m.multiple) : ""}</span>
     <PlanCaveatSources caveat={m.preliminary} className="col-span-full pl-[42px]" />
   </li>)}</ul>
+  {note && <p className="cap max-w-[640px] pt-1 pl-[42px]">{note.note}{note.source && <> <a href={note.source} target="_blank" rel="noreferrer" className="underline hover:text-ink">SemiAnalysis</a></>}</p>}
   <p className="sub-more pb-3 pt-1 pl-[42px]"><Link href={"/builder#cost" as "/"} prefetch={false} onClick={() => track("subsidies_interacted", { action: "cost_link", seller, plan })}>See subscription cost chart</Link></p></>;
 }
 

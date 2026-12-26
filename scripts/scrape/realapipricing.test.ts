@@ -412,7 +412,7 @@ describe("SemiAnalysis' published figures", () => {
   it("says where a figure is worked out rather than published", () => {
     expect(PLAN_MEASUREMENTS.filter((m) => m.preliminary).map((m) => m.id)).toEqual([
       "chatgpt_pro_10x::gpt-6.3-astra", "chatgpt_pro_500::gpt-6.3-astra", "claude_max_20x::claude-haiku-5.5",
-      ...["opus", "sonnet"].flatMap((m) => ["claude_pro", "claude_max_5x", "claude_max_20x"].map((p) => `${p}::claude-${m}-5.6`)),
+      ...["claude_pro", "claude_max_5x", "claude_max_20x"].map((p) => `${p}::claude-sonnet-5.6`),
     ]);
   });
 });
