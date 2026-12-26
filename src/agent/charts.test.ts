@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { loadSnapshot } from "../data/load";
-import { defaultConfig } from "../engine";
+import { computeIndex, defaultConfig, PAGE_VIEW } from "../engine";
+import { encodeIndex } from "../lib/url";
 import { DataView } from "./data";
 import { makeChart, queryData } from "./charts";
+import { chartFromLink } from "./link-chart";
 import { resolveBenchmark, resolveLab, resolveVariant } from "./resolve";
 import { runTool, type ToolContext } from "./tools";
 import { toShares } from "./solver";
@@ -83,6 +85,49 @@ describe("assistant data tools on the real snapshot", async () => {
     expect(decodeSpec(encodeSpec(spec))).toEqual(spec);
     expect(chartLink("https://x.test", { spec, index: "a|b:1" })).toMatch(/^https:\/\/x\.test\/\?i=a%7Cb:1&chart=[\w-]+$/);
     expect(JSON.stringify(makeChart(view, spec as never).chart)).toBe(JSON.stringify({ ...c.charts[0], spec: undefined }));
+  });
+
+  it("keeps a chart's recipe within what its link accepts", async () => {
+    const c = ctx();
+    await runTool(c, "make_chart", { type: "bar", metric: "index", top: 50, title: "Long title ".repeat(13) });
+    expect(await chartFromLink(encodeIndex(config), encodeSpec(c.charts[0].spec!), FINISHED_DAY)).toHaveProperty("chart");
+  });
+
+  it("reports only the models a chart draws", () => {
+    const r = makeChart(view, { type: "effort_lines", metric: "index", labs: ["OpenAI", "Anthropic", "Google"], top: 30 });
+    expect((r.shown as { model: string }[]).map((x) => x.model)).toEqual(r.chart?.kind === "lines" && r.chart.lines.map((l) => l.label));
+  });
+
+  it("keeps two benchmarks with one short name apart", () => {
+    const t = queryData(view, { metrics: ["aa-gpqa-diamond", "epoch-gpqa-diamond"], top: 4 }) as { metrics: { name: string }[]; rows: Record<string, unknown>[] };
+    expect(t.metrics.map((m) => m.name)).toEqual(["GPQA Diamond (aa-gpqa-diamond)", "GPQA Diamond (epoch-gpqa-diamond)"]);
+    expect(t.metrics.every((m) => m.name in t.rows[0])).toBe(true);
+  });
+
+  it("names an unknown lab or effort rather than answering without it", () => {
+    expect((queryData(view, { metrics: ["index"], labs: ["OpenAI", "Foolab"], top: 3 }) as { note: string }).note).toContain("Foolab");
+    expect(makeChart(view, { type: "effort_delta", metric: "index", from_effort: "turbo" }).error).toContain("turbo");
+    expect(makeChart(view, { type: "effort_delta", metric: "index", from_effort: "extra-high" }).chart?.title).toContain("max minus xhigh");
+  });
+
+  it("means the best-ranked model by a family name in every tool", async () => {
+    const best = [...view.bestRank.keys()].map((id) => snapshot.models.find((m) => m.id === id)!).find((m) => m.name.includes("Opus"))!;
+    expect(await runTool(ctx(), "explain_model", { model: "Opus" })).toEqual(await runTool(ctx(), "explain_model", { model: best.id }));
+    expect(await runTool(ctx(), "find_benchmarks", { model: "Opus", direction: "weak" })).toEqual(await runTool(ctx(), "find_benchmarks", { model: best.id, direction: "weak" }));
+    expect(await runTool(ctx(), "solve_edit", { moves: [{ model: "Opus", below: best.id, above: "Nonsense" }] })).toEqual({ error: "Unknown model: Nonsense" });
+  });
+
+  it("gives a benchmark pinned at 100% the whole mix", async () => {
+    const c = ctx();
+    await runTool(c, "propose", { weights: {}, pin: { "deepswe-1.1": 100 }, summary: "x", fresh: true });
+    expect(Object.keys(c.proposal!.weights)).toEqual(["deepswe-1.1"]);
+  });
+
+  it("keeps older versions hidden when it hides a lab", async () => {
+    const c = ctx(), older = computeIndex(snapshot, { ...config, variants: "all" }, PAGE_VIEW).autoHidden;
+    expect(older.length).toBeGreaterThan(0);
+    await runTool(c, "set_models", { mode: "hide", labs: ["google"] });
+    expect(c.visibility?.excludeModels).toEqual(expect.arrayContaining(older));
   });
 
   it("filters to open or closed weights", () => {

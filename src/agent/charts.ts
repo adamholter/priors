@@ -4,7 +4,7 @@
  */
 import type { AnswerChart, AnswerMark, AnswerMetric } from "../lib/answer-chart";
 import { byEffort, resolveMetric, type DataView, type Metric } from "./data";
-import { EFFORTS } from "./resolve";
+import { EFFORTS, resolveEffort } from "./resolve";
 import type { RankedVariant } from "../engine";
 
 type Efforts = "best" | "all" | string[];
@@ -12,12 +12,11 @@ export type DataArgs = { labs?: string[]; metrics?: string[]; metric?: string; x
   /** "page": rank as the site's list does (older versions of a newer model left out). Set by the MCP server, carried in chart links. */
   view?: "page" };
 
-const EFFORT_ALIAS: Record<string, string> = { "extra high": "xhigh", "x-high": "xhigh", maximum: "max", med: "medium" };
 const effortList = (e: unknown): Efforts | undefined => {
   if (e === "best" || e === "all") return e;
   if (!Array.isArray(e) || !e.length) return undefined;
   // Only real effort names: these become chart series names shown to the user.
-  const list = e.map((x) => EFFORT_ALIAS[String(x).toLowerCase()] ?? String(x).toLowerCase()).filter((x) => x === "best" || x === "all" || (EFFORTS as readonly string[]).includes(x));
+  const list = e.map((x) => { const w = String(x).toLowerCase(); return w === "best" || w === "all" ? w : resolveEffort(w); }).filter((x): x is string => !!x);
   if (!list.length) return undefined;
   return list.length === 1 && (list[0] === "best" || list[0] === "all") ? (list[0] as "best" | "all") : list;
 };
@@ -32,21 +31,23 @@ export function clean(args: DataArgs): DataArgs {
   return out as DataArgs;
 }
 const SPEC_KEYS: (keyof DataArgs)[] = ["weights", "labs", "metrics", "metric", "x_metric", "models", "variants", "top", "efforts", "from_effort", "to_effort", "delta", "type", "title", "view"];
-/** The recipe that redraws a chart from the data (a deep link carries it): only the known fields, nothing else the model sent. */
+/** The recipe that redraws a chart from the data (a deep link carries it): only the known fields, nothing else the model sent, within the sizes link-chart.ts accepts. */
 export function specOf(args: DataArgs): DataArgs {
   const c = clean(args) as Record<string, unknown>;
-  return Object.fromEntries(SPEC_KEYS.filter((k) => c[k] !== undefined).map((k) => [k, c[k]])) as DataArgs;
+  const fit = (k: string, v: unknown): unknown => k === "top" ? Math.min(40, Math.max(1, Math.floor(Number(v)))) : Array.isArray(v) ? v.slice(0, 40).map((x) => fit("", x)) : typeof v === "string" ? v.slice(0, k === "title" ? 120 : k === "from_effort" || k === "to_effort" ? 20 : 80) : v;
+  return Object.fromEntries(SPEC_KEYS.filter((k) => c[k] !== undefined).map((k) => [k, fit(k, c[k])])) as DataArgs;
 }
 const weightsOf = (a: DataArgs): "open" | "closed" | undefined => (a.weights === "open" || a.weights === "closed" ? a.weights : undefined);
-const effortWord = (e: string) => { const w = EFFORT_ALIAS[e.toLowerCase()] ?? e.toLowerCase(); return (EFFORTS as readonly string[]).includes(w) ? w : "max"; };
 const am = (m: Metric): AnswerMetric => ({ name: m.name, unit: m.unit, better: m.better, ...(m.log ? { log: true } : {}) });
 const label = (r: RankedVariant, withEffort: boolean) => withEffort && r.variant.effort !== "default" ? `${r.model.name} ${r.variant.effort}` : r.model.name;
 const round = (v: number) => +v.toPrecision(4);
+/** Two benchmarks can share a short name ("GPQA Diamond"); a repeated one carries its id, so neither's values replace the other's. */
+const distinct = (list: Metric[]) => list.map((m) => (m.benchmarkId && list.some((x) => x.name === m.name && x.key !== m.key) ? { ...m, name: `${m.name} (${m.benchmarkId})` } : m));
 
 function metricsOf(view: DataView, names: string[]): { metrics: Metric[]; unknown: string[] } {
   const metrics: Metric[] = [], unknown: string[] = [];
   for (const n of names) { const m = resolveMetric(view.snapshot, n); if (m) metrics.push(m); else unknown.push(n); }
-  return { metrics, unknown };
+  return { metrics: distinct(metrics), unknown };
 }
 
 /** A table of values: rows per model (or per model and effort) for one or more metrics. */
@@ -107,14 +108,16 @@ export function makeChart(view: DataView, raw: DataArgs): { chart?: AnswerChart;
     const kept = marks.filter((m) => m.values.filter((v) => v != null).length >= (type === "effort_lines" ? 2 : 1));
     const missing = [...notFound(p), ...marks.filter((m) => !kept.includes(m)).map((m) => `${m.label} (fewer than ${type === "effort_lines" ? 2 : 1} measured efforts)`)];
     if (!kept.length) return { error: `None of those models has ${metric.name} at ${type === "effort_lines" ? "two or more efforts" : xs.join(" or ")}.`, missing };
+    const drawn = kept.slice(0, type === "effort_lines" ? 10 : 16);
     const chart: AnswerChart = type === "effort_lines"
-      ? { kind: "lines", title: args.title ?? `${metric.name} by reasoning effort`, metric: am(metric), x: xs, lines: kept.slice(0, 10) }
-      : { kind: "grouped", title: args.title ?? `${metric.name}: ${xs.join(" vs ")}`, metric: am(metric), series: xs, groups: kept.slice(0, 16) };
-    return { chart, shown: kept.map((m) => ({ model: m.label, ...Object.fromEntries(xs.map((e, i) => [e, m.values[i] == null ? null : round(m.values[i]!)])) })), missing };
+      ? { kind: "lines", title: args.title ?? `${metric.name} by reasoning effort`, metric: am(metric), x: xs, lines: drawn }
+      : { kind: "grouped", title: args.title ?? `${metric.name}: ${xs.join(" vs ")}`, metric: am(metric), series: xs, groups: drawn };
+    return { chart, shown: drawn.map((m) => ({ model: m.label, ...Object.fromEntries(xs.map((e, i) => [e, m.values[i] == null ? null : round(m.values[i]!)])) })), missing };
   }
 
   if (type === "effort_delta") {
-    const from = effortWord(args.from_effort ?? "xhigh"), to = effortWord(args.to_effort ?? "max"), pct = args.delta === "percent";
+    const from = resolveEffort(args.from_effort ?? "xhigh"), to = resolveEffort(args.to_effort ?? "max"), pct = args.delta === "percent";
+    if (!from || !to) return { error: `Unknown effort: ${from ? args.to_effort : args.from_effort}. Use ${EFFORTS.join(", ")}.` };
     const p = view.pick(args.models, args.top ?? (args.labs ? undefined : 15), [from, to], args.labs, weightsOf(args));
     const byModel = new Map<string, { a?: number; b?: number; r: RankedVariant }>();
     for (const r of p.rows) { const v = view.value(metric, r), e = byModel.get(r.model.id) ?? { r }; if (v != null) { if (r.variant.effort === from) e.a = v; if (r.variant.effort === to) e.b = v; } byModel.set(r.model.id, e); }
@@ -123,20 +126,21 @@ export function makeChart(view: DataView, raw: DataArgs): { chart?: AnswerChart;
     items.sort((a, b) => b.value - a.value);
     if (!items.length) return { error: `No model in that set has ${metric.name} at both ${from} and ${to}.`, missing };
     const chart: AnswerChart = { kind: "bar", title: args.title ?? `${metric.name}: ${to} minus ${from}${pct ? " (%)" : ""}`, metric: { name: `${metric.name}, ${to} − ${from}`, unit: pct ? "%" : metric.unit, better: metric.better }, items: items.slice(0, 24).map((i) => ({ label: i.label, modelId: i.modelId, labId: i.labId, color: i.color, value: i.value })) };
-    return { chart, shown: items.map((i) => ({ model: i.label, [from]: round(i.from), [to]: round(i.to), change: round(i.value) })), missing };
+    return { chart, shown: items.slice(0, 24).map((i) => ({ model: i.label, [from]: round(i.from), [to]: round(i.to), change: round(i.value) })), missing };
   }
 
   if (type === "scatter") {
-    const x = resolveMetric(view.snapshot, args.x_metric ?? "cost");
-    if (!x) return { error: `Unknown x metric: ${args.x_metric}.` };
+    const across = resolveMetric(view.snapshot, args.x_metric ?? "cost");
+    if (!across) return { error: `Unknown x metric: ${args.x_metric}.` };
+    const [x, y] = distinct([across, metric]);
     const p = choose(args.top ?? (args.labs || args.models?.length ? undefined : 20), "best"), withEffort = exact || (efforts !== undefined && efforts !== "best");
-    const all = p.rows.map((r) => ({ ...mark(r, withEffort), x: view.value(x, r), y: view.value(metric, r) }));
+    const all = p.rows.map((r) => ({ ...mark(r, withEffort), x: view.value(x, r), y: view.value(y, r) }));
     const points = all.filter((q): q is AnswerMark & { x: number; y: number } => q.x != null && q.y != null);
     // A model without both values is named, never dropped silently (Artificial Analysis prices only models on its current index).
-    const missing = [...notFound(p), ...all.filter((q) => q.x == null || q.y == null).map((q) => `${q.label} (no ${[q.x == null && x.name, q.y == null && metric.name].filter(Boolean).join(" or ")})`)];
-    if (points.length < 2) return { error: `Too few models have both ${x.name} and ${metric.name}.`, missing };
-    const chart: AnswerChart = { kind: "scatter", title: args.title ?? `${metric.name} vs ${x.name}`, x: am(x), y: am(metric), points: points.slice(0, 40) };
-    return { chart, shown: chart.points.map((q) => ({ model: q.label, [x.name]: round(q.x), [metric.name]: round(q.y) })), missing };
+    const missing = [...notFound(p), ...all.filter((q) => q.x == null || q.y == null).map((q) => `${q.label} (no ${[q.x == null && x.name, q.y == null && y.name].filter(Boolean).join(" or ")})`)];
+    if (points.length < 2) return { error: `Too few models have both ${x.name} and ${y.name}.`, missing };
+    const chart: AnswerChart = { kind: "scatter", title: args.title ?? `${y.name} vs ${x.name}`, x: am(x), y: am(y), points: points.slice(0, 40) };
+    return { chart, shown: chart.points.map((q) => ({ model: q.label, [x.name]: round(q.x), [y.name]: round(q.y) })), missing };
   }
   return { error: `Unknown chart type ${type}.` };
 }
