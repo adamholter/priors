@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { churn, distance, movePairs, pairGap, toShares, toWeights } from "./solver";
+import type { Snapshot } from "../data/types";
+import { defaultConfig } from "../engine";
+import { benchmarksFor, churn, distance, movePairs, pairGap, toShares, toWeights } from "./solver";
 
 describe("mix solver primitives", () => {
   it("measures weight moved as half the L1 distance of shares", () => {
@@ -23,5 +25,14 @@ describe("mix solver primitives", () => {
     expect(churn(["a", "b", "c"], ["a", "b", "c"], new Set())).toBe(0);
     expect(churn(["a", "b", "c", "d"], ["b", "a", "c", "d"], new Set())).toBeGreaterThan(churn(["a", "b", "c", "d"], ["a", "b", "d", "c"], new Set()));
     expect(churn(["a", "b", "c"], ["b", "c", "a"], new Set(["a"]))).toBe(0);
+  });
+  it("reads a merged page's own imports when the plain snapshot or another page was searched first", () => {
+    const models = ["a", "b", "c", "d", "e", "f"], bench = (id: string) => ({ id, name: id, category: "coding", unit: "percent", higherIsBetter: true, sourceId: "x", url: "", description: "" });
+    const rows = (id: string, top: number) => models.map((m, i) => ({ benchmarkId: id, variantId: `${m}@default`, value: Math.abs(top - i * 10), observedAt: "2026-12-24", sourceUrl: "" }));
+    const plain = { version: 1, date: "2026-12-24", generatedAt: "same", labs: [{ id: "lab", name: "Lab", color: "#000" }], series: [], sources: [], models: models.map((id) => ({ id, name: id, labId: "lab", kind: "llm", aliases: [] })), variants: models.map((id) => ({ id: `${id}@default`, modelId: id, effort: "default" })), benchmarks: [bench("base")], observations: rows("base", 90) } as unknown as Snapshot;
+    const page = (top: number) => ({ ...plain, benchmarks: [...plain.benchmarks, bench("house")], observations: [...plain.observations, ...rows("house", top)] }) as Snapshot;
+    const config = { ...defaultConfig(plain), weights: { base: 1 }, required: [], releasedAfter: "" };
+    const house = (s: Snapshot) => benchmarksFor(s, config, "a", "strong").find((b) => b.id === "house")?.modelValue;
+    expect([house(plain), house(page(80)), house(page(50))]).toEqual([undefined, 80, 50]);
   });
 });

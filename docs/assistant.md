@@ -49,7 +49,7 @@ Results on 2026-11-17 (snapshot as pinned, 39 cases; budget cap now counts actua
 
 - Moves are pairwise against models from the original order, so a newly ranked model cannot satisfy a "drop".
 - It minimizes weight moved, rank churn (new top-20 entrants are penalized) and mix complexity (few benchmarks, even shares, a soft 5 to 40% band; never hard caps).
-- A fast surrogate (single-benchmark engine columns) screens candidates; the exact engine verifies.
+- A fast surrogate (single-benchmark engine columns) screens candidates; the exact engine verifies. Its columns are cached per snapshot object: a snapshot with a page's imports merged in has the same date and version as the plain one but its own scores.
 - Excluding a benchmark excludes its mirrors and versions (`withFamilies`).
 - Auto-adds skip price, speed, arena, vision and creative boards.
 
