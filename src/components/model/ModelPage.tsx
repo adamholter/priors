@@ -22,6 +22,7 @@ import { ModelHeader } from "./ModelHeader";
 import { ModelOverview } from "./ModelOverview";
 import { ModelRun } from "./ModelRun";
 import { ModelPanel, ModelTabBar } from "./ModelTabs";
+import type { useBenchmarkInfo } from "./use-benchmark-info";
 import "./model-page.css";
 
 interface Props {
@@ -38,13 +39,13 @@ interface Props {
   onMenu: (open: boolean) => void;
   /** The chosen ranking is still downloading, or could not. */
   pending: boolean; error: string; retry: () => void;
-  /** `null` while on-demand benchmark details are loading. */
-  infoSnapshot: Snapshot | null; info: string | null; onInfo: (id: string | null) => void;
+  /** The dataset behind a benchmark's popup, or `null` on a page without one: `about` then has what the server sent for it. */
+  infoSnapshot: Snapshot | null; about: ReturnType<typeof useBenchmarkInfo>; info: string | null; onInfo: (id: string | null) => void;
   probe: ReactNode;
 }
 
 /** A model's header over four tabs: overview, benchmarks, effort and cost, and where to run it. */
-export function ModelPage({ view, summary, links, availability, initialTab, othersUrl, options, current, onPick, ranks, own, onMenu, pending, error, retry, infoSnapshot, info, onInfo, probe }: Props) {
+export function ModelPage({ view, summary, links, availability, initialTab, othersUrl, options, current, onPick, ranks, own, onMenu, pending, error, retry, infoSnapshot, about, info, onInfo, probe }: Props) {
   const { model, lab, mine, field, cost } = view;
   const pal = useChartPalette();
   const labC = markColor(lab?.color ?? "#2F4FB0", pal, lab?.id);
@@ -106,7 +107,7 @@ export function ModelPage({ view, summary, links, availability, initialTab, othe
           </ModelPanel>
         </div>
       </BestEffortContext.Provider>
-      <BenchmarkInfo snapshot={infoSnapshot} benchmarkId={info} onClose={() => onInfo(null)} />
+      <BenchmarkInfo snapshot={infoSnapshot} loaded={about.info} failed={about.failed} onRetry={about.retry} benchmarkId={info} onClose={() => onInfo(null)} />
       <SiteFooter />
     </main>
   );
