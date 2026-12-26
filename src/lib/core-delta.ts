@@ -52,8 +52,8 @@ export function applyDelta(a: string, { text, at, length }: Pick<CoreDelta, "tex
 }
 
 /** SHA-256 in hex, in a browser and in Node. */
-export async function coreHash(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+export async function coreHash(data: string | Uint8Array<ArrayBuffer>): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", typeof data === "string" ? new TextEncoder().encode(data) : data);
   return Array.from(new Uint8Array(digest), (x) => x.toString(16).padStart(2, "0")).join("");
 }
 /** The answer for a browser that already has the dataset: all of it is a copy. */
