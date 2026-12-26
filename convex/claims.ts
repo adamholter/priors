@@ -33,7 +33,8 @@ export async function grantIfAllowed(ctx: MutationCtx, r: Doc<"requests">): Prom
 }
 const claimRow = async (ctx: QueryCtx, r: Doc<"requests">) => ({
   id: r._id, benchmarkId: r.benchmarkId!, contact: r.contact ?? "", text: r.text, url: r.url ?? null, code: r.code ?? null, proofAt: r.proofAt ?? null,
-  sentBy: (await senderOf(ctx, r))?.handle ?? null, createdAt: r.createdAt, status: r.status, outcome: r.outcome ?? null, review: r.review ?? null,
+  // A removal (`noteRevoked`) has no sender: it names the page that lost access.
+  sentBy: (await senderOf(ctx, r))?.handle ?? (r.client?.startsWith("removed:") ? r.handle ?? null : null), createdAt: r.createdAt, status: r.status, outcome: r.outcome ?? null, review: r.review ?? null,
 });
 const recentClaims = async (ctx: QueryCtx) => (await ctx.db.query("requests").withIndex("by_created").order("desc").take(2000)).filter((r) => r.kind === "claim" && r.benchmarkId);
 

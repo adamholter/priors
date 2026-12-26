@@ -85,6 +85,15 @@ describe("tools over the real snapshot", () => {
     expect((back.result as { index: { weights: Record<string, number> } }).index.weights).toEqual({ simplebench: 2, "arc-agi-3": 1 });
     expect(encoded).toContain("simplebench:2");
   });
+  it("reads a link whose index name holds a % or a |", async () => {
+    for (const name of ["Top 50% coding", "Code | agents"]) {
+      const l = await callTool("index_link", { index: { name, weights: { simplebench: 1 } } }, env);
+      const back = await callTool("decode_index_link", { link: (l as { result: { builder: string } }).result.builder }, env);
+      expect(back).toMatchObject({ ok: true, result: { index: { name, weights: { simplebench: 1 } } } });
+      const { encoded } = (l as { result: { encoded: string } }).result;
+      for (const index of [encoded, encodeURIComponent(encoded)]) expect(await callTool("get_mix", { index }, env), index).toMatchObject({ ok: true });
+    }
+  });
 });
 
 /** A fresh agent asked for a time-vs-score Pareto got a different model set from each tool and no reasons for who was missing. */
