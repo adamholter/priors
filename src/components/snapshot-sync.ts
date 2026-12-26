@@ -1,11 +1,10 @@
 import { readCoreSnapshot } from "@/data/packed-snapshot";
 import type { Snapshot } from "@/data/types";
+import { CHANNEL, CORE, heldCore, readCore } from "./core-store";
 import { cachedCoreSnapshot, FRESH_MS, nextOrder, rememberSnapshot } from "./snapshot-cache";
 
 export { cachedCoreSnapshot, rememberSnapshot };
 
-const CORE = "/api/snapshot?view=core&packed=2";
-const CHANNEL = "priors:core-p2";
 type Meta = { generatedAt: string; refreshing: boolean; canRefresh: boolean };
 const pending = new Map<string, Promise<Snapshot>>();
 let checking: Promise<Meta> | undefined;
@@ -21,35 +20,27 @@ function metadata() {
 }
 
 // Store one public packed response across tabs. Only reuse it after the server confirms the version.
-async function update(version: string, cache?: Cache) {
-  const hit = await cache?.match(CORE).catch(() => undefined);
+async function update(version: string, shared = false) {
+  const hit = shared ? await heldCore() : undefined;
   if (hit?.headers.get("X-Priors-Version") === version && Date.now() - Number(hit.headers.get("X-Priors-Time")) < FRESH_MS) {
     const snapshot = await readCoreSnapshot(hit).catch(() => null);
     if (snapshot?.generatedAt === version) return snapshot;
   }
-  const response = await fetch(CORE + "&version=" + encodeURIComponent(version), { cache: "no-store", signal: AbortSignal.timeout(60000) });
+  const address = CORE + "&version=" + encodeURIComponent(version), signal = AbortSignal.timeout(60000);
+  const response = await fetch(address, { cache: "no-store", signal });
   if (!response.ok) throw Error("Snapshot update failed");
-  const copy = cache && response.clone();
-  const snapshot = await readCoreSnapshot(response);
+  const snapshot = await readCore(response, address, { signal, now: shared });
   if (snapshot.generatedAt !== version) throw Error("Snapshot version mismatch");
-  if (cache && copy) {
-    const stored = new Response(copy.body, { headers: { "X-Priors-Version": version, "X-Priors-Time": String(Date.now()), "Content-Type": "application/json" } });
-    await cache.put(CORE, stored).catch(() => {});
-  }
   return snapshot;
 }
 
 async function coordinatedUpdate(version: string) {
-  let cache: Cache | undefined;
-  try {
-    if (navigator.locks) cache = await window.caches.open(CHANNEL);
-  } catch { /* Private browsing or a restricted origin. */ }
-  if (!cache) return update(version);
+  if (!navigator.locks) return update(version);
   let acquired = false;
   try {
     return await navigator.locks.request(CHANNEL, { signal: AbortSignal.timeout(65000) }, () => {
       acquired = true;
-      return update(version, cache);
+      return update(version, true);
     });
   } catch (error) {
     if (acquired) throw error;
@@ -65,9 +56,9 @@ async function fetchInitial() {
     usedPreload = href;
     const response = await fetch(href);
     // 409: newer data was published after this HTML was made.
-    if (response.status !== 409) return response;
+    if (response.status !== 409) return { response, address: href };
   }
-  return fetch(CORE);
+  return { response: await fetch(CORE), address: CORE };
 }
 
 export function loadCoreSnapshot(version = ""): Promise<Snapshot> {
@@ -76,9 +67,9 @@ export function loadCoreSnapshot(version = ""): Promise<Snapshot> {
   const existing = pending.get(version);
   if (existing) return existing;
   const order = nextOrder();
-  const request = version ? coordinatedUpdate(version) : fetchInitial().then(r => {
-    if (!r.ok) throw Error("Could not load benchmark data.");
-    return readCoreSnapshot(r);
+  const request = version ? coordinatedUpdate(version) : fetchInitial().then(({ response, address }) => {
+    if (!response.ok) throw Error("Could not load benchmark data.");
+    return readCore(response, address);
   });
   const result = request.then(snapshot => rememberSnapshot(snapshot, order)).finally(() => pending.delete(version));
   pending.set(version, result);

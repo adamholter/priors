@@ -783,6 +783,14 @@ describe("publishing the live branch", () => {
       expect(sent).toEqual([{ version: "v1", repaired: true, date: core.date, generatedAt: core.generatedAt }, undefined]);
       put("data/snapshots/latest.json.gz", "day six");
       later = pub.publishLive("2026-12-06", { workTree: work, core, now: Date.parse("2026-12-06T14:00:00Z") });
+      // What changed since earlier datasets is published with the dataset, named in the pointer, and replaced by the next publish's.
+      const withDelta = (from: string, at: string) => pub.publishLive("2026-12-06", { workTree: work, core: { ...core, bytes: Buffer.from(at), deltas: [{ from, bytes: Buffer.from(from) }] }, now: Date.parse(at) }).sha;
+      withDelta("a".repeat(12), "2026-12-06T15:00:00Z");
+      await pub.pointSite(withDelta("b".repeat(12), "2026-12-06T16:00:00Z"));
+      expect(tree("data-live").filter((f) => f.startsWith("core-deltas/"))).toEqual([`core-deltas/${"b".repeat(12)}.json.gz`]);
+      expect(sent.at(-1)).toMatchObject({ deltas: ["b".repeat(12)] });
+      later = pub.publishLive("2026-12-06", { workTree: work, core, now: Date.parse("2026-12-06T17:00:00Z") });
+      expect(tree("data-live").some((f) => f.startsWith("core-deltas/"))).toBe(false);
       // One commit, no history.
       expect(execFileSync("git", ["--git-dir", remote, "rev-list", "--count", "data-live"], { encoding: "utf8" }).trim()).toBe("1");
       // A checkout that lost its data files gets them back from what was published.
