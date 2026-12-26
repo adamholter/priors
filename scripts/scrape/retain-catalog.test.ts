@@ -40,6 +40,17 @@ describe("partial scrape catalog retention", () => {
   });
 });
 
+describe("carried names with nothing under them", () => {
+  const ghost: Model = { id: "claude-opus-99", name: "Opus 99", labId: "anthropic", kind: "llm", reasoning: true, aliases: ["opus 99"] };
+  it("drops a carried model with no release date, configuration or rows, and keeps one with a source record", () => {
+    const r = retainCatalog({ models: [model, ghost], variants: [variant] }, { models: [], variants: [], observations: [] });
+    expect(r.models.map((m) => m.id)).toEqual([model.id]);
+  });
+  it("keeps a model this run lists, even before it has a row", () => {
+    expect(retainCatalog({ models: [], variants: [] }, { models: [ghost], variants: [], observations: [] }).models).toHaveLength(1);
+  });
+});
+
 describe("labels that moved to another model", () => {
   const lab = { labId: "thinking-machines", kind: "llm", reasoning: true } as const;
   const inkling: Model = { id: "inkling", name: "Inkling", ...lab, aliases: ["inkling", "inkling 2 small"] };
@@ -58,7 +69,7 @@ describe("labels that moved to another model", () => {
     expect(r.variants.map((v) => v.id)).toEqual(["inkling@max", "inkling-2-small@default"]);
   });
   it("keeps a retained model that still has rows, or whose labels are still its own", () => {
-    const old: Model = { id: "claude-opus-4.1", name: "Opus 4.1", labId: "anthropic", kind: "llm", reasoning: true, aliases: ["claude opus 4.1"] };
+    const old: Model = { id: "claude-opus-4.1", name: "Opus 4.1", labId: "anthropic", kind: "llm", reasoning: true, releaseDate: "2025-08-05", aliases: ["claude opus 4.1"] };
     const r = retainCatalog({ models: [old, orphan], variants: [orphanVariant] }, { models: [wonderFull], variants: [], observations: [{ variantId: orphanVariant.id }] });
     expect(r.models.map((m) => m.id).sort()).toEqual(["aa-muse-wonder-full", "claude-opus-4.1", "vals-model-21b3"]);
   });

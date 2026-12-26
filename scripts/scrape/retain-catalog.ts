@@ -57,7 +57,10 @@ export function retainCatalog(previous: { models: Model[]; variants: Variant[] }
     && ![...variants.values()].some((v) => v.modelId === m.id && observed.has(v.id))).map((m) => m.id));
   const kept = [...variants.values()].filter((v) => !gone.has(v.modelId) && (!observed || fresh.has(v.id) || observed.has(v.id)
     || (v.sourceModel || v.sourceModels?.length || v.configuration) && !(v.sourceModel && movedTo(v.sourceModel.name, v.modelId) && movedTo(v.sourceModel.slug, v.modelId))));
-  return { models: [...models.values()].filter((m) => !gone.has(m.id)), variants: kept };
+  // A carried name with nothing under it, no release date, configuration or row, is only a label some board once printed ("Opus 99"): it would
+  // have an empty page and pass for the newest version of its line.
+  const filled = new Set(kept.map((v) => v.modelId));
+  return { models: [...models.values()].filter((m) => !gone.has(m.id) && (!observed || !!m.releaseDate || live.has(m.id) || filled.has(m.id))), variants: kept };
 }
 
 /**
