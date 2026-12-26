@@ -13,6 +13,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import type { PackedDelta } from "./core-history";
 import { cacheDir } from "./source-cache";
 
 const LIVE = () => process.env.PRIORS_LIVE_BRANCH ?? "data-live";
@@ -70,7 +71,7 @@ export interface PublishOut { sha: string; changed: boolean; files: string[]; by
  * and the intro cards, over whatever the branch held, less dated files older than three days. Pushes only when the
  * tree differs from what is live. Throws when the push fails after three tries.
  */
-export function publishLive(date: string, opts: { core?: { version: string; repaired?: boolean; bytes: Buffer; date: string; generatedAt: string }; libraryBuiltAt?: number; workTree?: string; now?: number } = {}): PublishOut {
+export function publishLive(date: string, opts: { core?: { version: string; repaired?: boolean; bytes: Buffer; date: string; generatedAt: string; hash?: string; deltas?: PackedDelta[] }; libraryBuiltAt?: number; workTree?: string; now?: number } = {}): PublishOut {
   const t0 = Date.now(), cwd = opts.workTree ?? process.cwd(), now = opts.now ?? Date.now();
   ensureLiveRepo();
   const prev = liveSha();
@@ -86,19 +87,20 @@ export function publishLive(date: string, opts: { core?: { version: string; repa
     if (opts.core) {
       paths.push("data/snapshots/latest.core-p2.json.gz");
       shas.push(git(["hash-object", "-w", "--stdin"], { input: opts.core.bytes }));
+      for (const d of opts.core.deltas ?? []) { paths.push(`core-deltas/${d.from}.json.gz`); shas.push(git(["hash-object", "-w", "--stdin"], { input: d.bytes })); }
     }
     const info = paths.map((p, i) => `100644 ${shas[i]}\t${p}`);
     if (opts.core) {
-      const meta = JSON.stringify({ latest: shas[0], version: opts.core.version, repaired: opts.core.repaired, date: opts.core.date, generatedAt: opts.core.generatedAt });
+      const meta = JSON.stringify({ latest: shas[0], version: opts.core.version, repaired: opts.core.repaired, date: opts.core.date, generatedAt: opts.core.generatedAt, hash: opts.core.hash, ...(opts.core.deltas?.length && { deltas: opts.core.deltas.map((d) => d.from) }) });
       info.push(`100644 ${git(["hash-object", "-w", "--stdin"], { input: meta })}\tcore-p2-meta`);
     }
     // This branch is not the app: tell Vercel never to build it.
     info.push(`100644 ${git(["hash-object", "-w", "--stdin"], { input: '{ "ignoreCommand": "exit 0", "git": { "deploymentEnabled": false } }\n' })}\tvercel.json`);
     if (opts.libraryBuiltAt) info.push(`100644 ${git(["hash-object", "-w", "--stdin"], { input: `${opts.libraryBuiltAt}\n` })}\tlibrary-built-at`);
-    // Out: dated files past the cutoff, and intro cards the checkout no longer has.
+    // Out: dated files past the cutoff, differences to an older dataset, and intro cards the checkout no longer has.
     const cutoff = new Date(now - KEEP_DAYS * 86_400_000).toISOString().slice(0, 10);
     const had = git(["ls-files"], { env }).split("\n").filter(Boolean);
-    const gone = had.filter((p) => { const d = p.match(/^data\/snapshots\/(\d{4}-\d{2}-\d{2})[.]/)?.[1]; return (d && d < cutoff) || (p.startsWith("public/intro/") && intro.length > 0 && !intro.includes(p)); });
+    const gone = had.filter((p) => { const d = p.match(/^data\/snapshots\/(\d{4}-\d{2}-\d{2})[.]/)?.[1]; return (d && d < cutoff) || (p.startsWith("core-deltas/") && !paths.includes(p)) || (p.startsWith("public/intro/") && intro.length > 0 && !intro.includes(p)); });
     git(["update-index", "--add", "--index-info"], { env, input: [...gone.map((p) => `0 0000000000000000000000000000000000000000\t${p}`), ...info].join("\n") + "\n" });
     const tree = git(["write-tree"], { env });
     if (prev && tree === git(["rev-parse", `${prev}^{tree}`])) return { sha: prev, changed: false, files: [], bytes: 0, ms: Date.now() - t0 };
@@ -170,7 +172,7 @@ export async function pointSite(sha: string, published: string = new Date().toIS
   // Older publishers preserve unknown files. Only advertise a core built from this exact latest blob.
   const raw = tryGit(["show", sha + ":core-p2-meta"]);
   const meta = raw && JSON.parse(raw);
-  const coreP2 = meta && meta.latest === tryGit(["rev-parse", sha + ":data/snapshots/latest.json.gz"]) ? { version: meta.version, repaired: meta.repaired, date: meta.date, generatedAt: meta.generatedAt } : undefined;
+  const coreP2 = meta && meta.latest === tryGit(["rev-parse", sha + ":data/snapshots/latest.json.gz"]) ? { version: meta.version, repaired: meta.repaired, date: meta.date, generatedAt: meta.generatedAt, hash: meta.hash, deltas: meta.deltas } : undefined;
   await writeConfigItem("dataLive", { sha, published, coreP2, checked: new Date().toISOString() });
 }
 /** Drops the CDN's copies of every answer made from the live data (src/lib/data-cache-tag.ts). */

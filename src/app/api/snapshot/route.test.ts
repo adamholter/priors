@@ -21,7 +21,7 @@ describe("core snapshot responses", () => {
   beforeEach(() => { vi.clearAllMocks(); });
   it("uses the live version before downloading bytes and rechecks the fallback version", async () => {
     const s = snapshot(45), body = vi.fn(async (): Promise<ArrayBuffer | null> => new TextEncoder().encode("packed").buffer);
-    vi.mocked(liveCore).mockResolvedValue({ date: s.date, generatedAt: s.generatedAt, body });
+    vi.mocked(liveCore).mockResolvedValue({ date: s.date, generatedAt: s.generatedAt, body, delta: async () => null });
     try {
       expect((await read("packed=2", `"${s.generatedAt}-p2-dev"`)).status).toBe(304);
       expect(await (await GET(new Request("https://test.local/api/snapshot?view=meta"))).json()).toMatchObject({ generatedAt: s.generatedAt });
@@ -34,6 +34,22 @@ describe("core snapshot responses", () => {
       vi.mocked(loadSnapshot).mockResolvedValue({ ...s, generatedAt: "older" });
       expect((await read("packed=2&version=" + s.generatedAt)).status).toBe(409);
       expect(await (await read()).json()).toMatchObject({ snapshot: { generatedAt: "older" } });
+    } finally { vi.mocked(liveCore).mockResolvedValue(null); }
+  });
+
+  it("sends only what changed to a browser that names the dataset it has, and the whole one when there is no difference for it", async () => {
+    const s = snapshot(45), hash = "c".repeat(64), body = vi.fn(async () => new TextEncoder().encode("whole").buffer as ArrayBuffer);
+    vi.mocked(liveCore).mockResolvedValue({ date: s.date, generatedAt: s.generatedAt, hash, body, delta: async (from) => (from === "a".repeat(12) ? "changes" : null) });
+    try {
+      const from = (await read(`packed=2&held=${"a".repeat(12)}`)), same = await read(`packed=2&held=${"c".repeat(12)}`);
+      expect([from.headers.get("x-priors-from"), await from.text()]).toEqual(["a".repeat(12), "changes"]);
+      expect(await same.json()).toMatchObject({ to: hash, text: [""] });
+      expect(body).not.toHaveBeenCalled();
+      const unknown = await read(`packed=2&held=${"b".repeat(12)}`), whole = await read();
+      expect([unknown.headers.get("x-priors-from"), await unknown.text()]).toEqual([null, "whole"]);
+      // A stored answer is only confirmed for the same starting dataset.
+      expect(new Set([from, same, unknown, whole].map((r) => r.headers.get("etag"))).size).toBe(4);
+      expect((await read(`packed=2&version=old&held=${"a".repeat(12)}`)).status).not.toBe(200);
     } finally { vi.mocked(liveCore).mockResolvedValue(null); }
   });
 

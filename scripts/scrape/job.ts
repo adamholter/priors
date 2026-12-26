@@ -347,8 +347,16 @@ export async function runJob(o: JobOptions = {}): Promise<{ exit: number; ledger
         // Lets the site skip the repair. Proven on the finished file, and only by a bundle made from the code that `version` names.
         const repaired = (!code || code.core === version) && isRepaired(gunzipSync(file).toString("utf8"));
         if (!repaired) say("identity repair still changes the published snapshot, or the job's bundle is older than its checkout: the site repairs it on load");
-        const core = { version, repaired, date: latest.date, generatedAt: latest.generatedAt, bytes: gzipSync(coreBody(latest)) };
+        const { coreDeltas, keepCore } = await import("./core-history");
+        const { coreHash } = await import("../../src/lib/core-delta");
+        const body = Buffer.from(coreBody(latest)), bytes = gzipSync(body), text = body.toString("utf8"), hash = await coreHash(text), d0 = performance.now();
+        // An extra: without them a returning browser downloads the whole dataset, as a new one does.
+        let deltas: Awaited<ReturnType<typeof coreDeltas>> = [];
+        try { deltas = coreDeltas(text, hash, bytes.length); } catch (e) { say(`dataset differences: none made (${e instanceof Error ? e.message : e})`); }
+        if (deltas.length) say(`dataset differences: ${deltas.length}, ${Math.round(deltas.reduce((n, d) => n + d.bytes.length, 0) / deltas.length / 1e3)} KB each against ${Math.round(bytes.length / 1e3)} KB, in ${((performance.now() - d0) / 1000).toFixed(1)}s`);
+        const core = { version, repaired, date: latest.date, generatedAt: latest.generatedAt, bytes, hash, deltas };
         const out = pub.publishLive(date, { libraryBuiltAt, core });
+        try { keepCore(hash, bytes); } catch (e) { say(`dataset not kept for the next differences: ${e instanceof Error ? e.message : e}`); }
         const at = new Date().toISOString();
         state.live = { sha: out.sha, pointed: state.live?.pointed, confirmedAt: state.live?.confirmedAt, published: at };
         try {
