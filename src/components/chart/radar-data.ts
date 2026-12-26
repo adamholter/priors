@@ -63,7 +63,8 @@ export function normalize(value: number, axis: RadarAxis, norm: RadarNorm, pool:
   // A model below a zoomed spoke's bottom (the field median often is) sits at the center.
   if (norm === "field") return axis.max === axis.min ? 1 : Math.max(0, FLOOR + (1 - FLOOR) * (value - axis.min) / (axis.max - axis.min));
   const below = pool.filter((v) => v < value).length, ties = pool.filter((v) => v === value).length;
-  return FLOOR + (1 - FLOOR) * (pool.length > 1 ? (below + (ties - 1) / 2) / (pool.length - 1) : 1);
+  // A value outside the pool (another effort's layer) ranks between its neighbors, and past either end it stays on the chart.
+  return FLOOR + (1 - FLOOR) * (pool.length > 1 ? Math.max(0, Math.min(1, (below + (ties - 1) / 2) / (pool.length - 1))) : 1);
 }
 
 /** `field`: the rows that set each spoke's percentile pool (the ranked models, when `rows` are another effort's layers). */
@@ -86,6 +87,12 @@ export function medianPoints(rows: RankedVariant[], axes: RadarAxis[], norm: Rad
   });
 }
 
+/** Whether the field median has a shape to draw and name: on the Range scale it can sit below the start of every spoke. */
+export const medianShows = (median: RadarPoint[]) => median.some((p) => (p.r ?? 0) > 0.03);
+
+/** Where the rings sit. Percentiles start at the floor, so their rings are at the captioned percentiles' own radii. */
+export const ringRadii = (norm: RadarNorm) => [0.25, 0.5, 0.75, 1].map((p) => norm === "rank" ? FLOOR + (1 - FLOOR) * p : p);
+
 /** Ring captions, outermost last. None against the field, where the outer ring is simply the best. */
 export function ringLabels(norm: RadarNorm): string[] {
   return norm === "score" ? ["25", "50", "75", "100"] : norm === "rank" ? ["p25", "p50", "p75", "top"] : [];
@@ -100,7 +107,7 @@ export function formatValue(p: RadarPoint, axis: RadarAxis): string {
   const raw = p.raw ?? p.value;
   if (axis.unit === "percent") return `${raw.toFixed(1)}%`;
   if (axis.unit === "usd") return `$${raw.toFixed(2)}`;
-  if (axis.unit === "seconds") return `${raw.toFixed(0)}s`;
+  if (axis.unit === "seconds") return `${raw.toFixed(raw < 10 ? 1 : 0)}s`;
   return Math.abs(raw) >= 100 ? raw.toFixed(0) : raw.toFixed(1);
 }
 

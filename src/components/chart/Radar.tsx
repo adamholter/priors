@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { benchmarkBlurb } from "@/lib/benchmark-blurb";
-import { formatValue, ringLabels, type RadarAxis, type RadarNorm, type RadarPoint } from "./radar-data";
+import { formatValue, ringLabels, ringRadii, type RadarAxis, type RadarNorm, type RadarPoint } from "./radar-data";
 import { radarLabels } from "./radar-labels";
 
 import { effortName, layerOpacity, type RadarSeries } from "./radar-view";
@@ -40,7 +40,7 @@ export function Radar({ axes, series, ghost, norm, size = 340, labels = true, co
   // The circle stays centered; the canvas grows to hold the widest and tallest label.
   const padX = lay ? Math.ceil(Math.max(-lay.minX, lay.maxX) - R) + 4 : 4, padT = lay ? Math.ceil(-lay.minY - R) + 4 : 4, padB = lay ? Math.ceil(lay.maxY - R) + 4 : 4;
   const W = size + padX * 2, H = size + padT + padB, cx = W / 2, cy = padT + R;
-  const rings = [0.25, 0.5, 0.75, 1], caps = ringLabels(norm);
+  const rings = ringRadii(norm), caps = ringLabels(norm);
   const single = series.length === 1;
   const at = (i: number, r: number) => ({ x: cx + Math.cos(angles[i]) * R * r, y: cy + Math.sin(angles[i]) * R * r });
   const label = (i: number) => { const l = lay!.labels[i]; return { ...l, x: r1(cx + l.x), y: r1(cy + l.y), left: r1(cx + l.left) }; };
