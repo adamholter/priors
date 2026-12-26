@@ -69,6 +69,7 @@ A user's own agent edits their page through `POST /api/agent` with `Authorizatio
 - `public/skill/SKILL.md` is the skill users give their agent, served at `/skill`. It is user-facing: keep it in step with the API. Its description is one line of triggers, because an agent loads that line on every turn; a test caps it at 30 words. The body is short and sends the agent to the tool API (`GET /api/tools` is the source of truth for arguments) and to three reference files it fetches only when needed, served from `public/skill/`: `data.md` (reading and exporting data, the snapshot files and their shape), `benchmark.md` (researching and importing a benchmark) and `page.md` (index fields, sections, theme, CSS, custom theme files). It also names the public repo and the request form. The theme format itself lives only in `GET /api/theme`.
 - `GET /api/benchmarks` lists benchmark ids and model coverage for agents.
 - `GET /api/plan-prices` gives each model's plan price as a share of API price, with its Artificial Analysis slugs.
+- `GET /api/open-data` gives the published scores Priors may pass on: boards, models and scores as index-joined arrays (`src/lib/open-data.ts`). The paid Actors on Apify (`~/Projects/ai-benchmark-actors`) read it, so its shape is a contract: add fields, never rename or drop one without updating them. `src/data/open-sources.ts` lists the publishers whose license or terms allow it. A new board stays out until it is named there.
 
 ## MCP server, CLI and tool API
 
