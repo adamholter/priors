@@ -2,7 +2,7 @@
 import { useEffect, type ReactNode } from "react";
 import type { Lab } from "@/data/types";
 import { ScoreScatter, type ScatterPoint, type ScatterView } from "./ScoreScatter";
-import type { ChartLinkParams } from "./ChartLink";
+import { hashId, type ChartLinkParams } from "./ChartLink";
 
 import { linkedLabelScale } from "./label-size";
 
@@ -11,7 +11,7 @@ export function SpeedChart({ pts, labs, height = 400, title, actions, view, anch
   useEffect(() => {
     if (!anchor || !onView) return;
     const url = new URL(window.location.href);
-    if (decodeURIComponent(url.hash.slice(1)) !== anchor && url.searchParams.get("c") !== anchor) return;
+    if (hashId(url) !== anchor && url.searchParams.get("c") !== anchor) return;
     const labelScale = linkedLabelScale(url.searchParams);
     if (labelScale != null) onView({ ...view, labelScale }, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- initialize only for this chart link
