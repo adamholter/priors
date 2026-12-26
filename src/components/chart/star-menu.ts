@@ -104,8 +104,9 @@ export function starDelta(items: string[], pts: ScatterPoint[] | undefined, xNam
   const ps = items.map((it) => featuredPoints(pts, [it])[0]);
   if (!ps[0] || !ps[1]) return null;
   const hi = ps[0].r.score >= ps[1].r.score ? 0 : 1, a = ps[hi], b = ps[1 - hi];
-  const word = /\$|cost|price/i.test(xName) ? "cost" : /time|latency|\bs\b/i.test(xName) ? "time" : xName.split(",")[0].toLowerCase();
-  const x = b.x > 0 ? a.x / b.x : null, d = a.r.score - b.r.score;
+  const word = /\$|cost|price/i.test(xName) ? "cost" : /tok\/s|speed/i.test(xName) ? "speed" : /\btime\b|latency|\bs\b/i.test(xName) ? "time" : xName.split(",")[0].toLowerCase();
+  // No multiple of a date, or of a position that stands in for the value (`raw`: free models, uptime's nines).
+  const x = b.x > 0 && a.raw == null && b.raw == null && !/\bdate\b/i.test(xName) ? a.x / b.x : null, d = a.r.score - b.r.score;
   const times = x === null ? "" : x >= 10 ? String(Math.round(x)) : x.toFixed(1);
   return { d, x, times, word, lead: items[hi], text: `${label(items[hi])} scores ${d.toFixed(1)} higher${x !== null ? ` at ${times} times the ${word}` : ""}` };
 }

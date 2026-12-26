@@ -18,7 +18,7 @@ import { chartLinkUrl } from "@/lib/highlight-link";
 import { FormulaEditor, type FormulaSettings } from "./formula-chart";
 import { PlanReadingSwitch, PlanSection, PlanTiers, type PlanOptions } from "./PlanPicker";
 import { ChartComposer, type ChartChanges } from "./ChartComposer";
-import { usePlanAdjustments } from "@/lib/subscription-plans-pref";
+import { setPlanAdjustments, usePlanAdjustments } from "@/lib/subscription-plans-pref";
 import { useChartPalette } from "./palette-context";
 import { setChartGridPref, useChartGrid } from "@/lib/chart-grid-pref";
 import { track } from "@/lib/analytics";
@@ -151,6 +151,56 @@ export function ChartSettings({ pricing, speedTiers, label, mode, onChange, effo
     let cached: ReturnType<typeof build> | undefined;
     return () => cached ??= build();
   }, [pricing, source]);
+  // The composer's changes, one a render: a page builds its next settings from the ones it last drew, so a second change in the same
+  // render would undo the first. The models come last, because the data page sets them in a transition.
+  const [changes, setChanges] = useState<ChartChanges[]>([]);
+  const applyAgent = ({ settings, plans, highlight, models: picks, dataOverrides, ...look }: ChartChanges) => {
+    const back = highlight?.mode === "set" || highlight?.mode === "add" ? (highlight.models ?? []).map((it) => it.split("@")[0]) : [];
+    setChanges((queue) => [...queue, look, ...Object.entries(settings ?? {}).map(([key, value]) => ({ settings: { [key]: value } })), ...(plans ?? []).map((p) => ({ plans: [p] })), { dataOverrides }, { highlight },
+      // A highlighted model that is hidden comes back, as starring it in the Models list does.
+      { models: { ...picks, show: [...(picks?.show ?? []), ...back] } }]);
+  };
+  const applyChange = (c: ChartChanges) => {
+    const { dataSource, freeTiers, planReading, costBasis, planResets, subscriptionPlans } = readData();
+    if (c.view && view && onView) {
+      const clamp = (v: number | undefined, lo: number, hi: number) => v == null ? undefined : Math.min(hi, Math.max(lo, v));
+      const { formula: f, ...rest } = c.view, next = { ...view, ...rest };
+      // A formula applies only when this chart offers one and it checks out; "" clears it.
+      const formulaOk = f !== undefined && formula && (f.trim() === "" || !("error" in formula.check(f.trim())));
+      onView({ ...next, ...(formulaOk ? { formula: f!.trim() } : {}), labelScale: clamp(next.labelScale, 0.75, 3), dotScale: clamp(next.dotScale, 0.5, 3), lineScale: clamp(next.lineScale, 0.5, 3), density: next.density == null ? view.density : nameDensity(next.density), ...(c.view.frontier !== undefined ? { frontierChosen: true } : {}), ...(c.view.kind ? { kindChosen: true } : {}) });
+    }
+    if (c.grid !== undefined && c.grid !== gridOn) setChartGridPref(c.grid, pal);
+    const st = c.settings ?? {};
+    if (st.costBasis && costBasis) costBasis.onChange(st.costBasis);
+    if (st.efforts && efforts) efforts.onChange(EFFORT_CHOICES.filter((e) => st.efforts!.includes(e)));
+    if (st.mode) onChange(st.mode);
+    if (st.releasedAfter !== undefined && onChangeReleased) onChangeReleased(st.releasedAfter);
+    if (st.dataSource && dataSource?.options.some((o) => o.id === st.dataSource)) dataSource.onChange(st.dataSource as TaskMetricSource);
+    if (st.freeTiers && freeTiers) freeTiers.onChange(st.freeTiers);
+    if (st.planResets !== undefined && planResets) planResets.onChange(st.planResets);
+    if (st.planReading && planReading?.options.some((o) => o.id === st.planReading)) planReading.onChange(st.planReading);
+    if (st.minUsers !== undefined && minUsers) minUsers.onChange(st.minUsers == null || st.minUsers <= minUsers.floor ? undefined : Math.round(st.minUsers));
+    if (st.speedTiers !== undefined && speedTiers) { const ok = (st.speedTiers ?? []).filter((t) => t === "standard" || speedTiers.rows.some((r) => r.tier === t)); speedTiers.onChange(!ok.length || (ok.length === 1 && ok[0] === "standard") ? undefined : ok); }
+    for (const p of c.plans ?? []) subscriptionPlans?.onChange(p.lab, p.plan ?? undefined);
+    if (c.dataOverrides?.length) setPlanAdjustments([...adjustments, ...c.dataOverrides]);
+    if (c.models) {
+      const { showOnly, hide = [], show = [] } = c.models, on = new Set(showOnly?.length ? showOnly : models.map((m) => m.id).filter((m) => !excluded?.has(m)));
+      for (const m of hide) on.delete(m);
+      for (const m of show) on.add(m);
+      const changed = models.filter((m) => on.has(m.id) === !!excluded?.has(m.id));
+      if (changed.length) { if (onShowOnly) onShowOnly(models.map((m) => m.id).filter((m) => on.has(m))); else for (const m of changed) onToggleModel?.(m.id); }
+    }
+    if (c.highlight && hl) {
+      const items = (c.highlight.models ?? []).filter(Boolean), has = (it: string) => hl.items.includes(it);
+      const next = c.highlight.mode === "clear" ? [] : c.highlight.mode === "set" ? items : c.highlight.mode === "add" ? [...hl.items, ...items.filter((it) => !has(it))] : hl.items.filter((it) => !items.includes(it) && !items.includes(it.split("@")[0]));
+      hl.set(next);
+    }
+  };
+  useEffect(() => {
+    if (!changes.length) return;
+    applyChange(changes[0]);
+    setChanges((queue) => queue.slice(1)); // eslint-disable-line react-hooks/set-state-in-effect -- the next change needs the render this one causes
+  }, [changes]); // eslint-disable-line react-hooks/exhaustive-deps -- each change runs once, with the handlers of the render it lands in
   if (!open) return picker();
   const { dataSource, freeTiers, planReading, costBasis, planResets, subscriptionPlans } = readData();
   // The bulk buttons tick every box at once, then the charts follow: called directly they froze the menu while every chart redrew (Dec 2026: over 1,100 rageclicks on None and the boxes).
@@ -168,7 +218,7 @@ export function ChartSettings({ pricing, speedTiers, label, mode, onChange, effo
     <input type="search" className={styles.search} aria-label="Search models" placeholder="Search models" value={query} onChange={e => setQuery(e.target.value)} />
     <div className={styles.modelList} {...drag.list}>{filtered.map(m => {
       const star = !!hl && isHighlighted(hl.items, m.id);
-      return <div key={m.id} className={styles.model} {...drag.row(m.id)}><label><span className={styles.box} data-drag-box><input type="checkbox" checked={drag.on(m.id)} onChange={() => toggleTick(m.id)} /></span>{m.color && <i aria-hidden="true" style={{ background: m.color }} />}<span>{m.name}</span></label>{onShowOnly && <button type="button" className={styles.only} aria-label={`Show only ${m.name}`} title={`Show only ${m.name}`} onClick={() => bulk("only", [m.id], () => onShowOnly([m.id]))}>Only</button>}{hl && <button type="button" className={star ? styles.starred : undefined} aria-label={`${star ? "Unstar" : "Star"} ${m.name}`} aria-pressed={star} onClick={() => { if (!hl) return; if (!star && excluded?.has(m.id)) onToggleModel?.(m.id); hl.set(toggleModel(hl.items, m.id)); }}>{star ? <IconStarFilled size={15} aria-hidden="true" /> : <IconStar size={15} stroke={1.5} aria-hidden="true" />}</button>}</div>;
+      return <div key={m.id} className={styles.model} {...drag.row(m.id)}><label><span className={styles.box} data-drag-box><input type="checkbox" checked={drag.on(m.id)} onChange={() => toggleTick(m.id)} /></span>{m.color && <i aria-hidden="true" style={{ background: m.color }} />}<span>{m.name}</span></label>{onShowOnly && <button type="button" className={styles.only} aria-label={`Show only ${m.name}`} title={`Show only ${m.name}`} onClick={() => bulk("only", [m.id], () => onShowOnly([m.id]))}>Only</button>}{hl && <button type="button" className={star ? styles.starred : undefined} aria-label={`${star ? "Unstar" : "Star"} ${m.name}`} aria-pressed={star} onClick={() => { hl.set(toggleModel(hl.items, m.id)); /* The star first: the data page saves it with the model list it last drew. */ if (!star && excluded?.has(m.id)) onToggleModel?.(m.id); }}>{star ? <IconStarFilled size={15} aria-hidden="true" /> : <IconStar size={15} stroke={1.5} aria-hidden="true" />}</button>}</div>;
     })}{!filtered.length && <p>No matching models.</p>}</div>
   </>;
   const resets = costBasis?.value === "subscription" ? planResets : undefined;
@@ -262,39 +312,6 @@ export function ChartSettings({ pricing, speedTiers, label, mode, onChange, effo
     if (models.length) lines.push(`Models in the Models list (id | name | lab | shown or hidden): ${models.map((m) => `${m.id} | ${m.name} | ${m.lab ?? ""} | ${excluded?.has(m.id) ? "hidden" : "shown"}`).join("; ")}`);
     if (adjustments.length) lines.push(`Data adjustments already on: ${JSON.stringify(adjustments)}`);
     return lines.filter(Boolean).join("\n");
-  };
-  const applyAgent = (c: ChartChanges) => {
-    if (c.view && view && onView) {
-      const clamp = (v: number | undefined, lo: number, hi: number) => v == null ? undefined : Math.min(hi, Math.max(lo, v));
-      const { formula: f, ...rest } = c.view, next = { ...view, ...rest };
-      // A formula applies only when this chart offers one and it checks out; "" clears it.
-      const formulaOk = f !== undefined && formula && (f.trim() === "" || !("error" in formula.check(f.trim())));
-      onView({ ...next, ...(formulaOk ? { formula: f!.trim() } : {}), labelScale: clamp(next.labelScale, 0.75, 3), dotScale: clamp(next.dotScale, 0.5, 3), lineScale: clamp(next.lineScale, 0.5, 3), density: next.density == null ? view.density : nameDensity(next.density), ...(c.view.frontier !== undefined ? { frontierChosen: true } : {}), ...(c.view.kind ? { kindChosen: true } : {}) });
-    }
-    if (c.grid !== undefined && c.grid !== gridOn) setChartGridPref(c.grid, pal);
-    const st = c.settings ?? {};
-    if (st.costBasis && costBasis) costBasis.onChange(st.costBasis);
-    if (st.efforts && efforts) efforts.onChange(EFFORT_CHOICES.filter((e) => st.efforts!.includes(e)));
-    if (st.mode) onChange(st.mode);
-    if (st.releasedAfter !== undefined && onChangeReleased) onChangeReleased(st.releasedAfter);
-    if (st.dataSource && dataSource?.options.some((o) => o.id === st.dataSource)) dataSource.onChange(st.dataSource as TaskMetricSource);
-    if (st.freeTiers && freeTiers) freeTiers.onChange(st.freeTiers);
-    if (st.planResets !== undefined && planResets) planResets.onChange(st.planResets);
-    if (st.planReading && planReading?.options.some((o) => o.id === st.planReading)) planReading.onChange(st.planReading);
-    if (st.minUsers !== undefined && minUsers) minUsers.onChange(st.minUsers == null || st.minUsers <= minUsers.floor ? undefined : Math.round(st.minUsers));
-    if (st.speedTiers !== undefined && speedTiers) { const ok = (st.speedTiers ?? []).filter((t) => t === "standard" || speedTiers.rows.some((r) => r.tier === t)); speedTiers.onChange(!ok.length || (ok.length === 1 && ok[0] === "standard") ? undefined : ok); }
-    for (const p of c.plans ?? []) subscriptionPlans?.onChange(p.lab, p.plan ?? undefined);
-    const known = new Set(models.map((m) => m.id));
-    if (c.models?.showOnly?.length && onShowOnly) onShowOnly(c.models.showOnly.filter((m) => known.has(m)));
-    for (const m of c.models?.hide ?? []) if (known.has(m) && !excluded?.has(m)) onToggleModel?.(m);
-    for (const m of c.models?.show ?? []) if (known.has(m) && excluded?.has(m)) onToggleModel?.(m);
-    if (c.highlight && hl) {
-      const items = (c.highlight.models ?? []).filter(Boolean), has = (it: string) => hl.items.includes(it);
-      const next = c.highlight.mode === "clear" ? [] : c.highlight.mode === "set" ? items : c.highlight.mode === "add" ? [...hl.items, ...items.filter((it) => !has(it))] : hl.items.filter((it) => !items.includes(it) && !items.includes(it.split("@")[0]));
-      // A highlighted model that is hidden comes back, as starring it in the Models list does.
-      for (const it of next) { const m = it.split("@")[0]; if (excluded?.has(m)) onToggleModel?.(m); }
-      hl.set(next);
-    }
   };
   const tabs = [hasModels && { id: "models" as const, name: "Models" }, { id: "data" as const, name: "Data" }, displayPanel && { id: "display" as const, name: "Display" }].filter((t): t is { id: "models" | "data" | "display"; name: string } => !!t);
   const tabKey = (event: KeyboardEvent, current: number) => {

@@ -54,8 +54,8 @@ export function useChartVisibility(allPoints: ScatterPoint[], anchor: string, pa
   const modelSetter = useRef(setModelHidden);
   useEffect(() => { modelSetter.current = setModelHidden; });
   // A box acts on this plot only. Write all ids together, preserving other charts and one undo step.
-  const hideMany = (selection: ScatterPoint[], wholeModel: boolean) => {
-    chartUndo.record(owner.current, () => { persistVisibility(anchor, hidden); setUndoCount(n => Math.max(0, n - 1)); });
+  const hideMany = (selection: ScatterPoint[], wholeModel: boolean, called?: string) => {
+    chartUndo.record(owner.current, () => { persistVisibility(anchor, hidden); setUndoCount(n => Math.max(0, n - 1)); }, called);
     persistVisibility(anchor, hideChartPoints(hidden, selection, wholeModel), params);
     setUndoCount(n => n + 1);
   };
@@ -65,13 +65,15 @@ export function useChartVisibility(allPoints: ScatterPoint[], anchor: string, pa
     hide: (p: ScatterPoint, wholeModel = false) => {
       if (wholeModel && setModelHidden) {
         const id = p.r.model.id;
-        chartUndo.record(owner.current, () => { modelSetter.current?.(id, false); setUndoCount(n => Math.max(0, n - 1)); });
+        chartUndo.record(owner.current, () => { modelSetter.current?.(id, false); setUndoCount(n => Math.max(0, n - 1)); }, p.r.model.name);
         setModelHidden(id, true);
         setUndoCount(n => n + 1);
         return;
       }
-      hideMany([p], wholeModel);
+      hideMany([p], wholeModel, wholeModel ? p.r.model.name : chartLabel(p.r));
     },
+    /** The model or effort the next undo brings back, when it is one. */
+    nextUndo: () => chartUndo.next(owner.current),
     undo: () => { if (!chartUndo.undo(owner.current)) persistVisibility(anchor, EMPTY_HIDDEN); },
     /** Bring models or efforts back (the chart key's list). One step on the undo stack, like a removal. */
     restore: (next: ChartHidden | ((now: ChartHidden) => ChartHidden)) => {
@@ -103,9 +105,6 @@ export function useChartContextMenu() {
   };
 }
 
-/** What each chart's menu hid last (by chart name), so Undo can say what it brings back. */
-const lastHidden = new Map<string, string>();
-
 /** The right-click, Context Menu key and long-press menu: the dot's own actions first, then the chart's (the same ones as the toolbar, each with its letter). */
 export function ChartContextMenu({ state, close, name, points, visibility, chart, wrap, expanded, anchor, exportControl, selectable }: {
   state: MenuState | null; close: () => void; name: string; points: ScatterPoint[];
@@ -124,8 +123,6 @@ export function ChartContextMenu({ state, close, name, points, visibility, chart
   const [pos, setPos] = useState({ left: 0, top: 0 });
   const closeRef = useRef(close);
   useEffect(() => { closeRef.current = close; });
-  // Once nothing is hidden the remembered name is stale: a later hide through the chart key must not borrow it.
-  useEffect(() => { if (!visibility.hiddenCount) lastHidden.delete(name); }, [visibility.hiddenCount, name]);
 
   useLayoutEffect(() => {
     const el = root.current;
@@ -198,12 +195,12 @@ export function ChartContextMenu({ state, close, name, points, visibility, chart
     edit: handle?.edit,
     expand: () => wrap.current?.querySelector<HTMLButtonElement>("button[data-chart-expand]")?.click(),
     expanded,
-    undo: visibility.canUndo ? { run: visibility.undo, label: undoLabel(hidden, lastHidden.get(name)) } : undefined,
+    undo: visibility.canUndo ? { run: visibility.undo, label: undoLabel(hidden, visibility.nextUndo()) } : undefined,
     done: close,
   };
   const ic = { size: 16, stroke: 1.6, "aria-hidden": true as const };
   const style = { ...pos, "--white": pal.tipBg, "--ink": pal.ink, "--ink-2": pal.ink2, "--hair": pal.tipBorder, "--grey": pal.grey, "--bone": pal.bg } as CSSProperties;
-  const hide = (wholeModel: boolean) => { if (!point) return; lastHidden.set(name, wholeModel ? point.r.model.name : chartLabel(point.r)); visibility.hide(point, wholeModel); };
+  const hide = (wholeModel: boolean) => { if (point) visibility.hide(point, wholeModel); };
 
   function keyDown(e: ReactKeyboardEvent<HTMLElement>) {
     if (e.key === "Escape" || e.key === "Tab") { e.preventDefault(); e.stopPropagation(); close(); returnFocus.current?.focus(); return; }
@@ -221,7 +218,6 @@ export function ChartContextMenu({ state, close, name, points, visibility, chart
   const others = selected ? visibility.points.filter(p => !ids.has(p.r.model.id)) : [];
   const bulk = (targets: ScatterPoint[], models: boolean) => {
     close();
-    lastHidden.delete(name);
     visibility.hideMany(targets, models);
   };
 

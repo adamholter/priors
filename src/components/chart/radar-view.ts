@@ -9,7 +9,7 @@ import { benchmarkBlurb } from "../../lib/benchmark-blurb";
 import { escapeSvg as esc } from "./export-frame";
 import { categoryName, categoryOrder, normalizeCategory } from "../../data/categories";
 import { radarLabels, textWidth } from "./radar-labels";
-import { fillFromSiblings, formatValue, medianPoints, radarAxes, radarModels, ringLabels, zoomAxes, type RadarAxis, type RadarLayer, type RadarModel, type RadarNorm, type RadarPoint } from "./radar-data";
+import { fillFromSiblings, formatValue, medianPoints, medianShows, radarAxes, radarModels, ringLabels, ringRadii, zoomAxes, type RadarAxis, type RadarLayer, type RadarModel, type RadarNorm, type RadarPoint } from "./radar-data";
 
 export interface RadarSeries { id: string; name: string; color: string; dash?: string; points: RadarPoint[]; layers?: RadarLayer[]; effort?: Effort }
 /**
@@ -176,11 +176,11 @@ export function radarModelsFor(rows: RankedVariant[], benchmarks: IndexResult["b
   const { spokes, canGroup } = radarSpokes(benchmarks, asked);
   const use = spokes === "categories" ? radarByCategory(rows, benchmarks) : { rows, benchmarks };
   const layerRows = new Map([...(layers ?? [])].map(([id, list]) => [id, spokes === "categories" ? radarByCategory(list, benchmarks).rows : list]));
-  // On the Range scale the spokes start below the lowest effort drawn, so the inner layers stay on the chart.
+  // On the Range scale the spokes run from the lowest effort drawn to the highest, so every layer stays on the chart.
   const layerAll = [...layerRows.values()].flat();
   const field = radarAxes(use.benchmarks, use.rows).map((a) => {
-    const low = Math.min(a.min, ...layerAll.flatMap((r) => r.values.filter((v) => v.benchmarkId === a.id).map((v) => v.value)));
-    return low < a.min ? { ...a, min: low } : a;
+    const drawn = layerAll.flatMap((r) => r.values.filter((v) => v.benchmarkId === a.id).map((v) => v.value));
+    return { ...a, min: Math.min(a.min, ...drawn), max: Math.max(a.max, ...drawn) };
   });
   const axes = norm === "field" && shown?.length ? zoomAxes(field, [...use.rows, ...layerAll], shown) : field;
   const models = radarModels(use.rows, axes, norm).map((m, k) => {
@@ -246,10 +246,11 @@ export function radarSvg({ axes, series, ghost, norm, pal, size = 400, meta, leg
     return xy.length ? `M${xy.join("L")}Z` : "";
   };
   const out: string[] = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${SANS}">`];
-  for (const t of [0.25, 0.5, 0.75, 1]) out.push(`<circle cx="${cx}" cy="${cy}" r="${r1(R * t)}" fill="none" stroke="${t === 1 ? pal.hair : pal.ring}" stroke-width="1"/>`);
+  const rings = ringRadii(norm);
+  for (const t of rings) out.push(`<circle cx="${cx}" cy="${cy}" r="${r1(R * t)}" fill="none" stroke="${t === 1 ? pal.hair : pal.ring}" stroke-width="1"/>`);
   for (let i = 0; i < n; i++) { const [x, y] = at(i, 1); out.push(`<line x1="${cx}" y1="${cy}" x2="${r1(x)}" y2="${r1(y)}" stroke="${pal.ring}" stroke-width="1"/>`); }
   const capAngle = -Math.PI / 2 + Math.PI / Math.max(3, n); // midway between the first two spokes
-  ringLabels(norm).forEach((c, i) => { if (c) out.push(`<text x="${r1(cx + Math.cos(capAngle) * R * (i + 1) / 4 + 3)}" y="${r1(cy + Math.sin(capAngle) * R * (i + 1) / 4 - 3)}" font-family="${MONO}" font-size="9.5" fill="${pal.grey}">${c}</text>`); });
+  ringLabels(norm).forEach((c, i) => { if (c) out.push(`<text x="${r1(cx + Math.cos(capAngle) * R * rings[i] + 3)}" y="${r1(cy + Math.sin(capAngle) * R * rings[i] - 3)}" font-family="${MONO}" font-size="9.5" fill="${pal.grey}">${c}</text>`); });
   if (ghost) { const d = shape(ghost); if (d) out.push(`<path d="${d}" fill="${pal.ghost}" fill-opacity="0.6" stroke="${pal.grey}" stroke-width="1" stroke-dasharray="2 3"><title>Field median</title></path>`); }
   const single = series.length === 1;
   for (const s of series) {
@@ -299,5 +300,5 @@ export function radarSnapshotView(snapshot: Snapshot, config: IndexConfig, setti
   const { axes, models, median } = radarModelsFor(rows, r.benchmarks, settings.norm, settings.spokes, selectedModels(rows.map((x) => ({ id: x.model.id, labId: x.model.labId })), settings.models), byEffort?.layers);
   const labs = new Map(snapshot.labs.map((l) => [l.id, l]));
   const series = radarSeries(models, selectedModels(models, settings.models), settings.colors, dark, (id) => { const lab = labs.get(id); return lab ? labColor(lab) : "#A3A39B"; });
-  return { axes, models, median, series, ghost: settings.median ? median : undefined, meta: new Map(models.map((m) => [m.id, { rank: m.rank, score: m.score }])) };
+  return { axes, models, median, series, ghost: settings.median && medianShows(median) ? median : undefined, meta: new Map(models.map((m) => [m.id, { rank: m.rank, score: m.score }])) };
 }

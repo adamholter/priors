@@ -16,6 +16,18 @@ export function unitOf(format: (x: number) => string) {
   return { prefix: sample.startsWith("$") ? "$" : "", suffix: sample.replace(/^[$]?[\d.,]+/, "").replace(/^k(?=\s|$)/, "") };
 }
 
+/**
+ * The app's own text for every tick a linear axis over [lo, hi] can draw, for a formatter that is more than a unit (uptime's nines,
+ * a dollar balance). ECharts splits a span in about five, on a step of 1, 2, 3 or 5 times a power of ten.
+ */
+export function tickTexts(format: (v: number) => string, lo: number, hi: number): Record<string, string> {
+  const ten = 10 ** Math.floor(Math.log10((hi - lo || Math.abs(hi) || 1) / 5)), out: Record<string, string> = {};
+  const add = (v: number) => { const at = +v.toPrecision(10); out[at] = format(at); };
+  for (const step of [1, 2, 3, 5, 10].map((m) => m * ten)) for (let k = Math.floor(lo / step); k <= Math.ceil(hi / step); k++) add(k * step);
+  add(lo); add(hi);
+  return out;
+}
+
 /** Both schemes ship in every export; the embed follows the viewer's color scheme (or `?theme=light|dark`, or
  *  `#dark` / `#light` on the URL) and re-renders when it changes. Lab colors carry a dark variant per mark. */
 const SCHEMES = {
@@ -57,8 +69,10 @@ addEventListener("resize",()=>chart.resize());
 
 export type ScatterSpec = {
   title: string; date?: string; labelScale?: number; grid?: boolean; xName: string; scale: "linear" | "log" | "time"; unit: { prefix: string; suffix: string }; yMin: number; yMax: number; /** The score axis's name, when it is not the plain index score. */ yName?: string;
+  /** Tick texts (`tickTexts`) where the unit alone does not give them. */ xTicks?: Record<string, string>; yTicks?: Record<string, string>;
+  /** Where free models sit: a dashed "free" line. */ freeX?: number;
   highlight: string[]; guides: boolean;
-  points: { v: [number, number]; c: string; d: string; dc: string; dd: string; m: string; id: string; e: string; h: boolean; a: boolean; g: boolean; gx?: string; n: string; /** The standing label; `n` shows on hover. */ l?: string; s: boolean; f: boolean; t: string }[];
+  points: { v: [number, number]; c: string; d: string; dc: string; dd: string; m: string; id: string; e: string; h: boolean; a: boolean; g: boolean; gx?: string; gy?: string; /** An estimated score, drawn as a ring. */ est?: boolean; n: string; /** The standing label; `n` shows on hover. */ l?: string; s: boolean; f: boolean; t: string }[];
   frontier: [number, number][]; links: { m: string; h: boolean; c: string; d: string; dc: string; dd: string; p: [number, number][] }[];
 };
 
@@ -71,14 +85,14 @@ export function scatterHtml(spec: ScatterSpec) {
   } : p);
   return page(spec.title, spec.date ?? "", `const S=${json({ ...spec, points, labelScale: labelScale(spec.labelScale) })};
 const fontScale=S.labelScale;
-const fmt=compact(S.unit);
+const fmt=compact(S.unit),tick=(texts,or)=>(v)=>texts[+v.toPrecision(10)]??or(v);
 const active=S.highlight.length>0,dim=(o)=>D?o.dd:o.dc;
 const guides=()=>{
 const grid=chart.getModel().getComponent("grid",0)?.coordinateSystem?.getRect();if(!grid)return;
 const bottom=grid.y+grid.height,on=D?"#141413":"#FFFFFF";
 const badge={fontSize:10.5,fontFamily:MONO,fill:on,padding:[2,4],borderRadius:2};
 const placed=S.guides?S.points.filter((p)=>p.g).slice(0,8).map((p)=>({p,px:chart.convertToPixel({seriesId:"marks"},p.v)})).filter((g)=>g.px&&Number.isFinite(g.px[0])&&Number.isFinite(g.px[1])):[];
-const W=chart.getWidth(),xs=placed.map(({p,px})=>{const text=p.gx||fmt(p.v[0]);return{text,at:px[0],size:text.length*6.6+10}}),ys=placed.map(({p,px})=>({text:p.v[1].toFixed(1),at:px[1],size:16}));
+const W=chart.getWidth(),xs=placed.map(({p,px})=>{const text=p.gx||fmt(p.v[0]);return{text,at:px[0],size:text.length*6.6+10}}),ys=placed.map(({p,px})=>({text:p.gy||p.v[1].toFixed(1),at:px[1],size:16}));
 const spread=(items,lo,hi)=>{const order=items.map((_,i)=>i).sort((i,j)=>items[i].at-items[j].at),pos=items.map((it)=>it.at);for(let k=0;k<order.length;k++){const i=order[k],prev=order[k-1];pos[i]=Math.max(pos[i],lo+items[i].size/2,prev==null?-Infinity:pos[prev]+(items[prev].size+items[i].size)/2+3)}for(let k=order.length-1;k>=0;k--){const i=order[k],next=order[k+1];pos[i]=Math.min(pos[i],hi-items[i].size/2,next==null?Infinity:pos[next]-(items[next].size+items[i].size)/2-3)}return pos};
 const xAt=spread(xs,2,W-2),yAt=spread(ys,grid.y-6,bottom+6);
 const children=placed.flatMap(({p,px},i)=>{const col=lab(p),dash={stroke:col,lineDash:[4,3],lineWidth:1.2,opacity:.9};return[
@@ -94,16 +108,16 @@ const order=[...S.points].sort((a,b)=>Number(a.h)-Number(b.h));
 const automatic=S.scale==="time"||active?undefined:{font:"Inter,system-ui,sans-serif",anchors:order.map((p,dot)=>({dot,score:p.v[1],rank:p.rank,radius:p.f?5.5:4.5,group:p.s?p.m:undefined}))};
 const scatterLabels=(${scatterLabelLayout.toString()})(()=>chart.getWidth(),()=>chart.getHeight(),order.map(p=>active?(p.a||(p.h&&p.e!=="default")):p.s),()=>{try{return order.map((p)=>{const q=chart.convertToPixel({xAxisIndex:0,yAxisIndex:0},p.v);return{x:q[0],y:q[1]}})}catch(e){return undefined}},order.map(()=>11.5*fontScale),undefined,undefined,undefined,automatic);
 chart.setOption({textStyle:{fontFamily:"Inter,system-ui,sans-serif",color:P.ink},grid:{left:48,right:130,top:30,bottom:44,...CONTAIN},tooltip:{...tip,trigger:"item",formatter:(p)=>p.data&&p.data.t||""},
-xAxis:{...axis,type:S.scale==="linear"?"value":S.scale,scale:S.scale==="linear",name:S.xName,nameLocation:"end",nameGap:8,nameTextStyle:{color:GREY,fontSize:11,align:"right",verticalAlign:"top",padding:[26,0,0,0]},axisLabel:{...axis.axisLabel,hideOverlap:true,showMinLabel:S.scale==="linear",showMaxLabel:S.scale==="linear",...(S.scale==="time"?{}:{formatter:fmt})},...(S.scale==="log"?{min:(e)=>e.min/1.5,max:(e)=>e.max*1.8}:{})},
-yAxis:{...axis,type:"value",name:S.yName||"Index score",min:S.yMin,max:S.yMax,nameTextStyle:{color:GREY,fontSize:11,align:"left",padding:[0,0,0,-30]}},
+xAxis:{...axis,type:S.scale==="linear"?"value":S.scale,scale:S.scale==="linear",name:S.xName,nameLocation:"end",nameGap:8,nameTextStyle:{color:GREY,fontSize:11,align:"right",verticalAlign:"top",padding:[26,0,0,0]},axisLabel:{...axis.axisLabel,hideOverlap:true,showMinLabel:S.scale==="linear",showMaxLabel:S.scale==="linear",...(S.scale==="time"?{}:{formatter:S.xTicks?tick(S.xTicks,fmt):fmt})},...(S.scale==="log"?{min:(e)=>e.min/1.5,max:(e)=>e.max*1.8}:{})},
+yAxis:{...axis,type:"value",name:S.yName||"Index score",min:S.yMin,max:S.yMax,nameTextStyle:{color:GREY,fontSize:11,align:"left",padding:[0,0,0,-30]},...(S.yTicks?{axisLabel:{...axis.axisLabel,formatter:tick(S.yTicks,String)}}:{})},
 series:[...S.links.map((l)=>({type:"line",data:l.p,showSymbol:false,silent:true,lineStyle:{color:active&&!l.h?dim(l):lab(l),width:l.h?2:1,opacity:l.h?1:active ? .25 : D ? .45 : .35},z:l.h?4:1})),
 ...(S.frontier.length>1?[{type:"line",data:S.frontier,showSymbol:false,silent:true,lineStyle:{color:S.scale==="time"?P.ink:P.ink2,width:1.4,opacity:active ? .3 : S.scale==="time"?1:.72},z:2}]:[]),
-{type:"scatter",id:"marks",z:5,data:order.map((p)=>({value:p.v,name:p.n,id:p.id,t:p.t,symbolSize:active?(p.a?12:9):(p.f?11:9),itemStyle:{color:active&&!p.h?dim(p):lab(p),borderColor:active?(p.h?P.ink:P.bg):(p.f?P.ink:P.bg),borderWidth:active?(p.h?(p.a?1.8:1.2):1):(p.f?1.5:1.5),opacity:active&&!p.h?(D ? .55 : .6):(active||p.s||p.f?1:.8)},label:active?(p.a?{show:true,formatter:p.n,fontWeight:600,color:P.ink}:{show:p.h&&p.e!=="default",formatter:p.e.toUpperCase(),fontSize:9*fontScale,color:P.grey,backgroundColor:"transparent",textBorderColor:P.bg,textBorderWidth:3,distance:5}):{show:p.s,formatter:p.l??p.n,color:(D?p.darkName:p.lightName)??P.ink}})),
-label:{position:"right",formatter:"{b}",fontSize:11.5*fontScale,color:P.ink,distance:7,textBorderColor:P.bg,textBorderWidth:3},labelLayout:scatterLabels,emphasis:{scale:1.4,label:{show:true,fontWeight:600,formatter:"{b}"}}}]},true);
+{type:"scatter",id:"marks",z:5,data:order.map((p)=>({value:p.v,name:p.n,id:p.id,t:p.t,symbolSize:active?(p.a?12:9):(p.f?11:9),itemStyle:{color:p.est?P.bg:active&&!p.h?dim(p):lab(p),borderColor:p.est?(active&&!p.h?dim(p):lab(p)):active?(p.h?P.ink:P.bg):(p.f?P.ink:P.bg),borderWidth:p.est?(active?(p.h?2.2:1.2):1.6):active?(p.h?(p.a?1.8:1.2):1):(p.f?1.5:1.5),opacity:active&&!p.h?(D ? .55 : .6):(active||p.s||p.f?1:.8)},label:active?(p.a?{show:true,formatter:p.n,fontWeight:600,color:P.ink}:{show:p.h&&p.e!=="default",formatter:p.e.toUpperCase(),fontSize:9*fontScale,color:P.grey,backgroundColor:"transparent",textBorderColor:P.bg,textBorderWidth:3,distance:5}):{show:p.s,formatter:p.l??p.n,color:(D?p.darkName:p.lightName)??P.ink}})),
+label:{position:"right",formatter:"{b}",fontSize:11.5*fontScale,color:P.ink,distance:7,textBorderColor:P.bg,textBorderWidth:3},labelLayout:scatterLabels,...(S.freeX===undefined?{}:{markLine:{silent:true,symbol:"none",z:0,animation:false,lineStyle:{color:GREY,type:"dashed",width:1,opacity:.7},label:{show:true,position:"insideEndBottom",rotate:0,align:"left",padding:[0,0,0,6],formatter:"free",color:GREY,fontSize:10.5},data:[[{xAxis:S.freeX,yAxis:S.yMin},{xAxis:S.freeX,yAxis:S.yMax}]]}}),emphasis:{scale:1.4,label:{show:true,fontWeight:600,formatter:"{b}"}}}]},true);
 guides();`, 520, spec.grid !== false);
 }
 
-export type BarSpec = { title: string; date?: string; labelScale?: number; grid?: boolean; yName: string; unit: { prefix: string; suffix: string }; highlight: string[]; bars: { n: string; v: number; c: string; d: string; dc: string; dd: string; m: string; mn: string; id: string; e: string; h: boolean; a: boolean; t: string }[] };
+export type BarSpec = { title: string; date?: string; labelScale?: number; grid?: boolean; yName: string; /** Where the value axis starts, when not at 0. */ yMin?: number; unit: { prefix: string; suffix: string }; highlight: string[]; bars: { n: string; v: number; c: string; d: string; dc: string; dd: string; m: string; mn: string; id: string; e: string; h: boolean; a: boolean; /** Costs nothing: labeled "free". */ free?: boolean; t: string }[] };
 
 export function barsHtml(spec: BarSpec) {
   const layout = barLayout(spec.bars.map((bar) => ({ bar, modelId: bar.m, modelName: bar.mn, effort: bar.e, label: bar.n })));
@@ -113,8 +127,8 @@ const fmt=compact(S.unit);
 const active=S.highlight.length>0,dim=(o)=>D?o.dd:o.dc;
 chart.setOption({textStyle:{fontFamily:"Inter,system-ui,sans-serif",color:P.ink},grid:{left:52,right:16,top:34,bottom:100,...CONTAIN},tooltip:{...tip,trigger:"item",formatter:(p)=>p.data&&p.data.t||""},
 xAxis:[{...axis,type:"category",data:S.layout.effortLabels,axisTick:{show:false},axisLine:{show:false},axisLabel:{...axis.axisLabel,fontFamily:"Inter,system-ui,sans-serif",color:P.ink2,rotate:0,interval:0,hideOverlap:true,fontSize:9.5*fontScale,width:84*fontScale,overflow:"truncate"}},{...axis,type:"category",data:S.layout.modelLabels.map((name,i)=>{const b=S.layout.entries[i];return active&&name&&b&&(b.h||S.bars.some(x=>x.m===b.m&&x.a))?{value:name,textStyle:{color:P.ink,fontWeight:600}}:name}),position:"bottom",offset:32,axisTick:{show:false},axisLine:{show:false},axisLabel:{...axis.axisLabel,fontFamily:"Inter,system-ui,sans-serif",color:P.ink,rotate:0,margin:4,interval:0,hideOverlap:true,fontSize:9.5*fontScale,width:100*fontScale,overflow:"truncate"}}],
-yAxis:{...axis,type:"value",name:S.yName,nameTextStyle:{color:GREY,fontSize:11,align:"left",padding:[0,0,0,-30]},axisLabel:{...axis.axisLabel,formatter:fmt}},
-series:[{type:"bar",barMaxWidth:28,data:S.layout.entries.map((b)=>b?{id:b.id,value:b.v,t:b.t,itemStyle:{color:active&&!b.h?dim(b):lab(b),opacity:active&&!b.h ? .6 : 1,borderRadius:[2,2,0,0]},label:active&&!b.h?{color:GREY}:active&&b.a?{fontWeight:700}:undefined}:{value:null,itemStyle:{color:"transparent"}}),label:{show:true,position:"top",fontSize:10*fontScale,fontFamily:MONO,color:P.ink,formatter:(p)=>fmt(p.value)},labelLayout:{hideOverlap:true}}]},true);`, 460, spec.grid !== false);
+yAxis:{...axis,type:"value",...(S.yMin===undefined?{}:{min:S.yMin}),name:S.yName,nameTextStyle:{color:GREY,fontSize:11,align:"left",padding:[0,0,0,-30]},axisLabel:{...axis.axisLabel,formatter:fmt}},
+series:[{type:"bar",barMaxWidth:28,data:S.layout.entries.map((b)=>b?{id:b.id,value:b.v,t:b.t,free:b.free,itemStyle:{color:active&&!b.h?dim(b):lab(b),opacity:active&&!b.h ? .6 : 1,borderRadius:[2,2,0,0]},label:active&&!b.h?{color:GREY}:active&&b.a?{fontWeight:700}:undefined}:{value:null,itemStyle:{color:"transparent"}}),label:{show:true,position:"top",fontSize:10*fontScale,fontFamily:MONO,color:P.ink,formatter:(p)=>p.data&&p.data.free?"free":fmt(p.value)},labelLayout:{hideOverlap:true}}]},true);`, 460, spec.grid !== false);
 }
 
 /** Standalone radar embed: the same static SVG in both schemes (native hover titles on every point),

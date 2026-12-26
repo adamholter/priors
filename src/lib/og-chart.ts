@@ -7,6 +7,7 @@ import type { RankedVariant, IndexConfig } from "../engine";
 import { chartVariantMode, filterEfforts } from "../engine";
 import { echarts, themeFor, paletteFor, markColor, DARK_PALETTE, SANS_STATIC, MONO_STATIC, type ChartPalette } from "../components/chart/theme";
 import { featuredPoints, leaderLine, scatterOption, DEFAULT_VIEW, frontierOf, guidePoints, guideXLabel, type Highlight, type ScatterPoint, type ScatterView } from "../components/chart/scatter-option";
+import { interWidth, measureText } from "./inter-widths";
 import { EDITOR_MAX, EDITOR_MIN, clampSize, decodeEditor, plotZoom, readViewParam, type EditorView } from "./export-editor";
 import { barsOption, defaultBarModels, filterBarModels, selectBars } from "../components/chart/bars-option";
 import { FRAME_H, FRAME_W, frameSvg, scaleSvg, previewCanvas, type ImagePlace } from "../components/chart/export-frame";
@@ -24,6 +25,8 @@ import { EMPTY_HIDDEN, visiblePoints, type ChartHidden } from "../components/cha
 import { labelScale as normalizeLabelScale } from "../components/chart/label-size";
 import { indexScoreAxis, type ScoreAxis } from "../components/chart/score-scale";
 import { focusPoints } from "./chart-focus";
+
+echarts.setPlatformAPI({ measureText });
 
 export interface ChartSpec {
   labelScale?: number;
@@ -173,7 +176,7 @@ export async function renderChartPng(spec: ChartSpec, labs: Lab[], pal: ChartPal
     const modelCount = new Set(barPts.map((p) => p.r.model.id)).size;
     const bars = selectBars(barPts, spec.chart.better, Math.max(24, modelCount), highlight);
     if (!bars.length) return null;
-    const opt = barsOption({ bars, labs, axis: spec.axis, xName: spec.chart.xName.replace(", log", ""), formatValue: spec.chart.xLabel === costChart.xLabel ? costChart.formatX : spec.chart.formatValue ?? spec.chart.formatX, pal, narrow: false, highlight, labelScale: spec.labelScale, zoomAxis: spec.chart.zoomAxis, width: CHART_W, height: CHART_H });
+    const opt = barsOption({ bars, labs, axis: spec.axis, xName: spec.chart.xName.replace(/, log| \(log\)/g, ""), formatValue: spec.chart.formatX === costChart.formatX ? costChart.formatX : spec.chart.formatValue ?? spec.chart.formatX, pal, narrow: false, highlight, labelScale: spec.labelScale, zoomAxis: spec.chart.zoomAxis, width: CHART_W, height: CHART_H });
     // Rotated category labels need deep bottom margin; keep them clear of X's bottom-left pill (~y550).
     chart.setOption({ ...opt, animation: false, grid: { ...(opt.grid as Record<string, number>), bottom: 132 } });
     svg = chart.renderToSVGString();
@@ -222,7 +225,7 @@ export function linkFrame(q: URLSearchParams): LinkFrame | undefined {
 
 /** A cost or time per task screenshot link split by lab (`xe`): the same panels the editor draws, at the copied shape. */
 export async function renderSplitPng(spec: ChartSpec, labs: Lab[], pal: ChartPalette, frame: LinkFrame = { w: LINK_W, h: LINK_H }): Promise<Buffer> {
-  const over = frame.view ?? {}, outW = Math.min(EDITOR_MAX, Math.max(EDITOR_MIN.w, frame.w)), outH = Math.min(EDITOR_MAX, Math.max(EDITOR_MIN.h, frame.h));
+  const over = frame.view ?? {}, outW = Math.min(EDITOR_MAX, Math.max(EDITOR_MIN.w, frame.w + (frame.place?.pw ?? 0))), outH = Math.min(EDITOR_MAX, Math.max(EDITOR_MIN.h, frame.h + (frame.place?.ph ?? 0)));
   const zoom = over.text ? plotZoom(frame.w, frame.h, over.text) : over.pageText ?? 1, view: ScatterView = { ...DEFAULT_VIEW, labelScale: spec.labelScale, frontier: spec.chart.defaultFrontier ?? DEFAULT_VIEW.frontier };
   for (const [k, v] of Object.entries(over)) if (v !== undefined) (view as unknown as Record<string, unknown>)[k] = v;
   const scale = (over.scale ?? spec.chart.scale) === "log" ? "log" : "linear", xName = scale === "linear" ? spec.chart.xName.replace(/, log| \(log\)/g, "") : spec.chart.xName;
@@ -236,8 +239,8 @@ export async function renderSplitPng(spec: ChartSpec, labs: Lab[], pal: ChartPal
     starred: new Set(featuredPoints(shown, spec.highlight ?? []).map((p) => p.r.variant.id)), labName: (id) => labs.find((l) => l.id === id)?.name ?? id, labColor: color, pal: { bg: pal.bg, ink: pal.ink, ink2: pal.ink2, grey: pal.grey, hair: pal.hair, sans: "Inter, Arial, sans-serif", mono: "JetBrains Mono, Menlo, monospace" },
   });
   if (zoom !== 1) svg = scaleSvg(svg, outW, outH);
-  const framed = frameSvg(svg, frame.heading ?? spec.title, undefined, { bg: pal.bg, ink: pal.ink, grey: pal.grey });
-  const { width, height, y } = previewCanvas(outW + FRAME_W, outH + FRAME_H), x = (width - Number(framed.match(/width="([\d.]+)/)?.[1] ?? outW + FRAME_W)) / 2;
+  const framed = frameSvg(svg, frame.heading ?? spec.title, undefined, { bg: pal.bg, ink: pal.ink, grey: pal.grey }, frame.place ? { place: frame.place } : undefined);
+  const { width, height, y } = previewCanvas(frame.w + FRAME_W, frame.h + FRAME_H), x = (width - Number(framed.match(/width="([\d.]+)/)?.[1] ?? frame.w + FRAME_W)) / 2;
   return rasterize(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="${pal.bg}"/>${framed.replace("<svg", `<svg x="${x}" y="${y}"`)}</svg>`, pal.bg);
 }
 
@@ -262,12 +265,12 @@ export async function renderFramedPng(spec: ChartSpec, labs: Lab[], pal: ChartPa
   const theme = themeFor(pal, staticFonts(pal), over.grid);
   const chart = echarts.init(null, theme, { renderer: "svg", ssr: true, width: w, height: h });
   const highlight: Highlight | undefined = spec.highlight?.length ? { items: spec.highlight, guides: view.guides !== false } : undefined;
-  // Names arranged by hand carry their leader lines into the preview, as the downloaded image draws them.
+  // Names away from their dots carry their leader lines into the preview, as the downloaded image draws them.
   const labelAt = new Map<string, { x: number; y: number; align: "left" | "right" }>();
-  const opt = scatterOption({ ...chartSpec, zoom: crop, axis: spec.axis, xUnit: chartSpec.xLabel, pts: spec.pts, hasTitle: spec.hasTitle, labs, view, pal, narrow: w < 560, width: () => w, height: () => h, onLabel: view.names ? (id, at) => { if (at) labelAt.set(id, at); else labelAt.delete(id); } : undefined, dots: () => { try { return placed.map((p) => { const [x, y] = chart.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [p.x, p.r.score]) as number[]; return { x, y }; }); } catch { return undefined; } }, highlight });
+  const opt = scatterOption({ ...chartSpec, zoom: crop, axis: spec.axis, xUnit: chartSpec.xLabel, pts: spec.pts, hasTitle: spec.hasTitle, labs, view, pal, narrow: w < 560, width: () => w, height: () => h, measure: interWidth, onLabel: (id, at) => { if (at) labelAt.set(id, at); else labelAt.delete(id); }, dots: () => { try { return placed.map((p) => { const [x, y] = chart.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [p.x, p.r.score]) as number[]; return { x, y }; }); } catch { return undefined; } }, highlight });
   chart.setOption({ ...opt, animation: false });
   if (highlight?.guides) addHighlightGuides(chart, spec.pts, highlight, labs, pal, chartSpec.formatX, spec.axis?.format);
-  const leads = [...labelAt].flatMap(([id, at]) => { const p = spec.pts.find((q) => q.r.variant.id === id); const line = p && leaderLine(chart.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [p.x, p.r.score]) as number[], at, pal.grey); return line ? [line] : []; });
+  const leads = [...labelAt].flatMap(([id, at]) => { const p = spec.pts.find((q) => q.r.variant.id === id); const line = p && leaderLine(chart.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [p.x, p.r.score]) as number[], at, pal.grey); return line ? [{ ...line, id: `lead-${id}` }] : []; }); // with an id each, or ECharts pairs them with the guides
   if (leads.length) chart.setOption({ graphic: [{ id: "name-leads", type: "group", silent: true, z: 3, children: leads }] } as EChartsOption);
   for (const root of chart.getZr().storage.getRoots()) root.traverse(el => {
     const label = el.getTextContent();

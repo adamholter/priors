@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, type RefObject } from "react";
+import { hashAnchor } from "@/lib/hash-anchor";
 import { anchorOf } from "@/lib/metrics";
 import type { ChartHidden } from "./chart-visibility";
 
@@ -24,7 +25,7 @@ export function useHashTarget(id: string | undefined, onHit?: () => void, params
   useEffect(() => {
     if (!id) return;
     const check = () => {
-      const url = new URL(window.location.href), hash = decodeURIComponent(url.hash.slice(1));
+      const url = new URL(window.location.href), hash = hashAnchor(url.hash);
       if (hash ? hash !== id : url.searchParams.get("c") !== id) return;
       // Crawlers never see the #fragment; mirror it into ?c= so a copied address-bar link previews this chart.
       if (url.searchParams.get("c") !== id || !hash || params) { mirrorParams(url, id, params?.current); window.history.replaceState(null, "", url.toString()); }

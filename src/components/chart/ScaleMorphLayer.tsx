@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { Lab } from "../../data/types";
-import { isEstimated, modelLabel } from "../../lib/metrics";
-import { MONO_STATIC, SANS_STATIC, markColor, markFill, markSize, paretoNameColor, textSize, type ChartPalette, type MarkFill } from "./theme-tokens";
-import type { ScatterPoint } from "./scatter-option";
+import { chartLabel, isEstimated, modelLabel } from "../../lib/metrics";
+import { MONO_STATIC, SANS_STATIC, dimColor, markColor, markFill, markSize, paretoNameColor, textSize, type ChartPalette, type MarkFill } from "./theme-tokens";
+import { featuredPoints, highlightedModels, markScale, type ScatterPoint } from "./scatter-option";
+import { labelScale } from "./label-size";
 
 export interface ScaleMorphProps {
   fromScale: "log" | "linear";
@@ -18,6 +19,12 @@ export interface ScaleMorphProps {
   formatX: (x: number) => string;
   showLinks: boolean;
   showFrontier: boolean;
+  /** Starred items, and the chart's own sizes, so the marks and names glide as the chart draws them. */
+  starred?: string[];
+  narrow: boolean;
+  names?: number;
+  dots?: number;
+  lines?: number;
   /** Variant ids that own the standing labels on the destination plot. */
   labeledIds: Set<string>;
   width: number;
@@ -102,7 +109,7 @@ const overlaps = (a: Box, b: Box, gap: number) => a.l < b.r + gap && b.l < a.r +
  * (p = 1 linear, p = 0 log) for 900ms. It keeps object permanence: each dot travels from where it was to where it is.
  */
 export default function ScaleMorphLayer(props: ScaleMorphProps) {
-  const { fromScale, toScale, pts, frontier, labs, pal, xName, formatX, showLinks, showFrontier, labeledIds, width, height, grid, yMin, yMax, xMinLog, xMaxLog, xMinLin, xMaxLin, fromPixels, toPixels } = props;
+  const { fromScale, toScale, pts, frontier, labs, pal, xName, formatX, showLinks, showFrontier, starred, narrow, names, dots, lines, labeledIds, width, height, grid, yMin, yMax, xMinLog, xMaxLog, xMinLin, xMaxLin, fromPixels, toPixels } = props;
   const ref = useRef<HTMLCanvasElement>(null);
   // The parent often passes a fresh callback each render; it must not restart the animation.
   const doneRef = useRef(props.onDone);
@@ -123,7 +130,8 @@ export default function ScaleMorphLayer(props: ScaleMorphProps) {
     cv.width = Math.round(width * dpr); cv.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const t0 = textSize(pal), m = markSize(pal);
+    const t0 = textSize(pal), m = markSize(pal) * (markScale(dots) ?? 1), lw = markScale(lines) ?? 1, fontScale = labelScale(names) * t0, font = (narrow ? 10.5 : 11.5) * fontScale;
+    const hl = highlightedModels(starred ?? []), on = hl.size > 0, featured = new Set(featuredPoints(pts, starred ?? []).map((p) => p.r.variant.id));
     const sans = canvasStack(pal.fonts?.sans, SANS_STATIC), mono = canvasStack(pal.fonts?.mono, MONO_STATIC);
     const colorOf = new Map(labs.map((l) => [l.id, markColor(l.color, pal, l.id)]));
     const colorFor = (p: ScatterPoint) => colorOf.get(p.r.model.labId) ?? pal.grey;
@@ -132,6 +140,15 @@ export default function ScaleMorphLayer(props: ScaleMorphProps) {
     const byId = new Map(pts.map((p) => [p.r.variant.id, p]));
     const byModel = new Map<string, ScatterPoint[]>();
     for (const p of pts) (byModel.get(p.r.model.id) ?? byModel.set(p.r.model.id, []).get(p.r.model.id)!).push(p);
+    /** A mark's size and colors as the chart draws them (scatter-option's markOf): with stars, every other model is small and faded. */
+    const styleOf = (p: ScatterPoint) => {
+      const id = p.r.variant.id, c = colorFor(p), est = isEstimated(p.r), front = showFrontier && frontierIds.has(id);
+      if (!on) return { size: (front ? 11 : 9) * m, fill: c, edge: est ? c : front ? pal.ink : pal.bg, line: est ? 1.6 : 1.5, alpha: 1, est };
+      if (!hl.has(p.r.model.id)) { const dim = dimColor(c, pal); return { size: 7 * m, fill: dim, edge: est ? dim : pal.bg, line: est ? 1.2 : 1, alpha: pal.dark ? 0.55 : 0.6, est }; }
+      const best = featured.has(id);
+      return { size: (best ? 12 : 9) * m, fill: c, edge: est ? c : pal.ink, line: est ? 2.2 : best ? 1.8 : 1.2, alpha: 1, est };
+    };
+    const styles = new Map(pts.map((p) => [p.r.variant.id, styleOf(p)]));
     const linkGroups = showLinks ? [...byModel.values()].filter((g) => g.length > 1).map((g) => [...g].sort((a, b) => a.x - b.x)) : [];
     const p0 = fromScale === "linear" ? 1 : 0, p1 = 1 - p0;
     const gridBottom = grid.y + grid.height, gridRight = grid.x + grid.width;
@@ -225,10 +242,10 @@ export default function ScaleMorphLayer(props: ScaleMorphProps) {
       // Effort links between same-model variants.
       ctx.lineCap = "round"; ctx.lineJoin = "round";
       for (const group of linkGroups) {
-        const c = colorFor(group[0]);
-        ctx.strokeStyle = c;
-        ctx.globalAlpha = pal.dark ? 0.45 : 0.35;
-        ctx.lineWidth = 1;
+        const c = colorFor(group[0]), mine = hl.has(group[0].r.model.id);
+        ctx.strokeStyle = on && !mine ? dimColor(c, pal) : c;
+        ctx.globalAlpha = mine ? 1 : on ? 0.25 : pal.dark ? 0.45 : 0.35;
+        ctx.lineWidth = (mine ? 2 : 1) * lw;
         ctx.beginPath();
         group.forEach((q, i) => { const a = pos.get(q.r.variant.id)!; if (i) ctx.lineTo(a.x, a.y); else ctx.moveTo(a.x, a.y); });
         ctx.stroke();
@@ -239,8 +256,8 @@ export default function ScaleMorphLayer(props: ScaleMorphProps) {
       if (showFrontier && frontierSorted.length > 1) {
         const dotted = pal.style?.frontier === "dotted";
         ctx.strokeStyle = pal.style?.frontierColor ?? pal.ink2;
-        ctx.globalAlpha = pal.style?.frontierColor ? 1 : 0.72;
-        ctx.lineWidth = dotted ? 1.6 : 1.4;
+        ctx.globalAlpha = on ? 0.3 : pal.style?.frontierColor ? 1 : 0.72;
+        ctx.lineWidth = (dotted ? 1.6 : 1.4) * lw;
         ctx.setLineDash(dotted ? [2, 3] : []);
         ctx.beginPath();
         frontierSorted.forEach((q, i) => { const a = pos.get(q.r.variant.id)!; if (i) ctx.lineTo(a.x, a.y); else ctx.moveTo(a.x, a.y); });
@@ -249,29 +266,33 @@ export default function ScaleMorphLayer(props: ScaleMorphProps) {
         ctx.setLineDash([]);
       }
 
-      // Marks: off-frontier first so frontier dots sit on top, as ScoreScatter draws them.
-      const ordered = [...pts].sort((a, b) => Number(frontierIds.has(a.r.variant.id)) - Number(frontierIds.has(b.r.variant.id)));
+      // Marks: off-frontier first so frontier dots sit on top, and starred models over the rest, as ScoreScatter draws them.
+      const top = (p: ScatterPoint) => (hl.has(p.r.model.id) ? 2 : 0) + Number(frontierIds.has(p.r.variant.id));
+      const ordered = [...pts].sort((a, b) => top(a) - top(b));
       for (const pt of ordered) {
-        const id = pt.r.variant.id, a = pos.get(id)!, onFrontier = frontierIds.has(id), est = isEstimated(pt.r);
-        const c = colorFor(pt), radius = ((onFrontier ? 11 : 9) * m) / 2;
+        const id = pt.r.variant.id, a = pos.get(id)!, s = styles.get(id)!, radius = s.size / 2;
+        ctx.globalAlpha = s.alpha;
         ctx.beginPath(); ctx.arc(a.x, a.y, radius, 0, Math.PI * 2);
-        // An estimated score draws as a ring: placed, not measured.
-        ctx.fillStyle = est ? pal.bg : fillFor(ctx, c, pal, a.x, a.y, radius);
+        // An estimated score draws as a ring: placed, not measured. A faded mark is flat, as on the chart.
+        ctx.fillStyle = s.est ? pal.bg : s.alpha < 1 ? s.fill : fillFor(ctx, s.fill, pal, a.x, a.y, radius);
         ctx.fill();
-        ctx.lineWidth = est ? 1.6 : 1.5;
-        ctx.strokeStyle = est ? c : onFrontier ? pal.ink : pal.bg;
+        ctx.lineWidth = s.line;
+        ctx.strokeStyle = s.edge;
         ctx.stroke();
       }
+      ctx.globalAlpha = 1;
 
       // Labels in priority order. A label takes its right slot, else its left one, and is dropped if both collide.
-      ctx.font = `${11.5 * t0}px ${sans}`;
       ctx.textBaseline = "middle";
       const labelBoxes: Box[] = [];
       for (const id of labeledIds) {
         const pt = byId.get(id);
         if (!pt) continue;
-        const a = pos.get(id)!, text = modelLabel(pt.r), w = ctx.measureText(text).width, h = 11.5 * t0 * 1.2;
-        const radius = ((frontierIds.has(id) ? 11 : 9) * m) / 2, offset = radius + 7;
+        // With stars, the starred efforts carry the model's name and its other efforts a small tag.
+        const best = featured.has(id), tag = on && !best, px = tag ? 9 * fontScale : font;
+        ctx.font = `${best ? "600 " : ""}${px}px ${sans}`;
+        const a = pos.get(id)!, text = tag ? pt.r.variant.effort.toUpperCase() : best ? chartLabel(pt.r) : modelLabel(pt.r), w = ctx.measureText(text).width, h = px * 1.2;
+        const offset = styles.get(id)!.size / 2 + (tag ? 5 : 7);
         const right: Box = { l: a.x + offset, r: a.x + offset + w, t: a.y - h / 2, b: a.y + h / 2 };
         const left: Box = { l: a.x - offset - w, r: a.x - offset, t: right.t, b: right.b };
         const pick = [right, left].find((b) => b.l >= 2 && b.r <= width - 4 && !labelBoxes.some((o) => overlaps(o, b, 2)));
@@ -281,7 +302,7 @@ export default function ScaleMorphLayer(props: ScaleMorphProps) {
         ctx.lineWidth = 3; ctx.lineJoin = "round"; ctx.strokeStyle = pal.bg;
         const tx = pick === right ? right.l : left.r;
         ctx.strokeText(text, tx, a.y);
-        ctx.fillStyle = paretoNameColor(colorFor(pt), pal);
+        ctx.fillStyle = tag ? pal.grey : best ? pal.ink : paretoNameColor(colorFor(pt), pal);
         ctx.fillText(text, tx, a.y);
       }
     };
@@ -304,7 +325,7 @@ export default function ScaleMorphLayer(props: ScaleMorphProps) {
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
     // Every value the frames read. onDone is held in a ref and never restarts the run.
-  }, [fromScale, toScale, pts, frontier, labs, pal, xName, formatX, showLinks, showFrontier, labeledIds, width, height, grid, yMin, yMax, xMinLog, xMaxLog, xMinLin, xMaxLin, fromPixels, toPixels]);
+  }, [fromScale, toScale, pts, frontier, labs, pal, xName, formatX, showLinks, showFrontier, starred, narrow, names, dots, lines, labeledIds, width, height, grid, yMin, yMax, xMinLog, xMaxLog, xMinLin, xMaxLin, fromPixels, toPixels]);
 
   return <canvas ref={ref} aria-hidden style={{ position: "absolute", left: 0, top: 0, width, height, background: pal.bg, pointerEvents: "auto", zIndex: 2 }} />;
 }

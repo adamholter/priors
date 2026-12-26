@@ -115,4 +115,12 @@ describe("two stars", () => {
     expect(d.x).toBeNull();
     expect(d.text).toBe("best scores 15.0 higher");
   });
+  it("gives no multiple of a date or of a stand-in position, and calls tokens per second speed", () => {
+    const text = (xName: string, ps = pts) => starDelta(["fast", "best"], ps, xName, label)!.text;
+    expect(text("Release date")).toBe("best scores 15.0 higher");
+    expect(text("$ / task (log)", [{ ...pts[0], raw: 0, free: true }, pts[1]])).toBe("best scores 15.0 higher");
+    expect(text("Uptime (%)", pts.map((p) => ({ ...p, raw: 99 })))).toBe("best scores 15.0 higher");
+    expect(text("tok/s")).toBe("best scores 15.0 higher at 2.0 times the speed");
+    expect(text("Time to first token (s)")).toBe("best scores 15.0 higher at 2.0 times the time");
+  });
 });

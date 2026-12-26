@@ -15,4 +15,12 @@ describe("modelStanding", () => {
     expect(modelStanding(snapshot, id)).toBe(first);
     expect(modelStanding(snapshot, "no-such-model")).toBeNull();
   });
+  it("puts the lowest result first where lower is better, by each model's lowest", () => {
+    const b = snapshot.benchmarks.find((x) => x.id === "aa-ttft")!, model = new Map(snapshot.variants.map((v) => [v.id, v.modelId]));
+    const results = snapshot.observations.filter((o) => o.benchmarkId === b.id), low = Math.min(...results.map((o) => o.value));
+    const only = { ...snapshot, observations: results };
+    expect(b.higherIsBetter).toBe(false);
+    const firsts = [...new Set(results.map((o) => model.get(o.variantId)!))].filter((id) => modelStanding(only, id)?.standouts[0]?.rank === 1);
+    expect(firsts).toEqual([...new Set(results.filter((o) => o.value === low).map((o) => model.get(o.variantId)!))]);
+  });
 });

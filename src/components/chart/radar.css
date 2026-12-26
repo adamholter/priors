@@ -134,7 +134,7 @@
 .rl-bench-empty { padding: 28px 0; }
 
 /* Effort picker in the Strengths toolbar. */
-.rl-effort { font-size: 12px; color: var(--ink2, var(--grey)); background-color: transparent; border: 1px solid var(--hair); border-radius: 4px; padding: 3px 6px; max-width: 150px; }
+.rl-effort { font-size: 12px; color: var(--ink-2); background-color: transparent; border: 1px solid var(--hair); border-radius: 4px; padding: 3px 6px; max-width: 150px; }
 
 /* On a phone the models take a line of their own above the tools, and the effort menu stands at the end of the title's row. */
 @media (max-width: 639.98px) {

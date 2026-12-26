@@ -21,7 +21,8 @@ import { rankingTask, type TaskColumns } from "./ranking-task";
 const ACCENT = "#2F4FB0";
 const W = 1200, H = 630;
 
-const usd = (v: number) => v === 0 ? "free" : `$${v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(2) : v.toFixed(v >= 0.1 ? 2 : 3)}`;
+/** A cost under a cent keeps two digits instead of reading $0.000. */
+const usd = (v: number) => v === 0 ? "free" : v < 0.01 ? `$${+v.toPrecision(2)}` : `$${v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(2) : v.toFixed(v >= 0.1 ? 2 : 3)}`;
 const label = (r: RankedVariant) => `${r.model.name}${r.variant.effort && r.variant.effort !== "default" ? ` ${r.variant.effort}` : ""}`;
 
 /** Who leads a benchmark and what the leaders cost: its page's own ranking (published results only), best effort per model. */

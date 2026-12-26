@@ -1,8 +1,11 @@
 /** Keep zooms and removals chronological even when the page has several independent charts. */
 export function createChartUndo() {
-  let actions: { owner: object; undo: () => void }[] = [];
+  let actions: { owner: object; undo: () => void; name?: string }[] = [];
   return {
-    record(owner: object, undo: () => void) { actions.push({ owner, undo }); },
+    /** `name`: what the undo brings back, for the menu's Undo row. */
+    record(owner: object, undo: () => void, name?: string) { actions.push({ owner, undo, name }); },
+    /** The name of what this chart's next undo brings back. */
+    next(owner: object) { return actions.findLast(action => action.owner === owner)?.name; },
     forget(owner: object) { actions = actions.filter(action => action.owner !== owner); },
     undo(owner?: object) {
       const at = owner ? actions.findLastIndex(action => action.owner === owner) : actions.length - 1;

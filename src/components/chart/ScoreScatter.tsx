@@ -17,10 +17,10 @@ import { useHighlight } from "./highlight";
 import { StarCardButton, StarList, StarMenu, StarScope } from "./StarMenu";
 import { hotPick, starGuides, starTags } from "./star-menu";
 import { toggleStar, useHotStar } from "./star-state";
-import { scatterHtml, unitOf } from "./embed";
+import { scatterHtml, tickTexts, unitOf } from "./embed";
 import type { ChartLinkParams } from "./ChartLink";
 import { useChartExpand } from "./ChartExpand";
-import { chartLabel, modelLabel } from "@/lib/metrics";
+import { chartLabel, isEstimated, modelLabel } from "@/lib/metrics";
 import { promoEnd } from "@/data/plan-resets";
 import { speedTierNote } from "@/data/speed-tiers";
 import { scatterOption, leaderLine, frontierOf, pointOf, featuredPoints, guidePoints, guideXLabel, highlightedModels, nameOrder, nameShare, DEFAULT_VIEW, restoreScatterView, type Highlight, type ScatterPoint, type ScatterView } from "./scatter-option";
@@ -594,6 +594,11 @@ export function ScoreScatter(props: ScatterProps) {
           formatX,
           showLinks: view.links,
           showFrontier: view.frontier,
+          starred: highlight?.items,
+          narrow,
+          names: view.labelScale,
+          dots: view.dotScale,
+          lines: view.lineScale,
           labeledIds: new Set(labelAt.current.keys()),
           width: next.width,
           height: next.height,
@@ -614,7 +619,7 @@ export function ScoreScatter(props: ScatterProps) {
     const c = chart.current;
     c?.on("finished", save);
     return () => { cancelAnimationFrame(frame); if (c && !c.isDisposed()) c.off("finished", save); };
-  }, [scale, bare, zoom.dragging, zoom.zoomed, shown, frontier, labs, pal, better, xName, formatX, view.links, view.frontier, view.density, chart, option]);
+  }, [scale, bare, zoom.dragging, zoom.zoomed, shown, frontier, labs, pal, better, xName, formatX, view.links, view.frontier, view.density, view.labelScale, view.dotScale, view.lineScale, highlight, narrow, chart, option]);
   const onFrontierIds = useMemo(() => new Set(frontier.map((p) => p.r.variant.id)), [frontier]);
   const getHtml = () => {
     // The page's names, in the order they were placed; before the chart has laid them out, the slider's share of the models.
@@ -625,14 +630,16 @@ export function ScoreScatter(props: ScatterProps) {
     const guides = new Set(guidePoints(pts, highlight).map((p) => p.r.variant.id));
     const byModel = new Map<string, ScatterPoint[]>();
     for (const p of pts) (byModel.get(p.r.model.id) ?? byModel.set(p.r.model.id, []).get(p.r.model.id)!).push(p);
+    // Where the axis plots a stand-in for the value (uptime's nines), only the page's own formatter reads it.
+    const xs = pts.map((p) => p.x), standIn = pts.some((p) => p.raw != null && !p.free), [yMin, yMax] = scoreRange(ys, axis.fit);
     return scatterHtml({
       title: exportName, grid, xName, scale, unit: unitOf(formatX), highlight: items, guides: view.guides !== false, labelScale: labelScale(view.labelScale),
-      yMin: scoreRange(ys, axis.fit)[0], yMax: scoreRange(ys, axis.fit)[1], ...(axis.name !== INDEX_SCORE_AXIS.name ? { yName: axis.name } : {}),
+      yMin, yMax, xTicks: standIn ? tickTexts(formatX, Math.min(...xs), Math.max(...xs)) : undefined, yTicks: axis.fit ? tickTexts(axis.tick ?? axis.format, yMin, yMax) : undefined, freeX: pts.find((p) => p.free)?.x, ...(axis.name !== INDEX_SCORE_AXIS.name ? { yName: axis.name } : {}),
       points: [...pts].sort((a, b) => (labelPriority.get(a.r.variant.id) ?? Infinity) - (labelPriority.get(b.r.variant.id) ?? Infinity)).map((p) => {
         const light = markColor(color.get(p.r.model.labId), LIGHT_PALETTE, p.r.model.labId), dark = markColor(color.get(p.r.model.labId), DARK_PALETTE, p.r.model.labId);
         return { v: [p.x, p.r.score], c: light, d: dark, dc: dimColor(light, LIGHT_PALETTE), dd: dimColor(dark, DARK_PALETTE),
           m: p.r.model.id, id: p.r.variant.id, e: p.r.variant.effort, h: focusedModels.has(p.r.model.id), a: featured.has(p.r.variant.id), g: guides.has(p.r.variant.id),
-          gx: guides.has(p.r.variant.id) ? guideXLabel(p, formatX) : undefined,
+          gx: guides.has(p.r.variant.id) ? guideXLabel(p, formatX) : undefined, gy: guides.has(p.r.variant.id) ? axis.format(p.r.score) : undefined, est: isEstimated(p.r) || undefined,
           n: chartLabel(p.r), l: modelLabel(p.r), s: labeled.has(p.r.variant.id), f: view.frontier && onFrontierIds.has(p.r.variant.id),
           t: `<b>${escapeHtml(p.r.variant.sourceModel?.name ?? chartLabel(p.r))}</b><div style="font-family:'JetBrains Mono',monospace;margin-top:4px">${escapeHtml(axis.format(p.r.score))} · ${escapeHtml((formatValue ?? formatX)(p.raw ?? p.x))}${xUnit ? ` ${escapeHtml(xUnit)}` : ""}</div>` };
       }),
