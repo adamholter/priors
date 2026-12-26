@@ -49,7 +49,7 @@ export function parseFrontierMemory(html: string): Pick<ScrapeResult, "benchmark
   return {
     benchmarks: [{
       id: FRONTIERMEMORY_ID, name: `FrontierMemory${version ? ` v${version}` : ""}`, shortName: "FrontierMemory", sourceId: FRONTIERMEMORY_ID, url: SITE,
-      description: "How useful the memory a model writes is: it reads trajectories of past agent work and writes memory, then a task agent (Opus 5.5 or GPT-6 Sol at medium effort) solves new tasks with that memory. Score is the share of tasks solved, mean of 3 runs, in the memory harness where the model did best. From Letta.",
+      description: "How useful the memory a model writes is: it reads trajectories of past agent work and writes memory, then a task agent (Kimi K3.1 Pro at low effort) solves new tasks with that memory. Score is the share of tasks solved, mean of 3 runs, with the memory written in Letta Dream. From Letta.",
       unit: "percent", higherIsBetter: true, category: "agentic", normalization: { kind: "linear", min: 0, max: 100 },
       eligibleForDefault: false, defaultWeight: 0, ...(version ? { version } : {}),
     }],

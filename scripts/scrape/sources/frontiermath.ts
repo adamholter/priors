@@ -28,7 +28,7 @@ function definition(task: string): Benchmark | undefined {
 }
 
 export function parseFrontierMath(csv: string): Pick<ScrapeResult, "benchmarks" | "rows" | "notes"> {
-  const records = parse(csv, { columns: true, bom: true, skip_empty_lines: true }) as RecordRow[];
+  const records = parse(csv, { columns: true, bom: true, skip_empty_lines: true, relax_column_count: true }) as RecordRow[];
   if (!records.length || !("task" in records[0]) || !("mean_score" in records[0]) || !("model" in records[0]) || !("Status" in records[0])) throw new Error("Epoch export is missing required benchmark columns");
   const latest = new Map<string, RecordRow>();
   for (const r of records) {

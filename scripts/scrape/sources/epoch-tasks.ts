@@ -50,12 +50,13 @@ export function parseEpochTasks(csv: string): Pick<ScrapeResult, "benchmarks" | 
     benchmarks.push(b);
     for (const r of latest.values()) {
       const effort = r.model.match(/_(none|minimal|low|medium|high|xhigh|max)$/i)?.[1]?.toLowerCase();
+      const assumedMax = !effort && latest.has(`${r.model}_none`);
       const stderr = r.stderr?.trim() ? Number(r.stderr) : undefined;
       rows.push({
-        benchmarkId: b.id, modelLabel: (r["Display name"] || r["Unique display name"] || r.Model || r.model).trim(), effort,
+        benchmarkId: b.id, modelLabel: (r["Display name"] || r["Unique display name"] || r.Model || r.model).trim(), effort: effort ?? (assumedMax ? "max" : undefined),
         value: Number(r["Best score (across scorers)"]) * 100, sourceUrl: b.url, harness: "Epoch AI",
         labHint: r.Organization || undefined, releaseDateHint: r["Version release date"] || undefined,
-        note: [`Epoch AI (CC BY); run ${r.id_runs}; evaluated ${r.started_at || "date unspecified"}`, stderr != null && Number.isFinite(stderr) && `standard error ${+(stderr * 100).toFixed(2)} percentage points`, r.comments].filter(Boolean).join("; "),
+        note: [`Epoch AI (CC BY); run ${r.id_runs}; evaluated ${r.started_at || "date unspecified"}`, stderr != null && Number.isFinite(stderr) && `standard error ${+(stderr * 100).toFixed(2)} percentage points`, r.comments, assumedMax && "effort unspecified; assumed maximum, separate from the explicit no-reasoning run"].filter(Boolean).join("; "),
       });
     }
     notes.push(`${t.name}: ${latest.size}`);

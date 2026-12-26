@@ -46,7 +46,7 @@ export function parseAgiPilled(json: unknown): ScrapeResult {
     rows: d.models.map((m, i) => ({
       benchmarkId: AGI_PILLED_ID, modelLabel: m.name, effort: m.effort,
       value: m.score, ci: m.ci, rank: i + 1, sourceUrl: AGI_PILLED_URL,
-      details: { sourceSettingId: m.id, scoreUnit: "years after 2026", scoredResponses: responses, milestones: scored.length, neverSentinel: d.never_sentinel },
+      details: { sourceSettingId: m.id, scoreUnit: `years after ${d.now}`, scoredResponses: responses, milestones: scored.length, neverSentinel: d.never_sentinel },
       note: `90% bootstrap confidence interval; ${responses} scored responses; lower = more AGI-pilled`,
     })),
     raw: { "data.json": JSON.stringify(json) },

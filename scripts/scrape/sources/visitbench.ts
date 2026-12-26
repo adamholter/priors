@@ -80,7 +80,7 @@ export function parseVisitBench(html: string): { rows: RawRow[]; benchmark: Benc
     });
   });
   const benchmark: Benchmark = {
-    id: VISITBENCH_ID, sourceId: VISITBENCH_ID, name: "VisitBench", url: VISITBENCH_URL, unit: "score", higherIsBetter: true, lastUpdated: updated,
+    id: VISITBENCH_ID, sourceId: VISITBENCH_ID, name: "VisitBench", url: VISITBENCH_URL, unit: "score", higherIsBetter: true, lastUpdated: updated ? new Date(`${updated} UTC`).toISOString().slice(0, 10) : undefined,
     category: "professional", categories: ["professional", "safety"], normalization: { kind: "linear", min: 0, max: 100 }, eligibleForDefault: false, defaultWeight: 0,
     description: "500 synthetic telehealth visits: the model questions the patient, decides where they go (home, remote treatment, a clinician, same day or the ER) and drafts a medicine if one is right. The VisitBench Score starts at 100 and loses points per wrong visit, three times as many when the error could hurt the patient.",
   };

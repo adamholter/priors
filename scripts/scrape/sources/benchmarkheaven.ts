@@ -76,7 +76,7 @@ export function buildBenchmarkHeaven(registry: RegistryEntry[], data: Dataset): 
     const models = new Set(all.map((o) => o.subject.model_id ?? o.subject.name));
     const independent = all.filter((o) => o.basis !== "self_reported");
     const use = models.size >= MIN_MODELS_SELF_REPORTED ? all : independent;
-    const kept = use.filter((o) => Number.isFinite(o.value));
+    const kept = use.filter((o) => Number.isFinite(o.value) && !communityFinetune(o.subject.name));
     if (new Set(kept.map((o) => o.subject.model_id ?? o.subject.name)).size < MIN_MODELS) continue;
     const url = b.primary_url || `${ORIGIN}/benchmarks`;
     const bench: Benchmark = {
@@ -88,7 +88,6 @@ export function buildBenchmarkHeaven(registry: RegistryEntry[], data: Dataset): 
     const mine: RawRow[] = [];
     found.push({ snapshot: id.match(SNAPSHOT)?.[1] ?? "", bench, rows: mine });
     for (const o of kept) {
-      if (communityFinetune(o.subject.name)) continue;
       const variant = o.subject.variant?.toLowerCase().trim();
       mine.push({
         benchmarkId: bench.id, modelLabel: o.subject.name, effort: variant && EFFORTS.has(variant) ? variant : undefined, value: o.value * sc.factor(o),

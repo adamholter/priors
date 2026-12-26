@@ -16,14 +16,14 @@ describe("Ramp Accounting Bench parser", () => {
     expect(r.rows.every((x) => x.effort === "high"), "Ramp ran every model at high").toBe(true);
     expect(r.benchmarks[0].description).toMatch(/mean share of criteria met across the three attempts/);
     expect(r.benchmarks[0].description).not.toMatch(/best-of/);
-    expect(r.benchmarks[0]).toMatchObject({ id: "ramp-accounting-bench", unit: "percent", defaultWeight: 0, lastUpdated: "2026-10-14T19:15:50.422493Z" });
+    expect(r.benchmarks[0]).toMatchObject({ id: "ramp-accounting-bench", unit: "percent", defaultWeight: 0, lastUpdated: "2026-10-14" });
   });
   it("reads the live chunk's JSON.parse model list (2026-12-22, labs.ramp.com/accountingbench)", () => {
     const r = parseRampAccountingBench(readFileSync(new URL("./fixtures/ramp-accounting-bench-2026-12-22.js", import.meta.url), "utf8"));
     expect(r.rows).toHaveLength(20);
     expect(r.rows.find((x) => x.modelLabel === "Grok4.7")).toMatchObject({ labHint: "xAI", value: 44.1, harness: "Mercor Archipelago" });
     expect(r.rows.map((x) => x.modelLabel)).toEqual(expect.arrayContaining(["Claude Opus 5.5", "GPT-6.2 Astra", "Gemini 4 Argon", "Qwen 3.8 Max"]));
-    expect(r.benchmarks[0]).toMatchObject({ lastUpdated: "2026-11-24T08:17:17.408973Z" });
+    expect(r.benchmarks[0]).toMatchObject({ lastUpdated: "2026-11-24" });
     expect(r.rows[0].details).toMatchObject({ judgeModel: "GPT-5.6 Luna" });
   });
   it("fails visibly when the bundle shape changes", () => {

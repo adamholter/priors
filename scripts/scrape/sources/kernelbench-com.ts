@@ -9,7 +9,7 @@
  * canonical RTX PRO 6000 board (the top-level block of each bench; the H100/B200 boards are left out):
  *  - Hard (`kernelbench-com-hard`): six per-op kernels in CUDA or Triton, cell score = peak fraction of
  *    roofline.
- *  - CUDA (`kernelbench-com-cuda`): four CUDA-only problems (Triton and other DSLs fail), cell score =
+ *  - CUDA (`kernelbench-com-cuda`): three CUDA-only problems (four until December 2026; Triton and other DSLs fail), cell score =
  *    peak fraction of roofline except DeepSeek NSA, scored from latency against a reference, so a cell
  *    can exceed 1.
  * Mega (one megakernel problem, scored as a speedup) is not read.
@@ -38,7 +38,7 @@ export const KERNELBENCH_COM = {
   hard: { id: "kernelbench-com-hard", name: "KernelBench Hard (kernelbench.com)", shortName: "kernelbench.com Hard", page: "https://kernelbench.com/#hard",
     description: "Coding agents write six GPU kernels (FP8 and W4A16 GEMMs, KDA, paged attention, top-k, MoE) in CUDA or Triton, one unlimited session per problem on an RTX PRO 6000, each run audited for reward hacking. Each problem scored as a share of the best model's result on it (peak fraction of roofline), averaged over the full deck, as kernelbench.com ranks its board; failed, flagged or unaudited problems count 0. Independent of Stanford's KernelBench." },
   cuda: { id: "kernelbench-com-cuda", name: "KernelBench CUDA (kernelbench.com)", shortName: "kernelbench.com CUDA", page: "https://kernelbench.com/#cuda",
-    description: "Coding agents write four CUDA-only GPU kernels (GLM-5.2 fused MoE, DeepSeek sparse attention, MegaQwen decode, grid MinGRU scan) where Triton and other DSLs fail, one unlimited session per problem on an RTX PRO 6000, each run audited for reward hacking. Each problem scored as a share of the best model's result on it (peak fraction of roofline; sparse attention against a reference latency), averaged over the full deck, as kernelbench.com ranks its board, so no one problem's scale decides the mean; failed, flagged or unaudited problems count 0. Independent of Stanford's KernelBench." },
+    description: "Coding agents write three CUDA-only GPU kernels (GLM-5.2 fused MoE, DeepSeek sparse attention, MegaQwen decode) where Triton and other DSLs fail, one unlimited session per problem on an RTX PRO 6000, each run audited for reward hacking. Each problem scored as a share of the best model's result on it (peak fraction of roofline; sparse attention against a reference latency), averaged over the full deck, as kernelbench.com ranks its board, so no one problem's scale decides the mean; failed, flagged or unaudited problems count 0. Independent of Stanford's KernelBench." },
 } as const;
 type Deck = keyof typeof KERNELBENCH_COM;
 
