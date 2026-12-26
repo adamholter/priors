@@ -51,7 +51,7 @@ export const restorable = <T extends IndexConfig>(list: T[]): T[] => list.filter
 
 /** What a tab is, in words: whose it is and where it came from. */
 export function indexNote(i: IndexConfig, whose: "yours" | string): string | undefined {
-  if (i.id === REFERENCE_ID || isPristineDefault(i)) return publishedSI(i) ? "As published by Singularity Index." : "As published by Artificial Analysis.";
+  if (i.id === REFERENCE_ID ? scoreSource(i) : isPristineDefault(i)) return publishedSI(i) ? "As published by Singularity Index." : "As published by Artificial Analysis.";
   if (i.focus) return whose === "yours" ? "Fitted from your comparisons. Every weight is open to edit." : `Fitted from ${whose}'s comparisons.`;
   return undefined;
 }

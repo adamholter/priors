@@ -39,7 +39,7 @@ export function RankMenu({ options, current, onPick, ranks, busy, onOpenChange }
     if (e.key === "ArrowDown") go(at + 1); else if (e.key === "ArrowUp") go(at - 1); else if (e.key === "Home") go(0); else if (e.key === "End") go(els.length - 1);
     else if (e.key === "Escape") { close(); btn.current?.focus(); }
     else if (e.key === "Tab") { close(); btn.current?.focus(); } // focus goes on from the button, and the menu does not stay open behind it
-    else if (e.key.length === 1 && /\S/.test(e.key)) {
+    else if (e.key.length === 1 && /\S/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
       const k = e.key.toLowerCase(), starts = (el: HTMLElement) => (el.dataset.name ?? "").toLowerCase().startsWith(k);
       const next = els.findIndex((el, i) => i > at && starts(el)), m = next >= 0 ? next : els.findIndex(starts);
       if (m >= 0) go(m);

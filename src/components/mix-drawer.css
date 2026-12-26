@@ -3,11 +3,6 @@
 @keyframes cl-sheet-up { from { opacity: 0; transform: translateY(40px); } }
 @media (min-width: 640px) { .cl-sheet { left: 50%; right: auto; width: min(640px, 100vw); margin-left: calc(min(640px, 100vw) / -2); border: 1px solid var(--hair); border-bottom: 0; } }
 @media (prefers-reduced-motion: reduce) { .cl-sheet { animation: none; } }
-/* The editor's small controls, finger sized wherever there is no mouse. */
-@media (pointer: coarse) {
-  .cl-sheet input[type="range"] { height: 24px; }
-  .cl-sheet .bench-remove { width: 32px; height: 32px; }
-}
 
 /* Just past 1024px the drawer is narrower with tighter sides, so the closed length still stands in two rows beside it and the title keeps one line. */
 :root { --cl-w: clamp(328px, 32vw, 384px); }

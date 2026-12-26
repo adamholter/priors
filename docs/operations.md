@@ -175,17 +175,25 @@ Local storage keys are prefixed `priors:`.
 | `indices` | The builder's indices, so a return visit restores them |
 | `lineup`, `bracket`, `focus` | Unfinished onboarding state |
 | `mix` (cookie) | The last fitted mix; sends a returning visitor from `/` to the builder |
+| `subscription-plans`, `plan-resets`, `plan-adjustments` | Which plans a cost is read from, whether limit resets count, and bonus credits or discounts added to them |
 | `handle` | The signed-in user's handle (an ownership hint, not a credential) |
 | `pending`, `return` | The index and page to come back to after sign-in |
 | `chart:<key>` | Per-chart display preferences |
-| `theme` | Pinned light or dark |
+| `theme`, `site-theme`, `my-themes` | Pinned light or dark, the theme picked for the site, and themes added by hand |
+| `ask-draft` | A question waiting for a sign-in |
+| `publish` | The rankings and destination of a publish that waits for a sign-in |
+| `published-at` | When this browser last published |
+| `chart-grid` | The background grid, where it differs from the theme |
+| `version-notices`, `version-notices-dismissed` | Benchmark update notices turned off, and the ones closed |
 | `seen-models` | Every model this visitor has been shown, for the New label |
 | `settings-pin` (sessionStorage) | Chart settings pinned beside the page: which kind of chart, page and tab, so a reload keeps them |
+| `page-key` (sessionStorage) | Proves this tab opened its builder ranking from the owner's own page, so Save goes back to it |
+| `reloaded:<path>` (sessionStorage) | When a profile last reloaded itself for a new version, so it does not loop |
 | `replay` (sessionStorage) | Whether this session is in the PostHog replay sample |
 | `imports` | Benchmarks imported without an account |
 | `request-client` | A random id, made on the first request sent from `/request`, that spaces out requests from one browser |
 | `via` | The profile a visitor arrived from, for the similarity line |
-| `share-hint`, `assistant-mode`, `assistant-hint`, `assistant-size` | Small UI state |
+| `share-hint`, `index-tip`, `assistant-size` | Small UI state |
 | `assistant-chat:<userId>` | The assistant conversation (last 40 turns, no Undo), so it survives reloads; Clear removes it |
 | `resume` | Google account id for silent re-sign-in |
 | `chart-grid` | The viewer's Background grid choice, for every chart. Unset, charts follow the theme. |
