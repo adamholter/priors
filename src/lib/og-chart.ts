@@ -7,6 +7,7 @@ import type { RankedVariant, IndexConfig } from "../engine";
 import { chartVariantMode, filterEfforts } from "../engine";
 import { echarts, themeFor, paletteFor, markColor, DARK_PALETTE, SANS_STATIC, MONO_STATIC, type ChartPalette } from "../components/chart/theme";
 import { featuredPoints, leaderLine, scatterOption, DEFAULT_VIEW, frontierOf, guidePoints, guideXLabel, type Highlight, type ScatterPoint, type ScatterView } from "../components/chart/scatter-option";
+import { interWidth, measureText } from "./inter-widths";
 import { EDITOR_MAX, EDITOR_MIN, clampSize, decodeEditor, plotZoom, readViewParam, type EditorView } from "./export-editor";
 import { barsOption, defaultBarModels, filterBarModels, selectBars } from "../components/chart/bars-option";
 import { FRAME_H, FRAME_W, frameSvg, scaleSvg, previewCanvas, type ImagePlace } from "../components/chart/export-frame";
@@ -24,6 +25,8 @@ import { EMPTY_HIDDEN, visiblePoints, type ChartHidden } from "../components/cha
 import { labelScale as normalizeLabelScale } from "../components/chart/label-size";
 import { indexScoreAxis, type ScoreAxis } from "../components/chart/score-scale";
 import { focusPoints } from "./chart-focus";
+
+echarts.setPlatformAPI({ measureText });
 
 export interface ChartSpec {
   labelScale?: number;
@@ -262,12 +265,12 @@ export async function renderFramedPng(spec: ChartSpec, labs: Lab[], pal: ChartPa
   const theme = themeFor(pal, staticFonts(pal), over.grid);
   const chart = echarts.init(null, theme, { renderer: "svg", ssr: true, width: w, height: h });
   const highlight: Highlight | undefined = spec.highlight?.length ? { items: spec.highlight, guides: view.guides !== false } : undefined;
-  // Names arranged by hand carry their leader lines into the preview, as the downloaded image draws them.
+  // Names away from their dots carry their leader lines into the preview, as the downloaded image draws them.
   const labelAt = new Map<string, { x: number; y: number; align: "left" | "right" }>();
-  const opt = scatterOption({ ...chartSpec, zoom: crop, axis: spec.axis, xUnit: chartSpec.xLabel, pts: spec.pts, hasTitle: spec.hasTitle, labs, view, pal, narrow: w < 560, width: () => w, height: () => h, onLabel: view.names ? (id, at) => { if (at) labelAt.set(id, at); else labelAt.delete(id); } : undefined, dots: () => { try { return placed.map((p) => { const [x, y] = chart.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [p.x, p.r.score]) as number[]; return { x, y }; }); } catch { return undefined; } }, highlight });
+  const opt = scatterOption({ ...chartSpec, zoom: crop, axis: spec.axis, xUnit: chartSpec.xLabel, pts: spec.pts, hasTitle: spec.hasTitle, labs, view, pal, narrow: w < 560, width: () => w, height: () => h, measure: interWidth, onLabel: (id, at) => { if (at) labelAt.set(id, at); else labelAt.delete(id); }, dots: () => { try { return placed.map((p) => { const [x, y] = chart.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [p.x, p.r.score]) as number[]; return { x, y }; }); } catch { return undefined; } }, highlight });
   chart.setOption({ ...opt, animation: false });
   if (highlight?.guides) addHighlightGuides(chart, spec.pts, highlight, labs, pal, chartSpec.formatX, spec.axis?.format);
-  const leads = [...labelAt].flatMap(([id, at]) => { const p = spec.pts.find((q) => q.r.variant.id === id); const line = p && leaderLine(chart.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [p.x, p.r.score]) as number[], at, pal.grey); return line ? [line] : []; });
+  const leads = [...labelAt].flatMap(([id, at]) => { const p = spec.pts.find((q) => q.r.variant.id === id); const line = p && leaderLine(chart.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [p.x, p.r.score]) as number[], at, pal.grey); return line ? [{ ...line, id: `lead-${id}` }] : []; }); // with an id each, or ECharts pairs them with the guides
   if (leads.length) chart.setOption({ graphic: [{ id: "name-leads", type: "group", silent: true, z: 3, children: leads }] } as EChartsOption);
   for (const root of chart.getZr().storage.getRoots()) root.traverse(el => {
     const label = el.getTextContent();

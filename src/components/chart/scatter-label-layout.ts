@@ -20,6 +20,8 @@ export function scatterLabelLayout(width: () => number | undefined, height: () =
   original?: (index: number) => Position | undefined,
   /** Only automatic model names may change effort. Tags and user placements keep their own dot. */
   automatic?: { anchors: Anchor[]; font: string;
+    /** A name's width where there is no canvas (link cards). Without it the names are placed in the order ECharts visits them. */
+    measure?: (text: string, px: number) => number;
     /** The "Model names" slider: show only the first `limit` names placed; the rest are still placed (so the shown ones keep
      * their spots as the slider moves) but hidden. */
     limit?: number;
@@ -112,6 +114,7 @@ export function scatterLabelLayout(width: () => number | undefined, height: () =
       if (plans.has(mine) || !pixels || pixels.length < anchors.length) return result();
       const all = pixels;
       const measure = (words: string | undefined, size: number | undefined) => {
+        if (size && words && automatic?.measure) return automatic.measure(words, size);
         if (!family || !size || !words || typeof document === "undefined") return undefined;
         ctx ??= document.createElement("canvas").getContext("2d");
         if (!ctx) return undefined;
