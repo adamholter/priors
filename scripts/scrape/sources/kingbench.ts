@@ -146,9 +146,15 @@ const source: Source = {
   // their view and like counts.
   watch: [{ url: FEED, strip: "<media:(statistics|starRating)[^>]*/>|<entry>(?:(?!KingBench)[\\s\\S])*?</entry>" }],
   async scrape(ctx): Promise<ScrapeResult> {
-    const search = await ctx.fetchText(SEARCH, { headers: HEADERS });
-    const found = searchResults(search);
-    if (!found.length) throw new Error("KingBench 4: the channel search returned no videos");
+    // YouTube sometimes answers 200 with no results in the page (70 of 1,771 reads), so an empty search is asked again.
+    let search = "", found: ReturnType<typeof searchResults> = [];
+    for (const wait of [0, 2_000, 5_000]) {
+      if (wait) await new Promise((r) => setTimeout(r, wait));
+      search = await ctx.fetchText(SEARCH, { headers: HEADERS });
+      found = searchResults(search);
+      if (found.length) break;
+    }
+    if (!found.length) throw new Error(`KingBench 4: the channel search returned no videos in 3 tries (last page: ${search.length} characters, title "${/<title>([^<]*)/.exec(search)?.[1] ?? "none"}")`);
     const raw: Record<string, string> = { "search.html": search };
     const videos: Video[] = [];
     // Titles alone do not say which videos are KingBench 4 runs, so every result's description is read; old ones drop out there.
