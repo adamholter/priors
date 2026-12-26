@@ -13,7 +13,7 @@ import { FINISHED_DAY } from "@/data/finished-day";
 vi.mock("@/data/load", async (original) => { const m = await original<typeof import("@/data/load")>(); return { ...m, loadSnapshot: (date = FINISHED_DAY) => m.loadSnapshot(date) }; });
 
 let c: Catalog, s: Snapshot;
-beforeAll(async () => { s = (await loadSnapshot())!; c = catalogOf((await (await GET()).json()) as SearchIndex, searchFacts(s)); });
+beforeAll(async () => { s = (await loadSnapshot())!; c = catalogOf((await (await GET(new Request("https://x.test/"))).json()) as SearchIndex, searchFacts(s)); });
 const id = (name: string) => c.models.find((m) => m.name === name)!.id;
 
 describe("side by side", () => {
