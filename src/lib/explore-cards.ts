@@ -3,6 +3,7 @@ import { computeIndex, PAGE_VIEW, rankingRows, type IndexConfig } from "../engin
 import { aaComponentWeights, compositeParts, currentAAName, latestAAIndex, onCurrentAA } from "../data/aa-index";
 import type { Snapshot } from "../data/types";
 import { featuredMixes } from "./featured-mixes";
+import { giveWay } from "./give-way";
 import { isAAWeights } from "./default-index";
 import { encodeIndices, prettyQuery } from "./url";
 
@@ -102,6 +103,18 @@ function analyze(snapshot: Snapshot, index: IndexConfig): Analysis {
   if (memo.size >= MAX_CACHED) memo.clear();
   memo.set(key, out);
   return out;
+}
+
+/**
+ * Ranks every mix the page shows before its cards are made, letting other requests through after each one. Ranked in one go, some 160
+ * mixes kept a server that had just got new data from answering anyone for 3 seconds.
+ */
+export async function rankMixes(snapshot: Snapshot, pages: PublishedPage[]): Promise<void> {
+  for (const mix of [...featuredMixes(snapshot), ...pages.flatMap((p) => p.indices.slice(0, 1).map((i) => onCurrentAA(snapshot, i)))]) {
+    if (analyses.get(snapshot)?.has(keyOf(mix))) continue;
+    analyze(snapshot, mix);
+    await giveWay();
+  }
 }
 
 /** A model's name alone: starting points show who leads, not at what effort. */

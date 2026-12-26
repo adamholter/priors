@@ -5,7 +5,7 @@ import { api } from "../../../convex/_generated/api";
 import { loadSnapshot } from "@/data/load";
 import { SiteFooter } from "@/components/SiteFooter";
 import { builtFromData, reshare } from "@/lib/data-built";
-import { buildCards, featuredCards, type PublishedPage } from "@/lib/explore-cards";
+import { buildCards, featuredCards, rankMixes, type PublishedPage } from "@/lib/explore-cards";
 import { EXPLORE_LIMIT } from "@/lib/explore-find";
 import { FeaturedMixCard } from "@/components/explore/ExploreCard";
 import { PublishedGrid } from "@/components/explore/PublishedGrid";
@@ -24,6 +24,7 @@ async function publishedPages(): Promise<PublishedPage[]> {
 async function build() {
   const [snapshot, pages] = await Promise.all([loadSnapshot(), publishedPages()]);
   if (!snapshot) throw new Error("No benchmark data to rank the published pages with");
+  await rankMixes(snapshot, pages);
   return { featured: featuredCards(snapshot), cards: buildCards(snapshot, pages), count: pages.length, /** What a newer change by the visitor is checked against. */ builtAt: Date.now() };
 }
 
