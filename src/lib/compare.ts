@@ -57,11 +57,13 @@ export function biggestGaps(pairs: Pair[], k = 3, minGap = 3, within = Infinity)
 /** A benchmark's share of each side's mix (0 when a side does not use it). */
 export interface MixRow { id: string; name: string; a: number; b: number }
 
-export function mixRows(a: IndexResult["benchmarks"], b: IndexResult["benchmarks"]): MixRow[] {
+type Shares = { benchmark: Pick<IndexResult["benchmarks"][number]["benchmark"], "id" | "name" | "shortName">; share: number }[];
+
+export function mixRows(a: Shares, b: Shares): MixRow[] {
   const rows = new Map<string, MixRow>();
   for (const x of a) rows.set(x.benchmark.id, { id: x.benchmark.id, name: x.benchmark.shortName ?? x.benchmark.name, a: x.share, b: 0 });
   for (const x of b) { const r = rows.get(x.benchmark.id); if (r) r.b = x.share; else rows.set(x.benchmark.id, { id: x.benchmark.id, name: x.benchmark.shortName ?? x.benchmark.name, a: 0, b: x.share }); }
-  return [...rows.values()].sort((x, y) => Math.abs(y.a - y.b) - Math.abs(x.a - x.b) || Math.max(y.a, y.b) - Math.max(x.a, x.b) || x.name.localeCompare(y.name));
+  return [...rows.values()].sort((x, y) => Math.abs(y.a - y.b) - Math.abs(x.a - x.b) || Math.max(y.a, y.b) - Math.max(x.a, x.b) || x.name.localeCompare(y.name, "en"));
 }
 
 /** One plain sentence per side about where its weight sits, then how much of it lands on the same benchmarks. */

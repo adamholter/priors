@@ -1,20 +1,18 @@
 "use client";
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
-import type { Snapshot } from "@/data/types";
 import { biggestGaps, mixRows, pairUp, topOverlap, type Placed } from "@/lib/compare";
 import { compareUrl } from "@/lib/compare-ref";
 import { prettyQuery, encodeIndex } from "@/lib/url";
 import { track } from "@/lib/analytics";
 import { LabLogo } from "../LabLogo";
 import { markColor, useChartPalette } from "../chart/echarts";
-import { rankSide, type Choice } from "./choice";
+import type { Choice } from "./choice";
 import { SidePicker, type Sources } from "./SidePicker";
+import { TOPS, type LabMark, type SideView } from "./side-view";
 import { WhyDiffer } from "./WhyDiffer";
 import "./compare.css";
 import { copyLink } from "@/lib/short-link";
-
-export const TOPS = [5, 10, 20] as const;
 
 /** The address that reopens this comparison. */
 export const compareHref = (a?: Choice, b?: Choice, opts: { top?: number; same?: boolean } = {}) => compareUrl(a?.ref, b?.ref, opts);
@@ -22,22 +20,23 @@ export const compareHref = (a?: Choice, b?: Choice, opts: { top?: number; same?:
 export type Logo = (labId: string, size?: number) => ReactNode;
 
 /** The two rankings as a face-off: the page splits down the middle, one ranking per half, with lines across the seam and, under them, the models that moved and why. */
-export function Compare({ snapshot, a, b, onA, onB, sources, top, onTop, same, onSame, onSwap, labs, note }: {
-  snapshot: Snapshot; a?: Choice; b?: Choice; onA: (c: Choice) => void; onB: (c: Choice) => void; sources: Sources;
-  top: number; onTop: (n: number) => void; same: boolean; onSame: (v: boolean) => void; onSwap: () => void; labs: Map<string, string>;
+export function Compare({ views, waiting, known, a, b, onA, onB, sources, top, onTop, same, onSame, onSwap, labs, note }: {
+  /** Both sides ranked, or nothing while the data for a newly picked side is on its way: `waiting` stands in for the board. */
+  views?: { a: SideView; b: SideView }; waiting: ReactNode; known: Set<string>; a?: Choice; b?: Choice; onA: (c: Choice) => void; onB: (c: Choice) => void; sources: Sources;
+  top: number; onTop: (n: number) => void; same: boolean; onSame: (v: boolean) => void; onSwap: () => void; labs: LabMark[];
   /** Why a side was filled in for the visitor, when it was. */
   note?: ReactNode;
 }) {
   const c = useMemo(() => {
-    if (!a || !b) return undefined;
-    const sa = rankSide(snapshot, a), sb = rankSide(snapshot, b);
+    if (!views) return undefined;
+    const { a: sa, b: sb } = views;
     const { a: pa, b: pb, pairs } = pairUp(sa.placed, sb.placed, same);
     const n = Math.min(top, Math.max(pa.length, pb.length));
-    return { pa, pb, n, overlap: topOverlap(pa, pb, n), gap: biggestGaps(pairs, 1, 3, n)[0], mix: mixRows(sa.result.benchmarks, sb.result.benchmarks), byId: new Map(pairs.map((p) => [p.modelId, p])) };
-  }, [snapshot, a, b, top, same]);
+    return { pa, pb, n, overlap: topOverlap(pa, pb, n), gap: biggestGaps(pairs, 1, 3, n)[0], mix: mixRows(sa.benchmarks, sb.benchmarks), byId: new Map(pairs.map((p) => [p.modelId, p])) };
+  }, [views, top, same]);
   const pal = useChartPalette();
-  const labName = useMemo(() => new Map(snapshot.labs.map((l) => [l.id, l.name])), [snapshot]);
-  const logo: Logo = (labId, size = 18) => <LabLogo lab={labId} name={labName.get(labId) ?? labId} color={markColor(labs.get(labId), pal, labId)} size={size} />;
+  const labOf = useMemo(() => new Map(labs.map((l) => [l.id, l])), [labs]);
+  const logo: Logo = (labId, size = 18) => <LabLogo lab={labId} name={labOf.get(labId)?.name ?? labId} color={markColor(labOf.get(labId)?.color, pal, labId)} size={size} />;
   return <div className="cmp">
     <div className="cmp-split">
       <div className="cmp-in">
@@ -48,7 +47,7 @@ export function Compare({ snapshot, a, b, onA, onB, sources, top, onTop, same, o
           </button>
           <div className="cmp-pick cmp-pick-b"><SidePicker tone="b" label="Second ranking" value={b} sources={sources} onPick={onB} /></div>
         </div>
-        {!c ? <Empty a={a} b={b} /> : <>
+        {!c ? (a && b ? waiting : <Empty a={a} b={b} />) : <>
           <div className="cmp-center">
             {note}
             <Summary c={c} />
@@ -59,7 +58,7 @@ export function Compare({ snapshot, a, b, onA, onB, sources, top, onTop, same, o
           </div>
           <Board pa={c.pa} pb={c.pb} n={c.n} byId={c.byId} logo={logo} />
           <h2 className="cmp-h2">Why they differ</h2>
-          <WhyDiffer rows={c.mix} snapshot={snapshot} a={a!} b={b!} pa={c.pa} pb={c.pb} top={c.n} logo={logo} />
+          <WhyDiffer rows={c.mix} views={views!} known={known} a={a!} b={b!} pa={c.pa} pb={c.pb} top={c.n} logo={logo} />
         </>}
       </div>
     </div>

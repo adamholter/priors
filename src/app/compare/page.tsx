@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { CompareApp } from "@/components/compare/CompareApp";
-import { loadPublished, one, sidesFromQuery } from "@/components/compare/server";
+import { loadFirst, loadPublished, one, rankOnce, sidesFromQuery } from "@/components/compare/server";
 import { loadSnapshot } from "@/data/load";
 import { compareLead } from "@/lib/og-compare";
 import { compareUrl } from "@/lib/compare-ref";
@@ -14,7 +14,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/compare">):
   const snapshot = await loadSnapshot();
   let description = `${a.title} and ${b.title}: two AI model rankings, side by side.`;
   if (snapshot) try {
-    const { shared, n, rho, gap } = compareLead(snapshot, a, b);
+    const { shared, n, rho, gap } = compareLead(snapshot, a, b, rankOnce);
     description = [`${shared} of the top ${n} are on both lists${rho != null ? `, order agreement ${rho.toFixed(2)}` : ""}.`, gap ? `Biggest split: ${gap.name}, #${gap.a!.rank} vs #${gap.b!.rank}.` : ""].filter(Boolean).join(" ");
   } catch { /* keep the plain description */ }
   const query = compareUrl(a.ref, b.ref).slice("/compare".length);
@@ -23,7 +23,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/compare">):
 
 export default async function Page({ searchParams }: PageProps<"/compare">) {
   const sp = await searchParams;
-  const [{ a, b, wantMine }, published] = await Promise.all([sidesFromQuery(sp), loadPublished()]);
+  const [{ a, b, wantMine }, first, published] = await Promise.all([sidesFromQuery(sp), sidesFromQuery(sp).then(loadFirst), loadPublished()]);
   const n = Number(one(sp.n));
-  return <CompareApp initialA={a} initialB={b} wantMine={wantMine} top={[5, 10, 20].includes(n) ? n : 10} same={one(sp.same) === "1"} published={published} />;
+  return <CompareApp initialA={a} initialB={b} wantMine={wantMine} top={[5, 10, 20].includes(n) ? n : 10} same={one(sp.same) === "1"} published={published} first={first} />;
 }
