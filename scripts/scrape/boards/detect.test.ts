@@ -24,6 +24,11 @@ describe("board:try candidate detection", () => {
     const [c] = detectCandidates(fixture("boards.json"));
     expect(c).toMatchObject({ reader: "json", options: { rows: "leaderboard", label: "model_name", value: "accuracy", effort: "reasoning_effort" } });
   });
+  it("takes a score whose name only contains \"ci\" or \"low\", and still not an interval's end", () => {
+    const names = ["GPT-6 Astra", "Fable 5.2", "Gemini 4 Argon"], board = (row: (i: number) => object) => JSON.stringify({ rows: names.map((model, i) => ({ model, ...row(i) })) });
+    expect(detectCandidates(board((i) => ({ precision: 60 + i, foo: i })))[0].options.value).toBe("precision");
+    expect(detectCandidates(board((i) => ({ ciLow: 50 + i, ci_high: 70 + i, points: 60 + i })))[0].options.value).toBe("points");
+  });
   it("finds tables with a name column and a score column", () => {
     const tables = detectCandidates(fixture("boards-table.html")).filter((c) => c.reader === "table");
     expect(tables.map((c) => c.options)).toEqual([{ table: 1, label: "Model", value: "Score", effort: "Effort" }, { table: 2, label: "System", value: "Win rate (%)" }]);

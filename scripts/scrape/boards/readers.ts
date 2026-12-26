@@ -208,7 +208,7 @@ export function readTable(html: string, o: TableOptions): BoardRow[] {
     const label = cells[li]?.trim(), cell = cells[vi] ?? "", value = cellNum(cell);
     if (!label || value === undefined) continue;
     const ciCell = cii >= 0 ? cells[cii] ?? "" : "";
-    const bracket = ciCell.match(new RegExp(String.raw`(${NUM})\s*[,–-]\s*(${NUM})`));
+    const bracket = ciCell.match(new RegExp(String.raw`(${NUM})\s*%?\s*[,–-]\s*(${NUM})`));
     const halfCol = ciCell.match(new RegExp(String.raw`±\s*(${NUM})`));
     const range: [number, number] | undefined = bracket ? [Number(bracket[1]), Number(bracket[2])] : halfCol ? [value - Number(halfCol[1]), value + Number(halfCol[1])] : ci(cell);
     const effort = ei >= 0 ? cells[ei]?.trim() : undefined, cost = coi >= 0 ? cellNum(cells[coi] ?? "") : undefined;
