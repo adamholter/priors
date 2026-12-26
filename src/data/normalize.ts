@@ -128,6 +128,8 @@ const FAMILIES: { re: RegExp; id: (m: RegExpMatchArray) => string; name: (m: Reg
   { re: /\bgpt[\s-]*oss[\s-]*(\d+)b?\b/, id: (m) => `gpt-oss-${m[1]}b`, name: (m) => `gpt-oss-${m[1]}b`, lab: "openai", reasoning: true },
   { re: /\bgpt[\s-]*4o[\s-]*(mini)?\b/, id: (m) => `gpt-4o${m[1] ? "-mini" : ""}`, name: (m) => `GPT-4o${m[1] ? " mini" : ""}`, lab: "openai" },
   // codenamed variants (Sol/Luna/Terra/Astra...) and tiers are distinct models
+  // OpenAI's Cyber models are specialists with their own scores, not GPT-N.
+  { re: /\bgpt[\s-]*(\d+(?:\.\d+)?)[\s-]*cyber\b/, id: (m) => `gpt-${m[1]}-cyber`, name: (m) => `GPT-${m[1]} Cyber`, lab: "openai", reasoning: true },
   { re: /\bgpt[\s-]*(\d+(?:\.\d+)?)[\s-]*(mini|nano|pro|codex|sol|luna|terra|astra|chat|instant)(?:[\s-]+(mini|nano|pro|codex))?\b/, id: (m) => `gpt-${m[1]}-${m[2]}${m[3] ? "-" + m[3] : ""}`, name: (m) => `GPT-${m[1]} ${cap(m[2])}${m[3] ? " " + cap(m[3]) : ""}`, lab: "openai", reasoning: true },
   // SWE-sweep writes the codename first and drops "GPT" ("Astra 6.2", "Luna 5.6"): the same models.
   { re: /^(sol|luna|terra|astra)[\s-]+(\d+(?:\.\d+)?)(?:[\s-]+(mini|nano|pro|codex))?\b/, id: (m) => `gpt-${m[2]}-${m[1]}${m[3] ? "-" + m[3] : ""}`, name: (m) => `GPT-${m[2]} ${cap(m[1])}${m[3] ? " " + cap(m[3]) : ""}`, lab: "openai", reasoning: true },
@@ -199,7 +201,6 @@ export const ALIASES: Record<string, string> = {
   "claude 3 sonnet": "claude sonnet 3",
   "claude 3.5 haiku": "claude haiku 3.5",
   "claude 3.5 sonnet june 24": "claude sonnet 3.5",
-  "claude 3.5 sonnet oct 24": "claude sonnet 3.5",
   "claude 3.7 sonnet non-reasoning": "claude sonnet 3.7",
   "claude 3.7 sonnet reasoning": "claude sonnet 3.7",
   "claude 4 opus non-reasoning": "claude opus 4",
@@ -244,7 +245,6 @@ export const ALIASES: Record<string, string> = {
   "claude-3-opus-20240229": "claude opus 3",
   "claude-3-sonnet-20240229": "claude sonnet 3",
   "claude-3.5-haiku": "claude haiku 3.5",
-  "claude-3.5-sonnet": "claude sonnet 3.5",
   "claude-3.7-sonnet thinking": "claude sonnet 3.7",
   "claude-3.7-sonnet": "claude sonnet 3.7",
   "claude-haiku-4-5-20251001": "claude haiku 4.5",
@@ -343,7 +343,7 @@ export function extractEffort(label: string): Effort | undefined {
   // bracketed or trailing effort words, longest first
   const keys = Object.keys(EFFORT_WORDS).sort((a, b) => b.length - a.length);
   for (const k of keys) {
-    const re = new RegExp(`(?:^|[\\s\\[(:-])${k.replace(/[-\s]/g, "[\\s-]")}(?:[\\s\\])]|$|[\\s-]*(?:effort|reasoning|thinking))`, "i");
+    const re = new RegExp(`(?:^|[\\s\\[(:-])${k.replace(/[-\s]/g, "[\\s-]")}(?:[\\s\\]),]|$|[\\s-]*(?:effort|reasoning|thinking))`, "i");
     if (re.test(l)) return EFFORT_WORDS[k];
   }
   return undefined;
@@ -379,6 +379,11 @@ export function normalizeLabel(label: string, effortHint?: string): Normalized |
     if (october !== june) return { ok: true, modelId: october ? "claude-sonnet-3.6" : "claude-sonnet-3.5", modelName: october ? "Sonnet 3.6" : "Sonnet 3.5", labId: "anthropic", effort, reasoningFamily: true, cleaned };
     return { ok: false, cleaned };
   }
+  // The same October model in the other word order ("Claude Sonnet 3.5 v2"). The mark must follow the version: an agent's own "v2.1" can stand elsewhere in the label.
+  if (/\bsonnet[\s-]*3\.5[\s-]*(?:20241022|v2|latest|oct(?:ober)?)\b/.test(cleaned)) return { ok: true, modelId: "claude-sonnet-3.6", modelName: "Sonnet 3.6", labId: "anthropic", effort, reasoningFamily: true, cleaned };
+  // GPT-5.1-Codex-Max is its own model, so "max" is part of the name; "GPT-5.1 Codex (max)" is an effort, told apart by the brackets of the label as written.
+  const codexMax = /\bgpt[\s_-]*5[._-]1[\s_-]*codex[\s_-]*max(?![a-z])(.*)$/i.exec(label);
+  if (codexMax) return { ok: true, modelId: "gpt-5.1-codex-max", modelName: "GPT-5.1 Codex Max", labId: "openai", effort: extractEffort(effortHint ?? "") ?? extractEffort(codexMax[1]), reasoningFamily: true, cleaned };
   const valsModel = VALS_PUBLISHED_MODELS[label.toLowerCase().trim()] ?? VALS_PUBLISHED_MODELS[cleaned];
   if (valsModel) return {
     ok: true,
