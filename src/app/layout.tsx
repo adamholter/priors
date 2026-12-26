@@ -11,8 +11,9 @@ import { THEME_CRITICAL_CSS } from "@/lib/theme-critical";
 import { HOME_TITLE, SITE_DESCRIPTION, SITE_IMAGE, SITE_NAME } from "@/lib/site-meta";
 
 const newsreader = Newsreader({ variable: "--font-newsreader", subsets: ["latin"], axes: ["opsz"] });
-// Only the matchups' "vs" is italic, so this cut downloads when that shows, not on every page.
-const newsreaderItalic = Newsreader({ variable: "--font-newsreader-italic", subsets: ["latin"], style: "italic", axes: ["opsz"], preload: false });
+// Only the badge between two matchups is italic, so this file holds just what it says ("vs", and ‹ › ? while dragging): 2 KB, where the whole italic is 144.
+// Another character there needs a new cut (docs/onboarding.md).
+const newsreaderItalic = localFont({ variable: "--font-newsreader-italic", preload: false, display: "swap", adjustFontFallback: false, src: [{ path: "./fonts/newsreader-italic-badge.woff2", weight: "400", style: "italic" }] });
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 const jetbrains = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"] });
 // Page-theme fonts: only downloaded when a themed page actually uses them.
