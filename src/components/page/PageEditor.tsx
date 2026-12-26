@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useUser } from "@/lib/auth";
 import { IMAGE_ACCEPT, useImageUpload } from "../useImageUpload";
+import { avatarSrc } from "@/lib/avatar";
 import { ACCENTS, THEME_CHOICES, pickerThemeOf, presetOf, type PagePreset } from "@/lib/page-presets";
 import { ExploreThemes } from "../ExploreThemes";
 import { ThemeSwatch } from "../ThemeSwatch";
@@ -16,6 +17,18 @@ import { encodeIndices, PAGE_KEY, pageRef, prettyQuery } from "@/lib/url";
 import { authEnabled } from "@/app/providers";
 import { markPublished } from "@/lib/publish-mark";
 
+
+/** A share card drawn by the server, once it is in view and the page has stopped changing: typing a name asked for every card again at every letter. Until then the last one stays. */
+function CardPreview({ src }: { src: string }) {
+  const image = useRef<HTMLImageElement>(null), asked = useRef(false), [shown, setShown] = useState<string>();
+  useEffect(() => {
+    const seen = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) { seen.disconnect(); asked.current = true; setShown(src); } });
+    const settled = window.setTimeout(() => { if (image.current) seen.observe(image.current); }, asked.current ? 600 : 0);
+    return () => { window.clearTimeout(settled); seen.disconnect(); };
+  }, [src]);
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img ref={image} src={shown} alt="" className="aspect-[1200/630] w-full object-cover bg-hair-2" />;
+}
 
 /**
  * Page settings drawer, opened from the edit bar. Everything on the page itself is edited inline;
@@ -44,8 +57,7 @@ export function PageSettings({ profile, set, open, onClose }: { profile: Profile
       <Group title="Share card">
         <p className="text-ink-2">Used when your page link is shared and as the default when you share a card. It follows your page theme.</p>
         <div className="grid grid-cols-2 gap-2">{SHARE_DESIGNS.map((d) => { const on = (profile.theme?.cardDesign ?? SHARE_DESIGNS[0].id) === d.id; return <button key={d.id} type="button" aria-pressed={on} onClick={() => set({ theme: { ...profile.theme, cardDesign: d.id } })} className={`overflow-hidden rounded-sm border text-left ${on ? "border-ink ring-1 ring-ink" : "hairline hover:border-grey"}`}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`/og?${cardQuery}&design=${d.id}&theme=${encodeURIComponent(chosen.id)}`} alt="" loading="lazy" className="aspect-[1200/630] w-full object-cover bg-hair-2" /><span className="block px-2 py-1.5 text-[11.5px]">{d.name}</span></button>; })}</div>
+          <CardPreview src={`/og?${cardQuery}&design=${d.id}&theme=${encodeURIComponent(chosen.id)}`} /><span className="block px-2 py-1.5 text-[11.5px]">{d.name}</span></button>; })}</div>
       </Group>
 
       <Group title="Profile">
@@ -131,7 +143,7 @@ function MediaFields({ profile, set }: { profile: Profile; set: (patch: Partial<
     {googleName && googleName !== profile.displayName && <button type="button" className="cap text-left hover:text-ink" onClick={() => set({ displayName: googleName })}>Use the name {googleName}</button>}
     <Field label="Photo"><div className="flex flex-wrap items-center gap-2">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {profile.avatarUrl && <img src={profile.avatarUrl} alt="" className="w-10 h-10 rounded-full object-cover" />}
+      {profile.avatarUrl && <img src={avatarSrc(profile.avatarUrl, 40)} alt="" className="w-10 h-10 rounded-full object-cover" />}
       {googlePhoto && googlePhoto !== profile.avatarUrl && <button type="button" className="btn-quiet" onClick={async () => { set({ avatarUrl: googlePhoto }); await update({ patch: { avatarUrl: googlePhoto } }); router.refresh(); }}>Use Google photo</button>}
       <button type="button" className="btn-quiet" onClick={() => fileRef.current?.click()}>Upload</button>
       <input ref={fileRef} type="file" accept={IMAGE_ACCEPT} hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />

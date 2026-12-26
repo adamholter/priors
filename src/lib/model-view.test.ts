@@ -3,7 +3,7 @@ import { computeIndex, defaultConfig } from "@/engine";
 import { coreSnapshot } from "@/data/client-snapshot";
 import { loadSnapshot } from "@/data/load";
 import { packSnapshot, unpackSnapshot } from "@/data/packed-snapshot";
-import { benchRows, chosenView, compareView, defaultPreset, modelPlace, modelView, presetConfig } from "./model-view";
+import { benchRows, chosenView, compareView, defaultPreset, modelPlace, modelView, presetConfig, rankingField } from "./model-view";
 import { rankingOptions } from "./model-ranking-param";
 import { FINISHED_DAY } from "@/data/finished-day";
 
@@ -25,6 +25,15 @@ describe("model view", async () => {
       const sorted = [...rows.map((r) => r.value)].sort((p, q) => (b.higherIsBetter === false ? p - q : q - p));
       expect(rows.map((r) => r.value)).toEqual(sorted);
     }
+  });
+
+  it("shares one results table between rankings and lets old rankings go", () => {
+    // Most models have a ranking of their own: a table each kept 1.1 GB once every model page had been opened.
+    const mix = (i: number) => ({ ...config, name: `Mix ${i}` }), first = rankingField(full, mix(0), config);
+    expect(rankingField(full, mix(0), config)).toBe(first);
+    for (let i = 1; i <= 40; i++) expect(rankingField(full, mix(i), config).perBench).toBe(first.perBench);
+    expect(rankingField(full, mix(40), config)).toBe(rankingField(full, mix(40), config));
+    expect(rankingField(full, mix(0), config)).not.toBe(first);
   });
 
   it("prices a model its ranking's cost source has no cost for on Artificial Analysis' cost per task", () => {

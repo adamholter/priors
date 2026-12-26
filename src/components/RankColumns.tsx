@@ -155,13 +155,14 @@ export function RankColumns<R extends ColumnRow>({ initial, ranked, rows, labs, 
     const extra = task?.of(r), note = scoringNote(r), tie = ties.get(r.variant.id), base = r.variant.sourceModel?.name ?? (r.variant.effort === "default" ? r.model.name : `${r.model.name} ${r.variant.effort}`), score = r.score.toFixed(1), isNew = !!fresh?.has(r.model.id);
     const previous = movement?.ranks.get(showEffort ? r.variant.id : r.model.id);
     const delta = previous === undefined ? 0 : previous - (tie?.first ?? r.rank);
-    const h = Math.max(2, share(r) * plot);
+    // The first paint has no width to read, so its columns take a share of whatever height the stylesheet gives, less the same room for the score.
+    const h = Math.max(2, share(r) * plot), fluid = `(100% - ${top}px) * ${share(r)}`;
     return <Link key={showEffort ? r.variant.id : r.model.id} href={href(r) as "/"} prefetch={false} transitionTypes={["nav-forward"]} className="cl-col" data-k={r.variant.id} data-spotlight-model={r.model.id} data-mixed={r.mixedEfforts || undefined}
       title={`${base} · ${name}${note ? ` · ${note}` : ""}${tie ? ` · Tied at ${tie.text}` : ""}`} aria-label={`${r.rank}. ${base}, ${name}${isNew ? ", new" : ""}, ${score}${extra ? `, cost per task ${extra[0]}, time per task ${extra[1]}` : ""}${tie ? `, tied for rank ${tie.first}` : ""}${delta ? `, ${delta > 0 ? "up" : "down"} ${Math.abs(delta)} since weight edit` : ""}`}
       style={initial ? undefined : { width: col, height: listH, transform: `translateX(${i * col}px)` }}>
       <span className="cl-plot" style={initial ? undefined : { height: top + plot }}>
-        <span className="num cl-sc" style={{ bottom: initial ? `calc(${share(r) * 90}% + 4px)` : h + 4 }}>{score}</span>
-        <i className="cl-bar" style={{ height: initial ? `${share(r) * 90}%` : h, background: fill }} />
+        <span className="num cl-sc" style={{ bottom: initial ? `calc(${fluid} + 4px)` : h + 4 }}>{score}</span>
+        <i className="cl-bar" style={{ height: initial ? `calc(${fluid})` : h, background: fill }} />
       </span>
       <span className="cl-foot">
         <span className="cap cl-rk">{tieLabel(tie, r.rank)}{delta !== 0 && <span className="cl-move" data-up={delta > 0 || undefined} data-fade={movement?.fading || undefined}>{delta > 0 ? "↑" : "↓"}{Math.abs(delta)}</span>}</span>

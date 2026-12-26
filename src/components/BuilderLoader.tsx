@@ -7,7 +7,7 @@ import { SiteHeader } from "./SiteHeader";
 import { memo, useEffect, useRef } from "react";
 import { loadECharts } from "./chart/echarts";
 import { loadCoreSnapshot, useCoreSnapshot } from "./use-core-snapshot";
-import { ChartSkeleton } from "./chart/ChartSkeleton";
+import { ChartSkeleton, PlotSketch } from "./chart/ChartSkeleton";
 import "./builder.css";
 
 // Only the browser mounts the editor. Keep it in the initial browser bundle so
@@ -25,23 +25,24 @@ if (typeof window !== "undefined" && ["/", "/builder"].includes(window.location.
 /** The top of the default ranking, drawn from the server's HTML so the page has data before its scripts and dataset arrive. */
 export interface RankingPreview { name: string; si: boolean; rows: ColumnRow[]; labs: Lab[]; showEffort: boolean }
 
-function Preview({ name, si, rows, labs, showEffort }: RankingPreview) {
+function Preview({ name, si, rows, labs, showEffort, failed, retry }: RankingPreview & { failed: boolean; retry: () => void }) {
   const listRef = useRef<HTMLDivElement>(null);
   return <section className="dp-board min-w-0" data-ranking-preview>
     <div id="rankings"><h1>{name}</h1></div>
     <div className="source-line mb-3 min-h-7">{si ? "Singularity Index" : "Artificial Analysis"}</div>
+    {failed && <p role="alert" className="mb-3 text-[13px] text-ink-2">The charts and settings did not load. <button type="button" className="underline" onClick={retry}>Retry</button></p>}
     <RankColumns initial ranked={rows} rows={rows} labs={labs} limit={rows.length} expanded={false} onToggle={() => {}} showEffort={showEffort}
       href={(r) => `/models/${encodeURIComponent(r.model.id)}?r=${si ? "si" : "aa"}`} listRef={listRef} />
   </section>;
 }
 
-// Hydration can finish while the same ranking is still waiting for the editor dataset.
-const RankingShell = memo(function RankingShell({ preview }: { preview: RankingPreview }) {
+// Hydration can finish while the same ranking is still waiting for the editor dataset. If that download fails, the ranking stays: it came with the page.
+const RankingShell = memo(function RankingShell({ preview, failed, retry }: { preview: RankingPreview; failed: boolean; retry: () => void }) {
   return <div className="builder min-h-screen">
     <SiteHeader current="builder" account={false} />
-    <main className="dp-main" aria-busy="true"><Preview {...preview} /><ChartSkeleton /></main>
+    <main className="dp-main" aria-busy={!failed}><Preview {...preview} failed={failed} retry={retry} />{failed ? <div className="w-full h-[620px] max-lg:hidden" aria-hidden="true"><div className="chart-skeleton-plot"><PlotSketch still /></div></div> : <ChartSkeleton />}</main>
     <SiteFooter />
-    <div role="status" className="sr-only">Loading benchmark data…</div>
+    <div role="status" className="sr-only">{failed ? "" : "Loading benchmark data…"}</div>
   </div>;
 });
 
@@ -51,7 +52,7 @@ export function BuilderLoader({ initialIndices, preview }: { initialIndices: Ind
   // The builder opens on a chart: fetch its library alongside the data rather than after it.
   useEffect(() => { void loadECharts(); }, []);
   if (snapshot && Builder) return <Builder snapshot={snapshot} initialIndices={initialIndices} />;
-  if (preview && !error) return <RankingShell preview={preview} />;
+  if (preview) return <RankingShell preview={preview} failed={!!error} retry={load} />;
   return <div className="builder min-h-screen">
     <SiteHeader current="builder" account={false} />
     <main className="dp-main" aria-busy={!error}>

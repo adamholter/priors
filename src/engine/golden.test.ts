@@ -7,10 +7,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { clientSnapshot } from "../data/client-snapshot";
 import { packSnapshot, unpackSnapshot } from "../data/packed-snapshot";
 import type { Snapshot } from "../data/types";
-import { fitPriors } from "../onboarding/optimizer";
+import { fitPriors, SETTINGS } from "../onboarding/optimizer";
 import { benchmarkQuality } from "../onboarding/quality";
 import { GOLDEN_DATE, goldenConfigs, goldenJson, withVirtualClock } from "./golden-cases";
-import { computeIndex, defaultConfig, PAGE_VIEW, type IndexConfig, type IndexResult, type PoolReuse, type ViewOptions } from "./index";
+import { computeIndex, defaultConfig, mixScorer, PAGE_VIEW, type IndexConfig, type IndexResult, type PoolReuse, type ViewOptions } from "./index";
 
 /**
  * The columnar engine against what the map-based one produced before it, byte for byte (src/engine/fixtures/expected.json,
@@ -101,11 +101,34 @@ describe("golden outputs", () => {
     try { computeIndex(undated, config, {}, reuse); const was = reuse.last!.pool; vi.setSystemTime(Date.parse("2027-02-01")); computeIndex(undated, config, {}, reuse); expect(reuse.last!.pool).not.toBe(was); } finally { vi.useRealTimers(); }
   });
 
+  it("the search's scorer ranks every mix exactly as the full engine", () => {
+    let seed = 3;
+    const r = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32), ids = fixture.benchmarks.map((b) => b.id), keep = new Set(expected.lineup), score = mixScorer(fixture, ids, keep), wrong: string[] = [];
+    // Every setting the search uses, and some it does not: one scorer serves them all.
+    const settings: Partial<IndexConfig>[] = [...SETTINGS, { strictness: 0, releasedAfter: "" }, { strictness: 80, estimateMissing: true, variants: "all" }, { excludeModels: expected.lineup.slice(0, 2), labs: ["openai", "anthropic", "google"] },
+      { scoring: "irt" }, { scoring: "eci" }, { effortMatching: "strict", required: ids.slice(0, 2) }];
+    let peers = 0, moved = 0;
+    for (let mix = 0; mix < 240; mix++) {
+      const weights = Object.fromEntries(Array.from({ length: r() < 0.05 ? ids.length : 1 + Math.floor(r() * 12) }, () => [ids[Math.floor(r() * ids.length)], 1 + r() * 99])), set = settings[mix % settings.length];
+      for (let edit = 0; edit < 3; edit++) {
+        if (edit) for (const id in weights) weights[id] *= 0.2 + r() * 3;
+        const config = { ...defaultConfig(fixture), ...set, weights: { ...weights } }, full = computeIndex(fixture, config).ranked, fast = score(config)!;
+        const text = (rows: IndexResult["ranked"]) => JSON.stringify(rows.map((x) => [x.variant.id, x.score, x.coverage, x.measuredShare, x.rank, keep.has(x.model.id) && x.values.map((v) => [v.benchmarkId, v.value, v.estimated, v.estimateKind === "peer"])]));
+        if (text(fast) !== text(full)) wrong.push(`${mix}/${edit}`);
+        if (edit && full.length) moved++;
+        peers += full.flatMap((x) => x.values).filter((v) => v.estimateKind === "peer").length;
+      }
+    }
+    expect(wrong).toEqual([]); expect(peers).toBeGreaterThan(500); expect(moved).toBeGreaterThan(200);
+    expect(mixScorer(fixture, ids.slice(1), keep)({ ...defaultConfig(fixture), weights: { [ids[0]]: 1, [ids[1]]: 1 } })).toBeUndefined(); // a benchmark it was not given
+  });
+
   it("optimizer: the same fit, step by step, under a virtual clock", async () => {
     const quality = Object.fromEntries(benchmarkQuality(fixture).map((q) => [q.id, q.score]));
-    for (const [id, lineup] of [["default", expected.lineup], ["reversed", [...expected.lineup].reverse()]] as const) {
+    // With the page's fast scorer as well: it may not change a single step.
+    for (const extra of [{}, { scorer: mixScorer, alone: true }]) for (const [id, lineup] of [["default", expected.lineup], ["reversed", [...expected.lineup].reverse()]] as const) {
       const updates: string[] = [];
-      const done = await withVirtualClock(() => fitPriors(fixture, [...lineup], (u) => updates.push(JSON.stringify(u)), quality, 0, { baseline: [...lineup] }, { focus: "general", budgetMs: { soft: 400, hard: 800 } }));
+      const done = await withVirtualClock(() => fitPriors(fixture, [...lineup], (u) => updates.push(JSON.stringify(u)), quality, 0, { baseline: [...lineup] }, { focus: "general", budgetMs: { soft: 400, hard: 800 }, ...extra }));
       expect(sha(`${JSON.stringify(done)}\n${updates.join("\n")}`), id).toBe(expected.fit[id]);
     }
   });

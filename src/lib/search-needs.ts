@@ -95,8 +95,15 @@ export function nameFit(match: ReturnType<typeof siteQuery>, m: Pick<SearchModel
   return s >= 5 ? s + 10 : s > 0 ? s + (m.rank ? 5 : 0) + (match(m.names.slice(0, 1)) > 0 ? 1.5 : 0) : 0;
 }
 
-/** The model a name means: the best fit, the best ranked of equals. */
+const NAMED_KEPT = 500, named = new WeakMap<SearchModel[], Map<string, SearchModel | undefined>>();
+/** The model a name means: the best fit, the best ranked of equals. Kept: one key asks for the same few words many times, and the next key asks again. */
 export function modelNamed(text: string, models: SearchModel[]): SearchModel | undefined {
+  let kept = named.get(models);
+  if (!kept || kept.size >= NAMED_KEPT) named.set(models, kept = new Map());
+  if (!kept.has(text)) kept.set(text, findNamed(text, models));
+  return kept.get(text);
+}
+function findNamed(text: string, models: SearchModel[]): SearchModel | undefined {
   if (text.replace(/[^a-z0-9]/gi, "").length < 2) return undefined;
   const match = siteQuery(text);
   let best: SearchModel | undefined, top = 0;

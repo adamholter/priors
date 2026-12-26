@@ -63,3 +63,28 @@ export const toggle = mutation({
     return { starred: true, count };
   },
 });
+
+/**
+ * Give many benchmarks the same answer in one write ("Select all", then "Star"). One call per benchmark read every star the account has
+ * each time and reran its live list each time. Ones already that way are left alone. As with `toggle`, an account over its limit keeps
+ * what it has: the first ones that fit are starred and the rest are not. Answers how many changed.
+ */
+export const setMany = mutation({
+  args: { benchmarkIds: v.array(v.string()), on: v.boolean() },
+  handler: async (ctx, { benchmarkIds, on }) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Sign in to star a benchmark.");
+    const rows = await ctx.db.query("benchmarkStars").withIndex("by_user", (q) => q.eq("userId", identity.subject)).collect();
+    const held = new Map(rows.map((r) => [r.benchmarkId, r._id]));
+    const asked = [...new Set(benchmarkIds)].slice(0, MAX_IDS).filter((id) => ID.test(id) && held.has(id) !== on);
+    const change = on ? asked.slice(0, Math.max(0, MAX_PER_USER + 1 - held.size)) : asked;
+    await Promise.all(change.map(async (id) => {
+      const counter = await ctx.db.query("benchmarkStarCounts").withIndex("by_benchmark", (q) => q.eq("benchmarkId", id)).unique();
+      if (on) await ctx.db.insert("benchmarkStars", { userId: identity.subject, benchmarkId: id, createdAt: Date.now() }); else await ctx.db.delete(held.get(id)!);
+      const count = Math.max(0, (counter?.count ?? (on ? 0 : 1)) + (on ? 1 : -1));
+      if (counter) { if (count > 0) await ctx.db.patch(counter._id, { count }); else await ctx.db.delete(counter._id); }
+      else if (count > 0) await ctx.db.insert("benchmarkStarCounts", { benchmarkId: id, count });
+    }));
+    return { changed: change.length };
+  },
+});

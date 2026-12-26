@@ -4,31 +4,45 @@ const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9.
 export function searchNames(...names: (string | undefined)[]) {
   return names.filter((s): s is string => !!s).map((s) => {
     const text = norm(s);
-    return { text, compact: text.replace(/ /g, "") };
+    const compact = text.replace(/ /g, "");
+    return { text, compact, words: text.split(" "), letters: compact.replace(/[\d.]+/g, "") };
   });
 }
 
-/** Edits between two short strings (a swap of neighbours counts as one), stopping early past one. */
+type Name = ReturnType<typeof searchNames>[number];
+
+/**
+ * Whether two words are at most one slip apart: a letter changed, added, dropped, or swapped with its neighbour. The slip can only be where they
+ * first differ, so one pass is enough. The bar asks this for every word of every name on each key, so it must not build an edit table.
+ */
 export function withinOneEdit(a: string, b: string) {
   if (Math.abs(a.length - b.length) > 1) return false;
-  let prev2: number[] = [], prev = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    const row = [i];
-    for (let j = 1; j <= b.length; j++) {
-      row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) row[j] = Math.min(row[j], prev2[j - 2] + 1);
-    }
-    if (Math.min(...row) > 1) return false;
-    prev2 = prev; prev = row;
-  }
-  return prev[b.length] <= 1;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  const same = (x: number, y: number) => a.length - x === b.length - y && a.startsWith(b.slice(y), x);
+  if (a.length !== b.length) return a.length > b.length ? same(i + 1, i) : same(i, i + 1);
+  return i === a.length || same(i + 1, i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && same(i + 2, i + 2));
 }
 
 /** A typo ("inteli", "genma"), a longer form of a word ("agentic") or a name without its version ("gptsol"). */
-function looseWord(w: string, text: string, compact: string) {
-  if (!/\d/.test(w) && compact.replace(/[\d.]+/g, "").includes(w)) return true;
-  if (w.length < 4) return false;
-  return text.split(" ").some((t) => (t.length >= 5 && w.startsWith(t)) || [w.length - 1, w.length, w.length + 1].some((n) => n >= 4 && n <= t.length && withinOneEdit(w, t.slice(0, n))));
+function looseWord(w: string) {
+  const digit = /\d/.test(w), seen = new Map<string, boolean>();
+  // One slip leaves one of the first two letters where it was or next door: most words end here.
+  const near = (t: string) => (t[0] === w[0] || t[1] === w[1] || t[0] === w[1] || t[1] === w[0]) && ((t.length >= 5 && w.startsWith(t)) || [w.length - 1, w.length, w.length + 1].some((n) => n >= 4 && n <= t.length && withinOneEdit(w, t.slice(0, n))));
+  return ({ words, letters }: Name) => {
+    if (!digit && letters.includes(w)) return true;
+    if (w.length < 4) return false;
+    // Names share most of their words ("claude", "gpt", "bench"), so each is judged once.
+    for (const t of words) { let is = seen.get(t); if (is === undefined) seen.set(t, is = near(t)); if (is) return true; }
+    return false;
+  };
+}
+/** The last few words typed keep what they learned: a new letter changes only the word it is in. */
+const recent = new Map<string, ReturnType<typeof looseWord>>();
+function slackOf(w: string) {
+  let slack = recent.get(w);
+  if (!slack) { if (recent.size >= 24) recent.clear(); recent.set(w, slack = looseWord(w)); }
+  return slack;
 }
 
 /**
@@ -36,17 +50,21 @@ function looseWord(w: string, text: string, compact: string) {
  * typo away from a name's word: the palette uses it only when the exact pass finds nothing.
  */
 export function siteQuery(query: string, { loose = false } = {}) {
-  const q = norm(query), words = q.split(" "), joined = words.join("");
+  const q = norm(query), words = q.split(" "), joined = words.join(""), slack = loose ? words.map(slackOf) : [];
+  /** Plain loops: this runs for thousands of names several times a key. */
+  const inside = (compact: string) => { for (const w of words) if (!compact.includes(w)) return false; return true; };
+  const close = (name: Name) => { for (let k = 0; k < words.length; k++) if (!name.compact.includes(words[k]) && !slack[k](name)) return false; return true; };
   return (names: ReturnType<typeof searchNames>) => {
     if (!q) return 0;
     let best = 0;
-    for (const [i, { text, compact }] of names.entries()) {
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i], { text, compact } = name;
       if (i === 0 && text === q) return 7;
       if (compact === joined) { best = Math.max(best, i === 0 ? 6 : 5); continue; }
       if (compact.startsWith(joined)) { best = Math.max(best, 4); continue; }
       if (best >= 3) continue;
-      if (words.every((w) => compact.includes(w))) { best = Math.max(best, text.startsWith(words[0]) ? 3 : ` ${text}`.includes(` ${words[0]}`) ? 2 : 1); continue; }
-      if (loose && !best && words.every((w) => compact.includes(w) || looseWord(w, text, compact))) best = 0.5;
+      if (inside(compact)) { best = Math.max(best, text.startsWith(words[0]) ? 3 : ` ${text}`.includes(` ${words[0]}`) ? 2 : 1); continue; }
+      if (loose && !best && close(name)) best = 0.5;
     }
     return best;
   };

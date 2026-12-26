@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../data/types";
-import { computeIndex } from "../engine";
+import { computeIndex, mixScorer } from "../engine";
 import { candidateIds, fitPriors, fitScore, selectedPairAgreement } from "./optimizer";
 
 function snapshot(): Snapshot {
@@ -46,6 +46,37 @@ describe("fitPriors", () => {
     expect(result.config.optional).toEqual([]);
     expect(computeIndex(snapshot(), result.config).ranked.map((r) => r.model.id)).toEqual(result.ranking.map((r) => r.modelId));
     expect(updates.some((u) => u.phase === "searching")).toBe(true);
+  });
+
+  it("never returns or shows a score the engine disagrees with, however wrong the fast scorer is", async () => {
+    const quality = { "deepswe-1.1": 88, reverse: 10 }, target = ["a", "b", "c", "d"], plain = await fitPriors(snapshot(), target, () => {}, quality);
+    type Rows = NonNullable<ReturnType<ReturnType<typeof mixScorer>>>;
+    const lies: [string, (rows: Rows, call: number) => Rows][] = [
+      ["the order reversed", (rows) => rows.map((r) => ({ ...r, score: 100 - r.score })).reverse()],
+      ["scores a hair off", (rows) => rows.map((r) => ({ ...r, score: r.score + 1e-9 }))],
+      ["wide gaps invented", (rows) => rows.map((r) => ({ ...r, score: 100 - 20 * target.indexOf(r.model.id) }))],
+      ["a model lost", (rows) => rows.slice(1)],
+      ["right at first, then wrong", (rows, call) => (call < 6 ? rows : rows.map((r) => ({ ...r, score: 100 - 20 * target.indexOf(r.model.id) })))],
+    ];
+    for (const [name, lie] of lies) {
+      let calls = 0, wrong = 0;
+      const result = await fitPriors(snapshot(), target, (u) => {
+        if (u.provisional) return;
+        const real = new Map(computeIndex(snapshot(), u.config).ranked.map((r) => [r.model.id, r.score]));
+        if (u.ranking.some((r) => r.score !== real.get(r.modelId))) wrong++;
+      }, quality, 0, {}, { scorer: (...args) => { const score = mixScorer(...args); return (config) => { const rows = score(config); return rows && lie(rows, calls++); }; } });
+      expect(wrong, name).toBe(0); expect(calls, name).toBeGreaterThan(0);
+      expect(result.exactMatch, name).toBe(plain.exactMatch);
+      expect(result.ranking.map((r) => r.score), name).toEqual(result.ranking.map((r) => computeIndex(snapshot(), result.config).ranked.find((x) => x.model.id === r.modelId)!.score));
+    }
+  });
+
+  it("lets a server answer others while it searches, without spending its budget on them", async () => {
+    let rests = 0;
+    // No mix gives this order, so the search uses its whole budget. Pauses of 60 ms counted inside 400 ms would leave room for five.
+    const done = await fitPriors(snapshot(), ["b", "a", "d", "c"], () => {}, {}, 0, {}, { budgetMs: { soft: 300, hard: 400 }, rest: async () => { rests++; await new Promise((r) => setTimeout(r, 60)); } });
+    expect(done.exactMatch).toBe(false);
+    expect(rests).toBeGreaterThan(5);
   });
 
   it("rejects an unknown target instead of reporting a perfect fit after dropping it", async () => {

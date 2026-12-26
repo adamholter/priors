@@ -16,7 +16,7 @@ const nextConfig: NextConfig = {
   typescript: { ignoreBuildErrors: true },
   serverExternalPackages: ["@resvg/resvg-js"],
   ...(process.env.PRIORS_CLOUDFLARE === "1" ? {
-    turbopack: { resolveAlias: { "@/lib/rasterize": "./src/lib/rasterize-cloudflare.ts" } },
+    turbopack: { resolveAlias: { "@/lib/rasterize": "./src/lib/rasterize-cloudflare.ts", "@/lib/shrink-photo": "./src/lib/shrink-photo-cloudflare.ts" } },
   } : {}),
   // Profile photos stored in Convex, for `avatarSrc` (src/lib/avatar.ts). Only our own deployments: the resizer must not fetch anyone's images.
   images: {
@@ -56,6 +56,7 @@ const nextConfig: NextConfig = {
     // it (the tag). /explore and /models are asked for again right after a publish (scripts/ops/daily-scrape.sh), so visitors do not wait for the first render.
     const kept = (fresh: number) => [{ key: "Vercel-CDN-Cache-Control", value: `public, s-maxage=${fresh}, stale-while-revalidate=3600` }, { key: "Vercel-Cache-Tag", value: "priors-data" }];
     // In place of Next's `no-store`, which stops browsers from restoring the page as it was on Back. Nothing in these responses is private.
+    // On Vercel the header the page's function sends wins over this one: src/lib/instant-back.ts is what changes it there.
     const restorable = { key: "Cache-Control", value: "private, no-cache" };
     // Only a browser's copy of these is stored, and `rewrites()` sends crawlers to an address of their own, so neither is handed the other's.
     const shared = CRAWLED.map(source => ({ source, ...FROM_BROWSER, headers: [...kept(60), restorable] }));

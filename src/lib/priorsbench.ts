@@ -184,8 +184,13 @@ function fit(v: Votes, count: number, asOf: number, times?: Int32Array, near?: F
 const elo = (strength: number) => 1000 + (400 / Math.LN10) * strength;
 const round1 = (x: number) => Math.round(x * 10) / 10;
 
-/** Ratings as of `asOf`, best first, for models with at least `MIN_RANKINGS` rankings; `bootstrap` resamples give a 95% interval. */
-export function rateVotes(v: Votes, asOf: number, bootstrap = 0, seed = 1): Rating[] {
+/** Runs a calculation that pauses after each step to its end, without pausing. */
+export function finish<T>(steps: Generator<void, T>): T {
+  for (;;) { const step = steps.next(); if (step.done) return step.value; }
+}
+
+/** Ratings as of `asOf`, best first, for models with at least `MIN_RANKINGS` rankings; `bootstrap` resamples give a 95% interval. Pauses after each resample. */
+export function* rateSteps(v: Votes, asOf: number, bootstrap = 0, seed = 1): Generator<void, Rating[]> {
   let count = v.created.length;
   while (count && v.created[count - 1] > asOf) count--;
   const f = fit(v, count, asOf);
@@ -199,6 +204,7 @@ export function rateVotes(v: Votes, asOf: number, bootstrap = 0, seed = 1): Rati
       for (let k = 0; k < count; k++) times[Math.floor(rand() * count)]++;
       const g = fit(v, count, asOf, times, f.strength);
       rated.forEach(({ i }, k) => { if (g.rankings[i]) samples[k].push(elo(g.strength[i])); });
+      yield;
     }
     rated.forEach(({ r }, k) => {
       const list = samples[k].sort((a, b) => a - b);
@@ -208,13 +214,15 @@ export function rateVotes(v: Votes, asOf: number, bootstrap = 0, seed = 1): Rati
   return rated.map(({ r }) => r).sort((a, b) => b.rating - a.rating);
 }
 
+export const rateVotes = (...of: Parameters<typeof rateSteps>): Rating[] => finish(rateSteps(...of));
+
 /** `rateVotes` straight from the rankings. */
 export function rate(rankings: Ranking[], { asOf = Date.now(), bootstrap = 0, known, seed = 1, focus }: { asOf?: number; bootstrap?: number; known?: (id: string) => boolean; seed?: number; focus?: string } = {}): Rating[] {
   return rateVotes(countVotes(rankings, { known, focus }), asOf, bootstrap, seed);
 }
 
-/** The board every `stepDays` from a week after the first ranking to `now`, each from only the rankings made by then. */
-export function history(rankings: Ranking[], { now = Date.now(), known, stepDays = 7, votes = countVotes(rankings, { known }) }: { now?: number; known?: (id: string) => boolean; stepDays?: number; votes?: Votes } = {}): { date: string; ratings: Rating[] }[] {
+/** The board every `stepDays` from a week after the first ranking to `now`, each from only the rankings made by then. Pauses after each. */
+export function* historySteps(rankings: Ranking[], { now = Date.now(), known, stepDays = 7, votes = countVotes(rankings, { known }) }: { now?: number; known?: (id: string) => boolean; stepDays?: number; votes?: Votes } = {}): Generator<void, { date: string; ratings: Rating[] }[]> {
   if (!rankings.length) return [];
   const first = rankings.reduce((t, r) => Math.min(t, r.createdAt), Infinity);
   const out: { date: string; ratings: Rating[] }[] = [];
@@ -222,8 +230,10 @@ export function history(rankings: Ranking[], { now = Date.now(), known, stepDays
     const asOf = Math.min(t, now);
     out.push({ date: new Date(asOf).toISOString().slice(0, 10), ratings: rateVotes(votes, asOf) });
     if (asOf === now) return out;
+    yield;
   }
 }
+export const history = (...of: Parameters<typeof historySteps>) => finish(historySteps(...of));
 
 /** Where each model could rank given the 95% intervals: best is one plus the models clearly above it, worst counts every model it cannot be told apart from or is below. */
 export function rankBands(ratings: Rating[]): Map<string, [number, number]> {

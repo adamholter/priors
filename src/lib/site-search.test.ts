@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { latinLayout, searchNames, siteQuery } from "./site-search";
+import { latinLayout, searchNames, siteQuery, withinOneEdit } from "./site-search";
 
 describe("header search", () => {
   it("puts a full name before another model's alias, a longer version or a stray digit", () => {
@@ -24,6 +24,13 @@ describe("header search", () => {
     }
     for (const q of ["kimi missing", "zzzz", "abc"]) expect(siteQuery(q, { loose: true })(searchNames("Kimi K3"))).toBe(0);
     expect(siteQuery("Kimi K3", { loose: true })(searchNames("Kimi K3"))).toBe(7);
+  });
+
+  it("calls exactly the words one letter changed, added, dropped or swapped apart one slip away", () => {
+    const words = [""];
+    for (let i = 0; words[i].length < 4; i++) for (const c of "abc") words.push(words[i] + c);
+    const slips = (w: string) => new Set([w, ...[...w, ""].flatMap((_, i) => [w.slice(0, i) + w.slice(i + 1), w.slice(0, i) + (w[i + 1] ?? "") + (w[i] ?? "") + w.slice(i + 2), ...[..."abc"].flatMap((c) => [w.slice(0, i) + c + w.slice(i), w.slice(0, i) + c + w.slice(i + 1)])])]);
+    for (const a of words) { const near = slips(a); expect(words.filter((b) => withinOneEdit(a, b) !== near.has(b)), a).toEqual([]); }
   });
 
   it("reads a query typed on a Russian keyboard as the Latin keys it was meant for", () => {

@@ -118,8 +118,8 @@ describe("on a finished day's snapshot", async () => {
     expect(names(snapshot.benchmarks.filter((b) => !["aa-terminalbench-science", "aa-critpt-v2", "aa-hle-diamond"].includes(b.id)))).not.toContain("Science & reasoning");
   });
 
-  it("rank stability repeats exactly and each band holds the median", () => {
-    const one = rankStability(snapshot, config, { runs: 12 }), two = rankStability(snapshot, config, { runs: 12 });
+  it("rank stability repeats exactly and each band holds the median", async () => {
+    const one = await rankStability(snapshot, config, { runs: 12 }), two = await rankStability(snapshot, config, { runs: 12 });
     expect(two).toEqual(one);
     for (const m of one.models) { expect(m.p10).toBeLessThanOrEqual(m.median); expect(m.median).toBeLessThanOrEqual(m.p90); }
   });

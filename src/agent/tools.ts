@@ -7,6 +7,7 @@ import { categoriesOf } from "@/data/categories";
 import type { Snapshot } from "../data/types";
 import { computeIndex, type IndexConfig } from "../engine";
 import { fitPriors } from "../onboarding/optimizer";
+import { giveWay } from "../lib/give-way";
 import { benchmarkQuality } from "../onboarding/quality";
 import { FOCUS_IDS, type FocusId } from "../onboarding/focus";
 import { norm, resolveBenchmark, resolveLab, resolveModel, resolveVariant } from "./resolve";
@@ -25,6 +26,8 @@ export type ViewState = { page: "builder" | "page"; theme: string; mode: ThemeMo
 export type ToolContext = {
   snapshot: Snapshot; original: IndexConfig; proposal?: Proposal; warned?: boolean;
   view?: ViewState; data?: DataView;
+  /** `original`'s ranking, which every mix described this turn is compared with. */
+  before?: ReturnType<typeof exactRanking>["rows"];
   /** Charts built this turn, referenced from the reply as [[chart:N]] (1-based). */
   charts: AnswerChart[];
   /** Highlight list to apply (model or variant ids), when the agent changed it. */
@@ -55,7 +58,7 @@ const benchName = (snapshot: Snapshot, id: string) => { const b = snapshot.bench
 export function describe(ctx: ToolContext, weights: Record<string, number>, top = 20) {
   const { snapshot, original } = ctx, q = qualityOf(snapshot);
   const shares = toShares(weights), cfg = { ...original, weights, required: original.required.filter((id) => weights[id]) };
-  const before = exactRanking(snapshot, original).rows, after = exactRanking(snapshot, cfg).rows;
+  const before = ctx.before ??= exactRanking(snapshot, original).rows, after = exactRanking(snapshot, cfg).rows;
   const was = new Map(before.map((r, i) => [r.modelId, i + 1]));
   const m = mixMetrics(snapshot, shares);
   return {
@@ -198,7 +201,7 @@ export async function runTool(ctx: ToolContext, name: string, args: Record<strin
       const pruned: Snapshot = exclude.size ? { ...snapshot, benchmarks: snapshot.benchmarks.filter((b) => !exclude.has(b.id)), observations: snapshot.observations.filter((o) => !exclude.has(o.benchmarkId)) } : snapshot;
       const quality = Object.fromEntries(benchmarkQuality(pruned).map((x) => [x.id, x.score]));
       const focus = FOCUS_IDS.includes(args.focus as FocusId) ? (args.focus as FocusId) : (original.focus ?? "capabilities");
-      const r = await fitPriors(pruned, order, () => {}, quality, 0, {}, { focus, budgetMs: { soft: 6000, hard: 12000 } });
+      const r = await fitPriors(pruned, order, () => {}, quality, 0, {}, { focus, budgetMs: { soft: 6000, hard: 12000 }, rest: () => giveWay(75) });
       return { exactOrder: r.exactMatch, fitScore: Math.round(r.fitScore), weights: Object.fromEntries(Object.entries(toWeights(toShares(r.weights))).map(([id, w]) => [benchName(snapshot, id), w])), ...describe(ctx, toWeights(toShares(r.weights)), 15) };
     }
     case "try_mix": {

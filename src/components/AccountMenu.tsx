@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../convex/_generated/api";
+import { avatarSrc } from "@/lib/avatar";
 import { authEnabled } from "@/app/providers";
 import { stashReturn } from "@/lib/share";
 import { IMAGE_ACCEPT, useImageUpload, useSignInPhoto } from "./useImageUpload";
@@ -63,7 +64,7 @@ export function AccountMenuView({ photo, name, handle, hasPage, signInPhoto, bus
     return () => { removeEventListener("pointerdown", close); removeEventListener("keydown", close); };
   }, [open, onClose]);
   // eslint-disable-next-line @next/next/no-img-element
-  const face = (size: string) => photo ? <img src={photo} alt="" className={`${size} rounded-full object-cover shrink-0`} /> : <span className={`${size} rounded-full bg-hair-2 grid place-items-center serif text-ink-2 shrink-0`}>{(name || "?")[0]}</span>;
+  const face = (size: string) => photo ? <img src={avatarSrc(photo, 40)} alt="" className={`${size} rounded-full object-cover shrink-0`} /> : <span className={`${size} rounded-full bg-hair-2 grid place-items-center serif text-ink-2 shrink-0`}>{(name || "?")[0]}</span>;
   const item = "flex items-center gap-2.5 w-full px-2.5 py-2 rounded-sm text-left text-[13.5px] hover:bg-hair-2 focus-visible:outline-indigo";
   const icon = { width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true, className: "shrink-0" };
   const canEdit = hasPage && handle;

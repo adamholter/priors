@@ -26,7 +26,7 @@ export function BenchmarkStars({ children }: { children: ReactNode }) {
 function SignedIn({ children }: { children: ReactNode }) {
   const { isAuthenticated } = useConvexAuth();
   const stored = useQuery(api.benchmarkStars.mine, isAuthenticated ? {} : "skip");
-  const send = useMutation(api.benchmarkStars.toggle);
+  const send = useMutation(api.benchmarkStars.toggle), sendMany = useMutation(api.benchmarkStars.setMany);
   // What the person just clicked shows at once; the stored list catches up.
   const [pending, setPending] = useState<Map<string, boolean>>(new Map());
   const value = useMemo<Stars>(() => {
@@ -45,11 +45,11 @@ function SignedIn({ children }: { children: ReactNode }) {
         const change = ids.filter((id) => mine.has(id) !== on);
         setPending((p) => new Map([...p, ...change.map((id) => [id, on] as const)]));
         track("benchmark_star_many", { count: change.length, on });
-        await Promise.all(change.map((id) => send({ benchmarkId: id }).catch((e) => console.error("Star failed", e))));
+        if (change.length) await sendMany({ benchmarkIds: change, on }).catch((e) => console.error("Star failed", e));
         setPending((p) => { const next = new Map(p); for (const id of change) next.delete(id); return next; });
       },
     };
-  }, [stored, pending, send]);
+  }, [stored, pending, send, sendMany]);
   return <StarsContext.Provider value={value}>{children}</StarsContext.Provider>;
 }
 

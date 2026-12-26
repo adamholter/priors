@@ -8,7 +8,7 @@ import { AskPageRemote } from "../ask/AskPageRemote";
 import { VersionNotices, type PageNotices } from "../VersionNotices";
 import { upgradeIndex } from "@/lib/version-notices";
 import { SettingsButton } from "../SiteSettings";
-import { Fragment, startTransition, useCallback, useEffect, useMemo, useOptimistic, useState, type ReactNode } from "react";
+import { createContext, Fragment, memo, startTransition, useCallback, useContext, useDeferredValue, useEffect, useMemo, useOptimistic, useState, type ReactNode } from "react";
 import type { Snapshot } from "@/data/types";
 import { chartVariantMode, computeIndex, PAGE_VIEW, DEFAULT_EFFORTS, EFFORT_CHOICES, filterEfforts, rankingRows, type IndexConfig } from "@/engine";
 import { track } from "@/lib/analytics";
@@ -52,7 +52,7 @@ import { setHighlightParams, viewParam } from "@/lib/highlight-link";
 import "./page-themes.css";
 import { VIA_KEY } from "@/lib/share";
 import { useNewModels } from "@/lib/seen-models";
-import { avatarSrc } from "@/lib/avatar";
+import { avatarSrc, bannerSrc } from "@/lib/avatar";
 import { SiteSearchButton } from "../SiteSearch";
 import { RankButton } from "../RankButton";
 import { indexTask } from "@/lib/ranking-task";
@@ -83,17 +83,22 @@ export function VisitorBanner({ name, surface }: { name: string; surface: string
 
 export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linkedHighlight, linkedView }: { profile: Profile; snapshot: Snapshot; edit: boolean; /** The index a link opens on (`hi`: an id or a name slug). */ tab?: string; /** The id of the index whose display settings came from the link (`hv`: hidden models and so on). */ linkedView?: string; /** The id of the index whose selection came from the link (`hl`) rather than the saved page. */ linkedHighlight?: string; }) {
   const snapshot = useAdjustedSnapshot(base);
-  const [p, setPState] = useState(() => tidyProfile(profile));
+  const [{ p, history }, setPage] = useState(() => ({ p: tidyProfile(profile), history: [] as Profile[] }));
+  const setP = useCallback((next: Profile | ((now: Profile) => Profile)) => setPage((s) => ({ ...s, p: typeof next === "function" ? next(s.p) : next })), []);
   // The page without what its owner changed while only looking: editing starts from this, so a model hidden for a moment is never saved.
   const [savedPage, setSavedPage] = useState(p);
   const [prevProfile, setPrevProfile] = useState(profile);
-  if (profile !== prevProfile) { const next = tidyProfile(profile); setPrevProfile(profile); setPState(next); setSavedPage(next); }
-  const setP = setPState;
+  if (profile !== prevProfile) { const next = tidyProfile(profile); setPrevProfile(profile); setP(next); setSavedPage(next); }
   const resetsOn = usePlanResetsOn(), plansPref = useSubscriptionPlansPref(), fresh = useNewModels(snapshot.models);
-  const results = useMemo(() => new Map(p.indices.map((i) => [i.id, computeIndex(snapshot, { ...withPlansPref(withResetsPref(i, resetsOn), plansPref), variants: "all" }, PAGE_VIEW)])), [snapshot, p.indices, resetsOn, plansPref]);
-  const versions = useMemo(() => new Map(p.indices.map((i) => [i.id, everyVersion(snapshot, { ...withPlansPref(withResetsPref(i, resetsOn), plansPref), variants: "all" })])), [snapshot, p.indices, resetsOn, plansPref]);
+  // The indices as the charts draw them. A new name reaches the tab's field at once and the charts when the typing pauses, so no key waits for them.
+  const [later, setLater] = useState(p.indices);
+  useEffect(() => { const t = setTimeout(() => startTransition(() => setLater(p.indices)), 400); return () => clearTimeout(t); }, [p.indices]);
+  const drawn = p.indices.length === later.length && p.indices.every((i, k) => sameButName(i, later[k])) ? later : p.indices;
+  const scoreAll = useMemo(() => perIndex((i) => computeIndex(snapshot, { ...withPlansPref(withResetsPref(i, resetsOn), plansPref), variants: "all" }, PAGE_VIEW), (r, i) => ({ ...r, config: { ...r.config, name: i.name } })), [snapshot, resetsOn, plansPref]);
+  const versionsOfAll = useMemo(() => perIndex((i) => everyVersion(snapshot, { ...withPlansPref(withResetsPref(i, resetsOn), plansPref), variants: "all" })), [snapshot, resetsOn, plansPref]);
+  const results = useMemo(() => scoreAll(drawn), [scoreAll, drawn]), versions = useMemo(() => versionsOfAll(drawn), [versionsOfAll, drawn]);
   const { dark: siteDark } = useTheme();
-  const preset = resolvePreset(p.theme, siteDark);
+  const theme = p.theme, preset = useMemo(() => resolvePreset(theme, siteDark), [theme, siteDark]);
   // The visitor's light/dark toggle matters only when the theme has both versions and the owner didn't lock one.
   const followsSite = !!presetOf(p.theme).pair && p.theme?.mode !== "fixed";
   const settingsNote = followsSite ? `This page keeps @${p.handle}'s theme. Mode applies here too.` : `This page keeps @${p.handle}'s theme and mode. Your choices apply to the builder, Explore and model pages.`;
@@ -101,7 +106,7 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
   const surface = preset.bg;
   // Dark schemes theme every chart: text, grid, marks, tooltips and exports follow the page palette.
   const size = useBuilderSize(), wide = useMedia("(min-width: 1024px)");
-  const palette = { ...paletteFor(preset), size };
+  const palette = useMemo(() => ({ ...paletteFor(preset), size }), [preset, size]);
   const [origin, setOrigin] = useState("");
   useEffect(() => { const id = requestAnimationFrame(() => setOrigin(window.location.origin)); return () => cancelAnimationFrame(id); }, []);
   // A page with several indices shows one at a time; the tab is the index everything below describes.
@@ -138,6 +143,8 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
   const viaNames = useMemo(() => firstIndex && firstResult ? [...new Set(rankingRows(firstResult.ranked, firstIndex).map((r) => r.model.name))].slice(0, 5) : [], [firstIndex, firstResult]);
   const topNames = useMemo(() => active && activeResult ? [...new Set(rankingRows(activeResult.ranked, active).map((r) => r.model.name))].slice(0, 5) : [], [active, activeResult]);
   const footerMix = useMemo(() => activeResult ? mixTiles(activeResult, snapshot) : [], [activeResult, snapshot]);
+  // Edit mode: the owner edits the page in place; changes autosave.
+  const [editing, setEditing] = useState(false);
   // The editor autosaves what it shows, so a page opened through a link's overrides (hl, hv) must not turn editing on in place:
   // it reloads through the server path that ignores them (the saved page), keeping the tab.
   const toggleEditing = () => {
@@ -177,26 +184,25 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
     });
     return () => cancelAnimationFrame(id);
   }, [p.handle, p.displayName, viaNames, topIds]);
-  // Edit mode: the owner edits the page in place; changes autosave.
-  const [editing, setEditing] = useState(false);
   useEffect(() => { if (edit && isOwner) { const id = requestAnimationFrame(() => setEditing(true)); return () => cancelAnimationFrame(id); } }, [edit, isOwner]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   // The owner's gear: page settings live in the editor's drawer, so it starts editing and opens it (through the same reload a linked view needs).
   const openSettings = () => { if (!editing) toggleEditing(); setSettingsOpen(true); };
   const [saveState, setSaveState] = useState<SaveState>("saved");
-  const [history, setHistory] = useState<Profile[]>([]);
-  const change = useCallback((next: Profile) => { setHistory((h) => [...h.slice(-49), p]); setP(next); }, [p, setP]);
-  const undo = useCallback(() => { if (!history.length) return; setP(history[history.length - 1]); setHistory(history.slice(0, -1)); }, [history, setP]);
+  // An edit: the page before it goes on the undo list. Edits write their own field on the page as it is now, so one that arrives before the last is drawn does not undo it.
+  const change = useCallback((edit: (now: Profile) => Profile) => setPage((s) => ({ p: edit(s.p), history: [...s.history.slice(-49), s.p] })), []);
+  // Pages show some sections without saving them (see pageLayout); editing makes them real, movable sections.
+  const pageSections = useMemo(() => pageLayout(p.indices, p.sections), [p.sections, p.indices]);
+  // A section keeps its last drawing while the owner types elsewhere (EditedSection), so what its controls call takes the page as it is now, never the one they were drawn with.
+  const patchSection = useCallback((id: string, patch: Partial<Section>) => change((now) => ({ ...now, sections: pageLayout(now.indices, now.sections).map((x) => x.id === id ? { ...x, ...patch } : x) })), [change]);
+  const undo = useCallback(() => setPage((s) => s.history.length ? { p: s.history[s.history.length - 1], history: s.history.slice(0, -1) } : s), []);
   useEffect(() => {
     if (!editing) return;
     const onKey = (e: KeyboardEvent) => { if (!e.defaultPrevented && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !e.shiftKey && !(e.target as HTMLElement)?.closest("input,textarea")) { e.preventDefault(); undo(); } };
     window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey);
   }, [editing, undo]);
-  // Pages show some sections without saving them (see pageLayout); editing makes them real, movable sections.
-  const pageSections = useMemo(() => pageLayout(p.indices, p.sections), [p.sections, p.indices]);
   const shownSections = tabSections(pageSections, p.indices, active?.id);
-  const setSections = (sections: Section[]) => change({ ...p, sections });
-  const patchSection = (id: string, patch: Partial<Section>) => setSections(pageSections.map((x) => x.id === id ? { ...x, ...patch } : x));
+  const setSections = (sections: Section[]) => change((now) => ({ ...now, sections }));
   const moveSection = (from: number, to: number) => { if (from === to || from < 0 || to < 0) return; const next = [...pageSections]; const [m] = next.splice(from, 1); next.splice(to, 0, m); setSections(next); };
   const addSection = (kind: Exclude<Section["kind"], "history">, at: number) => {
     const next = [...pageSections];
@@ -204,12 +210,9 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
     next.splice(at, 0, { id: `${kind}-${crypto.randomUUID().slice(0, 8)}`, kind, ...(kind === "rankings" || kind === "pareto" || kind === "speed" || kind === "gallery" || p.indices.length > 1 ? { indexId: active?.id } : {}), ...(kind === "benchmark" ? { benchmarkId: activeResult?.benchmarks[0]?.benchmark.id } : {}) });
     setSections(next);
   };
-  const patchIndex = (id: string, patch: Partial<IndexConfig>) => change({ ...p, indices: p.indices.map((i) => i.id === id ? { ...i, ...patch } : i) });
-  const moveIndex = (id: string, by: number) => { const from = p.indices.findIndex((i) => i.id === id), to = from + by; if (from < 0 || to < 0 || to >= p.indices.length) return; const indices = [...p.indices]; indices.splice(to, 0, ...indices.splice(from, 1)); change({ ...p, indices }); };
-  const dropIndex = (id: string) => { if (p.indices.length < 2) return; const next = removeIndex(p.indices, pageSections, id); change({ ...p, ...next }); setTab(next.indices[0].id); };
-  const heading = (s: Section, fallback: string, className: string) => editing
-    ? <h2 className={className}><InlineText editing label="Section title" value={s.title ?? ""} placeholder={fallback} onChange={(title) => patchSection(s.id, { title: title || undefined })} /></h2>
-    : <h2 className={className}>{s.title ?? fallback}</h2>;
+  const patchIndex = (id: string, patch: Partial<IndexConfig>) => change((now) => ({ ...now, indices: now.indices.map((i) => i.id === id ? { ...i, ...patch } : i) }));
+  const moveIndex = (id: string, by: number) => { const from = p.indices.findIndex((i) => i.id === id), to = from + by; if (from < 0 || to < 0 || to >= p.indices.length) return; const indices = [...p.indices]; indices.splice(to, 0, ...indices.splice(from, 1)); change((now) => ({ ...now, indices })); };
+  const dropIndex = (id: string) => { if (p.indices.length < 2) return; const next = removeIndex(p.indices, pageSections, id); change((now) => ({ ...now, ...next })); setTab(next.indices[0].id); };
   // Owner-controlled theme: preset fields become scoped rules, `css` is a raw
   // stylesheet for their page. .page-root scopes everything to this page.
   const themeSerif = p.theme?.serif, themeMono = p.theme?.mono, themeCss = p.theme?.css;
@@ -221,9 +224,13 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
 
   // Old chart links name a section by its title (`?c=adams-index-vs-cost-per-task`): the chart tabs map them to the chart.
   const resolveChart = useCallback((c: string) => resolveProfileChart(p, c) ?? c, [p]);
+  // What this reads is all in its dependencies, and `npm run ci` fails on one left out: while editing, a section draws again only when this function or the section changes (EditedSection).
   /** `charts`: the chart sections of one index, drawn as the data page draws its charts, one at a time under their names, where the first of them sits. */
-  const renderSection = (s: Section, charts?: Section[]): React.ReactNode => {
-          const idx = p.indices.find((i) => i.id === sectionTab(s, p.indices));
+  const renderSection = useCallback((s: Section, charts?: Section[], resolveChart?: (c: string) => string): React.ReactNode => {
+          const heading = (s: Section, fallback: string, className: string) => editing
+            ? <h2 className={className}><SectionTitle id={s.id} placeholder={fallback} onChange={(title) => patchSection(s.id, { title: title || undefined })} /></h2>
+            : <h2 className={className}>{s.title ?? fallback}</h2>;
+          const idx = drawn.find((i) => i.id === sectionTab(s, drawn));
           const r = idx ? results.get(idx.id) : undefined;
           const title = s.title ?? defaultTitle(s, idx?.name, effectiveBasis(idx?.costBasis, hasSubscriptionPrices(snapshot)) === "subscription");
           if (s.kind === "text") return <section key={s.id} className="max-w-[68ch]">{(s.title || editing) && heading(s, "Title (optional)", "text-[21px] sm:text-[24px] mb-3")}{editing ? <InlineText editing multiline label="Text" value={s.body ?? ""} placeholder="Write something." className="text-[15.5px] leading-[1.7] w-full" onChange={(body) => patchSection(s.id, { body })} /> : <p className="text-[15.5px] leading-[1.7] text-ink-2 whitespace-pre-wrap">{s.body}</p>}</section>;
@@ -232,7 +239,7 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
           if (!idx || !r) return null;
           const rankingMode = chartVariantMode(idx, "ranking"), paretoMode = chartVariantMode(idx, "pareto");
           // While editing, index tweaks (effort mode, filters, hidden models, highlights) are page edits; otherwise they stay local to this visit.
-          const updateIndex = (patch: Partial<IndexConfig>) => (editing ? change : setP)({ ...p, indices: p.indices.map((i) => i.id === idx.id ? { ...i, ...patch } : i) });
+          const updateIndex = (patch: Partial<IndexConfig>) => (editing ? change : setP)((now) => ({ ...now, indices: now.indices.map((i) => i.id === idx.id ? { ...i, ...patch } : i) }));
           const pickerModels = (() => {
             const col = new Map(snapshot.labs.map((l) => [l.id, markColor(l.color, palette, l.id)])), labName = new Map(snapshot.labs.map((l) => [l.id, l.name]));
             const seen = new Map<string, HighlightModel>();
@@ -253,15 +260,15 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
           // A chart's "Hide model" and its Undo set this list, as the model picker does.
           const setModelHidden = (id: string, hide: boolean) => { if (excludedIds.has(id) !== hide) toggleModel(id); };
           const modelPicker = { models: pickerModels, excluded: excludedIds, onToggleModel: toggleModel, onShowAllModels: () => updateIndex(SHOW_ALL), onHideAllModels: () => updateIndex({ excludeModels: pickerIds, onlyModels: undefined }), onShowOnly: (ids: string[]) => updateIndex({ excludeModels: pickerIds.filter((id) => !ids.includes(id)), onlyModels: undefined }) };
-          const wrap = (inner: React.ReactNode) => { const el = <ScoreAxisContext.Provider value={indexScoreAxis(idx)}>{inner}</ScoreAxisContext.Provider>; return <HighlightContext.Provider key={s.id} value={{ items: idx.highlight ?? [], indexId: tabKey(p.indices, idx), view: viewParam(idx, savedViews.get(idx.id)), set: (h) => {
+          const wrap = (inner: React.ReactNode) => { const el = <ScoreAxisContext.Provider value={indexScoreAxis(idx)}>{inner}</ScoreAxisContext.Provider>; return <HighlightContext.Provider key={s.id} value={{ items: idx.highlight ?? [], indexId: tabKey(drawn, idx), view: viewParam(idx, savedViews.get(idx.id)), set: (h) => {
             h = h.slice(0, STAR_CAP);
             updateIndex({ highlight: h.length ? h : undefined });
-            window.history.replaceState(null, "", setHighlightParams(new URL(window.location.href), tabKey(p.indices, idx), h).toString());
+            window.history.replaceState(null, "", setHighlightParams(new URL(window.location.href), tabKey(drawn, idx), h).toString());
           }, models: pickerModels, ranked: rankedCount, curated: idx.excludeModels !== undefined || idx.onlyModels !== undefined, setModelHidden }}>{el}</HighlightContext.Provider>; };
           if (charts) {
             const cost = charts.find((x) => x.kind === "pareto"), gallery = charts.find((x) => x.kind === "gallery");
             const model: Omit<ChartsModel, "paretoView" | "setParetoView"> = { snapshot, active: idx, update: (c) => updateIndex(c), result: r, versions: versions.get(idx.id)!, metricRanked, metricEstimated: filterEfforts(r.estimated, idx.efforts), costRanked: withSpeedTiers(metricRanked, snapshot, idx.speedTiers, tierPlans, { chart: "cost" }), speedRanked, paretoMode, strengths: undefined, speedTiers, releaseProps: { releasedAfter: idx.releasedAfter, onChangeReleased: (v: string) => updateIndex({ releasedAfter: v }) }, effortProps, modelPicker, plansPref, resetsOn };
-            return wrap(<ProfileCharts key={s.id} model={model} costId={cost?.id} costView={cost?.view} gallery={!!gallery} metrics={gallery?.metrics} speed={charts.some((x) => x.kind === "speed")} height={wide ? 580 : 420} resolve={resolveChart} />);
+            return wrap(<ProfileCharts key={s.id} model={model} costId={cost?.id} costView={cost?.view} gallery={!!gallery} metrics={gallery?.metrics} speed={charts.some((x) => x.kind === "speed")} height={wide ? 580 : 420} resolve={resolveChart!} />);
           }
           if (s.kind === "gallery") return wrap(<section key={s.id} className="chart-panel min-w-0">{heading(s, title, `text-[21px] sm:text-[24px] ${editing ? "mb-1" : "mb-3"}`)}<MetricGallery tiers={{ ranked: speedRanked, settings: speedTiers }} layout={s.metrics} editing={editing} onLayout={(metrics) => patchSection(s.id, { metrics })} timeSource={idx.timeSource} onTimeSourceChange={(timeSource) => updateIndex({ timeSource })} ranked={metricRanked} estimated={filterEfforts(r.estimated, idx.efforts)} mode={paretoMode} snapshot={snapshot} labs={snapshot.labs} benchmarks={r.benchmarks} config={idx} settings={{ releasedAfter: idx.releasedAfter, onChangeReleased: (v) => updateIndex({ releasedAfter: v }), ...effortProps, ...modelPicker }} /></section>);
           const settings = (label: string, mode: "all" | "best", key: "rankingVariants" | "paretoVariants") => <ChartSettings label={label} taskColumns={key === "rankingVariants" ? { value: !!idx.taskColumns, onChange: (on) => updateIndex({ taskColumns: on || undefined }) } : undefined} efforts={{ value: idx.rankingEfforts ?? [...EFFORT_CHOICES], onChange: (rankingEfforts) => updateIndex({ rankingEfforts }), withMode: true }} mode={mode} onChange={(v) => updateIndex({ [key]: v })} releasedAfter={idx.releasedAfter} onChangeReleased={(v) => updateIndex({ releasedAfter: v })} models={pickerModels} excluded={excludedIds} onToggleModel={toggleModel} onShowAllModels={() => updateIndex(SHOW_ALL)} onHideAllModels={() => updateIndex({ excludeModels: pickerIds, onlyModels: undefined })} onShowOnly={modelPicker.onShowOnly} />;
@@ -280,7 +287,7 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
           }} />}</WithView></section>);
           if (s.kind === "speed") return wrap(<section key={s.id} className="chart-panel min-w-0"><WithView id={`speed-${s.id}`} owner={s.view} onOwner={editing ? (view) => patchSection(s.id, { view }) : undefined}>{(speedView, setSpeedView) => <SpeedChart onView={setSpeedView} anchor={anchorOf(title)} pts={pickPoints(speedChart, speedRanked, paretoMode)} labs={snapshot.labs} view={speedView} title={<div className="flex items-center gap-1.5 min-w-0">{heading(s, title, "text-[21px] sm:text-[24px]")}{speedTierLegend(speedRanked, "speed") && <ChartMethod name="output speed"><span>{speedTierLegend(speedRanked, "speed")}</span></ChartMethod>}</div>} actions={<ChartSettings speedTiers={speedTiers} anchor={anchorOf(title)} label="Speed" {...effortProps} mode={paretoMode} onChange={(v) => updateIndex({ paretoVariants: v })} view={speedView} onView={setSpeedView} releasedAfter={idx.releasedAfter} onChangeReleased={(v) => updateIndex({ releasedAfter: v })} {...modelPicker} />} />}</WithView></section>);
           return null;
-  };
+  }, [drawn, results, versions, snapshot, palette, accent, wide, editing, savedViews, resetsOn, plansPref, fresh, change, setP, patchSection]);
   return (
     <ChartPaletteContext.Provider value={palette}>
     <div className={`page-root min-h-screen ${editing ? "is-editing" : ""}`} data-dark={preset.dark || undefined} data-family={preset.family ?? "priors"} style={presetStyle(preset, accent) as React.CSSProperties}>
@@ -328,7 +335,7 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
         <button type="button" className="btn-quiet" onClick={() => setSettingsOpen(true)}>Settings</button>
         <button type="button" className="btn" onClick={() => { toggleEditing(); setSettingsOpen(false); }}>Done</button>
       </div>}
-      <PageSettings profile={p} set={(patch) => change({ ...p, ...patch })} open={editing && settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <PageSettings profile={p} set={(patch) => change((now) => ({ ...now, ...patch }))} open={editing && settingsOpen} onClose={() => setSettingsOpen(false)} />
 
       {!viewer?.owner && !edit && <VisitorBanner name={p.displayName} surface={surface} />}
       {viewer?.published && <div className="border-b hairline px-4 sm:px-8 py-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[13px]" style={{ background: surface }} role="status">
@@ -337,41 +344,42 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
         <Link href={`/${p.handle}?edit=1` as "/"} className="btn-quiet">Customize page</Link>
         <Link href="/explore" className="btn-quiet">See Explore</Link>
       </div>}
-      {p.bannerUrl && <div className="page-banner-frame"><img src={p.bannerUrl} alt="" className="page-banner" /></div>}
+      {p.bannerUrl && <div className="page-banner-frame"><img {...bannerSrc(p.bannerUrl)} alt="" className="page-banner" /></div>}
       <main className={`page-main max-w-[1784px] mx-auto px-4 sm:px-8 grid grid-cols-[minmax(0,1fr)] gap-11 sm:gap-16 ${p.bannerUrl ? "pb-12" : "py-5 sm:py-12"}`}>
         <section className={`flex items-start gap-4 sm:gap-5 ${p.bannerUrl ? "-mt-8 sm:-mt-10" : ""}`}>
           {p.avatarUrl ? <img src={avatarSrc(p.avatarUrl, 80)} alt="" className="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover shrink-0" style={{ boxShadow: `0 0 0 4px ${surface}` }} /> : <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-hair-2 grid place-items-center serif text-3xl text-ink-2 shrink-0" style={{ boxShadow: `0 0 0 4px ${surface}` }}>{p.displayName[0]}</div>}
           <div className={`grid gap-1 sm:gap-1.5 min-w-0 ${p.bannerUrl ? "pt-9 sm:pt-11" : ""}`}>
-            <h1 className="text-[28px] sm:text-[34px] leading-tight">{editing ? <InlineText editing label="Your name" value={p.displayName} onChange={(displayName) => change({ ...p, displayName })} /> : p.displayName}</h1>
+            <h1 className="text-[28px] sm:text-[34px] leading-tight">{editing ? <InlineText editing label="Your name" value={p.displayName} onChange={(displayName) => change((now) => ({ ...now, displayName }))} /> : p.displayName}</h1>
             <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[13px] text-ink-2">
               <span className="mono text-grey max-sm:hidden">mypriors.com/{p.handle}</span>
               {p.socials?.map((s) => <a key={s.url} href={s.url} target="_blank" rel="noreferrer" className="hover:text-ink" style={{ color: accent }}>{s.label}</a>)}
             </div>
-            {editing ? <InlineText editing multiline label="Bio" value={p.bio ?? ""} placeholder="A sentence or two about how you pick models." className="text-[15px] text-ink-2 w-full max-w-[62ch] mt-1" onChange={(bio) => change({ ...p, bio: bio || undefined })} /> : p.bio && <p className="text-[15px] text-ink-2 max-w-[62ch] sm:mt-1">{p.bio}</p>}
+            {editing ? <InlineText editing multiline label="Bio" value={p.bio ?? ""} placeholder="A sentence or two about how you pick models." className="text-[15px] text-ink-2 w-full max-w-[62ch] mt-1" onChange={(bio) => change((now) => ({ ...now, bio: bio || undefined }))} /> : p.bio && <p className="text-[15px] text-ink-2 max-w-[62ch] sm:mt-1">{p.bio}</p>}
           </div>
         </section>
 
         {p.indices.length > 1 && active && <PageTabs indices={p.indices} activeId={shownTab ?? active.id} accent={accent} editing={editing} note={indexNote(active, p.displayName) || undefined} onSelect={openTab} onRename={(id, name) => patchIndex(id, { name })} onMove={moveIndex} onRemove={dropIndex} />}
 
+        <SectionsContext.Provider value={pageSections}>
         {shownSections.filter((s) => editing || !s.hidden).map((s, i, list) => {
           if (!editing) {
             if (!CHART_KINDS.has(s.kind)) return renderSection(s);
             // A visitor sees an index's charts as one block of tabs, where its first chart section sits.
             const tab = sectionTab(s, p.indices), group = list.filter((x) => CHART_KINDS.has(x.kind) && sectionTab(x, p.indices) === tab);
-            return group[0] === s ? renderSection(s, group) : null;
+            return group[0] === s ? renderSection(s, group, resolveChart) : null;
           }
-          const el = renderSection(s);
           const at = pageSections.indexOf(s);
           return <Fragment key={s.id}>
             <AddSection onAdd={(kind) => addSection(kind, at)} />
             <SectionFrame section={s} index={i} count={list.length} label={SECTION_KINDS.find((k) => k.kind === s.kind)?.label ?? s.kind}
               onMove={(to) => moveSection(at, pageSections.indexOf(list[to]))} onDrop={(from) => moveSection(pageSections.indexOf(list[from]), at)}
               onPatch={(change) => patchSection(s.id, change)} onRemove={() => setSections(pageSections.filter((x) => x.id !== s.id))}>
-              {el ?? <p className="cap py-6">Nothing to show for this section yet.</p>}
+              <EditedSection section={s} draw={renderSection} />
             </SectionFrame>
           </Fragment>;
         })}
         {editing && <AddSection onAdd={(kind) => addSection(kind, pageSections.length)} />}
+        </SectionsContext.Provider>
 
         {/* Bottom padding clears a version notice, so nothing here sits under it. */}
         <footer className="border-t hairline pt-8 pb-28 grid gap-6">
@@ -392,13 +400,42 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
           </details>
         </footer>
       </main>
-      {active && (() => { const r = results.get(active.id)!; return <AskPageRemote config={active} date={snapshot.date} handle={p.handle} snapshot={snapshot} rows={r.ranked} pool={[...new Set([...r.ranked.map((v) => v.model.id), ...r.candidateModelIds])]} autoHidden={r.autoHidden} names={p.indices.map((x) => x.name)} onApply={(next) => setP({ ...p, indices: p.indices.map((x) => x.id === next.id ? next : x) })} />; })()}
+      {active && (() => { const r = results.get(active.id)!; return <AskPageRemote config={active} date={snapshot.date} handle={p.handle} snapshot={snapshot} rows={r.ranked} pool={[...new Set([...r.ranked.map((v) => v.model.id), ...r.candidateModelIds])]} autoHidden={r.autoHidden} names={p.indices.map((x) => x.name)} onApply={(next) => setP((now) => ({ ...now, indices: now.indices.map((x) => x.id === next.id ? next : x) }))} />; })()}
       {/* The owner's own page: benchmark version notices, saved through profiles.update and mirrored here. Kept out of the way while editing. */}
       {isOwner && <VersionNotices benchmarks={snapshot.benchmarks} page={ownerNotices} hidden={editing} />}
     </div>
     </ChartPaletteContext.Provider>
   );
 }
+
+/** The same index, or one that was only renamed. */
+const sameButName = (a: IndexConfig, b: IndexConfig) => a === b || [...new Set([...Object.keys(a), ...Object.keys(b)] as (keyof IndexConfig)[])].every((k) => k === "name" || Object.is(a[k], b[k]));
+
+/** Runs `make` for each index of a page, and again only for an index that changed since the last call. A name is in no score: `rename` puts a new one on the result there is. */
+function perIndex<T>(make: (i: IndexConfig) => T, rename: (made: T, i: IndexConfig) => T = (made) => made) {
+  let kept = new Map<IndexConfig, T>();
+  const madeFor = (i: IndexConfig) => { if (kept.has(i)) return kept.get(i)!; const was = [...kept.keys()].find((k) => sameButName(k, i)); return was ? rename(kept.get(was)!, i) : make(i); };
+  return (indices: IndexConfig[]) => { kept = new Map(indices.map((i) => [i, madeFor(i)])); return new Map(indices.map((i) => [i.id, kept.get(i)!])); };
+}
+
+/** The page's sections as they are now, for the title field inside a section that keeps its last drawing. */
+const SectionsContext = createContext<Section[]>([]);
+function SectionTitle({ id, placeholder, onChange }: { id: string; placeholder: string; onChange: (v: string) => void }) {
+  return <InlineText editing label="Section title" value={useContext(SectionsContext).find((s) => s.id === id)?.title ?? ""} placeholder={placeholder} onChange={onChange} />;
+}
+
+/**
+ * A section while the owner edits. It draws again only when the section itself or `draw` changes, so typing a name or a bio leaves the
+ * charts alone. A new title reaches the field at once (SectionTitle) and the drawing (chart link, export name) a moment later, without
+ * holding up the next key.
+ */
+function EditedSection({ section, draw }: { section: Section; draw: (s: Section) => ReactNode }) {
+  const title = useDeferredValue(section.title);
+  return <KeptSection section={title === section.title ? section : { ...section, title }} draw={draw} />;
+}
+const KeptSection = memo(function KeptSection({ section, draw }: { section: Section; draw: (s: Section) => ReactNode }) {
+  return draw(section) ?? <p className="cap py-6">Nothing to show for this section yet.</p>;
+}, (a, b) => a.draw === b.draw && [...new Set([...Object.keys(a.section), ...Object.keys(b.section)] as (keyof Section)[])].every((k) => Object.is(a.section[k], b.section[k])));
 
 /** Three-dots menu. Content stays mounted while closed so the editor keeps its state and drawer. */
 function MobileMenu({ children }: { children: React.ReactNode }) {

@@ -1,6 +1,6 @@
 import { clientSnapshot } from "@/data/client-snapshot";
 import { CODEX_LIMITS_BENCHMARK, listPrices, SUBSCRIPTION_BENCHMARK, T3_USAGE_BENCHMARK } from "@/data/subscription";
-import type { Snapshot } from "@/data/types";
+import type { Snapshot, Variant } from "@/data/types";
 import type { DirectoryItem } from "@/components/benchmark/BenchmarkDirectory";
 import type { QualityView } from "@/components/benchmark/QualityPanel";
 import { factsOf } from "@/data/benchmark-facts";
@@ -43,6 +43,37 @@ export function benchmarkSnapshot(snapshot: Snapshot, benchmarkId: string): Snap
     : o.benchmarkId === T3_USAGE_BENCHMARK ? { ...o, details: o.details?.tokenMix ? { tokenMix: o.details.tokenMix } : undefined } : o);
   slim.series = series; // the shared client snapshot drops series; this page draws them
   return slim;
+}
+
+/** The prices a plan's share reads (`listPrices`), the only part of a source model that pricing needs. */
+const PRICE_FIELDS = ["price1mInputTokens", "price1mOutputTokens", "cacheHitPrice", "cacheWritePrice"];
+
+/**
+ * The part of `benchmarkSnapshot` its page sends to the browser. A plan's price only scales a cost the benchmark published, so a page without one
+ * (three in four) leaves the plans out, and with them every model that has a price and no result here: they were most of the page's download. It keeps
+ * the free tiers of the models it shows, which cost nothing whatever a task costs, and T3 Code's times, which formulas read. A page with a cost keeps
+ * every plan, because the plan picker lists them all, with only the prices of the models it does not show.
+ */
+export function benchmarkPageSnapshot(small: Snapshot, benchmarkId: string): Snapshot {
+  // Artificial Analysis' cost benchmark is a cost by itself.
+  const withCost = benchmarkId === "aa-cost-per-task-index" || hasOwnCost(small, benchmarkId), shownVariants = new Set<string>(), estimates = small.estimates?.filter((e) => e.benchmarkId === benchmarkId);
+  for (const o of [...small.observations.filter((o) => o.benchmarkId === benchmarkId), ...small.series, ...(estimates ?? [])]) shownVariants.add(o.variantId).add(o.variantId.split("~")[0]);
+  const shown = (v: Variant) => shownVariants.has(v.id) || !!v.aliases?.some((id) => shownVariants.has(id));
+  const modelOf = new Map(small.variants.map((v) => [v.id, v.modelId])), shownModels = new Set(small.variants.filter(shown).map((v) => v.modelId));
+  const observations = withCost ? small.observations : small.observations.flatMap((o) => o.benchmarkId === benchmarkId ? [o]
+    : o.benchmarkId === T3_USAGE_BENCHMARK ? o.durationSec ? [{ ...o, details: undefined }] : []
+    : o.benchmarkId === SUBSCRIPTION_BENCHMARK && o.details?.free && shownModels.has(modelOf.get(o.variantId) ?? o.variantId.split("@")[0]) ? [o] : []);
+  const used = withCost ? undefined : new Set(observations.map((o) => o.variantId)), models = small.models.filter((m) => withCost || shownModels.has(m.id)), labs = new Set(models.map((m) => m.labId));
+  const priceOnly = (v: Variant): Variant => {
+    const all = v.sourceModel?.metadata, metadata = all && Object.fromEntries(PRICE_FIELDS.flatMap((k) => all[k] === undefined ? [] : [[k, all[k]]]));
+    return { id: v.id, modelId: v.modelId, effort: v.effort, ...(v.aliases ? { aliases: v.aliases } : {}), ...(withCost && v.sourceModel && metadata && Object.keys(metadata).length ? { sourceModel: { id: v.sourceModel.id, slug: "", name: "", url: "", metadata } } : {}) };
+  };
+  return {
+    ...small, observations, models: models.map((m) => ({ ...m, aliases: [] })), labs: small.labs.filter((l) => labs.has(l.id)),
+    variants: small.variants.flatMap((v) => shown(v) ? [v] : !used || used.has(v.id) ? [priceOnly(v)] : []),
+    // What the builder and the data pages read of a snapshot, and this page does not (like the models' old names above).
+    sources: [], estimates, speedTiers: undefined, ...(withCost ? {} : { planResets: undefined }),
+  };
 }
 
 /** Whether the benchmark publishes its own cost per task, which gives it a cost chart. */

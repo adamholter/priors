@@ -182,7 +182,8 @@ export function readAsk(query: string, c: Catalog, now = Date.now()): Read {
   // "Compare opus and astra on long tool loops": more than names and a number, so the agent has something to add.
   if (vs) return { kind: "versus", ...vs, spans: whole, talk: false };
   // A name is a name before anything else it could mean.
-  if (long > 1 && c.models.some((m) => siteQuery(text)(m.names) >= 3)) return { kind: "none", spans: [], talk: false };
+  const match = siteQuery(text);
+  if (long > 1 && c.models.some((m) => match(m.names) >= 3)) return { kind: "none", spans: [], talk: false };
   const number = metricIn(text), about = number && exactModel(number.rest, c);
   if (about && number!.rest) return { kind: "figure", id: about.id, metric: number!.metric, spans: whole, talk: false };
   const cat = long < 7 ? categoryIn(text) : undefined, of = cat ? exactModel(tidy(text.split(" ").filter((w) => categoryIn(w) !== cat && !/^(?:how|good|does|do|is|are|at|in|on|for)$/.test(w)).join(" ")), c) : undefined;

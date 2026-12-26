@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { loadSnapshot } from "@/data/load";
 import { modelDirectory } from "@/lib/model-directory";
 import { labDirectory } from "@/lib/lab-page";
+import { taggedJson } from "@/lib/tagged-json";
 import { labLogo } from "@/data/lab-logos";
 import { subsidySellers } from "@/lib/model-availability";
 import { ConvexHttpClient } from "convex/browser";
@@ -22,7 +23,7 @@ async function profiles(): Promise<{ handle: string; name: string; aka?: string[
  * every published page and every plan on /subsidies, compact.
  * Loaded once when the search first opens; the CDN keeps it for the scrape interval.
  */
-export async function GET() {
+export async function GET(req: Request) {
   const [s, people] = await Promise.all([loadSnapshot(), profiles()]);
   if (!s) return NextResponse.json({ error: "no snapshot" }, { status: 503 });
   const { items } = modelDirectory(s);
@@ -30,5 +31,5 @@ export async function GET() {
   const benchmarks = s.benchmarks.filter((b) => !b.proxy).map((b) => ({ id: b.id, name: b.name, ...(b.shortName && b.shortName !== b.name ? { short: b.shortName } : {}), category: b.category }));
   const labs = labDirectory(s).labs.map((l) => ({ id: l.id, name: l.name, color: l.color, ...(l.best ? { rank: l.best.rank } : {}), aka: (labLogo(l.id)?.aliases ?? []).slice(0, 8) }));
   const plans = subsidySellers(s).flatMap((seller) => seller.plans.map((p) => ({ seller: seller.id, sellerName: seller.name, plan: p.plan })));
-  return NextResponse.json({ date: s.date, models, labs, benchmarks, profiles: people, plans }, { headers: { "Cache-Control": "public, s-maxage=900, stale-while-revalidate=3600" } });
+  return taggedJson(req, { date: s.date, models, labs, benchmarks, profiles: people, plans }, { "Cache-Control": "public, max-age=0, s-maxage=900, stale-while-revalidate=3600" });
 }
