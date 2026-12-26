@@ -63,7 +63,7 @@ const source: Source = {
   id: "designarena-hii", name: "Human Intelligence Index · designarena.ai", url: PAGE,
   async scrape(ctx): Promise<ScrapeResult> {
     const { rows, board } = parseHii(await ctx.fetchText(PAGE));
-    return { benchmarks: [{ ...HII_BENCHMARK, ...(board.metadata?.lastUpdateTime ? { lastUpdated: board.metadata.lastUpdateTime } : {}) }], rows, notes: [`${rows.length} models`], raw: { "board.json": JSON.stringify(board) } };
+    return { benchmarks: [{ ...HII_BENCHMARK, ...(board.metadata?.lastUpdateTime ? { lastUpdated: board.metadata.lastUpdateTime.slice(0, 10) } : {}) }], rows, notes: [`${rows.length} models`], raw: { "board.json": JSON.stringify(board) } };
   },
 };
 export default source;

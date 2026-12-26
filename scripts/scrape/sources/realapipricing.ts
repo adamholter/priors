@@ -64,16 +64,18 @@ type OpenCodeModel = { id: string; name: string; canonical_id?: string | null; c
 /**
  * Every paid model on OpenCode Go, as points. A limit is dollars at the token prices listed beside it, so a plan's share of API price is
  * fee ÷ limit. Where a model costs more at some hours the highest rate is its list price: DeepSeek's peak rate is what Artificial Analysis
- * prices it at. Tiers that pay for usage with your prompts ("Contributor") are a different deal and are left out. Throws when either page
+ * prices it at. Tiers that pay for usage with your prompts ("Contributor") are a different deal and are left out, and so are speed tiers. Throws when either page
  * changes shape, so the last Real API Pricing rows stand.
  */
 export function parseOpenCodeGo(html: string, list: { data?: OpenCodeModel[] }, mix: TokenMix, date: string): Point[] {
   const text = html.replace(/<\/t[dh]>/g, " | ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
   const fee = (plan: string, unit: string) => { const m = new RegExp(`\\b${plan} \\| \\$(\\d+)/${unit}`).exec(text); if (!m) throw new Error(`OpenCode Go docs: no price for ${plan}; page changed?`); return Number(m[1]); };
   const fees = [fee("Go", "month"), fee("Go Plus", "month")];
+  // Another way to buy a model already on the list ("glm-5.3-fast", "gpt-6-luna-decision"), with a limit of its own: not the model's price.
+  const soldAlready = (m: OpenCodeModel) => !!m.canonical_id && (list.data ?? []).some((o) => o.canonical_id === m.canonical_id && m.id.startsWith(`${o.id}-`));
   const points = (list.data ?? []).flatMap((m) => {
     const usage = m.go?.monthly_usage, rate = m.cost?.text, input = rate?.input?.price, output = rate?.output?.price;
-    if (!usage || m.go?.training || !input || !output) return [];
+    if (!usage || m.go?.training || !input || !output || soldAlready(m)) return [];
     const peak = Math.max(1, ...(m.cost?.multipliers ?? []).map((x) => x.factor ?? 1));
     const list_price = { cached: +((rate?.input?.cache?.read ?? 0) * peak).toPrecision(6), input: +(input * peak).toPrecision(6), output: +(output * peak).toPrecision(6), currency: "USD" };
     // The list's id can name a family ("deepseek-v4.1-flash") whose current revision is the canonical id: both models get the row.
@@ -133,10 +135,11 @@ export function parseSubscriptions(json: Points, conventions: Conventions, chann
   };
   /**
    * The biggest subsidy among plans on sale. A "low" row counts only when it is the lab's own and the lab has nothing surer, so a thin reseller figure never sets a price
-   * and a well-graded reseller does not push out a lab's only measurements. Plans within half a percent tie: the surer figure, then the lower fee.
+   * and a well-graded reseller does not push out a lab's only measurements. A list-only plan counts only when there is no other. Plans within half a percent tie: the surer figure, then the lower fee.
    */
   const best = (all: Point[], own: Point[] = []) => {
-    const sold = all.filter((p) => !LEGACY_PLANS.some((prefix) => p.id.startsWith(prefix)) && !/existing subscribers/i.test(name(p))), counted = sold.length ? sold : all, ownGraded = own.some((p) => counted.includes(p) && p.confidence !== "low");
+    const priced = all.filter((p) => !budgetOf(p.id)?.listOnly), from = priced.length ? priced : all;
+    const sold = from.filter((p) => !LEGACY_PLANS.some((prefix) => p.id.startsWith(prefix)) && !/existing subscribers/i.test(name(p))), counted = sold.length ? sold : from, ownGraded = own.some((p) => counted.includes(p) && p.confidence !== "low");
     const kept = counted.filter((p) => p.confidence !== "low" || (own.includes(p) && !ownGraded)), pool = kept.length ? kept : counted;
     const low = Math.min(...pool.map((p) => shareOf(all, p))), rank = (p: Point) => ["high", "medium", "low"].indexOf(p.confidence);
     return { count: pool.length, pick: pool.filter((p) => shareOf(all, p) <= low * 1.005).sort((a, b) => rank(a) - rank(b) || (a.price_usd ?? Infinity) - (b.price_usd ?? Infinity) || cheaper(a, b))[0] };

@@ -58,10 +58,12 @@ const source: Source = {
       const acc = num(r.avg_acc);
       const internal = r.internal_model_name ?? "";
       if (acc == null || !internal) continue;
-      // internal_model_name carries effort as a `:effort` suffix ("gpt-6-astra-pro:max").
+      // internal_model_name carries effort as a `:effort` suffix ("gpt-6-astra-pro:max"); where it has none, or names a host
+      // ("kimi-k3:fireworks"), the site's own display name states it ("kimi-k3 (max)", "claude-opus-5 (no thinking)").
+      const shown = r.display_name?.match(/\((none|minimal|low|medium|high|xhigh|max|no thinking)\)$/)?.[1].replace("no thinking", "none");
       const m = internal.match(/^(.*?)(?::(none|minimal|low|medium|high|xhigh|max|default))?$/);
       const label = (m?.[1] ?? internal).trim();
-      const effort = m?.[2] === "max" ? "xhigh" : m?.[2] === "default" ? undefined : m?.[2];
+      const effort = m?.[2] && m[2] !== "default" ? m[2] : shown;
       const lab = r.model_slug?.split("/")[0];
       rows.push({
         benchmarkId: "weirdml-v2",

@@ -32,12 +32,12 @@ type Effort = [eff: string, turns: number, users: number, meanSec: number | null
   recentTurns?: number, recentFresh?: number | null, recentCached?: number | null, recentWritten?: number | null, recentOutput?: number | null, recentUsers?: number];
 /** Bumped when the query changes, so a cached payload from the old query is refetched instead of served for up to a day. */
 export const T3_PAYLOAD_VERSION = 7;
-export type T3Payload = { version?: number; fetchedAt: string; start: string; end: string; /** First day of the token window (version 6 on). */ tokenStart?: string; rows: [base: string, total: number, efforts: Effort[]][] };
+export type T3Payload = { version?: number; fetchedAt: string; start: string; end: string; /** First day of the token window (version 6 on). */ tokenStart?: string; rows: [base: string, total: number, efforts: Effort[]][]; /** Provider, regional and fast-mode ids already dropped from `rows`. */ leftOut?: number };
 
 export function parseT3Telemetry(p: T3Payload): Pick<ScrapeResult, "benchmarks" | "rows" | "notes"> {
   const window = `${p.start} to ${p.end}`, tokenWindow = p.tokenStart ? `${p.tokenStart} to ${p.end}` : window;
   const rows: RawRow[] = [];
-  let skipped = 0;
+  let skipped = p.leftOut ?? 0;
   for (const [base, , efforts] of p.rows) {
     if (!base || NOT_PLAIN.test(base)) { skipped++; continue; }
     const usable = efforts.filter(([eff, n, u, mean]) => (eff === "" || EFFORTS.has(eff)) && n >= MIN_TURNS && u >= MIN_USERS && typeof mean === "number" && mean > 0);
@@ -71,7 +71,7 @@ export function parseT3Telemetry(p: T3Payload): Pick<ScrapeResult, "benchmarks" 
       unit: "score", higherIsBetter: false, category: "speed", eligibleForDefault: false, defaultWeight: 0,
     }],
     rows,
-    notes: [`${rows.length} model-efforts from ${p.rows.length} model ids (${skipped} provider, regional or fast-mode ids left out), ${window}`],
+    notes: [`${rows.length} model-efforts from ${p.rows.length + (p.leftOut ?? 0)} model ids (${skipped} provider, regional or fast-mode ids left out), ${window}`],
   };
 }
 
@@ -100,13 +100,14 @@ const offsetDay = (t: number, days: number) => day(t - days * 86_400_000);
 export function sharedTelemetry(month: Report, week?: Report): T3Payload {
   const samples = chartRows(month), now = Date.parse(month.fetchedAt);
   const recent = week && day(Date.parse(week.fetchedAt)) === day(now) ? chartRows(week) : undefined;
-  const models = new Map<string, Map<string, Effort>>();
+  const models = new Map<string, Map<string, Effort>>(), leftOut = new Set<string>();
   for (const [key, [model, raw, n, u, mean, median, p90, fresh, cached, written, out]] of samples) {
     const suffix = /^(gemini-.+)-(minimal|low|medium|high|xhigh|max)$/.exec(model);
     if (suffix && raw && raw !== suffix[2]) continue;
     const base = (suffix?.[1] ?? model).replace(/\[1m\]$/, "").replace(/^(claude-[a-z]+-[0-9]+)\.([0-9]+)$/, "$1-$2").replace(/^deepseek-v([0-9])([0-9])-/, "deepseek-v$1.$2-");
     const eff = suffix?.[2] ?? raw;
-    if (NOT_PLAIN.test(base) || (eff && !EFFORTS.has(eff))) continue;
+    if (NOT_PLAIN.test(base)) { leftOut.add(base); continue; }
+    if (eff && !EFFORTS.has(eff)) continue;
     const byEffort = models.get(base) ?? new Map<string, Effort>();
     if ((byEffort.get(eff)?.[1] ?? 0) >= n) continue;
     const short = recent?.get(key);
@@ -117,7 +118,7 @@ export function sharedTelemetry(month: Report, week?: Report): T3Payload {
   }
   const rows: T3Payload["rows"] = Array.from(models, ([base, efforts]) => [base, [...efforts.values()].reduce((n, e) => n + e[1], 0), [...efforts.values()]]);
   rows.sort((a, b) => b[1] - a[1]); // Prefer the most common spelling during cross-source deduplication.
-  return { version: T3_PAYLOAD_VERSION, fetchedAt: month.fetchedAt, start: offsetDay(now, DAYS), end: offsetDay(now, 1), tokenStart: offsetDay(now, TOKEN_DAYS), rows };
+  return { version: T3_PAYLOAD_VERSION, fetchedAt: month.fetchedAt, start: offsetDay(now, DAYS), end: offsetDay(now, 1), tokenStart: offsetDay(now, TOKEN_DAYS), rows, ...(leftOut.size ? { leftOut: leftOut.size } : {}) };
 }
 
 /** Netscape cookie jar (curl -c) to a Cookie header. The value is Adam's session: never logged or written anywhere else. */

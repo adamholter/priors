@@ -255,6 +255,12 @@ describe("AA evaluation API (December 2026)", () => {
     expect(a.score).toBeUndefined();
   });
 
+  it("reads on when the page that fails is one Priors does not publish (the safety index)", async () => {
+    const unread = FIXTURES.filter((p) => p !== "artificial-analysis-safety-index");
+    const ctx = { fetchText: async (url: string) => { if (url.includes("safety-index")) throw new Error("503"); return ctxFor(FIXTURES).fetchText(url); } };
+    expect((await evaluationsFromApi(ctx, table, unread)).failures).toContain("artificial-analysis-safety-index");
+  });
+
   it("refuses when a page the table has no scores for cannot be read", async () => {
     await expect(evaluationsFromApi(ctxFor(FIXTURES), [{ id: fable, slug: "claude-fable-5-2", name: "Claude Fable 5.2 (max)" }], FIXTURES)).rejects.toThrow(/critpt/);
   });

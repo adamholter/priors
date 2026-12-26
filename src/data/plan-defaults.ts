@@ -21,6 +21,8 @@ const OWN: Record<string, RegExp> = {
   anthropic: /^Claude\b/, openai: /^ChatGPT\b/, google: /^Google AI\b/, xai: /^(SuperGrok|X (Plus|Premium|Super|Ultra))\b/, cursor: /^Cursor\b/, moonshot: /^Kimi\b/, zhipu: /^GLM\b/,
   minimax: /^MiniMax\b/, xiaomi: /^MiMo\b/, tencent: /^Tencent\b/, alibaba: /^(Alibaba\b|Qwen\b)/, mistral: /^Mistral\b/, meta: /^Muse Code\b/,
 };
+/** Whether a plan is the lab's own ("Claude Max 5x") and not a reseller's ("Devin Max"). */
+export const isOwnPlan = (labId: string, plan: string): boolean => !!OWN[labId]?.test(planDisplayName(plan));
 const POPULAR_RESELLERS = /^(OpenCode Go|Ollama (Pro|Max)|Cursor (Pro|Pro\+|Ultra))$/;
 const NOT_SIMPLE = /legacy|existing subscribers|\((peak|mixed)\)$|\bTeams?\b|\(Student\)|会员|阿里云/;
 const UNPOPULAR = /^Command Code\b/;

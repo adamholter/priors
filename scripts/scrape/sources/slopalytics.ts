@@ -88,7 +88,7 @@ const source: Source = {
     const end = new Date(Date.parse(`${json.endExclusive}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
     const window = `${json.start} to ${end}`;
     const rows: RawRow[] = [], mixes = tokenMixes(json.metrics ?? [], days);
-    const extras = new Map<string, { label: string; row: Partial<RawRow>; details: Record<string, unknown> }>();
+    const extras = new Map<string, { turns: number; label: string; row: Partial<RawRow>; details: Record<string, unknown> }>();
     for (const [model, n] of turns) {
       if (BUCKETS.has(model)) continue;
       const s = sums.get(model);
@@ -101,8 +101,10 @@ const source: Source = {
       per("t3-minutes-per-turn", secondsPerTurn != null ? secondsPerTurn / 60 : undefined, `average completed turn, ${(s?.timedTurns ?? 0).toLocaleString("en-US")} timed`);
       per("t3-output-tokens-per-turn", outPerTurn, "output tokens, thinking included, per turn");
       per("t3-cost-per-turn", usdPerTurn, "API-equivalent cost at Slopalytics' price table, not billed spend");
-      const named = normalizeLabel(model);
-      extras.set(named.ok ? named.modelId : model, {
+      const named = normalizeLabel(model), id = named.ok ? named.modelId : model;
+      // Two spellings of one model are one usage row: its per-turn figures are the busier spelling's.
+      if ((extras.get(id)?.turns ?? 0) < n) extras.set(id, {
+        turns: n,
         label: model,
         // Per-turn time and cost ride on the usage row for the charts' "T3 Code" data source, only where they are not noise.
         row: { ...(enough && secondsPerTurn ? { durationSec: secondsPerTurn } : {}), ...(enough && usdPerTurn ? { costUsd: usdPerTurn } : {}), ...(enough && outPerTurn ? { outputTokens: outPerTurn } : {}) },

@@ -92,7 +92,7 @@ export function parseGdpx(chunk: string, html: string): { rows: RawRow[]; update
       details: { partial: Math.round(partial * 100) / 100, reasoning: m.reasoning, openWeights: m.openWeights, domains },
     };
   });
-  for (const name of board.keys()) if (!generalists.some((m) => m.name === name)) throw new Error(`GDPx: ${name} is on the page but not in the data`);
+  for (const name of board.keys()) if (!data.models.some((m) => m.name === name)) throw new Error(`GDPx: ${name} is on the page but not in the data`);
   // The views the benchmark's settings offer: partial credit, and each domain on its own. Same model, harness and effort as the headline row.
   const views: RawRow[] = rows.flatMap((r) => {
     const { partial, domains } = r.details as { partial: number; domains: Record<string, number> };

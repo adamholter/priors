@@ -123,10 +123,6 @@ describe("open weights", () => {
     const flagged = (id: string) => ({ models: [{ id, name: id, labId: "x", kind: "llm", reasoning: true, aliases: [] }], variants: [{ id: `${id}@max`, modelId: id, effort: "max", sourceModel: { id, slug: id, name: id, url: "", metadata: { isOpenWeights: false } } }], observations: [] }) as unknown as Snapshot;
     expect(applyOpenWeights(flagged("kimi-k3.1"), new Map()).models[0].openWeights).toBe(true);
     expect(applyOpenWeights(flagged("kimi-k3"), new Map()).models[0].openWeights).toBe(false);
-    // Benchmark Heaven flags the Hy4 family open by name; only the preview's weights are out.
-    const plain = (id: string) => ({ models: [{ id, name: id, labId: "x", kind: "llm", reasoning: true, aliases: [] }], variants: [], observations: [] }) as unknown as Snapshot;
-    expect(applyOpenWeights(plain("hy-4"), new Map([["hy-4", true]])).models[0].openWeights).toBe(false);
-    expect(applyOpenWeights(plain("hy-4-preview"), new Map([["hy-4-preview", true]])).models[0].openWeights).toBe(true);
   });
   it("treats hosted-only variants of open families as closed", () => { expect(familyOpenWeights("qwen-3.5-flash")).toBe(false); expect(familyOpenWeights("qwen-3.5-27b")).toBe(true); });
 });

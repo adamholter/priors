@@ -59,13 +59,21 @@ const cases: Record<string, [string, string, string | undefined][]> = {
     ["Google: Gemini Helium Latest", "gemini-4-helium", undefined],
     ["Gemini Argon", "gemini-4", undefined],
   ],
+  // The cyber models sat on the general ones, Codex Max was an effort of Codex, and the October 2024 Sonnet shared June's row.
+  "models once filed under a sibling": [
+    ["GPT-6.2-Cyber", "gpt-6.2-cyber", undefined],
+    ["GPT-5.1-Codex-Max (xhigh)", "gpt-5.1-codex-max", "xhigh"],
+    ["GPT-5.1 Codex (max)", "gpt-5.1-codex", "max"],
+    ["Claude 3.5 Sonnet (Oct '24)", "claude-sonnet-3.6", undefined],
+    ["Claude 3.5 Sonnet v2", "claude-sonnet-3.6", undefined],
+  ],
   // These once all fell on the bare model, or read "2026" as a revision.
   "a full DeepSeek date names a checkpoint, and the launch checkpoint keeps the bare id": [
     ["DeepSeek 4.1 Flash 1017", "deepseek-v4.1-flash-1017", undefined],
     ["DeepSeek-V4.1-Flash-20261017 (Max)", "deepseek-v4.1-flash-1017", "max"],
     ["DeepSeek-V4.1-Flash-20260910 (Max)", "deepseek-v4.1-flash", "max"],
     ["deepseek-v4.1-flash-2026-09-10-high", "deepseek-v4.1-flash", "high"],
-    ["deepseek-v4-pro (high, 20260813)", "deepseek-v4-pro-0813", undefined],
+    ["deepseek-v4-pro (high, 20260813)", "deepseek-v4-pro-0813", "high"],
     ["deepseek-v4-pro", "deepseek-v4-pro", undefined],
   ],
   // AA's "Muse Ember (Xhigh)" was its own model beside "Muse Ember (Max)", so the cost chart labeled Muse Ember twice.

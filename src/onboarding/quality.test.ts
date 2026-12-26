@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { benchmarkStats } from "../lib/benchmark-leaders";
 import type { Benchmark, Snapshot } from "../data/types";
+import { sizeOf } from "../data/benchmark-size";
 import { benchmarkQuality, pickerQuality, QUALITY_WEIGHTS, REFRESHED_SCORE, sizeScore, TEST_SET_SCORE } from "./quality";
 
 const benchmark = (id: string, name = id): Benchmark => ({
@@ -30,6 +31,12 @@ it("counts each model once across efforts and refreshes the counts and leaders t
   const next = benchmarkStats(snapshot(boards, [["b", "n@low", 70]]));
   expect(next.counts.get("b")).toBe(1);
   expect(next.leaders.get("b")?.name).toBe("n");
+});
+
+it("a sub-board of only some of the main board's tasks does not claim them all", () => {
+  expect(sizeOf({ id: "aa-critpt-v2-hard", variantOf: "aa-critpt-v2" })?.tasks).toBe(40);
+  expect(sizeOf({ id: "aa-omniscience-v1-1-law", variantOf: "aa-omniscience-v1-1" })).toBeUndefined();
+  expect(sizeOf({ id: "aa-omniscience-v1-1-accuracy", variantOf: "aa-omniscience-v1-1" })?.tasks).toBe(3000); // the same questions, rated another way
 });
 
 describe("benchmarkQuality", () => {

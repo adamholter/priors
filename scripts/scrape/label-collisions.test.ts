@@ -25,6 +25,10 @@ describe("a tier its model does not have", () => {
   it("finds Flash on SWE-2 before any row collides", () => {
     expect(swallowedTiers([model("swe-2", "SWE 2", ["swe-2", "swe-2 flash"])])).toEqual([{ modelId: "swe-2", label: "swe-2 flash", word: "flash" }]);
   });
+  it("finds Mini on Gemini and MiniMax, whose names contain the letters", () => {
+    expect(swallowedTiers([model("gemini-4", "Gemini 4 Argon", ["gemini 4 mini"]), model("minimax-m4", "MiniMax M4", ["minimax m4 mini"])]).map((x) => x.word)).toEqual(["mini", "mini"]);
+    expect(swallowedTiers([model("grok-4.20-multi-agent", "Grok 4.20 Multi-Agent", ["grok 4.20 multi-agent"])])).toEqual([]);
+  });
   it("finds it on a base of any age", () => {
     expect(swallowedTiers([model("swe-1.6", "SWE 1.6", ["swe-1.6 flash"])])).toHaveLength(1);
   });

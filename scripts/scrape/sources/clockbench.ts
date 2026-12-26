@@ -1,6 +1,6 @@
 /** ClockBench: reading analog clocks, trivial for humans (90.7% average) and hard for models. Official leaderboard. */
 import type { RawRow, Source } from "../../../src/data/types";
-import { effortOf, splitLabel, text } from "./_board";
+import { effortOf, endsInName, splitLabel, text } from "./_board";
 
 const PAGE = "https://clockbench.ai/";
 export const CLOCKBENCH_ID = "clockbench";
@@ -16,7 +16,7 @@ export function parseClockBench(html: string): RawRow[] {
     const value = Number(cells[2].match(/^([\d.]+)%$/)?.[1]);
     if (!cells[1] || !Number.isFinite(value)) continue;
     // Effort is a trailing word ("Claude Opus 5.5 Max"), not a parenthetical.
-    const words = cells[1].split(" "), effort = words.length > 1 ? effortOf(words[words.length - 1]) : undefined;
+    const words = cells[1].split(" "), effort = words.length > 1 && !endsInName(cells[1]) ? effortOf(words[words.length - 1]) : undefined;
     const label = (effort ? words.slice(0, -1).join(" ") : splitLabel(cells[1]).label).replace(/^GTP-/, "GPT-"); // the page misspells GPT-5 Nano
     rows.push({ benchmarkId: CLOCKBENCH_ID, modelLabel: label, effort, value, labHint: cells[3] || undefined, sourceUrl: PAGE, note: cells[1] });
   }

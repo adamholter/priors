@@ -37,7 +37,7 @@ export function parseDuelLab(csv: string): ScrapeResult {
   if (!rows.length) throw new Error("DuelLab GameBench 2: no ranked rows");
   return {
     benchmarks: [{
-      id: "duellab-gamebench2", name: "DuelLab GameBench 2", shortName: "GameBench 2", sourceId: "duellab", url: SITE, lastUpdated: release.replace(/^gb2-/, "").slice(0, 8) || undefined,
+      id: "duellab-gamebench2", name: "DuelLab GameBench 2", shortName: "GameBench 2", sourceId: "duellab", url: SITE, lastUpdated: release.replace(/^gb2-/, "").slice(0, 8).replace(/^(\d{4})(\d\d)(\d\d)$/, "$1-$2-$3") || undefined,
       description: "Models write game-playing programs from a rules description; the programs are compiled and play head-to-head tournaments on hidden abstract strategy games. 0-100 score, penalised for programs that fail to run.",
       normalization: { kind: "linear", min: 0, max: 100 },
       unit: "score", higherIsBetter: true, category: "coding", eligibleForDefault: false, defaultWeight: 0,

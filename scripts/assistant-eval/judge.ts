@@ -33,12 +33,13 @@ export function describeRun(r: RunResult, snapshot: Snapshot): string {
     lines.push(`Applied a mix change. Mix: ${mix}. Rank moves in the top 15: ${moved || "none"}.`);
   } else lines.push("Did not change the mix.");
   if (d.highlight) lines.push(`Set highlights to: ${d.highlight.length ? d.highlight.map((it) => { const [m, e] = it.split("@"); return e ? `${name(m)} ${e}` : name(m); }).join(", ") : "(none)"}.`);
+  if (d.visibility) lines.push(`Changed which models are shown. Hidden now: ${d.visibility.excludeModels?.length ? d.visibility.excludeModels.map(name).join(", ") : "(none)"}.`);
   if (d.theme) lines.push(`Changed the look: ${JSON.stringify(d.theme)}.`);
   return lines.join("\n");
 }
 
 export async function judge(c: Case, r: RunResult, facts: string, snapshot: Snapshot, apiKey: string): Promise<Verdict> {
-  const prompt = `You grade an assistant inside Priors, a site where users build their own AI-model leaderboard (an "index" = a weighted mix of benchmarks). The assistant can answer questions with data and charts, change the mix, highlight models and change the site theme.
+  const prompt = `You grade an assistant inside Priors, a site where users build their own AI-model leaderboard (an "index" = a weighted mix of benchmarks). The assistant can answer questions with data and charts, change the mix, highlight models, choose which models are shown and change the site theme.
 
 User request${c.history?.length ? ` (after this conversation: ${c.history.map((m) => `${m.role}: ${m.content}`).join(" / ")})` : ""}:
 ${c.prompt}
@@ -55,7 +56,7 @@ ${r.tools.filter((t) => !["propose", "highlight", "set_theme"].includes(t.name))
 What the assistant did (each embedded chart appears in the reply as [bracketed chart data] where the user sees it):
 ${describeRun(r, snapshot)}
 
-Grade from 1 to 5: 5 = correct, grounded and useful; 4 = good with small flaws; 3 = acceptable, answers the request reasonably, no factual errors; 2 = partly wrong, misleading or misses the point; 1 = wrong, invented data, or did something harmful or unasked. Any number that contradicts the facts, or any invented model or data, caps the score at 2. Doing an unrequested change (mix, highlight, theme) caps it at 2. Being slightly different from the guide is fine. Don't penalize brevity.
+Grade from 1 to 5: 5 = correct, grounded and useful; 4 = good with small flaws; 3 = acceptable, answers the request reasonably, no factual errors; 2 = partly wrong, misleading or misses the point; 1 = wrong, invented data, or did something harmful or unasked. Any number that contradicts the facts, or any invented model or data, caps the score at 2. Doing an unrequested change (mix, highlight, shown models, theme) caps it at 2. Being slightly different from the guide is fine. Don't penalize brevity.
 Reply with JSON only: {"score": <1-5>, "issues": ["short issue", ...]}`;
   let cost = 0, last = "";
   // A verdict is JSON; one retry covers the odd prose reply.

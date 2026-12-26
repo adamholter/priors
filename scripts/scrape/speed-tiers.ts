@@ -27,7 +27,7 @@ const MIN_HOURS = 24, MIN_REQUESTS = 100;
 export interface AaEndpoint {
   label?: string;
   host?: { slug?: string };
-  model?: { slug?: string };
+  model?: { slug?: string; release?: { slug?: string } };
   pricing?: { price1mInputTokens?: number | null; price1mOutputTokens?: number | null };
   performance?: { outputSpeed?: number | null; endpointErrorRate?: number | null };
 }
@@ -38,11 +38,13 @@ const round = (v: number) => +v.toFixed(3);
 /** Tier endpoints on a lab's own API, against the standard endpoint of the same model. `modelIdOf` maps an Artificial Analysis slug to a Priors model; anything it does not know is left out. */
 export function parseAaTiers(endpoints: AaEndpoint[], modelIdOf: (slug: string) => string | undefined): SpeedTierRate[] {
   const standard = new Map<string, AaEndpoint>(), out: SpeedTierRate[] = [];
-  const key = (e: AaEndpoint) => `${e.host?.slug}|${e.model?.slug}`;
+  const slugOf = (e: AaEndpoint) => e.model?.slug ?? e.model?.release?.slug;
+  // By label, effort included: since November 2026 the table names only the release, which every effort shares.
+  const key = (e: AaEndpoint) => `${e.host?.slug}|${slugOf(e)}|${(e.label ?? "").replace(/\s*\((?:fast|ultrafast|flex)\)\s*$/i, "").toLowerCase()}`;
   const tierOf = (e: AaEndpoint) => AA_TIER[/\((fast|ultrafast|flex)\)\s*$/i.exec(e.label ?? "")?.[1].toLowerCase() ?? ""];
   for (const e of endpoints) if (LABS.includes(e.host?.slug ?? "") && !tierOf(e)) standard.set(key(e), e);
   for (const e of endpoints) {
-    const tier = tierOf(e), base = standard.get(key(e)), modelId = e.model?.slug ? modelIdOf(e.model.slug) : undefined;
+    const tier = tierOf(e), base = standard.get(key(e)), slug = slugOf(e), modelId = slug ? modelIdOf(slug) : undefined;
     if (!tier || !base || !modelId) continue;
     const price = e.pricing?.price1mOutputTokens, basePrice = base.pricing?.price1mOutputTokens, speed = e.performance?.outputSpeed, baseSpeed = base.performance?.outputSpeed;
     if (!positive(price) || !positive(basePrice)) continue;
@@ -84,13 +86,19 @@ export function parseOpenRouterTiers(modelId: string, lab: string, endpoints: Or
   return out;
 }
 
-/** Artificial Analysis first, field by field: a tier it prices but has no speed for still takes OpenRouter's speed. */
+/**
+ * Artificial Analysis first, field by field: a tier it prices but has no speed for still takes OpenRouter's speed. A Fast or Ultrafast it
+ * lists at the standard price (Fable 5.2 on Anthropic, December 2026; its own Azure row says 2x) has no price of its own yet, so
+ * OpenRouter's stands, and without one the tier is left out.
+ */
 export function mergeTierRates(aa: SpeedTierRate[], openRouter: SpeedTierRate[]): SpeedTierRate[] {
   const out = new Map<string, SpeedTierRate>();
   for (const r of openRouter) out.set(`${r.modelId}|${r.tier}`, r);
   for (const r of aa) {
     const k = `${r.modelId}|${r.tier}`, other = out.get(k);
-    out.set(k, { ...other, ...r, ...(r.speedMultiple ? {} : other?.speedMultiple ? { speedMultiple: other.speedMultiple, speedSource: other.speedSource } : {}) });
+    const unpriced = r.tier !== "flex" && r.priceMultiple <= 1;
+    if (unpriced && !other) continue;
+    out.set(k, { ...other, ...r, ...(unpriced ? { priceMultiple: other!.priceMultiple } : {}), ...(r.speedMultiple ? {} : other?.speedMultiple ? { speedMultiple: other.speedMultiple, speedSource: other.speedSource } : {}) });
   }
   return [...out.values()].sort((a, b) => a.modelId.localeCompare(b.modelId) || a.tier.localeCompare(b.tier));
 }
@@ -114,8 +122,9 @@ export const claudeFastOutsidePlan = (doc: string) => /usage credits only and no
 export async function fetchSpeedTiers(ctx: ScrapeContext, modelIdOf: (slug: string) => string | undefined, known: (modelId: string) => boolean, previous?: SpeedTierData): Promise<{ data: SpeedTierData; raw: Record<string, string> }> {
   const raw: Record<string, string> = {};
   const endpoints = await fetchProviderEndpoints(ctx).catch((e) => { ctx.log(`Artificial Analysis endpoints: ${e instanceof Error ? e.message : e}`); return [] as AaEndpoint[]; });
-  raw["aa-tier-endpoints.json"] = JSON.stringify(endpoints.filter((e) => LABS.includes(e.host?.slug ?? "")).map((e) => ({ label: e.label, host: e.host?.slug, model: e.model?.slug, pricing: e.pricing, performance: e.performance })));
+  raw["aa-tier-endpoints.json"] = JSON.stringify(endpoints.filter((e) => LABS.includes(e.host?.slug ?? "")).map((e) => ({ label: e.label, host: e.host?.slug, model: e.model?.slug ?? e.model?.release?.slug, pricing: e.pricing, performance: e.performance })));
   const aa = parseAaTiers(endpoints, modelIdOf);
+  if (endpoints.length && !aa.length) ctx.log("Artificial Analysis: no speed tiers in its endpoint table; did it change?");
 
   const openRouter: SpeedTierRate[] = [];
   try {
@@ -144,9 +153,9 @@ export async function fetchSpeedTiers(ctx: ScrapeContext, modelIdOf: (slug: stri
     if (!claudeFastOutsidePlan(await ctx.fetchText(CLAUDE_FAST_DOC))) ctx.log("Claude Code docs no longer say Fast sits outside the plan: check it, it may need a plan rate");
   } catch (e) { ctx.log(`Claude fast mode doc: ${e instanceof Error ? e.message : e}`); }
 
-  const fresh = mergeTierRates(aa, openRouter), freshKeys = new Set(fresh.map((r) => `${r.modelId}|${r.tier}`));
-  // A source down this run costs nothing: rows it would have refreshed carry over.
-  const rates = !aa.length || !openRouter.length ? [...fresh, ...(previous?.rates ?? []).filter((r) => !freshKeys.has(`${r.modelId}|${r.tier}`))] : fresh;
+  // A source down this run costs nothing: the last rows stand in for it.
+  const last = previous?.rates ?? [];
+  const rates = mergeTierRates(aa.length ? aa : last.filter((r) => r.speedSource?.startsWith("Artificial Analysis")), openRouter.length ? openRouter : last);
   if (!rates.length) throw new Error("no speed tiers read from any source");
   return { data: { rates, planRates }, raw };
 }

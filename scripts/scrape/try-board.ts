@@ -20,7 +20,7 @@ import { checkName, isFlagged, type NameCheck } from "../radar/name-check";
 import { closeBrowser, makeContext } from "./harness";
 import { BOARDS } from "./boards/configs";
 import { detectCandidates, jsonCandidates, jsonLinks, type Candidate } from "./boards/detect";
-import { fixLabel, readBoard, type BoardConfig, type ReaderName } from "./boards/run";
+import { fetchBoard, fixLabel, readBoard, type BoardConfig, type ReaderName } from "./boards/run";
 import type { BoardRow } from "./boards/readers";
 
 const READERS: ReaderName[] = ["ariaLabel", "nextData", "json", "table"];
@@ -134,10 +134,11 @@ function printConfig(c: Candidate, url: string, fetchUrl: string | undefined, ht
   const lowWins = scored.length > 2 && scored[0].value < scored[scored.length - 1].value && scored.every((x, i) => !i || x.value >= scored[i - 1].value);
   const lines = [
     `id: ${ts(id)}, name: ${ts(name)}, shortName: ${ts(name)}, url: ${ts(url)},${fetchUrl ? ` fetch: ${ts(fetchUrl)},` : ""}${browser ? " browser: true," : ""}`,
-    `reader: ${ts(c.reader)}, ${ts(c.options).slice(2, -2)},`,
+    `reader: ${ts(c.reader)},${Object.keys(c.options).length ? ` ${ts(c.options).slice(2, -2)},` : ""}`,
     `unit: ${ts(unit)}, higherIsBetter: ${!lowWins}, category: "other", ${percent ? `normalization: { kind: "linear", min: 0, max: 100 }, ` : ""}minRows: ${Math.max(3, Math.floor(kept * 0.6))},${fraction ? " scale: 100," : ""}`,
     `description: "TODO: what the model is asked to do, then how the number is scored.",`,
     ...(fix.labelPrefix ? [`labelPrefix: ${ts(fix.labelPrefix)},`] : []),
+    ...(fix.skip ? [`skip: ${ts(fix.skip)},`] : []),
   ];
   console.log(`\n=== Config for scripts/scrape/boards/configs.ts (check id, category, higherIsBetter, unit and description) ===\n  {\n${lines.map((l) => `    ${l}`).join("\n")}\n  },`);
   if (scored.length) {
@@ -181,7 +182,7 @@ async function main() {
   if (!url) { console.log("usage: npm run board:try -- <url> [--reader ariaLabel|nextData|json|table ...options] [--browser] [--all] | --config <id>"); process.exit(1); }
   const browser = flags.browser === true || !!config?.browser, ctx = makeContext("board:try", () => {});
   const fetchUrl = config ? config.fetch ?? config.url : url;
-  const body = browser ? await ctx.withPage(fetchUrl, (p) => p.content()) : await ctx.fetchText(fetchUrl);
+  const body = await fetchBoard(ctx, config ? { ...config, browser } : { url, browser });
   console.log(`fetched ${fetchUrl}: ${(body.length / 1024).toFixed(0)} KB${browser ? " (rendered)" : ""}`);
 
   if (config) {

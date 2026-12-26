@@ -14,7 +14,6 @@ const OPEN = true, CLOSED = false;
 /** Model id → whether its weights are public, checked by hand on Hugging Face. Beats every source. Delete an entry once the sources agree. */
 export const CHECKED_WEIGHTS: Record<string, boolean> = {
   "kimi-k3.1": OPEN, // moonshotai/Kimi-K3.1-Pro public and ungated, 2026-11-04. AA still flags it closed.
-  "hy-4": CLOSED, // tencent/Hy4 not on Hugging Face yet, 2026-11-04 (Hy4 preview's weights are). Benchmark Heaven flags the family open.
 };
 
 /** First match wins, tested against the canonical model id. Only families whose status is the same for every release. */
@@ -46,7 +45,7 @@ export function aaOpenWeights(snapshot: Snapshot): Map<string, boolean> {
  */
 export const STATED_PARAMS: Record<string, { paramsB: number; activeB?: number; source: string; note?: string }> = {
   "inkling-small": { paramsB: 276, activeB: 12, source: "https://huggingface.co/thinkingmachines/inkling-small", note: "As Thinking Machines states it. Hugging Face's safetensors count reads 266B." },
-  "inkling-2-small": { paramsB: 594, activeB: 17, source: "https://thinkingmachines.ai/news/inkling-2-small/", note: "As Thinking Machines states it. Weights are closed at launch; the lab says Apache 2.0 weights follow after external safety testing." },
+  "inkling-2-small": { paramsB: 594, activeB: 17, source: "https://thinkingmachines.ai/news/inkling-2-small/", note: "As Thinking Machines states it." },
   "swe-2-flash": { paramsB: 276, activeB: 12, source: "https://cognition.com/blog/swe-2-flash", note: "As Cognition states it. Based on Inkling Small; the weights are not public." },
   "deepseek-v4.1-flash-1017": { paramsB: 552, activeB: 16, source: "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017", note: "Backbone parameters, as DeepSeek states them. The files hold 763B: they add 196B of Engram conditional memory and other weights outside the backbone." },
 };

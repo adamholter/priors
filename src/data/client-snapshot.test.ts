@@ -34,7 +34,8 @@ test("a launch figure keeps its tag on the way to the browser", () => {
 test("slimming keeps what the engine reads", () => {
   const base = { benchmarkId: "b", variantId: "m@max", value: 1, observedAt: "2026-10-16T00:00:00Z", sourceUrl: "u" };
   expect(slimObservation({ ...base, note: "carried from 2026-10-15", sourceModelId: "x" })).toEqual({ ...base, observedAt: "" });
-  expect(slimObservation({ ...base, note: "effort estimated from peers" }).note).toBe("effort estimated from peers");
+  expect(slimObservation({ ...base, note: "score estimated by the author" }).note).toBe("score estimated by the author");
+  expect(slimObservation({ ...base, note: "cost estimated at list price" }).note).toBeUndefined(); // a measured score
   expect(slimObservation({ ...base, costUsd: 0.5, sourceModelId: "x" }).sourceModelId).toBe("x");
 });
 

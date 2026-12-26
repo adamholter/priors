@@ -195,20 +195,20 @@ export const isModelTable = (models: Json[]) => models.some((m) => "headline" in
 export const performanceOf = (tbl?: Json) => ({ speed: tbl?.headline?.outputSpeed ?? tbl?.timescaleData?.medianOutputSpeed, ttft: tbl?.headline?.timeToFirstToken ?? tbl?.timescaleData?.medianTimeToFirstChunk });
 
 /** One endpoint in /leaderboards/providers. `endpointErrorRate` is a 0 to 1 share. */
-export type EndpointRow = { host?: string; model?: { slug?: string }; performance?: { outputSpeed?: number; endpointErrorRate?: number } };
+export type EndpointRow = { host?: string; model?: { slug?: string; release?: { slug?: string } }; performance?: { outputSpeed?: number; endpointErrorRate?: number } };
 
 /** The error rate of the endpoint a model's speed is measured on, when that is its lab's own API. AA's other models report a median across providers, which has no single endpoint to read. */
 export function firstPartyErrorRate(tbl: Json | undefined, endpoints: EndpointRow[]): { percent: number; endpoint: string } | undefined {
   const speed = tbl?.headline?.outputSpeed;
   if (tbl?.performanceDataSource?.type !== "firstParty" || !isNum(speed)) return undefined;
-  const hit = endpoints.find((e) => e.model?.slug === tbl.slug && isNum(e.performance?.outputSpeed) && Math.abs(e.performance!.outputSpeed! - speed) < 1e-6);
+  const hit = endpoints.find((e) => (e.model?.slug ? e.model.slug === tbl.slug : !!e.model?.release?.slug && e.model.release.slug === tbl.release?.slug) && isNum(e.performance?.outputSpeed) && Math.abs(e.performance!.outputSpeed! - speed) < 1e-6);
   const rate = hit?.performance?.endpointErrorRate;
   return isNum(rate) ? { percent: rate * 100, endpoint: tbl.performanceDataSource.providerName ?? hit!.host ?? "" } : undefined;
 }
 
 /** Every provider endpoint Artificial Analysis benchmarks, speed tiers included (`scripts/scrape/speed-tiers.ts`). */
 export async function fetchProviderEndpoints(ctx: Pick<ScrapeContext, "fetchText">): Promise<Json[]> {
-  for (const m of findManifests(await ctx.fetchText(`${ORIGIN}/leaderboards/providers`))) { const { json } = await fetchDecrypt(m); if (Array.isArray(json) && json[0]?.hostApiId && json[0]?.performance) return json; }
+  for (const m of findManifests(await ctx.fetchText(`${ORIGIN}/leaderboards/providers`))) { const { json } = await fetchDecrypt(m); if (Array.isArray(json) && json[0]?.host && json[0]?.performance) return json; }
   throw new Error("no endpoint table on /leaderboards/providers");
 }
 
@@ -280,7 +280,7 @@ const API_EXTRAS: Record<string, (r: Json) => Json> = {
 /**
  * The evaluation columns rebuilt from the model table plus each page's API records. The table already carries most
  * headline scores (they match the old shared table exactly); the API fills the rest and the sub-metrics. Never overwrites.
- * Throws when a page whose score the table lacks could not be read, so a partial snapshot never replaces a whole one.
+ * Throws when a page Priors publishes, whose score the table lacks, could not be read, so a partial snapshot never replaces a whole one.
  */
 export async function evaluationsFromApi(ctx: Pick<ScrapeContext, "fetchText">, tableModels: Json[], pages: string[]): Promise<{ models: Json[]; raw: Record<string, string>; failures: string[] }> {
   const byId = new Map<string, Json>(tableModels.map((m) => [m.id, { ...m }]));
@@ -316,7 +316,8 @@ export async function evaluationsFromApi(ctx: Pick<ScrapeContext, "fetchText">, 
       if (extras) for (const [k, v] of Object.entries(extras(r))) set(k, v);
     }
   }
-  const missing = failures.filter((page) => !tableModels.some((m) => m[API_SCORE[page]] != null));
+  const published = new Set(["intelligenceIndex", ...EVALS.map((d) => d.field)]);
+  const missing = failures.filter((page) => published.has(API_SCORE[page]) && !tableModels.some((m) => m[API_SCORE[page]] != null));
   if (missing.length) throw new Error(`AA evaluation API unreadable for ${missing.join(", ")}, whose scores the model table lacks; keeping the previous snapshot`);
   return { models: [...byId.values()], raw, failures };
 }
@@ -438,7 +439,7 @@ const source: Source = {
     const files = [...manifests.values()], todo = files.map((_, i) => i), decrypted: { json: Json; text: string }[] = [];
     const [defaultEffort, providerTable] = await Promise.all([
       extra<string[]>("/?highlights=default-effort", (j) => Array.isArray(j?.defaultEffortHighlightedIds) ? j.defaultEffortHighlightedIds : undefined),
-      extra<EndpointRow[]>("/leaderboards/providers", (j) => Array.isArray(j) && j[0]?.hostApiId && j[0]?.performance ? j : undefined),
+      extra<EndpointRow[]>("/leaderboards/providers", (j) => Array.isArray(j) && j[0]?.host && j[0]?.performance ? j : undefined),
       Promise.all(Array.from({ length: Math.min(6, files.length) }, async () => { for (let i = todo.shift(); i !== undefined; i = todo.shift()) decrypted[i] = await fetchDecrypt(files[i]); })),
     ]);
     for (const x of [defaultEffort, providerTable]) if (x.note) notes.push(x.note);
@@ -446,7 +447,7 @@ const source: Source = {
     const endpoints = providerTable.value ?? [];
     const providersByRelease = aaProviderRows(endpoints as Json[]), providersGiven = new Set<string>();
     raw["default-effort.json"] = JSON.stringify([...apiDefaults]);
-    raw["endpoint-error-rates.json"] = JSON.stringify(endpoints.map((e) => ({ slug: e.model?.slug, host: e.host, endpointErrorRate: e.performance?.endpointErrorRate })));
+    raw["endpoint-error-rates.json"] = JSON.stringify(endpoints.map((e) => ({ slug: e.model?.slug ?? e.model?.release?.slug, host: e.host, endpointErrorRate: e.performance?.endpointErrorRate })));
 
     let tableModels: Json[] | undefined; // /models table
     let hosts: Json[] | undefined; // per-provider endpoints

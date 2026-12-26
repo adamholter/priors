@@ -1,7 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { parseWeirdmlV3 } from "./sources/weirdml";
+import source, { parseWeirdmlV3 } from "./sources/weirdml";
 
 const model = (o: Record<string, unknown>) => ({ id: "x", name: "GPT-6 Astra (xhigh)", slug: "openai/gpt-6-astra", reasoning_effort: "xhigh", score: 0.42, interval: [0.4, 0.44], mean_api_cost_usd: 27.8, mean_output_tokens: 153241.4, runs: 76, harnesses: [{ name: "codex_cli", version: "0.154.0" }], ...o });
+
+describe("WeirdML v2 efforts", () => {
+  it("keeps max as max, and reads the display name where the internal name states no effort", async () => {
+    const csv = `internal_model_name,display_name,model_slug,avg_acc
+gpt-6-astra-pro:max,gpt-6-astra-pro (max),openai/gpt-6-astra-pro,0.93
+claude-opus-5,claude-opus-5 (no thinking),anthropic/claude-opus-5,0.86
+kimi-k3,kimi-k3 (high),moonshotai/kimi-k3,0.7
+glm-5,glm-5,z-ai/glm-5,0.6`;
+    const v3 = JSON.stringify({ schema_version: 1, mode: "real", models: [model({})] });
+    const { rows } = await source.scrape({ fetchText: async (url: string) => (url.endsWith(".csv") ? csv : v3) } as unknown as Parameters<typeof source.scrape>[0]);
+    expect(rows.filter((r) => r.benchmarkId === "weirdml-v2").map((r) => [r.modelLabel, r.effort])).toEqual([["gpt-6-astra-pro", "max"], ["claude-opus-5", "none"], ["kimi-k3", "high"], ["glm-5", undefined]]);
+  });
+});
 
 describe("WeirdML v3 live data parser", () => {
   it("scales scores, keeps intervals, cost, tokens and effort, and strips the parenthetical from names", () => {

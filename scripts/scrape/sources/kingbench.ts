@@ -22,7 +22,7 @@ const FEED = "https://www.youtube.com/feeds/videos.xml?channel_id=UC0m81bQuthaQZ
 const HEADERS = { "accept-language": "en-US,en;q=0.9", "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36" };
 
 export type Video = { id: string; title: string; date: string; description: string };
-export type Score = { label: string; percent: number; video: Video; said: string };
+export type Score = { label: string; percent: number; effort?: string; video: Video; said: string };
 
 /** Lines about something else that carry numbers of their own: other benchmarks, prices, token counts, teams of models. */
 const OTHER = /KingBench [0-35]|KingBench 2\.0|Terminal-Bench|SWE-bench|Vals|Artificial Analysis|LMArena|Arena|\$|tokens? |per million|lead-and-worker|team/i;
@@ -50,17 +50,19 @@ function expand(name: string, description: string): string | null {
   return best ?? (normalizeLabel(name).ok ? name : null);
 }
 
-/** Every score a description states for KingBench 4, as [name as written, percent, the sentence]. */
-export function scoresIn(description: string, title = ""): [string, number, string][] {
+/** Every score a description states for KingBench 4, as [name as written, percent, the sentence, the effort it was run at when stated]. */
+export function scoresIn(description: string, title = ""): [string, number, string, string?][] {
   if (!/KingBench 4/i.test(`${title}\n${description}`)) return [];
-  const found: [string, number, string][] = [];
+  const found: [string, number, string, string?][] = [];
   const name = "([A-Z][\\w.\\-]*(?: [A-Z0-9][\\w.\\-]*){0,3})";
   for (const line of description.split(/\n+/)) {
     // The run-down paragraph repeats the takeaways; only the takeaway lines (they open with an emoji) and short lines are read.
     if (line.length > 400 || OTHER.test(line)) continue;
     const kb = /KingBench 4|out of 60|six builds|followed by|first at/i.test(line);
-    const add = (who: string, percent: number) => { if (percent > 0 && percent <= 100 && !NOT_MODEL.test(who)) found.push([who.trim(), Math.round(percent * 10) / 10, line.trim()]); };
-    for (const m of line.matchAll(new RegExp(`${name},?(?: [a-z][\\w ,]*?)? (?:scores|scored|totals|finishes with|finishes at|lands at) ([\\d.]+) out of 60`, "g"))) add(m[1], (+m[2] / 60) * 100);
+    const add = (who: string, percent: number, effort?: string) => { if (percent > 0 && percent <= 100 && !NOT_MODEL.test(who)) found.push([who.trim(), Math.round(percent * 10) / 10, line.trim(), ...(effort ? [effort] : []) as [string?]]); };
+    for (const m of line.matchAll(new RegExp(`${name},?(?: [a-z][\\w ,]*?)? (?:scores|scored|totals|finishes with|finishes at|lands at) ([\\d.]+) out of 60(?: \\([\\d.]+%\\))?(?: at (low|medium|high|xhigh|max) effort)?`, "g"))) add(m[1], (+m[2] / 60) * 100, m[3]);
+    // "Opus 5.6 scored 48.5 out of 60 and Sonnet 5.6 scored 43.7": the second figure is out of 60 too.
+    for (const m of line.matchAll(new RegExp(`out of 60,? and ${name} (?:scores|scored) (\\d+(?:\\.\\d+)?)(?![\\d.]*\\s*(?:%|out of))`, "g"))) add(m[1], (+m[2] / 60) * 100);
     for (const m of line.matchAll(new RegExp(`${name} (?:scores|scored|totals) ([\\d.]+) out of 10\\b`, "g"))) add(m[1], +m[2] * 10);
     if (!kb) continue;
     if (/out of 60|out of \d+ models/.test(line)) for (const m of line.matchAll(new RegExp(`${name} \\(([\\d.]+)\\)`, "g"))) if (+m[2] <= 60) add(m[1], (+m[2] / 60) * 100);
@@ -73,15 +75,17 @@ export function scoresIn(description: string, title = ""): [string, number, stri
 export function parseKingBench(videos: Video[]): Pick<ScrapeResult, "benchmarks" | "rows" | "notes"> {
   const best = new Map<string, Score>();
   for (const video of [...videos].sort((a, b) => a.date.localeCompare(b.date))) {
-    for (const [written, percent, said] of scoresIn(video.description, video.title)) {
+    for (const [written, percent, said, stated] of scoresIn(video.description, video.title)) {
       const label = expand(written, `${video.title}\n${video.description}`);
       if (!label) continue;
-      const key = normalizeLabel(label);
-      best.set(key.ok ? key.modelId : label.toLowerCase(), { label, percent, video, said });
+      const n = normalizeLabel(label), key = n.ok ? n.modelId : label.toLowerCase(), had = best.get(key);
+      // A later video that repeats the figure in a comparison does not repeat the effort.
+      const effort = stated ?? (had?.percent === percent ? had.effort : undefined);
+      best.set(key, { label, percent, video, said, ...(effort ? { effort } : {}) });
     }
   }
   const rows: RawRow[] = [...best.values()].map((s) => ({
-    benchmarkId: KINGBENCH_ID, modelLabel: s.label, effort: "high", value: s.percent, sourceUrl: `https://www.youtube.com/watch?v=${s.video.id}`,
+    benchmarkId: KINGBENCH_ID, modelLabel: s.label, effort: s.effort ?? "high", value: s.percent, sourceUrl: `https://www.youtube.com/watch?v=${s.video.id}`,
     note: `${Math.round(s.percent * 0.6 * 10) / 10} of 60, from "${s.video.title}" (${s.video.date})`,
     details: { outOf60: Math.round(s.percent * 0.6 * 10) / 10, video: s.video.id, published: s.video.date, said: s.said },
   }));

@@ -28,7 +28,7 @@ function definition(task: string): Benchmark | undefined {
 }
 
 export function parseFrontierMath(csv: string): Pick<ScrapeResult, "benchmarks" | "rows" | "notes"> {
-  const records = parse(csv, { columns: true, bom: true, skip_empty_lines: true }) as RecordRow[];
+  const records = parse(csv, { columns: true, bom: true, skip_empty_lines: true, relax_column_count: true }) as RecordRow[];
   if (!records.length || !("task" in records[0]) || !("mean_score" in records[0]) || !("model" in records[0]) || !("Status" in records[0])) throw new Error("Epoch export is missing required benchmark columns");
   const latest = new Map<string, RecordRow>();
   for (const r of records) {
@@ -44,7 +44,8 @@ export function parseFrontierMath(csv: string): Pick<ScrapeResult, "benchmarks" 
   for (const r of latest.values()) {
     const b = definition(r.task)!;
     benchmarks.set(b.id, b);
-    const effort = r.model.match(/_(none|minimal|low|medium|high|xhigh|max)$/i)?.[1]?.toLowerCase();
+    // "Claude Sonnet 5 (no thinking)" says so in its display name only. Read as unstated, it took the place of the model's own max run.
+    const effort = r.model.match(/_(none|minimal|low|medium|high|xhigh|max)$/i)?.[1]?.toLowerCase() ?? (/\(no thinking\)$/i.test(r["Display name"]?.trim() ?? "") ? "none" : undefined);
     const assumedMax = !effort && latest.has(`${r.task}|${r.model}_none`);
     const standardError = r.stderr?.trim() ? Number(r.stderr) : undefined;
     rows.push({

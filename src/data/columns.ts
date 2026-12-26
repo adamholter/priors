@@ -2,6 +2,8 @@ import { EFFORT_ORDER, type Benchmark, type Model, type Observation, type Snapsh
 
 /** What a row's observation says about itself, as bits, so the engine never opens `details` or `note`. */
 export const ROW_ESTIMATE = 1, ROW_ASSUMED_TOP = 2, ROW_CROSS_EFFORT = 4, ROW_PERFORMANCE = 8, ROW_NOTE_ESTIMATED = 16, ROW_COUNTED = 32, ROW_EFFORT_FIT = 64;
+/** How sources note a score that is an estimate, not a run. "cost estimated at list price" is about a measured score, so it does not count. */
+export const SCORE_ESTIMATED = /\bestimated by\b/i;
 export const ROW_INFERRED = ROW_ESTIMATE | ROW_ASSUMED_TOP;
 export const ROW_FLAGS = { ROW_ASSUMED_TOP, ROW_CROSS_EFFORT, ROW_EFFORT_FIT, ROW_INFERRED, ROW_NOTE_ESTIMATED, ROW_PERFORMANCE };
 
@@ -163,7 +165,7 @@ function rowFlags(o: Observation) {
   return (estimate ? ROW_ESTIMATE : ROW_COUNTED)
     | ((d?.realIndex as { effortAttribution?: string } | undefined)?.effortAttribution === "assumed-top" ? ROW_ASSUMED_TOP : 0)
     | (estimate?.estimateKind === "cross-effort" ? ROW_CROSS_EFFORT : estimate?.estimateKind === "performance" ? ROW_PERFORMANCE : estimate?.estimateKind === "effort-fit" || estimate?.estimateKind === "author" ? ROW_EFFORT_FIT : 0)
-    | (o.note && /estimated/i.test(o.note) ? ROW_NOTE_ESTIMATED : 0);
+    | (o.note && SCORE_ESTIMATED.test(o.note) ? ROW_NOTE_ESTIMATED : 0);
 }
 
 function build(snapshot: Snapshot): Columns {

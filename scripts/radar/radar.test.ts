@@ -109,13 +109,13 @@ describe("each item once", () => {
 });
 
 describe("the scrape log's announcements", () => {
-  it("takes the last finished run only, once each", () => {
+  it("takes every finished run, since the scrape runs more often than the radar, once each", () => {
     const log = [
       "== 2026-11-13T07:18:10-05:00 scrape 2026-11-13", "NEW_BENCHMARK aa: old item", "== done 2026-11-13T07:18:40-05:00",
       "== 2026-11-13T07:33:40-05:00 scrape 2026-11-13", "NEW_BENCHMARK aa: AA evaluation page https://artificialanalysis.ai/evaluations/mka", "noise", "NEW_BENCHMARK epoch-tasks: SpireClimb", "NEW_BENCHMARK epoch-tasks: SpireClimb", "== done 2026-11-13T07:34:30-05:00",
       "== 2026-11-13T07:48:40-05:00 scrape 2026-11-13", "NEW_BENCHMARK aa: still running",
     ].join("\n");
-    expect(lastRunAnnouncements(log)).toEqual(["aa: AA evaluation page https://artificialanalysis.ai/evaluations/mka", "epoch-tasks: SpireClimb"]);
+    expect(lastRunAnnouncements(log)).toEqual(["aa: old item", "aa: AA evaluation page https://artificialanalysis.ai/evaluations/mka", "epoch-tasks: SpireClimb"]);
     expect(lastRunAnnouncements("NEW_BENCHMARK aa: x")).toEqual([]);
   });
 });

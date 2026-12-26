@@ -185,7 +185,7 @@ export function recordScrape(state: CacheState, id: string, file: string, run: {
   }
   const hash = stableResultHash(run.result);
   const changed = !prev?.ok || prev.hash !== hash;
-  const before = changed && prev?.ok ? loadResult(id) : undefined;
+  const before = changed && prev ? loadResult(id) : undefined;
   // A read that lost benchmarks, or most of its rows, is more often a publisher answering badly for a moment (a rate limit
   // a scraper tolerated, half a page) than a real removal. The last result stays, and the source is read again with the
   // next sweep; the smaller result is taken once a read at least an hour later still gives it. Code that changed is believed at once.
@@ -195,8 +195,8 @@ export function recordScrape(state: CacheState, id: string, file: string, run: {
     if (!lost.length && run.result.rows.length < 0.6 * before.rows.length) lost.push(`${before.rows.length - run.result.rows.length} of ${before.rows.length} rows`);
     const held = prev!.held?.hash === hash ? prev!.held : { hash, at: run.at, lost };
     if (lost.length && run.at - held.at < HOLD_MS) {
-      state.sources[id] = { ...prev!, inputs: run.inputs, ...(run.watching?.length ? { watching: run.watching } : {}), held, dirty: 1, checkedAt: run.at };
-      return { changed: false, statusChanged: false, fresh: none, held: lost };
+      state.sources[id] = { ...prev!, ok: true, error: undefined, fails: undefined, failingSince: undefined, inputs: run.inputs, ...(run.watching?.length ? { watching: run.watching } : {}), held, dirty: 1, checkedAt: run.at };
+      return { changed: !prev!.ok, statusChanged: !prev!.ok, fresh: none, held: lost };
     }
   }
   const fresh = before ? freshIn(before, run.result) : none;

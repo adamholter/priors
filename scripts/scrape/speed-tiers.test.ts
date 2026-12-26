@@ -23,6 +23,11 @@ describe("Artificial Analysis tier endpoints", () => {
     const [row] = parseAaTiers([aa("GPT-6.1 Sol (max)", "gpt-6-1-sol", "openai", 10, 53), aa("GPT-6.1 Sol (max) (Fast)", "gpt-6-1-sol", "openai", 20, null)], (s) => ids[s]);
     expect(row).toEqual({ modelId: "gpt-6.1-sol", tier: "fast", priceMultiple: 2 });
   });
+  it("matches a tier to its own effort when the table names only the release", () => {
+    const now = (label: string, out: number, speed: number): AaEndpoint => ({ ...aa(label, "", "openai", out, speed), model: { release: { slug: "gpt-6-1-sol" } } });
+    expect(parseAaTiers([now("GPT-6.1 Sol (max)", 10, 50), now("GPT-6.1 Sol (low)", 10, 200), now("GPT-6.1 Sol (max) (Fast)", 20, 75)], (s) => ids[s]))
+      .toEqual([{ modelId: "gpt-6.1-sol", tier: "fast", priceMultiple: 2, speedMultiple: 1.5, speedSource: "Artificial Analysis, max effort" }]);
+  });
   it("does not read a model named Fast, or another host, as a tier", () => expect(rows.every((r) => r.modelId === "gpt-6.1-sol")).toBe(true));
 });
 
@@ -50,6 +55,10 @@ describe("merging sources", () => {
       [{ modelId: "a", tier: "fast", priceMultiple: 2, speedMultiple: 9, speedSource: "OR" }, { modelId: "b", tier: "fast", priceMultiple: 2, speedMultiple: 3, speedSource: "OR" }, { modelId: "c", tier: "flex", priceMultiple: 0.5 }],
     );
     expect(merged.map((r) => [r.modelId, r.speedMultiple, r.speedSource])).toEqual([["a", 1.5, "AA"], ["b", 3, "OR"], ["c", undefined, undefined]]);
+  });
+  it("never sells Fast at the standard price: OpenRouter's price stands, or the tier is left out", () => {
+    const flat = (modelId: string) => ({ modelId, tier: "fast" as const, priceMultiple: 1, speedMultiple: 2.9, speedSource: "AA" });
+    expect(mergeTierRates([flat("a"), flat("b")], [{ modelId: "a", tier: "fast", priceMultiple: 2, speedMultiple: 2.4, speedSource: "OR" }])).toEqual([{ ...flat("a"), priceMultiple: 2 }]);
   });
 });
 

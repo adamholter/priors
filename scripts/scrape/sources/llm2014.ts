@@ -46,7 +46,7 @@ export function parseLlm2014(csv: string, month: string): ScrapeResult {
   if (!rows.length) throw new Error("LLM2014: no usable rows");
   return {
     benchmarks: [{
-      id: "llm2014-logic", name: "LLM2014 Logic", shortName: "LLM2014 logic", sourceId: "llm2014", url: SITE, lastUpdated: month,
+      id: "llm2014-logic", name: "LLM2014 Logic", shortName: "LLM2014 logic", sourceId: "llm2014", url: SITE, lastUpdated: `${month}-01`,
       description: "A private, monthly-rotating bank of about 28 logic and reasoning questions (interleaved text, rule induction, log analysis, puzzles), three runs each; the derivation must be correct, guesses earn nothing. Median score out of 100.",
       normalization: { kind: "linear", min: 0, max: 100 },
       unit: "score", higherIsBetter: true, category: "reasoning", eligibleForDefault: false, defaultWeight: 0,

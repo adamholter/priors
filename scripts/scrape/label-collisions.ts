@@ -28,6 +28,9 @@ export function labelCollisions(rows: LabeledRow[]): LabelCollision[] {
   return [...out.values()];
 }
 
+/** Whole words only ("mini" is not in "gemini"), hyphens as spaces on both sides ("multi-agent"). */
+const hasWord = (own: string, w: string) => ` ${own} `.includes(` ${w.replace(/-/g, " ")} `);
+
 /**
  * Words a label has that its model's own id and name lack, effort words aside: "flash" for "swe-2 flash" on `swe-2`. `tier` keeps only tier
  * words, for labels already seen on a board (where settings and harness notes abound). `any` keeps every word, for a launch name the radar
@@ -37,7 +40,7 @@ export function missingWords(label: string, model: { id: string; name: string },
   const own = `${model.id} ${model.name}`.toLowerCase().replace(/-/g, " ");
   // Text in brackets is usually the source's own note: a harness, a configuration, an effort.
   const bare = label.toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]/g, " ").replace(EFFORTS, " ");
-  if (which === "tier") return [...tierWords(bare)].filter((w) => !own.includes(w));
+  if (which === "tier") return [...tierWords(bare)].filter((w) => !hasWord(own, w));
   // "qwen4" is "qwen 4" and "k3.1" is "k 3.1" on both sides. A version counts ("Mythos 5.2" on Mythos Preview); a size ("32b") does not.
   const words = (t: string) => t.replace(/([a-z])(\d)/g, "$1 $2").split(/[\s-]+/), mine = new Set(words(own));
   return [...new Set(words(normalizeLabel(bare).cleaned))].filter((w) => /[a-z0-9]/.test(w) && !/^\d+(\.\d+)?[bkmt]$/.test(w) && !mine.has(w));
