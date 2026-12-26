@@ -80,7 +80,7 @@ export function ModelBenchmarks({ view, links, othersUrl, open, filter, setFilte
         </div>
       </div>
       {charts && plan && <p className="cap">Cost per task is what a subscriber pays: the model&rsquo;s plan price, a share of API price. Models no plan sells are at API price.</p>}
-      {charts ? <div className="grid gap-8 lg:grid-cols-2">{shown.map((x) => <BenchCard key={x.id} b={x.b} view={x.field} modelId={model.id} color={{ lab: color.lab, name: (id) => x.field.names[id] ?? color.name(id) }} plan={plan} onInfo={() => onInfo(x.id)} />)}</div>
+      {charts ? <div className="grid gap-8 lg:grid-cols-2">{shown.map((x) => <BenchCard key={x.id} b={x.b} view={x.field} modelId={model.id} color={color} plan={plan} onInfo={() => onInfo(x.id)} />)}</div>
         : shown.length > 0 && <BenchMargins rows={shown} modelId={model.id} color={color} />}
       {loading && <p role="status" className="cap">{others.failed ? <>Could not load the rest. <button type="button" className="underline" onClick={others.retry}>Retry</button></> : "Loading benchmarks…"}</p>}
       {links && !others.field && <ul>{links.map((x) => <li key={x.id}><Link href={benchmarkPath(x.id) as "/"} prefetch={false}>{x.name}</Link> {x.value}</li>)}</ul>}
@@ -91,10 +91,12 @@ export function ModelBenchmarks({ view, links, othersUrl, open, filter, setFilte
 }
 
 /** One benchmark: this model's efforts highlighted on score-vs-cost (others ghosted), or on the field's spread when cost is unknown, plus placements. */
-function BenchCard({ b, view, modelId, color, plan = false, onInfo }: { b: ViewBenchmark; view: Pick<ViewField, "variants">; modelId: string; color: Color; plan?: boolean; onInfo: () => void }) {
+function BenchCard({ b, view, modelId, color: page, plan = false, onInfo }: { b: ViewBenchmark; view: Pick<ViewField, "variants" | "names">; modelId: string; color: Color; plan?: boolean; onInfo: () => void }) {
   const rows = useMemo(() => benchRows(view, b), [view, b]);
   const mine = useMemo(() => rows.filter((r) => r.modelId === modelId), [rows, modelId]);
-  const withCost = rows.filter((r) => r.cost && r.cost > 0);
+  // Kept: a chart draws again when either changes, and opening one benchmark's popup draws every card.
+  const withCost = useMemo(() => rows.filter((r) => r.cost && r.cost > 0), [rows]);
+  const color = useMemo<Color>(() => ({ lab: page.lab, name: (id) => view.names[id] ?? page.name(id) }), [page, view.names]);
   return (
     <article className="grid gap-3 content-start min-w-0">
       <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="cap">{categoryName(b.category)}</p><h3 className="text-[19px] leading-tight flex items-center gap-1.5">{b.name}<InfoIcon name={b.name} onClick={onInfo} /></h3></div><span className="cap shrink-0 pt-4">{rows.length} results</span></div>
