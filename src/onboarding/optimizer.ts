@@ -16,7 +16,12 @@ export type FitOptions = { focus?: FocusId; library?: MixLibrary; budgetMs?: { s
  /** Scores candidates faster than the full engine (`mixScorer`). Whatever a visitor could be shown is scored by the full engine too, and one difference ends its use. Unset: the full engine scores everything. */
  scorer?: typeof mixScorer;
  /** Nothing else runs on this thread (the page's worker), so the search never hands it back between steps. */
- alone?: boolean };
+ alone?: boolean;
+ /** Called about every 25 ms, for a server that has others to answer meanwhile (`giveWay`). */
+ rest?: () => Promise<void> };
+/** A pause is due 25 ms after the last one ended, and never without `rest`. `taken`: the time spent in them, which the search's budget leaves out up to 10 s, so a busy server gets the same mix a little later. */
+type Pauses={due:()=>boolean;take:()=>Promise<void>;taken:()=>number};
+const pausesOf=(rest?:()=>Promise<void>):Pauses=>{let last=performance.now(),taken=0;return{due:()=>!!rest&&performance.now()-last>25,take:async()=>{const from=performance.now();await rest?.();last=performance.now();taken+=last-from},taken:()=>Math.min(taken,10_000)}};
 export type FitUpdate = { exactMatch:boolean; matchedPositions:number; priorityMatched:number; priorityTotal:number; phase:"preparing"|"searching"|"simplifying"|"complete"; iteration:number; tested:number; agreement:number; matchedPairs:number; totalPairs:number; closeness:number; fitScore:number; provisional:boolean; weights:Record<string,number>; ranking:Array<{modelId:string;score:number;variantId:string;coverage:number}>; config:IndexConfig; benchmarkCount:number; quality:number; mismatches:Array<{above:string;below:string}>; log:string; estimatedShare:number; intruders?:string[] };
 type Settings=Pick<IndexConfig,"strictness"|"estimateMissing"|"effortMatching">;
 type Column={id:string;score:number[];present:boolean[]}; type Approx={loss:number[];weights:Record<string,number>;margin:number}; /** `checked`: scored by the full engine. */ type Exact={loss:number[];update:FitUpdate;checked:boolean};
@@ -67,7 +72,7 @@ function exact(cfg:IndexConfig,ranked:RankedVariant[],checked:boolean,target:str
  const display=Math.max(0,fitScore(target,new Map(ranking.map(r=>[r.modelId,r.score])),Object.keys(cfg.weights).length)-15*intruders.length);
  return{loss,checked,update:{exactMatch:p.matched===p.total&&!intruders.length,intruders,matchedPositions:p.matchedPositions,fitScore:display,provisional:false,priorityMatched:p.priorityMatched,priorityTotal:p.priorityTotal,phase,iteration,tested,agreement:p.total?p.matched/p.total*100:p.missing?0:100,matchedPairs:p.matched,totalPairs:p.total,closeness:p.closeness,weights:cfg.weights,ranking,config:publishable(cfg),benchmarkCount:Object.keys(cfg.weights).length,quality:pref.quality,mismatches:p.mismatches,log,estimatedShare}}}
 const sameFit=(a:Exact,b:Exact)=>{const text=({loss,update:u}:Exact)=>JSON.stringify([loss,u.ranking,u.intruders,u.estimatedShare]);return text(a)===text(b)};
-function search(target:string[],columns:Column[],quality:Record<string,number>,aff:Record<string,number>,floor:number,seedMixes:Record<string,number>[],seed:number,test:()=>void,priorities:FitPriorities,softOpen:()=>boolean,onProvisional?:(w:Record<string,number>)=>void){
+async function search(target:string[],columns:Column[],quality:Record<string,number>,aff:Record<string,number>,floor:number,seedMixes:Record<string,number>[],seed:number,test:()=>void,priorities:FitPriorities,softOpen:()=>boolean,pauses:Pauses,onProvisional?:(w:Record<string,number>)=>void){
  const random=rng(seed),walkRandom=rng(seed*7919+17);let best:Approx|undefined;
  const byId=new Map(columns.map(c=>[c.id,c]));
  const wOf=(id:string)=>Math.max(1e-3,aff[id]??0);
@@ -93,7 +98,7 @@ function search(target:string[],columns:Column[],quality:Record<string,number>,a
   const order=[...byAff].sort((a,b)=>jitter.get(b.id)!-jitter.get(a.id)!);
   for(let pass=0;pass<6&&softOpen();pass++){
    let improved=false;
-   for(const c of order){let next=local;
+   for(const c of order){let next=local;if(pauses.due())await pauses.take();
     for(const level of [0,...LEVELS]){const trial={...local.weights};if(level)trial[c.id]=level;else delete trial[c.id];if(!Object.keys(trial).length||Object.keys(trial).length>12)continue;const x=evaluate(trial);if(compare(x.loss,next.loss)<0)next=x;}
     if(next!==local){local=next;improved=true;}
    }
@@ -103,6 +108,7 @@ function search(target:string[],columns:Column[],quality:Record<string,number>,a
   // The margin tie-break points the walk toward flipping the remaining pairs,
   // while the published result still uses the exact lexicographic objective.
   for(let step=0;step<1400&&softOpen();step++){
+   if(pauses.due())await pauses.take();
    const trial={...local.weights};
    const changes=1+Math.floor(walkRandom()*3);
    for(let k=0;k<changes;k++){
@@ -123,15 +129,15 @@ function search(target:string[],columns:Column[],quality:Record<string,number>,a
 export async function fitPriors(snapshot:Snapshot,target:string[],onUpdate:(u:FitUpdate)=>void,quality:Record<string,number>={},frameDelay=0,priorities:FitPriorities={},options:FitOptions={}):Promise<FitUpdate>{
 // Yield between exact candidates so the UI can animate measured states without inventing progress.
 const show=async(u:FitUpdate)=>{onUpdate(u);if(frameDelay&&u.phase!=="preparing"&&u.phase!=="complete"&&!u.log.startsWith("Read "))await new Promise<void>(r=>setTimeout(r,frameDelay));};
-const yieldUi=()=>options.alone?undefined:new Promise<void>(r=>setTimeout(r,0));
+const pauses=pausesOf(options.rest),yieldUi=()=>options.alone?undefined:new Promise<void>(r=>setTimeout(r,0));
 const wanted=[...new Set(target)];if(wanted.length!==target.length||wanted.some(id=>!snapshot.models.some(m=>m.id===id&&m.kind==="llm")))throw new Error("Every preferred model must be a distinct known LLM in this snapshot.");if(wanted.length<2)throw new Error("Choose at least two models to fit.");const ids=snapshot.benchmarks.map(b=>b.id).filter(id=>eligible(snapshot,id,new Set(wanted)));if(!ids.length)throw new Error("No benchmark covers enough selected models.");ids.sort((a,b)=>Number(PREFERRED.includes(b as typeof PREFERRED[number]))-Number(PREFERRED.includes(a as typeof PREFERRED[number]))||a.localeCompare(b));const verifiedStarts:Exact[]=[];let tested=0,iteration=0,lastEmit=0;
 const focus=FOCUSES.find(f=>f.id===options.focus)??FOCUSES.find(f=>f.id===DEFAULT_FOCUS)!;
 const library=options.library;
 const budget={...(options.budgetMs??{soft:2_000,hard:5_000})},polish=options.scorer?1_000:2_500;
 // Without a budget of its own a search ends at 5 s, but only once it has scored this many mixes: a laptop is far past it by then, and a phone six times slower gets there in about 12 s.
 let owed=options.budgetMs?0:300;
-const t0=performance.now();
-const softOpen=()=>performance.now()-t0<budget.soft,hardOpen=()=>{const t=performance.now()-t0;return t<budget.hard||(iteration<owed&&t<25_000)};
+const t0=performance.now(),spent=()=>performance.now()-t0-pauses.taken();
+const softOpen=()=>spent()<budget.soft,hardOpen=()=>{const t=spent();return t<budget.hard||(iteration<owed&&t<25_000)};
 const benches=new Map(snapshot.benchmarks.map(b=>[b.id,b]));
 const aff=Object.fromEntries(ids.map(id=>[id,affinity({score:quality[id]??50} as BenchmarkQuality,focus,benches.get(id)!)]));
 const wantedSet=new Set(ids);
@@ -168,7 +174,7 @@ best=run({[ids[0]]:100},SETTINGS[0],"preparing",iteration,tested,`Preparing ${id
 // Offline fits for this exact lineup (the default, popular lineups) are verified first under their own settings.
 const sameLineup=(l:string[])=>l.length===wanted.length&&l.every((id,i)=>id===wanted[i]);
 const storedFits=[...(library?.fits??[]),...(options.extraFits??[])].filter(f=>sameLineup(f.lineup)).sort((a,b)=>Number(b.focus===focus.id)-Number(a.focus===focus.id)||Number(b.exact)-Number(a.exact)||b.fitScore-a.fitScore);
-for(const f of storedFits.slice(0,6)){const known=SETTINGS.find(x=>settingsKey(x)===settingsKey(f.settings))??SETTINGS[0];const v=run(f.weights,known,"searching",++iteration,++tested,"Checking a known fit for this lineup.");verifiedStarts.push(v);if(compare(v.loss,best.loss)<0)best=v;}
+for(const f of storedFits.slice(0,6)){const known=SETTINGS.find(x=>settingsKey(x)===settingsKey(f.settings))??SETTINGS[0];const v=run(f.weights,known,"searching",++iteration,++tested,"Checking a known fit for this lineup.");verifiedStarts.push(v);if(pauses.due())await pauses.take();if(compare(v.loss,best.loss)<0)best=v;}
 if(storedFits.length)await show({...best.update,phase:"searching",iteration,tested});
 // Every setting gets its checks and one gradient round, however slow the device. A device whose first round alone takes
 // the whole soft budget gets up to three while the best mix has an outsider in the top places or leaves a listed model
@@ -179,13 +185,13 @@ const useLibrary=library&&library.settingsKey===settingsKey(s);
 for(const id of ids){
  const libCol=useLibrary?library.columns[id]:undefined;
  if(libCol){columns.push({id,score:wanted.map(m=>libCol[m]??0),present:wanted.map(m=>m in libCol)});continue}
- const one=run({[id]:100},s,"preparing",iteration,++tested,`Preparing ${id}`),map=new Map(one.update.ranking.map(r=>[r.modelId,r.score]));columns.push({id,score:wanted.map(m=>map.get(m)??0),present:wanted.map(m=>map.has(m))});if(performance.now()-lastEmit>100){await show({...best.update,phase:si===0?"preparing":"searching",iteration,tested,log:`Read ${columns.length}/${ids.length} tests, strictness ${s.strictness}.`});lastEmit=performance.now()}await yieldUi()}
+ if(pauses.due())await pauses.take();const one=run({[id]:100},s,"preparing",iteration,++tested,`Preparing ${id}`),map=new Map(one.update.ranking.map(r=>[r.modelId,r.score]));columns.push({id,score:wanted.map(m=>map.get(m)??0),present:wanted.map(m=>map.has(m))});if(performance.now()-lastEmit>100){await show({...best.update,phase:si===0?"preparing":"searching",iteration,tested,log:`Read ${columns.length}/${ids.length} tests, strictness ${s.strictness}.`});lastEmit=performance.now()}await yieldUi()}
 const provisional=(weights:Record<string,number>)=>{const now=performance.now();if(now-lastProvEmit<120)return;lastProvEmit=now;const display=fitScore(wanted,approxScoresFor(wanted,columns,weights,floor),Object.keys(weights).length);if(display<=best.update.fitScore)return;onUpdate({...best.update,provisional:true,fitScore:display,weights})};
 // Max-margin LP over the surrogate columns: cheap, deterministic starts that widen every neighbouring gap.
-const bonus=columns.map(c=>aff[c.id]??0),lpStarts=[...sparseMixes(columns,wanted.length,floor,bonus),...[maxMarginMix(columns,wanted.length,floor,bonus)].filter(x=>!!x)].map(x=>x!.weights);
+if(pauses.due())await pauses.take();const bonus=columns.map(c=>aff[c.id]??0),lpStarts=[...sparseMixes(columns,wanted.length,floor,bonus),...[maxMarginMix(columns,wanted.length,floor,bonus)].filter(x=>!!x)].map(x=>x!.weights);
 // Seed mixes (focus starter + library picks) and LP starts are designed candidates — verify them directly.
 const designed=[...lpStarts,...seedMixes];
-for(const weights of designed){if(!hardOpen()||best.update.exactMatch)break;const verified=run(weights,s,"searching",++iteration,++tested,`Check ${si+1}/${SETTINGS.length}: ${s.effortMatching}, strictness ${s.strictness}`);verifiedStarts.push(verified);if(compare(verified.loss,best.loss)<0)best=verified;await show({...best.update,phase:"searching",iteration,tested,log:verified.update.log});await yieldUi()}
+for(const weights of designed){if(!hardOpen()||best.update.exactMatch)break;const verified=run(weights,s,"searching",++iteration,++tested,`Check ${si+1}/${SETTINGS.length}: ${s.effortMatching}, strictness ${s.strictness}`);verifiedStarts.push(verified);if(pauses.due())await pauses.take();if(compare(verified.loss,best.loss)<0)best=verified;await show({...best.update,phase:"searching",iteration,tested,log:verified.update.log});await yieldUi()}
 // Once the order is matched, the refinement passes below polish it; skip the broad search.
 if(best.update.exactMatch)break;
 // Gradient rounds: annealed descent on the surrogate, verified by the exact engine, whose per-model
@@ -193,10 +199,10 @@ if(best.update.exactMatch)break;
 let sliceOpen=softOpen;
 {let offsets=wanted.map(()=>0),warm:Record<string,number>[]=[...lpStarts.slice(0,1),...seedMixes.slice(0,2)];
 // Each setting gets a fair slice of the soft budget so the later ones are still explored.
-sliceOpen=()=>softOpen()&&performance.now()-t0<budget.soft*(si+1)/SETTINGS.length;
+sliceOpen=()=>softOpen()&&spent()<budget.soft*(si+1)/SETTINGS.length;
 for(let round=0;round<6&&(sliceOpen()||(owed>0&&hardOpen()&&(round===0||(slow&&round<3&&(best.loss[0]>0||best.loss[1]>0)))))&&!best.update.exactMatch;round++){
  const extra=owed>0&&round>0&&!sliceOpen(),from=iteration;let roundBest:Exact|undefined;
- for(const weights of sgdCandidates(columns,wanted.length,{floor,bonus,offsets,inits:warm,seed:si*31+round+1}).slice(0,8)){if(!hardOpen())break;const v=run(weights,s,"searching",++iteration,++tested,"Taking a gradient step across the benchmarks.");verifiedStarts.push(v);if(!roundBest||compare(v.loss,roundBest.loss)<0)roundBest=v;if(compare(v.loss,best.loss)<0){best=v;await show(best.update)}if(best.update.exactMatch)break}
+ for(const weights of sgdCandidates(columns,wanted.length,{floor,bonus,offsets,inits:warm,seed:si*31+round+1}).slice(0,8)){if(!hardOpen())break;const v=run(weights,s,"searching",++iteration,++tested,"Taking a gradient step across the benchmarks.");verifiedStarts.push(v);if(pauses.due())await pauses.take();if(!roundBest||compare(v.loss,roundBest.loss)<0)roundBest=v;if(compare(v.loss,best.loss)<0){best=v;await show(best.update)}if(best.update.exactMatch)break}
  if(!roundBest)break;
  if(extra)owed+=iteration-from;
  if(owed>0&&si===0&&round===0)slow=!softOpen();
@@ -206,17 +212,17 @@ for(let round=0;round<6&&(sliceOpen()||(owed>0&&hardOpen()&&(round===0||(slow&&r
  await show({...best.update,phase:"searching",iteration,tested});await yieldUi();
 }}
 if(best.update.exactMatch)break;
-const finalists:Approx[]=[];for(let seed=1;seed<=4&&sliceOpen();seed++)finalists.push(...search(wanted,columns,quality,aff,floor,seedMixes,si*101+seed,()=>tested++,priorities,sliceOpen,provisional));
+const finalists:Approx[]=[];for(let seed=1;seed<=4&&sliceOpen();seed++)finalists.push(...await search(wanted,columns,quality,aff,floor,seedMixes,si*101+seed,()=>tested++,priorities,sliceOpen,pauses,provisional));
 // Keep independent pools so new supplemental metrics cannot displace every useful starting mix.
 for(const pool of [columns.filter(c=>!c.id.startsWith("real-index:")),columns.filter(c=>c.present.every(Boolean))]){
- if(pool.length&&pool.length<columns.length&&sliceOpen())finalists.push(...search(wanted,pool,quality,aff,floor,seedMixes,si*101+41,()=>tested++,priorities,sliceOpen,provisional));
+ if(pool.length&&pool.length<columns.length&&sliceOpen())finalists.push(...await search(wanted,pool,quality,aff,floor,seedMixes,si*101+41,()=>tested++,priorities,sliceOpen,pauses,provisional));
 }
 finalists.sort((a,b)=>compare(a.loss,b.loss));
 const toVerify=finalists.slice(0,40);
-for(const candidate of toVerify){if(!hardOpen())break;const verified=run(candidate.weights,s,"searching",++iteration,++tested,`Check ${si+1}/${SETTINGS.length}: ${s.effortMatching}, strictness ${s.strictness}`);verifiedStarts.push(verified);if(compare(verified.loss,best.loss)<0)best=verified;await show({...best.update,phase:"searching",iteration,tested,log:verified.update.log});await yieldUi()}}
+for(const candidate of toVerify){if(!hardOpen())break;const verified=run(candidate.weights,s,"searching",++iteration,++tested,`Check ${si+1}/${SETTINGS.length}: ${s.effortMatching}, strictness ${s.strictness}`);verifiedStarts.push(verified);if(pauses.due())await pauses.take();if(compare(verified.loss,best.loss)<0)best=verified;await show({...best.update,phase:"searching",iteration,tested,log:verified.update.log});await yieldUi()}}
 await show({...best.update,phase:"searching",iteration,tested,log:best.update.exactMatch?"Refining the match.":"Refining the remaining disagreements"});
 // A matched order only needs a short polish (wider margins, fewer benchmarks), not the full budget.
-if(best.update.exactMatch){owed=0;budget.hard=Math.min(budget.hard,performance.now()-t0+polish);}
+if(best.update.exactMatch){owed=0;budget.hard=Math.min(budget.hard,spent()+polish);}
 // Linearized descent on the exact engine: with every candidate benchmark at a sliver of weight, each
 // model's exact score is a weighted mean of its per-benchmark values under the current mix (chosen
 // effort, pool normalization and peer estimates included). Descend on that local model, verify, and
@@ -235,11 +241,11 @@ for(let round=0;round<200&&hardOpen()&&!best.update.exactMatch;round++){
  // The local model is only trustworthy near the probe: line-search each proposal toward the warm point.
  const unit=(w:Record<string,number>)=>{const t=Object.values(w).reduce((a,b)=>a+b,0)||1;return Object.fromEntries(Object.entries(w).map(([k,v])=>[k,v/t]))};
  const from=unit(warm.update.weights),trials:Record<string,number>[]=[];
- const lpLocal=maxMarginMix(local,wanted.length,floor,ids.map(id=>aff[id]??0));
+ if(pauses.due())await pauses.take();const lpLocal=maxMarginMix(local,wanted.length,floor,ids.map(id=>aff[id]??0));if(pauses.due())await pauses.take();
  for(const cand of [...(lpLocal?[lpLocal.weights]:[]),...sgdCandidates(local,wanted.length,{floor,bonus:ids.map(id=>aff[id]??0),inits:[warm.update.weights],restarts:3,steps:220,seed:round+7}).slice(0,3)]){const to=unit(cand);for(const a of [1,.6,.35,.15]){const mix:Record<string,number>={};for(const k of new Set([...Object.keys(from),...Object.keys(to)])){const v=(1-a)*(from[k]??0)+a*(to[k]??0);if(v>.004)mix[k]=v}if(Object.keys(mix).length<=12)trials.push(mix)}}
  for(const weights of trials){
   if(!hardOpen())break;
-  const v=run(weights,s,"searching",++iteration,++tested,"Following the gradient on the full engine.");verifiedStarts.push(v);
+  const v=run(weights,s,"searching",++iteration,++tested,"Following the gradient on the full engine.");verifiedStarts.push(v);if(pauses.due())await pauses.take();
   if(!roundBest||smooth(v)<smooth(roundBest))roundBest=v;
   if(compare(v.loss,best.loss)<0){best=v;await show(best.update)}
   if(best.update.exactMatch)break;
@@ -252,7 +258,7 @@ for(let round=0;round<200&&hardOpen()&&!best.update.exactMatch;round++){
  }
  await show({...best.update,phase:"searching",iteration,tested});await yieldUi();
 }}
-if(best.update.exactMatch){owed=0;budget.hard=Math.min(budget.hard,performance.now()-t0+polish);}
+if(best.update.exactMatch){owed=0;budget.hard=Math.min(budget.hard,spent()+polish);}
 // Search the full scoring engine too: the best reasoning effort can switch between mixes.
 // Anneal first — the heavyweight refines below run inside the remaining hard budget.
 let converged=false;
@@ -288,7 +294,7 @@ for(let step=0;step<2400&&softOpen()&&!best.update.exactMatch&&!converged;step++
   if(exactRandom()<.1)delete trial[id];else trial[id]=Math.max(1,Math.round(w ? w*(.4+exactRandom()*1.5) : 1+exactRandom()*60));
  }
  if(!Object.keys(trial).length||Object.keys(trial).length>12)continue;
- const candidate=run(trial,step%40===0?SETTINGS[Math.floor(exactRandom()*SETTINGS.length)]:walk.update.config,"searching",++iteration,++tested,"Refining the remaining disagreements");
+ const candidate=run(trial,step%40===0?SETTINGS[Math.floor(exactRandom()*SETTINGS.length)]:walk.update.config,"searching",++iteration,++tested,"Refining the remaining disagreements");if(pauses.due())await pauses.take();
  if(acceptExploration(exactGuide(walk),exactGuide(candidate),explorationTemperature(step,300),exactRandom))walk=candidate;
  if(compare(candidate.loss,best.loss)<0){best=candidate;await show(best.update)}
  if(step%30===0){await show({...best.update,phase:"searching",tested,iteration,log:"Read a new search path across model configurations."});await yieldUi()}
@@ -301,7 +307,7 @@ for(let pass=0;pass<2&&hardOpen()&&!best.update.exactMatch&&!converged;pass++){
   const w=walk.update.weights[id];
   for(const value of [w-.5,w-.1,w+.1,w+.5,w*.9,w*1.1]){
    if(value<=0)continue;
-   const candidate=run({...walk.update.weights,[id]:value},walk.update.config,"searching",++iteration,++tested,"Refining the final weights");
+   const candidate=run({...walk.update.weights,[id]:value},walk.update.config,"searching",++iteration,++tested,"Refining the final weights");if(pauses.due())await pauses.take();
    if(compare(exactGuide(candidate),exactGuide(walk))<0)walk=candidate;
    if(compare(candidate.loss,best.loss)<0){best=candidate;await show(best.update)}
   }
@@ -320,7 +326,7 @@ for(const settings of SETTINGS){
   for(const level of current?[0,current*.5,current*.8,current*1.25,current*2]:[5,20,60]){
    const weights={...local.update.weights};if(level)weights[id]=level;else delete weights[id];
    if(!Object.keys(weights).length||Object.keys(weights).length>12)continue;
-   const candidate=run(weights,settings,"searching",++iteration,++tested,"Refining another starting mix");
+   const candidate=run(weights,settings,"searching",++iteration,++tested,"Refining another starting mix");if(pauses.due())await pauses.take();
    if(compare(candidate.loss,local.loss)<0)local=candidate;
    if(compare(candidate.loss,best.loss)<0){best=candidate;await show(best.update)}
   }
@@ -340,11 +346,11 @@ for(let pass=0;pass<3&&hardOpen()&&!converged;pass++){
   for(const level of levels){
    const trial={...best.update.weights};if(level)trial[id]=level;else delete trial[id];
    if(!Object.keys(trial).length||Object.keys(trial).length>12)continue;
-   const candidate=run(trial,best.update.config,"searching",++iteration,++tested,`Refining ${id}`);
+   const candidate=run(trial,best.update.config,"searching",++iteration,++tested,`Refining ${id}`);if(pauses.due())await pauses.take();
    if(compare(candidate.loss,best.loss)<0){best=candidate;improved=true;await show(best.update)}
   }
   await yieldUi();
  }
  if(best.update.exactMatch&&!improved)converged=true;
 }
-let simple=best;for(const id of Object.keys(simple.update.weights).sort((a,b)=>(quality[a]??50)-(quality[b]??50))){if(simple.update.benchmarkCount<=1||!hardOpen())break;const trial={...simple.update.weights};delete trial[id];const v=run(trial,simple.update.config,"simplifying",++iteration,++tested,`Trying without ${id}`);const removed=compare(v.loss.slice(0,rankingLossLength(wanted.length)),simple.loss.slice(0,rankingLossLength(wanted.length)))<=0;if(removed)simple=v;await show({...simple.update,phase:"simplifying",iteration,tested,log:`${removed?"Removed":"Kept"} ${id}`});await yieldUi()}const done=run(simple.update.weights,simple.update.config,"complete",iteration,tested,simple.update.exactMatch?"Matched your full requested order.":"No matching configuration found. Showing the closest result.").update;await show(done);return done}
+let simple=best;for(const id of Object.keys(simple.update.weights).sort((a,b)=>(quality[a]??50)-(quality[b]??50))){if(simple.update.benchmarkCount<=1||!hardOpen())break;const trial={...simple.update.weights};delete trial[id];if(pauses.due())await pauses.take();const v=run(trial,simple.update.config,"simplifying",++iteration,++tested,`Trying without ${id}`);const removed=compare(v.loss.slice(0,rankingLossLength(wanted.length)),simple.loss.slice(0,rankingLossLength(wanted.length)))<=0;if(removed)simple=v;await show({...simple.update,phase:"simplifying",iteration,tested,log:`${removed?"Removed":"Kept"} ${id}`});await yieldUi()}const done=run(simple.update.weights,simple.update.config,"complete",iteration,tested,simple.update.exactMatch?"Matched your full requested order.":"No matching configuration found. Showing the closest result.").update;await show(done);return done}

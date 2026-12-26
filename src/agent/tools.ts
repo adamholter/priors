@@ -7,6 +7,7 @@ import { categoriesOf } from "@/data/categories";
 import type { Snapshot } from "../data/types";
 import { computeIndex, type IndexConfig } from "../engine";
 import { fitPriors } from "../onboarding/optimizer";
+import { giveWay } from "../lib/give-way";
 import { benchmarkQuality } from "../onboarding/quality";
 import { FOCUS_IDS, type FocusId } from "../onboarding/focus";
 import { norm, resolveBenchmark, resolveLab, resolveModel, resolveVariant } from "./resolve";
@@ -198,7 +199,7 @@ export async function runTool(ctx: ToolContext, name: string, args: Record<strin
       const pruned: Snapshot = exclude.size ? { ...snapshot, benchmarks: snapshot.benchmarks.filter((b) => !exclude.has(b.id)), observations: snapshot.observations.filter((o) => !exclude.has(o.benchmarkId)) } : snapshot;
       const quality = Object.fromEntries(benchmarkQuality(pruned).map((x) => [x.id, x.score]));
       const focus = FOCUS_IDS.includes(args.focus as FocusId) ? (args.focus as FocusId) : (original.focus ?? "capabilities");
-      const r = await fitPriors(pruned, order, () => {}, quality, 0, {}, { focus, budgetMs: { soft: 6000, hard: 12000 } });
+      const r = await fitPriors(pruned, order, () => {}, quality, 0, {}, { focus, budgetMs: { soft: 6000, hard: 12000 }, rest: () => giveWay(75) });
       return { exactOrder: r.exactMatch, fitScore: Math.round(r.fitScore), weights: Object.fromEntries(Object.entries(toWeights(toShares(r.weights))).map(([id, w]) => [benchName(snapshot, id), w])), ...describe(ctx, toWeights(toShares(r.weights)), 15) };
     }
     case "try_mix": {

@@ -71,6 +71,14 @@ describe("fitPriors", () => {
     }
   });
 
+  it("lets a server answer others while it searches, without spending its budget on them", async () => {
+    let rests = 0;
+    // No mix gives this order, so the search uses its whole budget. Pauses of 60 ms counted inside 400 ms would leave room for five.
+    const done = await fitPriors(snapshot(), ["b", "a", "d", "c"], () => {}, {}, 0, {}, { budgetMs: { soft: 300, hard: 400 }, rest: async () => { rests++; await new Promise((r) => setTimeout(r, 60)); } });
+    expect(done.exactMatch).toBe(false);
+    expect(rests).toBeGreaterThan(5);
+  });
+
   it("rejects an unknown target instead of reporting a perfect fit after dropping it", async () => {
     await expect(fitPriors(snapshot(), ["a", "missing"], () => {})).rejects.toThrow(/known LLM/);
   });
