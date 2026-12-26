@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adjustSnapshot, commonLabDefaults, isCommonPlan, labPlanMultiples, naturalPlanName, plansAtTier, validAdjustment, withCommonDefaults } from "./plan-defaults";
+import { adjustSnapshot, commonLabDefaults, isCommonPlan, labPlanMultiples, naturalPlanName, plansAtTier, PLAN_LISTINGS_ID, validAdjustment, withCommonDefaults, withListedPlans } from "./plan-defaults";
 import { SUBSCRIPTION_BENCHMARK, subscriptionPrices } from "./subscription";
 import type { Snapshot } from "./types";
 
@@ -116,6 +116,20 @@ describe("common plans", () => {
     expect(planOf(out, "g")).toBe("ChatGPT Plus");
     expect(dropped).toEqual(["z"]);
     expect(withCommonDefaults(out).moved).toBe(0);
+  });
+
+  it("drops a plan's price for a model the plan's maker no longer lists on it", () => {
+    const google = (id: string, plans: P[]) => ({ id, lab: "google", released: "2026-11-01", plans }), pro: P = ["Google AI Pro", 26, 20], ultra: P = ["Google AI Ultra 20x", 52, 200], devin: P = ["Devin Max", 8, 200];
+    const s = snapshot([...["neon", "carbon", "helium"].map((id) => google(id, [ultra, pro])), google("argon", [ultra, pro, devin]), google("old-flash", [pro])]);
+    const listing = (ids: string[]) => ({ ...s, observations: [...s.observations, ...ids.map((id) => ({ benchmarkId: PLAN_LISTINGS_ID, variantId: `${id}@max`, value: 2, observedAt: "", details: { plans: [{ plan: "Google AI Pro" }, { plan: "Google AI Ultra 20x" }] } }))] }) as unknown as Snapshot;
+    const { snapshot: out, dropped } = withListedPlans(listing(["neon", "carbon", "helium"]));
+    expect(dropped).toEqual(["argon", "old-flash"]);
+    expect(planOf(out, "argon")).toBe("Devin Max");
+    expect(subscriptionPrices(out, { google: "Google AI Pro" }).get("argon")?.plan).toBe("Devin Max");
+    expect(planOf(out, "old-flash")).toBeUndefined();
+    expect(planOf(out, "neon")).toBe("Google AI Ultra 20x");
+    // A table that lost its rows is a misread, not an emptied plan.
+    expect(withListedPlans(listing(["neon"])).dropped).toEqual([]);
   });
 
   it("gives each lab's plans their median subsidy over the lab's models", () => {

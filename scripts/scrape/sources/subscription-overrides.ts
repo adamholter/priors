@@ -41,14 +41,7 @@ export interface SubsidyAssumption {
   note: string;
 }
 
-export const SUBSIDY_ASSUMPTIONS: SubsidyAssumption[] = [
-  // Argon lists at Carbon's price and has shared its pool since 2026-11-23, when Google folded Pro's separate Argon bucket into the general one
-  // (x.com/_mohansolo/status/2124960419429458207). SemiAnalysis measured Carbon at a third of Neon's and Hydrogen's value on every Google AI plan.
-  {
-    modelId: "gemini-4", label: "Gemini 4 Argon (max)", sameAs: "gemini-4-carbon", sameAsName: "Carbon", replaces: true, checked: "2026-12-03",
-    note: "Argon has Carbon's API price and draws on the same Gemini pool, so it gets the share of API price SemiAnalysis measured for Carbon. Real API Pricing's Pro row for Argon measured a separate pool that ended on November 23, 2026.",
-  },
-];
+export const SUBSIDY_ASSUMPTIONS: SubsidyAssumption[] = [];
 
 /**
  * What real subscribers got from a plan, one row per person, plan and model: the tokens they used at API prices against the credits those tokens took. Add a row for each new data

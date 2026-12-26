@@ -1,13 +1,12 @@
 import { columnsOf, observationsOf } from "@/data/columns";
-import { modelProviders, type ModelProviders } from "@/data/providers";
+import { PLAN_LISTINGS_ID } from "@/data/plan-defaults";
+import { modelProviders,type ModelProviders } from "@/data/providers";
 import { peakKind, studentBase, type PlanCaveat } from "@/data/subscription";
 import type { Snapshot } from "@/data/types";
 import { computeIndex, defaultConfig, PAGE_VIEW, selectVariants } from "@/engine";
 import { modelLine } from "@/engine/superseded";
 import { planPrices, soldAs, type PlanPriceModel, type PlanPrices } from "./plan-prices";
 import { beatenOnPlan, counted, isClosedPlan as closed, type Beaten, type Standing } from "./plan-subsidies";
-
-const PLAN_LISTINGS_ID = "plan-listed-models";
 
 /** One subscription that sells a model. `ratio` is the share of API price its subscribers pay, absent when no one has measured it. */
 export interface PlanOffer { plan: string; feeUsd?: number; ratio?: number; free?: true; assumed?: true; halfLimit?: true; preliminary?: PlanCaveat }

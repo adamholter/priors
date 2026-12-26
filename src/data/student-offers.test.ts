@@ -6,8 +6,8 @@ import { computeIndex, defaultConfig, PAGE_VIEW } from "@/engine/index";
 import { subscriptionPlanOptions, subscriptionPrices } from "./subscription";
 import type { Snapshot } from "./types";
 
-// A finished day (the one the engine goldens use), not `latest`: offers end, and Google's runs out on 2026-12-31.
-const snapshot = JSON.parse(gunzipSync(readFileSync("data/snapshots/2026-10-31.json.gz")).toString()) as Snapshot;
+// A finished day, not `latest`: offers end, and Google's runs out on 2026-12-31.
+const snapshot = JSON.parse(gunzipSync(readFileSync("data/snapshots/2026-12-25.json.gz")).toString()) as Snapshot;
 
 describe("student offers", () => {
   it("hides an offer after its deadline and keeps open-ended ones", () => {
@@ -30,12 +30,12 @@ describe("student offers", () => {
   it("prices a picked student option at the student fee for the models it covers, and leaves the rest at the regular plan", () => {
     const regular = subscriptionPrices(snapshot, { google: "Google AI Pro" }), student = subscriptionPrices(snapshot, { google: "Google AI Pro (Student)" });
     const onPro = (re: RegExp) => [...regular.keys()].find((id) => re.test(id) && /^Google AI Pro/.test(regular.get(id)!.plan));
-    const flash = onPro(/^gemini-3\.8-flash$/), hydrogen = onPro(/hydrogen/), argon = onPro(/^gemini-4$/);
-    expect(flash, "3.8 Flash is priced on Google AI Pro").toBeTruthy();
-    expect(student.get(flash!)).toMatchObject({ ratio: 0, feeUsd: 0, plan: "Google AI Pro (Student)" });
-    // The free year is a trial in Antigravity: Hydrogen and Argon are not in it, so they keep the paid price.
-    for (const id of [hydrogen, argon]) if (id) expect(student.get(id), id).toEqual(regular.get(id));
-    for (const [id, p] of regular) if (id !== flash) expect(student.get(id), id).toEqual(p);
+    const helium = onPro(/^gemini-4-helium$/), hydrogen = onPro(/^gemini-4-hydrogen$/), neon = onPro(/^gemini-4-neon$/), carbon = onPro(/^gemini-4-carbon$/);
+    expect(helium, "Helium is priced on Google AI Pro").toBeTruthy();
+    expect(student.get(helium!)).toMatchObject({ ratio: 0, feeUsd: 0, plan: "Google AI Pro (Student)" });
+    // The free year is a trial in Antigravity: Neon and Carbon are not in it, so they keep the paid price.
+    for (const id of [neon, carbon]) if (id) expect(student.get(id), id).toEqual(regular.get(id));
+    for (const [id, p] of regular) if (id !== helium && id !== hydrogen) expect(student.get(id), id).toEqual(p);
     // The offer covers Mistral's own models: another lab's model a Mistral plan also sells keeps its price.
     const labOf = new Map(snapshot.models.map((m) => [m.id, m.labId])), prices = [...subscriptionPrices(snapshot)];
     const mistral = prices.find(([id, p]) => p.plan === "Mistral Vibe Pro" && labOf.get(id) === "mistral");
@@ -55,12 +55,12 @@ describe("student offers", () => {
     const ranks = (r: typeof before) => r.ranked.map((x) => `${x.variant.id}:${x.rank}:${x.score}`);
     expect(ranks(after)).toEqual(ranks(before));
     const cost = (r: typeof before, re: RegExp) => r.ranked.find((x) => re.test(x.model.id) && x.costUsd != null);
-    expect(cost(before, /^gemini-3\.8-flash$/)!.costUsd).toBeGreaterThan(0);
-    expect(cost(after, /^gemini-3\.8-flash$/)!.costUsd).toBe(0);
+    expect(cost(before, /^gemini-4-helium$/)!.costUsd).toBeGreaterThan(0);
+    expect(cost(after, /^gemini-4-helium$/)!.costUsd).toBe(0);
     // Models the free year leaves out are priced on the regular plan it discounts (which need not be the lab's default).
     const regular = computeIndex(snapshot, { ...config, subscriptionPlans: { google: "Google AI Pro" } }, PAGE_VIEW);
-    // Any Google model priced on the plan but not Flash (Hydrogen, Neon, Carbon: whichever has a cost in this snapshot).
-    const left = regular.ranked.find((x) => x.model.labId === "google" && !/^gemini-3\.8-flash$/.test(x.model.id) && x.costUsd != null)!;
+    // Any Google model priced on the plan but not in the free year (Neon, Carbon: whichever has a cost in this snapshot).
+    const left = regular.ranked.find((x) => x.model.labId === "google" && !/^gemini-4-(helium|hydrogen)$/.test(x.model.id) && x.costUsd != null)!;
     expect(left).toBeDefined();
     expect(after.ranked.find((x) => x.variant.id === left.variant.id)!.costUsd).toBe(left.costUsd);
     expect(after.ranked.filter((x) => x.costUsd !== before.ranked.find((y) => y.variant.id === x.variant.id)!.costUsd).every((x) => x.model.labId === "google")).toBe(true);

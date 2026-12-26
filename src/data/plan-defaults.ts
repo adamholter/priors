@@ -124,6 +124,35 @@ export function withCommonDefaults(snapshot: Snapshot, published: (modelId: stri
   return { snapshot: { ...snapshot, observations }, moved: changed.size - dropped.length, dropped };
 }
 
+/** Plans whose maker publishes a table of the models each one includes, read every scrape (scripts/scrape/sources/plan-listings.ts). */
+const LISTED_PLANS = /^Google AI (Pro|Ultra)\b/;
+export const PLAN_LISTINGS_ID = "plan-listed-models";
+/** Fewer models than this on a plan means the table was misread, not that the plan emptied. */
+const LISTED_AT_LEAST = 3;
+
+/**
+ * The snapshot without plan prices for models their plan no longer includes (Gemini 4 Argon left the Google AI plans; its old figure stayed).
+ * A model keeps its other plans; with none left it has no plan price. Adam, 2026-12-26. Run before `withCommonDefaults`, which picks from what is left.
+ */
+export function withListedPlans(snapshot: Snapshot): { snapshot: Snapshot; dropped: string[] } {
+  const modelOf = new Map(snapshot.variants.map((v) => [v.id, v.modelId])), idOf = (o: Observation) => modelOf.get(o.variantId) ?? o.variantId.split("@")[0], listed = new Map<string, Set<string>>();
+  for (const o of snapshot.observations) if (o.benchmarkId === PLAN_LISTINGS_ID) for (const { plan } of (o.details?.plans ?? []) as { plan: string }[]) (listed.get(plan) ?? listed.set(plan, new Set()).get(plan)!).add(idOf(o));
+  const gone = (plan: string, modelId: string) => { const name = planDisplayName(plan).replace(/ \(assumed .*$/, ""), on = LISTED_PLANS.test(name) ? listed.get(name) : undefined; return !!on && on.size >= LISTED_AT_LEAST && !on.has(modelId); };
+  const dropped: string[] = [];
+  const observations = snapshot.observations.flatMap((o): Observation[] => {
+    const row = o.benchmarkId === SUBSCRIPTION_BENCHMARK ? o.details as unknown as SubscriptionDetails | undefined : undefined, free = !!row?.free, d = free ? row?.paid : row;
+    if (!row || !d) return [o];
+    const modelId = idOf(o), all = d.plans ?? [], plans = all.filter((p) => !gone(p.plan, modelId)), off = !!d.plan && gone(d.plan, modelId);
+    if (plans.length === all.length && !off) return [o];
+    dropped.push(modelId);
+    const pick = off ? bestOf(plans) : plans.find((p) => p.plan === d.plan);
+    if (pick) return [rewrite({ o, d, free, modelId, labId: "", api: 0 }, plans, pick, off ? `${pick.plan}${pick.feeUsd ? `, $${pick.feeUsd}/month` : ""}; ${pick.confidence} confidence` : undefined)];
+    if (off) return free ? [{ ...o, details: { ...row, paid: undefined } as unknown as Observation["details"] }] : [];
+    return [{ ...o, details: (free ? { ...row, paid: { ...d, plans } } : { ...d, plans }) as unknown as Observation["details"] }];
+  });
+  return dropped.length ? { snapshot: { ...snapshot, observations }, dropped } : { snapshot, dropped };
+}
+
 /** Each lab's plans with how many times the fee in API value a subscriber gets: the median over the lab's models on it. */
 export function labPlanMultiples(snapshot: Snapshot): Map<string, Map<string, number>> {
   const by = new Map<string, Map<string, number[]>>(), promos = livePlanPromos(snapshot);

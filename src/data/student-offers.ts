@@ -23,8 +23,8 @@ export interface StudentOffer {
   /**
    * Only these models get the student fee; any other model on the plan keeps its regular price, because the offer does not
    * include it. Absent when the offer is the full plan. Google's free year counts as a trial in Antigravity, where every Google
-   * row Priors has was measured: trials get no Gemini 4 Argon or Claude 5.5 (Antigravity's models table and forum staff,
-   * November 13, 2026), and Hydrogen reaches paid plans before trials.
+   * row Priors has was measured: a standard trial gets Helium and
+   * Hydrogen, and no Neon, Carbon or Claude (Antigravity's models page, December 26, 2026).
    */
   models?: string[];
   checked: string;
@@ -33,12 +33,12 @@ export interface StudentOffer {
 export const STUDENT_OFFERS: StudentOffer[] = [
   {
     labId: "google", plan: "Google AI Pro", studentFeeUsd: 0, months: 12, regularFeeUsd: 19.99,
-    eligibility: "Students at a US college, 18 or older, verified through SheerID with a personal Google Account (no family group, supervised account or school-issued Workspace account). New users, or students whose 2025 AI Pro trial has expired. A payment method is required and it renews at $19.99/mo unless cancelled. Google's Offer Terms say usage limits may differ from a paid plan. In Antigravity the free year counts as a trial: no Gemini 4 Argon or Claude 5.5 until a paid billing cycle starts, and Hydrogen comes to trials after paid plans, so only Gemini 3.8 Flash is priced at the student fee here. A paid, discounted student plan counts as regular Pro.",
-    url: "https://gemini.google/us/students", deadline: "2026-12-31", checked: "2026-11-16",
-    // In Antigravity the free year is "Pro (Trial)": antigravity.google/docs/models (Argon needs a paid plan, Claude 5.5 a non-trial one)
-    // and discuss.ai.google.dev/t/google-ai-pro-student-offer/199844 (unlocks "once a paid billing cycle is active"); Hydrogen goes to
-    // paid, non-trial plans first. A paid, discounted student plan is regular paid Pro, but Google publishes no price for it.
-    models: ["gemini-3.8-flash"],
+    eligibility: "Students at a US college, 18 or older, verified through SheerID with a personal Google Account (no family group, supervised account or school-issued Workspace account). New users, or students whose 2025 AI Pro trial has expired. A payment method is required and it renews at $19.99/mo unless cancelled. Google's Offer Terms say usage limits may differ from a paid plan. In Antigravity the free year counts as a trial: Gemini 4 Helium and Hydrogen only, with no Neon, Carbon or Claude until a paid billing cycle starts, so only those two are priced at the student fee here. A paid, discounted student plan counts as regular Pro.",
+    url: "https://gemini.google/us/students", deadline: "2026-12-31", checked: "2026-12-26",
+    // In Antigravity the free year is "Pro (Trial)": antigravity.google/docs/models (Helium and Hydrogen on every plan, Neon and Carbon on paid ones, Claude 5.5 on non-trial ones)
+    // and discuss.ai.google.dev/t/google-ai-pro-student-offer/199844 (unlocks "once a paid billing cycle is active").
+    // A paid, discounted student plan is regular paid Pro, but Google publishes no price for it.
+    models: ["gemini-4-helium", "gemini-4-hydrogen"],
   },
   {
     labId: "mistral", plan: "Mistral Vibe Pro", studentFeeUsd: 5.99, months: 12, regularFeeUsd: 14.99,

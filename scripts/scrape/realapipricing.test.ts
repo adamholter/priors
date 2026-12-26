@@ -406,9 +406,6 @@ describe("SemiAnalysis' published figures", () => {
     }
   });
   it("keeps the plans it does not cover", () => expect(detailsOf("Claude Opus 5.5")[0].plans.map((p) => p.plan)).toEqual(expect.arrayContaining(["Claude Team Premium", "Droid Max", "Devin Max"])));
-  it("gives Argon Carbon's share, in place of the Pro pool that ended", () => {
-    expect(rows.filter((r) => /^Gemini 4 Argon/.test(r.modelLabel))).toMatchObject([{ details: { sameAs: "gemini-4-carbon", plans: [] } }]);
-  });
   it("says where a figure is worked out rather than published", () => {
     expect(PLAN_MEASUREMENTS.filter((m) => m.preliminary).map((m) => m.id)).toEqual([
       "chatgpt_pro_10x::gpt-6.3-astra", "chatgpt_pro_500::gpt-6.3-astra", "claude_max_20x::claude-haiku-5.5",
