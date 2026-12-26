@@ -18,6 +18,18 @@ import { authEnabled } from "@/app/providers";
 import { markPublished } from "@/lib/publish-mark";
 
 
+/** A share card drawn by the server, once it is in view and the page has stopped changing: typing a name asked for every card again at every letter. Until then the last one stays. */
+function CardPreview({ src }: { src: string }) {
+  const image = useRef<HTMLImageElement>(null), asked = useRef(false), [shown, setShown] = useState<string>();
+  useEffect(() => {
+    const seen = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) { seen.disconnect(); asked.current = true; setShown(src); } });
+    const settled = window.setTimeout(() => { if (image.current) seen.observe(image.current); }, asked.current ? 600 : 0);
+    return () => { window.clearTimeout(settled); seen.disconnect(); };
+  }, [src]);
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img ref={image} src={shown} alt="" className="aspect-[1200/630] w-full object-cover bg-hair-2" />;
+}
+
 /**
  * Page settings drawer, opened from the edit bar. Everything on the page itself is edited inline;
  * this holds what has no place on the page: share card, photo/banner/links, agent access and, under Advanced, the page's theme.
@@ -45,8 +57,7 @@ export function PageSettings({ profile, set, open, onClose }: { profile: Profile
       <Group title="Share card">
         <p className="text-ink-2">Used when your page link is shared and as the default when you share a card. It follows your page theme.</p>
         <div className="grid grid-cols-2 gap-2">{SHARE_DESIGNS.map((d) => { const on = (profile.theme?.cardDesign ?? SHARE_DESIGNS[0].id) === d.id; return <button key={d.id} type="button" aria-pressed={on} onClick={() => set({ theme: { ...profile.theme, cardDesign: d.id } })} className={`overflow-hidden rounded-sm border text-left ${on ? "border-ink ring-1 ring-ink" : "hairline hover:border-grey"}`}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`/og?${cardQuery}&design=${d.id}&theme=${encodeURIComponent(chosen.id)}`} alt="" loading="lazy" className="aspect-[1200/630] w-full object-cover bg-hair-2" /><span className="block px-2 py-1.5 text-[11.5px]">{d.name}</span></button>; })}</div>
+          <CardPreview src={`/og?${cardQuery}&design=${d.id}&theme=${encodeURIComponent(chosen.id)}`} /><span className="block px-2 py-1.5 text-[11.5px]">{d.name}</span></button>; })}</div>
       </Group>
 
       <Group title="Profile">
