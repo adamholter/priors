@@ -161,11 +161,9 @@ const source: Source = {
     let payload = cached && cached.version === T3_PAYLOAD_VERSION && day(Date.parse(cached.fetchedAt)) === day(Date.parse(ctx.now)) ? cached : undefined;
     if (!payload) {
       try {
-        // Both at once: on the day's first ask the dashboard takes about 16 s for the month and 6 s for the week (2026-12-26).
-        const [month, week] = await Promise.all([
-          sharedChart(DAYS),
-          sharedChart(TOKEN_DAYS).catch((e) => { ctx.log(`T3 telemetry: weekly tokens unavailable: ${(e as Error).message}`); return undefined; }),
-        ]);
+        // One after the other: asked at once, the dashboard answers no sooner (cold, 21 s in turn against 22 to 37 s at once, 2026-12-26).
+        const month = await sharedChart(DAYS);
+        const week = await sharedChart(TOKEN_DAYS).catch((e) => { ctx.log(`T3 telemetry: weekly tokens unavailable: ${(e as Error).message}`); return undefined; });
         payload = sharedTelemetry(month, week);
         parseT3Telemetry(payload); // Never replace a good cache with a truncated or incompatible report.
         mkdirSync(path.dirname(cacheFile), { recursive: true });
