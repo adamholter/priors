@@ -10,7 +10,7 @@
  * CLI's own file, refreshed with `vercel whoami` only when it is about to run out, and never printed.
  */
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { PackedDelta } from "./core-history";
@@ -75,7 +75,7 @@ export function publishLive(date: string, opts: { core?: { version: string; repa
   const t0 = Date.now(), cwd = opts.workTree ?? process.cwd(), now = opts.now ?? Date.now();
   ensureLiveRepo();
   const prev = liveSha();
-  const index = path.join(repoDir(), `publish.${process.pid}.index`), env = { GIT_INDEX_FILE: index };
+  const index = path.join(repoDir(), `publish.${process.pid}.index`), blobs = path.join(repoDir(), `publish.${process.pid}.blobs`), env = { GIT_INDEX_FILE: index };
   try {
     git(prev ? ["read-tree", prev] : ["read-tree", "--empty"], { env });
     const snap = path.join(cwd, "data/snapshots");
@@ -83,12 +83,12 @@ export function publishLive(date: string, opts: { core?: { version: string; repa
     const add = ["latest.json.gz", "latest.library.json.gz", "history.bin.gz", `${date}.json.gz`, `${date}.library.json.gz`].filter((f) => existsSync(path.join(snap, f))).map((f) => `data/snapshots/${f}`);
     const intro = existsSync(path.join(cwd, "public/intro")) ? readdirSync(path.join(cwd, "public/intro")).filter((f) => !f.startsWith(".")).map((f) => `public/intro/${f}`) : [];
     const paths = [...add, ...intro];
-    const shas = git(["hash-object", "-w", "--stdin-paths"], { input: paths.map((p) => path.join(cwd, p)).join("\n") + "\n" }).split("\n");
-    if (opts.core) {
-      paths.push("data/snapshots/latest.core-p2.json.gz");
-      shas.push(git(["hash-object", "-w", "--stdin"], { input: opts.core.bytes }));
-      for (const d of opts.core.deltas ?? []) { paths.push(`core-deltas/${d.from}.json.gz`); shas.push(git(["hash-object", "-w", "--stdin"], { input: d.bytes })); }
-    }
+    const files = paths.map((p) => path.join(cwd, p));
+    // Through files, not pipes: on macOS a write of a few hundred KB to a child's stdin now and then never arrives, and the publish waits out git()'s timeout.
+    const made = opts.core ? [{ p: "data/snapshots/latest.core-p2.json.gz", bytes: opts.core.bytes }, ...(opts.core.deltas ?? []).map((d) => ({ p: `core-deltas/${d.from}.json.gz`, bytes: d.bytes }))] : [];
+    mkdirSync(blobs, { recursive: true });
+    for (const [i, m] of made.entries()) { const file = path.join(blobs, String(i)); writeFileSync(file, m.bytes); paths.push(m.p); files.push(file); }
+    const shas = git(["hash-object", "-w", "--stdin-paths"], { input: files.join("\n") + "\n" }).split("\n");
     const info = paths.map((p, i) => `100644 ${shas[i]}\t${p}`);
     if (opts.core) {
       const meta = JSON.stringify({ latest: shas[0], version: opts.core.version, repaired: opts.core.repaired, date: opts.core.date, generatedAt: opts.core.generatedAt, hash: opts.core.hash, ...(opts.core.deltas?.length && { deltas: opts.core.deltas.map((d) => d.from) }) });
@@ -121,7 +121,7 @@ export function publishLive(date: string, opts: { core?: { version: string; repa
     git(["update-ref", REF, sha]);
     tryGit(["prune", "--expire=now"]);
     return { sha, changed: true, files: fresh, bytes, ms: Date.now() - t0 };
-  } finally { try { execFileSync("/bin/rm", ["-f", index, `${index}.lock`]); } catch { /* nothing to remove */ } }
+  } finally { rmSync(blobs, { recursive: true, force: true }); try { execFileSync("/bin/rm", ["-f", index, `${index}.lock`]); } catch { /* nothing to remove */ } }
 }
 
 // ---- the site's pointer
