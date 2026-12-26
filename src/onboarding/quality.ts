@@ -386,7 +386,7 @@ export function benchmarkQuality(snapshot: Snapshot, cohort: string[] = defaultL
     const adjustments: QualityAdjustment[] = [
       ...(preferred ? [{ id: "preferred" as const, label: RECOMMENDED_NAME, points: QUALITY_ADJUST.preferred }] : []),
       ...(epochVerified ? [{ id: "epochVerified" as const, label: "Verified by Epoch AI", points: QUALITY_ADJUST.epochVerified }] : []),
-      ...(superseded ? [{ id: "superseded" as const, label: "An older version with a replacement", points: QUALITY_ADJUST.superseded }] : []),
+      ...(superseded ? [{ id: "superseded" as const, label: SUPERSEDED.has(benchmark.id) ? "An older version with a replacement" : "No longer updated by its publisher", points: QUALITY_ADJUST.superseded }] : []),
       ...(staleFrontier ? [{ id: "staleFrontier" as const, label: `Results last updated before ${FRONTIER_RELEASE_DATE}, when the current frontier models began to ship`, points: QUALITY_ADJUST.staleFrontier }] : []),
     ];
     const rawBase = factors.reduce((sum, f) => sum + f.score * f.weight, 0);

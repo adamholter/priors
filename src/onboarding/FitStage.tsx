@@ -17,7 +17,7 @@ type Props = {
   searchable: { id: string; name: string }[];
   mix: MixRow[]; focusName: string;
   resultUrl: string; publishMode: PublishMode;
-  publish: () => void; copy: () => void; copied: boolean; edit: () => void; retry: () => void; openDialog: (kind: "quality") => void;
+  publish: () => void; copy: () => void; copied: boolean; copyFailed: boolean; edit: () => void; retry: () => void; openDialog: (kind: "quality") => void;
 };
 
 function ResultNotes({ update, info }: { update: FitUpdate; info: Describe }) {
@@ -28,7 +28,7 @@ function ResultNotes({ update, info }: { update: FitUpdate; info: Describe }) {
   </>;
 }
 
-export function FitStage({ order, live, info, scores, update, logs, elapsed, running, complete, error, searchable, mix, focusName, resultUrl, publishMode, publish, copy, copied, edit, retry, openDialog }: Props) {
+export function FitStage({ order, live, info, scores, update, logs, elapsed, running, complete, error, searchable, mix, focusName, resultUrl, publishMode, publish, copy, copied, copyFailed, edit, retry, openDialog }: Props) {
   const editButton = (className: string) => <button type="button" className={className} onClick={edit}>{running ? "Stop & reorder" : "Change my order"}</button>;
   const onward = publishMode === "account"
     ? <button type="button" className="primary-action" onClick={publish}>Publish &amp; explore <Arrow /></button>
@@ -63,6 +63,7 @@ export function FitStage({ order, live, info, scores, update, logs, elapsed, run
             {publishMode === "guest" && <button type="button" className="text-control" onClick={publish}>Share or publish</button>}
             <button type="button" className="text-control ob-copy" onClick={copy}>{copied ? "Link copied ✓" : "Copy index link"}</button>
           </div>
+          {copyFailed && <p role="alert" className="cap">Couldn&apos;t copy. Open the index, then copy its address.</p>}
           <div className="ob-result-notes"><ResultNotes update={update} info={info} /></div>
         </div>}
       </aside>

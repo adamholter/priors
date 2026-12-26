@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { finishWithIndex, runBracket, type Answer, type BracketOptions } from "./bracket";
+import { finishWithIndex, runBracket, withoutLastCall, type Answer, type BracketOptions } from "./bracket";
 
 const seeds = Array.from({ length: 16 }, (_, i) => `m${String(i + 1).padStart(2, "0")}`);
 /** Plays the bracket against a judge; returns the final step and the number of calls. */
@@ -106,4 +106,10 @@ describe("runBracket quick (default)", () => {
     const { step } = play(judgeFor([...seeds].reverse()), seeds, {});
     expect(step.order.slice(-4)).toEqual(seeds.slice(-4));
   });
+});
+
+it("undo takes back the last call and its autofill, and keeps a drag made after it", () => {
+  const call = (a: string): Answer => ({ a, b: "z", winner: a }), fill: Answer = { ...call("c"), auto: true }, drag: Answer = { ...call("d"), auto: true, drag: true };
+  expect(withoutLastCall([call("a"), call("b"), fill, drag])).toEqual([call("a"), drag]);
+  expect(withoutLastCall([drag])).toEqual([drag]);
 });
