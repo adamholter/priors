@@ -147,6 +147,8 @@ export default function AskBar({ signal, open, setOpen }: { signal: AskSignal; o
   const talk = agent && !!query && !commands.length && (files.length > 0 || request || (!!read?.talk && !strong) || (!answered && !hits.length && !(read?.kind === "list")));
   const list_ = read?.kind === "list" ? read.answer : read?.kind === "versus" && read.ids.length > 2 && catalog ? listOf(read.ids, catalog, read.focus) : undefined;
 
+  // Kept: four full searches, and the empty box draws again for every letter of its typed hint.
+  const tries = useMemo(() => (catalog ? starters(catalog) : []), [catalog]);
   const rows: Row[] = [];
   if (catalog && !files.length && /^(?:compare|vs\.?|versus)$/i.test(query)) rows.push(...catalog.models.filter((m) => m.rank).sort((a, b) => a.rank! - b.rank!).slice(0, 8).map((m) => ({ kind: "fill" as const, query: `${m.name} vs `, label: m.name, model: m, metric: "score" as const })));
   else if (query && catalog && !files.length) {
@@ -174,7 +176,7 @@ export default function AskBar({ signal, open, setOpen }: { signal: AskSignal; o
   } else if (!query && !files.length) {
     const last = [...chat.turns].reverse().find((t) => t.role === "user");
     if (last) rows.push({ kind: "chat", label: last.content });
-    if (catalog) rows.push(...starters(catalog));
+    rows.push(...tries);
     rows.push(...hits.map((hit) => ({ kind: "hit" as const, hit })));
   } else if (agent && files.length) rows.push({ kind: "agent" });
   const at = sel.q === q ? Math.min(sel.at, Math.max(0, rows.length - 1)) : 0, chosen = rows[at];
