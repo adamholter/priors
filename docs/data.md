@@ -231,7 +231,7 @@ Subscription pricing is the default: `IndexConfig.costBasis` unset means subscri
 
 ### Rank stability
 
-`/api/rank-stability?r=general|aa|si[&model=<id>]` re-ranks a standard ranking 120 times with every weight multiplied by a log-normal factor (sigma 0.36, fixed seed) and returns each model's 10th, 50th and 90th percentile rank (`src/lib/rank-stability.ts`). No page draws it. A model page requests the whole table after load, without `model`, so every model page shares one CDN copy per ranking and its row (`id`, `name`) can be read from the network tab.
+`/api/rank-stability?r=general|aa|si[&model=<id>]` re-ranks a standard ranking 120 times with every weight multiplied by a log-normal factor (sigma 0.36, fixed seed) and returns each model's 10th, 50th and 90th percentile rank (`src/lib/rank-stability.ts`). No page draws it. One server counts it for all of them each time data is published (`builtFromData`). A model page requests the whole table after load, without `model`, so every model page shares one CDN copy per ranking and its row (`id`, `name`) can be read from the network tab.
 
 ### Open weights
 
