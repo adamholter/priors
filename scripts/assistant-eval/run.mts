@@ -12,12 +12,12 @@ const { judge, describeRun, JUDGE_MODEL } = await import("./judge");
 
 const arg = (name: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : undefined; };
 const noGrade = process.argv.includes("--no-grade"), only = arg("cases")?.split(","), repeat = Number(arg("repeat") ?? 1), spend = { left: Number(arg("budget") ?? 0.5) };
-// The grader runs on OpenRouter.
-const apiKey = process.env.OPENROUTER_API_KEY;
-if (!apiKey) throw new Error("OPENROUTER_API_KEY missing from .env.local");
 const [provider, routeModel, effort] = (arg("route") ?? (arg("model") ? `openrouter:${arg("model")}:low` : process.env.OPENAI_API_KEY ? "openai:gpt-6-luna:low" : `openrouter:${AGENT_MODEL}:low`)).split(":");
 if (!["anthropic", "openai", "openrouter"].includes(provider) || !routeModel || !["low", "medium", "high"].includes(effort ?? "low")) throw new Error("--route is provider:model:effort");
 const route = { provider, model: routeModel, effort: effort ?? "low", pool: "base" } as import("../../src/agent/providers").Route;
+// The grader runs on OpenRouter, and so does an openrouter route.
+const apiKey = process.env.OPENROUTER_API_KEY;
+if (!apiKey && (!noGrade || provider === "openrouter")) throw new Error("OPENROUTER_API_KEY missing from .env.local");
 const model = `${provider}:${routeModel}:${route.effort}`;
 const snapshot = (await loadSnapshot(EVAL_SNAPSHOT))!;
 const cases = CASES.filter((c) => !only || only.includes(c.id));
