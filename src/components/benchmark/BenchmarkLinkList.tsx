@@ -10,7 +10,7 @@ export function BenchmarkLinkList({ items }: { items: DirectoryItem[] }) {
     <h1>Benchmarks</h1>
     {[...groups].sort(([a], [b]) => categoryOrder(a) - categoryOrder(b)).map(([category, list]) => <section key={category}>
       <h2>{categoryName(category)}</h2>
-      <ul>{list.map((x) => <li key={x.id}><a href={benchmarkPath(x.id)}>{x.name}</a>{x.leader ? ` ${x.leader.name} leads ${x.models} models. ` : " "}{x.description}</li>)}</ul>
+      <ul>{list.map((x) => <li key={x.id}><a href={benchmarkPath(x.id)}>{x.name}</a>{x.leader ? ` ${x.leader.name} leads ${x.models} model${x.models === 1 ? "" : "s"}. ` : " "}{x.description}</li>)}</ul>
     </section>)}
   </div>;
 }

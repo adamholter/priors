@@ -9,7 +9,7 @@ import { formatMetric, type BenchMetric } from "./benchmark-metrics";
 /** What a benchmark page hands its "All results" section. */
 export type ResultsInput = { table: RankedVariant[]; b: Benchmark; hasCost: boolean; basis: CostBasis; apiObs: Map<string, Observation>; ci: boolean; harness: boolean; standard: BenchMetric[] };
 
-export const usd = (v: number) => v === 0 ? "free" : `$${v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(2) : v.toFixed(v >= 0.1 ? 2 : 3)}`;
+export const usd = (v: number) => v === 0 ? "free" : `$${v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(2) : v >= 0.01 ? v.toFixed(v >= 0.1 ? 2 : 3) : v.toPrecision(2)}`;
 
 export type MeasureKey = "cost" | "api" | "steps" | "durationSec" | "outputTokens";
 /** One number a result can carry besides its score. `label` heads a column, `name` is the tooltip. */

@@ -74,7 +74,7 @@ export function SeriesChart({ series, ranked, labs }: { series: BenchSeries; ran
       grid: { left: 56, right: 150, top: 16, bottom: 40 },
       xAxis: { type: "value", name: series.xLabel, nameLocation: "middle", nameGap: 26, min: "dataMin", max: "dataMax" },
       yAxis: { type: "value", name: series.yLabel, nameTextStyle: { align: "left" }, scale: true },
-      tooltip: { trigger: "axis", confine: true, order: "valueDesc", valueFormatter: (v) => typeof v === "number" ? (Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : v.toFixed(2)) : String(v) },
+      tooltip: { trigger: "axis", confine: true, order: "valueDesc", valueFormatter: (v) => typeof v === "number" ? (Math.abs(v) >= 100 ? Math.round(v).toLocaleString("en-US") : v.toFixed(2)) : String(v) },
       series: shown.map(({ r, s }, i) => ({
         type: "line", name: esc(chartLabel(r)), showSymbol: false, data: s.x.map((x, k) => [x, s.y[k]]),
         lineStyle: { width: i < 3 ? 2 : 1.2, color: color(r), opacity: i < 5 ? 0.95 : 0.6 }, itemStyle: { color: color(r) },

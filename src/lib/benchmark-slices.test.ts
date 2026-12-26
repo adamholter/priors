@@ -21,7 +21,7 @@ describe("measureStat", () => {
 
   it("counts a model once however many efforts it ran, and ignores rows without a value", () => {
     const s = measureStat(metric("x", "", { "a@h": 10, "c@h": 30, "c@l": 25 }), ranked, labs);
-    expect(s.n).toBe(3);
+    expect(s).toMatchObject({ n: 3, models: 2 });
     expect(s.top).toHaveLength(2);
     expect(s.hot).toHaveLength(2);
     expect(s.pts.every((p) => p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1)).toBe(true);

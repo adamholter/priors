@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Benchmark, Observation, Snapshot } from "@/data/types";
-import { benchmarkMetrics, benchmarkRelatives, benchmarkSeries } from "./benchmark-metrics";
+import { benchmarkMetrics, benchmarkRelatives, benchmarkSeries, formatMetric } from "./benchmark-metrics";
 
 const bench = (id: string, extra: Partial<Benchmark> = {}) => ({ id, name: id, sourceId: "s", url: "", description: "", unit: "percent", higherIsBetter: true, category: "coding", ...extra }) as unknown as Benchmark;
 const obs = (benchmarkId: string, variantId: string, value: number, extra: Partial<Observation> = {}) => ({ benchmarkId, variantId, value, sourceUrl: "", observedAt: "", ...extra }) as Observation;
@@ -53,5 +53,19 @@ describe("benchmarkRelatives", () => {
     expect(benchmarkRelatives(s, s.benchmarks[4]).versions.map((v) => v.id)).toEqual(["fc-2", "fc-1"]);
     const d = snap([obs("deepswe-1.1", "a@d", 1), obs("deepswe-1", "a@d", 1)], [bench("deepswe-1.1", { versionPolicy: { kind: "fallback", fallbackTo: "deepswe-1" } }), bench("deepswe-1")]);
     expect(benchmarkRelatives(d, d.benchmarks[0]).versions.map((v) => v.id)).toEqual(["deepswe-1.1", "deepswe-1"]);
+  });
+});
+
+describe("a detail's unit and direction", () => {
+  const rows = (key: string, values: number[]) => benchmarkMetrics(snap(values.map((v, i) => obs("b", `m${i}@default`, i, { details: { [key]: v } })), [bench("b")]), bench("b")).details[0];
+  it("reads latency in seconds, and a count of time limits as a count", () => {
+    const l = rows("latencyMedianS", [0.9, 2.2, 16.5]);
+    expect(formatMetric(l.kind, 2.2)).toBe("2.2s");
+    expect(rows("averageTimeMs", [25700, 40000, 90000]).kind).toBe("ms");
+    expect(rows("timeLimitHits", [0, 3, 55]).kind).toBe("count");
+  });
+  it("knows which way is better", () => {
+    for (const key of ["failureRate", "interruptRate", "failedCallsPct", "flaggedShare", "criteriaMissed"]) expect(rows(key, [0.1, 0.2, 0.3]).better, key).toBe("lower");
+    for (const key of ["atMostOneCriterionMissed", "multi_turn", "winRate"]) expect(rows(key, [0.1, 0.2, 0.3]).better, key).toBe("higher");
   });
 });

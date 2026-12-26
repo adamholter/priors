@@ -95,7 +95,7 @@ function MeasurePreview({ row, stat }: { row: PRow; stat?: MStat }) {
         {stat && stat.n >= 3 && <div className="pk-prev-axis num"><span>{formatMetric(stat.kind, stat.min)}</span><span>{formatMetric(stat.kind, stat.max)}</span></div>}
       </div>
       {lead && <p className="pk-prev-lead"><LabLogo lab={lead.labId} name={lead.name} color={lead.color} size={16} /><span>{lead.name}</span><span className="num pk-leader-val">{lead.text}</span>{row.lower && <span className="pk-prev-lower"><LowerMark size={14} />Lower is better</span>}</p>}
-      <p className="pk-prev-foot num">{stat ? `${stat.n} models` : ""}</p>
+      <p className="pk-prev-foot num">{stat ? `${stat.models} model${stat.models === 1 ? "" : "s"}` : ""}</p>
     </>
   );
 }
