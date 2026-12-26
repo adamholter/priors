@@ -8,6 +8,7 @@ import { coreBody } from "@/data/core-body";
 import type { Snapshot } from "@/data/types";
 import { DATA_TAG_HEADER } from "@/lib/data-cache-tag";
 import { matchesETag } from "@/lib/etag";
+import { jsonStream } from "@/lib/json-stream";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,6 +27,9 @@ function packedBody(snapshot: Snapshot) {
   }
   return bytes;
 }
+
+/** The unpacked datasets, 11 to 23 MB of JSON. */
+const large = (value: Record<string, unknown>, headers: Record<string, string>) => new Response(jsonStream(value), { headers: { ...headers, "Content-Type": "application/json" } });
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -47,8 +51,8 @@ export async function GET(req: Request) {
       return bytes && new Response(bytes, { headers: { ...headers, "Content-Type": "application/json" } });
     }
     if ("body" in snapshot) return null;
-    if (view === "core") return NextResponse.json({ snapshot: clientSnapshot(snapshot) }, { headers });
-    return NextResponse.json({ snapshot, refreshing: !!state.priorsRefresh, canRefresh: localRefresh }, { headers: { "Cache-Control": "no-store" } });
+    if (view === "core") return large({ snapshot: clientSnapshot(snapshot) }, headers);
+    return large({ snapshot, refreshing: !!state.priorsRefresh, canRefresh: localRefresh }, { "Cache-Control": "no-store" });
   }
   const hit = live && (!requestedVersion || requestedVersion === live.generatedAt) && await respond(live);
   if (hit) return hit;
