@@ -173,7 +173,7 @@ export async function renderChartPng(spec: ChartSpec, labs: Lab[], pal: ChartPal
     const modelCount = new Set(barPts.map((p) => p.r.model.id)).size;
     const bars = selectBars(barPts, spec.chart.better, Math.max(24, modelCount), highlight);
     if (!bars.length) return null;
-    const opt = barsOption({ bars, labs, axis: spec.axis, xName: spec.chart.xName.replace(", log", ""), formatValue: spec.chart.xLabel === costChart.xLabel ? costChart.formatX : spec.chart.formatValue ?? spec.chart.formatX, pal, narrow: false, highlight, labelScale: spec.labelScale, zoomAxis: spec.chart.zoomAxis, width: CHART_W, height: CHART_H });
+    const opt = barsOption({ bars, labs, axis: spec.axis, xName: spec.chart.xName.replace(/, log| \(log\)/g, ""), formatValue: spec.chart.formatX === costChart.formatX ? costChart.formatX : spec.chart.formatValue ?? spec.chart.formatX, pal, narrow: false, highlight, labelScale: spec.labelScale, zoomAxis: spec.chart.zoomAxis, width: CHART_W, height: CHART_H });
     // Rotated category labels need deep bottom margin; keep them clear of X's bottom-left pill (~y550).
     chart.setOption({ ...opt, animation: false, grid: { ...(opt.grid as Record<string, number>), bottom: 132 } });
     svg = chart.renderToSVGString();
@@ -222,7 +222,7 @@ export function linkFrame(q: URLSearchParams): LinkFrame | undefined {
 
 /** A cost or time per task screenshot link split by lab (`xe`): the same panels the editor draws, at the copied shape. */
 export async function renderSplitPng(spec: ChartSpec, labs: Lab[], pal: ChartPalette, frame: LinkFrame = { w: LINK_W, h: LINK_H }): Promise<Buffer> {
-  const over = frame.view ?? {}, outW = Math.min(EDITOR_MAX, Math.max(EDITOR_MIN.w, frame.w)), outH = Math.min(EDITOR_MAX, Math.max(EDITOR_MIN.h, frame.h));
+  const over = frame.view ?? {}, outW = Math.min(EDITOR_MAX, Math.max(EDITOR_MIN.w, frame.w + (frame.place?.pw ?? 0))), outH = Math.min(EDITOR_MAX, Math.max(EDITOR_MIN.h, frame.h + (frame.place?.ph ?? 0)));
   const zoom = over.text ? plotZoom(frame.w, frame.h, over.text) : over.pageText ?? 1, view: ScatterView = { ...DEFAULT_VIEW, labelScale: spec.labelScale, frontier: spec.chart.defaultFrontier ?? DEFAULT_VIEW.frontier };
   for (const [k, v] of Object.entries(over)) if (v !== undefined) (view as unknown as Record<string, unknown>)[k] = v;
   const scale = (over.scale ?? spec.chart.scale) === "log" ? "log" : "linear", xName = scale === "linear" ? spec.chart.xName.replace(/, log| \(log\)/g, "") : spec.chart.xName;
@@ -236,8 +236,8 @@ export async function renderSplitPng(spec: ChartSpec, labs: Lab[], pal: ChartPal
     starred: new Set(featuredPoints(shown, spec.highlight ?? []).map((p) => p.r.variant.id)), labName: (id) => labs.find((l) => l.id === id)?.name ?? id, labColor: color, pal: { bg: pal.bg, ink: pal.ink, ink2: pal.ink2, grey: pal.grey, hair: pal.hair, sans: "Inter, Arial, sans-serif", mono: "JetBrains Mono, Menlo, monospace" },
   });
   if (zoom !== 1) svg = scaleSvg(svg, outW, outH);
-  const framed = frameSvg(svg, frame.heading ?? spec.title, undefined, { bg: pal.bg, ink: pal.ink, grey: pal.grey });
-  const { width, height, y } = previewCanvas(outW + FRAME_W, outH + FRAME_H), x = (width - Number(framed.match(/width="([\d.]+)/)?.[1] ?? outW + FRAME_W)) / 2;
+  const framed = frameSvg(svg, frame.heading ?? spec.title, undefined, { bg: pal.bg, ink: pal.ink, grey: pal.grey }, frame.place ? { place: frame.place } : undefined);
+  const { width, height, y } = previewCanvas(frame.w + FRAME_W, frame.h + FRAME_H), x = (width - Number(framed.match(/width="([\d.]+)/)?.[1] ?? frame.w + FRAME_W)) / 2;
   return rasterize(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="${pal.bg}"/>${framed.replace("<svg", `<svg x="${x}" y="${y}"`)}</svg>`, pal.bg);
 }
 

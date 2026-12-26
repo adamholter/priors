@@ -3,7 +3,7 @@ import type { Lab, Snapshot } from "../data/types";
 import type { IndexConfig, RankedVariant } from "../engine";
 import { LIGHT_PALETTE } from "../components/chart/theme";
 import { MIN_MODELS } from "./chart-focus";
-import { cardPreset, renderChartPng, scatterSpec } from "./og-chart";
+import { cardPreset, renderChartPng, renderSplitPng, scatterSpec } from "./og-chart";
 
 const labs: Lab[] = [
   { id: "anthropic", name: "Anthropic", color: "#C76B55" },
@@ -57,6 +57,16 @@ describe("share-card chart highlights", () => {
     expect(spec.pts).toHaveLength(80);
     const image = await renderChartPng(spec, labs, LIGHT_PALETTE);
     expect(image?.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+  });
+  it("draws a metric's bars in its own unit, without the scatter's log label", async () => {
+    const spec = scatterSpec({} as Snapshot, points, index([]), "cost", "all")!;
+    const bars = (xName: string, xLabel: string) => renderChartPng({ ...spec, chart: { ...spec.chart, xName, xLabel, formatX: (x) => `${x}k`, formatValue: undefined } }, labs, LIGHT_PALETTE, "bars");
+    expect(Buffer.compare((await bars("Output tokens (log)", ""))!, (await bars("Output tokens", "tok"))!)).toBe(0);
+  });
+  it("places the title and plot of a lab-split preview where the editor put them", async () => {
+    const spec = scatterSpec({} as Snapshot, points, index([]), "cost", "all")!, frame = { w: 600, h: 700, heading: "Score vs\ncost per task" };
+    const image = await renderSplitPng(spec, labs, LIGHT_PALETTE, { ...frame, place: { ts: 44, py: 74, ph: -74 } });
+    expect(Buffer.compare(image, await renderSplitPng(spec, labs, LIGHT_PALETTE, frame))).not.toBe(0);
   });
   it("filters saved removals before selecting and rendering preview marks", async () => {
     const spec = scatterSpec({} as Snapshot, points, index(["beta@low"]), "cost", "all", "linear", { models: ["alpha"], efforts: ["beta@high"] });
