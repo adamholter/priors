@@ -27,7 +27,7 @@ export function pageIndexId(index: FromPage, handle: string, key: string | null 
 }
 
 export function encodeIndex(c: FromPage, keepPage = false): string {
-  const parts = [encodeURIComponent(c.name), Object.entries(c.weights).filter(([, w]) => w > 0).map(([k, w]) => `${k}:${round(w)}`).join(",")];
+  const parts = [encodeURIComponent(c.name), Object.entries(c.weights).filter(([, w]) => w > 0).map(([k, w]) => `${k}:${roundWeight(w)}`).join(",")];
   if (c.required.length) parts.push(`req=${c.required.join(",")}`);
   if (c.optional?.length) parts.push(`opt=${c.optional.join(",")}`);
   if (c.strictness != null) parts.push(`strict=${round(c.strictness)}`);
@@ -72,7 +72,7 @@ const RETIRED: Record<string, string> = Object.fromEntries(Object.entries({
   "mmmu-pro": "aa-mmmu-pro", "arc-agi-2": "arc-agi-2", "automationbench": "automationbench", "enterprise-ops-gym-aa": "aa-enterprise-ops-gym-aa",
   "terminal-bench-science": "aa-terminalbench-science", "aa-lcr": "aa-artificial-analysis-long-context-reasoning", "aa-briefcase": "aa-briefcase",
   "terminal-bench-v4": "terminalbench-4", "deepswe-1-1": "deepswe-1.1", "swe-atlas-qna": "swe-atlas-qna", "arc-agi-3": "arc-agi-3", "hle": "aa-humanitys-last-exam",
-  "aa-omniscience": "aa-omniscience", "tau3-banking": "aa-tau3-banking", "scicode": "aa-scicode", "aa-omniscience-accuracy": "aa-omniscience-accuracy",
+  "aa-omniscience": "aa-omniscience-v1-1", "tau3-banking": "aa-tau3-banking", "scicode": "aa-scicode", "aa-omniscience-accuracy": "aa-omniscience-accuracy",
   "aa-omniscience-hallucination-rate": "aa-omniscience-non-hallucination", "critpt": "aa-critpt", "output-speed": "aa-output-speed", "cost-per-task": "aa-cost-per-task-index",
 }).map(([k, v]) => [`real-index:${k}`, v]));
 export const liveBenchmarkId = (id: string) => RETIRED[id] ?? id;
@@ -82,7 +82,7 @@ export function decodeIndex(s: string, id: string): IndexConfig | null {
   if (name == null || weightsStr == null) return null;
   const weights: Record<string, number> = {};
   for (const kv of weightsStr.split(",")) { const split = kv.lastIndexOf(":"); const k = liveBenchmarkId(kv.slice(0, split)), v = kv.slice(split + 1); const w = Number(v); if (split > 0 && k && Number.isFinite(w) && w > 0) weights[k] = (weights[k] ?? 0) + w; }
-  const c: IndexConfig = { id, name: decodeURIComponent(name) || "Untitled", weights, required: [], cutoff: DEFAULT_CUTOFF, estimateMissing: true, variants: "all" };
+  const c: IndexConfig = { id, name: decodeName(name) || "Untitled", weights, required: [], cutoff: DEFAULT_CUTOFF, estimateMissing: true, variants: "all" };
   // Default: strictness 50. `strict=` or `cut=` (legacy) override; `after=` is
   // explicit-only — absent means the engine default (snapshot date − 6 months),
   // and `after=` with no value means "all time" (no age filter).
@@ -145,3 +145,7 @@ export function decodeIndices(params: URLSearchParams | string[]): IndexConfig[]
 }
 
 const round = (n: number) => Math.round(n * 10) / 10;
+/** Weights that sum to 1 are as valid as ones out of 100, so a small one keeps three digits. */
+const roundWeight = (n: number) => (n >= 10 ? round(n) : +n.toPrecision(3));
+/** A name typed by hand can hold a bare `%`. */
+const decodeName = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };

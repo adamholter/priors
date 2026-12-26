@@ -74,7 +74,7 @@ export function ExploreThemes({ selectedId, onPick, modeControl, dark }: {
         </div>
         {pasting && <div className="theme-byo-paste">
           <textarea value={text} onChange={(e) => setText(e.target.value)} rows={7} spellCheck={false} aria-label="Theme JSON" placeholder='{ "priorsTheme": 1, "name": "My theme", "light": { … } }' />
-          <button type="button" className="btn-primary w-fit" disabled={!text.trim()} onClick={() => add(text)}>Add theme</button>
+          <button type="button" className="btn w-fit" disabled={!text.trim()} onClick={() => add(text)}>Add theme</button>
         </div>}
         {notice?.kind === "error" && <div className="theme-byo-notice is-error" role="alert">
           <strong>That theme can&apos;t be used yet:</strong>

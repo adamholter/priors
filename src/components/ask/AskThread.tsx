@@ -10,7 +10,7 @@ import type { Assistant, MixView } from "./use-assistant";
 /** An icon for each kind of step the agent reports (labels come from `stepLabel` in src/agent/tools.ts). */
 const STEP_ICONS: [RegExp, typeof IconTable][] = [
   [/^Reading the data/, IconTable], [/^Reading your mix/, IconListDetails], [/^Drawing a chart/, IconChartBar], [/^Looking at your/, IconPhoto],
-  [/^(Searching|Finding)/, IconSearch], [/^Comparing/, IconScale], [/^Looking at why/, IconZoomQuestion],
+  [/^(Searching|Finding|Listing)/, IconSearch], [/^Comparing/, IconScale], [/^Looking at why/, IconZoomQuestion],
   [/^(Solving|Rebuilding|Testing)/, IconAdjustmentsHorizontal], [/highlight/i, IconStar], [/models to show|every model/i, IconEye], [/theme/i, IconPalette], [/^Applying/, IconCheck],
 ];
 function Step({ text, live }: { text: string; live: boolean }) {

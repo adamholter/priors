@@ -19,6 +19,7 @@ export function ModelTabBar({ tab, onTab, hrefOf, spot, lead, trailing }: { tab:
   const key = (e: KeyboardEvent) => {
     const at = MODEL_TABS.findIndex(([id]) => id === tab), n = MODEL_TABS.length;
     // Space presses a tab as it would a button (a link only answers Enter).
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === " ") { e.preventDefault(); (e.target as HTMLElement).click(); return; }
     const to = e.key === "ArrowRight" ? (at + 1) % n : e.key === "ArrowLeft" ? (at + n - 1) % n : e.key === "Home" ? 0 : e.key === "End" ? n - 1 : -1;
     if (to < 0) return;

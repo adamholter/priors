@@ -136,7 +136,8 @@ export function matches(r: PRow, q: string) {
 
 export type Mark = { t: number; labId: string; color?: string };
 export type MStat = {
-  n: number; kind: BenchMetric["kind"]; min: number; max: number;
+  /** Results, one per effort, and the models they come from. */
+  n: number; models: number; kind: BenchMetric["kind"]; min: number; max: number;
   leader?: { name: string; labId: string; color?: string; text: string };
   /** Top three by this measure (best first), t scaled 0 to 1 along min to max. */
   top: Mark[];
@@ -161,7 +162,7 @@ export function measureStat(m: BenchMetric, ranked: RankedVariant[], labs: Lab[]
   const hot = first([...rows].sort((a, b) => b.r.score - a.r.score), 5).map(({ r, v }) => ({ x: (v - min) / span, y: (r.score - y0) / ySpan, labId: r.model.labId, color: color.get(r.model.labId) }));
   const pts = rows.map(({ r, v }) => ({ x: (v - min) / span, y: (r.score - y0) / ySpan }));
   const lead = best[0];
-  return { n: rows.length, kind: m.kind, min, max, top, pts, hot, ...(lead ? { leader: { name: lead.r.model.name, labId: lead.r.model.labId, color: color.get(lead.r.model.labId), text: formatMetric(m.kind, lead.v) } } : {}) };
+  return { n: rows.length, models: new Set(rows.map((x) => x.r.model.id)).size, kind: m.kind, min, max, top, pts, hot, ...(lead ? { leader: { name: lead.r.model.name, labId: lead.r.model.labId, color: color.get(lead.r.model.labId), text: formatMetric(m.kind, lead.v) } } : {}) };
 }
 
 /** One shade of the Breakdown table: where a value sits in its column (0 to 1), darker is better. */

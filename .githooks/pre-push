@@ -16,6 +16,8 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
 # PRIORS_PUSH_SKIP_E2E=1 skips the build and browser checks (ci still runs); CI will still run them.
 # Wired by `git config core.hooksPath .githooks`, relative so it resolves in every worktree.
 log="${TMPDIR:-/tmp}/priors-prepush.log"
+# These two run inside a build (scripts/ops/vercel-ignore.sh builds for them too).
+BUILD='^scripts/ops/(parallel\.mjs$|cloudflare-)'
 LIGHT='^(scripts/(scrape|radar|ops)/|\.githooks/|docs/|[^/]+\.md$|src/data/catalog/|src/data/(normalize|model-labels)(\.test)?\.ts$|src/engine/fixtures/expected\.json$|scripts/benchmarks/|data/|public/intro/|.*\.test\.tsx?$)'
 root="${PRIORS_PREPUSH_DIR:-$HOME/.cache/priors-prepush}"
 fail() { echo "pre-push: $1 FAILED (log: $log). Not pushing." >&2; tail -30 "$log" >&2; exit 1; }
@@ -67,7 +69,7 @@ while read -r _ local_sha remote_ref remote_sha; do
   fi
   start=$(date +%s)
   changed=$(git diff --name-only $range)
-  if [ -z "${PRIORS_PUSH_FULL:-}" ] && ! printf '%s\n' "$changed" | grep -qvE "$LIGHT"; then
+  if [ -z "${PRIORS_PUSH_FULL:-}" ] && ! printf '%s\n' "$changed" | grep -qvE "$LIGHT" && ! printf '%s\n' "$changed" | grep -qE "$BUILD"; then
     echo "pre-push: light (only scrapers, ops, docs, descriptions, label rules or tests changed): tsc-rs, the tests of the changed files, eslint on them..." >&2
     lintable=$(printf '%s\n' "$changed" | grep -E '^(src|scripts|convex)/.*\.(ts|tsx|mjs|mts)$' | while read -r f; do [ -f "$f" ] && echo "$f"; done)
     clean npm run prepush:light >>"$log" 2>&1 || fail "npm run prepush:light"

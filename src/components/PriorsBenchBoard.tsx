@@ -331,7 +331,7 @@ function HeadToHead({ view, plottedIds, pair, onPair, sideTab, onSideTab, onPlot
   }, [pair, rowById, view.rows]);
 
   const n = activeModels.length;
-  if (n < 3) return null;
+  if (n < 2) return null;
 
   const hoverRec = hover ? lookup(activeModels[hover[0]].id, activeModels[hover[1]].id) : null;
   const tip = hover && hoverRec && hoverRec.both >= 5

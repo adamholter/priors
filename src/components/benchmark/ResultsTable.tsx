@@ -81,7 +81,7 @@ export const ResultsTable = memo(function ResultsTable({ table, b, hasCost, basi
   const expandAll = !few && multi ? <button type="button" className="results-ic hit" aria-label={allOpen ? "Collapse all" : "Expand all"} title={allOpen ? "Collapse all" : "Expand all"} onClick={() => setOpen(allOpen ? new Set() : new Set(openable))}><Chevron open={allOpen} /></button> : null;
   const sortMenu = !few && m.measures.length > 0 ? <SortMenu sort={sort} setSort={setSort} options={sortOptions(m.measures)} /> : null;
   const searchBox = few ? null : <SearchBox q={q} setQ={search} inputRef={searchRef} />;
-  const count = <Count harness={m.harnessConst} text={found.length === groups.length ? `${groups.length} models` : `${found.length} of ${groups.length}`} />;
+  const count = <Count harness={m.harnessConst} text={found.length === groups.length ? `${groups.length} model${groups.length === 1 ? "" : "s"}` : `${found.length} of ${groups.length}`} />;
   const headSort = (key: "score" | "cost", label: string) => few
     ? <span className="cap results-hd-plain">{label}</span>
     : <button type="button" className="results-hb" data-on={(key === "score" ? sort.key === "score" : sort.key === key) ? "" : undefined} data-rev={sort.key === key && sort.rev ? "" : undefined} title={`Sort by ${label}`} onClick={() => setSort(cycleSort(sort, key))}>{label}<IconChevronDown size={12} stroke={2} aria-hidden="true" /></button>;

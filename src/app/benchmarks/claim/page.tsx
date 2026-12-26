@@ -13,7 +13,7 @@ export const metadata: Metadata = pageMeta({ title: "Claim a benchmark", descrip
 export default async function Page() {
   const snapshot = await loadSnapshot();
   return <PageTransition>
-    <Stage title="Claim a benchmark" lead="If you made it, its page is yours to edit. Adam checks that it’s yours first." current="benchmarks">
+    <Stage title="Claim a benchmark" lead="If you made it, its page is yours to edit." current="benchmarks">
       <div className="min-h-[36vh]"><ClaimBenchmark items={snapshot ? claimItems(snapshot) : []} /></div>
     </Stage>
   </PageTransition>;

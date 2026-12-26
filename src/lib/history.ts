@@ -55,7 +55,7 @@ export async function computeHistory(config: IndexConfig, mode: "fixed" | "adapt
     const rows = ranked.slice(0, KEEP)
       .map((r) => ({ id: r.variant.id, modelId: r.model.id, name: r.model.name, effort: r.variant.effort, labId: r.model.labId, score: +r.score.toFixed(2), ...(r.model.openWeights !== undefined ? { open: r.model.openWeights } : {}) }));
     for (const l of dayLabs) if (rows.some((r) => r.labId === l.id)) labs.set(l.id, { id: l.id, name: l.name, color: l.color });
-    frames.push({ date, rows, best, used: Object.keys(weights).filter((id) => count(id) >= MIN_MODELS).length, of: ids.length, models: result.length });
+    frames.push({ date, rows, best, used: established.length, of: ids.length, models: result.length });
     await giveWay(); // over 100 days to rank, 0.6 s that would hold up the server's other requests
   }
   const shown = frames.flatMap((f) => f.rows.slice(0, TOP).map((r) => r.score));

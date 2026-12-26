@@ -1,4 +1,5 @@
 import { categoryName, categoryOrder } from "@/data/categories";
+import { formatBenchValue } from "@/lib/benchmark-format";
 import { fmtCost, fmtScore, secs } from "@/lib/compare-chooser";
 import type { CompareBench, CompareSide, ModelCompareView } from "@/lib/model-view";
 
@@ -48,7 +49,7 @@ export function edgeOf(m: Pick<Metric, "id" | "word">, x: number | undefined, y:
 }
 
 export const benchWin = (x: CompareBench): Win => winner(x.a, x.b, x.higherIsBetter === false ? "lower" : "higher");
-export const fmtBench = (b: Pick<CompareBench, "unit">, v: number) => b.unit === "percent" ? `${v.toFixed(1)}%` : b.unit === "usd" ? (v >= 100 ? `$${Math.round(v).toLocaleString("en-US")}` : `$${v.toFixed(2)}`) : b.unit === "seconds" ? secs(v) : Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(1);
+export const fmtBench = (b: Pick<CompareBench, "unit">, v: number) => b.unit === "percent" ? `${v.toFixed(1)}%` : b.unit === "usd" ? formatBenchValue(b, v) : b.unit === "seconds" ? secs(v) : Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(1);
 export const winsOf = (list: CompareBench[]) => list.reduce((n, x) => { n[benchWin(x) ?? "tie"]++; return n; }, { a: 0, b: 0, tie: 0 });
 
 export interface VersusGroup { id: string; name: string; /** Average share of models beaten on `benches`, 0 to 100, when there are at least two. */ a?: number; b?: number; benches: CompareBench[]; wins: { a: number; b: number; tie: number } }

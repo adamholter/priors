@@ -265,7 +265,10 @@ export const agentApply = mutation({
     }
     const patch: Record<string, unknown> = {};
     for (const k of ["displayName", "bio", "socials", "sections", "theme", "avatarUrl"] as const) if (payload?.[k] !== undefined) patch[k] = payload[k];
-    await ctx.db.patch(p._id, { ...patch, updatedAt: Date.now() });
+    // As in `update`: readers prefer an uploaded photo, so a new photo address takes its place (the file stays). The upload's own address is no change.
+    const old = patch.avatarUrl ? p.avatarStorageId : undefined;
+    if (old && patch.avatarUrl === await ctx.storage.getUrl(old)) delete patch.avatarUrl;
+    await ctx.db.patch(p._id, { ...patch, ...(old && patch.avatarUrl ? { avatarStorageId: undefined } : {}), updatedAt: Date.now() });
     return { ok: true, url: `/${p.handle}` };
   },
 });

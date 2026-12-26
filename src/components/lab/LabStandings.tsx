@@ -20,7 +20,7 @@ export function LabStandings({ standings, lab }: { standings: LabStanding[]; lab
   }, [standings]);
   if (!standings.length) return null;
   // The last place left on stays on, so the chart is never empty.
-  const toggle = (p: number) => setOff((was) => { const next = new Set(was); if (!next.delete(p) && next.size < 2) next.add(p); return next; });
+  const toggle = (p: number) => setOff((was) => { const next = new Set(was); if (!next.delete(p) && standings.some((s) => s.place !== p && !next.has(s.place))) next.add(p); return next; });
   const vs = at && otherOf(at);
   return <section className="ls" style={{ ["--c" as string]: mark({ labId: lab.id, labColor: lab.color }) }} aria-labelledby="lab-standings">
     <header className="ls-head">

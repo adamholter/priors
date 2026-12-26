@@ -107,7 +107,7 @@ export interface AskSignal { n: number; /** Opened with this already typed. */ t
  * changes the ranking on screen the panel steps aside to the corner, so the change can be seen.
  */
 export default function AskBar({ signal, open, setOpen }: { signal: AskSignal; open: boolean; setOpen: (open: boolean) => void }) {
-  const router = useRouter(), { catalog, failed } = useCatalog(), page = useAskPage(), { isSignedIn, isLoaded } = useAuth(), mac = useMac(), color = useLabColor();
+  const router = useRouter(), { catalog, failed } = useCatalog(open), page = useAskPage(), { isSignedIn, isLoaded } = useAuth(), mac = useMac(), color = useLabColor();
   const [q, setQ] = useState(""), [chatting, setChatting] = useState(false), [beside, setBeside] = useState(false), [all, setAll] = useState<string | null>(null);
   const [files, setFiles] = useState<Attachment[]>([]), [fileError, setFileError] = useState<string | null>(null), [dropping, setDropping] = useState(false), [menu, setMenu] = useState(false), [size, setSize] = useState<Size | null>(null);
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null), [sel, setSel] = useState({ q: "", at: 0 });

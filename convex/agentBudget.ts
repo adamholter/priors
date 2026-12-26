@@ -7,15 +7,15 @@ import { v } from "convex/values";
  * call these: every call carries AGENT_SERVER_SECRET, which is set in the Convex and Vercel
  * environments and never shipped to browsers.
  *   begin   — per-user daily request limit, and refuse once the day's cap is spent
- *   reserve — pre-authorize one model call at its worst-case cost, from a pool
- *   settle  — replace the reservation with the provider-reported cost
+ *   reserve — pre-authorize one model call at its worst-case cost, from a pool; answers the day it was taken from (false: refused)
+ *   settle  — replace the reservation with the provider-reported cost, on that day (a call can end after midnight UTC)
  * Two pools, each with its own daily cap: "base" (the default routes, GPT-6 Luna; AGENT_DAILY_USD_CAP, default $3) and "premium" (Claude
  * Sonnet 5.5 when it is turned on; AGENT_PREMIUM_DAILY_USD, default $6.50, about the $200 monthly API credit). The premium pool keeps
  * its own row per day ("<day>:premium"); a spent pool only moves the request to the next route.
  */
 const pools = v.optional(v.union(v.literal("base"), v.literal("premium")));
 const cap = (pool: "base" | "premium" = "base") => Number(pool === "premium" ? process.env.AGENT_PREMIUM_DAILY_USD ?? "6.5" : process.env.AGENT_DAILY_USD_CAP ?? "3");
-const poolDay = (pool: "base" | "premium" | undefined) => pool === "premium" ? `${today()}:premium` : today();
+const poolDay = (pool: "base" | "premium" | undefined, day = today()) => pool === "premium" ? `${day}:premium` : day;
 const userLimit = () => Number(process.env.AGENT_USER_DAILY_REQUESTS ?? "40");
 function check(secret: string) {
   const want = process.env.AGENT_SERVER_SECRET;
@@ -51,18 +51,18 @@ export const reserve = mutation({
   handler: async (ctx, { secret, estimateUsd, pool }) => {
     check(secret);
     if (!(estimateUsd > 0) || estimateUsd > 1) throw new Error("bad estimate");
-    const row = await dayRow(ctx, poolDay(pool));
+    const day = today(), row = await dayRow(ctx, poolDay(pool, day));
     if (row.spentUsd + row.reservedUsd + estimateUsd > cap(pool)) return false;
     await ctx.db.patch(row._id, { reservedUsd: row.reservedUsd + estimateUsd, calls: row.calls + 1 });
-    return true;
+    return day;
   },
 });
 
 export const settle = mutation({
-  args: { secret: v.string(), userId: v.string(), estimateUsd: v.number(), actualUsd: v.number(), pool: pools },
-  handler: async (ctx, { secret, userId, estimateUsd, actualUsd, pool }) => {
+  args: { secret: v.string(), userId: v.string(), estimateUsd: v.number(), actualUsd: v.number(), pool: pools, day: v.optional(v.string()) },
+  handler: async (ctx, { secret, userId, estimateUsd, actualUsd, pool, day: reservedOn }) => {
     check(secret);
-    const day = today(), row = await dayRow(ctx, poolDay(pool));
+    const day = reservedOn ?? today(), row = await dayRow(ctx, poolDay(pool, day));
     const actual = Math.max(0, Math.min(5, Number.isFinite(actualUsd) ? actualUsd : estimateUsd));
     await ctx.db.patch(row._id, { reservedUsd: Math.max(0, row.reservedUsd - estimateUsd), spentUsd: row.spentUsd + actual });
     const user = await ctx.db.query("agentUsers").withIndex("by_user_day", (q) => q.eq("userId", userId).eq("day", day)).unique();

@@ -1,4 +1,5 @@
 "use client";
+import { hashAnchor } from "@/lib/hash-anchor";
 import { startTransition, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { track } from "@/lib/analytics";
 import { CostChart, type ChartsModel } from "./Builder";
@@ -35,7 +36,7 @@ type Charts = ReturnType<typeof useCharts>;
 
 /** The chart a link points at (`?c=latency` or `#latency`), if it is one of these. */
 function linkedChart(entries: Entry[], resolve: (c: string) => string = (c) => c) {
-  const url = new URL(window.location.href), want = url.searchParams.get("c") ?? decodeURIComponent(url.hash.slice(1));
+  const url = new URL(window.location.href), want = url.searchParams.get("c") ?? hashAnchor(url.hash);
   return want ? entries.find((e) => e.anchor === want || e.anchor === resolve(want) || e.id === resolve(want))?.id : undefined;
 }
 

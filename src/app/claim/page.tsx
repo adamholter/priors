@@ -38,7 +38,7 @@ function Claim() {
   const setHandle = setHandleInput;
   const available = useQuery(api.profiles.handleAvailable, handle.length >= 2 ? { handle } : "skip");
   // Offered in place of a taken address, once each is known to be free.
-  const others = useMemo(() => available === false && handle.length >= 2 ? [`${handle}-ai`, `${handle}-ranks`, `the-${handle}`, `${handle}-picks`, `${handle}2`].map(cleanHandle).filter((h) => h !== handle) : [], [available, handle]);
+  const others = useMemo(() => available === false && handle.length >= 2 ? [...new Set([`${handle}-ai`, `${handle}-ranks`, `the-${handle}`, `${handle}-picks`, `${handle}2`].map(cleanHandle))].filter((h) => h !== handle) : [], [available, handle]);
   const free = useQueries(useMemo(() => Object.fromEntries(others.map((h) => [h, { query: api.profiles.handleAvailable, args: { handle: h } }])), [others]));
   const claim = useMutation(api.profiles.claim), update = useMutation(api.profiles.update);
   const pending = useMemo(() => { if (typeof window === "undefined") return []; const stored = localStorage.getItem("priors:pending") ?? sessionStorage.getItem("priors:pending"); return stored ? decodeIndices(new URLSearchParams(stored)) : []; }, []);

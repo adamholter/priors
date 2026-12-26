@@ -6,6 +6,7 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type, mcp-protocol-version, mcp-session-id", "access-control-allow-methods": "POST, GET, OPTIONS" };
+const MAX_BATCH = 20;
 const HEAVY = new Set(["fit_ranking", "solve_edit"]);
 const tokenOf = (req: Request) => req.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim() || undefined;
 
@@ -23,7 +24,8 @@ export async function POST(req: Request) {
     const one = (m: { id?: string | number | null; method?: string; params?: { name?: unknown } } | null) => m?.method === "tools/call" && HEAVY.has(String(m.params?.name)) && heavy++ > 0
       ? Promise.resolve({ jsonrpc: "2.0" as const, id: m.id ?? null, error: { code: -32000, message: "Only one fit_ranking or solve_edit call per batch. Send it on its own." } })
       : handle(m as never, env);
-    const replies = (await Promise.all(body.slice(0, 20).map(one))).filter(Boolean);
+    const over = body.slice(MAX_BATCH).flatMap((m: { id?: string | number | null } | null) => (m?.id === undefined ? [] : [{ jsonrpc: "2.0" as const, id: m.id, error: { code: -32000, message: `At most ${MAX_BATCH} messages per batch. Send the rest on their own.` } }]));
+    const replies = [...await Promise.all(body.slice(0, MAX_BATCH).map(one)), ...over].filter(Boolean);
     return replies.length ? Response.json(replies, { headers: CORS }) : new Response(null, { status: 202, headers: CORS });
   }
   const reply = await handle(body as never, env);

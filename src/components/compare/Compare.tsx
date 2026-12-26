@@ -117,6 +117,6 @@ function Actions({ a, b }: { a: Choice; b: Choice }) {
   return <div className="cmp-actions">
     <button type="button" className="btn" onClick={copy}>{copied ? "Link copied" : "Copy link"}</button>
     {[a, b].filter((c) => !c.mine).map((c) => <Link key={c.title + c.sub} href={remix(c) as "/builder"} className="btn-quiet" onClick={() => track("remix_clicked", { from: "compare", handle: c.handle ?? "" })}>Remix {c.title}</Link>)}
-    {[a, b].filter((c) => c.href).map((c) => <Link key={`p${c.title}`} href={c.href as "/"} className="btn-quiet">{c.mine ? "Your page" : `${c.title}'s page`}</Link>)}
+    {[a, b].filter((c) => c.href).map((c, i) => <Link key={`p${i}`} href={c.href as "/"} className="btn-quiet">{c.mine ? "Your page" : `${c.title}'s page`}</Link>)}
   </div>;
 }

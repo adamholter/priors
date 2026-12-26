@@ -1,4 +1,5 @@
 "use client";
+import { hashAnchor } from "@/lib/hash-anchor";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { IconArrowDown, IconArrowUp, IconEye, IconEyeOff } from "@tabler/icons-react";
 import { T3_MIN_USERS, taskMetricOptions, timeSourceOf, type TaskMetricSource } from "@/data/task-metrics";
@@ -129,7 +130,7 @@ export function GalleryChart({ id, anchor, title, chart, speed, ranked: indexRan
   const linked = useMemo(() => {
     if (typeof window === "undefined") return { linked: false } as { linked: boolean; cv?: string | null; cm?: string | null; cs?: string | null; labelScale?: number; formula?: ReturnType<typeof linkedFormula> };
     const url = new URL(window.location.href);
-    return decodeURIComponent(url.hash.slice(1)) === anchor || url.searchParams.get("c") === anchor
+    return hashAnchor(url.hash) === anchor || url.searchParams.get("c") === anchor
       ? { linked: true, cv: url.searchParams.get("cv"), cm: url.searchParams.get("cm"), cs: url.searchParams.get("cs"), labelScale: linkedLabelScale(url.searchParams), formula: linkedFormula(url.searchParams) }
       : { linked: false };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -146,7 +147,7 @@ export function GalleryChart({ id, anchor, title, chart, speed, ranked: indexRan
   // While this panel is the linked chart, keep cv/cm in the URL in sync with the toggles.
   useEffect(() => {
     const url = new URL(window.location.href);
-    if (decodeURIComponent(url.hash.slice(1)) !== anchor && url.searchParams.get("c") !== anchor) return;
+    if (hashAnchor(url.hash) !== anchor && url.searchParams.get("c") !== anchor) return;
     const kind = bars ? "bars" : "scatter";
     if (kind !== defaultKind) url.searchParams.set("cv", kind); else url.searchParams.delete("cv");
     if (mode !== defaultMode) url.searchParams.set("cm", mode); else url.searchParams.delete("cm");

@@ -186,7 +186,7 @@ export const agentApply = mutation({
     }
     if (!benchmarkId || !BENCHMARK_ID.test(benchmarkId)) throw new ConvexError("benchmarkId is required.");
     if (!(await isCreator(ctx, benchmarkId, me._id))) {
-      throw new ConvexError(`@${me.handle} is not a verified creator of "${benchmarkId}". Only verified creators can edit a benchmark's page; Adam verifies creators himself (mypriors.com/request).`);
+      throw new ConvexError(`@${me.handle} is not a verified creator of "${benchmarkId}". Only verified creators can edit a benchmark's page. Its maker claims it, signed in, at mypriors.com/benchmarks/claim.`);
     }
     const page = await pageOf(ctx, benchmarkId);
     if (action === "get") return { benchmarkId, blocks: page?.blocks ?? [], updatedAt: page?.updatedAt ?? null };
@@ -296,6 +296,7 @@ export const decline = internalMutation({
   handler: async (ctx, { id }) => {
     const r = await ctx.db.get(id);
     if (!r || r.kind !== "claim") throw new ConvexError("No such claim.");
+    if (r.status === "done") throw new ConvexError("That claim is already closed. To take access away, use revoke.");
     await ctx.db.patch(id, { status: "done", outcome: "declined" });
     return { ok: true, benchmarkId: r.benchmarkId, tell: r.contact };
   },

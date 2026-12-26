@@ -4,7 +4,7 @@ A benchmark's verified creator can add their own content to its page on Priors (
 
 ## Who can
 
-Only verified creators. Adam verifies creators himself: the creator tells him their Priors handle (claim one at mypriors.com first), and he grants that page the benchmark. Until then every write tool here answers 403. The write tools use the same agent token as the user's own page (Edit page, Agent access). `my_benchmarks` lists what the token's page may edit.
+Only verified creators. The maker claims the benchmark at mypriors.com/benchmarks/claim, signed in to an account with a Priors page (claim a handle at mypriors.com/claim first), and that page can usually edit it at once; Adam can take access away. Until then every write tool here answers 403. The write tools use the same agent token as the user's own page (Edit page, Agent access). `my_benchmarks` lists what the token's page may edit.
 
 ## Tools
 

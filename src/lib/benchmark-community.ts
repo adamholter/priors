@@ -17,15 +17,17 @@ export function benchmarkCommunity(ids: string[]): Promise<Community> {
   if (!url) return Promise.resolve({ stars: {}, uses: new Map() });
   if (cached && Date.now() - cached.at < TTL_MS) return cached.value;
   const client = new ConvexHttpClient(url);
+  let failed = false;
+  const none = <T,>(empty: T) => () => { failed = true; return empty; };
   const value = Promise.all([
-    client.query(api.benchmarkStars.counts, { ids }).catch(() => ({} as Record<string, number>)),
+    client.query(api.benchmarkStars.counts, { ids }).catch(none<Record<string, number>>({})),
     client.query(api.profiles.benchmarkUses, {})
       // Until `npx convex deploy` has shipped benchmarkUses: production hides why a query failed, so any failure counts the pages here. Then delete this line.
       .catch(async () => countUses(await client.query(api.profiles.explore, {})))
-      .catch(() => [] as [string, number][]),
+      .catch(none<[string, number][]>([])),
   ]).then(([stars, uses]) => ({ stars, uses: new Map(uses) }));
-  cached = { at: Date.now(), value };
+  const entry = cached = { at: Date.now(), value };
   // A failed lookup is not kept.
-  value.catch(() => { cached = undefined; });
+  void value.then(() => { if (failed && cached === entry) cached = undefined; });
   return value;
 }

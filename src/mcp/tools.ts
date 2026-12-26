@@ -13,9 +13,9 @@ import { computeHistory } from "@/lib/history";
 import { importSchema } from "@/lib/import";
 import { chartTitle } from "@/lib/metrics";
 import { encodeIndex, encodeIndices, prettyQuery } from "@/lib/url";
-import { THEME_CHOICES } from "@/lib/page-presets";
+import { THEME_CHOICES, themeById } from "@/lib/page-presets";
 import type { Snapshot } from "@/data/types";
-import { INDEX_PARAM, ToolError, convex, publicPage, resolveIndex } from "./index-ref";
+import { INDEX_PARAM, ToolError, applyFailure, convex, publicPage, resolveIndex } from "./index-ref";
 import { loadSnapshot } from "@/data/load";
 import { benchmarkIndex, benchmarkSnapshot, benchmarkView } from "@/lib/benchmark-page";
 import { benchmarkPath } from "@/lib/benchmark-slug";
@@ -41,8 +41,10 @@ const benchOf = (s: Snapshot, name: unknown) => {
   if (!b) throw new ToolError(`Unknown benchmark "${name}". Use list_benchmarks or search_benchmarks to find its id.`, 404);
   return b;
 };
-const modelOf = (s: Snapshot, name: unknown) => {
-  const id = resolveModel(s, String(name ?? "")), m = id && s.models.find((x) => x.id === id);
+/** Each model's best rank, so a family name ("Opus") means its best-ranked model, as in the assistant's tools. */
+const bestRank = (rows: RankedVariant[]) => { const out = new Map<string, number>(); for (const r of rows) if (r.rank < (out.get(r.model.id) ?? Infinity)) out.set(r.model.id, r.rank); return out; };
+const modelOf = (s: Snapshot, name: unknown, rankOf?: Map<string, number>) => {
+  const id = resolveModel(s, String(name ?? ""), rankOf), m = id && s.models.find((x) => x.id === id);
   if (!m) throw new ToolError(`Unknown model "${name}". Use list_models to find its id.`, 404);
   return m;
 };
@@ -170,8 +172,8 @@ const readTools: Tool[] = [
     name: "get_model", description: "Everything about one model: identity, its efforts, every benchmark value published for each effort (with cost, tokens and time where measured), and where it ranks under the index.",
     inputSchema: withIndex({ model: str("Model id or name.") }, ["model"]),
     async run(a) {
-      const { snapshot: s, config } = await resolveIndex(a.index), m = modelOf(s, a.model);
-      const res = computeIndex(s, { ...config, variants: "all" }, PAGE_VIEW), bench = new Map(s.benchmarks.map((b) => [b.id, b]));
+      const { snapshot: s, config } = await resolveIndex(a.index), res = computeIndex(s, { ...config, variants: "all" }, PAGE_VIEW);
+      const m = modelOf(s, a.model, bestRank(res.ranked)), bench = new Map(s.benchmarks.map((b) => [b.id, b]));
       // Ranks as the site's ranking list shows them: best effort per model.
       const rank = new Map(rankingRows(res.ranked, { ...config, rankingVariants: "best" }).map((r) => [r.model.id, r.rank]));
       const ranked = res.ranked.filter((r) => r.model.id === m.id);
@@ -191,7 +193,7 @@ const readTools: Tool[] = [
     },
   },
   {
-    name: "rank_models", description: "The leaderboard under an index, as the site shows it: rank, score, measuredPct (how much of the score is measured, not estimated), cost per task, speed. Also `settings` (what decides who is ranked) and `excluded`: models left out for too little measured data or a missing required benchmark, best covered first, with what they lack.",
+    name: "rank_models", description: "The leaderboard under an index, as the site shows it: rank, score, measuredShare (percent of the score that is measured, not estimated), cost per task, speed. Also `settings` (what decides who is ranked) and `excluded`: models left out for too little measured data or a missing required benchmark, best covered first, with what they lack.",
     inputSchema: withIndex({ top: num("Rows (default 25, max 200)."), efforts: { type: "string", enum: ["best", "all"], description: "One row per model (best effort, default) or every effort." }, lab: str("Only this lab."), models: { type: "array", items: { type: "string" }, description: "Only these models (names or ids)." } }),
     async run(a) {
       const { snapshot: s, config, page, unknownImports } = await resolveIndex(a.index);
@@ -200,11 +202,12 @@ const readTools: Tool[] = [
       const res = computeIndex(s, { ...cfg, variants: "all" }, PAGE_VIEW);
       let rows = rankingRows(res.ranked, cfg);
       if (a.lab) { const l = resolveLab(s, String(a.lab)); if (!l) throw new ToolError(`Unknown lab "${a.lab}".`, 404); rows = rows.filter((r) => r.model.labId === l); }
-      if (Array.isArray(a.models) && a.models.length) { const ids = new Set(a.models.map((m) => resolveModel(s, String(m))).filter(Boolean)); rows = rows.filter((r) => ids.has(r.model.id)); }
+      const notFound: string[] = [];
+      if (Array.isArray(a.models) && a.models.length) { const best = bestRank(res.ranked), ids = new Set(a.models.map((m) => resolveModel(s, String(m), best) ?? (notFound.push(String(m)), null))); rows = rows.filter((r) => ids.has(r.model.id)); }
       const top = cap(a.top, 25, 200);
       return { index: { id: cfg.id, name: cfg.name, page: page ?? null, snapshot: s.date }, settings: settingsOut(s, cfg, res), benchmarks: res.benchmarks.map((b) => ({ id: b.benchmark.id, name: b.benchmark.name, sharePct: round(b.share, 1) })),
         total: rows.length, returned: Math.min(top, rows.length), rows: rows.slice(0, top).map((r) => rowOut(r, s)),
-        excluded: excludedOut(s, res), unknownImports };
+        ...(notFound.length ? { notFound } : {}), excluded: excludedOut(s, res), unknownImports };
     },
   },
   {
@@ -341,10 +344,7 @@ async function apply(env: ToolEnv, action: "whoami" | "import" | "indices" | "pa
   try { return await convex().mutation(api.profiles.agentApply, { token: env.token, action, payload }); }
   catch (e) {
     if (e instanceof ToolError) throw e;
-    const msg = e instanceof Error ? e.message : String(e);
-    // Convex hides the text of a plain Error in production, so an unknown token and a real failure look alike.
-    if (/Server Error/.test(msg) && !/Uncaught|ConvexError/.test(msg)) throw new ToolError("The server refused this. The usual cause is a token that was replaced or revoked: mint a new one on your page under Edit page, Agent access.", 401);
-    throw new ToolError(msg.replace(/^[\s\S]*(Uncaught|ConvexError):\s*/, "").split("\n")[0], /Invalid token/.test(msg) ? 401 : 400);
+    throw applyFailure(e);
   }
 }
 const mine = async (env: ToolEnv) => (await apply(env, "whoami")) as Mine;
@@ -373,7 +373,7 @@ const writeTools: Tool[] = [
       const now = (await mine(env)).theme ?? {}, next: Record<string, unknown> = { ...now };
       for (const k of ["preset", "mode", "accent", "surface", "serif", "mono", "css"]) if (a[k] !== undefined) next[k] = a[k] === "" ? undefined : a[k];
       if (typeof next.css === "string" && next.css.length > 10_000) throw new ToolError("css is limited to 10KB.");
-      if (a.preset && !THEME_CHOICES.some((t) => t.id === a.preset) && !["aa-dark", "slop-light", "night"].includes(String(a.preset))) throw new ToolError(`Unknown preset "${a.preset}". See theme_presets.`);
+      if (a.preset && !themeById(String(a.preset))) throw new ToolError(`Unknown preset "${a.preset}". See theme_presets.`);
       return apply(env, "page", { theme: next });
     },
   },
@@ -389,7 +389,7 @@ const writeTools: Tool[] = [
       const given = a.index as Partial<IndexConfig> | undefined;
       if (!given?.id || typeof given.id !== "string") throw new ToolError("index.id is required (a stable slug).");
       const m = await mine(env), at = m.indices.findIndex((x) => x.id === given.id);
-      const fresh = defaultConfig({} as Snapshot);
+      const fresh = defaultConfig(await snapshotNow());
       const merged = at >= 0 ? { ...m.indices[at], ...given } : { ...fresh, required: [], optional: undefined, ...given, name: given.name ?? given.id } as IndexConfig;
       const list = [...m.indices];
       if (at >= 0) list[at] = merged; else list.splice(typeof a.position === "number" ? Math.max(0, Math.min(list.length, a.position)) : list.length, 0, merged);
@@ -457,11 +457,7 @@ type Block = { id: string; kind: "embed" | "text"; title?: string; body?: string
 async function creatorApply(env: ToolEnv, action: "mine" | "get" | "set", benchmarkId?: string, blocks?: Block[]) {
   if (!env.token) throw new ToolError("This tool changes a benchmark's page, so it needs your agent token (pri_...). Mint one on your page under Edit page, Agent access.", 401);
   try { return await convex().mutation(api.benchmarkPages.agentApply, { token: env.token, action, benchmarkId, blocks }); }
-  catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
-    if (/Server Error/.test(msg) && !/Uncaught|ConvexError/.test(msg)) throw new ToolError("The server refused this. The usual cause is a token that was replaced or revoked: mint a new one on your page under Edit page, Agent access.", 401);
-    throw new ToolError(msg.replace(/^[\s\S]*(Uncaught|ConvexError):\s*/, "").split("\n")[0], /Invalid token/.test(msg) ? 401 : /not a verified creator/.test(msg) ? 403 : 400);
-  }
+  catch (e) { throw applyFailure(e); }
 }
 const blockList = (blocks: Block[]) => blocks.map((b) => `${b.id}:${b.kind}${b.placement === "above" ? " (above)" : ""}${b.hidden ? " (hidden)" : ""}`);
 const BLOCK_SCHEMA = {
@@ -472,7 +468,7 @@ const BLOCK_SCHEMA = {
 
 const creatorTools: Tool[] = [
   {
-    name: "my_benchmarks", write: true, description: "Benchmarks you are a verified creator of, with each page's blocks (hidden ones too). Verification is done by Adam: a creator who is not listed asks at https://mypriors.com/request with their handle.",
+    name: "my_benchmarks", write: true, description: "Benchmarks you are a verified creator of, with each page's blocks (hidden ones too). A maker who is not listed claims their benchmark, signed in, at https://mypriors.com/benchmarks/claim.",
     inputSchema: obj({}),
     async run(_a, env) {
       const r = await creatorApply(env, "mine") as { handle: string; benchmarks: { benchmarkId: string; blocks: Block[] }[] };

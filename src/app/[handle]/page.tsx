@@ -119,7 +119,8 @@ export default async function Page({ params, searchParams }: PageProps<"/[handle
     const { title, description } = profileCard(p, sp, snap);
     return <PreviewPage title={title} description={description} href={shareHref(handle, sp)} />;
   }
-  if (!snap) notFound();
+  // An error is never stored. A 404 would be, and the CDN would keep it.
+  if (!snap) throw new Error("No model data");
   const { snapshot } = mergeOnce(snap, p.imports ?? []);
   const tab = typeof sp.hi === "string" ? sp.hi : undefined;
   const open = findTab(p.indices, tab) ?? p.indices[0];

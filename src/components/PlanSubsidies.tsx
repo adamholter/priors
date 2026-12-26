@@ -18,7 +18,7 @@ import "./plan-subsidies.css";
 type Model = PlanSubsidy["models"][number];
 type Scale = { pct: (m: number) => string; share: (m: number) => number; color: (lab: string) => string };
 const fee = (v?: number) => (v == null ? "" : `$${Number.isInteger(v) ? v : v.toFixed(2)}/mo`);
-const dollars = (v: number) => `$${v >= 100 ? Math.round(v).toLocaleString() : v.toFixed(v >= 10 ? 0 : 2)}`;
+const dollars = (v: number) => `$${v >= 100 ? Math.round(v).toLocaleString("en-US") : v.toFixed(v >= 10 ? 0 : 2)}`;
 const medianText = (p: PlanSubsidy) => (p.median ? times(p.median) : "");
 /** A plan's monthly fee for the Price order; a plan with none goes last. */
 const feeOf = (p: PlanSubsidy) => p.feeUsd ?? Infinity;
