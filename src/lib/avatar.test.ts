@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { avatarSrc, fitWithin, serverAvatar } from "./avatar";
+import { avatarSrc, bannerSrc, fitWithin, photoRequest, serverAvatar } from "./avatar";
 
 describe("avatarSrc", () => {
   it("leaves every other address alone", () => {
@@ -30,10 +30,16 @@ describe("serverAvatar", () => {
 
 it("uses the same storage policy for profile resizes and share cards", () => {
   const photo = "https://small-eel-326.convex.cloud/api/storage/public-photo";
-  expect(avatarSrc(photo, 36)).toBe(`/_next/image?url=${encodeURIComponent(photo)}&w=96&q=75`);
+  expect(avatarSrc(photo, 36)).toBe(`/api/photo?url=${encodeURIComponent(photo)}&w=96`);
+  const at = (path: string) => photoRequest(`https://mypriors.com${path}`), good = avatarSrc(photo, 36);
+  expect(at(good)).toMatchObject({ url: photo, width: 96 });
+  expect(bannerSrc(photo).srcSet).toContain("&w=640&q=75 640w");
   expect(serverAvatar(photo)).toBe(photo);
   for (const url of [photo.replace("small-eel-326", "another-deployment"), photo.replace("/api/storage/", "/other/"), photo + "/extra", photo + "?key=example"]) {
     expect(serverAvatar(url)).toBeUndefined();
-    expect(avatarSrc(url, 36)).not.toContain("/_next/image?");
+    expect(avatarSrc(url, 36)).not.toContain("/api/photo?");
+    expect(bannerSrc(url)).toEqual({ src: url });
+    expect(at(`/api/photo?url=${encodeURIComponent(url)}&w=96`)).toBeNull();
   }
+  for (const other of [good.replace("w=96", "w=5000"), `${good}.0`, `${good}&x=1`, good.replace("%3A", ":"), `/api/photo?w=96&url=${encodeURIComponent(photo)}`, good.replace("&w", "%23a&w"), good.replace("&w", "%23&w"), good.replace("&w", "%3F&w"), good.replace("https", "HTTPS"), good.replace("=https", "=%20https"), good.replace("storage%2F", "storage%2Fx%2F..%2F")]) expect(at(other)).toBeNull();
 });

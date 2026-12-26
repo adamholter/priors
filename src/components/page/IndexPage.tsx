@@ -52,7 +52,7 @@ import { setHighlightParams, viewParam } from "@/lib/highlight-link";
 import "./page-themes.css";
 import { VIA_KEY } from "@/lib/share";
 import { useNewModels } from "@/lib/seen-models";
-import { avatarSrc } from "@/lib/avatar";
+import { avatarSrc, bannerSrc } from "@/lib/avatar";
 import { SiteSearchButton } from "../SiteSearch";
 import { RankButton } from "../RankButton";
 import { indexTask } from "@/lib/ranking-task";
@@ -337,7 +337,7 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
         <Link href={`/${p.handle}?edit=1` as "/"} className="btn-quiet">Customize page</Link>
         <Link href="/explore" className="btn-quiet">See Explore</Link>
       </div>}
-      {p.bannerUrl && <div className="page-banner-frame"><img src={p.bannerUrl} alt="" className="page-banner" /></div>}
+      {p.bannerUrl && <div className="page-banner-frame"><img {...bannerSrc(p.bannerUrl)} alt="" className="page-banner" /></div>}
       <main className={`page-main max-w-[1784px] mx-auto px-4 sm:px-8 grid grid-cols-[minmax(0,1fr)] gap-11 sm:gap-16 ${p.bannerUrl ? "pb-12" : "py-5 sm:py-12"}`}>
         <section className={`flex items-start gap-4 sm:gap-5 ${p.bannerUrl ? "-mt-8 sm:-mt-10" : ""}`}>
           {p.avatarUrl ? <img src={avatarSrc(p.avatarUrl, 80)} alt="" className="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover shrink-0" style={{ boxShadow: `0 0 0 4px ${surface}` }} /> : <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-hair-2 grid place-items-center serif text-3xl text-ink-2 shrink-0" style={{ boxShadow: `0 0 0 4px ${surface}` }}>{p.displayName[0]}</div>}
