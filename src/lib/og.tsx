@@ -28,7 +28,9 @@ const mixHex=(a:string,b:string,t:number)=>{const p=(h:string)=>[1,3,5].map(i=>p
 const color=(c:Ctx,x:RankedVariant)=>c.colors.get(x.model.labId)??"#A3A39B";
 const effort=(_c:Ctx,x:RankedVariant)=>[x.variant.effort!=="default"?x.variant.effort:"", /without.fallback|no.fallback/i.test(x.variant.sourceModel?.name??"")?"no fallback":/fallback/i.test(x.variant.sourceModel?.name??"")?"with fallback":""].filter(Boolean).join(" · ");
 
-const ctxCache=new Map<string,Promise<Ctx>>();
+// Kept per snapshot: a card's work holds the whole dataset, so a cache of its own kept every replaced dataset in memory, and one keyed
+// by date answered with the morning's ranking after new results landed the same day.
+const ctxCaches=new WeakMap<Snapshot,Map<string,Promise<Ctx>>>();
 function ctxFor(snapshot:Snapshot,index:IndexConfig,who:Ctx["who"],opts?:{accent?:string;surface?:string;scheme?:CardScheme;theme?:{preset?:string;surface?:"bone"|"white"}}):Promise<Ctx>{
  // The index computation is design-independent — share it across all card variants of a config.
  // Lookalike page themes (Analysis, Slop) restyle the whole card: colors, lab colors and fonts.
@@ -38,7 +40,9 @@ function ctxFor(snapshot:Snapshot,index:IndexConfig,who:Ctx["who"],opts?:{accent
  // With no scheme asked for, the card takes the theme's own mode: a page fixed to Priors Dark gets a dark card.
  const scheme=themed?(themed.dark?"dark":"light"):(opts?.scheme?opts.scheme==="dark":preset.dark)?"dark":"light";
  const k=themed?{bg:themed.surface??themed.bg,ink:themed.ink,muted:themed.grey,line:themed.hair,pale:themed.dark?themed.hair:themed.hair2,onBar:themed.dark?themed.bg:"#FFFFFF",panel:themed.dark?themed.hair2:themed.ink,onPanel:themed.dark?themed.ink:themed.bg,panelMuted:themed.grey,accent:themed.accent}:SCHEMES[scheme];
- const key=`${snapshot.date}|${who.name}|${who.handle??""}|${opts?.accent??""}|${opts?.surface??""}|${scheme}|${themed?.id??""}|${JSON.stringify(index)}`;
+ const key=`${who.name}|${who.handle??""}|${opts?.accent??""}|${opts?.surface??""}|${scheme}|${themed?.id??""}|${JSON.stringify(index)}`;
+ let ctxCache=ctxCaches.get(snapshot);
+ if(!ctxCache)ctxCaches.set(snapshot,ctxCache=new Map());
  let p=ctxCache.get(key);
  // A profile's card ranks as its index page does; a data page link draws that page's default models.
  if(!p){p=(async()=>{const r=computeIndex(snapshot,{...index,variants:"all"},who.handle?PAGE_VIEW:DATA_PAGE_VIEW),list=rankingRows(r.ranked,index),pareto=selectVariants(r.ranked,chartVariantMode(index,"pareto")),link=`https://mypriors.com${who.handle?`/${who.handle}`:""}`;return{...k,index,who,top:list.slice(0,5),board:list.slice(0,10),pts:pareto.filter(x=>x.costUsd!=null&&x.costUsd>=0),ranked:r.ranked,estimated:r.estimated,pareto,benches:r.benchmarks.map(b=>({id:b.benchmark.id,name:b.benchmark.shortName??b.benchmark.name,share:b.share})),colors:new Map(snapshot.labs.map(l=>[l.id,themed?.labColors?themed.labColors[l.id]??themed.labColors.other??l.color:scheme==="dark"?DARK_LAB_COLORS[l.id]??l.color:l.color])),accent:themed?opts?.accent??k.accent:scheme==="dark"?(opts?.accent&&opts.accent.toLowerCase()!=="#2f4fb0"?mixHex(opts.accent,"#ffffff",0.38):k.accent):opts?.accent??k.accent,bg:themed||scheme==="dark"?k.bg:opts?.surface??k.bg,dark:scheme==="dark",date:snapshot.date,qr:await QRCode.toDataURL(link,{margin:0,width:300,color:{dark:"#1A1A1A",light:"#00000000"}}),snapshot}})();ctxCache.set(key,p);if(ctxCache.size>24)ctxCache.delete(ctxCache.keys().next().value!);}
