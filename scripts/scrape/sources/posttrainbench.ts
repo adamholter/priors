@@ -10,6 +10,8 @@ import { num } from "../harness";
 const SITE = "https://posttrainbench.com/?version=v1.1";
 const DATA = "https://posttrainbench.com/scores.json";
 
+const EFFORT = /-(?:xhigh|high|medium|low|minimal|max|none)$/;
+
 interface Scores { aggregatedScores?: Record<string, { avg?: number; std?: number; n?: number }> }
 
 const source: Source = {
@@ -26,11 +28,13 @@ const source: Source = {
       if (avg == null) continue;
       rank++;
       // Config slugs carry the reasoning effort as the last -segment ("gpt-5.5-xhigh").
-      const m = slug.match(/^(.*?)-((?:x)?high|medium|low|minimal|max|none)$/);
+      const m = slug.match(/^(.*?)-(xhigh|high|medium|low|minimal|max|none)$/);
       rows.push({
         benchmarkId: "posttrainbench-v1.1",
         modelLabel: m?.[1] ?? slug,
-        effort: m ? (m[2] === "max" ? "xhigh" : m[2]) : undefined,
+        effort: m?.[2],
+        // "opus-4.8" beside "opus-4.8-max": a run at a setting the board does not name, so it must not take the named one's place.
+        ...(!m && sorted.some(([other]) => EFFORT.test(other) && other.replace(EFFORT, "") === slug) ? { effortUnstated: true } : {}),
         value: avg,
         rank,
         sourceUrl: SITE,

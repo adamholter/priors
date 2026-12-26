@@ -35,4 +35,7 @@ describe("Polytopia Bench", () => {
     const index = files.index.replace("| [GLM 5.3]", "| [GLM 9]");
     expect(() => parsePolytopia({ ...files, index })).toThrow(/GLM 9/);
   });
+  it("fails when a mean no longer matches the authors' index", () => {
+    expect(() => parsePolytopia({ ...files, index: files.index.replace("74.94", "10.00") })).toThrow(/GPT-6 Astra is 10/);
+  });
 });

@@ -10,6 +10,7 @@
  * and an effort here needs five shared benchmarks. The range adds the uncertainty of the gap to the published 90% interval,
  * so it is never narrower than SI's.
  */
+import { SCORE_ESTIMATED } from "../../src/data/columns";
 import { SI_ID } from "../../src/data/singularity";
 import { EFFORT_ORDER, type Effort, type Observation, type ScoreCurve, type Snapshot } from "../../src/data/types";
 
@@ -53,7 +54,7 @@ function gapRange(at: CurvePoint[], best: CurvePoint[]): [number, number] {
 }
 
 /** A stated effort on the plain model: not AA's separate configurations, not an effort Priors assumed, not an estimate. */
-const stated = (o: Observation) => !o.variantId.includes("~") && !o.details?.priorsEstimate && !/effort unspecified|estimated/i.test(o.note ?? "");
+const stated = (o: Observation) => !o.variantId.includes("~") && !o.details?.priorsEstimate && !/effort unspecified/i.test(o.note ?? "") && !SCORE_ESTIMATED.test(o.note ?? "");
 const round = (v: number) => Math.round(v * 100) / 100;
 
 /**

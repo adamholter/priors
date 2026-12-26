@@ -7,7 +7,7 @@ import { SvgMark } from "./Mark";
 import { useGestures, useGlide, usePinchWheel, useSize, useText } from "./hooks";
 import { placeLabels, slotMemory, type Placed, type Rect } from "@/lib/label-place";
 import { ACROSS, DEPTH, UP, labelOrder, type Datum, type Field } from "@/lib/three-d";
-import { HIGH, HOME, S, buildTerrain, cellAt, depthOf, floorOf, lens, mapness, pinOf, project, rayHit, worldX, worldZ, type Lens, type Terrain as Surface, type V3 } from "@/lib/terrain";
+import { HIGH, HOME, MAP, S, buildTerrain, cellAt, depthOf, floorOf, lens, mapness, pinOf, project, rayHit, worldX, worldZ, type Lens, type Terrain as Surface, type V3 } from "@/lib/terrain";
 import { createScene, type TerrainScene } from "./terrain-scene";
 
 export type Probe = { bx: number; bz: number; y: number };
@@ -15,7 +15,8 @@ export type Probe = { bx: number; bz: number; y: number };
 export const homeEl = () => (typeof window !== "undefined" && window.innerWidth < 640 ? 44 : HOME.el);
 
 /** The surface with its names, and the list and card beside it. */
-export function Terrain({ field, cam, selected, setSelected, probe, setProbe, beaten }: {
+export function Terrain({ field, cam, map, selected, setSelected, probe, setProbe, beaten }: {
+  /** Open looking straight down: the Map button was the last view asked for. */ map: boolean;
   field: Field; cam: ReturnType<typeof useGlide<[number, number, number]>>; selected: string | null; setSelected: (id: string | null) => void;
   probe: Probe | null; setProbe: (p: Probe | null) => void; beaten: boolean;
 }) {
@@ -53,12 +54,12 @@ export function Terrain({ field, cam, selected, setSelected, probe, setProbe, be
   }, [scene, terrain, dark, hot, field, ticks]);
 
   // A short turn into place on opening: motion is the depth cue people read best.
-  const opened = useRef(false), glide = cam.to, jump = cam.jump;
+  const opened = useRef(false), openOnMap = useRef(map), glide = cam.to, jump = cam.jump;
   useEffect(() => {
     if (opened.current) return;
     opened.current = true;
     jump([-28, 56, 1]);
-    const f = requestAnimationFrame(() => glide([HOME.az, homeEl(), 1]));
+    const f = requestAnimationFrame(() => glide(openOnMap.current ? [MAP.az, MAP.el, 1] : [HOME.az, homeEl(), 1]));
     return () => { cancelAnimationFrame(f); opened.current = false; };
   }, [glide, jump]);
 

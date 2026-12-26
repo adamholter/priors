@@ -300,6 +300,11 @@ const OVERRIDES: Record<string, BenchmarkSize | null> = {
   tifinaghbench: { tasks: 5_980, runs: 1, url: "https://tifinaghbench.ic-labs.cloud/en/models/opencode-go-gemini-4-argon-high" },
   ...Object.fromEntries(["informativeness", "transparency", "organization", "warmth", "conviction", "expressiveness"].map((t) => [`aa-personality-${t}`, { tasks: 30, url: "https://artificialanalysis.ai/evaluations/personality" }])),
   "aa-intelligence-index-v5.0": null,
+  // The hard subset is 40 of CritPt v2's 70 problems. Each AA-Omniscience topic board scores its own part of the 3,000 questions; AA does not say how many.
+  "aa-critpt-v2-hard": { tasks: 40, url: "https://artificialanalysis.ai/evaluations/critpt-v2" },
+  ...Object.fromEntries(["business", "health", "humanities", "law", "science", "software-engineering"].map((t) => [`aa-omniscience-v1-1-${t}`, null])),
+  // AA runs a filtered 131 of the 920 tasks, once each, as its refusal-rate board says too.
+  "aa-cybergym-e2e": { tasks: 131, url: "https://artificialanalysis.ai/methodology/cyber-index" },
   // Eight tasks, one 10-hour run per model and task (the blog's protocol section).
   // One task (pretrain a model from scratch), three runs per agent; the 22 benchmarks score the same model.
   pretrainbench: { tasks: 1, runs: 3, url: "https://pretrainbench.org/" },
@@ -352,4 +357,5 @@ export const BENCHMARK_SIZE: Record<string, BenchmarkSize> = Object.fromEntries(
   Object.entries({ ...RESEARCHED, ...OVERRIDES }).filter((e): e is [string, BenchmarkSize] => e[1] != null),
 );
 
-export const sizeOf = (b: { id: string; variantOf?: string }): BenchmarkSize | undefined => BENCHMARK_SIZE[b.id] ?? (b.variantOf ? BENCHMARK_SIZE[b.variantOf] : undefined);
+/** A sub-board that rates the same tasks another way takes its main board's size; one marked null above holds only some of them. */
+export const sizeOf = (b: { id: string; variantOf?: string }): BenchmarkSize | undefined => OVERRIDES[b.id] === null ? undefined : BENCHMARK_SIZE[b.id] ?? (b.variantOf ? BENCHMARK_SIZE[b.variantOf] : undefined);

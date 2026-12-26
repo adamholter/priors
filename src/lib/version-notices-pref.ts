@@ -9,10 +9,11 @@ import { MAX_DISMISSED, NOTICES_DISMISSED_KEY, NOTICES_OFF_KEY } from "./version
  */
 const EVENT = "priors:version-notices";
 
-const readOff = () => { try { return localStorage.getItem(NOTICES_OFF_KEY) === "off"; } catch { return false; } };
+let session: boolean | null = null;
+const readOff = () => { if (session !== null) return !session; try { return localStorage.getItem(NOTICES_OFF_KEY) === "off"; } catch { return false; } };
 
 export function setNoticesOn(on: boolean) {
-  try { if (on) localStorage.removeItem(NOTICES_OFF_KEY); else localStorage.setItem(NOTICES_OFF_KEY, "off"); } catch { /* storage blocked: applies this visit */ }
+  try { if (on) localStorage.removeItem(NOTICES_OFF_KEY); else localStorage.setItem(NOTICES_OFF_KEY, "off"); session = null; } catch { session = on; /* storage blocked: applies this visit */ }
   window.dispatchEvent(new Event(EVENT));
 }
 

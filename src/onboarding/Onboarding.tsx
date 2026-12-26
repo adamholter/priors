@@ -144,9 +144,9 @@ export function Onboarding({ snapshot, introMix, lineup, seeds, quality, observe
   /** Reopen the matchups from the review list for pairs that never came up. Drag edits survive as settled calls. */
   function compareMore() {
     const pos = new Map((bracket?.order ?? []).map((id, i) => [id, i]));
-    const kept = orderRef.current.flatMap((id, i, all): Answer[] => { const next = all[i + 1]; return next && pos.has(id) && pos.has(next) && pos.get(id)! > pos.get(next)! ? [{ a: id, b: next, winner: id, auto: true }] : []; });
+    const kept = orderRef.current.flatMap((id, i, all): Answer[] => { const next = all[i + 1]; return next && pos.has(id) && pos.has(next) && pos.get(id)! > pos.get(next)! ? [{ a: id, b: next, winner: id, auto: true, drag: true }] : []; });
     if (orderRef.current.length !== bracketSeeds.length || orderRef.current.some(id => !bracketSeeds.includes(id))) setResolvedSeeds(orderRef.current);
-    setCalls([...(calls ?? []), ...kept]); setExtra(n => n + MORE_CALLS);
+    setCalls([...(calls ?? []), ...kept]); setExtra(Math.max(1, (bracket?.asked ?? 0) + MORE_CALLS - (adaptive?.cap ?? BRACKET.cap ?? 0)));
     track("onboarding_compare_more", { calls: bracket?.asked ?? 0 });
     setStage("compare"); window.scrollTo({ top: 0 });
   }
@@ -158,19 +158,21 @@ export function Onboarding({ snapshot, introMix, lineup, seeds, quality, observe
   }
   const [focus, setFocus] = useState<FocusId>(DEFAULT_FOCUS);
   const recordLineup = useLineupRecorder();
-  // Restore the last focus after mount (localStorage is client-only).
+  // Restore the last focus after mount (localStorage is client-only). Nothing is saved before that, or the default would replace it.
+  const focusRead = useRef(false);
   useEffect(() => {
     const raf = requestAnimationFrame(() => {
       try { const saved = localStorage.getItem("priors:focus"); if (FOCUS_IDS.includes(saved as FocusId)) setFocus(saved as FocusId); } catch { /* ignore */ }
+      focusRead.current = true;
     });
     return () => cancelAnimationFrame(raf);
   }, []);
-  useEffect(() => { try { localStorage.setItem("priors:focus", focus); } catch { /* ignore */ } }, [focus]);
+  useEffect(() => { if (focusRead.current) try { localStorage.setItem("priors:focus", focus); } catch { /* ignore */ } }, [focus]);
   const [announcement, setAnnouncement] = useState("");
   const [update, setUpdate] = useState<FitUpdate | null>(null);
   const [logs, setLogs] = useState<{ id: number; text: string }[]>([]);
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState(false), [copyFailed, setCopyFailed] = useState(false);
   const [modal, setModal] = useState<"models" | "quality">("quality");
   const [query, setQuery] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
@@ -210,7 +212,7 @@ export function Onboarding({ snapshot, introMix, lineup, seeds, quality, observe
     const attempt = ++searchAttempt.current;
     track("onboarding_fit_started", { from, lineup_size: target.length });
     resetFinish();
-    worker.current?.terminate(); if (displayTimer.current) clearTimeout(displayTimer.current); displayTimer.current = null; setError(""); setCopied(false); setUpdate(null); setCandidates(null); latest.current = null; setLogs([]); setElapsed(0); startTime.current = performance.now(); setStage("fit");
+    worker.current?.terminate(); if (displayTimer.current) clearTimeout(displayTimer.current); displayTimer.current = null; setError(""); setCopied(false); setCopyFailed(false); setUpdate(null); setCandidates(null); latest.current = null; setLogs([]); setElapsed(0); startTime.current = performance.now(); setStage("fit");
     window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
     // Precomputed mix library seeds the search; absent or stale, the worker computes live. Only a search reads it, so it downloads with the search's data.
     loadReasons();
@@ -278,7 +280,7 @@ export function Onboarding({ snapshot, introMix, lineup, seeds, quality, observe
   }, [complete, stage]);
   const resultQuery = update ? encodeIndices([{ ...update.config, name: "My priors", focus }]) : new URLSearchParams();
   const resultUrl = update ? `/builder?${prettyQuery(resultQuery)}` : "";
-  async function copy() { try { await copyLink(`${location.origin}${resultUrl}`); setCopied(true); } catch { setError("Couldn't copy. Open the index, then copy its address."); } }
+  async function copy() { try { await copyLink(`${location.origin}${resultUrl}`); setCopied(true); setCopyFailed(false); } catch { setCopyFailed(true); } }
   const modelOptions = snapshot.models.filter(m => m.kind === "llm" && m.name.toLowerCase().includes(query.toLowerCase()) && observedModels.has(m.id)).sort((a, b) => Number(order.includes(b.id)) - Number(order.includes(a.id)) || observedModels.get(a.id)! - observedModels.get(b.id)!);
   const fittedIndex = update ? { ...update.config, name: "My priors", focus } : null;
   const cardUrl = fittedIndex ? `/og?${(() => { const q = encodeIndices([fittedIndex]); q.set("date", snapshot.date); if (dark) q.set("scheme", "dark"); return q; })()}` : "";
@@ -301,7 +303,7 @@ export function Onboarding({ snapshot, introMix, lineup, seeds, quality, observe
         <Foot onEvidence={openEvidence} />
       </div>
     </main> : stage === "order" ? <Review order={order} info={info} bracket={bracket} adaptive={!!adaptive} focus={focus} setFocus={setFocus} move={move} reordered={() => { edited.current = true; }} cancelled={() => setAnnouncement("Move cancelled.")} find={() => void start(orderRef.current, bracket ? "review" : "list")} compareMore={compareMore} openPairwise={openPairwise} backToMatchups={backToMatchups} openDialog={openDialog} />
-    : <FitStage order={order} live={liveOrder(order, update?.ranking)} info={info} scores={scores} update={update} logs={logs} elapsed={elapsed} running={running} complete={complete} error={error} searchable={searchable} mix={activeWeights.map(([id, w]) => ({ id, name: nameOf.get(id) ?? id, share: w / totalWeight, preferred: !!qMap.get(id)?.preferred, reason: reasons[id] }))} focusName={FOCUSES.find(f => f.id === focus)?.name ?? ""} resultUrl={resultUrl} publishMode={publishMode} publish={showFinish} copy={() => void copy()} copied={copied} edit={edit} retry={() => void start()} openDialog={openDialog} />}
+    : <FitStage order={order} live={liveOrder(order, update?.ranking)} info={info} scores={scores} update={update} logs={logs} elapsed={elapsed} running={running} complete={complete} error={error} searchable={searchable} mix={activeWeights.map(([id, w]) => ({ id, name: nameOf.get(id) ?? id, share: w / totalWeight, preferred: !!qMap.get(id)?.preferred, reason: reasons[id] }))} focusName={FOCUSES.find(f => f.id === focus)?.name ?? ""} resultUrl={resultUrl} publishMode={publishMode} publish={showFinish} copy={() => void copy()} copied={copied} copyFailed={copyFailed} edit={edit} retry={() => void start()} openDialog={openDialog} />}
     <span className="sr-only" aria-live="polite">{announcement}</span>
     <Modal open={how} onClose={() => setHow(false)} className="ob-intro" labelledby="intro-heading">{how && <Intro pair={order.slice(0, 2)} info={info} mix={introMix} dark={dark} onClose={() => setHow(false)} />}</Modal>
     {/* Drawn as soon as the search ends, so the share card is on its way before the finish opens. */}

@@ -375,16 +375,16 @@ export function ExploreCharts({ data, view, tab, onTab, range, onRange, preset, 
         </div>
       )}
 
-      {isTime && activeSeries.length === 0 ? (
-        <div className="h-[340px] sm:h-[420px] grid place-items-center border hairline rounded-[4px] text-center px-4">
+      {/* The chart stays mounted under the message: it is made once, for this element. */}
+      <div className="relative">
+        {isTime && activeSeries.length === 0 && <div className="absolute inset-0 z-10 bg-[var(--white)] grid place-items-center border hairline rounded-[4px] text-center px-4">
           <div className="grid gap-2">
             <p className="text-[14px] text-ink-2">No models selected.</p>
             <button type="button" className="btn-quiet mx-auto" onClick={() => onPreset("top10")}>Show top 10</button>
           </div>
-        </div>
-      ) : (
+        </div>}
         <div ref={ref} role="img" aria-label={tab === "elo" ? `Ratings by day for ${activeSeries.length} selected models.` : tab === "rank" ? `Rank history for ${activeSeries.length} selected models.` : tab === "benchmarks" ? "PriorsBench Elo compared with benchmark scores." : "Daily rankings submitted to PriorsBench."} className="w-full h-[340px] sm:h-[420px]" />
-      )}
+      </div>
     </section>
   );
 }

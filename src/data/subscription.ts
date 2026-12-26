@@ -320,7 +320,7 @@ export function subscriptionPrices(snapshot: Snapshot, picks: Record<string, str
     if (out.has(modelId) || !(aaPrices.has(modelId) || costed.has(modelId)) || !measured.length) continue;
     const ratio = median(measured.map((id) => out.get(id)!.ratio));
     const nearest = measured.reduce((a, b) => (Math.abs(out.get(b)!.ratio - ratio) < Math.abs(out.get(a)!.ratio - ratio) ? b : a));
-    out.set(modelId, { ...out.get(nearest)!, ratio, confidence: `estimated from the median share of ${measured.join(", ")}`, preliminary: undefined });
+    out.set(modelId, { ...out.get(nearest)!, ratio, confidence: `estimated from the median share of ${measured.join(", ")}`, preliminary: undefined, aaCostRatio: undefined });
   }
   // A promotion running now makes the lab's own plans go further, until its stated end.
   const promos = livePlanPromos(snapshot);

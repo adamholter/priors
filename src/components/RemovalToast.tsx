@@ -41,7 +41,8 @@ export function useRemovalToast(config: IndexConfig, nameOf: (id: string) => str
     const t = setTimeout(() => setRemoved(null), SHOW_MS);
     return () => clearTimeout(t);
   }, [removed]);
-  const undoRemoval = useCallback(() => { undoing.current = true; undo(); }, [undo]);
+  // An undo with nothing to undo changes no config, so the flag is also dropped once this event is over.
+  const undoRemoval = useCallback(() => { undoing.current = true; undo(); setTimeout(() => { undoing.current = false; }); }, [undo]);
   const text = removed && (removed.length === 1 ? <>Removed <b className="font-medium">{nameOf(removed[0])}</b> from your mix.</> : <>Removed {removed.length} benchmarks from your mix.</>);
   const toast = removed && (
     <div className="assistant-toast flex items-center gap-3" role="status" aria-live="polite">

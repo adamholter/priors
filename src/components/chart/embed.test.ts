@@ -1,6 +1,6 @@
 import { Script } from "node:vm";
 import { describe, expect, it } from "vitest";
-import { barsHtml, scatterHtml, type BarSpec, type ScatterSpec } from "./embed";
+import { barsHtml, scatterHtml, tickTexts, type BarSpec, type ScatterSpec } from "./embed";
 
 const scatter: ScatterSpec = {
   title: "Cost",
@@ -40,7 +40,7 @@ const bars: BarSpec = {
 };
 
 type EmbedOption = {
-  series: { z?: number; data?: { id?: string; label?: Record<string, unknown>; itemStyle?: Record<string, unknown> }[] }[];
+  series: { z?: number; markLine?: { data: { xAxis: number }[][] }; data?: { id?: string; label?: Record<string, unknown>; itemStyle?: Record<string, unknown> }[] }[];
   graphic?: { children: { type: string }[] }[];
   xAxis?: { data: (string | { value: string; textStyle?: Record<string, unknown> })[]; axisLabel?: { fontSize: number } }[];
 };
@@ -109,5 +109,20 @@ describe("standalone chart exports", () => {
     expect(option.xAxis?.[1].data[1]).toBe("");
     expect(selected.itemStyle?.color).toBe("#EA8A73");
     expect(dimmed.itemStyle).toMatchObject({ color: "#B8B8D0", opacity: 0.6 });
+  });
+
+  it("reads the axes as the page does, and marks free and estimated models", () => {
+    type Axis = { min?: number; axisLabel: { formatter: (v: number) => string } };
+    const nines = (t: number) => `${parseFloat((100 - 10 ** -t).toFixed(3))}%`, dollars = (v: number) => `$${v.toLocaleString("en-US")}`;
+    const spec = { ...scatter, highlight: [], xTicks: tickTexts(nines, -0.4, 2.3), yTicks: tickTexts(dollars, 4000, 6000), freeX: 0.5, points: scatter.points.map((p, i) => ({ ...p, h: false, a: false, est: i === 0 })) };
+    const option = runEmbed(inlineScript(scatterHtml(spec)))[0].option as unknown as EmbedOption & { xAxis: Axis; yAxis: Axis };
+    expect([0, 1, 1.5, 2].map(option.xAxis.axisLabel.formatter)).toEqual(["99%", "99.9%", "99.968%", "99.99%"]);
+    expect(option.yAxis.axisLabel.formatter(4500)).toBe("$4,500");
+    const marks = option.series.at(-1)!;
+    expect(marks.markLine?.data[0][0].xAxis).toBe(0.5);
+    expect(marks.data!.find((p) => p.id === scatter.points[0].id)!.itemStyle).toMatchObject({ color: "#FBFBF9", borderColor: "#2F4FB0" });
+    const bar = runEmbed(inlineScript(barsHtml({ ...bars, yMin: 99, bars: [{ ...bars.bars[0], v: 0, free: true }] })))[0].option as unknown as { yAxis: Axis; series: { data: unknown[]; label: { formatter: (p: object) => string } }[] };
+    expect(bar.yAxis.min).toBe(99);
+    expect(bar.series[0].label.formatter({ value: 0, data: bar.series[0].data[0] })).toBe("free");
   });
 });

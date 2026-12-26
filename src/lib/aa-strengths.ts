@@ -32,11 +32,11 @@ export function aaStrengths(snapshot: Snapshot): AAStrengths {
   if (!weights || ids.length < 3) return { ...head, axes: [], models: {} };
   const column = new Map(ids.map((id, i) => [id, i])), total = ids.reduce((sum, id) => sum + weights[id], 0);
   // A configuration's slug is on the rows that link to its model page (the index itself, cost, speed); the evaluations link to their own pages.
+  // One with no such row still has the page on its variant.
   const slugs = new Map<string, Set<string>>();
-  for (const o of snapshot.observations) {
-    const slug = o.sourceUrl?.match(AA_MODEL)?.[1];
-    if (slug) (slugs.get(o.variantId) ?? slugs.set(o.variantId, new Set()).get(o.variantId)!).add(slug);
-  }
+  const add = (variantId: string, url?: string) => { const slug = url?.match(AA_MODEL)?.[1]; if (slug) (slugs.get(variantId) ?? slugs.set(variantId, new Set()).get(variantId)!).add(slug); };
+  for (const o of snapshot.observations) add(o.variantId, o.sourceUrl);
+  for (const v of snapshot.variants) for (const m of [v.sourceModel, ...(v.sourceModels ?? [])]) add(v.id, m?.url);
   const models: Record<string, (number | null)[]> = {};
   for (const o of snapshot.observations) {
     const i = column.get(o.benchmarkId);

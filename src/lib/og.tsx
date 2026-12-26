@@ -6,7 +6,7 @@ import type { Snapshot } from "@/data/types";
 import { chartVariantMode, computeIndex, DATA_PAGE_VIEW, PAGE_VIEW, rankingRows, scoringLabel, selectVariants, type IndexConfig, type RankedVariant } from "@/engine";
 import { isShareDesign, type ShareDesign } from "@/lib/share-designs";
 import { effectiveBasis } from "@/data/subscription";
-import { chartLabel, costChart, modelLabel, type MetricPoint } from "@/lib/metrics";
+import { chartLabel, costChart, modelLabel, money, type MetricPoint } from "@/lib/metrics";
 import { cardPalette, renderChartPng, renderFramedPng, renderRadarPng, scatterSpec, type LinkFrame,renderSplitPng} from "@/lib/og-chart";
 import { DEFAULT_RADAR, RADAR_ANCHOR, RADAR_PALETTES, radarSnapshotView, radarSvg, type RadarSettings } from "@/components/chart/radar-view";
 import { markColor } from "@/components/chart/theme-tokens";
@@ -46,7 +46,8 @@ function ctxFor(snapshot:Snapshot,index:IndexConfig,who:Ctx["who"],opts?:{accent
  let p=ctxCache.get(key);
  // A profile's card ranks as its index page does; a data page link draws that page's default models.
  if(!p){p=(async()=>{const r=computeIndex(snapshot,{...index,variants:"all"},who.handle?PAGE_VIEW:DATA_PAGE_VIEW),list=rankingRows(r.ranked,index),pareto=selectVariants(r.ranked,chartVariantMode(index,"pareto")),link=`https://mypriors.com${who.handle?`/${who.handle}`:""}`;return{...k,index,who,top:list.slice(0,5),board:list.slice(0,10),pts:pareto.filter(x=>x.costUsd!=null&&x.costUsd>=0),ranked:r.ranked,estimated:r.estimated,pareto,benches:r.benchmarks.map(b=>({id:b.benchmark.id,name:b.benchmark.shortName??b.benchmark.name,share:b.share})),colors:new Map(snapshot.labs.map(l=>[l.id,themed?.labColors?themed.labColors[l.id]??themed.labColors.other??l.color:scheme==="dark"?DARK_LAB_COLORS[l.id]??l.color:l.color])),accent:themed?opts?.accent??k.accent:scheme==="dark"?(opts?.accent&&opts.accent.toLowerCase()!=="#2f4fb0"?mixHex(opts.accent,"#ffffff",0.38):k.accent):opts?.accent??k.accent,bg:themed||scheme==="dark"?k.bg:opts?.surface??k.bg,dark:scheme==="dark",date:snapshot.date,qr:await QRCode.toDataURL(link,{margin:0,width:300,color:{dark:"#1A1A1A",light:"#00000000"}}),snapshot}})();ctxCache.set(key,p);if(ctxCache.size>24)ctxCache.delete(ctxCache.keys().next().value!);}
- return p;
+ // The profile picture is the caller's: a new one must not wait for the ranking to change.
+ return p.then(c=>({...c,who}));
 }
 export async function renderShareCard(snapshot: Snapshot,index:IndexConfig,who:{name:string;handle?:string;avatarUrl?:string},opts?:{accent?:string;surface?:string;design?:string;chart?:string;cv?:string;cm?:string;allModels?:boolean;frame?:LinkFrame;cs?:string;hidden?:ChartHidden;labelScale?:number;scheme?:CardScheme;theme?:{preset?:string;surface?:"bone"|"white"};radar?:RadarSettings;/** Answer with the chart's model-and-effort ids as JSON instead of an image: what the card draws, for parity checks. */points?:boolean}) {
  const design:ShareDesign|null=isShareDesign(opts?.design)?opts.design:null;
@@ -112,7 +113,6 @@ const niceStep=(span:number)=>{const p=Math.pow(10,Math.floor(Math.log10(span)))
 const niceLinTicks=(lo:number,hi:number,n=5)=>{const step=niceStep((hi-lo)/(n-1)||1);const out:number[]=[];for(let v=Math.ceil(lo/step)*step;v<=hi+step*1e-6;v+=step)out.push(+v.toPrecision(10));return out;};
 const timeTicks=(lo:number,hi:number)=>{const spanDays=(hi-lo)/864e5,stepM=spanDays>540?12:spanDays>150?3:1,out:number[]=[];const d0=new Date(lo);for(let y=d0.getUTCFullYear(),m0=0;;y++){for(let m=m0;m<12;m+=stepM){const t=Date.UTC(y,m,1);if(t>hi)return out;if(t>=lo)out.push(t);}m0=0;}};
 const fmtSecs=(v:number)=>v<60?`${v%1?+v.toFixed(1):v}s`:`${(v/60)%1?+(v/60).toFixed(1):v/60} min`;
-const tickMoney=(v:number)=>v<1?`$${v.toFixed(2)}`:v<100?(v%1?`$${v.toFixed(1)}`:`$${v}`):`$${Math.round(v)}`;
 
 /** Compact header for chart cards: identity, index title 48, chart subtitle. */
 function ChartHead({c,subtitle,titleSize=48}:{c:Ctx;subtitle?:string;titleSize?:number}){
@@ -138,9 +138,11 @@ function ScatterCard({c,subtitle,pts,better,scale,formatX,xTitle,secsAxis,moneyA
  const x0=rawX0-xPad,x1=rawX1+xPad,y0=Math.max(0,rawY0-yPad),y1=Math.min(100,rawY1+yPad);
  const W=740,H=372,L=72,R=18,T=14,B=56;
  const X=(v:number)=>L+(tx(v)-x0)/(x1-x0||1)*(W-L-R),Y=(v:number)=>T+(y1-v)/(y1-y0||1)*(H-T-B);
- const xTicksRaw=scale==="log"?niceLogTicks(Math.min(...pts.map(z=>z.x)),Math.max(...pts.map(z=>z.x))):scale==="time"?timeTicks(Math.min(...pts.map(z=>z.x)),Math.max(...pts.map(z=>z.x))):niceLinTicks(Math.min(...pts.map(z=>z.x)),Math.max(...pts.map(z=>z.x)));
+ const tickLabel=(v:number)=>moneyAxis?money(v):secsAxis?fmtSecs(v):formatX(v);
+ const xTicksAll=scale==="log"?niceLogTicks(Math.min(...pts.map(z=>z.x)),Math.max(...pts.map(z=>z.x))):scale==="time"?timeTicks(Math.min(...pts.map(z=>z.x)),Math.max(...pts.map(z=>z.x))):niceLinTicks(Math.min(...pts.map(z=>z.x)),Math.max(...pts.map(z=>z.x)));
+ // Over many decades the 1, 2, 5 labels would touch, so only the powers of ten stay.
+ const xTicksRaw=scale==="log"&&xTicksAll.some((v,i)=>i>0&&X(v)-X(xTicksAll[i-1])<(tickLabel(v).length+tickLabel(xTicksAll[i-1]).length)*3.6+8)?xTicksAll.filter(v=>Math.abs(tx(v)-Math.round(tx(v)))<1e-9):xTicksAll;
  const yTicks=niceLinTicks(rawY0,rawY1);
- const tickLabel=(v:number)=>moneyAxis?tickMoney(v):secsAxis?fmtSecs(v):formatX(v);
  // With only a few models, also name the best non-frontier point of each model.
  const modelCount=new Set(pts.map(z=>z.r.model.id)).size;
  const placed:{x0:number;y0:number;x1:number;y1:number}[]=[];
@@ -185,7 +187,7 @@ function ScatterCard({c,subtitle,pts,better,scale,formatX,xTitle,secsAxis,moneyA
 function Constellation({c}:{c:Ctx}){
  const pts:MetricPoint[]=costChart.points(c.pts);
  const sub=effectiveBasis(c.index.costBasis)==="subscription";
- return <ScatterCard c={c} subtitle={sub?"Score vs subscription cost per task":"Score vs cost per task"} pts={pts} better="lower" scale="log" formatX={tickMoney} xTitle={sub?"Subscription cost per task, USD · log scale":"Cost per task, USD · log scale"} moneyAxis/>;
+ return <ScatterCard c={c} subtitle={sub?"Score vs subscription cost per task":"Score vs cost per task"} pts={pts} better="lower" scale="log" formatX={money} xTitle={sub?"Subscription cost per task, USD · log scale":"Cost per task, USD · log scale"} moneyAxis/>;
 }
 function Empty({c}:{c:Ctx}){return <div style={{padding:68,width:"100%",display:"flex",flexDirection:"column",justifyContent:"space-between"}}><Identity c={c}/><div style={{display:"flex",flexDirection:"column"}}><div style={{fontFamily:"Newsreader",fontSize:64,display:"flex"}}>{c.index.name}</div><div style={{fontSize:21,color:c.muted,marginTop:15,display:"flex"}}>No models meet this index&apos;s current requirements.</div></div><div style={{width:550,borderTop:`1px solid ${c.line}`,display:"flex"}}/></div>}
 const cache=new Map<string,Promise<ArrayBuffer>>();

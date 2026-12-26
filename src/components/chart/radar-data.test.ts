@@ -32,6 +32,17 @@ describe("radar data", () => {
     expect(normalize(40, axis, "rank", [40, 60, 80])).toBeCloseTo(0.1);
   });
 
+  it("keeps effort layers beyond every ranked model on the chart", () => {
+    const best = [row("a", 1, { code: 80 }), row("b", 2, { code: 90 }), row("c", 3, { code: 70 })];
+    const layers = new Map([["a", [row("a", 1, { code: 98 }, "a@low", "low"), row("a", 1, { code: 10 }, "a@none", "none")]]]);
+    for (const norm of ["field", "rank"] as const) {
+      const { models } = radarModelsFor(best, [benchmarks[1]], norm, "benchmarks", undefined, layers);
+      const [high, low] = models[0].layers!.map((l) => l.points[0].r!);
+      expect(high).toBeCloseTo(1);
+      expect(low).toBeCloseTo(0.1);
+    }
+  });
+
   it("leaves missing benchmarks empty rather than inventing a value", () => {
     const axes = radarAxes(benchmarks, rows);
     const c = radarModels(rows, axes, "field").find((m) => m.id === "c")!;

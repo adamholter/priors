@@ -54,7 +54,7 @@
 .cmp-pick-a .cmp-card { flex-direction: row-reverse; text-align: right; }
 .cmp-pick-a .cmp-card-text { justify-items: end; }
 .cmp-pick-a .cmp-menu { left: auto; right: 0; }
-.cmp-pick-b .cmp-menu { left: 0; right: auto; }
+.cmp-pick-b .cmp-side[data-tone="b"] .cmp-menu { left: 0; right: auto; }
 
 .cmp-center { display: grid; justify-items: center; gap: 14px; text-align: center; padding: 18px 0 26px; }
 .cmp-center .cmp-fallback { margin: 0; max-width: 60ch; }

@@ -39,6 +39,16 @@ describe("KingBench 4", () => {
     expect(scoresIn("Carbon scores 32 out of 60 on a test.")).toEqual([]);
   });
 
+  it("reads the effort a model was run at when the video states it, and keeps it when a later video repeats the figure", () => {
+    const at = (id: string, date: string, description: string) => ({ id, title: "KingBench 4", date, description });
+    const rowsOf = (...v: Video[]) => parseKingBench([...(videos as Video[]), ...v]).rows;
+    const first = at("m1", "2026-12-04", "🎯 MiniMax M4 scored 37.1 out of 60 (61.8%) at max effort."), later = at("m2", "2026-12-10", "🎯 MiniMax M4 scored 37.1 out of 60.");
+    expect(rowsOf(first, later).find((r) => r.modelLabel === "MiniMax M4")).toMatchObject({ value: 61.8, effort: "max" });
+  });
+  it("reads the second figure of \"scored 48.5 out of 60 and Sonnet 5.6 scored 43.7\"", () => {
+    expect(scoresIn("KingBench 4: Claude Opus 5.6 scored 48.5 out of 60 and Claude Sonnet 5.6 scored 43.7.").map((x) => x.slice(0, 2))).toEqual([["Claude Opus 5.6", 80.8], ["Claude Sonnet 5.6", 72.8]]);
+  });
+
   it("fails loudly when the descriptions stop yielding scores", () => {
     expect(() => parseKingBench([])).toThrow(/KingBench 4: 0 models/);
   });

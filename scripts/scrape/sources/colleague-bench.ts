@@ -77,8 +77,6 @@ export function parseColleagueBench(html: string): RawRow[] {
   return rows;
 }
 
-const MONTHS = "January|February|March|April|May|June|July|August|September|October|November|December";
-
 const source: Source = {
   id: COLLEAGUE_ID, name: "Colleague-bench", url: PAGE,
   // Zavo stamps each deploy of its site into the page head (build-number, build-version): a redeploy is not a new result.
@@ -86,8 +84,9 @@ const source: Source = {
   async scrape(ctx) {
     const html = await ctx.fetchText(PAGE);
     const rows = parseColleagueBench(html);
-    const date = html.match(new RegExp(`(?:${MONTHS}) \\d{1,2}, 20\\d\\d`));
-    const lastUpdated = date ? new Date(`${date[0]} UTC`).toISOString().slice(0, 10) : undefined;
+    // The first date is the article's byline; the page dates each later change to the results after it.
+    const [byline, ...changes] = [...html.matchAll(/<time datetime="(20\d\d-\d\d-\d\d)"/g)].map((m) => m[1]);
+    const lastUpdated = changes.filter((d) => d > byline).sort().at(-1);
     return {
       benchmarks: [{
         id: COLLEAGUE_ID, name: "Colleague-bench", shortName: "Colleague", sourceId: this.id, url: PAGE, lastUpdated,

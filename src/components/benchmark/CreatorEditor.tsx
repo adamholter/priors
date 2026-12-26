@@ -119,7 +119,7 @@ export function EditCover({ session: { draft, set }, benchmarkId }: { session: C
 /* ---------- header ---------- */
 
 /** A textarea as tall as its words. */
-function Grow({ value, onChange, className, label, placeholder, max, onBlur, autoFocus }: { value: string; onChange: (v: string) => void; className: string; label: string; placeholder?: string; max: number; onBlur?: () => void; autoFocus?: boolean }) {
+function Grow({ value, onChange, className, label, placeholder, max, onBlur, first }: { value: string; onChange: (v: string) => void; className: string; label: string; placeholder?: string; max: number; onBlur?: () => void; first?: boolean }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     const el = ref.current; if (!el) return;
@@ -128,7 +128,7 @@ function Grow({ value, onChange, className, label, placeholder, max, onBlur, aut
     const seen = new ResizeObserver(fit); seen.observe(el.parentElement!);
     return () => seen.disconnect();
   }, [value]);
-  return <textarea ref={ref} {...PLAIN} rows={1} autoFocus={autoFocus} maxLength={max} aria-label={label} placeholder={placeholder} className={`inline-edit creator-grow ${className}`} value={value} onChange={(e) => onChange(e.target.value)} onBlur={onBlur} />;
+  return <textarea ref={ref} {...PLAIN} rows={1} data-first={first ? "" : undefined} maxLength={max} aria-label={label} placeholder={placeholder} className={`inline-edit creator-grow ${className}`} value={value} onChange={(e) => onChange(e.target.value)} onBlur={onBlur} />;
 }
 
 export function EditDescription({ session: { draft, set }, fallback }: { session: CreatorSession; fallback: string }) {
@@ -242,7 +242,7 @@ function BlockFrame({ block, fresh, view, up, down, onStep, onPatch, onRemove }:
 type EditorProps = { block: DraftBlock; onPatch: (p: Partial<DraftBlock>) => void };
 
 function TextEditor({ block, onPatch }: EditorProps) {
-  return <div><Grow label="Text" className="creator-text" placeholder="Write something" max={BLOCK_LIMITS.body} value={block.body ?? ""} onChange={(body) => onPatch({ body })} /></div>;
+  return <div><Grow first label="Text" className="creator-text" placeholder="Write something" max={BLOCK_LIMITS.body} value={block.body ?? ""} onChange={(body) => onPatch({ body })} /></div>;
 }
 
 const Caption = ({ block, onPatch }: EditorProps) => <input {...PLAIN} aria-label="Caption" placeholder="Caption (optional)" maxLength={BLOCK_LIMITS.caption} className="inline-edit creator-caption" value={block.body ?? ""} onChange={(e) => onPatch({ body: e.target.value || undefined })} />;
@@ -291,12 +291,14 @@ function EmbedEditor({ block, view, onPatch }: EditorProps & { view: CreatorView
 }
 
 function HeightControl({ block, onPatch }: EditorProps) {
-  const [typed, setTyped] = useState(String(block.height ?? 400));
+  const [typed, setTyped] = useState(String(block.height ?? 400)), [was, setWas] = useState(block.height);
+  // Undo, or the creator's agent, can change the height under the field.
+  if (block.height !== was) { setWas(block.height); if (block.height !== undefined) setTyped(String(block.height)); }
   const fixed = block.height !== undefined;
   const commit = () => { const h = Math.max(BLOCK_LIMITS.minHeight, Math.min(BLOCK_LIMITS.maxHeight, Math.round(Number(typed)) || 400)); setTyped(String(h)); onPatch({ height: h }); };
   return <span className="creator-height">
     <span className="seg" role="group" aria-label="Height"><button type="button" aria-pressed={!fixed} onClick={() => onPatch({ height: undefined })}>Fit content</button><button type="button" aria-pressed={fixed} onClick={commit}>Fixed</button></span>
-    {fixed && <label className="creator-px"><input {...PLAIN} className="inp" type="number" aria-label="Height in pixels" min={BLOCK_LIMITS.minHeight} max={BLOCK_LIMITS.maxHeight} value={typed} onChange={(e) => setTyped(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") commit(); }} />px</label>}
+    {fixed && <label className="creator-px"><input {...PLAIN} className="inp" type="number" aria-label="Height in pixels" min={BLOCK_LIMITS.minHeight} max={BLOCK_LIMITS.maxHeight} value={typed} onChange={(e) => setTyped(e.target.value)} onBlur={() => { if (typed !== String(block.height)) commit(); }} onKeyDown={(e) => { if (e.key === "Enter") commit(); }} />px</label>}
   </span>;
 }
 

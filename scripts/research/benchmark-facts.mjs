@@ -45,8 +45,9 @@ if (skipped.length) console.log(`skipped: ${skipped.join("; ")}`);
 if (write) {
   const file = path.resolve("src/data/benchmark-facts.ts"), src = readFileSync(file, "utf8");
   const body = ids.map((id) => `  ${JSON.stringify(id)}: ${JSON.stringify(facts[id])},`).join("\n");
-  const next = src.replace(/(\/\/ GENERATED-START[^\n]*\n)[\s\S]*?(\/\/ GENERATED-END)/, (_, a, b) => `${a}const RESEARCHED: Record<string, BenchmarkFacts> = {\n${body}\n};\n${b}`);
-  if (next === src) { console.error("markers not found"); process.exit(1); }
+  const between = /(\/\/ GENERATED-START[^\n]*\n)[\s\S]*?(\/\/ GENERATED-END)/;
+  if (!between.test(src)) { console.error("markers not found"); process.exit(1); }
+  const next = src.replace(between, (_, a, b) => `${a}const RESEARCHED: Record<string, BenchmarkFacts> = {\n${body}\n};\n${b}`);
   writeFileSync(file, next);
   console.log(`wrote ${file}`);
 }

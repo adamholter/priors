@@ -10,7 +10,9 @@ export interface Candidate { reader: ReaderName; options: Record<string, unknown
 
 const LABEL_KEY = [/^model_?name$|^modelname$/i, /^(display_?name|name)$/i, /^model$/i, /model|label|title|system|agent|llm/i, /^\$key$/];
 const VALUE_GOOD = /score|accuracy|acc\b|pass|mean|avg|average|overall|value|elo|rating|win|percent|pct|result|solved|success/i;
-const VALUE_BAD = /rank|\bid\b|_id|index|order|count|^n$|tokens?|cost|price|date|time|year|size|params|length|total|error|stderr|std|ci|lower|upper|low|high|margin|samples/i;
+const VALUE_BAD = /rank|\bid\b|_id|index|order|count|^n$|tokens?|cost|price|date|time|year|size|params|length|total|error|stderr|std|(?:^|_)ci|lower|upper|(?:^|_)(?:low|high)(?:$|_)|margin|samples/i;
+/** "ciLow" as "ci_Low", so the short words above match whole words ("precision" and "flow" are fine names for a score). */
+const snake = (k: string) => k.replace(/([a-z\d])([A-Z])/g, "$1_$2");
 const EFFORT_KEY = /effort|reasoning/i;
 const CI_KEY = /^(err|error|stderr|std_?err|margin|ci|ci95|half_?width)$/i;
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -50,7 +52,7 @@ export function guessFields(list: unknown[]): (SelectOptions & { alternatives: s
   const label = LABEL_KEY.map((re) => strings.find(([p]) => re.test(lastKey(p)) && (p === "$key" || !/id$|slug|url|logo|color|link|key$/i.test(lastKey(p))))).find(Boolean)?.[0];
   if (!label) return undefined;
   const numeric = common.filter(([, vs]) => vs.every((v) => toNum(v) !== undefined) && new Set(vs.map(String)).size > 1).map(([p]) => p);
-  const scored = numeric.map((p) => ({ p, s: (VALUE_GOOD.test(lastKey(p)) || VALUE_GOOD.test(p) ? 2 : 0) - (VALUE_BAD.test(lastKey(p)) ? 3 : 0) })).sort((a, b) => b.s - a.s);
+  const scored = numeric.map((p) => ({ p, s: (VALUE_GOOD.test(lastKey(p)) || VALUE_GOOD.test(p) ? 2 : 0) - (VALUE_BAD.test(snake(lastKey(p))) ? 3 : 0) })).sort((a, b) => b.s - a.s);
   if (!scored.length || scored[0].s < 0) return undefined;
   const value = scored[0].p, base = value.slice(0, value.length - lastKey(value).length);
   const effort = common.find(([p, vs]) => EFFORT_KEY.test(lastKey(p)) && vs.some((v) => typeof v === "string"))?.[0];

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../data/types";
 import { LABS } from "../data/normalize";
 import { MIN_MODELS } from "../lib/chart-focus";
-import { computeIndex, DATA_PAGE_VIEW, isBenchmarkRequired, selectVariants, chartVariantMode, shrinkEffortFactor, type IndexConfig } from "./index";
+import { computeIndex, DATA_PAGE_VIEW, defaultReleasedAfter, isBenchmarkRequired, selectVariants, chartVariantMode, shrinkEffortFactor, type IndexConfig } from "./index";
 
 function snap(): Snapshot {
   const models = [
@@ -37,6 +37,10 @@ function snap(): Snapshot {
 }
 
 const base: IndexConfig = { id: "t", name: "t", weights: { swe: 40, term: 40, elo: 20 }, required: [], cutoff: 5, estimateMissing: true, variants: "all", effortMatching: "strict" };
+
+it("the default age cutoff never moves back from one day to the next, at a month end either", () => {
+  expect(["2026-08-31", "2026-09-01", "2026-12-31"].map((d) => defaultReleasedAfter(d))).toEqual(["2026-02-28", "2026-03-01", "2026-06-30"]);
+});
 
 describe("computeIndex", () => {
   it("puts the best free model on the subscription frontier without inventing a T3 measurement", () => {

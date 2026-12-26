@@ -28,7 +28,7 @@ export const FOCUSES: Focus[] = [
     name: "Knowledge",
     blurb: "Facts, recall, hallucination resistance, long documents.",
     categories: { knowledge: 1, "long-context": 0.6, professional: 0.5, science: 0.5, reasoning: 0.4, vision: 0.3, multilingual: 0.3, coding: 0.2, agentic: 0.2, math: 0.2 },
-    starter: { "aa-omniscience": 35, "aa-hle-diamond": 25, "aa-gpqa-diamond": 15, "aa-mlcr-aa": 15, simplebench: 10 },
+    starter: { "aa-omniscience-v1-1-accuracy": 20, "aa-omniscience-v1-1-non-hallucination": 15, "aa-hle-diamond": 25, "aa-gpqa-diamond": 15, "aa-mlcr-aa": 15, simplebench: 10 },
   },
   {
     id: "problem-solving",
@@ -42,7 +42,7 @@ export const FOCUSES: Focus[] = [
     name: "General",
     blurb: "No bias — any benchmark that fits your order.",
     categories: Object.fromEntries(CATEGORY_IDS.map((c) => [c, 1])),
-    starter: { "deepswe-1.1": 20, "aa-terminalbench-v4-0": 20, "vals-programbench-v1": 15, "arc-agi-3": 10, "aa-hle-diamond": 15, "aa-omniscience": 10, "frontiermath-tier-4-v2": 10 },
+    starter: { "deepswe-1.1": 20, "aa-terminalbench-v4-0": 20, "vals-programbench-v1": 15, "arc-agi-3": 10, "aa-hle-diamond": 15, "aa-omniscience-v1-1-accuracy": 5, "aa-omniscience-v1-1-non-hallucination": 5, "frontiermath-tier-4-v2": 10 },
   },
 ];
 

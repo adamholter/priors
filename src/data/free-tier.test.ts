@@ -74,6 +74,8 @@ describe("applyFreeTiers", () => {
     const carried = carriedFreeTiers(prev, next);
     expect(carried.map((o) => o.variantId)).toEqual(["gemma-4-31b-it@high"]);
     expect(carried[0].note).toContain("carried from 2026-10-16");
+    // Carried again by the next build: the first date stays, and the note does not grow.
+    expect(carriedFreeTiers({ ...next, date: "2026-10-17", observations: carried }, next)[0].note).toBe(carried[0].note);
   });
 });
 

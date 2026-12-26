@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parseEpochTasks } from "./sources/epoch-tasks";
 import { parseFrontierMath } from "./sources/frontiermath";
 
 const headers = ["id_runs", "task", "model", "Display name", "mean_score", "stderr", "Status", "started_at", "comments", "task version", "billable_output_tokens"];
@@ -39,5 +40,13 @@ describe("FrontierMath live export parser", () => {
   it("fails visibly if the export format changes or contains no usable FrontierMath data", () => {
     expect(() => parseFrontierMath("html")).toThrow();
     expect(() => parseFrontierMath(csv([row("GPQA", "0.9")]))).toThrow();
+  });
+});
+
+describe("Epoch's other tasks", () => {
+  it("files a no-thinking run as none, an unlabeled one beside it as max, and lets neither take a stated max run's place", () => {
+    const run = (model: string, name: string, score: number) => `Chess Puzzles,${model},${name},Success,${score},2026-08-06`;
+    const csv = ["task,model,Display name,Status,Best score (across scorers),started_at", run("sonnet-5", "Claude Sonnet 5 (no thinking)", 0.16), run("sonnet-5_max", "Claude Sonnet 5 (max)", 0.35), run("opus-5", "Claude Opus 5", 0.37), run("opus-5_max", "Claude Opus 5 (max)", 0.59), run("qwen", "Qwen3.7 Plus", 0.17), run("qwen_none", "Qwen3.7 Plus", 0.1)].join("\n");
+    expect(parseEpochTasks(csv).rows.map((r) => [r.effort, r.effortUnstated, Math.round(r.value)])).toEqual([["none", undefined, 16], ["max", undefined, 35], [undefined, true, 37], ["max", undefined, 59], ["max", undefined, 17], ["none", undefined, 10]]);
   });
 });

@@ -55,6 +55,10 @@ describe("OpenCode Go's limits", () => {
   it("prices against the highest rate and covers a family's current revision", () => {
     expect(points.find((x) => x.id === "opencode_go::deepseek-v4.1-flash")!.list_price).toEqual({ cached: 0.006, input: 0.3, output: 1.2, currency: "USD" });
   });
+  it("leaves out a speed tier of a model it already sells", () => {
+    const fast = parseOpenCodeGo(page, { data: [...list.data, model("glm-5.3-fast", "GLM-5.3 Fast", "zhipuai/glm-5.3", 2.8, 8.8, 0.52, [100, 200, 105])] } as typeof list, mix, "2026-11-18");
+    expect(fast.map((p) => p.id)).toEqual(points.map((p) => p.id));
+  });
   it("leaves out free models and tiers paid for with your prompts", () => {
     expect(points.some((p) => /muse|beam/.test(p.id))).toBe(false);
   });

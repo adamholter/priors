@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { parseDuelLab } from "./sources/duellab";
 import { latestLogic, parseLlm2014 } from "./sources/llm2014";
 import { parseEnigmaEval } from "./sources/enigmaeval";
+import posttrainbench from "./sources/posttrainbench";
 
 const fx = (n: string) => readFileSync(new URL(`./fixtures/${n}`, import.meta.url), "utf8");
 
@@ -32,7 +33,19 @@ describe("LLM2014 logic", () => {
   });
 });
 
+describe("PostTrainBench efforts", () => {
+  it("keeps max as max, and never lets a run with no stated effort take a named one's place", async () => {
+    const scores = { aggregatedScores: Object.fromEntries([["opus-4.8", 0.338], ["opus-4.8-max", 0.329], ["gpt-5.5-xhigh", 0.3], ["glm-5", 0.2]].map(([k, avg]) => [k, { avg, std: 0, n: 3 }])) };
+    const { rows } = await posttrainbench.scrape({ fetchJson: async () => scores, fetchText: async () => JSON.stringify(scores) } as unknown as Parameters<typeof posttrainbench.scrape>[0]);
+    expect(rows.map((r) => [r.modelLabel, r.effort, r.effortUnstated])).toEqual([["opus-4.8", undefined, true], ["opus-4.8", "max", undefined], ["gpt-5.5", "xhigh", undefined], ["glm-5", undefined, undefined]]);
+  });
+});
+
 describe("EnigmaEval", () => {
+  it("does not read the Max in Qwen 3.8 Max as an effort", () => {
+    const entries = JSON.stringify([{ model: "qwen3.8-max", score: 20 }, { model: "qwen3.8-max-max", score: 21 }]);
+    expect(parseEnigmaEval(`<script>self.__next_f.push([1,${JSON.stringify(`x:{"entries":${entries}}`)}])</script>`).map((r) => [r.modelLabel, r.effort])).toEqual([["qwen3.8-max", undefined], ["qwen3.8-max", "max"]]);
+  });
   it("splits Scale's model-effort slugs", () => {
     const entries = JSON.stringify([{ model: "claude-fable-5-high", score: 39.28, confidenceInterval_upper: 2.8, company: "anthropic" }, { model: "gemini-3.5-flash-high", score: 25.41, deprecated: true }, { model: "gpt-5.6-sol-xhigh", score: 30 }]);
     const html = `<script>self.__next_f.push([1,${JSON.stringify(`x:{"entries":${entries}}`)}])</script>`;

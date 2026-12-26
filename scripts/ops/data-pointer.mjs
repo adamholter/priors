@@ -42,14 +42,12 @@ const now = new Date().toISOString();
 try {
   if (cmd === "set" || cmd === "touch") {
     if (!/^[0-9a-f]{40}$/.test(sha ?? "")) throw new Error("need a 40-character commit sha");
-    let published = now;
-    if (cmd === "touch") {
-      // Keep the publish time of the commit the pointer already names.
-      const items = await api("GET", `/v1/edge-config/${EDGE_CONFIG}/items`).catch(() => []);
-      const cur = (Array.isArray(items) ? items : []).find((i) => i.key === "dataLive")?.value;
-      if (cur?.sha === sha && cur.published) published = cur.published;
-    }
-    await api("PATCH", `/v1/edge-config/${EDGE_CONFIG}/items`, { items: [{ operation: "upsert", key: "dataLive", value: { sha, published, checked: now } }] });
+    // A pointer that already names this commit keeps what else it says: the packed dataset (`coreP2`) and, on a touch, the publish time.
+    const items = await api("GET", `/v1/edge-config/${EDGE_CONFIG}/items`).catch((e) => { if (cmd === "touch") throw e; return []; });
+    const cur = (Array.isArray(items) ? items : []).find((i) => i.key === "dataLive")?.value;
+    const kept = cur?.sha === sha ? cur : {};
+    const published = (cmd === "touch" && kept.published) || now;
+    await api("PATCH", `/v1/edge-config/${EDGE_CONFIG}/items`, { items: [{ operation: "upsert", key: "dataLive", value: { ...kept, sha, published, checked: now } }] });
     console.log(`data pointer ${cmd}: ${sha.slice(0, 8)}`);
   } else if (cmd === "purge") {
     await api("POST", `/v1/edge-cache/dangerously-delete-by-tags?projectIdOrName=${PROJECT}`, { tags: [TAG], target: "production" });

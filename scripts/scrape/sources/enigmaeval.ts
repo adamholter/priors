@@ -4,6 +4,7 @@
  * RSC payload as slugs such as "claude-fable-5-high" (model + effort).
  */
 import type { RawRow, ScrapeResult, Source } from "../../../src/data/types";
+import { endsInName } from "./_board";
 import { extractKeyed, rscText } from "./_rsc";
 
 const PAGE = "https://labs.scale.com/leaderboard/enigma_eval";
@@ -16,7 +17,7 @@ export function parseEnigmaEval(html: string): RawRow[] {
   const rows: RawRow[] = [];
   for (const e of list) {
     if (e.deprecated || !Number.isFinite(e.score)) continue;
-    const m = e.model.trim().match(SLUG_EFFORT);
+    const m = endsInName(e.model) ? null : e.model.trim().match(SLUG_EFFORT);
     const slug = (m ? m[1] : e.model.trim()).replace(/-+$/, "");
     const ciHalf = e.confidenceInterval_upper;
     rows.push({

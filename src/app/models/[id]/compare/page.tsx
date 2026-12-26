@@ -1,4 +1,5 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { modelAlias } from "@/lib/model-slug";
 import type { Metadata } from "next";
 import { ModelCompare } from "@/components/model/ModelCompare";
 import { loadSnapshot } from "@/data/load";
@@ -26,7 +27,13 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 
 export default async function Page({ params, searchParams }: Props) {
   const [{ id }, { with: asked }, snapshot] = await Promise.all([params, searchParams, loadSnapshot()]);
-  if (!snapshot?.models.some((m) => m.id === id)) notFound();
+  // An error is never stored. A 404 would be, and the CDN would keep it.
+  if (!snapshot) throw new Error("No model data");
+  if (!snapshot.models.some((m) => m.id === id)) {
+    const alias = modelAlias(snapshot.models, id);
+    if (!alias) notFound();
+    redirect(`/models/${encodeURIComponent(alias)}/compare${typeof asked === "string" ? `?with=${encodeURIComponent(asked)}` : ""}` as "/");
+  }
   const { mix, other } = pair(snapshot, id, asked);
   return <ModelCompare key={`${id}|${other ?? ""}`} view={compareView(snapshot, id, other, mix, defaultConfig(snapshot))} />;
 }

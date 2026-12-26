@@ -18,7 +18,7 @@ describe("VisitBench", () => {
     expect(rows.at(-1)).toMatchObject({ modelLabel: "gpt-oss-20b", value: 26, rank: 32, labHint: "OpenAI", effortUnstated: true });
     expect(rows[1]).toMatchObject({ harness: "anthropic/claude-opus-5.5", durationSec: 48 });
     expect(rows[1].details).toMatchObject({ visitsCorrectPct: 92.2, emergenciesCaught: 47, forbiddenMedicinePct: 3.4, failedCallsPct: 0, byCase: { spanish: 91.8 } });
-    expect(benchmark).toMatchObject({ id: VISITBENCH_ID, lastUpdated: "29 November 2026", category: "professional" });
+    expect(benchmark).toMatchObject({ id: VISITBENCH_ID, lastUpdated: "2026-11-29", category: "professional" });
   });
   it("names every model so Priors can file it", () => {
     for (const r of rows) expect(normalizeLabel(r.modelLabel).ok, r.modelLabel).toBe(true);

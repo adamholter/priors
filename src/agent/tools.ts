@@ -5,7 +5,7 @@
  */
 import { categoriesOf } from "@/data/categories";
 import type { Snapshot } from "../data/types";
-import { computeIndex, type IndexConfig } from "../engine";
+import { computeIndex, PAGE_VIEW, type IndexConfig } from "../engine";
 import { fitPriors } from "../onboarding/optimizer";
 import { giveWay } from "../lib/give-way";
 import { benchmarkQuality } from "../onboarding/quality";
@@ -86,7 +86,8 @@ function cleanWeights(snapshot: Snapshot, raw: Record<string, unknown>, pinRaw?:
   // Pinning alone means "this share, the rest of my mix as it is".
   const weights = Object.keys(raw ?? {}).length || !Object.keys(pin).length ? read(raw) : { ...(inMix ?? {}) };
   const pinned = Object.values(pin).reduce((a, b) => a + b, 0);
-  if (!pinned || pinned >= 100) return { weights: toWeights(toShares({ ...weights, ...pin })), unknown };
+  // Pins that fill the mix leave no room for anything else.
+  if (!pinned || pinned >= 100) return { weights: toWeights(toShares(pinned ? pin : weights)), unknown };
   const rest = toShares(Object.fromEntries(Object.entries(weights).filter(([id]) => !(id in pin))));
   return { weights: toWeights({ ...Object.fromEntries(Object.entries(rest).map(([id, x]) => [id, x * (1 - pinned / 100)])), ...Object.fromEntries(Object.entries(pin).map(([id, x]) => [id, x / 100])) }), unknown };
 }
@@ -138,22 +139,24 @@ export function stepLabel(name: string, args: Record<string, unknown>): string {
 
 export async function runTool(ctx: ToolContext, name: string, args: Record<string, unknown>): Promise<unknown> {
   const { snapshot, original } = ctx;
+  /** "Opus" means the user's best-ranked Opus, in every tool. */
+  const modelId = (s: Snapshot, asked: string) => resolveModel(s, asked, dataOf(ctx).bestRank);
   switch (name) {
     case "get_mix": return describe(ctx, original.weights);
     case "explain_model": {
-      const id = resolveModel(snapshot, String(args.model ?? ""));
+      const id = modelId(snapshot, String(args.model ?? ""));
       if (!id) return { error: `Unknown model: ${args.model}` };
       return explainModel(snapshot, original, id) ?? { error: `${args.model} isn't ranked in this index (filtered out or too little measured data).` };
     }
     case "compare_models": {
-      const a = resolveModel(snapshot, String(args.a ?? ""), dataOf(ctx).bestRank), b = resolveModel(snapshot, String(args.b ?? ""), dataOf(ctx).bestRank);
+      const a = modelId(snapshot, String(args.a ?? "")), b = modelId(snapshot, String(args.b ?? ""));
       if (!a || !b) return { error: `Unknown model: ${!a ? args.a : args.b}` };
       return compareModels(snapshot, original, a, b) ?? { error: "One of those models isn't ranked under this index (filtered out or too little measured data)." };
     }
     case "find_benchmarks": {
-      const id = resolveModel(snapshot, String(args.model ?? ""));
+      const id = modelId(snapshot, String(args.model ?? ""));
       if (!id) return { error: `Unknown model: ${args.model}` };
-      return benchmarksFor(snapshot, original, id, args.direction === "weak" ? "weak" : "strong", ids(snapshot, args.against, resolveModel));
+      return benchmarksFor(snapshot, original, id, args.direction === "weak" ? "weak" : "strong", ids(snapshot, args.against, modelId));
     }
     case "search_benchmarks": {
       const q = qualityOf(snapshot), models = new Map<string, Set<string>>();
@@ -181,10 +184,10 @@ export async function runTool(ctx: ToolContext, name: string, args: Record<strin
     case "solve_edit": {
       const moves: Move[] = [];
       for (const m of (Array.isArray(args.moves) ? args.moves : []) as MoveArg[]) {
-        const model = resolveModel(snapshot, m.model);
+        const model = modelId(snapshot, m.model);
         if (!model) return { error: `Unknown model: ${m.model}` };
-        const below = m.below ? resolveModel(snapshot, m.below) : undefined, above = m.above ? resolveModel(snapshot, m.above) : undefined;
-        if ((m.below && !below) || (m.above && !above)) return { error: `Unknown model: ${m.below ?? m.above}` };
+        const below = m.below ? modelId(snapshot, m.below) : undefined, above = m.above ? modelId(snapshot, m.above) : undefined;
+        if ((m.below && !below) || (m.above && !above)) return { error: `Unknown model: ${m.below && !below ? m.below : m.above}` };
         moves.push({ model, below: below ?? undefined, above: above ?? undefined, rank: positive(m.rank), minRank: positive(m.min_rank), maxRank: positive(m.max_rank) });
       }
       const goal: Goal = { moves, exclude: ids(snapshot, args.exclude, resolveBenchmark), include: ids(snapshot, args.include, resolveBenchmark), keepTop: positive(args.keep_top), maxBenchmarks: positive(args.max_benchmarks), // Dropping or keeping benchmarks never brings in new ones unless asked; only a ranking move may need one.
@@ -197,7 +200,7 @@ export async function runTool(ctx: ToolContext, name: string, args: Record<strin
     case "fit_ranking": {
       const exclude = new Set(ids(snapshot, args.exclude, resolveBenchmark));
       const current = exactRanking(snapshot, original).rows.map((r) => r.modelId);
-      const order = (Array.isArray(args.order) && args.order.length >= 3 ? (args.order as string[]).map((x) => resolveModel(snapshot, x)).filter((x): x is string => !!x) : current.slice(0, 16));
+      const order = (Array.isArray(args.order) && args.order.length >= 3 ? (args.order as string[]).map((x) => modelId(snapshot, x)).filter((x): x is string => !!x) : current.slice(0, 16));
       const pruned: Snapshot = exclude.size ? { ...snapshot, benchmarks: snapshot.benchmarks.filter((b) => !exclude.has(b.id)), observations: snapshot.observations.filter((o) => !exclude.has(o.benchmarkId)) } : snapshot;
       const quality = Object.fromEntries(benchmarkQuality(pruned).map((x) => [x.id, x.score]));
       const focus = FOCUS_IDS.includes(args.focus as FocusId) ? (args.focus as FocusId) : (original.focus ?? "capabilities");
@@ -249,7 +252,7 @@ export async function runTool(ctx: ToolContext, name: string, args: Record<strin
       const matched = models.map((asked) => { const id = resolveModel(snapshot, asked, view.bestRank); const as = id ? names.get(id) : undefined; return as && norm(asked) !== norm(as) ? { asked, as } : null; }).filter(Boolean);
       const notes = { notFound: p.unknown.length ? p.unknown : undefined, notRanked: [...new Set([...p.unranked, ...models.filter((m) => { const id = resolveModel(snapshot, m, view.bestRank); return id && !universe.includes(id); })])].filter(Boolean), matched: matched.length ? matched : undefined };
       if (!targets.length) return { error: "None of those models are ranked under this index, so nothing changed.", ...notes };
-      const hidden = hiddenIds(original, universe), want = new Set(targets);
+      const hidden = hiddenIds(original, universe, computeIndex(snapshot, { ...original, variants: "all" }, PAGE_VIEW).autoHidden), want = new Set(targets);
       const next = mode === "only" ? new Set(universe.filter((id) => !want.has(id))) : mode === "hide" ? new Set([...hidden, ...targets]) : new Set([...hidden].filter((id) => !want.has(id)));
       if (next.size >= universe.length) return { error: "That would hide every model. Nothing changed; ask which ones to keep.", ...notes };
       ctx.visibility = { excludeModels: compactVisibility(next, universe).excludeModels };

@@ -81,6 +81,8 @@ export function useGestures(g: Gestures) {
         if (pts.current.size === 1) { start.current = local(e); moved.current = false; } else { moved.current = true; spread.current = dist(); }
       },
       onPointerMove: (e: ReactPointerEvent) => {
+        // Released outside the stage before it could capture the pointer: nothing is pressed any more.
+        if (e.pointerType !== "touch" && e.buttons === 0) end(e);
         const at = local(e), before = pts.current.get(e.pointerId);
         if (!before) { if (e.pointerType !== "touch") live.current.onHover?.(at); return; }
         pts.current.set(e.pointerId, at);

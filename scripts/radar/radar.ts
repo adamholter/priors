@@ -72,7 +72,7 @@ async function main() {
   const baseline = !existsSync(stateFile);
   const state = readJson<State>(stateFile, { seen: {} }), inbox = readJson<InboxItem[]>(inboxFile, []);
   const snapshot = loadSnapshot(), now = new Date(), foundAt = now.toISOString();
-  const candidates: InboxItem[] = [], others: string[] = [], named = new Set(state.named ?? []);
+  const candidates: InboxItem[] = [], fullText = new Map<string, string>(), others: string[] = [], named = new Set(state.named ?? []);
   const notes: string[] = [];
 
   // 1. X.
@@ -90,6 +90,7 @@ async function main() {
         const text = plainText(post.text, post.links), names = extractModelNames(text);
         const boards = matchBenchmarks(text, [], snapshot.benchmarks).matches.map((m) => m.name);
         const { kind, reasons } = classify(text, names, post.images, boards);
+        fullText.set(`x:${parts.id}`, text); // the item keeps an excerpt, and a board can be named after the cut
         candidates.push({ id: `x:${parts.id}`, source: "x", kind, reasons, text: excerpt(post.text), time: post.time, foundAt, url: `https://x.com/${parts.author}/status/${parts.id}`, author: parts.author, links: post.links.map((l) => l.href), ...(names.length ? { names: names.map((n) => checkName(n, snapshot.models)) } : {}) });
       }
     }
@@ -113,7 +114,7 @@ async function main() {
     // A post about something else still counts when a model name in it would be swallowed.
     if (it.kind === "other" && !swallowed.length) { others.push(`${it.url} ${excerpt(it.text, 100)}`); continue; }
     if (it.source === "x" && it.links?.length) it.links = await resolveLinks(it.links);
-    if (it.kind === "benchmark") Object.assign(it, matchBenchmarks(it.text, it.links ?? [], snapshot.benchmarks));
+    if (it.kind === "benchmark") Object.assign(it, matchBenchmarks(fullText.get(it.id) ?? it.text, it.links ?? [], snapshot.benchmarks));
     if (swallowed.length) it.flagged = true;
     added.push(it);
     if (it.kind === "benchmark" && (it.source === "x" || !announced.has(`NEW_BENCHMARK ${it.text}`))) {

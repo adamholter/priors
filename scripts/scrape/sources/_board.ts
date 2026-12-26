@@ -9,6 +9,9 @@ export const effortOf = (word: string): string | undefined => {
   return EFFORTS[base] ?? base;
 };
 
+/** "Qwen 3.8 Max" alone names the model, so its last word is no effort ("Qwen 3.8 Max max" states one). */
+export const endsInName = (label: string) => /^qwen[\s-]*\d+(\.\d+)?[\s-]max$/i.test(label.trim());
+
 /** "Fable 5 (max) (with tools)" → label "Fable 5", effort "max", tools true. Unknown parentheticals stay in the label. */
 export function splitLabel(raw: string): { label: string; effort?: string; tools: boolean } {
   let rest = raw.replace(/&amp;/g, "&").replace(/\s+/g, " ").trim(), effort: string | undefined, tools = false;

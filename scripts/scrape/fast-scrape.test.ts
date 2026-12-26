@@ -365,6 +365,17 @@ describe("what a scrape leaves in the cache", () => {
     expect(st.sources.g.held).toBeUndefined();
     expect(recordScrape(st, "g", "g.ts", { result: one, inputs, unprobeable: [], ms: 1, at: T + 3, code: "c2" })).toMatchObject({ changed: true });
   });
+  it("a source that works again after failing reports what is new since its last good read, and a short read then is still held", () => {
+    const inputs: Input[] = [{ url: "https://a.test/d", hash: "h", bytes: 1 }], T = 1_800_000_000_000;
+    const failed = (id: string, res: ScrapeResult) => { const st = empty(); recordScrape(st, id, `${id}.ts`, { result: res, inputs, unprobeable: [], ms: 1, at: T }); Object.assign(st.sources[id], { ok: false, error: "503", fails: 4, failingSince: T + 1 }); return st; };
+    const back = failed("back", result(["A"]));
+    expect(recordScrape(back, "back", "back.ts", { result: result(["A", "B"]), inputs, unprobeable: [], ms: 1, at: T + 60_000 }).fresh.labels.map((x) => x.label)).toEqual(["B"]);
+    const two: ScrapeResult = { ...result(["A"]), benchmarks: [{ id: "b1", name: "b1" }, { id: "b2", name: "b2" }] as ScrapeResult["benchmarks"] };
+    const short = failed("short", two);
+    expect(recordScrape(short, "short", "short.ts", { result: { ...two, benchmarks: two.benchmarks.slice(0, 1) }, inputs, unprobeable: [], ms: 1, at: T + 60_000 })).toMatchObject({ held: ["b2"], statusChanged: true });
+    expect(short.sources.short).toMatchObject({ ok: true });
+    expect(short.sources.short.failingSince).toBeUndefined();
+  });
   it("what was learned about a source's probes holds for the code that read it then; other code starts clean", () => {
     const st = empty(), inputs: Input[] = [{ url: "https://a.test/d", hash: "h", bytes: 1 }];
     recordScrape(st, "t", "t.ts", { result: result(["A"]), inputs, unprobeable: [], ms: 1, at: 1, code: "c1" });

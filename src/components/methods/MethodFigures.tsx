@@ -146,7 +146,7 @@ export function RuleSpark({ id }: { id: Part["id"] }) {
     return <svg className="mth-spark" viewBox="0 0 64 24" aria-hidden="true"><path d={curve.line.map(([x, y], i) => `${i ? "L" : "M"}${f.sx(sc(x)).toFixed(1)} ${f.sy(y).toFixed(1)}`).join("")} /></svg>;
   }
   if (id === "saturation") return <svg className="mth-spark" viewBox="0 0 64 24" aria-hidden="true"><path d="M1 20H63" />{[4, 9, 15, 19, 24, 31, 35, 41].map((x, i) => <circle key={x} cx={x} cy={15 - (i % 3) * 3} r={1.7} />)}<path d="M41 6H63" strokeDasharray="2 2" /></svg>;
-  const bars = id === "testSet" ? [30, 50, 70, 100] : [40, 50, 55, 60, 85];
+  const bars = id === "testSet" ? [30, 50, 70, 100] : [40, 50, 55, 60, 70, 85];
   return <svg className="mth-spark mth-spark-bars" viewBox="0 0 64 24" aria-hidden="true">{bars.map((v, i) => <rect key={v} x={2 + i * (60 / bars.length)} width={60 / bars.length - 3} y={22 - v / 100 * 20} height={v / 100 * 20} />)}</svg>;
 }
 

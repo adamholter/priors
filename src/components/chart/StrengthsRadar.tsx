@@ -17,11 +17,12 @@ import { DARK_PALETTE, LIGHT_PALETTE, markColor, useChartPalette, useLabColor } 
 import { fitBars, fitRadar } from "./radar-shot";
 import { designSize, type EditorState } from "@/lib/export-editor";
 import { ChartShare } from "./ChartShare";
+import { hashAnchor } from "@/lib/hash-anchor";
 import { useChartExpand } from "./ChartExpand";
 import { radarHtml } from "./embed";
 import { Radar, RadarSwatch } from "./Radar";
 import { RadarModal } from "./RadarModal";
-import { formatValue, RADAR_MIN_AXES, type RadarModel, type RadarNorm } from "./radar-data";
+import { formatValue, medianShows, RADAR_MIN_AXES, type RadarModel, type RadarNorm } from "./radar-data";
 import { BARS_TOP, CATEGORY_SPOKE, DEFAULT_RADAR, effortName, RADAR_ANCHOR, RADAR_NORMS, RADAR_PALETTES, RADAR_TOP_LABS, radarEffortRows, radarEfforts, radarModelsFor, radarParams, radarRows, radarSeries, radarSvg, readRadarParams, selectedModels, type RadarColors, type RadarCompare, type RadarEffort, type RadarSeries, type RadarSettings, type RadarSpokes, type RadarView } from "./radar-view";
 import styles from "./ChartSettings.module.css";
 import "./radar.css";
@@ -35,7 +36,7 @@ export const radarReady = (benchmarks: IndexResult["benchmarks"]) => benchmarks.
 function linkedHere(anchor: string) {
   if (typeof window === "undefined") return false;
   const url = new URL(window.location.href);
-  return decodeURIComponent(url.hash.slice(1)) === anchor || url.searchParams.get("c") === anchor;
+  return hashAnchor(url.hash) === anchor || url.searchParams.get("c") === anchor;
 }
 
 /**
@@ -75,7 +76,7 @@ export function StrengthsRadar({ ranked, benchmarks, labs, snapshot, config, anc
   const byCategory = spokes === "categories", noun = byCategory ? "categories" : "benchmarks";
   const byId = useMemo(() => new Map(models.map((m) => [m.id, m])), [models]);
   // On the Range scale a field median below every model drawn is off the bottom of each spoke: nothing to draw or to name.
-  const medianOn = median.some((p) => (p.r ?? 0) > 0.03);
+  const medianOn = medianShows(median);
   const labOf = useMemo(() => new Map(labs.map((l) => [l.id, l])), [labs]);
   const colorOfLab = useCallback((m: RadarModel) => labColor(m.labId, labOf.get(m.labId)?.color), [labColor, labOf]);
   const slotOf = useCallback((id: string) => settings.models ? slots[id] ?? 0 : selected.indexOf(id), [settings.models, slots, selected]);
@@ -112,7 +113,7 @@ export function StrengthsRadar({ ranked, benchmarks, labs, snapshot, config, anc
   };
   const title = `Strengths · ${config.name}`;
   const meta = new Map(models.map((m) => [m.id, { rank: m.rank, score: m.score }]));
-  const staticSvg = (dark: boolean) => radarSvg({ axes, norm, meta, pal: RADAR_PALETTES[dark ? "dark" : "light"], ghost: showMedian ? median : undefined,
+  const staticSvg = (dark: boolean) => radarSvg({ axes, norm, meta, pal: RADAR_PALETTES[dark ? "dark" : "light"], ghost: showMedian && medianOn ? median : undefined,
     series: seriesFor(dark, (id) => markColor(labOf.get(id)?.color, dark ? DARK_PALETTE : LIGHT_PALETTE, id)) });
   /** The picture in the screenshot editor: the radar or the bar sheet, drawn for the editor's room in its theme. */
   const picture = (width: number, height: number, p: ReturnType<typeof useChartPalette>) => {

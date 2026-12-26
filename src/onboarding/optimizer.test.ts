@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../data/types";
 import { computeIndex, mixScorer } from "../engine";
+import { loadSnapshot } from "../data/load";
+import { FINISHED_DAY } from "../data/finished-day";
+import { FOCUSES } from "./focus";
 import { candidateIds, fitPriors, fitScore, selectedPairAgreement } from "./optimizer";
 
 function snapshot(): Snapshot {
@@ -23,6 +26,10 @@ function snapshot(): Snapshot {
 }
 
 describe("candidateIds", () => {
+  it("starts every focus from tests that are still in the data", async () => {
+    const ids = new Set((await loadSnapshot(FINISHED_DAY))!.benchmarks.map((b) => b.id));
+    expect(FOCUSES.flatMap((f) => Object.keys(f.starter)).filter((id) => !ids.has(id))).toEqual([]);
+  });
   it("lists only the tests the search can use for the lineup, so the search panel does not draw the rest", async () => {
     expect(candidateIds(snapshot(), ["a", "b", "c", "d"])).toEqual(["deepswe-1.1", "reverse"]);
     const result = await fitPriors(snapshot(), ["a", "b", "c", "d"], () => {});

@@ -96,7 +96,7 @@ export function parseRampAccountingBench(js: string): ScrapeResult {
   if (!rows.length) throw new Error("Ramp Accounting Bench: no usable rows");
   return {
     benchmarks: [{
-      id: "ramp-accounting-bench", name: "Ramp Accounting Bench", sourceId: "ramp-accounting-bench", url: SITE, lastUpdated: updated,
+      id: "ramp-accounting-bench", name: "Ramp Accounting Bench", sourceId: "ramp-accounting-bench", url: SITE, lastUpdated: updated?.slice(0, 10),
       description: `Long-horizon accounting work across realistic financial systems: ${tasks ?? 137} tasks, ${attempts ?? 3} attempts each in one shared agent harness${harness ? ` (${harness})` : ""}, graded by ${judge ?? "an LLM judge"} against per-task criteria. All models ran at high reasoning effort. Value is the mean share of criteria met across the three attempts. Cost is per attempt.`,
       normalization: { kind: "linear", min: 0, max: 100 },
       unit: "percent", higherIsBetter: true, category: "agentic", eligibleForDefault: false, defaultWeight: 0,

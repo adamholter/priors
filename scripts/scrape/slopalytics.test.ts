@@ -40,6 +40,11 @@ describe("Slopalytics T3 Code usage", () => {
     const r = await source.scrape({ fetchJson: async () => ({ ...payload, models }) } as unknown as Parameters<typeof source.scrape>[0]);
     expect(usage(r).map((x) => [x.modelLabel, x.value])).toEqual([["GPT-6 Astra", 30], ["Opus 5.5", 20], ["Gemini 4 Neon", 20]]);
   });
+  it("keeps the busier spelling's per-turn figures when one model has two names", async () => {
+    const models = [...payload.models, { day: "2026-09-03", harness: "codex", model: "gpt-6-astra", turns: 10 }];
+    const r = await source.scrape({ fetchJson: async () => ({ ...payload, models }) } as unknown as Parameters<typeof source.scrape>[0]);
+    expect(usage(r)[0]).toMatchObject({ modelLabel: "GPT-6 Astra", details: { minutesPerCompletedTurn: 2, estimatedUsdPerTurn: 3 } });
+  });
   it("rejects an unexpected payload", async () => {
     await expect(source.scrape({ fetchJson: async () => ({ schemaVersion: 9, models: [] }) } as unknown as Parameters<typeof source.scrape>[0])).rejects.toThrow();
   });

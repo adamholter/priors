@@ -51,6 +51,8 @@ export async function POST(req: Request) {
   if (!config || !Object.keys(config.weights).length) return Response.json({ error: "Invalid index." }, { status: 400 });
 
   const encoder = new TextEncoder();
+  // The day the open reservation came from: a call that ends after midnight UTC settles there. One call runs at a time. (Older functions answer `true`.)
+  let day: string | undefined;
   const stream = new ReadableStream({
     async start(controller) {
       const emit = (e: AgentEvent) => controller.enqueue(encoder.encode(JSON.stringify(e) + "\n"));
@@ -60,8 +62,8 @@ export async function POST(req: Request) {
           // Provider and model only: shows in Vercel's logs which route answered and when a request fell back.
           onRoute: (r) => console.info(`assistant route: ${r.provider} ${r.model}`), referer: new URL(req.url).origin, emit,
           budget: {
-            reserve: (estimateUsd, pool) => convex.mutation(api.agentBudget.reserve, { secret, estimateUsd, pool }),
-            settle: async (estimateUsd, actualUsd, pool) => { await convex.mutation(api.agentBudget.settle, { secret, userId, estimateUsd, actualUsd, pool }); },
+            reserve: async (estimateUsd, pool) => { const held = await convex.mutation(api.agentBudget.reserve, { secret, estimateUsd, pool }); day = typeof held === "string" ? held : undefined; return !!held; },
+            settle: async (estimateUsd, actualUsd, pool) => { await convex.mutation(api.agentBudget.settle, { secret, userId, estimateUsd, actualUsd, pool, ...(day ? { day } : {}) }); },
           },
         });
       } catch {

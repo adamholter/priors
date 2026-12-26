@@ -160,7 +160,9 @@ const COMPACT = new Intl.NumberFormat("en", { notation: "compact", maximumFracti
 /** A phone's x axis has no room for a bare count with six or more digits ("100,000,000" ran into "1,000,000,000"): it reads 100M. */
 const tickText = (text: string, v: number, narrow?: boolean) => (narrow && /^[\d,]{6,}$/.test(text) ? COMPACT.format(v) : text);
 
-export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", scale = "linear", formatX, formatValue, view, pal, narrow, tight, hasTitle = false, tooltipExtra, width, height, dots, highlight, fallen, onLabel, originalLabels, axis = INDEX_SCORE_AXIS, zoom, nameLimit, nameStats, nameGrid }: {
+export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", scale = "linear", formatX, formatValue, view, pal, narrow, tight, hasTitle = false, tooltipExtra, width, height, dots, highlight, fallen, onLabel, originalLabels, axis = INDEX_SCORE_AXIS, zoom, nameLimit, nameStats, nameGrid, measure }: {
+  /** A name's width where there is no canvas to measure it (link cards), so they place names as the page does. */
+  measure?: (text: string, px: number) => number;
   /** How many names the page shows, from the slider (`view.density`) and how many fit; undefined shows all that fit. */
   nameLimit?: number;
   /** The label layout writes here how many names had room. */
@@ -289,7 +291,7 @@ export function scatterOption({ pts, labs, better, xName, xShort, xUnit = "", sc
       type: "scatter", id: "marks", z: 5,
       data: marks,
       label: { ...markLabel(pal), fontSize: (narrow ? 10.5 : 11.5) * fontScale },
-      labelLayout: scatterLabelLayout(width ?? (() => undefined), height ?? (() => undefined), visible, line, marks.map((_, i) => fontOf(i)), onLabel && ((i, at) => onLabel(marks[i].id, at)), pins, originalLabels && ((i) => originalLabels.get(marks[i].id)), anchors && { anchors, font: pal.fonts?.sans ?? SANS_STATIC, ...(page ? { limit: share < 1 ? nameLimit : undefined, stats: nameStats, key: nameGrid && { rows: Math.min(8, new Set(pts.map((p) => p.r.model.labId)).size), grid: nameGrid } } : {}) }, (narrow ? 38 : 48) * t),
+      labelLayout: scatterLabelLayout(width ?? (() => undefined), height ?? (() => undefined), visible, line, marks.map((_, i) => fontOf(i)), onLabel && ((i, at) => onLabel(marks[i].id, at)), pins, originalLabels && ((i) => originalLabels.get(marks[i].id)), anchors && { anchors, font: pal.fonts?.sans ?? SANS_STATIC, measure, ...(page ? { limit: share < 1 ? nameLimit : undefined, stats: nameStats, key: nameGrid && { rows: Math.min(8, new Set(pts.map((p) => p.r.model.labId)).size), grid: nameGrid } } : {}) }, (narrow ? 38 : 48) * t),
       emphasis: { scale: 1.4, label: { show: true, fontWeight: 600, formatter: "{b}" } },
       clip: true, universalTransition: { enabled: false },
       // AA-style themes shade the better corner: better-than-median metric and above-median score.

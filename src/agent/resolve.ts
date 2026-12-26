@@ -1,6 +1,7 @@
 /** Name resolution for the assistant: loose model and benchmark names to snapshot ids. */
 import type { Snapshot } from "../data/types";
 import { EFFORT_ORDER } from "../data/types";
+import { resolveBenchmark as siteBenchmark } from "../lib/benchmark-slug";
 
 export const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9.]+/g, " ").trim();
 /**
@@ -43,17 +44,24 @@ function closestModel(models: Snapshot["models"], name: string): string | null {
 
 /**
  * A benchmark by id or name, then by partial name. A partial name prefers the user's mix, then the
- * newest version of a family ("DeepSWE" is DeepSWE v1.1, not v1), then the shortest name.
+ * name the text starts a word of ("ITBench" is not VisitBench), the shortest name without its version number, and
+ * the newest version ("DeepSWE" is DeepSWE v1.1, not v1).
  */
 export function resolveBenchmark(snapshot: Snapshot, name: string, inMix?: Record<string, number>): string | null {
   const n = norm(name);
+  if (!n) return null;
   const b = snapshot.benchmarks;
   const exact = b.find((x) => x.id === name) ?? b.find((x) => norm(x.name) === n || norm(x.shortName ?? "") === n || norm(x.id) === n);
   if (exact) return exact.id;
+  // A retired Artificial Analysis index version is the latest one, as its page address is.
+  const index = /^aa intelligence index( v[\d.]+)?$/.test(n) && siteBenchmark(b, n.replace(/ /g, "-"));
+  if (index) return index.benchmark.id;
   const mixed = (id: string) => (inMix?.[id] ? 1 : 0);
-  const family = (x: string, y: string) => norm(x).startsWith(norm(y)) || norm(y).startsWith(norm(x));
-  return b.filter((x) => norm(x.name).includes(n) || norm(x.shortName ?? "").includes(n) || norm(x.id).includes(n))
-    .sort((x, y) => mixed(y.id) - mixed(x.id) || (family(x.name, y.name) ? y.name.localeCompare(x.name, undefined, { numeric: true }) : x.name.length - y.name.length))[0]?.id ?? null;
+  // One family: the same name apart from its version number.
+  const stem = (x: string) => norm(x).replace(/\bv?\d+(\.\d+)*\b/g, "").replace(/\s+/g, " ").trim();
+  const hits = b.filter((x) => norm(x.name).includes(n) || norm(x.shortName ?? "").includes(n) || norm(x.id).includes(n)), stems = hits.map((x) => stem(x.name));
+  const midWord = (x: Snapshot["benchmarks"][number]) => ([x.name, x.shortName ?? "", x.id].some((t) => ` ${norm(t)}`.includes(` ${n}`)) ? 0 : 1);
+  return hits.sort((x, y) => mixed(y.id) - mixed(x.id) || midWord(x) - midWord(y) || stem(x.name).length - stem(y.name).length || stems.indexOf(stem(x.name)) - stems.indexOf(stem(y.name)) || y.name.localeCompare(x.name, undefined, { numeric: true }))[0]?.id ?? null;
 }
 
 
@@ -74,6 +82,8 @@ export function resolveVariant(snapshot: Snapshot, name: string, rankOf?: Map<st
 }
 
 export const EFFORTS = [...EFFORT_ORDER, "default"] as const;
+/** An effort by name ("extra high", "x-high", "no reasoning"); null for a word that isn't one. */
+export const resolveEffort = (word: string): string | null => { const n = norm(word); return EFFORT_WORDS[n] ?? (EFFORTS as readonly string[]).find((e) => e === n) ?? null; };
 
 /** Product names people use for a lab's models. */
 const LAB_WORDS: Record<string, string> = { claude: "anthropic", gpt: "openai", chatgpt: "openai", codex: "openai", gemini: "google", grok: "xai", llama: "meta", muse: "meta", qwen: "alibaba", kimi: "moonshot", glm: "zhipu", mimo: "xiaomi" };

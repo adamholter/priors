@@ -30,22 +30,25 @@ export function indexExtensions(index: string): { dir: string; label: string; da
   return rows.map((m) => ({ label: m[1], dir: m[2], date: m[3] }));
 }
 
-/** Index rows: label → evaluated date, for every model the index lists. */
-function indexDates(index: string): Map<string, string> {
-  const out = new Map<string, string>();
-  for (const m of index.matchAll(/^\|\s*\[([^\]]+)\]\([^)]+\)\s*\|\s*([\d.]+)\s*±\s*[\d.]+\s*\|[^|]*\|\s*(\d{4}-\d{2}-\d{2})\s*\|/gm)) out.set(m[1], m[3]);
+/** Index rows: label → mean, for every model the index lists. */
+function indexMeans(index: string): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const m of index.matchAll(/^\|\s*\[([^\]]+)\]\([^)]+\)\s*\|\s*([\d.]+)\s*±\s*[\d.]+\s*\|[^|]*\|\s*(\d{4}-\d{2}-\d{2})\s*\|/gm)) out.set(m[1], Number(m[2]));
   return out;
 }
 
 export function parsePolytopia(files: PolytopiaFiles): { rows: RawRow[]; benchmark: Benchmark } {
-  const dates = indexDates(files.index);
-  if (dates.size < 5) fail(`only ${dates.size} rows in INDEX.md`);
+  const means = indexMeans(files.index);
+  if (means.size < 5) fail(`only ${means.size} rows in INDEX.md`);
   const byId = new Map<string, { m: PolytopiaModel; date: string }>();
   for (const m of files.campaign.models) byId.set(m.id, { m, date: files.campaign.date });
   for (const e of indexExtensions(files.index)) { const m = files.extensions[e.dir] ?? fail(`no article-model.json for ${e.dir}`); byId.set(m.id, { m, date: e.date }); }
   const models = [...byId.values()].sort((a, b) => b.m.mean - a.m.mean);
   // The index is the authors' own table: every model it lists must come out, at the same mean.
-  for (const [label] of dates) if (!models.some(({ m }) => m.label === label)) fail(`${label} is in INDEX.md but in no data file`);
+  for (const [label, mean] of means) {
+    const hit = models.find(({ m }) => m.label === label)?.m ?? fail(`${label} is in INDEX.md but in no data file`);
+    if (Math.abs(hit.mean - mean) > 0.0051) fail(`${label} is ${mean} in INDEX.md and ${hit.mean} in its data file`);
+  }
   const rows: RawRow[] = models.map(({ m, date }, i) => {
     if (!(m.trials.length >= 3) || !Number.isFinite(m.mean) || !Number.isFinite(m.sd)) fail(`unreadable model ${m.label}`);
     const se = m.sd / Math.sqrt(m.trials.length);

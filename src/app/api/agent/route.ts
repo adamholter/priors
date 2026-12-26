@@ -2,6 +2,7 @@ import { ConvexHttpClient } from "convex/browser";
 import { NextResponse } from "next/server";
 import { api } from "../../../../convex/_generated/api";
 import { importSchema } from "@/lib/import";
+import { applyFailure } from "@/mcp/index-ref";
 
 /**
  * Agent endpoint used by the Priors skill.
@@ -27,8 +28,8 @@ export async function POST(req: Request) {
     const result = await client.mutation(api.profiles.agentApply, { token, action, payload: body.payload });
     return NextResponse.json(result);
   } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
-    return NextResponse.json({ error: msg.replace(/^[\s\S]*Uncaught Error:\s*/, "").split("\n")[0] }, { status: /Invalid token/.test(msg) ? 401 : 400 });
+    const f = applyFailure(e);
+    return NextResponse.json({ error: f.message }, { status: f.status });
   }
 }
 

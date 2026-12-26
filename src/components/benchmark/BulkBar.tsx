@@ -32,7 +32,7 @@ export function BulkBar({ picked, found, onAll, onClose }: { picked: DirectoryIt
     <b role="status"><span className="num">{n}</span> selected</b>
     <button type="button" className="text-control" onClick={() => onAll(found.left > 0)}>{found.left > 0 ? `Select all ${found.total}` : "Clear"}</button>
     <span className="bench-bulk-acts">
-      <button type="button" className="btn-quiet" disabled={!n} aria-pressed={starred} onClick={star}><IconStar size={15} stroke={1.6} aria-hidden="true" /><span>{starred ? "Unstar" : "Star"}</span></button>
+      <button type="button" className="btn-quiet" disabled={!n || stars?.ready === false} aria-pressed={starred} onClick={star}><IconStar size={15} stroke={1.6} aria-hidden="true" /><span>{starred ? "Unstar" : "Star"}</span></button>
       <button type="button" className="btn-quiet" disabled={!n} onClick={copy}>{copied === key && n ? <IconCheck size={15} stroke={1.8} aria-hidden="true" /> : <IconLink size={15} stroke={1.6} aria-hidden="true" />}<span>{copied === key && n ? "Copied" : "Copy links"}</span></button>
       <button type="button" className="btn-quiet" disabled={!able} onClick={() => mixWith(picked, false)}><IconPlus size={15} stroke={1.8} aria-hidden="true" /><span>Add to mix</span></button>
       <button type="button" className="rank-btn" disabled={!able} onClick={() => mixWith(picked, true)}>Rank models by {n === 1 ? "it" : "these"}</button>

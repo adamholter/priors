@@ -15,6 +15,7 @@
  *    and kept Fable 5.2 at 80.0 after Scale listed it at 77.33.
  */
 import type { RawRow, ScrapeResult, Source } from "../../../src/data/types";
+import { endsInName } from "./_board";
 import { extractKeyed, rscText } from "./_rsc";
 
 /**
@@ -96,7 +97,7 @@ function rowsFromEntries(entries: Entry[], benchmarkId: string, page: string): R
     const raw = e.model.replace(/\*/g, "").replace(/\s+/g, " ").trim(); // "Opus 5 (Claude Code) xHigh"
     const harness = raw.match(/\(([^)]*)\)/)?.[1];
     // The effort is the last word ("Qwen 3.8 Max (mini-swe-agent) max": "Max" is the model's name, "max" its effort).
-    const bare = raw.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim(), last = bare.match(EFFORT);
+    const bare = raw.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim(), last = endsInName(bare) ? null : bare.match(EFFORT);
     const effort = last?.[1]?.toLowerCase();
     // Scale writes some versions with a "p" for the point ("Minimax M3p1 Flash" is MiniMax M3.1 Flash).
     const label = (last ? bare.slice(0, last.index) : bare).replace(/\b([A-Za-z]+\d+)p(\d+)\b/g, "$1.$2").trim();

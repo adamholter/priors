@@ -88,10 +88,11 @@ export function WeightsPanel({ snapshot, config: saved, onChange: save, onAdjust
   /** Rank on another cut of the same benchmark: it takes the weight (and the required or optional mark) of the one it replaces. */
   const swap = (from: string, to: string) => {
     if (from === to) return;
-    const w = config.weights[from];
-    const weights = Object.fromEntries(Object.entries(config.weights).map(([k, v]) => (k === from ? [to, w ?? v] : [k, v])));
-    const map = (l: string[]) => l.map((x) => (x === from ? to : x));
-    onChange({ ...config, weights, required: map(config.required), ...(config.optional ? { optional: map(config.optional) } : {}) });
+    // A version already in the mix takes the other's weight on top of its own.
+    const had = Math.max(0, config.weights[to] ?? 0);
+    const weights = Object.fromEntries(Object.entries(config.weights).filter(([k]) => k !== to).map(([k, v]) => (k === from ? [to, v + had] : [k, v])));
+    const map = (l: string[]) => [...new Set(l.map((x) => (x === from ? to : x)))], required = map(config.required);
+    onChange({ ...config, weights, required, ...(config.optional ? { optional: map(config.optional).filter((x) => !required.includes(x)) } : {}) });
     setRecent(to);
   };
   const gear = (b: Benchmark, mode: "swap" | "add") => { const f = families.get(b.id); return f ? <FamilyGear family={f} name={b.name} mode={mode} selected={f.options.map((o) => o.id).filter((id) => config.weights[id] > 0)} onPick={(id) => (mode === "swap" ? swap(b.id, id) : toggle(id))} /> : null; };

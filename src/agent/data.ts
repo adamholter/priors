@@ -115,7 +115,7 @@ export class DataView {
     } else {
       const labIds = labs?.length ? new Set(labs.map((l) => resolveLab(this.snapshot, l)).filter((x): x is string => !!x)) : null;
       const lab = new Map(this.snapshot.models.map((m) => [m.id, m.labId]));
-      if (labIds && !labIds.size) unknown.push(...labs!);
+      unknown.push(...(labs ?? []).filter((l) => !resolveLab(this.snapshot, l)));
       // A lab filter alone means all of that lab's ranked models (up to 40); top caps it.
       const pool = [...this.bestRank.keys()].filter((id) => (!labIds || labIds.has(lab.get(id) ?? "")) && wanted(id));
       available = pool.length;

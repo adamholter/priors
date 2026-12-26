@@ -9,6 +9,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writ
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
+import { SCORE_ESTIMATED } from "../../src/data/columns";
 import type { Benchmark, Snapshot } from "../../src/data/types";
 import { GOLDEN_DATE, goldenConfigs, goldenHistories, goldenJson, withVirtualClock } from "../../src/engine/golden-cases";
 
@@ -26,7 +27,7 @@ function trim(s: Snapshot, keepBench: Set<string>, keepModels: Set<string>): Sna
   const benchmarks = s.benchmarks.filter((b) => keepBench.has(b.id)).map((b): Benchmark => ({ ...b, description: "", url: "", components: undefined }));
   const observations = s.observations.filter((o) => keepBench.has(o.benchmarkId) && ids.has(o.variantId)).map((o) => {
     const keepDetails = o.benchmarkId === "subscription-token-price" || o.benchmarkId === "t3-usage-share" ? o.details : undefined;
-    return { ...o, details: keepDetails && { ...keepDetails, daily: undefined, dayTotals: undefined }, ci: undefined, sourceUrl: o.sourceUrl.slice(0, 40), note: /estimated/i.test(o.note ?? "") ? o.note : undefined, rank: undefined };
+    return { ...o, details: keepDetails && { ...keepDetails, daily: undefined, dayTotals: undefined }, ci: undefined, sourceUrl: o.sourceUrl.slice(0, 40), note: SCORE_ESTIMATED.test(o.note ?? "") ? o.note : undefined, rank: undefined };
   });
   return { ...s, models: s.models.filter((m) => keepModels.has(m.id)).map((m) => ({ ...m, aliases: [] })), variants, benchmarks, observations, labs: s.labs, series: [], sources: [], estimates: [] };
 }
