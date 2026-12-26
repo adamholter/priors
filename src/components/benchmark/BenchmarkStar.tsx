@@ -53,8 +53,8 @@ function SignedIn({ children }: { children: ReactNode }) {
   return <StarsContext.Provider value={value}>{children}</StarsContext.Provider>;
 }
 
-/** The visitor's stars, for a control that sets many at once. Null when signed out. */
-export const useStarMany = () => { const s = useContext(StarsContext); return s?.ready ? s : null; };
+/** The visitor's stars, for a control that sets many at once. Null when signed out; not `ready` while they load. */
+export const useStarMany = () => useContext(StarsContext);
 
 /**
  * `count` is what the server counted when the page was made; the visitor's own click moves it by one right away.

@@ -32,8 +32,8 @@ function Inner({ indices, canPublish }: { indices: IndexConfig[]; canPublish: bo
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [knownHandle, setKnownHandle] = useState("");
-  useEffect(() => { const id = requestAnimationFrame(() => setKnownHandle(localStorage.getItem("priors:handle") ?? "")); return () => cancelAnimationFrame(id); }, []);
-  useEffect(() => { if (mine?.handle) localStorage.setItem("priors:handle", mine.handle); }, [mine?.handle]);
+  useEffect(() => { const id = requestAnimationFrame(() => { try { setKnownHandle(localStorage.getItem("priors:handle") ?? ""); } catch { /* storage blocked */ } }); return () => cancelAnimationFrame(id); }, []);
+  useEffect(() => { if (mine?.handle) try { localStorage.setItem("priors:handle", mine.handle); } catch { /* storage blocked or full */ } }, [mine?.handle]);
   const stash = () => stashForPublish(indices);
   // Holds the button's place while the account loads, so the one-row header neither jumps nor overflows.
   if (!isLoaded) return <span className="btn-quiet invisible" aria-hidden="true">Sign in</span>;

@@ -1,5 +1,6 @@
 "use client";
 import { costChart } from "@/lib/metrics";
+import { fmtValue } from "@/lib/bench-value";
 import type { Snapshot } from "@/data/types";
 import { scoringLabel, type IndexResult, type RankedVariant } from "@/engine";
 import Link from "next/link";
@@ -38,7 +39,7 @@ export function ModelDetail({ r, snapshot, result, onClose }: { r: RankedVariant
                 <span className="block">{b.name}</span>
                 {note && <span className="md-detail-note">{note}{v.evidence?.length ? <details><summary>from {v.evidence.length} benchmark{v.evidence.length === 1 ? "" : "s"}</summary><span>{v.evidence.map((id) => benches.get(id)?.name ?? id).join(", ")}</span></details> : null}</span>}
               </span>
-              <span className="num text-right text-ink-2">{!v.estimated && v.raw != null ? fmt(v.raw, b.unit) : "est."}</span>
+              <span className="num text-right text-ink-2">{!v.estimated && v.raw != null ? fmtValue(b.unit, v.raw) : "est."}</span>
               <span className="md-detail-bar"><i style={{ width: `${Math.max(0, Math.min(100, v.value))}%` }} /><b className="num">{v.value.toFixed(1)}</b></span>
               <span className="num text-right text-ink-2">{share.toFixed(0)}%</span>
             </div>;
@@ -56,16 +57,10 @@ export function ModelDetail({ r, snapshot, result, onClose }: { r: RankedVariant
           {r.speed && <div className="flex justify-between"><span className="text-grey">Output speed</span><span className="num">{Math.round(r.speed)} tok/s</span></div>}
           <div className="flex justify-between"><span className="text-grey">Pareto frontier</span><span>{r.onFrontier ? "yes" : "no"}</span></div>
           {r.variant.sourceModel?.metadata && <details className="mt-2"><summary className="disclosure disclosure-inline cap">Source model metadata</summary><pre className="text-[11px] whitespace-pre-wrap break-all mt-2">{JSON.stringify(r.variant.sourceModel.metadata, null, 2)}</pre></details>}
-          {siblings.length > 0 && <div className="mt-2"><div className="cap mb-1">other efforts</div>{siblings.map((s) => <div key={s.variant.id} className="flex justify-between"><span>{s.variant.effort}</span><span className="num">{s.score.toFixed(1)}{s.costUsd != null && <span className="text-grey"> · ${s.costUsd.toFixed(2)}</span>}</span></div>)}</div>}
+          {siblings.length > 0 && <div className="mt-2"><div className="cap mb-1">other efforts</div>{siblings.map((s) => <div key={s.variant.id} className="flex justify-between"><span>{s.variant.effort}</span><span className="num">{s.score.toFixed(1)}{s.costUsd != null && <span className="text-grey"> · {costChart.formatX(s.costUsd)}</span>}</span></div>)}</div>}
         </div>
       </div>
     </div>
   );
 }
 
-function fmt(v: number, unit: string) {
-  if (unit === "percent") return `${v.toFixed(1)}%`;
-  if (unit === "usd") return `$${v.toFixed(2)}`;
-  if (unit === "elo") return v.toFixed(0);
-  return v.toFixed(1);
-}

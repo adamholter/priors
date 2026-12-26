@@ -147,10 +147,11 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
   const [editing, setEditing] = useState(false);
   // The editor autosaves what it shows, so a page opened through a link's overrides (hl, hv) must not turn editing on in place:
   // it reloads through the server path that ignores them (the saved page), keeping the tab.
-  const toggleEditing = () => {
+  const toggleEditing = () => switchEditing(false);
+  const switchEditing = (openDrawer: boolean) => {
     if (!editing && (linkedView || linkedHighlight)) {
       const tabParam = active && active !== p.indices[0] ? `&hi=${encodeURIComponent(tabKey(p.indices, active))}` : "";
-      window.location.assign(`/${p.handle}?edit=1${tabParam}`);
+      window.location.assign(`/${p.handle}?edit=1${openDrawer ? "&settings=1" : ""}${tabParam}`);
       return;
     }
     if (editing) setSavedPage(p); else setP(savedPage);
@@ -184,10 +185,14 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
     });
     return () => cancelAnimationFrame(id);
   }, [p.handle, p.displayName, viaNames, topIds]);
-  useEffect(() => { if (edit && isOwner) { const id = requestAnimationFrame(() => setEditing(true)); return () => cancelAnimationFrame(id); } }, [edit, isOwner]);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  useEffect(() => { if (edit && isOwner) { const id = requestAnimationFrame(() => {
+    setEditing(true);
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("settings")) { setSettingsOpen(true); url.searchParams.delete("settings"); window.history.replaceState(null, "", url.toString()); }
+  }); return () => cancelAnimationFrame(id); } }, [edit, isOwner]);
   // The owner's gear: page settings live in the editor's drawer, so it starts editing and opens it (through the same reload a linked view needs).
-  const openSettings = () => { if (!editing) toggleEditing(); setSettingsOpen(true); };
+  const openSettings = () => { if (!editing) switchEditing(true); setSettingsOpen(true); };
   const [saveState, setSaveState] = useState<SaveState>("saved");
   // An edit: the page before it goes on the undo list. Edits write their own field on the page as it is now, so one that arrives before the last is drawn does not undo it.
   const change = useCallback((edit: (now: Profile) => Profile) => setPage((s) => ({ p: edit(s.p), history: [...s.history.slice(-49), s.p] })), []);
@@ -234,7 +239,7 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
           const r = idx ? results.get(idx.id) : undefined;
           const title = s.title ?? defaultTitle(s, idx?.name, effectiveBasis(idx?.costBasis, hasSubscriptionPrices(snapshot)) === "subscription");
           if (s.kind === "text") return <section key={s.id} className="max-w-[68ch]">{(s.title || editing) && heading(s, "Title (optional)", "text-[21px] sm:text-[24px] mb-3")}{editing ? <InlineText editing multiline label="Text" value={s.body ?? ""} placeholder="Write something." className="text-[15.5px] leading-[1.7] w-full" onChange={(body) => patchSection(s.id, { body })} /> : <p className="text-[15.5px] leading-[1.7] text-ink-2 whitespace-pre-wrap">{s.body}</p>}</section>;
-          if (s.kind === "links") return <section key={s.id}>{heading(s, title, "text-[21px] sm:text-[24px] mb-3")}{editing ? <InlineText editing multiline label="Links, one per line: label then URL" value={(s.links ?? []).map((l) => `${l.label} ${l.url}`).join("\n")} placeholder="My blog https://example.com" className="text-[14px] w-full" onChange={(v) => patchSection(s.id, { links: parseLinks(v) })} /> : <ul className="grid gap-1.5 text-[14px]">{s.links?.map((l) => <li key={l.url}><a href={l.url} target="_blank" rel="noreferrer" style={{ color: accent }}>{l.label}</a></li>)}</ul>}</section>;
+          if (s.kind === "links") return <section key={s.id}>{heading(s, title, "text-[21px] sm:text-[24px] mb-3")}{editing ? <LinksField links={s.links ?? []} onChange={(links) => patchSection(s.id, { links })} /> : <ul className="grid gap-1.5 text-[14px]">{s.links?.map((l) => <li key={l.url}><a href={l.url} target="_blank" rel="noreferrer" style={{ color: accent }}>{l.label}</a></li>)}</ul>}</section>;
           if (s.kind === "benchmark") return (s.benchmarkId || editing) ? <section key={s.id} className="chart-panel min-w-0 max-w-[1100px]">{heading(s, title, "text-[21px] sm:text-[24px] mb-3")}{editing && <select className="inp mb-3" aria-label="Benchmark" value={s.benchmarkId ?? ""} onChange={(e) => patchSection(s.id, { benchmarkId: e.target.value || undefined })}><option value="">Choose a benchmark</option>{snapshot.benchmarks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>}{s.benchmarkId && <BenchmarkTable snapshot={snapshot} benchmarkId={s.benchmarkId} />}</section> : null;
           if (!idx || !r) return null;
           const rankingMode = chartVariantMode(idx, "ranking"), paretoMode = chartVariantMode(idx, "pareto");
@@ -503,6 +508,13 @@ function defaultTitle(s: Section, indexName?: string, subscription = false) {
 function WithView({ id, owner, onOwner, children }: { id: string; owner?: OwnerView; onOwner?: (v: OwnerView) => void; children: (view: ScatterView, setView: (v: ScatterView) => void) => ReactNode }) {
   const [view, setView] = useScatterView(`page-${id}`, "scatter", true, owner, onOwner ? (v) => onOwner(toOwnerView(v)) : undefined);
   return <>{children(view, setView)}</>;
+}
+
+const linkLines = (links: { label: string; url: string }[]) => links.map((l) => `${l.label} ${l.url}`).join("\n");
+/** The links as text. What was typed stays as typed while it still reads as these links; anything else (an undo) shows the links themselves. */
+function LinksField({ links, onChange }: { links: { label: string; url: string }[]; onChange: (links: { label: string; url: string }[]) => void }) {
+  const [typed, setTyped] = useState(""), saved = linkLines(links);
+  return <InlineText editing multiline label="Links, one per line: label then URL" value={linkLines(parseLinks(typed)) === saved ? typed : saved} placeholder="My blog https://example.com" className="text-[14px] w-full" onChange={(v) => { setTyped(v); onChange(parseLinks(v)); }} />;
 }
 
 /** "Label URL" per line; a bare URL is its own label. */

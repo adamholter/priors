@@ -66,7 +66,7 @@ export function AdminPanel({ data, benchmarks, site }: { data: Data; benchmarks:
     {error && <p role="alert" className="admin-bad">{error}</p>}
     {tab === "claims" && <section className="grid gap-5">
       {open.length ? open.map((c) => <ClaimCard key={c.id} c={c} name={nameOf(c.benchmarkId)} site={benchmarks.find((b) => b.id === c.benchmarkId)?.url} send={send} />) : <p className="text-ink-2">No open claims.</p>}
-      {closed.length > 0 && <ul className="admin-list">{closed.map((c) => <li key={c.id}><Link href={benchmarkPath(c.benchmarkId) as "/"}>{nameOf(c.benchmarkId)}</Link><span className="text-ink-2">{c.sentBy ? `mypriors.com/${c.sentBy}` : c.contact}</span><span className={c.outcome === "declined" ? "text-grey" : ""}>{c.outcome ?? "closed"}</span><When t={c.createdAt} /></li>)}</ul>}
+      {closed.length > 0 && <ul className="admin-list">{closed.map((c) => <li key={c.id}><Link href={benchmarkPath(c.benchmarkId) as "/"}>{nameOf(c.benchmarkId)}</Link><span className="text-ink-2">{c.sentBy ? `mypriors.com/${c.sentBy}` : c.contact}</span><span className={c.outcome === "declined" ? "text-grey" : ""}>{c.text === "access removed" ? c.text : c.outcome ?? "closed"}</span><When t={c.createdAt} /></li>)}</ul>}
     </section>}
     {tab === "creators" && <Creators data={data} benchmarks={benchmarks} nameOf={nameOf} send={send} />}
     {tab === "requests" && <ul className="grid gap-4">{data.requests.length ? data.requests.map((r) => <li key={r.id} className={`admin-card ${r.status === "done" ? "is-done" : ""}`}>

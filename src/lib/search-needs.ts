@@ -54,6 +54,8 @@ const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "
 const MONTH = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
 const FILLER = /^(?:a|an|the|ai|llms?|models?|that|which|is|are|was|for|with|and|but|or|of|at|in|on|to|me|my|show|find|give|list|what|whats|who|i|need|want|get|all|any|per|task|tasks|released|from|by|made|weights?|than|priced?|cost|costs|costing|score|scores|scoring|tokens?|speed|something|one|ones|good|great|really|very|most|do|does|can|it|its|their|out|there|now|today|please)$/;
 
+const OPEN = /(?:open[ -]?(?:source|weights?|models?)|open|downloadable|self.?hosted|local)(?!\w)/y, CLOSED = /(?:closed(?:[ -]?(?:source|weights?|models?))?|proprietary)(?!\w)/y;
+
 /** What a comparison word holds a model against, and which side of it to keep. */
 const THAN: [RegExp, Metric, "max" | "min"][] = [
   [/(?:cheaper|less expensive)(?!\w)/y, "cost", "max"], [/(?:more expensive|pricier)(?!\w)/y, "cost", "min"],
@@ -169,18 +171,31 @@ export function readNeed(query: string, models: SearchModel[], labs: SearchLab[]
     bound(metric, op, v ?? (op === "max" ? -Infinity : Infinity), true);
   };
   const UNIT = "\\s*(tok(?:ens?)?(?:\\/s| per second| a second)?|t\\/s|tps|b(?:illion)?(?!\\w)|cents?|c(?!\\w)|¢|\\$|dollars?|bucks|usd)?";
-  const MAX = new RegExp(`(?:under|below|less than|at most|no more than|up to|max|within|<=?)\\s*(\\$)?\\s*(\\d*\\.?\\d+)${UNIT}(?:\\s*(?:a|per) task)?(?![\\w.])`, "y");
-  const MIN = new RegExp(`(?:above|over|more than|at least|min|from|>=?)\\s*(\\$)?\\s*(\\d*\\.?\\d+)${UNIT}(?![\\w.])`, "y");
+  const NUM = "(\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d*\\.?\\d+)", num = (s: string) => Number(s.replace(/,/g, ""));
+  const MAX = new RegExp(`(?:under|below|less than|at most|no more than|up to|max|within|<=?)\\s*(\\$)?\\s*${NUM}${UNIT}(?:\\s*(?:a|per) task)?(?![\\w.])`, "y");
+  const MIN = new RegExp(`(?:above|over|more than|at least|min|from|>=?)\\s*(\\$)?\\s*${NUM}${UNIT}(?![\\w.])`, "y");
 
-  const NUMBER = new RegExp(`\\s+than\\s+\\$?(\\d*\\.?\\d+)${UNIT}(?![\\w.])`, "y");
+  const NUMBER = new RegExp(`\\s+than\\s+\\$?${NUM}${UNIT}(?![\\w.])`, "y");
+  // "from 2026", "newer than March": a day, not an amount or a model.
+  const YEAR = /(?:released |new |out )?(since|after|from|before|until|in)\s+(20\d\d)(?![\w.,]|\s*(?:tok|t\/s|tps|b\b))/y, THAN_DATE = new RegExp(`\\s+than\\s+(?:${MONTH}(?:\\s+(20\\d\\d))?|(20\\d\\d))(?![\\w.])`, "y");
+  /** The first day of a month or a year, and of the one after it. A month with no year is its latest. */
+  const period = (month: string | undefined, year: string | undefined): [number, number] => {
+    if (!month) return [Number(year) * 1e4 + 101, (Number(year) + 1) * 1e4 + 101];
+    const m = MONTHS.indexOf(month.slice(0, 3)), d = new Date(now), y = year ? Number(year) : d.getUTCFullYear() - (m > d.getUTCMonth() ? 1 : 0);
+    return [iso(Date.UTC(y, m, 1)), iso(Date.UTC(y, m + 1, 1))];
+  };
+  const dated = (word: string, [start, next]: [number, number]) => {
+    if (/before|until/.test(word)) bound("date", "max", start, true); else { bound("date", "min", word === "after" ? next : start); if (word === "in") bound("date", "max", next, true); }
+  };
 
   scan: while (at < q.length) {
     const gap = /[\s,;?!.()]+/y; gap.lastIndex = at;
     const skipped = gap.exec(q);
     if (skipped) { at += skipped[0].length; continue; }
     let m: RegExpExecArray | null;
-    if ((m = take(MAX))) { amount(Number(m[2]), m[3], !!m[1], "max"); continue; }
-    if ((m = take(MIN))) { amount(Number(m[2]), m[3], !!m[1], "min"); continue; }
+    if ((m = take(YEAR))) { dated(m[1], period(undefined, m[2])); continue; }
+    if ((m = take(MAX))) { amount(num(m[2]), m[3], !!m[1], "max"); continue; }
+    if ((m = take(MIN))) { amount(num(m[2]), m[3], !!m[1], "min"); continue; }
     if ((m = take(/\$(\d*\.?\d+)\s*(?:or less|or under|max|tops)?(?![\w.])/y))) { bound("cost", "max", Number(m[1])); continue; }
     if ((m = take(/(\d+(?:\.\d+)?)\s*(?:\+|or (?:more|higher|better|above))(?!\w)/y))) { bound(Number(m[1]) > 100 ? "speed" : "score", "min", Number(m[1])); continue; }
 
@@ -202,7 +217,8 @@ export function readNeed(query: string, models: SearchModel[], labs: SearchLab[]
       const start = at;
       if (!take(re)) continue;
       // A number, not a name: "smaller than 100b", "cheaper than $0.10".
-      if ((m = take(NUMBER))) { const n = Number(m[1]); bound(metric, op, /^c/.test(m[2] ?? "") ? n / 100 : n, true); spans.splice(-2, 2, { start, end: spans.at(-1)!.end }); continue scan; }
+      if (metric === "date" && (m = take(THAN_DATE))) { dated(op === "min" ? "after" : "before", period(m[1], m[2] ?? m[3])); spans.splice(-2, 2, { start, end: spans.at(-1)!.end }); continue scan; }
+      if ((m = take(NUMBER))) { const n = num(m[1]); bound(metric, op, /^[c¢]/.test(m[2] ?? "") ? n / 100 : n, true); spans.splice(-2, 2, { start, end: spans.at(-1)!.end }); continue scan; }
       const than = /\s+(?:than\s+)?/y; than.lastIndex = at;
       const t = than.exec(q), ref = t && (/than/.test(t[0]) || /^beat/.test(q.slice(start, at))) ? modelAt(q, than.lastIndex, models) : undefined;
       if (ref) { versus(metric, op, ref.model); at = ref.end; } else { if (t && /than/.test(t[0])) at = than.lastIndex; loose.push({ metric, op }); }
@@ -219,8 +235,8 @@ export function readNeed(query: string, models: SearchModel[], labs: SearchLab[]
     if ((m = take(/(?:in the )?top\s+(\d+)(?!\w)/y))) { need.top = Number(m[1]); continue; }
     if (take(/(?:best|top|smartest|strongest|highest|leading|most (?:capable|intelligent|powerful))(?:\s+(?:at|in|for)(?=\s))?(?!\w)/y)) { need.sort ??= { metric: "score", dir: -1 }; continue; }
 
-    if (take(/(?:open[ -]?(?:source|weights?|models?)|open|downloadable|self.?hosted|local)(?!\w)/y)) { need.open = true; continue; }
-    if (take(/(?:closed(?:[ -]?(?:source|weights?|models?))?|proprietary)(?!\w)/y)) { need.open = false; continue; }
+    if (take(OPEN)) { need.open = true; continue; }
+    if (take(CLOSED)) { need.open = false; continue; }
     if (take(/free(?!\w)/y)) { bound("cost", "max", 0); continue; }
     if (take(/(?:cheap|affordable|inexpensive|budget|low[ -]cost)(?!\w)/y)) { bound("cost", "max", third(current.flatMap((x) => (x.cost != null ? [x.cost] : [])), true)); continue; }
     if (take(/(?:fast|quick|speedy)(?!\w)/y)) { bound("speed", "min", third(current.flatMap((x) => (x.speed != null ? [x.speed] : [])), false)); continue; }
@@ -230,9 +246,7 @@ export function readNeed(query: string, models: SearchModel[], labs: SearchLab[]
     if ((m = take(/(?:new |released |out )?(?:in )?(?:the )?(?:last|past)\s+(\d+)?\s*(day|week|month|year)s?(?!\w)/y))) { bound("date", "min", iso(now - Number(m[1] ?? 1) * { day: 1, week: 7, month: 30.4, year: 365 }[m[2] as "day"] * DAY)); continue; }
     if ((m = take(/(?:new |released |out )?this\s+(week|month|year)(?!\w)/y))) { const d = new Date(now); bound("date", "min", m[1] === "week" ? iso(now - 7 * DAY) : iso(Date.UTC(d.getUTCFullYear(), m[1] === "year" ? 0 : d.getUTCMonth(), 1))); continue; }
     if ((m = take(new RegExp(`(?:released |new |out )?(since|after|from|before|until|in)\\s+${MONTH}(?:\\s+(20\\d\\d))?(?!\\w)`, "y")))) {
-      const month = MONTHS.indexOf(m[2].slice(0, 3)), d = new Date(now), year = m[3] ? Number(m[3]) : d.getUTCFullYear() - (month > d.getUTCMonth() ? 1 : 0);
-      const start = iso(Date.UTC(year, month, 1)), next = iso(Date.UTC(year, month + 1, 1));
-      if (/before|until/.test(m[1])) bound("date", "max", start, true); else { bound("date", "min", m[1] === "after" ? next : start); if (m[1] === "in") bound("date", "max", next, true); }
+      dated(m[1], period(m[2], m[3]));
       continue;
     }
     if (take(/(?:new|recent)(?!\w)/y)) { bound("date", "min", iso(now - 30 * DAY)); continue; }
@@ -240,9 +254,16 @@ export function readNeed(query: string, models: SearchModel[], labs: SearchLab[]
     CATEGORY.lastIndex = at;
     if ((m = CATEGORY.exec(q))) { take(CATEGORY); need.cats.push(Object.entries(m.groups!).find(([, v]) => v)![0].replace("_", "-")); continue; }
 
-    const not = /(?:not|no|without|except|excluding|besides|other than)\s+(?:by |from )?/y; not.lastIndex = at;
+    const not = /(?:not|no|without|except|excluding|besides|other than)\s+(?:by |from |an? |the |very )?/y; not.lastIndex = at;
     const no = not.exec(q), from = no ? at + no[0].length : at, lab = labAt(q, from, labs);
     if (lab) { (no ? need.notLabs : need.labs).push(lab.id); spans.push({ start: at, end: lab.end }); at = lab.end; asks ||= !!no; continue; }
+    if (no) {
+      const opened = [OPEN, CLOSED].map((re) => { re.lastIndex = from; return re.exec(q); }), hit = opened[0] ?? opened[1];
+      if (hit) { need.open = !opened[0]; spans.push({ start: at, end: from + hit[0].length }); at = from + hit[0].length; asks = true; continue; }
+      // "not cheap", "not under $1": what follows is left unread, since read on its own it would ask for the opposite.
+      const next = [MAX, MIN, /[^\s,;?!()]+/y].map((re) => { re.lastIndex = from; return re.exec(q); }).find(Boolean), end = from + (next?.[0].length ?? 0);
+      left.push({ text: q.slice(at, end).trim(), start: at, end }); at = Math.max(end, at + 1); continue;
+    }
 
     const word = /[^\s,;?!()]+/y; word.lastIndex = at;
     const w = word.exec(q)!, text = w[0].replace(/[.]+$/, "") || w[0];

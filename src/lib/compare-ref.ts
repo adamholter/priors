@@ -54,7 +54,7 @@ export function parsePasted(text: string): Ref | undefined {
     let u: URL;
     try { u = new URL(t); } catch { return undefined; }
     const i = u.searchParams.get("i");
-    if (u.pathname.startsWith("/builder") && i) return parseRef(i);
+    if ((u.pathname === "/" || u.pathname.startsWith("/builder")) && i) return parseRef(i);
     const seg = u.pathname.split("/").filter(Boolean);
     if (seg.length === 1 && !RESERVED.has(seg[0].toLowerCase())) return parseRef(`@${seg[0]}${u.searchParams.get("hi") ? `~${u.searchParams.get("hi")}` : ""}`);
     return undefined;

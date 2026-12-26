@@ -3,6 +3,7 @@ import { api } from "../../convex/_generated/api";
 import { onCurrentAA } from "@/data/aa-index";
 import { loadSnapshot } from "@/data/load";
 import { mergeImports } from "@/lib/import";
+import { findTab } from "@/lib/page-layout";
 import { decodeIndex } from "@/lib/url";
 import { defaultConfig, type IndexConfig } from "@/engine";
 import type { Snapshot } from "@/data/types";
@@ -21,11 +22,20 @@ export const convex = () => {
   return new ConvexHttpClient(url);
 };
 
+/** What a refused `agentApply` says to its caller. Convex hides the text of a plain Error in production, so an unknown token and a real failure look alike. */
+export function applyFailure(e: unknown): ToolError {
+  const msg = e instanceof Error ? e.message : String(e);
+  if (/Server Error/.test(msg) && !/Uncaught|ConvexError/.test(msg)) return new ToolError("The server refused this. The usual cause is a token that was replaced or revoked: mint a new one on your page under Edit page, Agent access.", 401);
+  const said = (e as { data?: unknown }).data; // a ConvexError carries its text whole
+  return new ToolError(typeof said === "string" ? said : msg.replace(/^[\s\S]*?Uncaught (?:Convex)?Error:\s*/, "").split("\n")[0], /Invalid token/.test(msg) ? 401 : /not a verified creator/.test(msg) ? 403 : 400);
+}
+
 export async function publicPage(handle: string) {
   return (await convex().query(api.profiles.byHandle, { handle: handle.replace(/^@/, "").toLowerCase() })) as { handle: string; displayName: string; indices: IndexConfig[]; imports?: { benchmark: Record<string, unknown>; rows: Record<string, unknown>[] }[]; [k: string]: unknown } | null;
 }
 
-const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+/** Tab names as this API used to write them, for references already in use. The site's own keys (`findTab`) come first. */
+const oldSlug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
 interface Resolved { snapshot: Snapshot; config: IndexConfig; page?: string; unknownImports: string[] }
 
@@ -49,21 +59,28 @@ async function readIndex(ref: unknown, date?: string): Promise<Resolved> {
     if (!Object.values(config.weights).some((w) => Number(w) > 0)) throw new ToolError("index.weights needs at least one benchmark with a positive weight.");
     return { snapshot: base, config, unknownImports: [] };
   }
-  let s = String(ref).trim();
-  if (/^https?:\/\//i.test(s)) {
-    const u = new URL(s), i = u.searchParams.get("i");
-    if (i) s = i; else { const h = u.pathname.split("/").filter(Boolean)[0]; if (!h) throw new ToolError("That link has no index in it."); s = `@${h}`; }
+  const s = String(ref).trim();
+  let link = /^https?:\/\//i.test(s) && URL.canParse(s) ? new URL(s) : null;
+  const short = link?.pathname.match(/^\/s\/([^/]+)\/?$/)?.[1];
+  if (short) {
+    const path = await convex().query(api.shortLinks.resolve, { slug: short });
+    if (!path) throw new ToolError("That short link does not exist.", 404);
+    link = new URL(path, "https://mypriors.com");
   }
-  if (s.startsWith("@")) {
-    const [handle, which] = s.slice(1).split("/");
+  // A link's `i` is already decoded once by `searchParams`. On its own the value may still be escaped, unless its `|` separators show.
+  const linked = link?.searchParams.get("i");
+  if (!linked && (link || s.startsWith("@"))) {
+    const [handle, which] = link ? [link.pathname.split("/").filter(Boolean)[0], link.searchParams.get("hi")] : s.slice(1).split("/");
+    if (!handle) throw new ToolError("That link has no index in it.");
     const page = await publicPage(handle);
     if (!page) throw new ToolError(`No page at @${handle}.`, 404);
-    const pick = which ? page.indices.find((x) => x.id === which || slug(x.name) === slug(which)) : page.indices[0];
+    const pick = which ? findTab(page.indices, which) ?? page.indices.find((x) => oldSlug(x.name) === oldSlug(which)) : page.indices[0];
     if (!pick) throw new ToolError(`@${handle} has no index "${which}". It has: ${page.indices.map((x) => x.id).join(", ")}.`, 404);
     const merged = mergeImports(base, (page.imports ?? []) as never);
     return { snapshot: merged.snapshot, config: pick, page: page.handle, unknownImports: merged.unknown };
   }
-  const decoded = decodeIndex(decodeURIComponent(s.split("&")[0]), "mcp");
+  const bare = s.split("&")[0];
+  const decoded = decodeIndex(linked ?? (bare.includes("|") ? bare : new URLSearchParams(`i=${bare}`).get("i")!), "mcp");
   if (!decoded) throw new ToolError("Could not read that index. Pass an object, a @handle or an `i=` link value.");
   return { snapshot: base, config: decoded, unknownImports: [] };
 }

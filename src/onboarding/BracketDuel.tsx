@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { IconCheck } from "@tabler/icons-react";
 import type { OnboardingModel as Model } from "@/data/client-snapshot";
-import { QUICK, finishWithIndex, pairKey, runBracket, type Answer, type BracketOptions, type BracketStep } from "./bracket";
+import { QUICK, finishWithIndex, pairKey, runBracket, withoutLastCall, type Answer, type BracketOptions, type BracketStep } from "./bracket";
 import { track } from "@/lib/analytics";
 import { runAdaptive, type AdaptiveOptions } from "./adaptive";
 import { Mark, labStyle, type Describe } from "./parts";
@@ -22,9 +22,7 @@ export function undoSavedCall() {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? "null") as { v?: number; answers?: Answer[] } | null;
     if (!saved?.answers?.length) return;
-    let i = saved.answers.length - 1;
-    while (i >= 0 && saved.answers[i].auto) i--;
-    localStorage.setItem(KEY, JSON.stringify({ ...saved, answers: saved.answers.slice(0, Math.max(0, i)) }));
+    localStorage.setItem(KEY, JSON.stringify({ ...saved, answers: withoutLastCall(saved.answers) }));
   } catch { /* ignore */ }
 }
 
@@ -82,7 +80,7 @@ export function Bracket({ seeds, models, info, onFinish, options, adaptive, init
   }
   function undo() {
     if (timer.current) return;
-    setAnswers((a) => { let i = a.length - 1; while (i >= 0 && a[i].auto) i--; return i < 0 ? a : a.slice(0, i); });
+    setAnswers(withoutLastCall);
     setAnnouncement("Last call undone.");
   }
   function finishRest() { if (adaptive) setFinishedEarly(true); else setAnswers((a) => finishWithIndex(seeds, a, options)); }

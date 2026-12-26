@@ -6,6 +6,7 @@ import { avatarSrc } from "@/lib/avatar";
 import { parsePasted } from "@/lib/compare-ref";
 import { useLightDismiss } from "@/lib/useLightDismiss";
 import { choiceFromIndex, choiceFromPage, type Choice, type PageData, type Published } from "./choice";
+import { longPath } from "./load-page";
 
 /** Everything a side can be set to besides a published page: the visitor's own rankings and a few starting points. */
 export interface Sources {
@@ -60,7 +61,16 @@ function Menu({ value, sources, onPick }: { value?: Choice; sources: Sources; on
     } catch { setError("Could not load that page."); } finally { setBusy(null); }
   };
   const query = q.trim().toLowerCase();
-  const pasted = query ? parsePasted(q) : undefined;
+  // "me" and "preset:coding" name rows that are listed below already.
+  const read = query ? parsePasted(q) : undefined, pasted = read?.kind === "page" || read?.kind === "index" ? read : undefined;
+  // A long link is copied as a short one, so it is swapped for the link it stands for.
+  const short = /^https?:\/\/[^/]+\/s\/([\w-]+)\/?$/i.exec(q.trim())?.[1];
+  useEffect(() => {
+    if (!short) return;
+    let live = true;
+    longPath(short).then((path) => { if (!live) return; if (path) setQ(new URL(path, location.origin).href); else setError("No ranking at that link."); }, () => { if (live) setError("Could not load that link."); });
+    return () => { live = false; };
+  }, [short]);
   const match = (...s: (string | undefined)[]) => !query || s.some((x) => x?.toLowerCase().includes(query));
   const mine = sources.page, you = (config: IndexConfig) => choiceFromIndex(config, { title: "You", short: "you", mine: true });
   const published = sources.published.filter((p) => p.handle !== mine?.handle && match(p.handle, p.displayName, p.indexName));
@@ -73,10 +83,10 @@ function Menu({ value, sources, onPick }: { value?: Choice; sources: Sources; on
   </div>;
   return <div className="cmp-menu" role="dialog" aria-label="Choose a ranking">
     <input ref={input} className="inp cmp-search" value={q} onChange={(e) => { setQ(e.target.value); setError(""); }} placeholder="Search people, or paste a link" aria-label="Search people, or paste a link"
-      onKeyDown={(e) => { if (e.key === "Enter" && pasted) { e.preventDefault(); if (pasted.kind === "page") void open(pasted.handle, pasted.tab); else if (pasted.kind === "index") onPick(choiceFromIndex(pasted.config)); } }} />
+      onKeyDown={(e) => { if (e.key === "Enter" && pasted) { e.preventDefault(); if (pasted.kind === "page") void open(pasted.handle, pasted.tab); else onPick(choiceFromIndex(pasted.config)); } }} />
     {error && <p className="cap cmp-error" role="alert">{error}</p>}
     <div className="cmp-menu-scroll">
-      {pasted && <Group title="From the link"><Opt disabled={busy != null} onClick={() => pasted.kind === "page" ? void open(pasted.handle, pasted.tab) : pasted.kind === "index" ? onPick(choiceFromIndex(pasted.config)) : undefined} title={pasted.kind === "page" ? `@${pasted.handle}` : pasted.kind === "index" ? pasted.config.name : "Yours"} sub={pasted.kind === "page" ? "Published page" : "Index in the link"} /></Group>}
+      {pasted && <Group title="From the link"><Opt disabled={busy != null} onClick={() => pasted.kind === "page" ? void open(pasted.handle, pasted.tab) : onPick(choiceFromIndex(pasted.config))} title={pasted.kind === "page" ? `@${pasted.handle}` : pasted.config.name} sub={pasted.kind === "page" ? "Published page" : "Index in the link"} /></Group>}
       {(pageRows.length > 0 || builder.length > 0) && <Group title="Yours">
         {pageRows.map((c, i) => <Opt key={c.id} on={value?.mine && value.config.id === c.id} onClick={() => { const choice = choiceFromPage(mine!, i === 0 ? undefined : c.id, true); if (choice) onPick(choice); }} title={c.name} sub={`Your page${i === 0 ? ", main" : ""}`} avatar={<Avatar src={mine!.avatarUrl} name={mine!.displayName} />} />)}
         {builder.map((c) => <Opt key={c.id} on={value?.mine && value.config.name === c.name && !value.handle} onClick={() => onPick(you(c))} title={c.name} sub="In your builder" avatar={<Avatar name="Y" />} />)}
@@ -88,7 +98,7 @@ function Menu({ value, sources, onPick }: { value?: Choice; sources: Sources; on
       {presets.length > 0 && <Group title="Starting points">
         {presets.map((p) => <Opt key={p.title} on={value?.ref.kind === "preset" && value.title === p.title} onClick={() => onPick(p)} title={p.title} sub="Preset mix" avatar={<Avatar name={p.title} />} />)}
       </Group>}
-      {query && !pasted && !published.length && !presets.length && !builder.length && !pageRows.length && <p className="cmp-note">Nothing matches. Paste a mypriors.com link to compare any ranking.</p>}
+      {query && !pasted && !short && !published.length && !presets.length && !builder.length && !pageRows.length && <p className="cmp-note">Nothing matches. Paste a mypriors.com link to compare any ranking.</p>}
     </div>
   </div>;
 }

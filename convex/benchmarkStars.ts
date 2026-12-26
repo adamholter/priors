@@ -55,8 +55,8 @@ export const toggle = mutation({
       if (counter) { if (count > 0) await ctx.db.patch(counter._id, { count }); else await ctx.db.delete(counter._id); }
       return { starred: false, count };
     }
-    const held = await ctx.db.query("benchmarkStars").withIndex("by_user", (q) => q.eq("userId", identity.subject)).take(MAX_PER_USER + 1);
-    if (held.length > MAX_PER_USER) throw new Error("That is a lot of stars. Remove one first.");
+    const held = await ctx.db.query("benchmarkStars").withIndex("by_user", (q) => q.eq("userId", identity.subject)).take(MAX_PER_USER);
+    if (held.length >= MAX_PER_USER) throw new Error("That is a lot of stars. Remove one first.");
     await ctx.db.insert("benchmarkStars", { userId: identity.subject, benchmarkId, createdAt: Date.now() });
     const count = (counter?.count ?? 0) + 1;
     if (counter) await ctx.db.patch(counter._id, { count }); else await ctx.db.insert("benchmarkStarCounts", { benchmarkId, count });
@@ -77,7 +77,7 @@ export const setMany = mutation({
     const rows = await ctx.db.query("benchmarkStars").withIndex("by_user", (q) => q.eq("userId", identity.subject)).collect();
     const held = new Map(rows.map((r) => [r.benchmarkId, r._id]));
     const asked = [...new Set(benchmarkIds)].slice(0, MAX_IDS).filter((id) => ID.test(id) && held.has(id) !== on);
-    const change = on ? asked.slice(0, Math.max(0, MAX_PER_USER + 1 - held.size)) : asked;
+    const change = on ? asked.slice(0, Math.max(0, MAX_PER_USER - held.size)) : asked;
     await Promise.all(change.map(async (id) => {
       const counter = await ctx.db.query("benchmarkStarCounts").withIndex("by_benchmark", (q) => q.eq("benchmarkId", id)).unique();
       if (on) await ctx.db.insert("benchmarkStars", { userId: identity.subject, benchmarkId: id, createdAt: Date.now() }); else await ctx.db.delete(held.get(id)!);

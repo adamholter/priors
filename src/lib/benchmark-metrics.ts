@@ -24,7 +24,9 @@ const MIN_ROWS = 3;
 const MAX_DEPTH = 4;
 /** Run settings and bookkeeping, not results. */
 const SKIP = /^(temperature|top_?p|max_output_tokens|tie_breaker_score|neverSentinel|lower95ci|upper95ci|ci95|.*_sem|.*_std|stderr|standardErrorPercentagePoints|ratingDeviation|confidence|promptCoverage|coveredPrompts|activePrompts|numTasks|num_epochs|num_final_values|n|released|builtAt|completedAt|pageUpdated)$/i;
-const LOWER = /cost|price|usd|latency|duration|time|seconds|token|steps?$|turns?|tool.?calls?|calls$|hallucinat|inconsisten|refus|wrong|loss|error|missed|deviation|minutes|violation|fallback/i;
+const LOWER = /cost|price|usd|latency|duration|time|seconds|token|steps?$|(?<!multi_)turns?|tool.?calls?|calls$|hallucinat|inconsisten|refus|wrong|loss|error|missed|deviation|minutes|violation|fallback|fail|interrupt|flagged|illegal/i;
+/** "At most one criterion missed" is a share of near passes. */
+const HIGHER = /^atMost/i;
 
 const humanize = (key: string) => {
   const s = key.replace(/_/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/\s+/g, " ").trim();
@@ -34,26 +36,25 @@ const humanize = (key: string) => {
 function kindOf(key: string, values: number[]): MetricKind {
   if (/cost|usd|price/i.test(key)) return "usd";
   if (/ms$|timeMs/i.test(key)) return "ms";
-  if (/latency/i.test(key)) return "ms";
-  if (/duration|seconds|time/i.test(key)) return "seconds";
+  if (/latency|duration|seconds|time/i.test(key) && !/hits$/i.test(key)) return "seconds";
   if (/token/i.test(key)) return "tokens";
   const max = Math.max(...values.map(Math.abs));
   if (/rate|share|pass|accuracy|ratio/i.test(key) && max <= 1) return "fraction";
-  if (values.every((v) => Number.isInteger(v)) && /wins|losses|draws|votes|battles|correct|count|calls|turns|refused|wrong|misses|milestones|responses|posts/i.test(key)) return "count";
+  if (values.every((v) => Number.isInteger(v)) && /wins|losses|draws|votes|battles|correct|count|calls|turns|refused|wrong|misses|milestones|responses|posts|hits/i.test(key)) return "count";
   return "number";
 }
 
 export function formatMetric(kind: MetricKind, v: number): string {
   if (!Number.isFinite(v)) return "";
   switch (kind) {
-    case "usd": return v === 0 ? "$0" : `$${v >= 100 ? Math.round(v).toLocaleString() : v >= 1 ? v.toFixed(2) : v.toPrecision(2)}`;
+    case "usd": return v === 0 ? "$0" : `$${v >= 100 ? Math.round(v).toLocaleString("en-US") : v >= 1 ? v.toFixed(2) : v.toPrecision(2)}`;
     case "seconds": return v >= 3600 ? `${(v / 3600).toFixed(1)} h` : v >= 90 ? `${(v / 60).toFixed(v >= 600 ? 0 : 1)} min` : `${v.toFixed(v >= 10 ? 0 : 1)}s`;
     case "ms": return formatMetric("seconds", v / 1000);
     case "tokens": return v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `${(v / 1e3).toFixed(v >= 1e4 ? 0 : 1)}k` : `${Math.round(v)}`;
     case "fraction": return `${(v * 100).toFixed(v >= 0.1 ? 0 : 1)}%`;
     case "percent": return `${v.toFixed(1)}%`;
-    case "count": return Math.round(v).toLocaleString();
-    default: return Math.abs(v) >= 1000 ? Math.round(v).toLocaleString() : Math.abs(v) >= 10 ? v.toFixed(1) : v.toPrecision(3).replace(/\.?0+$/, "");
+    case "count": return Math.round(v).toLocaleString("en-US");
+    default: return Math.abs(v) >= 1000 ? Math.round(v).toLocaleString("en-US") : Math.abs(v) >= 10 ? v.toFixed(1) : v.toPrecision(3).replace(/\.?0+$/, "");
   }
 }
 
@@ -100,7 +101,7 @@ export function benchmarkMetrics(snapshot: Snapshot, benchmark: Benchmark): { st
     if ([...values].every(([id, v]) => Math.abs(v - (score.get(id) ?? NaN)) < 1e-9)) continue; // the score again
     const parts = path.split("."), key = parts[parts.length - 1], group = parts.slice(0, -1).join(".");
     const label = (!group && named.get(key)) || [...parts.slice(-2, -1).map(humanize), named.get(key) ?? humanize(key)].join(" · ");
-    details.push({ id: `d:${path}`, label, group, key, kind: kindOf(key, vs), better: LOWER.test(key) ? "lower" : "higher", values });
+    details.push({ id: `d:${path}`, label, group, key, kind: kindOf(key, vs), better: LOWER.test(key) && !HIGHER.test(key) ? "lower" : "higher", values });
   }
   const groups: MetricGroup[] = [];
   for (const g of new Set(details.map((m) => m.group!))) {

@@ -97,7 +97,7 @@ export function metricPanels(snapshot: Snapshot, ranked: RankedVariant[], timeSo
   const dates = (rows: RankedVariant[]) => [...rows, ...estimated.filter((e) => !rows.some((r) => r.model.id === e.model.id))].flatMap((r) => r.model.releaseDate ? [{ x: Date.parse(r.model.releaseDate), r }] : []);
   const has = (f: (rows: RankedVariant[]) => MetricPoint[]) => f(ranked).length >= MIN_PTS;
 
-  const fmt = (u: string) => (x: number) => `${x.toLocaleString(undefined, { maximumFractionDigits: 2 })}${u}`;
+  const fmt = (u: string) => (x: number) => `${x.toLocaleString("en-US", { maximumFractionDigits: 2 })}${u}`;
   const fmtDate = (x: number) => new Date(x).toISOString().slice(0, 10);
   const secs = (x: number) => x >= 1000 ? `${Math.round(x / 100) / 10}k s` : fmt("s")(x);
 
@@ -195,6 +195,7 @@ export const CHART_TITLES: Record<string, string> = {
   "output-tokens": "Output tokens",
   "release-date": "Release date",
   uptime: "Uptime",
+  usage: "Usage",
   strengths: "Strengths",
 };
 

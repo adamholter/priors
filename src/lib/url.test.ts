@@ -143,4 +143,11 @@ describe("scoring method", () => {
   it("ignores a method it does not know", () => {
     for (const bad of ["score=average", "score=", "score=IRT", "score=elo"]) expect("scoring" in decodeIndex(`Mine|simplebench:60|${bad}`, "i0")!).toBe(false);
   });
+  it("keeps the mix when its weights sum to 1", () => {
+    const weights = { simplebench: 0.5, "arc-agi-3": 0.25, "deepswe-1.1": 0.25, "arc-agi-2": 0.04 };
+    expect(decodeIndex(encodeIndex({ id: "i0", name: "Small", weights, required: [], cutoff: 5, estimateMissing: true, variants: "all" }), "i0")!.weights).toEqual(weights);
+  });
+  it("reads a name typed with a bare percent sign", () => {
+    expect(decodeIndex("Top 50% coding|simplebench:1", "i0")).toMatchObject({ name: "Top 50% coding", weights: { simplebench: 1 } });
+  });
 });

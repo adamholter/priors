@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import type { Benchmark, Snapshot } from "@/data/types";
 import type { BenchmarkQuality } from "@/onboarding/quality";
 import { benchmarkInfo, type BenchmarkInfoData } from "@/lib/benchmark-info";
+import { formatBenchValue } from "@/lib/benchmark-format";
 import { benchmarkPath } from "@/lib/benchmark-slug";
 import { useLabColor } from "./chart/echarts";
 import { StandaloneBenchmarkStar } from "./benchmark/BenchmarkStar";
@@ -14,13 +15,6 @@ export function InfoIcon({ name, onClick, expanded, controls }: { name: string; 
   return <button type="button" onClick={onClick} aria-expanded={expanded} aria-controls={controls} aria-label={`About ${name}`} title={`About ${name}`} className="hit shrink-0 grid place-items-center w-[18px] h-[18px] rounded-full text-grey hover:text-indigo focus-visible:outline-indigo">
     <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden="true"><circle cx="8" cy="8" r="6.4" /><path d="M8 7.2v4" strokeLinecap="round" /><circle cx="8" cy="4.9" r=".55" fill="currentColor" stroke="none" /></svg>
   </button>;
-}
-
-function format(b: Pick<Benchmark, "unit">, v: number) {
-  if (b.unit === "percent") return `${v.toFixed(1)}%`;
-  if (b.unit === "usd") return `$${v >= 100 ? Math.round(v).toLocaleString() : v.toFixed(2)}`;
-  if (b.unit === "seconds") return `${v.toFixed(v >= 10 ? 0 : 1)}s`;
-  return v.toFixed(b.unit === "elo" ? 0 : 1);
 }
 
 /** A benchmark's own leaderboard (best configuration per model, as published), what it measures, and its source. */
@@ -57,7 +51,7 @@ export function BenchmarkInfo({ snapshot, loaded, failed, onRetry, benchmarkId, 
             <span className="cap text-right">{i + 1}</span>
             <Link href={`/models/${r.id}` as "/"} className="truncate hover:text-indigo">{r.name}{r.effort !== "default" && !b.effortBasis && <em className="not-italic cap ml-1.5">{r.effort}</em>}</Link>
             <span className="h-[9px] bg-hair-2 rounded-[2px] overflow-hidden"><i className="block h-full rounded-[2px]" style={{ width: `${r.width}%`, background: r.lab ? labColor(r.lab.id, r.lab.color) : "#A3A39B" }} /></span>
-            <span className="num text-right">{format(b, r.value)}</span>
+            <span className="num text-right">{formatBenchValue(b, r.value)}</span>
           </li>)}
         </ol> : <p className="cap py-3">No results in this snapshot.</p>}
       </div>

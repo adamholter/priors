@@ -14,7 +14,12 @@
  *
  * A pure replay of `answers`, so undo is just dropping the last answer.
  */
-export type Answer = { a: string; b: string; winner: string | null; check?: boolean; auto?: boolean };
+export type Answer = { a: string; b: string; winner: string | null; check?: boolean; auto?: boolean; /** An auto answer that keeps a drag in the review list. */ drag?: boolean };
+/** The answers without the last real call. Autofill after it goes too; a drag made since stays. */
+export function withoutLastCall(answers: Answer[]): Answer[] {
+  const i = answers.findLastIndex((x) => !x.auto);
+  return i < 0 ? answers : [...answers.slice(0, i), ...answers.slice(i + 1).filter((x) => x.drag)];
+}
 export type BracketStep = {
   done: boolean;
   /** [left, right] for the next match. */

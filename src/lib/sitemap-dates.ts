@@ -17,6 +17,7 @@ export function changeDates(snapshot: Snapshot, archive: HistoryArchive | null):
   if (archive) for (const [benchmark, seen] of withToday(archive.firstSeen(), snapshot, inferredObservation)) for (const [model, day] of seen) { later(benchmarks, benchmark, day); later(models, model, day); }
   for (const b of snapshot.benchmarks) if (/^\d{4}-\d\d-\d\d$/.test(b.lastUpdated ?? "") && b.lastUpdated! <= snapshot.date) later(benchmarks, b.id, b.lastUpdated!);
   const dates = { benchmarks, models, latest: [...benchmarks.values()].sort().at(-1) };
-  known.set(snapshot, dates);
+  // Without the archive most dates are missing, so the next request tries again.
+  if (archive) known.set(snapshot, dates);
   return dates;
 }

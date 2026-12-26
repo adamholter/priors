@@ -114,4 +114,20 @@ describe("search by need", () => {
   it("has a measured value behind every number it shows", () => {
     for (const q of ["best coding model", "cheapest", "fastest", "newest", "best value"]) { const a = ask(q); for (const m of a.rows) expect(valueOf(m, a.columns[0]), `${q}: ${m.name}`).not.toBeUndefined(); }
   });
+
+  it("does not answer the opposite of a \"not\"", () => {
+    for (const q of ["best not open source", "best model that is not open", "best except open models"]) expect(read(q)?.need.open, q).toBe(false);
+    expect(read("best not proprietary")?.need.open).toBe(true);
+    expect(read("not cheap")).toBeUndefined();
+    for (const q of ["best not cheap", "best not under $1"]) { expect(read(q)?.need.bounds, q).toEqual([]); expect(read(q)?.rest.length, q).toBeGreaterThan(0); }
+    expect(read("best not openai")?.need.notLabs).toEqual(["openai"]);
+  });
+
+  it("reads a year or a month as a date, and a number with commas whole", () => {
+    expect(read("best from 2026")?.need.bounds).toEqual([{ metric: "date", op: "min", value: 20260101 }]);
+    expect(read("newer than march")?.need.bounds).toEqual([{ metric: "date", op: "min", value: 20260401 }]);
+    expect(read("older than 2026")?.need.bounds).toEqual([{ metric: "date", op: "max", value: 20260101, strict: true }]);
+    expect(read("over 1,000 tokens per second")?.need.bounds).toEqual([{ metric: "speed", op: "min", value: 1000 }]);
+    expect(read("cheaper than 10¢")?.need.bounds).toEqual(read("cheaper than 10 cents")?.need.bounds);
+  });
 });

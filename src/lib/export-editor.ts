@@ -104,7 +104,7 @@ export function decodeEditor(raw: string | null | undefined): EditorState | null
     // The plot is the crop plus pw and ph: keep that sum inside the editor's limits, so a link cannot ask for a larger render.
     if (place.pw != null) place.pw = Math.min(EDITOR_MAX - w, Math.max(EDITOR_MIN.w - w, place.pw));
     if (place.ph != null) place.ph = Math.min(EDITOR_MAX - h, Math.max(EDITOR_MIN.h - h, place.ph));
-    const de = num(o.de, 0, 1), ls = num(o.ls, 0.75, 1.75), tx = num(o.tx, TEXT_RANGE.min, TEXT_RANGE.max);
+    const de = num(o.de, 0, 1), ls = num(o.ls, 0.75, 3), tx = num(o.tx, TEXT_RANGE.min, TEXT_RANGE.max);
     const pageText = num(o.pt, TEXT_RANGE.min, TEXT_RANGE.max);
     if (tx != null) view.text = tx;
     else if (pageText != null) view.pageText = pageText;

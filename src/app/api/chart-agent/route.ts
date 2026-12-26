@@ -41,7 +41,8 @@ export async function POST(req: Request) {
   for (const route of routes) {
     for (let step = 0; step < MAX_STEPS && calls < MAX_CALLS; step++) {
       const estimate = worstCase(route.model, JSON.stringify(messages).length, MAX_OUTPUT);
-      if (!(await convex.mutation(api.agentBudget.reserve, { secret, estimateUsd: estimate, pool: route.pool }))) break;
+      const held = await convex.mutation(api.agentBudget.reserve, { secret, estimateUsd: estimate, pool: route.pool });
+      if (!held) break;
       calls++;
       let spent = estimate, out;
       try {
@@ -50,10 +51,11 @@ export async function POST(req: Request) {
         spent = out.usd;
       } catch (e) {
         if (e instanceof ModelError && e.usd !== undefined) spent = e.usd;
-        if (!(e instanceof ModelError)) throw e;
+        if (req.signal.aborted) throw e;
+        // Any other failure, a dropped connection included, moves on to the next route, as the assistant does.
         break;
       } finally {
-        await convex.mutation(api.agentBudget.settle, { secret, userId, estimateUsd: estimate, actualUsd: spent, pool: route.pool });
+        await convex.mutation(api.agentBudget.settle, { secret, userId, estimateUsd: estimate, actualUsd: spent, pool: route.pool, ...(typeof held === "string" ? { day: held } : {}) });
       }
       if (out.refused) break;
       const toolCalls = out.tool_calls ?? [], final = toolCalls.find((c) => c.function.name === "apply_changes");
