@@ -65,7 +65,7 @@ export const LABELED_MODELS: LabeledModel[] = [
   { id: "aa-intellect-3", name: "INTELLECT-3 (Based on GLM-4.5-Air)", lab: "prime-intellect", reasoning: true, labels: ["INTELLECT-3", "PrimeIntellect/INTELLECT-3", "intellect-3", "prime-intellect/intellect-3"] },
   { id: "aa-jamba-1-5-large", name: "Jamba 1.5 Large", lab: "ai21", reasoning: true, labels: ["jamba_1_5_large"] },
   { id: "aa-jt-4-1-flash-236b-a21b", name: "JT-4.1 Flash 236B A21B", lab: "china-mobile", reasoning: true, labels: ["JT-4.1 Flash 236B A21B"] },
-  { id: "aa-k-exaone-2-0", name: "K-EXAONE 2.0", lab: "lg-ai-research", reasoning: true, labels: ["K-EXAONE 2.0"] },
+  { id: "aa-k-exaone-2-0", name: "K-EXAONE 2.0", lab: "lg-ai-research", reasoning: true, labels: ["K-EXAONE 2.0", "K-EXAONE 2.0 0803"] },
   { id: "aa-k2-horizon-7b", name: "K2 Horizon 7B", lab: "ifm", reasoning: true, labels: ["K2-Horizon-7B"] },
   { id: "aa-kat-coder-pro-v1", name: "KAT-Coder-Pro V1", lab: "kuaishou", reasoning: true, labels: ["KAT-Coder-Pro V1"] },
   { id: "aa-kimi-linear-48b-a3b-instruct", name: "Kimi Linear 48B A3B Instruct", lab: "moonshot", reasoning: true, labels: ["kimi-linear-48b-a3b-instruct", "moonshotai/Kimi-Linear-48B-A3B-Instruct"] },
