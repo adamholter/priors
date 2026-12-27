@@ -11,6 +11,8 @@ const SITE = "https://chessbenchllm.onrender.com";
 const API = `${SITE}/api/leaderboard`;
 const MIN_GAMES = 10;
 const MAX_RD = 150;
+/** Completion-only GPT-3.5 plays far better chess than the chat model Priors files it under (1632 against -913). */
+const INSTRUCT = "gpt-3.5-turbo-instruct";
 
 export type ChessLlmPlayer = {
   player_id: string; rating?: number; rating_deviation?: number; confidence_low?: number; confidence_high?: number; fide_estimate?: number;
@@ -21,7 +23,7 @@ export type ChessLlmPlayer = {
 export function parseChessLlmBenchmark(list: ChessLlmPlayer[]): RawRow[] {
   const rows: RawRow[] = [];
   for (const p of list) {
-    if (!p.player_id || p.is_anchor || p.is_engine || p.retired) continue;
+    if (!p.player_id || p.is_anchor || p.is_engine || p.retired || p.player_id === INSTRUCT) continue;
     if (typeof p.rating !== "number" || !Number.isFinite(p.rating) || (p.games_played ?? 0) < MIN_GAMES) continue;
     if (typeof p.rating_deviation === "number" && p.rating_deviation > MAX_RD) continue;
     rows.push({

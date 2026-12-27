@@ -22,6 +22,7 @@ Last updated: 2026-10-31 13:55 CET
 | # | Model | Puzzle Elo | Puzzles | 1st Try | Recover | Failed | Partial | Legal | Tok | Cost | Spd |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | gemini-4-argon-high | 2150 ±74 | 250/500 | 76% | 68.3% | 7.6% | 92.9% | 100% | 2679 | 7.44¢ | 43s |
+| 20 | gpt-3.5-turbo-instruct ˟ | 1344 ±74 | 250/500 | 40% | 30% | 40% | 60% | 90% | 200 | 0.1¢ | 2s |
 | 17 | maia5-1500 | 1391 ±51 | 500 | 39.2% | 30.9% | 42% | 59.6% | 100% | - | - | - |
 
 ## Detailed Player Statistics: 5+ games, Reasoning (305 models)
@@ -78,12 +79,13 @@ describe("LLM Chess", () => {
 });
 
 describe("Chess LLM Benchmark", () => {
-  it("drops anchors, engines, retired and low-game players", () => {
+  it("drops anchors, engines, retired and low-game players, and GPT-3.5 Instruct", () => {
     const rows = parseChessLlmBenchmark([
       { player_id: "eubos", rating: 2357, games_played: 61, is_anchor: true, is_engine: true },
       { player_id: "gemini-4-argon (high)", rating: 1990, rating_deviation: 60, confidence_low: 1872, confidence_high: 2108, fide_estimate: 1850, games_played: 40 },
       { player_id: "old-model", rating: 1500, games_played: 40, retired: true },
       { player_id: "new-model (high)", rating: 1800, games_played: 6 },
+      { player_id: "gpt-3.5-turbo-instruct", rating: 1632, games_played: 118 },
     ]);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ benchmarkId: "chess-llm-benchmark", modelLabel: "gemini-4-argon (high)", value: 1990, ci: [1872, 2108], details: { fideEstimate: 1850, games: 40 } });
