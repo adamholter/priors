@@ -41,15 +41,16 @@ export function useFormulaChart(base: MetricChart | undefined, view: ScatterView
     /** Default for the Log/Linear switch; undefined hides it. */
     defaultScale: logScale,
     /** Chart-link params that carry the formula. */
-    link: custom ? { cf: custom.source, cb: better === "lower" ? "lower" : undefined } : { cf: undefined, cb: undefined },
+    link: { fx: custom?.source, cb: custom && better === "lower" ? "lower" : undefined, cf: view.allModels ? "all" : undefined },
     caption: custom ? `Custom formula · ${better} is better · ${custom.count} of ${custom.total} models have every input` : undefined,
   };
 }
 
-/** A formula carried by a chart deep link (`cf`, `cb`), as view fields. */
+/** Older links used cf for both formulas and "Include older models". */
 export function linkedFormula(params: URLSearchParams): Pick<ScatterView, "formula" | "formulaBetter"> | undefined {
-  const cf = params.get("cf")?.trim().slice(0, FORMULA_MAX);
-  return cf ? { formula: cf, formulaBetter: params.get("cb") === "lower" ? "lower" : "higher" } : undefined;
+  const legacy = params.get("cf");
+  const formula = (params.get("fx") ?? (legacy === "all" ? null : legacy))?.trim().slice(0, FORMULA_MAX);
+  return formula ? { formula, formulaBetter: params.get("cb") === "lower" ? "lower" : "higher" } : undefined;
 }
 
 const FORMULA_EXAMPLES = [

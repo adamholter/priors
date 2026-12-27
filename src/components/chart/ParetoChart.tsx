@@ -29,7 +29,11 @@ export type ParetoSettings = Partial<BarModelPicker> & { formula?: FormulaSettin
 export function ParetoChart({ everyVersion, ranked, mode = "all", labs, height = 460, title, actions, view: savedView, onView, anchor, description, basis = "subscription", formulaInputs }: { /** Every model including older versions a default view hides, for the path drawn on hover. */ everyVersion?: () => RankedVariant[]; /** Enables the custom formula in Advanced settings. */ formulaInputs?: FormulaInputs; basis?: CostBasis; ranked: RankedVariant[]; mode?: "all" | "best"; labs: Lab[]; height?: number; title?: ReactNode; actions?: ReactNode | ((settings?: ParetoSettings) => ReactNode); view: ScatterView; onView: (view: ScatterView, persist?: boolean) => void; anchor?: string; description?: string }) {
   const [linkedKind, setLinkedKind] = useState<"bars" | "scatter">();
   // Read once: the effect below that mirrors the formula into the URL would otherwise erase a linked one before a remount reads it.
-  const [linkedCustom] = useState(() => (typeof window === "undefined" ? undefined : linkedFormula(new URL(window.location.href).searchParams)));
+  const [linkedCustom] = useState(() => {
+    if (typeof window === "undefined") return;
+    const params = new URL(window.location.href).searchParams;
+    return { ...linkedFormula(params), ...(params.get("cf") === "all" ? { allModels: true } : {}) };
+  });
   useEffect(() => {
     if (!anchor) return;
     const url = new URL(window.location.href);
@@ -82,7 +86,7 @@ export function ParetoChart({ everyVersion, ranked, mode = "all", labs, height =
     else if (bars) url.searchParams.delete("cs");
     for (const [key, value] of Object.entries(formula.link)) { if (value) url.searchParams.set(key, value); else url.searchParams.delete(key); }
     window.history.replaceState(null, "", url.toString());
-  }, [anchor, bars, view.scale, formula.link.cf, formula.link.cb]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [anchor, bars, view.scale, formula.link.fx, formula.link.cf, formula.link.cb]); // eslint-disable-line react-hooks/exhaustive-deps
   // How to read the chart sits behind the info icon with the method, so the chart itself carries no caption.
   const tierLegend = speedTierLegend(pts.map((p) => p.r), "cost");
   const reading = !bars && !formula.custom && <><ChartKeyReading />{tierLegend && subscription && <span>{tierLegend}</span>}</>;

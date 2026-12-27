@@ -128,10 +128,10 @@ export function GalleryChart({ id, anchor, title, chart, speed, ranked: indexRan
   // Deep links carry the chart view (`cv=bars`, `cm=best|all`). Captured once per mount —
   // mirror effects may rewrite the URL before init effects run (and StrictMode mounts twice).
   const linked = useMemo(() => {
-    if (typeof window === "undefined") return { linked: false } as { linked: boolean; cv?: string | null; cm?: string | null; cs?: string | null; labelScale?: number; formula?: ReturnType<typeof linkedFormula> };
+    if (typeof window === "undefined") return { linked: false } as { linked: boolean; cv?: string | null; cm?: string | null; cs?: string | null; labelScale?: number; allModels?: boolean; formula?: ReturnType<typeof linkedFormula> };
     const url = new URL(window.location.href);
     return hashAnchor(url.hash) === anchor || url.searchParams.get("c") === anchor
-      ? { linked: true, cv: url.searchParams.get("cv"), cm: url.searchParams.get("cm"), cs: url.searchParams.get("cs"), labelScale: linkedLabelScale(url.searchParams), formula: linkedFormula(url.searchParams) }
+      ? { linked: true, cv: url.searchParams.get("cv"), cm: url.searchParams.get("cm"), cs: url.searchParams.get("cs"), labelScale: linkedLabelScale(url.searchParams), allModels: url.searchParams.get("cf") === "all", formula: linkedFormula(url.searchParams) }
       : { linked: false };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -139,7 +139,7 @@ export function GalleryChart({ id, anchor, title, chart, speed, ranked: indexRan
   useEffect(() => {
     if (!linked.linked) return;
     const kind = linked.cv === "bars" || linked.cv === "scatter" ? linked.cv : defaultKind;
-    setView({ ...savedView, ...linked.formula, ...(linked.labelScale != null ? { labelScale: linked.labelScale } : {}), kind: kind === "bars" && (linked.formula || base?.scale !== "time") ? "bars" : "scatter", kindChosen: true, ...((linked.formula || base?.scale === "log" || base?.logOk) && (linked.cs === "log" || linked.cs === "linear") ? { scale: linked.cs } : {}) }, false);
+    setView({ ...savedView, ...linked.formula, ...(linked.allModels ? { allModels: true } : {}), ...(linked.labelScale != null ? { labelScale: linked.labelScale } : {}), kind: kind === "bars" && (linked.formula || base?.scale !== "time") ? "bars" : "scatter", kindChosen: true, ...((linked.formula || base?.scale === "log" || base?.logOk) && (linked.cs === "log" || linked.cs === "linear") ? { scale: linked.cs } : {}) }, false);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- URL deep-link init
     if (linked.cm === "best" || linked.cm === "all") setMode(linked.cm);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -155,7 +155,7 @@ export function GalleryChart({ id, anchor, title, chart, speed, ranked: indexRan
     else if (bars || !formula.defaultScale) url.searchParams.delete("cs");
     for (const [key, value] of Object.entries(formula.link)) { if (value) url.searchParams.set(key, value); else url.searchParams.delete(key); }
     window.history.replaceState(null, "", url.toString());
-  }, [bars, mode, anchor, defaultMode, defaultKind, formula.defaultScale, view.scale, formula.link.cf, formula.link.cb]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [bars, mode, anchor, defaultMode, defaultKind, formula.defaultScale, view.scale, formula.link.fx, formula.link.cf, formula.link.cb]); // eslint-disable-line react-hooks/exhaustive-deps
   const kind = bars ? ("bars" as const) : ("scatter" as const);
   const linkParams = { cv: kind !== defaultKind ? kind : undefined, cm: mode !== defaultMode ? mode : undefined, cs: !bars && formula.defaultScale ? view.scale : undefined, extra: formula.link };
   const pts = useMemo(() => (metric ? keepUsers(pickPoints(metric, ranked, mode)) : []), [metric, ranked, mode, keepUsers]);

@@ -519,6 +519,32 @@ try {
     assert.equal(await page.locator("dialog.dk").count(), 0, "Escape closes the editor");
   };
 
+  await check("copied scatter links keep custom formulas and older models together", async () => {
+    const p = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    try {
+      await p.addInitScript(() => {
+        Object.defineProperty(navigator, "clipboard", { value: { writeText: async text => { window.copied = text; } } });
+      });
+      // Exercise the legacy formula link before copying it in the new format.
+      await p.goto(`${BASE}/builder?c=cost&cf=score%2Fcost&cb=lower#cost`, { waitUntil: "domcontentloaded" });
+      const chart = p.locator("#chart-panel");
+      await chart.getByText(/Custom formula · lower is better/).first().waitFor();
+      await chart.locator('button[aria-label^="Copy link to"]').first().click();
+      await p.waitForFunction(() => window.copied);
+      const copied = new URL(await p.evaluate(() => window.copied));
+      assert.equal(copied.searchParams.get("fx"), "score/cost");
+      assert.equal(copied.searchParams.get("cb"), "lower");
+      copied.searchParams.set("cf", "all");
+      await p.goto(copied.href, { waitUntil: "domcontentloaded" });
+      await chart.getByText(/Custom formula · lower is better/).first().waitFor();
+      await chart.locator('button[aria-label^="Copy link to"]').first().click();
+      await p.waitForFunction(() => window.copied);
+      const again = new URL(await p.evaluate(() => window.copied));
+      assert.equal(again.searchParams.get("cf"), "all");
+      assert.equal(again.searchParams.get("fx"), "score/cost");
+    } finally { await p.close(); }
+  });
+
   await check("scatter editor keeps the plot dimensions and points, and Names shown changes labels", async () => {
     const chart = page.locator('[data-points][aria-label*="cost per task"]').first();
     await chart.scrollIntoViewIfNeeded();
