@@ -9,7 +9,7 @@ import { everyVersion } from "@/lib/model-lineage";
 import { HighlightContext, type HighlightModel } from "./chart/highlight";
 import { STAR_CAP } from "./chart/star-menu";
 import type { Snapshot } from "@/data/types";
-import { builderInputs, defaultScoreCache } from "./builder-score";
+import { builderInputs, defaultScoreCache, mergeEdit } from "./builder-score";
 import { chartVariantMode, computeIndex, DATA_PAGE_VIEW, DEFAULT_EFFORTS, EFFORT_CHOICES, filterEfforts, rankingRows as rankingRowsOf, type IndexConfig, type PoolReuse, type RankedVariant } from "@/engine";
 import { ShareCards } from "./ShareCards";
 import { encodeIndex, encodeIndices, decodeIndices, prettyQuery, type FromPage } from "@/lib/url";
@@ -249,7 +249,11 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   }, [indices, active, plain]);
 
   // The one way a ranking changes in place, so a name nobody typed always says what is under it.
-  const update = useCallback((c: IndexConfig) => setIndices((list) => list.map((i) => (i.id === c.id ? renamed(snapshot, i, c, list.map((x) => x.name)) : i))), [setIndices, snapshot]);
+  const update = useCallback((c: IndexConfig) => {
+    const shown = indices.find(i => i.id === c.id);
+    if (!shown) return;
+    setIndices(list => list.map(i => i.id === c.id ? renamed(snapshot, i, mergeEdit(shown, i, c), list.map(x => x.name)) : i));
+  }, [indices, setIndices, snapshot]);
   /** Puts a new ranking beside the open one, which stays as it is. */
   const openBeside = (c: IndexConfig) => { const id = `i${Date.now().toString(36)}`, next: FromPage = { ...c, id, page: undefined }; setIndices((l) => [...l, next]); setActiveId(id); };
   const backTo = (was: IndexConfig) => {

@@ -58,6 +58,7 @@ import { RankButton } from "../RankButton";
 import { indexTask } from "@/lib/ranking-task";
 import { RankColumns } from "../RankColumns";
 import { ChartTabs, type Entry } from "../ChartTabs";
+import { mergeEdit } from "../builder-score";
 import type { ChartsModel } from "../Builder";
 import { useBuilderSize, useMedia } from "../builder-size";
 import { arrangeMetrics } from "@/lib/gallery-layout";
@@ -272,7 +273,7 @@ export function IndexPage({ profile, snapshot: base, edit, tab: linkedTab, linke
           }, models: pickerModels, ranked: rankedCount, curated: idx.excludeModels !== undefined || idx.onlyModels !== undefined, setModelHidden }}>{el}</HighlightContext.Provider>; };
           if (charts) {
             const cost = charts.find((x) => x.kind === "pareto"), gallery = charts.find((x) => x.kind === "gallery");
-            const model: Omit<ChartsModel, "paretoView" | "setParetoView"> = { snapshot, active: idx, update: (c) => updateIndex(c), result: r, versions: versions.get(idx.id)!, metricRanked, metricEstimated: filterEfforts(r.estimated, idx.efforts), costRanked: withSpeedTiers(metricRanked, snapshot, idx.speedTiers, tierPlans, { chart: "cost" }), speedRanked, paretoMode, strengths: undefined, speedTiers, releaseProps: { releasedAfter: idx.releasedAfter, onChangeReleased: (v: string) => updateIndex({ releasedAfter: v }) }, effortProps, modelPicker, plansPref, resetsOn };
+            const model: Omit<ChartsModel, "paretoView" | "setParetoView"> = { snapshot, active: idx, update: (c) => (editing ? change : setP)(now => ({ ...now, indices: now.indices.map(i => i.id === idx.id ? mergeEdit(idx, i, c) : i) })), result: r, versions: versions.get(idx.id)!, metricRanked, metricEstimated: filterEfforts(r.estimated, idx.efforts), costRanked: withSpeedTiers(metricRanked, snapshot, idx.speedTiers, tierPlans, { chart: "cost" }), speedRanked, paretoMode, strengths: undefined, speedTiers, releaseProps: { releasedAfter: idx.releasedAfter, onChangeReleased: (v: string) => updateIndex({ releasedAfter: v }) }, effortProps, modelPicker, plansPref, resetsOn };
             return wrap(<ProfileCharts key={s.id} model={model} costId={cost?.id} costView={cost?.view} gallery={!!gallery} metrics={gallery?.metrics} speed={charts.some((x) => x.kind === "speed")} height={wide ? 580 : 420} resolve={resolveChart!} />);
           }
           if (s.kind === "gallery") return wrap(<section key={s.id} className="chart-panel min-w-0">{heading(s, title, `text-[21px] sm:text-[24px] ${editing ? "mb-1" : "mb-3"}`)}<MetricGallery tiers={{ ranked: speedRanked, settings: speedTiers }} layout={s.metrics} editing={editing} onLayout={(metrics) => patchSection(s.id, { metrics })} timeSource={idx.timeSource} onTimeSourceChange={(timeSource) => updateIndex({ timeSource })} ranked={metricRanked} estimated={filterEfforts(r.estimated, idx.efforts)} mode={paretoMode} snapshot={snapshot} labs={snapshot.labs} benchmarks={r.benchmarks} config={idx} settings={{ releasedAfter: idx.releasedAfter, onChangeReleased: (v) => updateIndex({ releasedAfter: v }), ...effortProps, ...modelPicker }} /></section>);
