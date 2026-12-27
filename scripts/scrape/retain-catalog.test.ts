@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Model, Snapshot, SourceRun, Variant } from "../../src/data/types";
-import { failingSince, firstCarry, remapCarriedBySource, remapMovedRows, retainCarried, retainCatalog, splitHy4Preview } from "./retain-catalog";
+import { failingSince, firstCarry, remapCarriedBySource, remapMovedRows, retainCarried, retainCatalog } from "./retain-catalog";
+import { splitHy4Preview } from "../../src/data/canonical-snapshot";
 
 const model: Model = {
   id: "gpt-6-astra", name: "GPT-6 Astra", labId: "openai", kind: "llm", reasoning: true,
@@ -98,10 +99,11 @@ describe("rows and dates a moved label leaves behind", () => {
 });
 
 describe("splitHy4Preview", () => {
-  const hy = (releaseDate?: string) => ({
+  const hy = (releaseDate?: string): Snapshot => ({
+    date: "2026-10-28", series: [], version: 1, generatedAt: "", labs: [], benchmarks: [], sources: [],
     models: [{ id: "hy-4", name: "Hy4", labId: "tencent", kind: "llm", reasoning: true, aliases: ["hy4 preview", "tencent: hy4"], releaseDate, openWeights: true }, model] as Model[],
     variants: [{ id: "hy-4@high~vals-1", modelId: "hy-4", effort: "high" }, { id: "hy-40@high", modelId: "hy-40", effort: "high" }] as Variant[],
-    observations: [{ variantId: "hy-4@high~vals-1", value: 53 }],
+    observations: [{ variantId: "hy-4@high~vals-1", value: 53, benchmarkId: "test", sourceUrl: "", observedAt: "" }],
   });
   it("moves a snapshot from before the split onto the preview's id, and only Hy4's rows", () => {
     const s = splitHy4Preview(hy("2026-08-28"));
@@ -115,7 +117,7 @@ describe("splitHy4Preview", () => {
     // Final Hy4's own date is 2026-11-03 on most days, so the preview beside it is what says the split is done.
     const after = hy("2026-11-03"); after.models.push({ ...after.models[0], id: "hy-4-preview", name: "Hy4 preview", releaseDate: "2026-08-28" });
     expect(splitHy4Preview(after)).toBe(after);
-    expect(splitHy4Preview({ models: [model] }).models).toEqual([model]);
+    expect(splitHy4Preview({ ...hy(), models: [model] }).models).toEqual([model]);
   });
 });
 

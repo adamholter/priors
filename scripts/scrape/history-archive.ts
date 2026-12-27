@@ -15,7 +15,6 @@ import path from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { parseSnapshot } from "../../src/data/load";
 import { encodeHistoryDigests, historyDigest, HISTORY_ARCHIVE, type HistoryDigest } from "../../src/lib/history-archive";
-import { splitHy4Preview } from "./retain-catalog";
 
 const SNAP_DIR = path.resolve("data/snapshots");
 /** Beside this checkout's copy of the archive: which finished days it was written from. */
@@ -80,7 +79,7 @@ export async function writeHistoryArchive(opts: { today?: string; always?: boole
       if (hit.key === key) { if (shared) await utimes(cached, new Date(), new Date()).catch(() => {}); return hit.digest; }
     } catch { /* not cached yet */ }
     let digest: HistoryDigest;
-    try { digest = historyDigest(splitHy4Preview(parseSnapshot(bytes))); } catch { return null; }
+    try { digest = historyDigest(parseSnapshot(bytes)); } catch { return null; }
     parsed++;
     // Whole or not there: another worktree may be reading.
     const part = `${cached}.${process.pid}.tmp`;
