@@ -130,12 +130,14 @@ describe("benchmarkQuality", () => {
 
   it("docks a public test set against a private one, and less when its questions are replaced on a schedule", () => {
     // Facts come from src/data/benchmark-facts.ts: Terminal-Bench 4 is public, CritPt v2 private, AA-Omniscience partly private.
-    const ids = ["aa-terminalbench-v4-0", "aa-critpt-v2", "aa-omniscience", "no-facts-yet"];
+    const ids = ["aa-terminalbench-v4-0", "aa-critpt-v2", "aa-omniscience", "penaltybench", "hearingbench", "no-facts-yet"];
     const result = benchmarkQuality(snapshot(ids.map((id) => benchmark(id)), ids.flatMap((id) => [[id, "a@low", 40], [id, "b@low", 60]] as Array<[string, string, number]>)));
     const part = (id: string) => result.find((x) => x.id === id)!;
     expect(part("aa-terminalbench-v4-0")).toMatchObject({ testSet: "public", testSetScore: TEST_SET_SCORE.public });
     expect(part("aa-critpt-v2")).toMatchObject({ testSet: "private", testSetScore: TEST_SET_SCORE.private });
     expect(part("aa-omniscience")).toMatchObject({ testSet: "partial", testSetScore: TEST_SET_SCORE.partial });
+    expect(part("penaltybench")).toMatchObject({ testSet: "public", testSetScore: TEST_SET_SCORE.public });
+    expect(part("hearingbench")).toMatchObject({ testSet: "partial", testSetScore: TEST_SET_SCORE.partial });
     expect(part("no-facts-yet")).toMatchObject({ testSet: "unknown", testSetScore: TEST_SET_SCORE.unknown });
     expect(part("aa-critpt-v2").factors.find((f) => f.id === "testSet")!.points - part("aa-terminalbench-v4-0").factors.find((f) => f.id === "testSet")!.points).toBeCloseTo((TEST_SET_SCORE.private - TEST_SET_SCORE.public) * QUALITY_WEIGHTS.testSet, 5);
     expect(REFRESHED_SCORE.public).toBeGreaterThan(TEST_SET_SCORE.public);
