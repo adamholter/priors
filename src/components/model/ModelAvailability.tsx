@@ -15,13 +15,13 @@ export function BestValue({ data, onMore }: { data: ModelAvailability; onMore: (
     api && { label: "Cheapest API", name: api.provider, value: `${usd(api.input!)} in / ${usd(api.output!)} out per 1M`, note: "" },
   ].filter((c) => !!c);
   return <section aria-label="Cheapest ways to run it" data-best-value className="border-t hairline pt-4">
-    <dl className="flex flex-wrap gap-x-12 gap-y-4">
-      {cells.map((c) => <div key={c.label} className="grid gap-0.5 min-w-0">
+    <div className="flex flex-wrap gap-x-12 gap-y-4">
+      {cells.map((c) => <dl key={c.label} className="grid gap-0.5 min-w-0">
         <dt className="text-[13px] text-ink-2">{c.label}</dt>
         <dd className="text-[16px] text-ink">{c.name}</dd>
         {c.value && <dd className="text-[13px]"><span className="num text-indigo">{c.value}</span>{c.note && <span className="cap ml-2">{c.note}</span>}</dd>}
-      </div>)}
+      </dl>)}
       <button type="button" onClick={onMore} className="text-[13px] text-ink-2 underline underline-offset-2 hover:text-ink self-end sm:ml-auto max-sm:min-h-[44px]">All plans and providers</button>
-    </dl>
+    </div>
   </section>;
 }

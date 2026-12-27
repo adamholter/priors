@@ -73,7 +73,7 @@ export function Radar({ axes, series, ghost, norm, size = 340, labels = true, co
   }
 
   return <div className="rl-radar" style={{ maxWidth: W }}>
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={ariaLabel}>
+    <svg viewBox={`0 0 ${W} ${H}`} role={labels && onAxisClick ? "group" : "img"} aria-label={ariaLabel}>
       {rings.map((t, i) => <circle key={t} cx={cx} cy={cy} r={R * t} className={i === rings.length - 1 ? "rl-ring rl-ring-outer" : "rl-ring"} />)}
       {angles.map((_, i) => { const e = at(i, 1); return <line key={axes[i].id} x1={cx} y1={cy} x2={r1(e.x)} y2={r1(e.y)} className={activeAxis === i ? "rl-spoke rl-spoke-on" : "rl-spoke"} />; })}
       {labels && !compact && caps.map((c, i) => { const a = -Math.PI / 2 + Math.PI / Math.max(3, axes.length); return c && <text key={c} x={r1(cx + Math.cos(a) * R * rings[i] + 3)} y={r1(cy + Math.sin(a) * R * rings[i] - 3)} className="rl-ring-cap">{c}</text>; })}
@@ -96,7 +96,7 @@ export function Radar({ axes, series, ghost, norm, size = 340, labels = true, co
         return <g key={axes[i].id} className={open ? "rl-axis-link" : undefined} onMouseEnter={() => set({ kind: "axis", axis: i })} onMouseLeave={() => set(null)}
           {...(open ? { role: "button", tabIndex: 0, "aria-label": axisAction(axes[i].name), onClick: open, onFocus: () => set({ kind: "axis", axis: i }), onBlur: () => set(null), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } } } : {})}>
           <rect x={r1(l.left - 4)} y={r1(l.y - 13)} width={r1(l.w + 8)} height={r1(l.h + 4)} className="rl-hit" />
-          <text x={l.x} y={l.y} textAnchor={l.anchor} className={activeAxis === i ? "rl-label rl-label-on" : "rl-label"}>{l.lines.map((line, k) => <tspan key={k} x={l.x} dy={k ? lay!.lineHeight : 0}>{line}</tspan>)}</text>
+          <text x={l.x} y={l.y} textAnchor={l.anchor} className={activeAxis === i ? "rl-label rl-label-on" : "rl-label"}>{l.lines.map((line, k) => <tspan key={k} x={l.x} dy={k ? lay!.lineHeight : 0}>{k ? " " : ""}{line}</tspan>)}</text>
         </g>; })}
     </svg>
     {tip}

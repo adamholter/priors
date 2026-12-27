@@ -1065,7 +1065,8 @@ try {
       await c.keyboard.press("ArrowRight");
       assert.equal(await selected(), "Overview", "arrows move between tabs and wrap");
       assert.doesNotMatch(c.url(), /tab=/);
-      await c.getByRole("button", { name: "All plans and providers" }).click();
+      assert.equal(await c.locator("[data-best-value] dl button").count(), 0);
+      await c.getByRole("button", { name: "All plans and providers" }).press("Enter");
       assert.equal(await selected(), "Where to run it");
       await c.locator("#panel-run [data-availability]").waitFor();
       await c.getByRole("tab", { name: "Effort and cost" }).click();
@@ -1073,7 +1074,8 @@ try {
       assert.match(c.url(), /[?&]tab=effort/);
       // A category on the overview opens the benchmarks behind it, with the model's standing there.
       await c.getByRole("tab", { name: "Overview" }).click();
-      await c.getByRole("button", { name: "Coding benchmarks" }).click();
+      const categories = c.getByRole("group", { name: /standing in .* categories/ });
+      await categories.getByRole("button", { name: "Coding benchmarks" }).press("Enter");
       assert.equal(await selected(), "Benchmarks");
       assert.equal(await c.getByRole("combobox", { name: "Category" }).inputValue(), "coding");
       assert.match(await c.locator("[data-category-standing]").innerText(), /^#\d+ of \d+ in Coding/);
