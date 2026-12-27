@@ -612,10 +612,26 @@ function resolveCells(c: Columns, config: PoolConfig, benchmarks: Benchmark[], p
 interface Kin { t: number; n: number; peers: Int32Array; near: Float64Array; dist: Float64Array; ratio: Float64Array; read: boolean }
 /** Who resembles whom among these variants, which no mix changes. `keep`: each variant's `Kin` is kept, for a run of mixes; else the next one overwrites it. */
 function likenessOf(c: Columns, pos: Int32Array, P: number, strictness: number, keep: boolean) {
-  const { nb, at, value, flags, panelLog, variants, vIndex, vModel, mReleaseMs, mTier, panel } = c, np = panel.length;
+  const { nb, at, value, flags, panelLog, vIndex, vModel, mReleaseMs, mTier, panel } = c, np = panel.length;
   const window = 365 - strictness * 2.75, minPanel = strictness >= 75 ? 10 : 8;
   const all: Kin[] = [], targetPanelAt = new Int32Array(np), targetPanelValue = new Float64Array(np), targetPanelLog = new Float64Array(np), ratios = new Float64Array(np);
-  let last: Kin | undefined, panelFor = -1, panelCount = 0, poolLog: Float64Array | undefined;
+  let last: Kin | undefined, panelFor = -1, panelCount = 0;
+  // For each benchmark, visit just the variants with an eligible observation.
+  // Keep the target's benchmark order so sums (and ties) round exactly as before.
+  const indexPanel = () => {
+    const start = new Int32Array(np + 1), pairs = new Int32Array(2 * P * np);
+    let end = 0;
+    for (let i = 0; i < np; i++) {
+      for (let q = 0; q < P; q++) {
+        const r = at[vIndex[pos[q]] * nb + panel[i]];
+        if (r < 0 || panelLog[r] !== panelLog[r]) continue;
+        pairs[end++] = q; pairs[end++] = r;
+      }
+      start[i + 1] = end;
+    }
+    return { start, pairs, shared: new Int32Array(P), gap: new Float64Array(P) };
+  };
+  let indexed: ReturnType<typeof indexPanel> | undefined;
   const kinOf = (t: number): Kin => {
     if (all[t]) return all[t];
     const kin: Kin = last ?? { t, n: 0, peers: new Int32Array(P), near: new Float64Array(P), dist: new Float64Array(P), ratio: new Float64Array(P), read: false };
@@ -623,7 +639,7 @@ function likenessOf(c: Columns, pos: Int32Array, P: number, strictness: number, 
     const tm = vModel[pos[t]], tMs = mReleaseMs[tm], tTier = mTier[tm];
     for (let q = 0; q < P; q++) {
       const pm = vModel[pos[q]];
-      if (variants[pos[q]].modelId === variants[pos[t]].modelId) continue; // don't lean on sibling efforts; they share the gap
+      if (pm === tm) continue; // don't lean on sibling efforts; they share the gap
       // NaN (no release date) compares false, so it never excludes.
       if (Math.abs((tMs - mReleaseMs[pm]) / 86_400_000) > window) continue;
       if (tTier && mTier[pm] && tTier !== mTier[pm]) continue;
@@ -646,22 +662,20 @@ function likenessOf(c: Columns, pos: Int32Array, P: number, strictness: number, 
   const read = (kin: Kin) => {
     if (kin.read) return;
     kin.read = true;
-    if (!poolLog) {
-      poolLog = new Float64Array(P * np);
-      for (let q = 0, k = 0; q < P; q++) {
-        const v0 = vIndex[pos[q]] * nb;
-        for (let i = 0; i < np; i++, k++) { const r = at[v0 + panel[i]]; poolLog[k] = r < 0 ? NaN : panelLog[r]; }
+    target(kin.t);
+    if (panelCount < minPanel) { kin.near.fill(NaN, 0, kin.n); return; }
+    const { start, pairs, shared, gap } = indexed ??= indexPanel();
+    shared.fill(0); gap.fill(0);
+    for (let j = 0; j < panelCount; j++) {
+      const b = targetPanelAt[j], x = targetPanelLog[j];
+      for (let k = start[b]; k < start[b + 1]; k += 2) {
+        const q = pairs[k];
+        gap[q] += Math.abs(x - panelLog[pairs[k + 1]]); shared[q]++;
       }
     }
-    target(kin.t);
     for (let i = 0; i < kin.n; i++) {
-      const q = kin.peers[i] * np;
-      let shared = 0, d = 0;
-      for (let j = 0; j < panelCount; j++) {
-        const x = poolLog[q + targetPanelAt[j]];
-        if (x === x) { d += Math.abs(targetPanelLog[j] - x); shared++; }
-      }
-      kin.near[i] = shared < minPanel ? NaN : d / shared; kin.dist[i] = NaN;
+      const q = kin.peers[i];
+      kin.near[i] = shared[q] < minPanel ? NaN : gap[q] / shared[q]; kin.dist[i] = NaN;
     }
   };
   const exact = (kin: Kin, i: number) => {
