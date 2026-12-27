@@ -14,6 +14,7 @@ import type { ChartHidden } from "@/components/chart/chart-visibility";
 import QRCode from "qrcode";
 import { DARK_LAB_COLORS } from "@/components/chart/theme-tokens";
 import { cardPreset, cardTheme } from "@/lib/og-chart";
+import type { LinkedFormula } from "./formula";
 import { indexTask } from "@/lib/ranking-task";
 
 type Ctx = { index: IndexConfig; who: { name: string; handle?: string; avatarUrl?: string }; top: RankedVariant[]; board: RankedVariant[]; pts: RankedVariant[]; ranked: RankedVariant[]; estimated: RankedVariant[]; pareto: RankedVariant[]; benches: { id: string; name: string; share: number }[]; colors: Map<string,string>; accent: string; bg: string; date: string; dark: boolean; ink: string; muted: string; line: string; pale: string; onBar: string; panel: string; onPanel: string; panelMuted: string; qr: string; snapshot: Snapshot };
@@ -49,7 +50,7 @@ function ctxFor(snapshot:Snapshot,index:IndexConfig,who:Ctx["who"],opts?:{accent
  // The profile picture is the caller's: a new one must not wait for the ranking to change.
  return p.then(c=>({...c,who}));
 }
-export async function renderShareCard(snapshot: Snapshot,index:IndexConfig,who:{name:string;handle?:string;avatarUrl?:string},opts?:{accent?:string;surface?:string;design?:string;chart?:string;cv?:string;cm?:string;allModels?:boolean;frame?:LinkFrame;cs?:string;hidden?:ChartHidden;labelScale?:number;scheme?:CardScheme;theme?:{preset?:string;surface?:"bone"|"white"};radar?:RadarSettings;/** Answer with the chart's model-and-effort ids as JSON instead of an image: what the card draws, for parity checks. */points?:boolean}) {
+export async function renderShareCard(snapshot: Snapshot,index:IndexConfig,who:{name:string;handle?:string;avatarUrl?:string},opts?:{accent?:string;surface?:string;design?:string;chart?:string;cv?:string;cm?:string;allModels?:boolean;formula?:LinkedFormula;frame?:LinkFrame;cs?:string;hidden?:ChartHidden;labelScale?:number;scheme?:CardScheme;theme?:{preset?:string;surface?:"bone"|"white"};radar?:RadarSettings;/** Answer with the chart's model-and-effort ids as JSON instead of an image: what the card draws, for parity checks. */points?:boolean}) {
  const design:ShareDesign|null=isShareDesign(opts?.design)?opts.design:null;
  // Themed cards keep the components' font names but load the theme's files under them.
  const lookalike=cardTheme(opts?.theme,opts?.scheme),family=lookalike?.family;
@@ -70,10 +71,10 @@ export async function renderShareCard(snapshot: Snapshot,index:IndexConfig,who:{
  if(!c.top.length)body=<Empty c={c}/>;
  else if(design)body=<Design c={c} design={design}/>;
  else{
-  const spec=scatterSpec(snapshot,c.ranked,index,opts?.chart,opts?.cm,opts?.cs,opts?.hidden,opts?.labelScale,opts?.allModels,c.estimated);
+  const spec=scatterSpec(snapshot,c.ranked,index,opts?.chart,opts?.cm,opts?.cs,opts?.hidden,opts?.labelScale,opts?.allModels,c.estimated,opts?.formula);
   if(spec){
    if(opts?.points)return Response.json({title:spec.title,points:spec.pts.map(p=>p.r.variant.id).sort()});
-   if(opts?.frame?.view?.split&&opts.cv!=="bars"&&(opts.chart==="cost"||opts.chart==="time-per-task")&&spec.pts.length)return new Response(await renderSplitPng(spec,snapshot.labs,opts.frame?.theme?cardPalette({preset:opts.frame.theme}):cardPalette(opts?.theme,opts?.scheme),opts.frame) as unknown as BodyInit,{headers:{"content-type":"image/png"}});
+   if(!spec.custom&&opts?.frame?.view?.split&&opts.cv!=="bars"&&(opts.chart==="cost"||opts.chart==="time-per-task")&&spec.pts.length)return new Response(await renderSplitPng(spec,snapshot.labs,opts.frame?.theme?cardPalette({preset:opts.frame.theme}):cardPalette(opts?.theme,opts?.scheme),opts.frame) as unknown as BodyInit,{headers:{"content-type":"image/png"}});
    // A copied chart link: the image as it was exported (its size, view, title and theme), not a card layout.
    if(opts?.frame&&opts.cv!=="bars"&&spec.chart.defaultKind!=="bars"){const f=opts.frame,png=await renderFramedPng(spec,snapshot.labs,f.theme?cardPalette({preset:f.theme}):cardPalette(opts?.theme,opts?.scheme),f);if(png)return new Response(png as unknown as BodyInit,{headers:{"content-type":"image/png"}});}
    const png=await renderChartPng(spec,snapshot.labs,cardPalette(opts?.theme,opts?.scheme),opts?.cv);

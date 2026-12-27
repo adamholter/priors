@@ -32,6 +32,8 @@ describe("benchmark share card", async () => {
     // Light and dark differ: the card is drawn in the scheme it was copied in.
     const light = await renderBenchmarkChart(snap, id, new URLSearchParams({ c: "cost", i, scheme: "light" }));
     expect(light!.equals(dark!)).toBe(false);
+    const custom = await renderBenchmarkChart(snap, id, new URLSearchParams({ c: "cost", i, scheme: "light", fx: "score / value" }));
+    expect(custom?.equals(light!)).toBe(false);
     expect(await renderBenchmarkChart(snap, "nope", new URLSearchParams({ c: "cost" }))).toBeNull();
   });
 });

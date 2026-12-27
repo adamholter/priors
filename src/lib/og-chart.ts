@@ -16,9 +16,9 @@ import type { AnswerChart } from "./answer-chart";
 import { effectiveBasis } from "../data/subscription";
 import { inBox, padBox } from "../components/chart/chart-zoom";
 import { splitSvg } from "../components/chart/split-svg";
-import { modelLabel } from "./metrics";
+import type { LinkedFormula } from "./formula";
 import { withSpeedTiers } from "../data/speed-tiers";
-import { chartKind, chartTitle, costChart, costChartFor, pickPoints, type MetricChart } from "./metrics";
+import { modelLabel, formulaChart, formulaInputs, type FormulaInputs, chartKind, chartTitle, costChart, costChartFor, pickPoints, type MetricChart } from "./metrics";
 import { presetOf, themeById, type PagePreset } from "./page-presets";
 import { EMPTY_HIDDEN, visiblePoints, type ChartHidden } from "../components/chart/chart-visibility";
 
@@ -36,6 +36,7 @@ export interface ChartSpec {
   /** Vertical bars have separate model defaults from the scatter chart. */
   barPts?: ScatterPoint[];
   hasTitle: boolean;
+  custom?: boolean;
   /** Highlighted model ids or exact variant ids from the shared index URL. */
   highlight?: string[];
   /** What the score axis shows: a benchmark page plots the published value (dollars, Elo), not Priors' 0 to 100 score. */
@@ -47,10 +48,11 @@ export interface ChartSpec {
  * from the full ranked set via pickPoints: `cm` overrides the index's pareto effort mode, and
  * best mode keeps each model's best *measured* effort rather than dropping the model.
  */
-export function scatterSpec(snapshot: Snapshot, ranked: RankedVariant[], index: IndexConfig, c: string | undefined, cm?: string, cs?: string, hidden: ChartHidden = EMPTY_HIDDEN, labelScale?: number, allModels = false, estimated: RankedVariant[] = []): ChartSpec | null {
+export function scatterSpec(snapshot: Snapshot, ranked: RankedVariant[], index: IndexConfig, c: string | undefined, cm?: string, cs?: string, hidden: ChartHidden = EMPTY_HIDDEN, labelScale?: number, allModels = false, estimated: RankedVariant[] = [], formula?: LinkedFormula): ChartSpec | null {
   // The page draws its cost, time and speed charts from the efforts the index shows; the card must start from the same set.
   // A scoring method other than the average names the score axis, and ECI-style fits it to the data (no 0 to 100 frame).
-  const from = (chart: MetricChart, title: string, hasTitle: boolean, rows = ranked) => metricSpec(chart, rows, index, title, hasTitle, { cm, cs, hidden, labelScale, allModels, axis: indexScoreAxis(index) });
+  const custom = formula && { ...formula, inputs: formulaInputs(snapshot, c === "cost" ? ranked : filterEfforts(ranked, index.efforts), timeSourceOf(snapshot, index.timeSource, ranked)) };
+  const from = (chart: MetricChart, title: string, hasTitle: boolean, rows = ranked) => metricSpec(chart, rows, index, title, hasTitle, { cm, cs, hidden, labelScale, allModels, custom, axis: indexScoreAxis(index) });
   if (c === "cost") return from(costChartFor(effectiveBasis(index.costBasis)), effectiveBasis(index.costBasis) === "subscription" ? "Score vs subscription cost per task" : "Score vs cost per task", true, withSpeedTiers(ranked, snapshot, index.speedTiers, index.subscriptionPlans, { chart: "cost" }));
   const ck = chartKind(snapshot, ranked, c, timeSourceOf(snapshot, index.timeSource, ranked), filterEfforts(estimated, index.efforts));
   if (ck?.kind !== "metric") return null;
@@ -60,16 +62,23 @@ export function scatterSpec(snapshot: Snapshot, ranked: RankedVariant[], index: 
 }
 
 /** One metric chart (score against `chart`'s measure) as the page draws it from these ranked rows and the link's settings. */
-export function metricSpec(chart: MetricChart, ranked: RankedVariant[], index: IndexConfig, title: string, hasTitle: boolean, o: { cm?: string; cs?: string; hidden?: ChartHidden; labelScale?: number; axis?: ScoreAxis; allModels?: boolean } = {}): ChartSpec {
+export function metricSpec(chart: MetricChart, ranked: RankedVariant[], index: IndexConfig, title: string, hasTitle: boolean, o: { cm?: string; cs?: string; hidden?: ChartHidden; labelScale?: number; axis?: ScoreAxis; allModels?: boolean; custom?: LinkedFormula & { inputs: FormulaInputs } } = {}): ChartSpec {
   // The page draws its cost, time and speed charts from the efforts the index shows; the card must start from the same set.
   ranked = filterEfforts(ranked, index.efforts);
+  // The formula may drop rows or reverse which end is best. Apply it before picking efforts and the frontier.
+  const custom = o.custom && formulaChart(chart, o.custom.formula, o.custom.formulaBetter, o.custom.inputs, ranked);
+  const valid = !!custom && !("error" in custom);
+  if (valid) {
+    chart = { ...custom, defaultKind: chart.defaultKind };
+    title = `${o.axis?.name ?? "Score"} vs ${custom.xName}`;
+  }
   const mode = o.cm === "best" || o.cm === "all" ? o.cm : chartVariantMode(index, "pareto"), hidden = o.hidden ?? EMPTY_HIDDEN;
   const metricPoints = chart.points(ranked), defaults = defaultBarModels(metricPoints, chart.better, ranked);
   // Match the default selection in ScoreScatter (chart-focus.ts).
   const trimmed = chart.scale !== "time" && !o.allModels && index.excludeModels === undefined && index.onlyModels === undefined;
   const picked = pickPoints(chart, ranked, mode), shown = trimmed ? focusPoints(picked, chart.better, index.highlight ?? []) : picked;
   return {
-    title, hasTitle, labelScale: normalizeLabelScale(o.labelScale), axis: o.axis,
+    title, hasTitle, custom: valid, labelScale: normalizeLabelScale(o.labelScale), axis: o.axis,
     chart: chart.scale === "log" && o.cs === "linear" ? { ...chart, scale: "linear", xName: chart.xName.replace(/, log| \(log\)/g, "") } : chart.logOk && o.cs === "log" ? { ...chart, scale: "log" } : chart,
     pts: visiblePoints(shown, hidden),
     barPts: visiblePoints(filterBarModels(pickPoints(chart, ranked, mode), defaults), hidden),
@@ -176,6 +185,7 @@ export async function renderChartPng(spec: ChartSpec, labs: Lab[], pal: ChartPal
     const modelCount = new Set(barPts.map((p) => p.r.model.id)).size;
     const bars = selectBars(barPts, spec.chart.better, Math.max(24, modelCount), highlight);
     if (!bars.length) return null;
+    if (spec.custom && spec.chart.better === "higher") bars.reverse();
     const opt = barsOption({ bars, labs, axis: spec.axis, xName: spec.chart.xName.replace(/, log| \(log\)/g, ""), formatValue: spec.chart.formatX === costChart.formatX ? costChart.formatX : spec.chart.formatValue ?? spec.chart.formatX, pal, narrow: false, highlight, labelScale: spec.labelScale, zoomAxis: spec.chart.zoomAxis, width: CHART_W, height: CHART_H });
     // Rotated category labels need deep bottom margin; keep them clear of X's bottom-left pill (~y550).
     chart.setOption({ ...opt, animation: false, grid: { ...(opt.grid as Record<string, number>), bottom: 132 } });
@@ -257,7 +267,7 @@ export async function renderFramedPng(spec: ChartSpec, labs: Lab[], pal: ChartPa
   if (over.paretoOnly) spec = { ...spec, pts: frontierOf(spec.pts, spec.chart.better) };
   const view: ScatterView = { ...DEFAULT_VIEW, labelScale: spec.labelScale, frontier: spec.chart.defaultFrontier ?? DEFAULT_VIEW.frontier };
   for (const [k, v] of Object.entries(over)) if (v !== undefined) (view as unknown as Record<string, unknown>)[k] = v;
-  const chartSpec = spec.chart.scale !== "time" && over.scale ? { ...spec.chart, scale: over.scale, xName: over.scale === "linear" ? spec.chart.xName.replace(/, log| \(log\)/g, "") : spec.chart.xName } : spec.chart;
+  const chartSpec = spec.chart.scale !== "time" && over.scale && !(spec.custom && !spec.chart.logOk) ? { ...spec.chart, scale: over.scale, xName: over.scale === "linear" ? spec.chart.xName.replace(/, log| \(log\)/g, "") : spec.chart.xName } : spec.chart;
   const box = view.zoomBox, context = spec.pts;
   const crop = box && (chartSpec.scale !== "log" || box.x[0] > 0) ? { range: padBox(box, chartSpec.scale), context } : undefined;
   if (crop && box) spec = { ...spec, pts: context.filter((p) => inBox(p.x, p.r.score, box)) };

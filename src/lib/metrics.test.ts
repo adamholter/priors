@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RankedVariant } from "@/engine";
 import type { Snapshot } from "@/data/types";
-import { costChart, formulaChart, formulaInputs, metricPanels, pickPoints, type MetricChart } from "./metrics";
+import { chartTitle, costChart, formulaChart, formulaInputs, metricPanels, pickPoints, type MetricChart } from "./metrics";
 import { selectBars } from "../components/chart/bars-option";
 
 const rv = (model: string, variant: string, score: number, metric?: number) =>
@@ -55,6 +55,13 @@ describe("selectBars", () => {
 });
 
 describe("custom formulas", () => {
+  it("names the calculation in preview text for a metric chart only", () => {
+    const q = new URLSearchParams({ fx: "score / cost" });
+    expect(chartTitle("cost", q)).toBe("Score vs score / cost");
+    expect(chartTitle("strengths", q)).toBe("Strengths");
+    expect(chartTitle("cost", new URLSearchParams({ fx: "unknown" }))).toBe(chartTitle("cost"));
+  });
+
   const variant = (id: string, score: number, costUsd?: number, speed?: number, releaseDate?: string) =>
     ({ model: { id: id.split("@")[0], name: id.split("@")[0], labId: "lab", releaseDate }, variant: { id, effort: id.split("@")[1] ?? "default" }, score, costUsd, speed }) as unknown as RankedVariant;
   const rows = [variant("a@high", 80, 4, 50, "2026-09-01"), variant("a@low", 60, 1, 100, "2026-09-01"), variant("b", 50, 0.5), variant("c", 40, undefined, 200)];

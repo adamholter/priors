@@ -10,7 +10,8 @@ import { linkedLabelScale } from "@/components/chart/label-size";
 import { effectiveBasis } from "@/data/subscription";
 import { hasSubscriptionPrices } from "@/data/task-metrics";
 import { decodeIndices } from "./url";
-import { costChartFor } from "./metrics";
+import { linkedFormula } from "./formula";
+import { costChartFor, formulaInputs } from "./metrics";
 import { benchmarkMetrics } from "./benchmark-metrics";
 import { metricChartOf } from "./benchmark-chart";
 import { benchmarkIndex, benchmarkSnapshot, benchmarkView, hasOwnCost } from "./benchmark-page";
@@ -144,15 +145,16 @@ export async function renderBenchmarkChart(full: Snapshot, benchmarkId: string, 
   const frame = linkFrame(q);
   // The screenshot editor's theme wins over the page's look it was copied from.
   const pal = cardPalette(frame?.theme ? { preset: frame.theme } : theme ? { preset: theme } : undefined, frame?.theme ? undefined : scheme === "dark" || scheme === "light" ? scheme : undefined);
-  const draw = (spec: ReturnType<typeof metricSpec>) => c === "cost" && frame?.view?.split && q.get("cv") !== "bars" && spec.pts.length ? renderSplitPng(spec, snapshot.labs, pal, frame) : frame && q.get("cv") !== "bars" ? renderFramedPng(spec, snapshot.labs, pal, frame) : renderChartPng(spec, snapshot.labs, pal, q.get("cv") ?? undefined);
-  const ranked = computeIndex(snapshot, { ...config, variants: "all" }, benchmarkView(snapshot, benchmarkId)).ranked;
+  const draw = (spec: ReturnType<typeof metricSpec>) => !spec.custom && c === "cost" && frame?.view?.split && q.get("cv") !== "bars" && spec.pts.length ? renderSplitPng(spec, snapshot.labs, pal, frame) : frame && q.get("cv") !== "bars" ? renderFramedPng(spec, snapshot.labs, pal, frame) : renderChartPng(spec, snapshot.labs, pal, q.get("cv") ?? undefined);
+  const { ranked, timeSource } = computeIndex(snapshot, { ...config, variants: "all" }, benchmarkView(snapshot, benchmarkId));
   if (!ranked.length) return null;
   const raw = (r: RankedVariant) => r.values[0]?.raw;
   // As on the page: plot the published value when higher is better there, else the Priors scale.
   const plotRaw = b.higherIsBetter !== false && ranked.every((r) => raw(r) != null);
   const axis: ScoreAxis = plotRaw ? { name: b.shortName ?? b.name, format: (v) => formatBenchValue(b, v), fit: true } : { ...INDEX_SCORE_AXIS, name: "Score (Priors scale)" };
   const plotted = plotRaw ? ranked.map((r) => ({ ...r, score: raw(r)! })) : ranked;
-  const opts = { cm: q.get("cm") ?? undefined, cs: q.get("cs") ?? undefined, hidden: readChartHidden(q, c), labelScale: linkedLabelScale(q), axis, allModels: q.get("cf") === "all" };
+  const formula = linkedFormula(q);
+  const opts = { custom: formula && { ...formula, inputs: formulaInputs(snapshot, ranked, timeSource) }, cm: q.get("cm") ?? undefined, cs: q.get("cs") ?? undefined, hidden: readChartHidden(q, c), labelScale: linkedLabelScale(q), axis, allModels: q.get("cf") === "all" };
   const named = (title: string) => `${b.name} · ${title}`;
   if (c === "cost") {
     const basis = effectiveBasis(config.costBasis, hasSubscriptionPrices(snapshot));

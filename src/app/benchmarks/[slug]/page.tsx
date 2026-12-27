@@ -13,6 +13,7 @@ import { CRAWLER_PARAM } from "@/lib/crawlers";
 import { isPreviewBot, PreviewPage } from "@/lib/link-preview";
 import { pageMeta } from "@/lib/site-meta";
 import { computeIndex } from "@/engine";
+import { formulaTitle } from "@/lib/metrics";
 import { decodeIndices } from "@/lib/url";
 import { framedSize, linkFrame } from "@/lib/og-chart";
 import type { Benchmark, Snapshot } from "@/data/types";
@@ -40,7 +41,7 @@ function describe(snapshot: Snapshot, b: Benchmark) {
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
 /** A chart link's settings, as the card route reads them: which chart, the page's index, view and hidden models, and the look it was copied in. */
-const CHART_KEYS = ["c", "i", "cv", "cm", "cs", "ls", "ch", "cf", "xe", "xs", "xv", "pv", "bm", "scheme", "theme"];
+const CHART_KEYS = ["c", "i", "cv", "cm", "cs", "ls", "ch", "cf", "fx", "cb", "xe", "xs", "xv", "pv", "bm", "scheme", "theme"];
 function chartQuery(sp: Record<string, string | string[] | undefined>): URLSearchParams {
   const q = new URLSearchParams();
   for (const key of CHART_KEYS) for (const v of [sp[key]].flat()) if (typeof v === "string" && v) q.append(key, v);
@@ -58,7 +59,8 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
   // Named as the chart is titled: the cost chart by its pricing, a measure chart by its measure.
   const measures = c?.startsWith("metric-") ? benchmarkMetrics(benchmarkSnapshot(found.snapshot, b.id), b) : null;
   const measure = measures && (c === "metric-explore" ? [...measures.standard, ...measures.details].find((m) => m.id === q.get("bm")) ?? measures.details[0] : measures.standard.find((m) => `metric-${m.id}` === c));
-  const chart = !c ? null : c === "cost" ? (decodeIndices(q)[0]?.costBasis === "api" ? "score vs cost per task" : "score vs subscription cost per task") : measure ? `score vs ${measure.label.toLowerCase()}` : CHART_NAMES[c] ?? "leaderboard";
+  const custom = c === "cost" || measure ? formulaTitle(q) : undefined;
+  const chart = !c ? null : custom ? custom : c === "cost" ? (decodeIndices(q)[0]?.costBasis === "api" ? "score vs cost per task" : "score vs subscription cost per task") : measure ? `score vs ${measure.label.toLowerCase()}` : CHART_NAMES[c] ?? "leaderboard";
   return pageMeta({
     title: chart ? `${b.name}: ${chart}` : benchmarkTitle(b), description: describe(found.snapshot, b), searchDescription: benchmarkSearchDescription(b, benchmarkStanding(found.snapshot, b.id)),
     path: benchmarkPath(primaryBenchmark(found.snapshot.benchmarks, b).id), share: `${benchmarkPath(b.id)}${c ? `?${q.toString()}` : ""}`,

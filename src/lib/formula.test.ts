@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { compileFormula, formulaName } from "./formula";
+import { compileFormula, formulaName, linkedFormula } from "./formula";
 
 const KNOWN = ["score", "cost", "time", "speed"];
 const run = (src: string, vars = { score: 60, cost: 2, time: 30, speed: 100 }) => { const f = compileFormula(src, KNOWN); if (!f.ok) throw new Error(f.error); return f.evaluate(vars); };
 const error = (src: string) => { const f = compileFormula(src, KNOWN); return f.ok ? "" : f.error; };
+
+it("reads the same calculation for the page and preview, keeping older models separate", () => {
+  const read = (query: string) => linkedFormula(new URLSearchParams(query));
+  expect(read("cf=all")).toBeUndefined();
+  expect(read("cf=score%2Fcost")).toEqual({ formula: "score/cost", formulaBetter: "higher" });
+  expect(read("cf=all&fx=value%2B1&cb=lower")).toEqual({ formula: "value+1", formulaBetter: "lower" });
+});
 
 describe("compileFormula", () => {
   it("follows arithmetic precedence and associativity", () => {

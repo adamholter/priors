@@ -54,7 +54,8 @@ function profileWithLink(p: Profile, sp: Record<string, string | string[] | unde
 function profileCard(p: Profile, sp: Record<string, string | string[] | undefined>, snapshot: Snapshot | null) {
   const chart = resolveProfileChart(p, typeof sp.c === "string" ? sp.c : undefined);
   const index = findTab(p.indices, typeof sp.hi === "string" ? sp.hi : undefined) ?? p.indices[0];
-  const sub = [index && index !== p.indices[0] ? index.name : undefined, chartTitle(chart)].filter(Boolean);
+  const metric = chartTitle(chart, shareQuery(sp));
+  const sub = [index && index !== p.indices[0] ? index.name : undefined, metric].filter(Boolean);
   const title = sub.length ? [p.displayName, ...sub].join(" · ") : `${p.displayName}'s AI rankings`;
   const summary = index && snapshot ? summaryOnce(mergeOnce(snapshot, p.imports ?? []).snapshot, index) : undefined;
   const description = previewText([p.bio, summary ? `${index.name}: ${summary}` : `${p.indices.map((i) => i.name).join(", ")}: a personal AI model index on Priors`]);
@@ -68,12 +69,16 @@ function fullHandleHref(handle: string, sp: Record<string, string | string[] | u
   }
   return `/${handle}${query.size ? `?${prettyQuery(query)}` : ""}`;
 }
-function shareHref(handle: string, sp: Record<string, string | string[] | undefined>) {
+function shareQuery(sp: Record<string, string | string[] | undefined>) {
   const query = new URLSearchParams();
-  for (const key of ["c", "cv", "cm", "cs", "ls", "ch", "cf", "xe", "xs", "xv", "pv", "scheme", "hl", "hi", "hv", ...RADAR_PARAM_KEYS]) {
+  for (const key of ["c", "cv", "cm", "cs", "ls", "ch", "cf", "fx", "cb", "xe", "xs", "xv", "pv", "scheme", "hl", "hi", "hv", ...RADAR_PARAM_KEYS]) {
     const value = sp[key];
     for (const item of Array.isArray(value) ? value : typeof value === "string" ? [value] : []) query.append(key, item);
   }
+  return query;
+}
+function shareHref(handle: string, sp: Record<string, string | string[] | undefined>) {
+  const query = shareQuery(sp);
   return `/${handle}${query.size ? `?${prettyQuery(query)}` : ""}`;
 }
 
@@ -85,7 +90,7 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/[ha
   const p = profileWithLink(saved, sp);
   const { chart, index, title, description } = profileCard(p, sp, await loadSnapshot());
   // The view and look the chart was copied with (`xe` screenshot editor, `xs` plot size, `cf` all models, `scheme`), so the preview is that image.
-  const viewParams = ["cv", "cm", "cs", "ls", "cf", "xe", "xs", "xv", "pv", "scheme"].map((key) => typeof sp[key] === "string" ? `&${key}=${encodeURIComponent(sp[key] as string)}` : "").join("");
+  const viewParams = ["cv", "cm", "cs", "ls", "cf", "fx", "cb", "xe", "xs", "xv", "pv", "scheme"].map((key) => typeof sp[key] === "string" ? `&${key}=${encodeURIComponent(sp[key] as string)}` : "").join("");
   const size = framedSize(chart ? linkFrame(new URLSearchParams(Object.entries({ c: chart, xe: sp.xe, xs: sp.xs }).filter((e): e is [string, string] => typeof e[1] === "string"))) : undefined);
   const radarQuery = RADAR_PARAM_KEYS.map((key) => typeof sp[key] === "string" ? `&${key}=${encodeURIComponent(sp[key] as string)}` : "").join("");
   const viewIndexParam = typeof sp.hv === "string" ? `&hv=${encodeURIComponent(sp.hv)}` : "";
