@@ -39,7 +39,7 @@ On benchmark detail pages, a cold chart runtime starts when a plot comes within 
 
 ## Per-chart settings
 
-The Builder opens the linked chart on its first client render. Opening settings prepares prices and sources for the Data tab and chart assistant. Reopening the menu reuses them until the chart supplies new inputs.
+The Builder opens the linked chart on its first client render. When a visitor switches tabs on a shared chart, the address follows the new chart. Back restores the original link and its settings. Opening settings prepares prices and sources for the Data tab and chart assistant. Reopening the menu reuses them until the chart supplies new inputs.
 
 - Scatter marks have no floating tooltip. The mark under the cursor (or the one a click pinned) gets crosshair guides and a card in the chart's lower right (`PointCard` in `ScoreScatter.tsx`), so details never cover neighbouring marks. A window shorter than the chart lifts the card (`useKeepOnScreen`), moving it to the top of the plot when lifting would hide its own mark. A touch screen has no card: see Phone chart. The title's info popover (`ChartMethod.tsx`) shifts left to stay inside the screen.
 - The gear menu is `ChartSettings.tsx`: reasoning efforts (on the cost, time and speed charts a row of toggles, `none` off by default, saved as `IndexConfig.efforts`, link key `eff`; the ranking keeps its best-or-all dropdown), model-visibility checkboxes (they write `excludeModels`; rows keep their order while the menu is open; opening puts the models on the chart first), the release-age filter, the cost Pricing toggle, "Highlight guides", Background grid, Subscription plans (an unpicked lab's option names its median plan) and Custom formula.
