@@ -74,7 +74,7 @@ describe("Epoch benchmark tasks", () => {
 });
 
 describe("Benchmark Heaven", () => {
-  const reg = (id: string, over: Record<string, unknown> = {}) => ({ id, name: id, version_status: "published", category: "Coding", one_sentence_description: "Does a thing.", maintainer: "Some Lab", primary_url: `https://lab.example/${id}`, scoring: { unit: "fraction", range: [0, 1], higher_better: true }, ...over });
+  const reg = (id: string, over: Record<string, unknown> = {}) => ({ id, name: id, version_status: "published", category: "Coding", one_sentence_description: "Does a thing.", maintainer: "Some Lab", primary_url: `https://lab.example/${id}`, scoring: { unit: "fraction", range: [0, 1] as [number, number], higher_better: true }, ...over });
   const obs = (benchmark_id: string, name: string, value: number, basis = "measured") => ({ benchmark_id, value, unit: "fraction", basis, subject: { name, model_id: name }, source: { url: "https://benchmarkheaven.com/x" } });
   const many = (id: string, n: number, basis = "measured") => Array.from({ length: n }, (_, i) => obs(id, `m${i}`, 0.1 + i / 100, basis));
   const data = { benchmark_results: { observations: [
@@ -83,6 +83,13 @@ describe("Benchmark Heaven", () => {
   ] }, models: [{ family_name: "Kimi K3", org: "Moonshot", open_weights: true }, { family_name: "Unknown", open_weights: null }] };
   const registry = [reg("good::1"), reg("aa-thing::snapshot-2026-09-10"), reg("few::1"), reg("vendor::1"), reg("board::1"), reg("snap::snapshot-2026-09-10"), reg("snap::snapshot-2026-10-01"), reg("cost::1", { category: "Efficiency" })];
   const r = buildBenchmarkHeaven(registry as never, data as never);
+  it("keeps PingPong base releases separate from fine-tunes with an abbreviated name", () => {
+    const id = "pingpong-english::2";
+    const labels = ["gpt_45_preview", "llama31_405b_it", "llama31_70b_it", "llama31_8b_it", "llama31_nemotron_70b", "qwen25_72b_it"];
+    const all = [...labels, "eva_qwen25_14b", "llama31_70b_arliai_rpmax_v1_1", "mistral_nemo_gutenberg_12b_v2", "gemma2_27b_dippy"];
+    const rows = buildBenchmarkHeaven([reg(id)], { benchmark_results: { observations: all.map((name) => obs(id, name, 0.5)) } }).rows;
+    expect(rows.map((r) => r.modelLabel)).toEqual(labels);
+  });
   it("reads independent boards, converts fractions to percent and links the maintainer", () => {
     const good = r.benchmarks.find((b) => b.id === "bh-good-1")!;
     expect(good).toMatchObject({ unit: "percent", category: "coding", url: "https://lab.example/good::1", defaultWeight: 0 });

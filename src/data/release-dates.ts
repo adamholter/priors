@@ -5,7 +5,7 @@ export interface OpenRouterCreated { id: string; name?: string; created?: number
 
 /** Known dates for models no source publishes one for (lab announcements). Beats the OpenRouter fallback. */
 export const RELEASE_DATE_OVERRIDES: Record<string, string> = {
-  "gpt-4.0314": "2023-03-14", "gpt-4.0613": "2023-06-13", "gpt-4.0125": "2024-01-25", "gpt-45": "2025-02-27", "codestral-25.01": "2025-01-13", "gemini-1206": "2024-12-06",
+  "gpt-4.0314": "2023-03-14", "gpt-4.0613": "2023-06-13", "gpt-4.0125": "2024-01-25", "gpt-4.5": "2025-02-27", "codestral-25.01": "2025-01-13", "gemini-1206": "2024-12-06",
   "gemma-1.1-2b-it": "2024-04-05", "gemma-1.1-7b-it": "2024-04-05",
   "gemma-2-27b-it": "2024-06-27", "gemma-2-9b-it": "2024-06-27", "gemma-2-2b-it": "2024-07-31",
   "gemma-3-12b-it": "2025-03-12", "gemma-3-4b-it": "2025-03-12", "gemma-3-1b-it": "2025-03-12",
