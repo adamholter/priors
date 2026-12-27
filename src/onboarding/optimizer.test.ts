@@ -30,11 +30,21 @@ describe("candidateIds", () => {
     const s = snapshot(), target = ["a", "b", "c", "d"];
     s.benchmarks[0].description = "Declining to answer costs nothing.";
     s.benchmarks[1].description = "Identify images of prices and refunds.";
-    for (const id of ["priorsbench", "t3-usage-share"]) {
+    for (const id of ["priorsbench", "t3-usage-share", "token-price", "image-generation", "arena-text", "output-speed"]) {
       s.benchmarks.push({ ...s.benchmarks[0], id, name: id, description: "" });
       s.observations.push(...s.observations.filter(o => o.benchmarkId === "reverse").map(o => ({ ...o, benchmarkId: id })));
     }
     expect(candidateIds(s, target)).toEqual(["deepswe-1.1", "reverse"]);
+  });
+  it("does not bring excluded tests back through a cached library mix", async () => {
+    const s = snapshot(), target = ["d", "c", "b", "a"];
+    // Only the price column can match this order. The library predates its reclassification.
+    s.benchmarks[1].category = "cost";
+    const stale = { weights: { reverse: 100 }, ranking: { d: 90, c: 60, b: 30, a: 10 } };
+    const library = { date: s.date, columns: {}, settingsKey: "", mixes: { general: [stale], capabilities: [], knowledge: [], "problem-solving": [] } };
+    const fit = await fitPriors(s, target, () => {}, {}, 0, {}, { library, focus: "general", alone: true, budgetMs: { soft: 100, hard: 200 } });
+    expect(fit.weights).toEqual({ "deepswe-1.1": 100 });
+    expect(fit.exactMatch).toBe(false);
   });
   it("checks a known mix again after a reorder, without reusing the old ranking", async () => {
     const known = { lineup: ["d", "b", "c", "a"], focus: "general" as const, weights: { reverse: 100 }, settings: { strictness: 50, estimateMissing: true, effortMatching: "calibrated" as const }, exact: false, fitScore: 0 };

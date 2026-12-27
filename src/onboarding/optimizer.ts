@@ -149,14 +149,15 @@ const softOpen=()=>spent()<budget.soft,hardOpen=()=>{const t=spent();return t<bu
 const benches=new Map(snapshot.benchmarks.map(b=>[b.id,b]));
 const aff=Object.fromEntries(ids.map(id=>[id,affinity({score:quality[id]??50} as BenchmarkQuality,focus,benches.get(id)!)]));
 const wantedSet=new Set(ids);
-const starter=Object.fromEntries(Object.entries(focus.starter).filter(([id])=>wantedSet.has(id)));
+const eligibleWeights=(weights:Record<string, number>)=>Object.fromEntries(Object.entries(weights).filter(([id])=>wantedSet.has(id)));
+const starter=eligibleWeights(focus.starter);
 // Library mixes are scored by pair agreement of their stored ranking with the target;
 // the top three plus the focus starter seed the first restarts of every search.
 const libRanked=(library?.mixes?.[focus.id]??[]).map(m=>({weights:m.weights,loss:rankingLoss(selectedPairAgreement(wanted,new Map(Object.entries(m.ranking)),priorities))})).sort((a,b)=>compare(a.loss,b.loss));
 // Every focus starter seeds a basin: they are designed-diverse mixes, so a lineup whose
 // best mix sits outside the selected focus still has a nearby starting point.
-const otherStarters=FOCUSES.filter(f=>f.id!==focus.id).map(f=>Object.fromEntries(Object.entries(f.starter).filter(([id])=>wantedSet.has(id))));
-const seedMixes=[starter,...otherStarters,...libRanked.slice(0,3).map(m=>m.weights)].filter(m=>Object.keys(m).length>0);
+const otherStarters=FOCUSES.filter(f=>f.id!==focus.id).map(f=>eligibleWeights(f.starter));
+const seedMixes=[starter,...otherStarters,...libRanked.slice(0,3).map(m=>eligibleWeights(m.weights))].filter(m=>Object.keys(m).length>0);
 if(seedMixes.length<4){const preferredMix=Object.fromEntries(ids.filter(id=>(PREFERRED as readonly string[]).includes(id)).map(id=>[id,30]));if(Object.keys(preferredMix).length)seedMixes.push(preferredMix);}
 let lastProvEmit=0;
 // Memoized exact(): identical normalized weights under identical settings produce identical
