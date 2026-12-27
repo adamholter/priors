@@ -525,6 +525,7 @@ try {
       await p.addInitScript(() => {
         Object.defineProperty(navigator, "clipboard", { value: { writeText: async text => { window.copied = text; } } });
       });
+      await p.route("**/api/mutation", route => route.abort());
       // Exercise the legacy formula link before copying it in the new format.
       await p.goto(`${BASE}/builder?c=cost&cf=score%2Fcost&cb=lower#cost`, { waitUntil: "domcontentloaded" });
       const chart = p.locator("#chart-panel");
@@ -534,12 +535,18 @@ try {
       const copied = new URL(await p.evaluate(() => window.copied));
       assert.equal(copied.searchParams.get("fx"), "score/cost");
       assert.equal(copied.searchParams.get("cb"), "lower");
+      // A returning visitor already has display preferences for the destination chart.
+      await p.evaluate(() => localStorage.setItem("priors:chart:gallery-tpt", JSON.stringify({ density: 0.3, frontier: true, links: true })));
+      copied.searchParams.set("c", "time-per-task");
+      copied.hash = "time-per-task";
       copied.searchParams.set("cf", "all");
       await p.goto(copied.href, { waitUntil: "domcontentloaded" });
+      await chart.locator("[data-points] svg").first().waitFor();
       await chart.getByText(/Custom formula · lower is better/).first().waitFor();
       await chart.locator('button[aria-label^="Copy link to"]').first().click();
       await p.waitForFunction(() => window.copied);
       const again = new URL(await p.evaluate(() => window.copied));
+      assert.match(again.searchParams.get("xv"), /-30-/, "the visitor keeps their label density");
       assert.equal(again.searchParams.get("cf"), "all");
       assert.equal(again.searchParams.get("fx"), "score/cost");
     } finally { await p.close(); }

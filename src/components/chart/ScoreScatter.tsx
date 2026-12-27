@@ -81,7 +81,15 @@ export function useScatterView(key: string, defaultKind: "bars" | "scatter" = "s
       try {
         const s = JSON.parse(localStorage.getItem(`priors:chart:${key}`) ?? "null") as ScatterView | null;
         const saved = s ? { ...b, ...s } : b;
-        if (saved) setView(current => ({ ...restoreScatterView(defaultKind, defaultFrontier, saved), ...(current.scale && !b?.scale ? { scale: current.scale } : {}), ...(current.labelScale != null && b?.labelScale == null ? { labelScale: current.labelScale } : {}), ...(current.kindChosen && !b?.kind ? { kind: current.kind, kindChosen: true } : {}) }));
+        // A link can apply its metric before this frame restores the visitor's preferences.
+        if (saved) setView(current => ({
+          ...restoreScatterView(defaultKind, defaultFrontier, saved),
+          ...(current.scale && !b?.scale ? { scale: current.scale } : {}),
+          ...(current.labelScale != null && b?.labelScale == null ? { labelScale: current.labelScale } : {}),
+          ...(current.kindChosen && !b?.kind ? { kind: current.kind, kindChosen: true } : {}),
+          ...(current.formula && (current.formula !== b?.formula || current.formulaBetter !== b?.formulaBetter) ? { formula: current.formula, formulaBetter: current.formulaBetter } : {}),
+          ...(current.allModels && !b?.allModels ? { allModels: true } : {}),
+        }));
       } catch { /* ignore */ }
     });
     return () => cancelAnimationFrame(raf);
