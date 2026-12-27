@@ -26,6 +26,22 @@ function snapshot(): Snapshot {
 }
 
 describe("candidateIds", () => {
+  it("keeps measured tests regardless of their descriptions and excludes usage and visitor votes", () => {
+    const s = snapshot(), target = ["a", "b", "c", "d"];
+    s.benchmarks[0].description = "Declining to answer costs nothing.";
+    s.benchmarks[1].description = "Identify images of prices and refunds.";
+    for (const id of ["priorsbench", "t3-usage-share"]) {
+      s.benchmarks.push({ ...s.benchmarks[0], id, name: id, description: "" });
+      s.observations.push(...s.observations.filter(o => o.benchmarkId === "reverse").map(o => ({ ...o, benchmarkId: id })));
+    }
+    expect(candidateIds(s, target)).toEqual(["deepswe-1.1", "reverse"]);
+  });
+  it("checks a known mix again after a reorder, without reusing the old ranking", async () => {
+    const known = { lineup: ["d", "b", "c", "a"], focus: "general" as const, weights: { reverse: 100 }, settings: { strictness: 50, estimateMissing: true, effortMatching: "calibrated" as const }, exact: false, fitScore: 0 };
+    const fit = await fitPriors(snapshot(), ["d", "c", "b", "a"], () => {}, {}, 0, {}, { extraFits: [known], budgetMs: { soft: 0, hard: 0 } });
+    expect(fit.exactMatch).toBe(true);
+    expect(fit.weights).toEqual({ reverse: 100 });
+  });
   it("starts every focus from tests that are still in the data", async () => {
     const ids = new Set((await loadSnapshot(FINISHED_DAY))!.benchmarks.map((b) => b.id));
     expect(FOCUSES.flatMap((f) => Object.keys(f.starter)).filter((id) => !ids.has(id))).toEqual([]);

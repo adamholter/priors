@@ -1,5 +1,6 @@
 import { acceptExploration, explorationTemperature } from "./annealing";
-import type { Snapshot } from "../data/types";
+import { PRIORSBENCH_ID } from "../lib/priorsbench";
+import type { Benchmark, Snapshot } from "../data/types";
 import { columnsOf, observationsOf } from "../data/columns";
 import { computeIndex, mixScorer, type IndexConfig, type RankedVariant } from "../engine";
 import { PREFERRED, affinity, type BenchmarkQuality } from "./quality";
@@ -37,7 +38,14 @@ function normalize(raw:Record<string,number>){const e=Object.entries(raw).filter
 function config(snapshot:Snapshot,target:string[],raw:Record<string,number>,s:Settings):IndexConfig{const weights=normalize(raw);return{id:"fit",name:"My fit",weights,required:[],optional:[],cutoff:5,estimateMissing:s.estimateMissing,variants:"best",rankingVariants:"best",effortMatching:s.effortMatching,strictness:s.strictness}}
 /** The lineup exclusion is a search accelerator — the published index ranks everyone. */
 function publishable(cfg:IndexConfig):IndexConfig{return{...cfg,excludeModels:undefined,onlyModels:undefined}}
-function eligible(snapshot:Snapshot,id:string,target:Set<string>){const b=columnsOf(snapshot).bench[columnsOf(snapshot).benchIndex.get(id)??-1];if(!b||b.proxy||["cost","speed","composite","reliability"].includes(b.category)||/arena|image|subjective|price|cost|speed/i.test(`${b.id} ${b.name} ${b.description}`))return false;const modelByVariant=columnsOf(snapshot).modelOf;const seen=new Set(observationsOf(snapshot,id).map(o=>modelByVariant.get(o.variantId)));let n=0;for(const m of target)if(seen.has(m))n++;return n>=Math.min(2,target.size)&&n/target.size>=.45}
+/** The live fit and its precomputed library must agree. A description can mention cost without measuring it. */
+export function fitBenchmark(b: Benchmark): boolean {
+  return !b.proxy && b.id !== PRIORSBENCH_ID && b.id !== "t3-usage-share" &&
+    !["cost", "speed", "composite", "reliability"].includes(b.category) &&
+    !/arena|image|subjective|price|cost|speed/i.test(`${b.id} ${b.name}`);
+}
+
+function eligible(snapshot:Snapshot,id:string,target:Set<string>){const b=columnsOf(snapshot).bench[columnsOf(snapshot).benchIndex.get(id)??-1];if(!b||!fitBenchmark(b))return false;const modelByVariant=columnsOf(snapshot).modelOf;const seen=new Set(observationsOf(snapshot,id).map(o=>modelByVariant.get(o.variantId)));let n=0;for(const m of target)if(seen.has(m))n++;return n>=Math.min(2,target.size)&&n/target.size>=.45}
 
 /** The tests the search can use for this lineup, in the order it tries them: no proxies, prices, speeds or judged preferences, and measured on enough of the models. */
 export function candidateIds(snapshot:Snapshot,target:string[]){const set=new Set(target);return snapshot.benchmarks.map(b=>b.id).filter(id=>eligible(snapshot,id,set))}
@@ -130,7 +138,7 @@ export async function fitPriors(snapshot:Snapshot,target:string[],onUpdate:(u:Fi
 // Yield between exact candidates so the UI can animate measured states without inventing progress.
 const show=async(u:FitUpdate)=>{onUpdate(u);if(frameDelay&&u.phase!=="preparing"&&u.phase!=="complete"&&!u.log.startsWith("Read "))await new Promise<void>(r=>setTimeout(r,frameDelay));};
 const pauses=pausesOf(options.rest),yieldUi=()=>options.alone?undefined:new Promise<void>(r=>setTimeout(r,0));
-const wanted=[...new Set(target)];if(wanted.length!==target.length||wanted.some(id=>!snapshot.models.some(m=>m.id===id&&m.kind==="llm")))throw new Error("Every preferred model must be a distinct known LLM in this snapshot.");if(wanted.length<2)throw new Error("Choose at least two models to fit.");const ids=snapshot.benchmarks.map(b=>b.id).filter(id=>eligible(snapshot,id,new Set(wanted)));if(!ids.length)throw new Error("No benchmark covers enough selected models.");ids.sort((a,b)=>Number(PREFERRED.includes(b as typeof PREFERRED[number]))-Number(PREFERRED.includes(a as typeof PREFERRED[number]))||a.localeCompare(b));const verifiedStarts:Exact[]=[];let tested=0,iteration=0,lastEmit=0;
+const wanted=[...new Set(target)];if(wanted.length!==target.length||wanted.some(id=>!snapshot.models.some(m=>m.id===id&&m.kind==="llm")))throw new Error("Every preferred model must be a distinct known LLM in this snapshot.");if(wanted.length<2)throw new Error("Choose at least two models to fit.");const ids=candidateIds(snapshot,wanted);if(!ids.length)throw new Error("No benchmark covers enough selected models.");ids.sort((a,b)=>Number(PREFERRED.includes(b as typeof PREFERRED[number]))-Number(PREFERRED.includes(a as typeof PREFERRED[number]))||a.localeCompare(b));const verifiedStarts:Exact[]=[];let tested=0,iteration=0,lastEmit=0;
 const focus=FOCUSES.find(f=>f.id===options.focus)??FOCUSES.find(f=>f.id===DEFAULT_FOCUS)!;
 const library=options.library;
 const budget={...(options.budgetMs??{soft:2_000,hard:5_000})},polish=options.scorer?1_000:2_500;
@@ -171,9 +179,12 @@ const run=(raw:Record<string,number>,s:Settings,phase:FitUpdate["phase"],it:numb
  return{...r,update:{...r.update,phase,iteration:it,tested:tst,log}};
 };
 best=run({[ids[0]]:100},SETTINGS[0],"preparing",iteration,tested,`Preparing ${ids.length} benchmarks.`);onUpdate(best.update);
-// Offline fits for this exact lineup (the default, popular lineups) are verified first under their own settings.
+// Check exact lineups first. After a reorder the previous mix is still a useful starting point
+// with broad coverage. Score it against the new order before searching the wider candidate pool.
 const sameLineup=(l:string[])=>l.length===wanted.length&&l.every((id,i)=>id===wanted[i]);
-const storedFits=[...(library?.fits??[]),...(options.extraFits??[])].filter(f=>sameLineup(f.lineup)).sort((a,b)=>Number(b.focus===focus.id)-Number(a.focus===focus.id)||Number(b.exact)-Number(a.exact)||b.fitScore-a.fitScore);
+const storedFits=[...(library?.fits??[]),...(options.extraFits??[])].filter(f=>
+ f.lineup.length===wanted.length&&wanted.every(id=>f.lineup.includes(id))&&Object.keys(f.weights).every(id=>wantedSet.has(id))
+).sort((a,b)=>Number(sameLineup(b.lineup))-Number(sameLineup(a.lineup))||Number(b.focus===focus.id)-Number(a.focus===focus.id)||Number(b.exact)-Number(a.exact)||b.fitScore-a.fitScore);
 for(const f of storedFits.slice(0,6)){const known=SETTINGS.find(x=>settingsKey(x)===settingsKey(f.settings))??SETTINGS[0];const v=run(f.weights,known,"searching",++iteration,++tested,"Checking a known fit for this lineup.");verifiedStarts.push(v);if(pauses.due())await pauses.take();if(compare(v.loss,best.loss)<0)best=v;}
 if(storedFits.length)await show({...best.update,phase:"searching",iteration,tested});
 // Every setting gets its checks and one gradient round, however slow the device. A device whose first round alone takes
