@@ -108,7 +108,7 @@ export function ChartTabs({ b, height, pick, resolve, owners, clientOnly }: { cl
     const anchor = entries.find(e => e.id === value)?.anchor;
     if (!anchor) return;
     const url = new URL(window.location.href);
-    for (const key of ["cv", "cm", "cs", "ls", "cf", "cb", "xe", "xs", "xv", ...RADAR_PARAM_KEYS]) url.searchParams.delete(key);
+    for (const key of ["cv", "cm", "cs", "ls", "cf", "cb", "fx", "xe", "xs", "xv", ...RADAR_PARAM_KEYS]) url.searchParams.delete(key);
     url.searchParams.set("c", anchor);
     url.hash = anchor;
     window.history.pushState(null, "", url);
