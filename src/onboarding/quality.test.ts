@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { benchmarkStats } from "../lib/benchmark-leaders";
 import type { Benchmark, Snapshot } from "../data/types";
+import { BENCHMARK_FACTS } from "../data/benchmark-facts";
 import { sizeOf } from "../data/benchmark-size";
 import { benchmarkQuality, pickerQuality, QUALITY_WEIGHTS, REFRESHED_SCORE, sizeScore, TEST_SET_SCORE } from "./quality";
 
@@ -120,6 +121,11 @@ describe("benchmarkQuality", () => {
     expect(q.score).toBe(Math.min(100, Math.round(base + 15)));
     // What a breakdown shows adds up to the score.
     expect(Math.abs(q.factors.reduce((sum, f) => sum + f.points, 0) + 15 - q.score)).toBeLessThan(1.5);
+  });
+
+  it("keeps clipped sentences and research annotations out of test-set explanations", () => {
+    const unfinished = /\.\.\.$|(?:changed|corrected) from (?:unknown|public|partial|private)|fetched copy|cached page|arena rule applied/i;
+    expect(Object.keys(BENCHMARK_FACTS).filter(id => unfinished.test(BENCHMARK_FACTS[id].testNote ?? ""))).toEqual([]);
   });
 
   it("docks a public test set against a private one, and less when its questions are replaced on a schedule", () => {

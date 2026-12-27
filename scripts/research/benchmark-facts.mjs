@@ -24,7 +24,7 @@ for (const [n, f] of [...batches].sort()) {
     const sure = r.confidence !== "low" || r.verified === true;
     if (TEST.has(r.openness) && sure) {
       out.test = r.openness;
-      const note = clean(r.openness_note); if (note) out.testNote = note.length > 240 ? `${note.slice(0, 237)}...` : note;
+      const note = clean(r.openness_note); if (note) out.testNote = note;
       if (/^https?:\/\/\S+$/.test(clean(r.openness_url))) out.testUrl = clean(r.openness_url);
     }
     if (r.task_set === "refreshed") out.refreshed = true;
