@@ -5,12 +5,24 @@ import { benchmarkRelatives } from "./benchmark-metrics";
 import { newestVersions } from "./version-notices";
 import { subscriptionPlanOptions, subscriptionPrices } from "@/data/subscription";
 import { benchmarkQuality } from "@/onboarding/quality";
-import { benchmarkIndex, benchmarkPageSnapshot, benchmarkSnapshot, benchmarkView, directoryItems, hasOwnCost } from "./benchmark-page";
+import { benchmarkIndex, benchmarkPageSnapshot, benchmarkSnapshot, benchmarkView, directoryItems, hasOwnCost, stuckSince } from "./benchmark-page";
 import { FINISHED_DAY } from "@/data/finished-day";
 
 describe("benchmark pages", async () => {
   const snap = (await loadSnapshot(FINISHED_DAY))!;
   const id = "frontiercode-1.1-main";
+
+  it("ages a carried failure against the snapshot, even when no new fetch ran", () => {
+    const failingSince = "2026-12-12T21:32:22.853Z";
+    const run = { ...snap.sources[0], sourceId: "corpo-bench", status: "failed" as const, fetchedAt: failingSince, failingSince };
+    const check = (generatedAt: string) => stuckSince({ sources: [run], generatedAt }, run.sourceId);
+    expect(check("2026-12-13T09:32:22.852Z")).toBeUndefined();
+    expect(check("2026-12-13T09:32:22.853Z")).toBe(failingSince);
+    const generatedAt = "2026-12-27T05:03:45.751Z";
+    expect(check(generatedAt)).toBe(failingSince);
+    expect(stuckSince({ sources: [{ ...run, status: "ok" }], generatedAt }, run.sourceId)).toBeUndefined();
+    expect(stuckSince({ sources: [run], generatedAt }, "another-source")).toBeUndefined();
+  });
 
   it("repairs GameFeel's forked release histories in the first v1.5.3 snapshot", async () => {
     const s = (await loadSnapshot("2026-11-27"))!;

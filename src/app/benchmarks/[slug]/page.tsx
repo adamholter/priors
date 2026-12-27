@@ -4,7 +4,7 @@ import { loadHistoryArchive, loadSnapshot } from "@/data/load";
 import { BenchmarkPage } from "@/components/benchmark/BenchmarkPage";
 import { JsonLd } from "@/components/JsonLd";
 import { benchmarkJsonLd } from "@/lib/json-ld";
-import { benchmarkIndex, benchmarkPageSnapshot, benchmarkSnapshot, benchmarkView, qualityView, starIds } from "@/lib/benchmark-page";
+import { benchmarkIndex, benchmarkPageSnapshot, benchmarkSnapshot, benchmarkView, qualityView, starIds, stuckSince } from "@/lib/benchmark-page";
 import { benchmarkCommunity } from "@/lib/benchmark-community";
 import { creatorPage } from "@/lib/benchmark-creator-page";
 import { benchmarkPath, resolveBenchmark } from "@/lib/benchmark-slug";
@@ -67,14 +67,6 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
   });
 }
 
-/** A source that has failed for half a day or more: its page says its results are the last Priors read. A run or two failing is routine and passes unmentioned. */
-function stuckSince(snapshot: Snapshot, b: Benchmark): string | undefined {
-  const run = snapshot.sources.find((r) => r.sourceId === b.sourceId);
-  if (run?.status !== "failed") return undefined;
-  const since = run.failingSince;
-  return since && Date.parse(run.fetchedAt) - Date.parse(since) >= 12 * 3_600_000 ? since : undefined;
-}
-
 export default async function Page({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Search }) {
   const { slug } = await params;
   const found = await resolve(slug);
@@ -99,5 +91,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   return <><JsonLd data={benchmarkJsonLd({
     path: benchmarkPath(primaryBenchmark(snapshot.benchmarks, b).id), name: b.name, otherNames: otherNames(b), description: `${benchmarkSearchDescription(b, benchmarkStanding(snapshot, b.id))} ${b.description}`,
     sourceUrl: b.url, modified: changeDates(snapshot, archive).benchmarks.get(b.id), keywords: categoriesOf(b).map(categoryName),
-  })} /><BenchmarkPage snapshot={benchmarkPageSnapshot(small, b.id)} benchmarkId={b.id} models={count} relatives={relatives} initial={initial} quality={b.proxy ? undefined : quality} creator={creator} failingSince={stuckSince(snapshot, b)} /></>;
+  })} /><BenchmarkPage snapshot={benchmarkPageSnapshot(small, b.id)} benchmarkId={b.id} models={count} relatives={relatives} initial={initial} quality={b.proxy ? undefined : quality} creator={creator} failingSince={stuckSince(snapshot, b.sourceId)} /></>;
 }
