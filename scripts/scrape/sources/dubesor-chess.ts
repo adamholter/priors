@@ -46,7 +46,7 @@ export function parseDubesorChess(text: string): { rows: RawRow[]; lastUpdated?:
       const label = (c.Model ?? "").replace(/˟/g, "").trim();
       const e = eloCell(c[eloCol] ?? "");
       const n = count(c);
-      if (!label || BASELINE.test(label) || !e || n === undefined || n < min) continue;
+      if (!label || BASELINE.test(label) || label === "gpt-3.5-turbo-instruct" || !e || n === undefined || n < min) continue;
       rows.push({
         benchmarkId, modelLabel: label, value: e.elo, rank: intOf(c["#"]), sourceUrl: PAGE,
         ci: e.pm !== undefined ? [e.elo - e.pm, e.elo + e.pm] : undefined,
