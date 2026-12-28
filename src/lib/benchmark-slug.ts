@@ -29,6 +29,8 @@ export function resolveBenchmark(benchmarks: Benchmark[], slug: string): { bench
   for (const pick of [
     (b: Benchmark) => squash(b.id) === key,
     (b: Benchmark) => squash(b.name) === key || squash(b.shortName ?? "") === key,
+    // Artificial Analysis boards carry an "aa-" id prefix that a hand-typed address leaves off (tau3-banking).
+    (b: Benchmark) => squash(b.id.replace(/^aa-/, "")) === key,
     (b: Benchmark) => squash(b.id).startsWith(key) || squash(b.name).startsWith(key),
   ]) {
     const hit = best(benchmarks.filter(pick));

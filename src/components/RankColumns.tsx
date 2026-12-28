@@ -141,6 +141,14 @@ export function RankColumns<R extends ColumnRow>({ initial, ranked, rows, labs, 
     // Measured before paint; the same heights keep the same state.
     setFeet((f) => (found.some(([k, [n, r]]) => f[k]?.[0] !== n || f[k]?.[1] !== r) ? { ...f, ...Object.fromEntries(found) } : f));
   }, [drawn, listRef, initial, width, stamp]);
+  // The first measured draws (the width, then the names' feet) set the ranking's height. Drawn without motion: easing from the unmeasured
+  // guess moved everything under the ranking (the chart, the footer) for half a second as the page loaded, a layout shift on every visit.
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    if (settled || initial || !width || !stamp) return;
+    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => setSettled(true)); });
+    return () => cancelAnimationFrame(frame);
+  }, [settled, initial, width, stamp]);
   const best = shownScore(Math.max(...ranked.map((r) => r.score), 1), false);
   const share = (r: R) => barShare({ score: shownScore(r.score, false), method: r.method, eciScale: r.eciScale }, best);
   // Room for two lines even when every name fits on one: a model ticked in a chart's settings must not move the chart below.
@@ -177,7 +185,7 @@ export function RankColumns<R extends ColumnRow>({ initial, ranked, rows, labs, 
   };
   return <div ref={initial ? undefined : chart} className="cl-chart" data-phone={phone || undefined}>
     <div ref={attachList} className={initial ? "cl-list" : "cl-list ranking-list"} data-lab-ready data-fit={fitting || undefined}>
-      <div className="cl-track" data-fluid={initial || undefined} style={initial ? undefined : { width: trackW, height: listH }}>
+      <div className="cl-track" data-fluid={initial || undefined} data-settling={(!initial && !settled) || undefined} style={initial ? undefined : { width: trackW, height: listH }}>
         {!initial && <span ref={probe} className="cl-rule" aria-hidden="true">Hydrogen 5.5 (Preview)</span>}
         {(width > 0 || initial) && rows.map(column)}
       </div>

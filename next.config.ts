@@ -53,6 +53,9 @@ const nextConfig: NextConfig = {
       { source: "/model/:path*", destination: "/models/:path*", permanent: false },
       { source: "/benchmark/:path*", destination: "/benchmarks/:path*", permanent: false },
       { source: "/leaderboard", destination: "/", permanent: false },
+      // Two models side by side, in the shapes people and chatbots guess.
+      { source: "/models/:a/compare/:b", destination: "/models/:a/compare?with=:b", permanent: false },
+      ...["/models/compare", "/compare"].map(at => ({ source: `${at}/:a([^/]+)-vs-:b([^/]+)`, destination: "/models/:a/compare?with=:b", permanent: false })),
     ];
   },
   async headers() {

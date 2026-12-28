@@ -29,8 +29,8 @@ export const dynamic = "force-dynamic";
 // These guesses reached the 404 page. A published profile has priority, including one claimed later.
 const aliases = new Map([
   ...["subsidy", "subsidies**", "subsidization", "subsidisation", "subsidized", "subsidize", "subscription", "plan", "plans", "plan-subsidies", "pricing"].map((s) => [s, "subsidies"] as const),
-  ["data", "builder"], ["charts", "builder"], ["cost", "builder"], ["home", ""], ["api", "tools"],
-  ["methods", "methods/scoring"], ["methodology", "methods/scoring"], ["priorbench", "priorsbench"],
+  ["data", "builder"], ["charts", "builder"], ["cost", "builder"], ["usage", "builder"], ["home", ""], ["api", "tools"],
+  ["methods", "methods/scoring"], ["methodology", "methods/scoring"], ["scoring", "methods/scoring"], ["priorbench", "priorsbench"],
 ]);
 
 const getProfile = cache(async function getProfile(handle: string): Promise<Profile | null> {
@@ -107,7 +107,7 @@ export default async function Page({ params, searchParams }: PageProps<"/[handle
   const saved = await getProfile(handle);
   if (!saved) {
     const name = handle.toLowerCase(), alias = aliases.get(name);
-    if (alias !== undefined) redirect((fullHandleHref(alias, sp) + (name === "cost" ? "#cost" : "")) as "/");
+    if (alias !== undefined) redirect((fullHandleHref(alias, sp) + (name === "cost" || name === "usage" ? `#${name}` : "")) as "/");
     notFound();
   }
   // Canonicalize mixed-case handles (e.g. /AdamHolter -> /adamholter) so SEO and analytics stay unified.

@@ -26,6 +26,11 @@ describe("resolveBenchmark", () => {
     expect(resolveBenchmark(list, "Frontier_Code_2.0")?.benchmark.id).toBe("frontiercode-2.0-main");
     expect(resolveBenchmark(list, "gpqa-diamond")?.benchmark.id).toBe("aa-gpqa-diamond");
   });
+  it("finds an Artificial Analysis board typed without its aa- prefix", () => {
+    const boards = [b("aa-tau3-banking", "τ³-Banking"), b("aa-tau2-bench", "τ²-Bench Telecom")];
+    expect(resolveBenchmark(boards, "tau3-banking")).toEqual({ benchmark: boards[0], canonical: false });
+    expect(resolveBenchmark(boards, "tau4-banking")).toBeUndefined();
+  });
   it("prefers the current version when a name fits several", () => {
     expect(resolveBenchmark(list, "frontiercode")?.benchmark.id).toBe("frontiercode-2.0-main");
     expect(resolveBenchmark(list, "frontier-code-1.1")?.benchmark.id).toBe("frontiercode-1.1-main");

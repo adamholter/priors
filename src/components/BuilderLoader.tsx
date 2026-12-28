@@ -40,7 +40,7 @@ function Preview({ name, si, rows, labs, showEffort, failed, retry }: RankingPre
 const RankingShell = memo(function RankingShell({ preview, failed, retry }: { preview: RankingPreview; failed: boolean; retry: () => void }) {
   return <div className="builder min-h-screen">
     <SiteHeader current="builder" account={false} />
-    <main className="dp-main" aria-busy={!failed}><Preview {...preview} failed={failed} retry={retry} />{failed ? <div className="w-full h-[620px] max-lg:hidden" aria-hidden="true"><div className="chart-skeleton-plot"><PlotSketch still /></div></div> : <ChartSkeleton />}</main>
+    <main className="dp-main" aria-busy={!failed}><Preview {...preview} failed={failed} retry={retry} />{failed ? <div className="dp-skeleton w-full max-lg:hidden" aria-hidden="true"><div className="chart-skeleton-plot"><PlotSketch still /></div></div> : <ChartSkeleton />}</main>
     <SiteFooter />
     <div role="status" className="sr-only">{failed ? "" : "Loading benchmark data…"}</div>
   </div>;

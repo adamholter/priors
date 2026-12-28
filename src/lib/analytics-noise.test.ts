@@ -11,6 +11,13 @@ describe("error tracking noise", () => {
     expect(isNoiseException({ $exception_values: ["TypeError: x is undefined"] })).toBe(false);
     expect(isNoiseException(undefined)).toBe(false);
   });
+  it("drops errors thrown only by injected scripts, and keeps ours and those without a stack", () => {
+    const error = (...files: (string | undefined)[]) => ({ $exception_values: ["Cannot read properties of undefined (reading 'r')"], $exception_list: [{ stacktrace: { frames: files.map((filename) => ({ filename })) } }] });
+    expect(isNoiseException(error("<anonymous>"))).toBe(true);
+    expect(isNoiseException(error("<anonymous>", undefined))).toBe(true);
+    expect(isNoiseException(error("<anonymous>", "https://mypriors.com/_next/static/immutable/chunks/a.js"))).toBe(false);
+    expect(isNoiseException(error())).toBe(false);
+  });
 });
 
 describe("session replay sampling", () => {

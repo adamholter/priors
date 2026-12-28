@@ -9,9 +9,12 @@ export function PlotSketch({ still }: { still?: boolean }) {
   </svg>;
 }
 
-/** The cost chart's place on the page while the dataset loads: a title bar, the toolbar's buttons, a sketch of the frontier on axes. The title is a bar, not words, so it is right whatever the chart is called. */
+/**
+ * The cost chart's place on the page while the dataset loads: a title bar, the toolbar's buttons, a sketch of the frontier on axes. The title is a bar, not words, so it is right whatever the chart is called.
+ * At every width it is as tall as the chart tabs that replace it (`.dp-skeleton` in builder.css), so nothing under it moves when they mount.
+ */
 export function ChartSkeleton() {
-  return <div className="w-full h-[620px] max-lg:hidden" aria-hidden="true">
+  return <div className="dp-skeleton w-full" aria-hidden="true">
     <div className="flex items-center justify-between min-h-8 mb-1"><span className="chart-skeleton-title load-bar" /><span className="flex gap-1">{[0, 1, 2, 3, 4].map((i) => <i key={i} className="chart-skeleton-btn" />)}</span></div>
     <div className="chart-skeleton-plot"><PlotSketch /></div>
     <div className="mt-1 min-h-5" />

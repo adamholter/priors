@@ -37,12 +37,24 @@ const key = process.env.NEXT_PUBLIC_POSTHOG_KEY?.trim();
  * scanner, and view transitions the browser cancels when a newer navigation starts (Nov 2-16, 2026: about 1,400 of 1,500).
  */
 export const EXCEPTION_NOISE = /^Script error\.?$|ResizeObserver loop|window\.ethereum|runtime\.sendMessage|Object Not Found Matching Id|provider is disconnected|ViewTransition|view transition|Transition was (skipped|aborted)/i;
+/**
+ * Every frame of the error comes from code with no file: a script an extension or the console put into the page. Ours always names its chunk.
+ * (Dec 21-28, 2026: 87 of 110 errors, from one injected "draw" loop.) An error with no frames at all says nothing, so it stays.
+ */
+function isInjected(props: Record<string, unknown> | undefined): boolean {
+  const list = props?.$exception_list as { stacktrace?: { frames?: { filename?: string }[] } }[] | undefined;
+  const frames = Array.isArray(list) ? list.flatMap((e) => e?.stacktrace?.frames ?? []) : [];
+  return frames.length > 0 && frames.every((f) => !f.filename || f.filename === "<anonymous>");
+}
 export function isNoiseException(props: Record<string, unknown> | undefined): boolean {
+  if (isInjected(props)) return true;
   const values = (props?.$exception_values as unknown[] | undefined) ?? (props?.$exception_list as { value?: unknown }[] | undefined)?.map((e) => e?.value);
   return !!values?.length && values.every((v) => typeof v === "string" && EXCEPTION_NOISE.test(v));
 }
-/** Controls people click fast on purpose. `.ph-no-rageclick` is PostHog's own default, kept for one-off opt-outs. */
-export const RAGECLICK_IGNORE = ['input[type="checkbox"]', 'label:has(> input[type="checkbox"])', "button[aria-expanded]", "button[aria-pressed]", "summary", '[role="switch"]', ".ph-no-rageclick"];
+/** Controls people click fast on purpose. The `.ph-no-` classes are PostHog's own defaults, which a list of our own replaces. */
+export const RAGECLICK_IGNORE = ['input[type="checkbox"]', 'label:has(input[type="checkbox"])', '[role="checkbox"]', "button[aria-expanded]", "button[aria-pressed]", "summary", '[role="switch"]', ".ph-no-rageclick", ".ph-no-capture"];
+/** The browser opens a dropdown or puts the caret in a field without changing the page, which PostHog reads as a click that did nothing. */
+export const DEADCLICK_IGNORE = ["select", "input", "textarea", ".ph-no-deadclick", ".ph-no-capture"];
 // Never start capture on account callbacks, even when they land on a public page.
 // Check the fragment too. OAuth clients can return values there instead of in the query.
 const PRIVATE_PARAMS = ["code", "access_token", "id_token", "refresh_token", "token", "ticket", "password", "api_key", "session_token", "__clerk_ticket", "__clerk_handshake"];
@@ -82,7 +94,7 @@ export function startAnalytics(): Promise<PostHog> | null {
       session_recording: { maskAllInputs: true, recordHeaders: false, recordBody: false },
       mask_personal_data_properties: true,
       custom_personal_data_properties: [...PRIVATE_PARAMS, "email", "redirect_url"],
-      capture_dead_clicks: true,
+      capture_dead_clicks: { css_selector_ignorelist: DEADCLICK_IGNORE },
       // Ticking several models, or opening and closing rows and panels quickly, is three clicks in a second, not frustration, and each
       // rageclick starts a recording: these toggles were most of the rageclicks in early December.
       rageclick: { css_selector_ignorelist: RAGECLICK_IGNORE },

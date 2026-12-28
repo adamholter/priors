@@ -31,12 +31,12 @@
   .builder #rankings > :nth-child(2), .builder #rankings .builder-source { display: contents; }
   .builder #rankings .source-line { grid-column: 1 / -1; }
   .builder #rankings .builder-change { grid-column: 1; justify-self: start; display: inline-flex; align-items: center; min-height: 44px; }
-  .builder #rankings > :last-child { grid-column: 2; }
+  .builder #rankings > :last-child:not(:first-child) { grid-column: 2; }
 }
 /* The narrowest phones: the tools take a line of their own rather than crowding the link. */
 @media (max-width: 359.98px) {
   .builder #rankings .builder-change { grid-column: 1 / -1; }
-  .builder #rankings > :last-child { grid-column: 1 / -1; justify-self: end; }
+  .builder #rankings > :last-child:not(:first-child) { grid-column: 1 / -1; justify-self: end; }
 }
 /* Tap targets: the title's menu and the mix link are at least 44px where there is no mouse. */
 @media (pointer: coarse) {
@@ -68,6 +68,18 @@
   .chart-tabs::-webkit-scrollbar { display: none; }
   .chart-tabs > button { flex: none; margin-bottom: 0; }
 }
+/* The chart's place while the page loads (ChartSkeleton): the height ChartTabs takes when it mounts, so the ranking above stays and the
+   footer stays off a phone's first screen. Tabs row and its 22px gap, the chart's toolbar, the plot (Builder's height times
+   useBuilderSize's step), the lab line under it on a touch screen (`.touch-labs`), 4px of the panel. Measured on the production build,
+   2026-12-28: 625px at 390 on a phone, 570 at 768, 756 at 1440, 831 at 1920. Change these with the chart's own sizes. */
+.dp-skeleton { --sk-tabs: 43px; --sk-tools: 37px; --sk-plot: 420px; --sk-key: 0px; height: calc(var(--sk-tabs) + 22px + var(--sk-tools) + var(--sk-plot) + var(--sk-key) + 4px); }
+@media (pointer: coarse) { .dp-skeleton { --sk-tabs: 45px; --sk-key: 52px; } }
+@media (max-width: 639.98px) { .dp-skeleton { --sk-tools: 82px; } }
+@media (max-width: 359.98px) { .dp-skeleton { --sk-tools: 116px; } }
+@media (min-width: 640px) and (max-width: 1023.98px) { .dp-skeleton { --sk-tabs: 86px; } }
+@media (min-width: 1024px) { .dp-skeleton { --sk-plot: 580px; } }
+@media (min-width: 1280px) { .dp-skeleton { --sk-plot: 650px; } }
+@media (min-width: 1600px) { .dp-skeleton { --sk-plot: 725px; } }
 /* From a laptop up, the chosen chart's tools (the group holding its share buttons) sit at the right end of the tab row, so the chart
    starts with its title (Adam, 2026-12-07). The row keeps their room and wraps before it; an expanded chart keeps its tools. */
 @media (min-width: 1024px) {

@@ -36,6 +36,8 @@
 @media (pointer: coarse) { .cl-all { min-height: 44px; } }
 
 @media (prefers-reduced-motion: reduce) { .cl-track, .cl-col, .cl-plot, .cl-bar, .cl-sc { transition: none !important; } }
+/* Until the first measured draw has painted (RankColumns' `settled`), sizes change without easing. */
+.cl-track[data-settling], .cl-track[data-settling] :is(.cl-col, .cl-plot, .cl-bar, .cl-sc) { transition: none; }
 
 .cl-move { position: absolute; top: 50%; left: calc(100% + 3px); translate: 0 -50%; white-space: nowrap; font-size: 10px; color: var(--danger); letter-spacing: 0; }
 .cl-move[data-up] { color: var(--good); }
