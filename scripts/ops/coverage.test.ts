@@ -56,4 +56,7 @@ it("lists names that are new and unmatched, the widest spread first, whatever ef
   const before = { sources: [run("a", "Old One"), run("b")] };
   const after = { sources: [run("a", "Old One (high)", "Solo 1"), run("b", "GPT-Ada (max)"), run("c", "GPT-Ada")] };
   expect(newUnknownNames(before, after)).toEqual([{ name: "GPT-Ada", boards: ["b", "c"] }, { name: "Solo 1", boards: ["a"] }]);
+  const [odd] = newUnknownNames(before, { sources: [run("a", `Model\n\u001b[31m\u202eX ${"y".repeat(200)}`)] });
+  expect(odd.name).toMatch(/^Model \[31m X y+$/);
+  expect(odd.name).toHaveLength(80);
 });
