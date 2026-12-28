@@ -40,7 +40,8 @@
 .touch-facts p { margin: 0; }
 
 /* The labs under the plot. */
-.touch-labs { display: flex; gap: 16px; height: 52px; align-items: center; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+/* No width of its own: in a grid, a long row of labs otherwise widens the whole page past the phone (GDPx, 2026-12-28). */
+.touch-labs { display: flex; gap: 16px; width: 0; min-width: 100%; height: 52px; align-items: center; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
 .touch-labs::-webkit-scrollbar { display: none; }
 .touch-labs button { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 13px; color: var(--ink-2); transition: opacity .12s ease; }
 .touch-labs button[data-dim] { opacity: .45; }
