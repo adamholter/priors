@@ -10,7 +10,7 @@ import path from "node:path";
 import type { Snapshot } from "../../src/data/types";
 import { parseSnapshot } from "../../src/data/load";
 import { chartGaps } from "./chart-gaps";
-import { coverage, coverageChanges } from "./coverage";
+import { coverage, coverageChanges, newUnknownNames } from "./coverage";
 import type { Ledger } from "../scrape/job";
 import { BUDGET_MS, cadence, everyRun, kindOf, laneOf, noisy, spent24 } from "../scrape/schedule";
 import { cacheDir, loadState, type Lane } from "../scrape/source-cache";
@@ -58,10 +58,12 @@ const readSnapshot = (file: string): Snapshot => parseSnapshot(readFileSync(path
 
 function compareCoverage(latest: Snapshot) {
   // On main, latest is also archived under its own date. Never compare it with itself.
-  const prior = readdirSync("data/snapshots").filter(f => /^\d{4}-\d{2}-\d{2}\.json\.gz$/.test(f) && f.slice(0, 10) < latest.date).sort().pop();
+  const dated = readdirSync("data/snapshots").filter(f => /^\d{4}-\d{2}-\d{2}\.json\.gz$/.test(f) && f.slice(0, 10) < latest.date).sort(), prior = dated.at(-1);
   if (!prior) return null;
+  // Eight days back, so a name is reported on each of the week's runs and not only on its first.
+  const week = new Date(Date.parse(latest.date) - 8 * 24 * HOUR).toISOString().slice(0, 10), base = dated.findLast(f => f.slice(0, 10) <= week) ?? dated[0];
   const previous = readSnapshot(prior);
-  return { from: previous.date, to: latest.date, changes: coverageChanges(coverage(previous), coverage(latest)), missing: chartGaps(latest, previous) };
+  return { from: previous.date, to: latest.date, changes: coverageChanges(coverage(previous), coverage(latest)), missing: chartGaps(latest, previous), names: newUnknownNames(base === prior ? previous : readSnapshot(base), latest) };
 }
 
 if (process.argv[1]?.endsWith("scrape-health.ts")) {
@@ -108,6 +110,7 @@ if (process.argv[1]?.endsWith("scrape-health.ts")) {
   }
   if (held.length) console.log(`Reads held back because they lost benchmarks (${held.length}): ${held.map((h) => `${h.id} (${h.lost.slice(0, 3).join(", ")}${h.lost.length > 3 ? ", ..." : ""}; ${h.since})`).join("; ")}`);
   if (comparison) console.log(comparison.missing.length ? `Missing from the charts (${comparison.missing.length}):\n${comparison.missing.map((g) => `  ${g}`).join("\n")}` : "Nothing is missing from the charts: every model and effort on Artificial Analysis' newest index is ranked and priced.");
+  if (comparison?.names.length) console.log(`New model names no rule matches, so their rows are dropped (${comparison.names.length}). A released model goes in src/data/model-labels.ts or normalize.ts; most boards first:\n${comparison.names.slice(0, 12).map((n) => `  ${n.name.padEnd(30)} ${n.boards.length} board${n.boards.length === 1 ? "" : "s"}: ${n.boards.slice(0, 5).join(", ")}${n.boards.length > 5 ? ", ..." : ""}`).join("\n")}${comparison.names.length > 12 ? `\n  and ${comparison.names.length - 12} more (--json)` : ""}`);
   if (!comparison) console.log("Coverage comparison unavailable. Need two readable snapshot dates.");
   else if (comparison.changes.length) {
     console.log(`Coverage changes to review (${comparison.from} → ${comparison.to}, details in --json):`);

@@ -18,6 +18,10 @@ describe("labels matched by exact spelling", () => {
     expect(id("Ember-1")).toBe("ember-1");
     expect(id("ERNIE-5.5-Flash-Preview")).toBe("ernie-5.5-flash");
     expect(id("Daybreak Blue", "max")).toBe("gpt-daybreak-blue");
+    // Vals, Epoch, FrontierMath, GDPx and the Singularity Index each write it one of these ways.
+    for (const [label, hint, effort] of [["GPT-Ada", "Persistent", "persistent"], ["GPT-Ada (max)", undefined, "max"], ["GPT-Ada (Max)", undefined, "max"], ["gpt-ada", undefined, undefined]] as const)
+      expect(normalizeLabel(label, hint), label).toMatchObject({ ok: true, modelId: "gpt-ada", labId: "openai", effort });
+    expect(id("text-embedding-ada-002")).toBeNull();
     const beam = normalizeLabel("Beam 1.0 (XHigh)");
     expect(beam).toMatchObject({ ok: true, modelId: "aa-reflection-beam", effort: "xhigh" });
     expect(normalizeLabel("ERNIE 5.5 Flash Preview")).toMatchObject({ releaseDate: "2026-11-11" });

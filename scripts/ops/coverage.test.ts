@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { coverage, coverageChanges } from "./coverage";
+import { coverage, coverageChanges, newUnknownNames } from "./coverage";
 
 function sample(n: number, { status = "ok", version = "1", costs = true, durations = true, effort = "high", suffix = "", unknown = 0, proxy = false, stoppedPublishing = undefined }:
   { status?: "ok" | "failed"; version?: string; costs?: boolean; durations?: boolean; effort?: string; suffix?: string; unknown?: number; proxy?: boolean; stoppedPublishing?: string } = {}) {
@@ -49,4 +49,11 @@ it("reports a missing board on a successful read unless a new version replaces i
   expect(coverageChanges(sample(20), coverage({ ...missing, benchmarks: [
     { id: "board-v2", sourceId: "lab", versionPolicy: { kind: "fresh", supersedes: "board" } },
   ] }))).toEqual([]);
+});
+
+it("lists names that are new and unmatched, the widest spread first, whatever effort a board adds", () => {
+  const run = (sourceId: string, ...unknownLabels: string[]) => ({ sourceId, status: "ok" as const, fetchedAt: "", rowCount: 1, unknownLabels, rawPath: "" });
+  const before = { sources: [run("a", "Old One"), run("b")] };
+  const after = { sources: [run("a", "Old One (high)", "Solo 1"), run("b", "GPT-Ada (max)"), run("c", "GPT-Ada")] };
+  expect(newUnknownNames(before, after)).toEqual([{ name: "GPT-Ada", boards: ["b", "c"] }, { name: "Solo 1", boards: ["a"] }]);
 });

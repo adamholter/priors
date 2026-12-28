@@ -14,6 +14,8 @@ export const LABELED_MODELS: LabeledModel[] = [
   { id: "ember-1", name: "Ember-1", lab: "fireworks", reasoning: true, releaseDate: "2026-09-22", labels: ["Ember-1", "fireworks/ember-1"] },
   { id: "gpt-daybreak-blue", name: "Daybreak Blue", lab: "openai", reasoning: true, releaseDate: "2026-08-10", labels: ["Daybreak Blue"] },
   { id: "glm-legal", name: "GLM Legal", lab: "zhipu", reasoning: true, releaseDate: "2026-10-12", labels: ["GLM Legal"] },
+  // OpenAI's first Voyager model (Dec 21, 2026): invited organizations only, no public price. It has no version number, so the GPT families cannot read it.
+  { id: "gpt-ada", name: "GPT-Ada", lab: "openai", reasoning: true, releaseDate: "2026-12-21", labels: ["GPT-Ada", "GPT Ada", "openai/gpt-ada"] },
   { id: "gpt-6.2-astra-law", name: "Astra for Law", lab: "openai", reasoning: true, labels: ["Astra for Law"] },
   { id: "ernie-5.5-flash", name: "ERNIE 5.5 Flash Preview", lab: "baidu", reasoning: true, releaseDate: "2026-11-11", labels: ["ERNIE 5.5 Flash Preview", "ERNIE-5.5-Flash-Preview", "Ernie-5.5 Flash Preview"] },
   { id: "ernie-5.1", name: "ERNIE 5.1", lab: "baidu", reasoning: true, releaseDate: "2026-05-09", labels: ["ERNIE 5.1", "Baidu Ernie 5.1"] },

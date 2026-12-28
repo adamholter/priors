@@ -64,3 +64,19 @@ export function coverageChanges(previous: Counts, current: Counts): Change[] {
   }
   return changes;
 }
+
+/**
+ * Names no rule matched that were not there in the earlier snapshot, the ones most boards publish first. Their rows are dropped, so a new
+ * model under a new kind of name is missing everywhere until someone adds it (GPT-Ada, Dec 2026: seven boards, a week, and only a macOS
+ * notification said so). Efforts in brackets are ignored: "GPT-Ada (max)" is "GPT-Ada".
+ */
+export function newUnknownNames(before: Pick<Snapshot, "sources">, after: Pick<Snapshot, "sources">): { name: string; boards: string[] }[] {
+  const key = (l: string) => l.toLowerCase().replace(/\s*\([^)]*\)/g, "").trim();
+  const known = new Set(before.sources.flatMap((s) => s.unknownLabels.map(key))), found = new Map<string, { name: string; boards: Set<string> }>();
+  for (const s of after.sources) for (const l of s.unknownLabels) {
+    const k = key(l);
+    if (known.has(k)) continue;
+    (found.get(k) ?? found.set(k, { name: l.replace(/\s*\([^)]*\)/g, "").trim() || l, boards: new Set() }).get(k)!).boards.add(s.sourceId);
+  }
+  return [...found.values()].map((f) => ({ name: f.name, boards: [...f.boards].sort() })).sort((a, b) => b.boards.length - a.boards.length || a.name.localeCompare(b.name));
+}
