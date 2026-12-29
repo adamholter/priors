@@ -20,10 +20,16 @@ export function seenOrder(seen: string[], ids: string[]) {
   return { seen: all, shown: all.filter((id) => ids.includes(id)) };
 }
 /** One height for every row of a list: its usual one, or the tallest name plus its breathing room, so a long name never spills into the next row. */
-export const rowHeight = (names: number[], base: number, pad: number) => Math.max(base, ...names.map((h) => Math.ceil(h) + pad));
+export const rowHeight = (names: number[], base: number, pad: number) =>
+  Math.max(base, ...names.map((h) => Math.ceil(h) + pad));
 
 /** A list laid out top to bottom, then down the next column. `width` is the whole list's. */
-export interface ListGeometry { cols: number; row: number; gap: number; width: number }
+export interface ListGeometry {
+  cols: number;
+  row: number;
+  gap: number;
+  width: number;
+}
 const perColumn = (n: number, cols: number) => Math.ceil(n / cols);
 const columnStep = (g: ListGeometry) => (g.width + g.gap) / g.cols;
 export function homeOf(index: number, n: number, g: ListGeometry) {
@@ -32,8 +38,10 @@ export function homeOf(index: number, n: number, g: ListGeometry) {
 }
 /** Where a dragged row may be (a little past either end) and the place it would drop into. */
 export function dragTo(x: number, y: number, n: number, g: ListGeometry) {
-  const per = perColumn(n, g.cols), step = columnStep(g);
-  const cx = Math.max(0, Math.min((g.cols - 1) * step, x)), cy = Math.max(-8, Math.min((per - 1) * g.row + 8, y));
+  const per = perColumn(n, g.cols),
+    step = columnStep(g);
+  const cx = Math.max(0, Math.min((g.cols - 1) * step, x)),
+    cy = Math.max(-8, Math.min((per - 1) * g.row + 8, y));
   const index = Math.round(cx / step) * per + Math.max(0, Math.min(per - 1, Math.round(cy / g.row)));
   return { x: cx, y: cy, index: Math.max(0, Math.min(n - 1, index)) };
 }
@@ -56,13 +64,18 @@ export function placedCount(update: Pick<FitUpdate, "ranking"> | null, wanted: s
   return update ? liveOrder(wanted, update.ranking).filter((id, i) => wanted[i] === id).length : 0;
 }
 /** A line from the visitor's order to the fit's: nothing to say yet, level (in the place they gave it), or somewhere else. */
-export const lineState = (ranked: boolean, wanted: number, live: number) => (!ranked ? "idle" : wanted === live ? "matched" : "off");
+export const lineState = (ranked: boolean, wanted: number, live: number) =>
+  !ranked ? "idle" : wanted === live ? "matched" : "off";
 export const slopePath = (from: number, to: number) => `M0 ${from} C 45 ${from}, 55 ${to}, 100 ${to}`;
 
 /** Every test the search can use for this lineup: lit when it is in the mix, stronger with more weight, ringed while the search tries it. */
 export function testsOf(update: Pick<FitUpdate, "weights" | "log"> | null, benchmarks: { id: string; name: string }[]) {
-  const weights = update?.weights ?? {}, total = Object.values(weights).reduce((n, w) => n + Math.max(0, w), 0) || 1;
-  const max = Math.max(.0001, ...Object.values(weights)) / total;
+  const weights = update?.weights ?? {},
+    total = Object.values(weights).reduce((n, w) => n + Math.max(0, w), 0) || 1;
+  const max = Math.max(0.0001, ...Object.values(weights)) / total;
   const trying = benchmarks.find((b) => update?.log.endsWith(` ${b.id}`))?.id;
-  return benchmarks.map((b) => { const share = Math.max(0, weights[b.id] ?? 0) / total; return { ...b, lit: share > 0, level: share / max, trying: trying === b.id }; });
+  return benchmarks.map((b) => {
+    const share = Math.max(0, weights[b.id] ?? 0) / total;
+    return { ...b, lit: share > 0, level: share / max, trying: trying === b.id };
+  });
 }

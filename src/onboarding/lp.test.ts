@@ -3,7 +3,14 @@ import { maxMarginMix, simplex, sparseMixes } from "./lp";
 
 describe("simplex", () => {
   it("solves a small LP", () => {
-    const r = simplex([[1, 1], [1, 3]], [4, 6], [3, 2]);
+    const r = simplex(
+      [
+        [1, 1],
+        [1, 3],
+      ],
+      [4, 6],
+      [3, 2],
+    );
     expect(r?.value).toBeCloseTo(12);
     expect(r?.x[0]).toBeCloseTo(4);
   });

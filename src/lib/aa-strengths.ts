@@ -2,14 +2,22 @@ import { aaComponentWeights, aaIndexName } from "@/data/aa-index";
 import type { Snapshot } from "@/data/types";
 
 export interface AAStrengthAxis {
-  id: string; name: string; label: string; description: string; unit: string; higherIsBetter: boolean;
+  id: string;
+  name: string;
+  label: string;
+  description: string;
+  unit: string;
+  higherIsBetter: boolean;
   /** This evaluation's share of the index, in percent. */
   share: number;
   /** The field: the lowest, highest and median score among the model configurations Artificial Analysis has scored on it. */
-  min: number; max: number; median: number;
+  min: number;
+  max: number;
+  median: number;
 }
 export interface AAStrengths {
-  date: string; generatedAt: string;
+  date: string;
+  generatedAt: string;
   /** "Artificial Analysis Index v5.0.1": whatever version the snapshot's newest index is. */
   index: string;
   axes: AAStrengthAxis[];
@@ -30,11 +38,15 @@ export function aaStrengths(snapshot: Snapshot): AAStrengths {
   const weights = aaComponentWeights(snapshot);
   const ids = weights ? Object.keys(weights).filter((id) => weights[id] > 0) : [];
   if (!weights || ids.length < 3) return { ...head, axes: [], models: {} };
-  const column = new Map(ids.map((id, i) => [id, i])), total = ids.reduce((sum, id) => sum + weights[id], 0);
+  const column = new Map(ids.map((id, i) => [id, i])),
+    total = ids.reduce((sum, id) => sum + weights[id], 0);
   // A configuration's slug is on the rows that link to its model page (the index itself, cost, speed); the evaluations link to their own pages.
   // One with no such row still has the page on its variant.
   const slugs = new Map<string, Set<string>>();
-  const add = (variantId: string, url?: string) => { const slug = url?.match(AA_MODEL)?.[1]; if (slug) (slugs.get(variantId) ?? slugs.set(variantId, new Set()).get(variantId)!).add(slug); };
+  const add = (variantId: string, url?: string) => {
+    const slug = url?.match(AA_MODEL)?.[1];
+    if (slug) (slugs.get(variantId) ?? slugs.set(variantId, new Set()).get(variantId)!).add(slug);
+  };
   for (const o of snapshot.observations) add(o.variantId, o.sourceUrl);
   for (const v of snapshot.variants) for (const m of [v.sourceModel, ...(v.sourceModels ?? [])]) add(v.id, m?.url);
   const models: Record<string, (number | null)[]> = {};
@@ -45,11 +57,23 @@ export function aaStrengths(snapshot: Snapshot): AAStrengths {
   }
   const byId = new Map(snapshot.benchmarks.map((b) => [b.id, b]));
   const axes = ids.map((id, i): AAStrengthAxis => {
-    const b = byId.get(id)!, values = Object.values(models).map((row) => row[i]).filter((v): v is number => v != null).sort((x, y) => x - y);
+    const b = byId.get(id)!,
+      values = Object.values(models)
+        .map((row) => row[i])
+        .filter((v): v is number => v != null)
+        .sort((x, y) => x - y);
     const mid = values.length >> 1;
     return {
-      id, name: b.name, label: b.shortName ?? b.name, description: b.description, unit: b.unit, higherIsBetter: b.higherIsBetter, share: round((weights[id] / total) * 100),
-      min: values[0] ?? 0, max: values.at(-1) ?? 0, median: values.length ? (values.length % 2 ? values[mid] : round((values[mid - 1] + values[mid]) / 2)) : 0,
+      id,
+      name: b.name,
+      label: b.shortName ?? b.name,
+      description: b.description,
+      unit: b.unit,
+      higherIsBetter: b.higherIsBetter,
+      share: round((weights[id] / total) * 100),
+      min: values[0] ?? 0,
+      max: values.at(-1) ?? 0,
+      median: values.length ? (values.length % 2 ? values[mid] : round((values[mid - 1] + values[mid]) / 2)) : 0,
     };
   });
   return { ...head, axes, models };

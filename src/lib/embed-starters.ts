@@ -1,7 +1,9 @@
 /** Working embeds a creator can start from. Each reads the page's own leaderboard through the bridge, so it shows real results at once. */
 export const EMBED_STARTERS: { id: string; label: string; title: string; html: string }[] = [
   {
-    id: "bars", label: "Start from a bar chart", title: "Top models",
+    id: "bars",
+    label: "Start from a bar chart",
+    title: "Top models",
     html: `<style>
   .row { display: grid; grid-template-columns: minmax(90px, 180px) 1fr 64px; gap: 12px; align-items: center; padding: 5px 0; }
   .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -30,7 +32,9 @@ export const EMBED_STARTERS: { id: string; label: string; title: string; html: s
 `,
   },
   {
-    id: "search", label: "Start from a search box", title: "Find a model",
+    id: "search",
+    label: "Start from a search box",
+    title: "Find a model",
     html: `<style>
   input { width: 100%; padding: 10px 12px; font: inherit; color: inherit; background: var(--priors-surface); border: 1px solid var(--priors-border); border-radius: 6px; }
   ul { list-style: none; margin: 10px 0 0; padding: 0; }

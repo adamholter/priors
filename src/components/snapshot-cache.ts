@@ -16,5 +16,7 @@ export function rememberSnapshot(snapshot: Snapshot, order = nextOrder()) {
 }
 
 export function cachedCoreSnapshot(version = "") {
-  return cached && (version ? cached.snapshot.generatedAt === version : Date.now() - cached.at < FRESH_MS) ? cached.snapshot : null;
+  return cached && (version ? cached.snapshot.generatedAt === version : Date.now() - cached.at < FRESH_MS)
+    ? cached.snapshot
+    : null;
 }

@@ -26,10 +26,21 @@ const source: Source = {
     let skipped = 0;
     for (const m of block.matchAll(/\{([^}]*)\}/g)) {
       const body = m[1];
-      const field = (k: string) => body.match(new RegExp(`\\b${k}\\s*:\\s*(?:"([^"]*)"|'([^']*)'|(null|[\\d.-]+))`))?.slice(1).find((x) => x != null);
-      const model = field("model"), score = field("score"), rank = field("rank"), org = field("organization"), added = field("dateAdded");
+      const field = (k: string) =>
+        body
+          .match(new RegExp(`\\b${k}\\s*:\\s*(?:"([^"]*)"|'([^']*)'|(null|[\\d.-]+))`))
+          ?.slice(1)
+          .find((x) => x != null);
+      const model = field("model"),
+        score = field("score"),
+        rank = field("rank"),
+        org = field("organization"),
+        added = field("dateAdded");
       if (!model || score == null) continue;
-      if (/human/i.test(model) || /\*$/.test(model)) { skipped++; continue; }
+      if (/human/i.test(model) || /\*$/.test(model)) {
+        skipped++;
+        continue;
+      }
       const v = num(score);
       if (v == null) continue;
       rows.push({
@@ -43,12 +54,23 @@ const source: Source = {
       });
     }
     return {
-      benchmarks: [{
-        id: "simplebench", name: "SimpleBench", sourceId: this.id, url: SITE,
-        description: "200+ multiple-choice questions on spatio-temporal reasoning, social intelligence and adversarial trick questions where unspecialized humans outperform frontier models; accuracy averaged over 5 runs.",
-        unit: "percent", higherIsBetter: true, category: "reasoning", eligibleForDefault: true, defaultWeight: 5,
-      }],
-      rows, raw,
+      benchmarks: [
+        {
+          id: "simplebench",
+          name: "SimpleBench",
+          sourceId: this.id,
+          url: SITE,
+          description:
+            "200+ multiple-choice questions on spatio-temporal reasoning, social intelligence and adversarial trick questions where unspecialized humans outperform frontier models; accuracy averaged over 5 runs.",
+          unit: "percent",
+          higherIsBetter: true,
+          category: "reasoning",
+          eligibleForDefault: true,
+          defaultWeight: 5,
+        },
+      ],
+      rows,
+      raw,
       notes: [`${rows.length} rows; ${skipped} human baseline rows skipped`],
     };
   },

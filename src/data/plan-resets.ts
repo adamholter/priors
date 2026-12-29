@@ -37,7 +37,9 @@ import type { PlanPromo, PlanResetEvent, Snapshot } from "./types";
  * The window is a rolling 30 days, so the adjustment moves with the news.
  */
 export const RESET_WINDOW_DAYS = 30;
-const DAY_MS = 86_400_000, WEEK_DAYS = 7, ALLOWANCES = RESET_WINDOW_DAYS / WEEK_DAYS;
+const DAY_MS = 86_400_000,
+  WEEK_DAYS = 7,
+  ALLOWANCES = RESET_WINDOW_DAYS / WEEK_DAYS;
 /** Fable 5.2 grants a visitor is assumed to hold: the number every eligible account got. */
 export const DEFAULT_FABLE_RESETS = 1;
 export const MAX_FABLE_RESETS = 3;
@@ -56,7 +58,10 @@ const regular = (e: PlanResetEvent) => e.kind !== "banked" && counts(e);
 
 /** Resets that count: regular and banked ones inside the window ending at `asOf`, for everyone on the plan. */
 export function countedResets(events: PlanResetEvent[], asOf: number, days = RESET_WINDOW_DAYS): PlanResetEvent[] {
-  return events.filter((e) => { const t = Date.parse(e.at); return counts(e) && t > asOf - days * DAY_MS && t <= asOf; });
+  return events.filter((e) => {
+    const t = Date.parse(e.at);
+    return counts(e) && t > asOf - days * DAY_MS && t <= asOf;
+  });
 }
 
 export interface ResetOptions {
@@ -73,16 +78,28 @@ export function livePromo(promos: PlanPromo[] | undefined, asOf: number): PlanPr
 /** What each lab's running promotion does, as of the snapshot: the lab's own plans go `multiple` times as far. */
 export function livePlanPromos(snapshot: Snapshot): { labId: string; plan: string; promo: PlanPromo }[] {
   const asOf = Date.parse(snapshot.generatedAt) || Date.parse(`${snapshot.date}T23:59:59Z`);
-  return (snapshot.planResets ?? []).flatMap((r) => { const promo = livePromo(r.promos, asOf); return promo ? [{ labId: r.labId, plan: r.plan, promo }] : []; });
+  return (snapshot.planResets ?? []).flatMap((r) => {
+    const promo = livePromo(r.promos, asOf);
+    return promo ? [{ labId: r.labId, plan: r.plan, promo }] : [];
+  });
 }
 /** How a lab's running promotion applies to one plan: only the lab's own plans, by name ("Claude Max 5x", never "Devin Pro"). */
-export const promoOn = (promos: ReturnType<typeof livePlanPromos>, labId: string | undefined, plan: string): PlanPromo | undefined => promos.find((p) => p.labId === labId && plan.startsWith(`${p.plan} `))?.promo;
+export const promoOn = (
+  promos: ReturnType<typeof livePlanPromos>,
+  labId: string | undefined,
+  plan: string,
+): PlanPromo | undefined => promos.find((p) => p.labId === labId && plan.startsWith(`${p.plan} `))?.promo;
 const ends = new Map<string, string>();
 /** The last day of a promotion where its times are stated (Pacific): "Jan 3". Written once per end time: a date in another time zone is slow to format, and every row priced on a promotion asks. */
 export function promoEnd(p: PlanPromo, month: "short" | "long" = "short"): string {
-  const key = `${p.until} ${month}`, known = ends.get(key);
+  const key = `${p.until} ${month}`,
+    known = ends.get(key);
   if (known !== undefined) return known;
-  const end = new Date(Date.parse(p.until) - 1).toLocaleDateString("en-US", { month, day: "numeric", timeZone: "America/Los_Angeles" });
+  const end = new Date(Date.parse(p.until) - 1).toLocaleDateString("en-US", {
+    month,
+    day: "numeric",
+    timeZone: "America/Los_Angeles",
+  });
   ends.set(key, end);
   return end;
 }
@@ -92,14 +109,30 @@ export function promoEnd(p: PlanPromo, month: "short" | "long" = "short"): strin
  * model asked about (Fable's is its half of the week). Fixed clock: one per regular or full banked reset. Restart clock:
  * 1 - x per regular reset, x being how far into its week it landed, and 0.5 per banked one. Fable grants: see above.
  */
-export function extraWeeks(events: PlanResetEvent[], asOf: number, clock: ResetClock, days = RESET_WINDOW_DAYS, opts: ResetOptions = {}): number {
+export function extraWeeks(
+  events: PlanResetEvent[],
+  asOf: number,
+  clock: ResetClock,
+  days = RESET_WINDOW_DAYS,
+  opts: ResetOptions = {},
+): number {
   const inWindow = (t: number) => t > asOf - days * DAY_MS && t <= asOf;
-  const clockTimes = events.filter(regular).map((e) => Date.parse(e.at)).filter(Number.isFinite).sort((a, b) => a - b);
+  const clockTimes = events
+    .filter(regular)
+    .map((e) => Date.parse(e.at))
+    .filter(Number.isFinite)
+    .sort((a, b) => a - b);
   const grants = Math.max(0, Math.min(MAX_FABLE_RESETS, Math.round(opts.fableResets ?? DEFAULT_FABLE_RESETS)));
   let total = 0;
   for (const t of clockTimes.filter(inWindow)) {
-    if (clock === "fixed") { total += 1; continue; }
-    if (clock === "rolling") { total += 0.5; continue; }
+    if (clock === "fixed") {
+      total += 1;
+      continue;
+    }
+    if (clock === "rolling") {
+      total += 0.5;
+      continue;
+    }
     const before = clockTimes.filter((u) => u < t).at(-1);
     // The first reset on record has no earlier week to measure from: take the average landing point.
     const x = before === undefined ? 0.5 : (((t - before) / DAY_MS) % WEEK_DAYS) / WEEK_DAYS;
@@ -115,7 +148,10 @@ export function extraWeeks(events: PlanResetEvent[], asOf: number, clock: ResetC
 }
 
 export interface PlanResetBoost {
-  labId: string; plan: string; source: string; url: string;
+  labId: string;
+  plan: string;
+  source: string;
+  url: string;
   /** Counted resets in the window, banked ones included (a Fable grant counts as the number held). */
   resets: number;
   /** Of those, banked. */
@@ -134,21 +170,43 @@ export interface PlanResetBoost {
 }
 
 /** What each lab's resets are worth to its plan, as of the snapshot. */
-export function planResetBoosts(snapshot: Snapshot, opts: Pick<ResetOptions, "fableResets"> = {}): Map<string, PlanResetBoost> {
+export function planResetBoosts(
+  snapshot: Snapshot,
+  opts: Pick<ResetOptions, "fableResets"> = {},
+): Map<string, PlanResetBoost> {
   const asOf = Date.parse(snapshot.generatedAt) || Date.parse(`${snapshot.date}T23:59:59Z`);
   const out = new Map<string, PlanResetBoost>();
   if (!Number.isFinite(asOf)) return out;
   const grantsHeld = Math.max(0, Math.min(MAX_FABLE_RESETS, Math.round(opts.fableResets ?? DEFAULT_FABLE_RESETS)));
   for (const r of snapshot.planResets ?? []) {
-    const clock = RESET_CLOCKS[r.labId] ?? "fixed", counted = countedResets(r.events, asOf);
+    const clock = RESET_CLOCKS[r.labId] ?? "fixed",
+      counted = countedResets(r.events, asOf);
     const fableGrants = counted.some((e) => e.refills === "fable") ? grantsHeld : 0;
     const banked = counted.filter((e) => e.kind !== "reset" && e.refills !== "fable").length + fableGrants;
     const resets = counted.filter((e) => e.kind !== "banked").length + banked;
     const weeks = extraWeeks(r.events, asOf, clock, RESET_WINDOW_DAYS, opts);
-    const fableWeeks = fableGrants ? extraWeeks(r.events, asOf, clock, RESET_WINDOW_DAYS, { ...opts, fable: true }) : undefined;
-    const latest = r.events.map((e) => e.at).filter((t) => Date.parse(t) <= asOf).sort().at(-1);
-    out.set(r.labId, { labId: r.labId, plan: r.plan, source: r.source, url: r.url, resets, banked, fableResets: fableGrants, clock, weeks, boost: 1 + weeks / ALLOWANCES,
-      ...(fableWeeks != null ? { fable: { weeks: fableWeeks, boost: 1 + fableWeeks / ALLOWANCES } } : {}), latest });
+    const fableWeeks = fableGrants
+      ? extraWeeks(r.events, asOf, clock, RESET_WINDOW_DAYS, { ...opts, fable: true })
+      : undefined;
+    const latest = r.events
+      .map((e) => e.at)
+      .filter((t) => Date.parse(t) <= asOf)
+      .sort()
+      .at(-1);
+    out.set(r.labId, {
+      labId: r.labId,
+      plan: r.plan,
+      source: r.source,
+      url: r.url,
+      resets,
+      banked,
+      fableResets: fableGrants,
+      clock,
+      weeks,
+      boost: 1 + weeks / ALLOWANCES,
+      ...(fableWeeks != null ? { fable: { weeks: fableWeeks, boost: 1 + fableWeeks / ALLOWANCES } } : {}),
+      latest,
+    });
   }
   return out;
 }
@@ -166,9 +224,14 @@ export function hasFableGrant(snapshot: Snapshot): boolean {
 const LAB_NAMES: Record<string, string> = { openai: "OpenAI", anthropic: "Anthropic", google: "Google" };
 const x = (n: number) => `${n.toFixed(2).replace(/\.?0+$/, "")}×`;
 /** Per lab, what is being counted: for the settings panel. */
-export function planResetRows(snapshot: Snapshot, opts: Pick<ResetOptions, "fableResets"> = {}): { lab: string; text: string }[] {
-  return [...planResetBoosts(snapshot, opts).values()].map((b) => ({ lab: LAB_NAMES[b.labId] ?? b.labId,
-    text: `${b.resets} reset${b.resets === 1 ? "" : "s"} in 30 days${b.banked ? ` (${b.banked} banked${b.fableResets ? `, ${b.fableResets} of them Fable-only` : ""})` : ""}${b.resets ? `, plans ${x(b.boost)} cheaper` : ""}${b.fable ? `, Fable ${x(b.fable.boost)}` : ""}` }));
+export function planResetRows(
+  snapshot: Snapshot,
+  opts: Pick<ResetOptions, "fableResets"> = {},
+): { lab: string; text: string }[] {
+  return [...planResetBoosts(snapshot, opts).values()].map((b) => ({
+    lab: LAB_NAMES[b.labId] ?? b.labId,
+    text: `${b.resets} reset${b.resets === 1 ? "" : "s"} in 30 days${b.banked ? ` (${b.banked} banked${b.fableResets ? `, ${b.fableResets} of them Fable-only` : ""})` : ""}${b.resets ? `, plans ${x(b.boost)} cheaper` : ""}${b.fable ? `, Fable ${x(b.fable.boost)}` : ""}`,
+  }));
 }
 /** The caveat behind those rows. Undefined without reset data. */
 export function planResetNote(snapshot: Snapshot, opts: Pick<ResetOptions, "fableResets"> = {}): string | undefined {

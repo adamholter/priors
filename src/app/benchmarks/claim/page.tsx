@@ -8,13 +8,23 @@ import { ClaimBenchmark } from "./ClaimBenchmark";
 
 export const dynamic = "force-dynamic";
 // Found from the footer and the sitemap only: no header link, no search entry.
-export const metadata: Metadata = pageMeta({ title: "Claim a benchmark", description: "Built an AI benchmark listed on Priors? Verify ownership to claim its page, customize its description, and add interactive blocks.", path: "/benchmarks/claim", image: pageCard("claim", "Claim your benchmark's page on Priors") });
+export const metadata: Metadata = pageMeta({
+  title: "Claim a benchmark",
+  description:
+    "Built an AI benchmark listed on Priors? Verify ownership to claim its page, customize its description, and add interactive blocks.",
+  path: "/benchmarks/claim",
+  image: pageCard("claim", "Claim your benchmark's page on Priors"),
+});
 
 export default async function Page() {
   const snapshot = await loadSnapshot();
-  return <PageTransition>
-    <Stage title="Claim a benchmark" lead="If you made it, its page is yours to edit." current="benchmarks">
-      <div className="min-h-[36vh]"><ClaimBenchmark items={snapshot ? claimItems(snapshot) : []} /></div>
-    </Stage>
-  </PageTransition>;
+  return (
+    <PageTransition>
+      <Stage title="Claim a benchmark" lead="If you made it, its page is yours to edit." current="benchmarks">
+        <div className="min-h-[36vh]">
+          <ClaimBenchmark items={snapshot ? claimItems(snapshot) : []} />
+        </div>
+      </Stage>
+    </PageTransition>
+  );
 }

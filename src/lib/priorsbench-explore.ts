@@ -5,9 +5,27 @@ export type RangeKey = "30d" | "60d" | "all";
 export type SortKey = "rating" | "delta" | "rankings" | "gap";
 export type HistoryPreset = "top10" | "top5" | "movers" | `lab:${string}` | "custom";
 
-export interface PairRecord { above: number; both: number; share: number }
-export interface PairSummary { a: ModelRef; b: ModelRef; above: number; both: number; share: number; expected?: number; surprise?: number }
-export interface OpponentRecord { opponent: BoardRow; above: number; both: number; share: number; expected: number }
+export interface PairRecord {
+  above: number;
+  both: number;
+  share: number;
+}
+export interface PairSummary {
+  a: ModelRef;
+  b: ModelRef;
+  above: number;
+  both: number;
+  share: number;
+  expected?: number;
+  surprise?: number;
+}
+export interface OpponentRecord {
+  opponent: BoardRow;
+  above: number;
+  both: number;
+  share: number;
+  expected: number;
+}
 
 /** Expected win share from Bradley-Terry / Elo ratings (400 points = 10:1 odds). */
 export function eloExpected(ratingA: number, ratingB: number): number {
@@ -22,7 +40,8 @@ export function pairLookup(h2h: CompactH2H): (idA: string, idB: string) => PairR
   for (const [i, j, above, both] of h2h.pairs) byKey.set(i * n + j, [above, both]);
   return (idA, idB) => {
     if (idA === idB) return null;
-    const i = index.get(idA), j = index.get(idB);
+    const i = index.get(idA),
+      j = index.get(idB);
     if (i == null || j == null) return null;
     if (i < j) {
       const hit = byKey.get(i * n + j);
@@ -40,22 +59,34 @@ export function dailyRanks(series: BoardSeries[]): Map<string, (number | null)[]
   const days = series[0]?.values.length ?? 0;
   const out = new Map<string, (number | null)[]>(series.map((s) => [s.id, Array<number | null>(days).fill(null)]));
   for (let d = 0; d < days; d++) {
-    const present = series.flatMap((s) => { const v = s.values[d]; return v == null ? [] : [{ id: s.id, v }]; });
+    const present = series.flatMap((s) => {
+      const v = s.values[d];
+      return v == null ? [] : [{ id: s.id, v }];
+    });
     present.sort((a, b) => b.v - a.v);
-    present.forEach((p, i) => { out.get(p.id)![d] = i + 1; });
+    present.forEach((p, i) => {
+      out.get(p.id)![d] = i + 1;
+    });
   }
   return out;
 }
 
 /** Slice dates and selected series to `30d`, `60d`, or `all`, trimming leading all-null days so newer models fill the plot. */
-export function sliceHistory(dates: string[], series: { id: string; values: (number | null)[] }[], range: RangeKey): { dates: string[]; start: number } {
+export function sliceHistory(
+  dates: string[],
+  series: { id: string; values: (number | null)[] }[],
+  range: RangeKey,
+): { dates: string[]; start: number } {
   const n = dates.length;
   if (!n) return { dates: [], start: 0 };
   const baseStart = range === "30d" ? Math.max(0, n - 30) : range === "60d" ? Math.max(0, n - 60) : 0;
   let firstNonNull = n;
   for (const s of series) {
     for (let i = baseStart; i < n; i++) {
-      if (s.values[i] != null) { if (i < firstNonNull) firstNonNull = i; break; }
+      if (s.values[i] != null) {
+        if (i < firstNonNull) firstNonNull = i;
+        break;
+      }
     }
   }
   const start = firstNonNull < n ? firstNonNull : baseStart;
@@ -67,7 +98,9 @@ export function presetModelIds(view: BoardView, preset: Exclude<HistoryPreset, "
   if (preset === "top10") return view.rows.slice(0, 10).map((r) => r.id);
   if (preset === "top5") return view.rows.slice(0, 5).map((r) => r.id);
   if (preset === "movers") {
-    const moved = view.rows.filter((r) => r.delta != null && Math.abs(r.delta) >= 1).sort((a, b) => Math.abs(b.delta!) - Math.abs(a.delta!));
+    const moved = view.rows
+      .filter((r) => r.delta != null && Math.abs(r.delta) >= 1)
+      .sort((a, b) => Math.abs(b.delta!) - Math.abs(a.delta!));
     const picks = moved.slice(0, 8).map((r) => r.id);
     return picks.length >= 2 ? picks : view.rows.slice(0, 8).map((r) => r.id);
   }
@@ -79,10 +112,14 @@ export function presetModelIds(view: BoardView, preset: Exclude<HistoryPreset, "
 export function closestPairs(view: BoardView, subset?: Set<string>, limit = 6): PairSummary[] {
   const byId = new Map(view.rows.map((r) => [r.id, r]));
   const raw = view.h2h.pairs.flatMap(([i, j, above, both]) => {
-    const a = view.h2h.models[i], b = view.h2h.models[j];
+    const a = view.h2h.models[i],
+      b = view.h2h.models[j];
     if (subset && (!subset.has(a.id) || !subset.has(b.id))) return [];
-    const ra = byId.get(a.id), rb = byId.get(b.id);
-    return [{ a, b, above, both, share: above / both, expected: ra && rb ? eloExpected(ra.rating, rb.rating) : undefined }];
+    const ra = byId.get(a.id),
+      rb = byId.get(b.id);
+    return [
+      { a, b, above, both, share: above / both, expected: ra && rb ? eloExpected(ra.rating, rb.rating) : undefined },
+    ];
   });
   const strict = raw.filter((p) => p.both >= 20);
   const pool = strict.length >= limit ? strict : raw.filter((p) => p.both >= 5);
@@ -95,20 +132,28 @@ export function upsetPairs(view: BoardView, subset?: Set<string>, limit = 6): Pa
   const raw: PairSummary[] = [];
   for (const [i, j, above, both] of view.h2h.pairs) {
     if (both < 10) continue;
-    const a = view.h2h.models[i], b = view.h2h.models[j];
+    const a = view.h2h.models[i],
+      b = view.h2h.models[j];
     if (subset && (!subset.has(a.id) || !subset.has(b.id))) continue;
-    const ra = byId.get(a.id), rb = byId.get(b.id);
+    const ra = byId.get(a.id),
+      rb = byId.get(b.id);
     if (!ra || !rb) continue;
     // Orient so `underdog` has the lower Elo rating.
     const aHigher = ra.rating >= rb.rating;
-    const underdog = aHigher ? b : a, fav = aHigher ? a : b;
+    const underdog = aHigher ? b : a,
+      fav = aHigher ? a : b;
     const uAbove = aHigher ? Math.max(0, both - above) : above;
     const share = uAbove / both;
     const expected = eloExpected(Math.min(ra.rating, rb.rating), Math.max(ra.rating, rb.rating));
     const surprise = share - expected;
     if (surprise > 0.04) raw.push({ a: underdog, b: fav, above: uAbove, both, share, expected, surprise });
   }
-  return raw.sort((x, y) => (y.share > 0.5 ? 1 : 0) - (x.share > 0.5 ? 1 : 0) || (y.surprise ?? 0) - (x.surprise ?? 0) || y.both - x.both).slice(0, limit);
+  return raw
+    .sort(
+      (x, y) =>
+        (y.share > 0.5 ? 1 : 0) - (x.share > 0.5 ? 1 : 0) || (y.surprise ?? 0) - (x.surprise ?? 0) || y.both - x.both,
+    )
+    .slice(0, limit);
 }
 
 /** All head-to-head opponents for one model, sorted by opponent rating (best opponents first). */
@@ -141,7 +186,8 @@ export function sortRows(rows: BoardRow[], by: SortKey, dir: "asc" | "desc", ran
     return beliefGap(rankOf.get(r.id) ?? 0, r.benchRank);
   };
   return [...rows].sort((a, b) => {
-    const va = val(a), vb = val(b);
+    const va = val(a),
+      vb = val(b);
     if (va == null && vb == null) return b.rating - a.rating;
     if (va == null) return 1;
     if (vb == null) return -1;
@@ -175,16 +221,25 @@ export function parseExploreSearch(search: string, views: BoardView[]): Partial<
   const m = q.get("models");
   if (m) {
     const list = m.split(",").filter((id) => valid.has(id));
-    if (list.length) { out.preset = "custom"; out.models = list; }
+    if (list.length) {
+      out.preset = "custom";
+      out.models = list;
+    }
   } else {
     const p = q.get("preset");
-    if (p === "top5" || p === "top10" || p === "movers" || (p?.startsWith("lab:") && view.rows.some((x) => x.labId === p.slice(4)))) {
+    if (
+      p === "top5" ||
+      p === "top10" ||
+      p === "movers" ||
+      (p?.startsWith("lab:") && view.rows.some((x) => x.labId === p.slice(4)))
+    ) {
       out.preset = p as HistoryPreset;
       out.models = presetModelIds(view, p as Exclude<HistoryPreset, "custom">);
     }
   }
   const pair = q.get("pair")?.split(",");
-  if (pair?.length === 2 && pair[0] !== pair[1] && valid.has(pair[0]) && valid.has(pair[1])) out.pair = [pair[0], pair[1]];
+  if (pair?.length === 2 && pair[0] !== pair[1] && valid.has(pair[0]) && valid.has(pair[1]))
+    out.pair = [pair[0], pair[1]];
   return out;
 }
 

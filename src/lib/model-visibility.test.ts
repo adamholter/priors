@@ -17,7 +17,9 @@ describe("model visibility", () => {
   });
   it("hiddenIds resolves both representations", () => {
     expect(hiddenIds({ excludeModels: ["m1"], onlyModels: undefined }, picker)).toEqual(new Set(["m1"]));
-    expect(hiddenIds({ excludeModels: undefined, onlyModels: ["m1", "m2"] }, picker)).toEqual(new Set(["m0", ...picker.slice(3)]));
+    expect(hiddenIds({ excludeModels: undefined, onlyModels: ["m1", "m2"] }, picker)).toEqual(
+      new Set(["m0", ...picker.slice(3)]),
+    );
     expect(hiddenIds(HIDE_ALL, picker)).toEqual(new Set(picker));
   });
   it("compactVisibility keeps ids hidden outside the picker in excludeModels", () => {

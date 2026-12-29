@@ -27,14 +27,30 @@ async function read(url: string, wanted: () => boolean): Promise<BenchmarkInfoDa
 export function useBenchmarkInfo(id: string | null, { date, version }: PageData) {
   const url = id && `/api/benchmarks/${encodeURIComponent(id)}?${new URLSearchParams({ date, version })}`;
   const [loaded, setLoaded] = useState<Record<string, BenchmarkInfoData | null>>({});
-  const [failed, setFailed] = useState(false), [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false),
+    [attempt, setAttempt] = useState(0);
   const have = !!url && url in loaded;
   useEffect(() => {
     if (!id || !url || have) return;
     let live = true;
     const held = cachedCoreSnapshot();
-    (held?.date === date ? Promise.resolve(benchmarkInfo(held, id)) : read(url, () => live)).then((info) => setLoaded((l) => ({ ...l, [url]: info })), () => { if (live) setFailed(true); });
-    return () => { live = false; setFailed(false); };
+    (held?.date === date ? Promise.resolve(benchmarkInfo(held, id)) : read(url, () => live)).then(
+      (info) => setLoaded((l) => ({ ...l, [url]: info })),
+      () => {
+        if (live) setFailed(true);
+      },
+    );
+    return () => {
+      live = false;
+      setFailed(false);
+    };
   }, [id, url, have, date, attempt]);
-  return { info: url ? loaded[url] : undefined, failed, retry: () => { setFailed(false); setAttempt((n) => n + 1); } };
+  return {
+    info: url ? loaded[url] : undefined,
+    failed,
+    retry: () => {
+      setFailed(false);
+      setAttempt((n) => n + 1);
+    },
+  };
 }

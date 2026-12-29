@@ -7,8 +7,23 @@ import { decodeIndex, encodeIndex } from "./url";
 
 describe("the leaderboard's cost and time per task", () => {
   it("reads each row's time at its own effort, never another's", () => {
-    const snapshot = { models: [{ id: "m" }], variants: [{ id: "m@high", modelId: "m" }, { id: "m@low", modelId: "m" }], benchmarks: [{ id: "bench" }], observations: [{ benchmarkId: "bench", variantId: "m@high", value: 1, durationSec: 90, observedAt: "" }], labs: [] } as unknown as Snapshot;
-    const task = rankingTask(snapshot, { time: "bench", timeName: "Bench", costName: "Bench", subscription: false, showEffort: false });
+    const snapshot = {
+      models: [{ id: "m" }],
+      variants: [
+        { id: "m@high", modelId: "m" },
+        { id: "m@low", modelId: "m" },
+      ],
+      benchmarks: [{ id: "bench" }],
+      observations: [{ benchmarkId: "bench", variantId: "m@high", value: 1, durationSec: 90, observedAt: "" }],
+      labs: [],
+    } as unknown as Snapshot;
+    const task = rankingTask(snapshot, {
+      time: "bench",
+      timeName: "Bench",
+      costName: "Bench",
+      subscription: false,
+      showEffort: false,
+    });
     const row = (id: string, costUsd?: number) => ({ variant: { id }, costUsd }) as unknown as RankedVariant;
     expect(task.of(row("m@high", 1.5))).toEqual(["$1.50", "1.5m"]);
     expect(task.of(row("m@low"))).toEqual(["–", "–"]);
@@ -17,7 +32,8 @@ describe("the leaderboard's cost and time per task", () => {
   });
 
   it("travels with an index in links, and a link can switch it off again", () => {
-    const saved = decodeIndex("x|a:1", "a")!, on = { ...saved, taskColumns: true };
+    const saved = decodeIndex("x|a:1", "a")!,
+      on = { ...saved, taskColumns: true };
     expect(decodeIndex(encodeIndex(on), "a")!.taskColumns).toBe(true);
     expect(encodeIndex(saved)).not.toContain("task=");
     expect(viewParam(on, saved)).toBe("task=1");

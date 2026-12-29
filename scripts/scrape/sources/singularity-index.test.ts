@@ -14,7 +14,12 @@ describe("Singularity Index", () => {
     );
     expect(benchmarks[0]).toMatchObject({ id: "singularity-index", lastUpdated: "2026-12-16", unit: "score" });
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toMatchObject({ sourceModelId: "a", value: 211.23, ci: [210, 212], details: { results: 42, confidence: 0.9 } });
+    expect(rows[0]).toMatchObject({
+      sourceModelId: "a",
+      value: 211.23,
+      ci: [210, 212],
+      details: { results: 42, confidence: 0.9 },
+    });
     expect(rows[1]).toMatchObject({ sourceModelId: "b", value: 170 });
     expect(rows[1].ci).toBeUndefined();
   });

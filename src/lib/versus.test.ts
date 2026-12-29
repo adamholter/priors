@@ -30,7 +30,10 @@ describe("lab colors on the two halves", () => {
 });
 
 describe("gap to the nearest rival", () => {
-  const others = [{ id: "x", name: "X", value: 50 }, { id: "y", name: "Y", value: 40 }];
+  const others = [
+    { id: "x", name: "X", value: 50 },
+    { id: "y", name: "Y", value: 40 },
+  ];
   it("reads ahead or behind, and flips where lower is better", () => {
     expect(gapOf({ unit: "percent", higherIsBetter: true }, 53, others)).toEqual({ sign: "+3.0", text: "over X" });
     expect(gapOf({ unit: "percent", higherIsBetter: true }, 47, others)).toEqual({ sign: "-3.0", text: "behind X" });

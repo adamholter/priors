@@ -7,7 +7,8 @@ export default createValsSource({
   name: "Code Migration",
   shortName: "Code Migration",
   category: "coding",
-  description: "Can language models reimplement real-world programs in another language? Vals AI's overall score for Code Migration.",
+  description:
+    "Can language models reimplement real-world programs in another language? Vals AI's overall score for Code Migration.",
   eligibleForDefault: false,
   defaultWeight: 0,
 });

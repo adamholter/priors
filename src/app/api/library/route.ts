@@ -11,6 +11,10 @@ const HEADERS = { "Cache-Control": "public, max-age=0, s-maxage=60, stale-while-
 export async function GET(req: Request) {
   const date = new URL(req.url).searchParams.get("date") ?? undefined;
   const library = await loadMixLibrary(date);
-  if (!library) return NextResponse.json({ error: "No mix library for this snapshot." }, { status: 404, headers: { "Cache-Control": "no-store" } });
+  if (!library)
+    return NextResponse.json(
+      { error: "No mix library for this snapshot." },
+      { status: 404, headers: { "Cache-Control": "no-store" } },
+    );
   return taggedJson(req, library, HEADERS);
 }

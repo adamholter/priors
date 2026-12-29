@@ -5,11 +5,19 @@ import { v } from "convex/values";
 export const seed = internalMutation({
   args: { handle: v.string(), indices: v.any(), tokenHash: v.optional(v.string()) },
   handler: async (ctx, { handle, indices, tokenHash }) => {
-    const existing = await ctx.db.query("profiles").withIndex("by_handle", (q) => q.eq("handle", handle)).unique();
+    const existing = await ctx.db
+      .query("profiles")
+      .withIndex("by_handle", (q) => q.eq("handle", handle))
+      .unique();
     if (existing) await ctx.db.delete(existing._id);
     return ctx.db.insert("profiles", {
-      clerkId: `dev-${handle}`, agentTokenHash: tokenHash, handle, displayName: "Demo Person", bio: "A demo page seeded for QA.",
-      socials: [{ label: "X", url: "https://x.com" }], indices,
+      clerkId: `dev-${handle}`,
+      agentTokenHash: tokenHash,
+      handle,
+      displayName: "Demo Person",
+      bio: "A demo page seeded for QA.",
+      socials: [{ label: "X", url: "https://x.com" }],
+      indices,
       sections: [
         { id: "r1", kind: "rankings", indexId: indices[0].id },
         { id: "p1", kind: "pareto", indexId: indices[0].id },
@@ -25,7 +33,10 @@ export const seed = internalMutation({
 export const unseed = internalMutation({
   args: { handle: v.string() },
   handler: async (ctx, { handle }) => {
-    const p = await ctx.db.query("profiles").withIndex("by_handle", (q) => q.eq("handle", handle)).unique();
+    const p = await ctx.db
+      .query("profiles")
+      .withIndex("by_handle", (q) => q.eq("handle", handle))
+      .unique();
     if (p) await ctx.db.delete(p._id);
   },
 });

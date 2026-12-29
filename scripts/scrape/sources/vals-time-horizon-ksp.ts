@@ -7,5 +7,6 @@ export default createValsSource({
   name: "Time Horizon Index: KSP",
   shortName: "Time Horizon KSP",
   category: "agentic",
-  description: "Progress through 30 Kerbal Space Program missions during a five-day autonomous run, with partial credit within a mission.",
+  description:
+    "Progress through 30 Kerbal Space Program missions during a five-day autonomous run, with partial credit within a mission.",
 });

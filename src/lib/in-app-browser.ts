@@ -22,7 +22,8 @@ const APPS: [RegExp, string][] = [
 
 /** The app whose built-in browser this is, or null in a real browser. */
 export function inAppBrowser(ua: string): InAppBrowser | null {
-  const ios = /\b(iPhone|iPad|iPod)\b/.test(ua), android = /\bAndroid\b/.test(ua);
+  const ios = /\b(iPhone|iPad|iPod)\b/.test(ua),
+    android = /\bAndroid\b/.test(ua);
   if (!ios && !android) return null;
   const os = ios ? "ios" : "android";
   const named = APPS.find(([re]) => re.test(ua))?.[1];

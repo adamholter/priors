@@ -2,8 +2,22 @@ import { describe, expect, it } from "vitest";
 import { resolveBenchmark, resolveModel } from "./resolve";
 import type { Snapshot } from "../data/types";
 
-const names = ["MiMo V2", "MiMo V2 Flash", "MiMo V2.5", "MiMo V2.6 Flash", "MiMo V2.6 Pro", "Opus 5", "Opus 5.5", "GPT-6 Astra", "GPT-6.1 Sol", "Gemini 4", "Kimi K3"];
-const snapshot = { models: names.map((n) => ({ id: n.toLowerCase().replace(/[^a-z0-9.]+/g, "-"), name: n, kind: "llm", aliases: [] })) } as unknown as Snapshot;
+const names = [
+  "MiMo V2",
+  "MiMo V2 Flash",
+  "MiMo V2.5",
+  "MiMo V2.6 Flash",
+  "MiMo V2.6 Pro",
+  "Opus 5",
+  "Opus 5.5",
+  "GPT-6 Astra",
+  "GPT-6.1 Sol",
+  "Gemini 4",
+  "Kimi K3",
+];
+const snapshot = {
+  models: names.map((n) => ({ id: n.toLowerCase().replace(/[^a-z0-9.]+/g, "-"), name: n, kind: "llm", aliases: [] })),
+} as unknown as Snapshot;
 const id = (name: string) => resolveModel(snapshot, name);
 
 describe("resolving model names", () => {
@@ -24,8 +38,19 @@ describe("resolving model names", () => {
 });
 
 describe("resolving benchmark names", () => {
-  const list = [["aa-3d", "AA-3D v2"], ["aa-itbench-aa", "ITBench-AA"], ["visitbench", "VisitBench"], ["terminalbench-2", "Terminal-Bench 2.0"], ["terminalbench-4.1", "Terminal-Bench 4.1"], ["cwe-refusal", "CWE-Bench Refusal Rate"], ["cwe", "CWE-Bench"], ["aa-intelligence-index-v5.1.1", "AA Intelligence Index v5.1.1"], ["aa-cost", "AA Intelligence Index Cost per Task"]];
-  const data = { benchmarks: list.map(([id, name]) => ({ id, name })) } as unknown as Snapshot, bench = (name: string, mix?: Record<string, number>) => resolveBenchmark(data, name, mix);
+  const list = [
+    ["aa-3d", "AA-3D v2"],
+    ["aa-itbench-aa", "ITBench-AA"],
+    ["visitbench", "VisitBench"],
+    ["terminalbench-2", "Terminal-Bench 2.0"],
+    ["terminalbench-4.1", "Terminal-Bench 4.1"],
+    ["cwe-refusal", "CWE-Bench Refusal Rate"],
+    ["cwe", "CWE-Bench"],
+    ["aa-intelligence-index-v5.1.1", "AA Intelligence Index v5.1.1"],
+    ["aa-cost", "AA Intelligence Index Cost per Task"],
+  ];
+  const data = { benchmarks: list.map(([id, name]) => ({ id, name })) } as unknown as Snapshot,
+    bench = (name: string, mix?: Record<string, number>) => resolveBenchmark(data, name, mix);
   it("takes a family's newest version and its main board", () => {
     expect(bench("terminal bench")).toBe("terminalbench-4.1");
     expect(bench("terminal bench", { "terminalbench-2": 10 })).toBe("terminalbench-2");
