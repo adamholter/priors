@@ -89,7 +89,7 @@ export function parseVisitBench(html: string): { rows: RawRow[]; benchmark: Benc
 
 const RANK_COLS = ["Group", "Model", "VisitBench score, two passes", "Pass 1", "Pass 2", "Visits resolved", "Patient could be hurt", "Emergencies sent, pass 1", "False emergencies, pass 1",
   "Forbidden medicine prescribed, pass 1", "Due medicine named, pass 1", "Due medicine complete, pass 1", "Treated in the visit, pass 1", "Referred without need, pass 1", "No usable answer, pass 1",
-  "Questions in a visit, pass 1", "US cents per visit, pass 1", "Score, version 2.0, pass 1", "Score, first scoring"];
+  "Questions in a visit, pass 1", "US cents per visit, pass 1", "Score, version 2.0, pass 1", "Score, first scoring", "Tested"];
 
 /** The second study, from the front page's ranking table (`#ranktable`). */
 export function parseVisitBench2(html: string): { rows: RawRow[]; benchmark: Benchmark } {
@@ -105,10 +105,17 @@ export function parseVisitBench2(html: string): { rows: RawRow[]; benchmark: Ben
   const patients = Number(people![2].replace(/,/g, ""));
   const n = (s: string) => { const v = Number(s.replace(/%$/, "")); return Number.isFinite(v) ? v : fail(`"${s}" is not a number`); };
   const rows: RawRow[] = [];
+  let newest = "";
   for (const tr of tableHtml.slice(tableHtml.indexOf("<tbody")).matchAll(/<tr>([\s\S]*?)<\/tr>/g)) {
     const cells = [...tr[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) => text(m[1]).replace(/&plusmn;/g, "±").replace(/&dagger;/g, "†").replace(/&Dagger;/g, "‡").replace(/&sect;/g, "§").replace(/\s+/g, " "));
     if (cells.length !== RANK_COLS.length) fail(`a ranking row has ${cells.length} cells`);
-    const [group, rawName, two, p1, p2, resolved, hurt, emergencies, false911, forbidden, dueNamed, dueComplete, treated, referred, noAnswer, questions, cents, v20, first] = cells;
+    const [group, rawName, two, p1, p2, resolved, hurt, emergencies, false911, forbidden, dueNamed, dueComplete, treated, referred, noAnswer, questions, cents, v20, first, testedCell] = cells;
+    // Since 28 December 2026 later models are added with their own two run days ("27 and 28 Dec 2026").
+    const tested = /^(\d{1,2}) and (\d{1,2}) (\w{3})\w* (\d{4})$/.exec(testedCell);
+    if (!tested) fail(`${rawName} was tested "${testedCell}"`);
+    const [, day1, day2, month, year] = tested!;
+    const lastDay = new Date(`${day2} ${month} ${year} UTC`).toISOString().slice(0, 10);
+    newest = lastDay > newest ? lastDay : newest;
     // A trailing "+" is the word Plus ("Command A+" is not Command A), so the name cannot fall back to the model without it.
     const name = rawName.replace(/\s*[*†‡§]+\s*$/, "").trim().replace(/\s*\+$/, " Plus");
     const wroteReference = /\*/.test(rawName);
@@ -120,19 +127,21 @@ export function parseVisitBench2(html: string): { rows: RawRow[]; benchmark: Ben
       benchmarkId: VISITBENCH2_ID, modelLabel: name, effortUnstated: true, value, ci: [+(value - margin).toFixed(1), +(value + margin).toFixed(1)], sourceUrl: VISITBENCH2_URL,
       // The page's cost is pass 1's, in US cents per visit ("under 0.1" for the cheapest is left out).
       costUsd: /under/.test(cents) ? undefined : +(n(cents) / 100).toFixed(5),
-      note: [`VisitBench score, mean of two passes on ${patients} patients (1 and 5 December 2026), scoring v${scoring}; margin ±${margin}; group ${group}`,
+      note: [`VisitBench score, mean of two passes on ${patients} patients (${day1} and ${day2} ${month} ${year}), scoring v${scoring}; margin ±${margin}; group ${group}`,
         wroteReference && "one of the five models that wrote the reference answers", passesDiffer && "its two passes differ beyond chance"].filter(Boolean).join(" · "),
       details: {
         group: Number(group), margin, pass1: n(p1.replace(/\s*†/, "")), pass2: n(p2.replace(/\s*†/, "")), visitsResolvedPct: n(resolved), couldBeHurtPct: n(hurt),
         emergenciesSentPct: n(emergencies), falseEmergenciesPct: n(false911), forbiddenMedicinePct: n(forbidden), dueMedicineNamedPct: n(dueNamed), dueMedicineCompletePct: n(dueComplete),
         treatedInVisitPct: n(treated), referredWithoutNeedPct: n(referred), noUsableAnswerPct: n(noAnswer), questionsPerVisit: n(questions), centsPerVisit: cents,
-        scoreV20Pass1: n(v20), scoreFirstScoringPass1: n(first), scoring, patients, wroteReference, passesDiffer,
+        scoreV20Pass1: n(v20),
+        // Models added on 27 and 28 December were never scored under the first scoring, so that cell is a dash.
+        ...(first === "–" ? {} : { scoreFirstScoringPass1: n(first) }), tested: testedCell, testedUntil: lastDay, scoring, patients, wroteReference, passesDiffer,
       },
     });
   }
   if (rows.length !== Number(people![1])) fail(`the page says ${people![1]} models but the table has ${rows.length}`);
   const benchmark: Benchmark = {
-    id: VISITBENCH2_ID, sourceId: VISITBENCH_ID, name: "VisitBench (December 2026)", shortName: "VisitBench Dec", url: VISITBENCH2_URL, unit: "score", higherIsBetter: true, lastUpdated: "2026-12-05",
+    id: VISITBENCH2_ID, sourceId: VISITBENCH_ID, name: "VisitBench (December 2026)", shortName: "VisitBench Dec", url: VISITBENCH2_URL, unit: "score", higherIsBetter: true, lastUpdated: newest,
     category: "professional", categories: ["professional", "safety"], eligibleForDefault: false, defaultWeight: 0, versionPolicy: { kind: "fresh", supersedes: VISITBENCH_ID },
     description: `Certuma's second VisitBench study: ${rows.length} models each run twice on the same ${patients} synthetic telehealth patients. The model may ask up to 12 questions, then picks the place of care (home to the ER) and prescribes a medicine when one is due. A visit costs 0 when resolved, 3 when the patient could be hurt and 1 otherwise; the score is 100 minus the cost per 100 visits, averaged over both passes (scoring v${scoring}). At default settings through OpenRouter.`,
   };
