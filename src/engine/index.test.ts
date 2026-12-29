@@ -2,7 +2,16 @@ import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../data/types";
 import { LABS } from "../data/normalize";
 import { MIN_MODELS } from "../lib/chart-focus";
-import { computeIndex, DATA_PAGE_VIEW, defaultReleasedAfter, isBenchmarkRequired, selectVariants, chartVariantMode, shrinkEffortFactor, type IndexConfig } from "./index";
+import {
+  computeIndex,
+  DATA_PAGE_VIEW,
+  defaultReleasedAfter,
+  isBenchmarkRequired,
+  selectVariants,
+  chartVariantMode,
+  shrinkEffortFactor,
+  type IndexConfig,
+} from "./index";
 
 function snap(): Snapshot {
   const models = [
@@ -13,33 +22,137 @@ function snap(): Snapshot {
     { id: "img", name: "Img", labId: "openai", kind: "image", reasoning: false, aliases: [] },
   ] as Snapshot["models"];
   const variants = [
-    { id: "a@high", modelId: "a", effort: "high" }, { id: "a@max", modelId: "a", effort: "max" },
-    { id: "b@xhigh", modelId: "b", effort: "xhigh" }, { id: "c@default", modelId: "c", effort: "default" },
-    { id: "d@default", modelId: "d", effort: "default" }, { id: "img@default", modelId: "img", effort: "default" },
+    { id: "a@high", modelId: "a", effort: "high" },
+    { id: "a@max", modelId: "a", effort: "max" },
+    { id: "b@xhigh", modelId: "b", effort: "xhigh" },
+    { id: "c@default", modelId: "c", effort: "default" },
+    { id: "d@default", modelId: "d", effort: "default" },
+    { id: "img@default", modelId: "img", effort: "default" },
   ] as Snapshot["variants"];
   const benchmarks = [
-    { id: "swe", name: "SWE", sourceId: "s", url: "", description: "", unit: "percent", higherIsBetter: true, category: "coding" },
-    { id: "term", name: "Term", sourceId: "s", url: "", description: "", unit: "percent", higherIsBetter: true, category: "agentic" },
-    { id: "elo", name: "Elo", sourceId: "s", url: "", description: "", unit: "elo", higherIsBetter: true, category: "agentic" },
-    { id: "deep11", name: "Deep 1.1", sourceId: "s", url: "", description: "", unit: "percent", higherIsBetter: true, category: "coding", versionPolicy: { kind: "fallback", fallbackTo: "deep1" } },
-    { id: "deep1", name: "Deep 1", sourceId: "s", url: "", description: "", unit: "percent", higherIsBetter: true, category: "coding" },
-    { id: "aa-cost-per-task-index", name: "Cost", sourceId: "s", url: "", description: "", unit: "usd", higherIsBetter: false, category: "cost" },
+    {
+      id: "swe",
+      name: "SWE",
+      sourceId: "s",
+      url: "",
+      description: "",
+      unit: "percent",
+      higherIsBetter: true,
+      category: "coding",
+    },
+    {
+      id: "term",
+      name: "Term",
+      sourceId: "s",
+      url: "",
+      description: "",
+      unit: "percent",
+      higherIsBetter: true,
+      category: "agentic",
+    },
+    {
+      id: "elo",
+      name: "Elo",
+      sourceId: "s",
+      url: "",
+      description: "",
+      unit: "elo",
+      higherIsBetter: true,
+      category: "agentic",
+    },
+    {
+      id: "deep11",
+      name: "Deep 1.1",
+      sourceId: "s",
+      url: "",
+      description: "",
+      unit: "percent",
+      higherIsBetter: true,
+      category: "coding",
+      versionPolicy: { kind: "fallback", fallbackTo: "deep1" },
+    },
+    {
+      id: "deep1",
+      name: "Deep 1",
+      sourceId: "s",
+      url: "",
+      description: "",
+      unit: "percent",
+      higherIsBetter: true,
+      category: "coding",
+    },
+    {
+      id: "aa-cost-per-task-index",
+      name: "Cost",
+      sourceId: "s",
+      url: "",
+      description: "",
+      unit: "usd",
+      higherIsBetter: false,
+      category: "cost",
+    },
   ] as Snapshot["benchmarks"];
-  const o = (benchmarkId: string, variantId: string, value: number, extra: Partial<Snapshot["observations"][0]> = {}) => ({ benchmarkId, variantId, value, observedAt: "", sourceUrl: "", ...extra });
+  const o = (
+    benchmarkId: string,
+    variantId: string,
+    value: number,
+    extra: Partial<Snapshot["observations"][0]> = {},
+  ) => ({ benchmarkId, variantId, value, observedAt: "", sourceUrl: "", ...extra });
   const observations = [
-    o("swe", "a@high", 70), o("swe", "a@max", 80), o("swe", "b@xhigh", 75), o("swe", "c@default", 60), o("swe", "d@default", 40), o("swe", "img@default", 99),
-    o("term", "a@high", 60), o("term", "a@max", 72), o("term", "b@xhigh", 78), o("term", "c@default", 55), // d missing term
-    o("elo", "a@max", 1500), o("elo", "b@xhigh", 1450), o("elo", "c@default", 1300), o("elo", "d@default", 1200),
-    o("deep11", "a@max", 65), o("deep1", "b@xhigh", 60), o("deep1", "c@default", 30), // a via 1.1, b/c via fallback
-    o("aa-cost-per-task-index", "a@max", 12), o("aa-cost-per-task-index", "a@high", 4), o("aa-cost-per-task-index", "b@xhigh", 7), o("aa-cost-per-task-index", "c@default", 5), o("aa-cost-per-task-index", "d@default", 2),
+    o("swe", "a@high", 70),
+    o("swe", "a@max", 80),
+    o("swe", "b@xhigh", 75),
+    o("swe", "c@default", 60),
+    o("swe", "d@default", 40),
+    o("swe", "img@default", 99),
+    o("term", "a@high", 60),
+    o("term", "a@max", 72),
+    o("term", "b@xhigh", 78),
+    o("term", "c@default", 55), // d missing term
+    o("elo", "a@max", 1500),
+    o("elo", "b@xhigh", 1450),
+    o("elo", "c@default", 1300),
+    o("elo", "d@default", 1200),
+    o("deep11", "a@max", 65),
+    o("deep1", "b@xhigh", 60),
+    o("deep1", "c@default", 30), // a via 1.1, b/c via fallback
+    o("aa-cost-per-task-index", "a@max", 12),
+    o("aa-cost-per-task-index", "a@high", 4),
+    o("aa-cost-per-task-index", "b@xhigh", 7),
+    o("aa-cost-per-task-index", "c@default", 5),
+    o("aa-cost-per-task-index", "d@default", 2),
   ];
-  return { version: 1, date: "2026-09-05", generatedAt: "", labs: LABS, models, variants, benchmarks, observations, series: [], sources: [] };
+  return {
+    version: 1,
+    date: "2026-09-05",
+    generatedAt: "",
+    labs: LABS,
+    models,
+    variants,
+    benchmarks,
+    observations,
+    series: [],
+    sources: [],
+  };
 }
 
-const base: IndexConfig = { id: "t", name: "t", weights: { swe: 40, term: 40, elo: 20 }, required: [], cutoff: 5, estimateMissing: true, variants: "all", effortMatching: "strict" };
+const base: IndexConfig = {
+  id: "t",
+  name: "t",
+  weights: { swe: 40, term: 40, elo: 20 },
+  required: [],
+  cutoff: 5,
+  estimateMissing: true,
+  variants: "all",
+  effortMatching: "strict",
+};
 
 it("the default age cutoff never moves back from one day to the next, at a month end either", () => {
-  expect(["2026-08-31", "2026-09-01", "2026-12-31"].map((d) => defaultReleasedAfter(d))).toEqual(["2026-02-28", "2026-03-01", "2026-06-30"]);
+  expect(["2026-08-31", "2026-09-01", "2026-12-31"].map((d) => defaultReleasedAfter(d))).toEqual([
+    "2026-02-28",
+    "2026-03-01",
+    "2026-06-30",
+  ]);
 });
 
 describe("computeIndex", () => {
@@ -47,19 +160,56 @@ describe("computeIndex", () => {
     const s = snap();
     const config: IndexConfig = { ...base, weights: { swe: 100 }, costSource: "t3-code" };
     s.benchmarks.push({ ...s.benchmarks[0], id: "t3-turn-time" });
-    s.observations.push({ benchmarkId: "t3-turn-time", variantId: "a@max", value: 60, costUsd: 1, observedAt: "", sourceUrl: "" });
-    s.observations.push({ benchmarkId: "t3-turn-time", variantId: "b@xhigh", value: 40, costUsd: 0.5, observedAt: "", sourceUrl: "" });
+    s.observations.push({
+      benchmarkId: "t3-turn-time",
+      variantId: "a@max",
+      value: 60,
+      costUsd: 1,
+      observedAt: "",
+      sourceUrl: "",
+    });
+    s.observations.push({
+      benchmarkId: "t3-turn-time",
+      variantId: "b@xhigh",
+      value: 40,
+      costUsd: 0.5,
+      observedAt: "",
+      sourceUrl: "",
+    });
     for (const variantId of ["c@default", "d@default"]) {
-      s.observations.push({ benchmarkId: "subscription-token-price", variantId, value: 0, observedAt: "", sourceUrl: "",
-        details: { free: true, ratio: 0, plan: "OpenCode Zen free tier", paid: { plan: "OpenCode Go", value: 0.1, ratio: 0.1, plans: [{ plan: "OpenCode Go", feeUsd: 10, usdPerMtok: 0.1 }] } } });
+      s.observations.push({
+        benchmarkId: "subscription-token-price",
+        variantId,
+        value: 0,
+        observedAt: "",
+        sourceUrl: "",
+        details: {
+          free: true,
+          ratio: 0,
+          plan: "OpenCode Zen free tier",
+          paid: {
+            plan: "OpenCode Go",
+            value: 0.1,
+            ratio: 0.1,
+            plans: [{ plan: "OpenCode Go", feeUsd: 10, usdPerMtok: 0.1 }],
+          },
+        },
+      });
     }
     const page = computeIndex(s, config, DATA_PAGE_VIEW);
     expect(page.costSource).toBe("t3-code");
     expect(page.ranked.find((r) => r.model.id === "c")).toMatchObject({
-      costUsd: 0, costPlan: { plan: "OpenCode Zen free tier", ratio: 0 }, costSource: "Free on OpenCode Zen free tier", onFrontier: true,
+      costUsd: 0,
+      costPlan: { plan: "OpenCode Zen free tier", ratio: 0 },
+      costSource: "Free on OpenCode Zen free tier",
+      onFrontier: true,
     });
     // An otherwise missing API measurement stays missing for paid options.
-    for (const edit of [{ costBasis: "api" as const }, { freeTiers: false }, { subscriptionPlans: { google: "OpenCode Go" } }]) {
+    for (const edit of [
+      { costBasis: "api" as const },
+      { freeTiers: false },
+      { subscriptionPlans: { google: "OpenCode Go" } },
+    ]) {
       const row = computeIndex(s, { ...config, ...edit }).ranked.find((r) => r.model.id === "c")!;
       expect(row.costUsd).toBeUndefined();
       expect(row.costPlan).toBeUndefined();
@@ -87,12 +237,26 @@ describe("computeIndex", () => {
       for (let i = 0; i < MIN_MODELS; i++) {
         s.models.push({ ...s.models[3], id: `n${i}`, name: `N${i}` });
         s.variants.push({ id: `n${i}@default`, modelId: `n${i}`, effort: "default" });
-        s.observations.push({ benchmarkId: "swe", variantId: `n${i}@default`, value: 55 - i / 10, observedAt: "", sourceUrl: "" });
+        s.observations.push({
+          benchmarkId: "swe",
+          variantId: `n${i}@default`,
+          value: 55 - i / 10,
+          observedAt: "",
+          sourceUrl: "",
+        });
       }
       const page = computeIndex(s, config, DATA_PAGE_VIEW);
-      expect(page.ranked.map((r) => r.variant.id)).toEqual(["a@max", "b@xhigh", "a@high", "c@default", ...Array.from({ length: MIN_MODELS - 3 }, (_, i) => `n${i}@default`)]);
+      expect(page.ranked.map((r) => r.variant.id)).toEqual([
+        "a@max",
+        "b@xhigh",
+        "a@high",
+        "c@default",
+        ...Array.from({ length: MIN_MODELS - 3 }, (_, i) => `n${i}@default`),
+      ]);
       for (const override of [{ highlight: ["d@default"] }, { excludeModels: [] }]) {
-        expect(computeIndex(s, { ...config, ...override }, DATA_PAGE_VIEW).ranked.some((r) => r.model.id === "d")).toBe(true);
+        expect(computeIndex(s, { ...config, ...override }, DATA_PAGE_VIEW).ranked.some((r) => r.model.id === "d")).toBe(
+          true,
+        );
       }
     }
   });
@@ -113,7 +277,10 @@ describe("computeIndex", () => {
   it("combines multiple measured effort ratios, including unselected benchmarks", () => {
     const s = snap();
     s.observations = s.observations.filter((o) => !(o.benchmarkId === "term" && o.variantId === "a@high"));
-    s.observations.push({ benchmarkId: "deep1", variantId: "a@high", value: 40, observedAt: "", sourceUrl: "" }, { benchmarkId: "deep1", variantId: "a@max", value: 80, observedAt: "", sourceUrl: "" });
+    s.observations.push(
+      { benchmarkId: "deep1", variantId: "a@high", value: 40, observedAt: "", sourceUrl: "" },
+      { benchmarkId: "deep1", variantId: "a@max", value: 80, observedAt: "", sourceUrl: "" },
+    );
     const r = computeIndex(s, { ...base, weights: { swe: 50, term: 50 }, effortMatching: "calibrated" });
     const v = r.ranked.find((x) => x.variant.id === "a@high")!.values.find((v) => v.benchmarkId === "term")!;
     expect(v.value).toBeCloseTo(72 * ((70 + 40) / (80 + 80)) ** (2 / 4));
@@ -122,10 +289,19 @@ describe("computeIndex", () => {
   it("gives no effort estimate when the only pair is inverted (Qwen 3.8 27B on BullshitBench)", () => {
     const s = snap();
     // a@high beats a@max on swe (79 vs 29), the only pair; term has a@max only. The ratio once gave term ×2.7, clamped to 100.
-    s.observations = s.observations.filter((o) => !(o.variantId === "a@high" && o.benchmarkId === "term") && !(o.variantId.startsWith("a@") && o.benchmarkId === "swe"));
-    s.observations.push({ benchmarkId: "swe", variantId: "a@high", value: 79, observedAt: "", sourceUrl: "" }, { benchmarkId: "swe", variantId: "a@max", value: 29, observedAt: "", sourceUrl: "" });
+    s.observations = s.observations.filter(
+      (o) =>
+        !(o.variantId === "a@high" && o.benchmarkId === "term") &&
+        !(o.variantId.startsWith("a@") && o.benchmarkId === "swe"),
+    );
+    s.observations.push(
+      { benchmarkId: "swe", variantId: "a@high", value: 79, observedAt: "", sourceUrl: "" },
+      { benchmarkId: "swe", variantId: "a@max", value: 29, observedAt: "", sourceUrl: "" },
+    );
     const r = computeIndex(s, { ...base, weights: { swe: 50, term: 50 }, effortMatching: "calibrated" });
-    expect(r.ranked.find((x) => x.variant.id === "a@high")!.values.find((v) => v.benchmarkId === "term")?.estimateKind).not.toBe("effort");
+    expect(
+      r.ranked.find((x) => x.variant.id === "a@high")!.values.find((v) => v.benchmarkId === "term")?.estimateKind,
+    ).not.toBe("effort");
   });
   it("caps and shrinks effort ratios by how many benchmarks pair them", () => {
     expect(shrinkEffortFactor(0.02, 1, -1)).toBeCloseTo(0.25 ** (1 / 3));
@@ -136,7 +312,10 @@ describe("computeIndex", () => {
   });
   it("does not copy a maximum score when no paired effort evidence exists", () => {
     const s = snap();
-    s.observations = s.observations.filter((o) => !(o.variantId === "a@high" && o.benchmarkId !== "swe") && !(o.variantId === "a@max" && o.benchmarkId === "swe"));
+    s.observations = s.observations.filter(
+      (o) =>
+        !(o.variantId === "a@high" && o.benchmarkId !== "swe") && !(o.variantId === "a@max" && o.benchmarkId === "swe"),
+    );
     // term cannot be fabricated for a@high; with only 40% measured it falls below the floor.
     const r = computeIndex(s, { ...base, weights: { swe: 40, term: 60 }, effortMatching: "calibrated" });
     expect(r.ranked.some((r) => r.variant.id === "a@high")).toBe(false);
@@ -171,7 +350,13 @@ describe("computeIndex", () => {
     const a = r.ranked.find((x) => x.variant.id === "a@max")!;
     expect(a).toBeDefined();
     expect(a.score).toBeCloseTo((80 + 60 * (80 / 70) ** (1 / 3)) / 2);
-    expect(a.values.find((v) => v.benchmarkId === "term")).toMatchObject({ raw: 60, estimated: true, substituted: true, sourceVariantId: "a@high", evidence: ["swe"] });
+    expect(a.values.find((v) => v.benchmarkId === "term")).toMatchObject({
+      raw: 60,
+      estimated: true,
+      substituted: true,
+      sourceVariantId: "a@high",
+      evidence: ["swe"],
+    });
     expect(a.costUsd).toBe(12);
     expect(a.mixedEfforts).toBe(true);
     // d has only swe measured (50% >= 50% floor): ranked on swe alone, term left out.
@@ -180,19 +365,38 @@ describe("computeIndex", () => {
   it("prefers exact effort and picks nearest effort deterministically, not the highest score", () => {
     const s = snap();
     s.variants.push({ id: "a@xhigh", modelId: "a", effort: "xhigh" });
-    s.observations.push({ benchmarkId: "swe", variantId: "a@xhigh", value: 75, observedAt: "", sourceUrl: "https://example.com/eval" });
+    s.observations.push({
+      benchmarkId: "swe",
+      variantId: "a@xhigh",
+      value: 75,
+      observedAt: "",
+      sourceUrl: "https://example.com/eval",
+    });
     const cfg = { ...base, weights: { swe: 50, term: 50 }, effortMatching: "nearest" as const };
     const r = computeIndex(s, cfg);
     const a = r.ranked.find((x) => x.variant.id === "a@xhigh")!;
-    expect(a.values.find((v) => v.benchmarkId === "term")).toMatchObject({ raw: 60, sourceVariantId: "a@high", substituted: true });
-    expect(a.values.find((v) => v.benchmarkId === "swe")).toMatchObject({ raw: 75, sourceVariantId: "a@xhigh", substituted: false, sourceUrl: "https://example.com/eval" });
+    expect(a.values.find((v) => v.benchmarkId === "term")).toMatchObject({
+      raw: 60,
+      sourceVariantId: "a@high",
+      substituted: true,
+    });
+    expect(a.values.find((v) => v.benchmarkId === "swe")).toMatchObject({
+      raw: 75,
+      sourceVariantId: "a@xhigh",
+      substituted: false,
+      sourceUrl: "https://example.com/eval",
+    });
     expect(a.costUsd).toBeUndefined();
   });
   it("keeps version fallback independent from effort matching", () => {
     const s = snap();
     s.observations.push({ benchmarkId: "deep1", variantId: "a@high", value: 45, observedAt: "", sourceUrl: "" });
     const r = computeIndex(s, { ...base, weights: { deep11: 100 }, effortMatching: "nearest" });
-    expect(r.ranked.find((x) => x.variant.id === "a@high")?.values[0]).toMatchObject({ raw: 45, from: "deep1", substituted: false });
+    expect(r.ranked.find((x) => x.variant.id === "a@high")?.values[0]).toMatchObject({
+      raw: 45,
+      from: "deep1",
+      substituted: false,
+    });
   });
   it("does not combine a high-effort score with a max-effort score to pass requirements", () => {
     const s = snap();
@@ -212,7 +416,8 @@ describe("computeIndex", () => {
   });
   it("elo becomes a win rate against the median model, so the leader is not pinned at 100", () => {
     const r = computeIndex(snap(), base);
-    const elo = (id: string) => r.ranked.find((x) => x.variant.id === id)!.values.find((v) => v.benchmarkId === "elo")!.value;
+    const elo = (id: string) =>
+      r.ranked.find((x) => x.variant.id === id)!.values.find((v) => v.benchmarkId === "elo")!.value;
     expect(elo("a@max")).toBeGreaterThan(50);
     expect(elo("a@max")).toBeLessThan(100);
     expect(elo("a@max")).toBeGreaterThan(elo("c@default"));
@@ -224,7 +429,8 @@ describe("computeIndex", () => {
     expect(d).toBeTruthy();
     const t = d.values.find((v) => v.benchmarkId === "term")!;
     expect(t.estimated).toBe(true);
-    expect(t.value).toBeGreaterThan(20); expect(t.value).toBeLessThan(70);
+    expect(t.value).toBeGreaterThan(20);
+    expect(t.value).toBeLessThan(70);
     expect(d.coverage).toBeCloseTo(0.96, 2);
   });
   it("renormalizes instead of estimating when disabled", () => {
@@ -242,7 +448,10 @@ describe("computeIndex", () => {
   });
   it("marks pareto frontier by measured cost", () => {
     const r = computeIndex(snap(), base);
-    const f = r.ranked.filter((x) => x.onFrontier).map((x) => x.variant.id).sort();
+    const f = r.ranked
+      .filter((x) => x.onFrontier)
+      .map((x) => x.variant.id)
+      .sort();
     // costs: d 2 (26.7), a@high 4 (65), c 5 (52.7, dominated by a@high), b 7 (77.9), a@max 12 (80.8)
     expect(f).toEqual(["a@high", "a@max", "b@xhigh", "d@default"]);
     const r2 = computeIndex(snap(), { ...base, weights: { swe: 100 } }); // a@high (4, 70) now eligible; c (5, 60) dominated
@@ -286,11 +495,34 @@ describe("computeIndex", () => {
 
 it("log-normalizes seconds benchmarks so fast latencies separate", () => {
   const s = snap();
-  s.benchmarks.push({ id: "ttft", name: "TTFT", sourceId: "s", url: "", description: "", unit: "seconds", higherIsBetter: false, category: "speed" });
-  const vals: [string, number][] = [["a@max", 0.3], ["b@xhigh", 1], ["c@default", 3], ["d@default", 10], ["a@high", 100]];
-  for (const [v, x] of vals) s.observations.push({ benchmarkId: "ttft", variantId: v, value: x, observedAt: "", sourceUrl: "" });
-  const r = computeIndex(s, { ...base, weights: { ttft: 100 }, strictness: 100, estimateMissing: false, releasedAfter: "" });
-  const score = (v: string) => r.ranked.find((x) => x.variant.id === v)!.values.find((x) => x.benchmarkId === "ttft")!.value;
+  s.benchmarks.push({
+    id: "ttft",
+    name: "TTFT",
+    sourceId: "s",
+    url: "",
+    description: "",
+    unit: "seconds",
+    higherIsBetter: false,
+    category: "speed",
+  });
+  const vals: [string, number][] = [
+    ["a@max", 0.3],
+    ["b@xhigh", 1],
+    ["c@default", 3],
+    ["d@default", 10],
+    ["a@high", 100],
+  ];
+  for (const [v, x] of vals)
+    s.observations.push({ benchmarkId: "ttft", variantId: v, value: x, observedAt: "", sourceUrl: "" });
+  const r = computeIndex(s, {
+    ...base,
+    weights: { ttft: 100 },
+    strictness: 100,
+    estimateMissing: false,
+    releasedAfter: "",
+  });
+  const score = (v: string) =>
+    r.ranked.find((x) => x.variant.id === v)!.values.find((x) => x.benchmarkId === "ttft")!.value;
   const scores = vals.map(([v]) => score(v));
   expect([...scores].sort((a, b) => b - a)).toEqual(scores);
   expect(scores[0]).toBeGreaterThan(70);

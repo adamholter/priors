@@ -2,24 +2,46 @@ import { describe, expect, it } from "vitest";
 import type { Benchmark } from "@/data/types";
 import { resolveBenchmark } from "./benchmark-slug";
 
-const b = (id: string, name: string, extra: Partial<Benchmark> = {}) => ({ id, name, sourceId: "s", url: "", description: "", unit: "percent", higherIsBetter: true, category: "coding", ...extra }) as unknown as Benchmark;
+const b = (id: string, name: string, extra: Partial<Benchmark> = {}) =>
+  ({
+    id,
+    name,
+    sourceId: "s",
+    url: "",
+    description: "",
+    unit: "percent",
+    higherIsBetter: true,
+    category: "coding",
+    ...extra,
+  }) as unknown as Benchmark;
 const list = [
   b("frontiercode-1.1-main", "FrontierCode 1.1 Main", { shortName: "FrontierCode 1.1" }),
   b("frontiercode-1.1-extended", "FrontierCode 1.1 Extended", { variantOf: "frontiercode-1.1-main" }),
-  b("frontiercode-2.0-main", "FrontierCode 2.0", { shortName: "FrontierCode", versionPolicy: { kind: "fresh", supersedes: "frontiercode-1.1-main" } }),
+  b("frontiercode-2.0-main", "FrontierCode 2.0", {
+    shortName: "FrontierCode",
+    versionPolicy: { kind: "fresh", supersedes: "frontiercode-1.1-main" },
+  }),
   b("aa-gpqa-diamond", "GPQA Diamond"),
 ];
 
 describe("resolveBenchmark", () => {
   it("sends old and unversioned AA index links to the latest index, preserving exact archived links", () => {
-    const boards = [b("aa-cost-per-task-index", "AA Intelligence Index Cost per Task"), b("aa-intelligence-index-v5.0.2", "AA Intelligence Index v5.0.2"), b("aa-intelligence-index-v5.0.10", "AA Intelligence Index v5.0.10")];
+    const boards = [
+      b("aa-cost-per-task-index", "AA Intelligence Index Cost per Task"),
+      b("aa-intelligence-index-v5.0.2", "AA Intelligence Index v5.0.2"),
+      b("aa-intelligence-index-v5.0.10", "AA Intelligence Index v5.0.10"),
+    ];
     const old = "aa-intelligence-index-v4.3.2";
-    for (const slug of [old, "aa-intelligence-index", "aa-intelligence-index-v5.0.1", "aa-intelligence-index-v5.0.9"]) expect(resolveBenchmark(boards, slug)).toEqual({ benchmark: boards[2], canonical: false });
+    for (const slug of [old, "aa-intelligence-index", "aa-intelligence-index-v5.0.1", "aa-intelligence-index-v5.0.9"])
+      expect(resolveBenchmark(boards, slug)).toEqual({ benchmark: boards[2], canonical: false });
     expect(resolveBenchmark([...boards, b(old, "Old")], old)?.canonical).toBe(true);
     expect(resolveBenchmark(boards, "aa-intelligence-index-v7.9.9")).toBeUndefined();
   });
   it("takes an exact id as canonical", () => {
-    expect(resolveBenchmark(list, "frontiercode-2.0-main")).toMatchObject({ canonical: true, benchmark: { id: "frontiercode-2.0-main" } });
+    expect(resolveBenchmark(list, "frontiercode-2.0-main")).toMatchObject({
+      canonical: true,
+      benchmark: { id: "frontiercode-2.0-main" },
+    });
   });
   it("reads how people say it: punctuation and spacing don't matter", () => {
     expect(resolveBenchmark(list, "frontier-code-2")?.benchmark.id).toBe("frontiercode-2.0-main");

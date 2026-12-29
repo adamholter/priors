@@ -37,9 +37,15 @@ describe("Dubesor AI Chess", () => {
     const { rows, lastUpdated } = parseDubesorChess(dubesor);
     expect(lastUpdated).toBe("2026-10-31");
     expect(rows.map((r) => [r.benchmarkId, r.modelLabel, r.value])).toEqual([
-      ["dubesor-chess", "gemini-3-pro-preview", 1834], ["dubesor-chess", "claude-opus-5.5", 1570], ["dubesor-chess-puzzles", "gemini-4-argon-high", 2150],
+      ["dubesor-chess", "gemini-3-pro-preview", 1834],
+      ["dubesor-chess", "claude-opus-5.5", 1570],
+      ["dubesor-chess-puzzles", "gemini-4-argon-high", 2150],
     ]);
-    expect(rows[0]).toMatchObject({ ci: [1734, 1934], rank: 2, details: { games: 75, deprecated: true, costPerGameUsd: 1.65, costReconstructed: true } });
+    expect(rows[0]).toMatchObject({
+      ci: [1734, 1934],
+      rank: 2,
+      details: { games: 75, deprecated: true, costPerGameUsd: 1.65, costReconstructed: true },
+    });
     expect(rows[2].details).toMatchObject({ puzzles: 250 });
     expect(rows[2].details!.costPerPuzzleUsd).toBeCloseTo(0.0744);
   });
@@ -47,33 +53,77 @@ describe("Dubesor AI Chess", () => {
 
 describe("ChessBench", () => {
   it("keeps qualified setups with effort and the Glicko deviation", () => {
-    const { rows, lastUpdated } = parseChessBench({ updatedAt: "2026-10-26T23:44:16.023Z", models: [
-      { slug: "gemini-4-argon", name: "Gemini 4 Argon", url: "https://chessbench.org/models/gemini-4-argon", setups: [
-        { name: "Gemini 4 Argon", model: "gemini-4-argon", effort: "medium", rating: 2170.4, deviation: 89.5, games: 70, qualified: true, rank: 1 },
-        { name: "Gemini 4 Argon", model: "gemini-4-argon", effort: "low", rating: 1500, deviation: 300, games: 4, qualified: false },
-      ] },
-    ] });
+    const { rows, lastUpdated } = parseChessBench({
+      updatedAt: "2026-10-26T23:44:16.023Z",
+      models: [
+        {
+          slug: "gemini-4-argon",
+          name: "Gemini 4 Argon",
+          url: "https://chessbench.org/models/gemini-4-argon",
+          setups: [
+            {
+              name: "Gemini 4 Argon",
+              model: "gemini-4-argon",
+              effort: "medium",
+              rating: 2170.4,
+              deviation: 89.5,
+              games: 70,
+              qualified: true,
+              rank: 1,
+            },
+            {
+              name: "Gemini 4 Argon",
+              model: "gemini-4-argon",
+              effort: "low",
+              rating: 1500,
+              deviation: 300,
+              games: 4,
+              qualified: false,
+            },
+          ],
+        },
+      ],
+    });
     expect(lastUpdated).toBe("2026-10-26");
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ benchmarkId: "chessbench", modelLabel: "Gemini 4 Argon", effort: "medium", value: 2170.4, rank: 1, details: { ratingDeviation: 89.5, games: 70 } });
+    expect(rows[0]).toMatchObject({
+      benchmarkId: "chessbench",
+      modelLabel: "Gemini 4 Argon",
+      effort: "medium",
+      value: 2170.4,
+      rank: 1,
+      details: { ratingDeviation: 89.5, games: 70 },
+    });
   });
 });
 
 describe("LLM Chess", () => {
   it("parses the CSV inside data.js, skipping empty Elo, combos and wide margins", () => {
-    const js = "const data = `\nPlayer,min_game_date,total_games,elo,elo_moe_95\ngpt-6-astra-high,2026-09-09,67,1613.842,109.730\nclaude-opus-5-5-high,2026-09-24,64,1575.252,112.698\nno-elo,2026-10-01,10,,\nnon-gemini-25pro-t03_mini41,2025-05-01,40,1200,90\nnoisy,2026-10-21,10,900,400\n`;\n";
+    const js =
+      "const data = `\nPlayer,min_game_date,total_games,elo,elo_moe_95\ngpt-6-astra-high,2026-09-09,67,1613.842,109.730\nclaude-opus-5-5-high,2026-09-24,64,1575.252,112.698\nno-elo,2026-10-01,10,,\nnon-gemini-25pro-t03_mini41,2025-05-01,40,1200,90\nnoisy,2026-10-21,10,900,400\n`;\n";
     const { rows, lastUpdated } = parseLlmChess(js);
-    expect(rows.map((r) => [r.modelLabel, r.value])).toEqual([["gpt-6-astra-high", 1613.842], ["claude-opus-5-5-high", 1575.252]]);
+    expect(rows.map((r) => [r.modelLabel, r.value])).toEqual([
+      ["gpt-6-astra-high", 1613.842],
+      ["claude-opus-5-5-high", 1575.252],
+    ]);
     expect(rows[0].ci![0]).toBeCloseTo(1504.112);
     expect(lastUpdated).toBe("2026-09-24");
   });
   it("keeps Sonnet 3.7's thinking budgets apart instead of reading the budget as a version", () => {
     // The budgets once became models "claude-sonnet-1024" to "claude-sonnet-10000", with no release date.
-    const js = "const data = `\nPlayer,min_game_date,total_games,elo,elo_moe_95\nclaude-3-7-sonnet,2025-03-01,40,-90,80\nclaude-3-7-sonnet_thinking_1024,2025-03-01,40,-36,80\nclaude-3-7-sonnet_thinking_10000,2025-03-01,40,10,80\ngpt-6-astra-high,2026-09-09,67,1613,100\n`;\n";
-    const rows = parseLlmChess(js).rows, by = (l: string) => rows.find((r) => r.modelLabel === l)!;
+    const js =
+      "const data = `\nPlayer,min_game_date,total_games,elo,elo_moe_95\nclaude-3-7-sonnet,2025-03-01,40,-90,80\nclaude-3-7-sonnet_thinking_1024,2025-03-01,40,-36,80\nclaude-3-7-sonnet_thinking_10000,2025-03-01,40,10,80\ngpt-6-astra-high,2026-09-09,67,1613,100\n`;\n";
+    const rows = parseLlmChess(js).rows,
+      by = (l: string) => rows.find((r) => r.modelLabel === l)!;
     expect(by("claude-3-7-sonnet").effort, "no budget is thinking off").toBe("none");
-    expect(by("claude-3-7-sonnet_thinking_1024").identity).toMatchObject({ modelId: "claude-sonnet-3.7", effort: "default", variantId: "claude-sonnet-3.7@default~llm-chess-thinking-1024" });
-    expect(by("claude-3-7-sonnet_thinking_10000").identity?.variantId).toBe("claude-sonnet-3.7@default~llm-chess-thinking-10000");
+    expect(by("claude-3-7-sonnet_thinking_1024").identity).toMatchObject({
+      modelId: "claude-sonnet-3.7",
+      effort: "default",
+      variantId: "claude-sonnet-3.7@default~llm-chess-thinking-1024",
+    });
+    expect(by("claude-3-7-sonnet_thinking_10000").identity?.variantId).toBe(
+      "claude-sonnet-3.7@default~llm-chess-thinking-10000",
+    );
     expect(by("gpt-6-astra-high").identity).toBeUndefined();
   });
 });
@@ -82,12 +132,26 @@ describe("Chess LLM Benchmark", () => {
   it("drops anchors, engines, retired and low-game players, and GPT-3.5 Instruct", () => {
     const rows = parseChessLlmBenchmark([
       { player_id: "eubos", rating: 2357, games_played: 61, is_anchor: true, is_engine: true },
-      { player_id: "gemini-4-argon (high)", rating: 1990, rating_deviation: 60, confidence_low: 1872, confidence_high: 2108, fide_estimate: 1850, games_played: 40 },
+      {
+        player_id: "gemini-4-argon (high)",
+        rating: 1990,
+        rating_deviation: 60,
+        confidence_low: 1872,
+        confidence_high: 2108,
+        fide_estimate: 1850,
+        games_played: 40,
+      },
       { player_id: "old-model", rating: 1500, games_played: 40, retired: true },
       { player_id: "new-model (high)", rating: 1800, games_played: 6 },
       { player_id: "gpt-3.5-turbo-instruct", rating: 1632, games_played: 118 },
     ]);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ benchmarkId: "chess-llm-benchmark", modelLabel: "gemini-4-argon (high)", value: 1990, ci: [1872, 2108], details: { fideEstimate: 1850, games: 40 } });
+    expect(rows[0]).toMatchObject({
+      benchmarkId: "chess-llm-benchmark",
+      modelLabel: "gemini-4-argon (high)",
+      value: 1990,
+      ci: [1872, 2108],
+      details: { fideEstimate: 1850, games: 40 },
+    });
   });
 });

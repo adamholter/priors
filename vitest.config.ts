@@ -15,14 +15,25 @@ const resolve = { alias: { "@": fileURLToPath(new URL("./src", import.meta.url))
 // They are found by their text, so a new test needs no setting. A test that only fails beside others belongs in this pattern.
 const TESTS = "{src,scripts,convex}/**/*.test.{ts,tsx}";
 const CHANGES_GLOBALS = /\bvi\.|process\.(env|chdir|argv|exit|on)\b|globalThis|\bglobal\.|Object\.defineProperty/;
-const own = globSync(TESTS).filter((f) => CHANGES_GLOBALS.test(readFileSync(f, "utf8"))).map((f) => f.replace(/[[\](){}*?!]/g, "\\$&"));
+const own = globSync(TESTS)
+  .filter((f) => CHANGES_GLOBALS.test(readFileSync(f, "utf8")))
+  .map((f) => f.replace(/[[\](){}*?!]/g, "\\$&"));
 
 export default defineConfig({
   test: {
     // A worker that keeps its modules grows to about 500 MB. Four finish sooner than one per core did, in about the same memory.
     maxWorkers: Math.min(4, availableParallelism()),
     projects: [
-      { resolve, test: { ...base, name: "shared", include: [TESTS, "*.test.ts"], exclude: ["**/node_modules/**", ...own], isolate: false } },
+      {
+        resolve,
+        test: {
+          ...base,
+          name: "shared",
+          include: [TESTS, "*.test.ts"],
+          exclude: ["**/node_modules/**", ...own],
+          isolate: false,
+        },
+      },
       { resolve, test: { ...base, name: "own process", include: own } },
     ],
   },

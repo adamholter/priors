@@ -25,10 +25,15 @@ export function sealKeys(text: string): Map<string, string> {
 
 /** What a sealed file holds (its JSON text, as bytes). Throws when the key does not open it. */
 export function unseal(body: Buffer, keyHex: string): Buffer {
-  const key = Buffer.from(keyHex, "hex"), iv = createHash("sha256").update(key).digest().subarray(0, 12);
+  const key = Buffer.from(keyHex, "hex"),
+    iv = createHash("sha256").update(key).digest().subarray(0, 12);
   const d = createDecipheriv("aes-256-gcm", key, iv);
   d.setAuthTag(body.subarray(body.length - 16));
   const plain = Buffer.concat([d.update(body.subarray(0, body.length - 16)), d.final()]);
   // The gzip header holds the moment it was packed: compared unpacked, so packing it again is not a change.
-  try { return gunzipSync(plain); } catch { return plain; }
+  try {
+    return gunzipSync(plain);
+  } catch {
+    return plain;
+  }
 }

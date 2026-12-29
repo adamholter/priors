@@ -21,12 +21,22 @@ describe("KradleBench", () => {
     expect(main.find((r) => r.modelLabel === "Claude Opus 5.5")?.effort).toBeUndefined();
     expect(main.find((r) => r.modelLabel === "Gemma 4 31B")?.effort).toBe("none");
     expect(main.some((r) => /sethbling/i.test(r.modelLabel))).toBe(false);
-    expect(benchmarks[0]).toMatchObject({ id: KRADLE_ID, unit: "score", defaultWeight: 0, notice: "SethBling, a skilled human player, scores 77.21 here." });
+    expect(benchmarks[0]).toMatchObject({
+      id: KRADLE_ID,
+      unit: "score",
+      defaultWeight: 0,
+      notice: "SethBling, a skilled human player, scores 77.21 here.",
+    });
   });
 
   it("offers the five categories as views, named as the site names them", () => {
     expect(benchmarks.slice(1).map((b) => [b.id, b.variantLabel, b.variantOf])).toEqual(
-      ["collaboration", "economy", "conflict", "logic", "creativity"].map((s) => [`${KRADLE_ID}-${s}`, s[0].toUpperCase() + s.slice(1), KRADLE_ID]));
+      ["collaboration", "economy", "conflict", "logic", "creativity"].map((s) => [
+        `${KRADLE_ID}-${s}`,
+        s[0].toUpperCase() + s.slice(1),
+        KRADLE_ID,
+      ]),
+    );
     // The page's "strategy" key is its Economy page, "survival" its Conflict page.
     expect(board(`${KRADLE_ID}-economy`).find((r) => r.modelLabel === "GPT-6.2 Astra")?.value).toBe(90);
     expect(board(`${KRADLE_ID}-conflict`).find((r) => r.modelLabel === "GPT-6.2 Astra")?.value).toBe(63.33);
@@ -38,7 +48,9 @@ describe("KradleBench", () => {
   });
 
   it("resolves every model, with Step 5 as the release the page's own model id names", () => {
-    const unmatched = board(KRADLE_ID).filter((r) => !normalizeLabel(r.modelLabel, r.effort).ok).map((r) => r.modelLabel);
+    const unmatched = board(KRADLE_ID)
+      .filter((r) => !normalizeLabel(r.modelLabel, r.effort).ok)
+      .map((r) => r.modelLabel);
     expect(unmatched).toEqual([]);
     expect(html).toContain('\\"modelId\\":\\"stepfun/step-5\\"');
     expect(normalizeLabel("Step 5", "medium")).toMatchObject({ modelId: "step-5", effort: "medium" });

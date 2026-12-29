@@ -9,10 +9,19 @@ const json = JSON.parse(readFileSync(path.join(__dirname, "fixtures/openttd-lead
 describe("OpenTTD-Bench", () => {
   const { rows, benchmarks } = parseOpenTtd(json);
   it("ranks each model arm by its median final-year profit, with the human baseline kept out of the rows", () => {
-    expect(benchmarks[0]).toMatchObject({ id: OPENTTD_ID, higherIsBetter: true, category: "games", eligibleForDefault: false });
+    expect(benchmarks[0]).toMatchObject({
+      id: OPENTTD_ID,
+      higherIsBetter: true,
+      category: "games",
+      eligibleForDefault: false,
+    });
     expect(benchmarks[0].description).toContain("median £147,616");
     expect(rows.some((r) => r.modelLabel === "Human player")).toBe(false);
-    expect(rows.find((r) => r.modelLabel === "Claude Opus 5.5" && r.effort === "xhigh")).toMatchObject({ value: 415300, harness: "Claude Code", details: { games: 5, fleet: expect.any(Number) } });
+    expect(rows.find((r) => r.modelLabel === "Claude Opus 5.5" && r.effort === "xhigh")).toMatchObject({
+      value: 415300,
+      harness: "Claude Code",
+      details: { games: 5, fleet: expect.any(Number) },
+    });
     expect(rows.map((r) => normalizeLabel(r.modelLabel, r.effort).ok).every(Boolean)).toBe(true);
   });
   it("keeps cost only where the site recorded or estimated it", () => {

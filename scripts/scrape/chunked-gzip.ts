@@ -12,7 +12,8 @@ import { gzipSync } from "node:zlib";
 
 /** Cuts fall after a `}` or `]` followed by a comma, where the bytes before it hash to a multiple of this: pieces average about 100 KB of text. */
 const EVERY = 256;
-const WINDOW = 48, MIN_PIECE = 16_384;
+const WINDOW = 48,
+  MIN_PIECE = 16_384;
 
 /** Where `text` (as UTF-8 bytes) is cut. Depends only on the bytes near each cut. */
 export function cuts(buf: Buffer): number[] {
@@ -22,7 +23,10 @@ export function cuts(buf: Buffer): number[] {
     if (buf[i] !== 0x2c || (buf[i - 1] !== 0x7d && buf[i - 1] !== 0x5d) || i + 1 - last < MIN_PIECE) continue;
     let h = 2166136261;
     for (let k = i - WINDOW; k < i; k++) h = Math.imul(h ^ buf[k], 16777619);
-    if ((h >>> 0) % EVERY === 0) { out.push(i + 1); last = i + 1; }
+    if ((h >>> 0) % EVERY === 0) {
+      out.push(i + 1);
+      last = i + 1;
+    }
   }
   return out;
 }
@@ -32,6 +36,9 @@ export function gzipChunks(text: string | Buffer): Buffer {
   const buf = typeof text === "string" ? Buffer.from(text, "utf8") : text;
   const parts: Buffer[] = [];
   let from = 0;
-  for (const to of [...cuts(buf), buf.length]) { if (to > from) parts.push(gzipSync(buf.subarray(from, to))); from = to; }
+  for (const to of [...cuts(buf), buf.length]) {
+    if (to > from) parts.push(gzipSync(buf.subarray(from, to)));
+    from = to;
+  }
   return parts.length ? Buffer.concat(parts) : gzipSync(buf);
 }

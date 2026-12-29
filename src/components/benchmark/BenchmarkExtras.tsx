@@ -21,16 +21,35 @@ export function BreakdownTable({ groups, ranked }: { groups: MetricGroup[]; rank
   const [all, setAll] = useState(false);
   const group = groups.find((g) => g.id === gid) ?? groups[0];
   const set = useMemo(() => groupSet(groups), [groups]);
-  const pickGroup = useCallback((id: string) => { setGid(id); setSort(null); }, []);
+  const pickGroup = useCallback((id: string) => {
+    setGid(id);
+    setSort(null);
+  }, []);
   const rows = useMemo(() => {
     if (!group) return [];
     const has = ranked.filter((r) => group.metrics.some((m) => valueFor(m, r) != null));
     const col = group.metrics.find((m) => m.id === sort);
     if (!col) return has;
     const dir = col.better === "lower" ? 1 : -1;
-    return [...has].sort((a, b) => { const x = valueFor(col, a), y = valueFor(col, b); return x == null ? 1 : y == null ? -1 : dir * (x - y); });
+    return [...has].sort((a, b) => {
+      const x = valueFor(col, a),
+        y = valueFor(col, b);
+      return x == null ? 1 : y == null ? -1 : dir * (x - y);
+    });
   }, [group, ranked, sort]);
-  const range = useMemo(() => new Map(group?.metrics.map((m) => { const v = rows.flatMap((r) => { const x = valueFor(m, r); return x == null ? [] : [x]; }); return [m.id, [Math.min(...v), Math.max(...v)] as const]; }) ?? []), [group, rows]);
+  const range = useMemo(
+    () =>
+      new Map(
+        group?.metrics.map((m) => {
+          const v = rows.flatMap((r) => {
+            const x = valueFor(m, r);
+            return x == null ? [] : [x];
+          });
+          return [m.id, [Math.min(...v), Math.max(...v)] as const];
+        }) ?? [],
+      ),
+    [group, rows],
+  );
   if (!group) return null;
   const shade = (m: BenchMetric, v: number) => {
     const [lo, hi] = range.get(m.id) ?? [0, 0];
@@ -39,20 +58,59 @@ export function BreakdownTable({ groups, ranked }: { groups: MetricGroup[]; rank
   const shown = all ? rows : rows.slice(0, 25);
   return (
     <div className="grid gap-3">
-      {groups.length > 1 && <GroupPicker set={set} groups={groups} ranked={ranked} value={group.id} onPick={pickGroup} />}
+      {groups.length > 1 && (
+        <GroupPicker set={set} groups={groups} ranked={ranked} value={group.id} onPick={pickGroup} />
+      )}
       <div className="overflow-x-auto">
         <table className="text-[12.5px] border-separate border-spacing-0">
-          <thead><tr>
-            <th className="sticky left-0 bg-bone text-left font-normal cap py-1.5 pr-4 min-w-[170px]">Model</th>
-            {group.metrics.map((m) => <th key={m.id} className="font-normal cap py-1.5 px-2 text-right align-bottom max-w-[110px]"><button type="button" className={`text-right leading-tight hover:text-ink ${sort === m.id ? "text-ink" : ""}`} title={`Sort by ${m.label}${m.better === "lower" ? " (lower is better)" : ""}`} onClick={() => setSort(sort === m.id ? null : m.id)}>{m.group ? m.label.split(" · ").pop() : m.label}{sort === m.id ? " ↓" : ""}</button></th>)}
-          </tr></thead>
-          <tbody>{shown.map((r) => <tr key={r.variant.id} className="border-t hairline">
-            <td className="sticky left-0 bg-bone py-1 pr-4 whitespace-nowrap"><Link href={`/models/${r.model.id}` as "/"} className="hover:text-ink">{chartLabel(r)}</Link></td>
-            {group.metrics.map((m) => { const v = valueFor(m, r); return <td key={m.id} className="num text-right py-1 px-2" style={v == null ? undefined : { background: shade(m, v) }}>{v == null ? "" : formatMetric(m.kind, v)}</td>; })}
-          </tr>)}</tbody>
+          <thead>
+            <tr>
+              <th className="sticky left-0 bg-bone text-left font-normal cap py-1.5 pr-4 min-w-[170px]">Model</th>
+              {group.metrics.map((m) => (
+                <th key={m.id} className="font-normal cap py-1.5 px-2 text-right align-bottom max-w-[110px]">
+                  <button
+                    type="button"
+                    className={`text-right leading-tight hover:text-ink ${sort === m.id ? "text-ink" : ""}`}
+                    title={`Sort by ${m.label}${m.better === "lower" ? " (lower is better)" : ""}`}
+                    onClick={() => setSort(sort === m.id ? null : m.id)}
+                  >
+                    {m.group ? m.label.split(" · ").pop() : m.label}
+                    {sort === m.id ? " ↓" : ""}
+                  </button>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((r) => (
+              <tr key={r.variant.id} className="border-t hairline">
+                <td className="sticky left-0 bg-bone py-1 pr-4 whitespace-nowrap">
+                  <Link href={`/models/${r.model.id}` as "/"} className="hover:text-ink">
+                    {chartLabel(r)}
+                  </Link>
+                </td>
+                {group.metrics.map((m) => {
+                  const v = valueFor(m, r);
+                  return (
+                    <td
+                      key={m.id}
+                      className="num text-right py-1 px-2"
+                      style={v == null ? undefined : { background: shade(m, v) }}
+                    >
+                      {v == null ? "" : formatMetric(m.kind, v)}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
         </table>
       </div>
-      {rows.length > 25 && <button type="button" className="btn-quiet justify-self-start" onClick={() => setAll((v) => !v)}>{all ? "Show fewer" : `Show all ${rows.length}`}</button>}
+      {rows.length > 25 && (
+        <button type="button" className="btn-quiet justify-self-start" onClick={() => setAll((v) => !v)}>
+          {all ? "Show fewer" : `Show all ${rows.length}`}
+        </button>
+      )}
     </div>
   );
 }
@@ -64,21 +122,48 @@ export function SeriesChart({ series, ranked, labs }: { series: BenchSeries; ran
   const rows = useMemo(() => {
     const byId = new Map(series.rows.map((r) => [r.variantId, r]));
     // Ranked order, so the leaders come first and hidden models stay hidden; one line per variant that has a series.
-    const out = ranked.flatMap((r) => { const s = byId.get(r.variant.id) ?? byId.get(r.variant.id.split("~")[0]); return s ? [{ r, s }] : []; });
+    const out = ranked.flatMap((r) => {
+      const s = byId.get(r.variant.id) ?? byId.get(r.variant.id.split("~")[0]);
+      return s ? [{ r, s }] : [];
+    });
     return out;
   }, [series, ranked]);
   const shown = all ? rows : rows.slice(0, 10);
   const option = useMemo<EChartsOption>(() => {
-    const color = (r: RankedVariant) => markColor(labs.find((l) => l.id === r.model.labId)?.color ?? pal.grey, pal, r.model.labId);
+    const color = (r: RankedVariant) =>
+      markColor(labs.find((l) => l.id === r.model.labId)?.color ?? pal.grey, pal, r.model.labId);
     return {
       grid: { left: 56, right: 150, top: 16, bottom: 40 },
-      xAxis: { type: "value", name: series.xLabel, nameLocation: "middle", nameGap: 26, min: "dataMin", max: "dataMax" },
+      xAxis: {
+        type: "value",
+        name: series.xLabel,
+        nameLocation: "middle",
+        nameGap: 26,
+        min: "dataMin",
+        max: "dataMax",
+      },
       yAxis: { type: "value", name: series.yLabel, nameTextStyle: { align: "left" }, scale: true },
-      tooltip: { trigger: "axis", confine: true, order: "valueDesc", valueFormatter: (v) => typeof v === "number" ? (Math.abs(v) >= 100 ? Math.round(v).toLocaleString("en-US") : v.toFixed(2)) : String(v) },
+      tooltip: {
+        trigger: "axis",
+        confine: true,
+        order: "valueDesc",
+        valueFormatter: (v) =>
+          typeof v === "number"
+            ? Math.abs(v) >= 100
+              ? Math.round(v).toLocaleString("en-US")
+              : v.toFixed(2)
+            : String(v),
+      },
       series: shown.map(({ r, s }, i) => ({
-        type: "line", name: esc(chartLabel(r)), showSymbol: false, data: s.x.map((x, k) => [x, s.y[k]]),
-        lineStyle: { width: i < 3 ? 2 : 1.2, color: color(r), opacity: i < 5 ? 0.95 : 0.6 }, itemStyle: { color: color(r) },
-        endLabel: { show: i < 8, formatter: "{a}", color: pal.ink2, fontSize: 11 }, labelLayout: { moveOverlap: "shiftY" }, emphasis: { focus: "series" },
+        type: "line",
+        name: esc(chartLabel(r)),
+        showSymbol: false,
+        data: s.x.map((x, k) => [x, s.y[k]]),
+        lineStyle: { width: i < 3 ? 2 : 1.2, color: color(r), opacity: i < 5 ? 0.95 : 0.6 },
+        itemStyle: { color: color(r) },
+        endLabel: { show: i < 8, formatter: "{a}", color: pal.ink2, fontSize: 11 },
+        labelLayout: { moveOverlap: "shiftY" },
+        emphasis: { focus: "series" },
       })),
     };
   }, [shown, series, labs, pal]);
@@ -86,7 +171,22 @@ export function SeriesChart({ series, ranked, labs }: { series: BenchSeries; ran
   return (
     <div className="grid gap-2">
       <div ref={ref} role="img" aria-label={`${series.label}, by model`} style={{ width: "100%", height: 420 }} />
-      <p className="cap">{all ? `All ${rows.length} runs` : `Top ${shown.length} of ${rows.length} runs by score`}{rows.length > 10 && <> · <button type="button" className="underline decoration-dotted hover:text-ink" onClick={() => setAll((v) => !v)}>{all ? "show top 10" : "show all"}</button></>}</p>
+      <p className="cap">
+        {all ? `All ${rows.length} runs` : `Top ${shown.length} of ${rows.length} runs by score`}
+        {rows.length > 10 && (
+          <>
+            {" "}
+            ·{" "}
+            <button
+              type="button"
+              className="underline decoration-dotted hover:text-ink"
+              onClick={() => setAll((v) => !v)}
+            >
+              {all ? "show top 10" : "show all"}
+            </button>
+          </>
+        )}
+      </p>
     </div>
   );
 }

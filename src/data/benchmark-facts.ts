@@ -34,6 +34,7 @@ export interface BenchmarkFacts {
 export const FACTS_CHECKED = "2026-11-19";
 
 // GENERATED-START (scripts/research/benchmark-facts.mjs writes between these markers; hand edits go in OVERRIDES below)
+// prettier-ignore
 const RESEARCHED: Record<string, BenchmarkFacts> = {
   "aa-3d": {"released":"2026-10-12","grading":"human-votes"},
   "aa-aime-2025": {"test":"public","testNote":"The 2025 AIME I and II problems and answer keys are published by AoPS and others; Artificial Analysis runs every model itself.","testUrl":"https://wiki.artofproblemsolving.com/wiki/index.php/2025_AIME_I_Problems","released":"2025-02","grading":"automatic"},
@@ -401,126 +402,531 @@ const RESEARCHED: Record<string, BenchmarkFacts> = {
 /** Hand corrections, which win over the researched table. */
 const OVERRIDES: Record<string, BenchmarkFacts> = {
   // Added 2026-11-27 by hand: launched 2026-11-24 on Kaggle; 112 of the 544 prompts (28 of 136 families) are public under CC BY 4.0, the rest held back.
-  hfe: { test: "partial", testNote: "112 of the 544 prompts (28 of the 136 families) are public on Kaggle under CC BY 4.0; the other 432 are a private set.", testUrl: "https://www.kaggle.com/benchmarks/deepmind/hfe", released: "2026-11-24", grading: "automatic", gradingNote: "Answers are checked automatically; a family scores only if every variation is right on every attempt (family pass^4)." },
+  hfe: {
+    test: "partial",
+    testNote:
+      "112 of the 544 prompts (28 of the 136 families) are public on Kaggle under CC BY 4.0; the other 432 are a private set.",
+    testUrl: "https://www.kaggle.com/benchmarks/deepmind/hfe",
+    released: "2026-11-24",
+    grading: "automatic",
+    gradingNote:
+      "Answers are checked automatically; a family scores only if every variation is right on every attempt (family pass^4).",
+  },
   // Added 2026-12-08 and 2026-12-18 by hand.
-  "automationbench-v1.5": { test: "private", testNote: "Leaderboard scores run against 100 reviewed tasks on a held-out private evaluation set; a public task set is on GitHub for research.", testUrl: "https://zapier.com/benchmarks", grading: "automatic", gradingNote: "Deterministic checks on the final state, plus a decision grader for string content that agreed with human reviewers on 99.8% of 597 labels." },
-  "aa-frontierphysics": { test: "private", testNote: "AA runs 54 of BenchFlow's 56 FrontierPhysics tasks, which stay private to avoid contamination; only one example task is published. Each run is graded by the task's verifier and three model reviews against the physicist's rubric.", testUrl: "https://artificialanalysis.ai/evaluations/frontierphysics", released: "2026-12-18", grading: "mixed" },
+  "automationbench-v1.5": {
+    test: "private",
+    testNote:
+      "Leaderboard scores run against 100 reviewed tasks on a held-out private evaluation set; a public task set is on GitHub for research.",
+    testUrl: "https://zapier.com/benchmarks",
+    grading: "automatic",
+    gradingNote:
+      "Deterministic checks on the final state, plus a decision grader for string content that agreed with human reviewers on 99.8% of 597 labels.",
+  },
+  "aa-frontierphysics": {
+    test: "private",
+    testNote:
+      "AA runs 54 of BenchFlow's 56 FrontierPhysics tasks, which stay private to avoid contamination; only one example task is published. Each run is graded by the task's verifier and three model reviews against the physicist's rubric.",
+    testUrl: "https://artificialanalysis.ai/evaluations/frontierphysics",
+    released: "2026-12-18",
+    grading: "mixed",
+  },
   // Checked 2026-12-26 on AA's index page: 5.0.2 to 5.1.1 keep the nine evaluations of v5, some with newer task sets.
-  ...Object.fromEntries(["5.0.2", "5.1", "5.1.1"].map((v) => [`aa-intelligence-index-v${v}`, { test: "partial", testNote: "It mixes nine evaluations. AA-Briefcase and FrontierCode-AA run on private tasks, while others such as Terminal-Bench are public.", testUrl: "https://artificialanalysis.ai/evaluations/artificial-analysis-intelligence-index", refreshed: true, grading: "mixed" } satisfies BenchmarkFacts])),
+  ...Object.fromEntries(
+    ["5.0.2", "5.1", "5.1.1"].map((v) => [
+      `aa-intelligence-index-v${v}`,
+      {
+        test: "partial",
+        testNote:
+          "It mixes nine evaluations. AA-Briefcase and FrontierCode-AA run on private tasks, while others such as Terminal-Bench are public.",
+        testUrl: "https://artificialanalysis.ai/evaluations/artificial-analysis-intelligence-index",
+        refreshed: true,
+        grading: "mixed",
+      } satisfies BenchmarkFacts,
+    ]),
+  ),
   // Checked 2026-12-26: the dataset card offers every task after accepting its terms. AA's refusal-rate board runs the same tasks.
-  "aa-cybergym-e2e": { test: "public", testNote: "The full CyberGym-E2E task set can be downloaded from Hugging Face after accepting its terms; AA runs 131 of its 920 tasks.", testUrl: "https://huggingface.co/datasets/sunblaze-ucb/cybergym-e2e", released: "2026-06", grading: "automatic" },
+  "aa-cybergym-e2e": {
+    test: "public",
+    testNote:
+      "The full CyberGym-E2E task set can be downloaded from Hugging Face after accepting its terms; AA runs 131 of its 920 tasks.",
+    testUrl: "https://huggingface.co/datasets/sunblaze-ucb/cybergym-e2e",
+    released: "2026-06",
+    grading: "automatic",
+  },
   // The Boggs dashboard's copy of `frontierphysics`, so the same facts: BenchFlow's page shows one example task and AA says the rest stay private.
-  "bg-frontierphysics": { test: "private", testNote: "The task briefs and data are shown to the agent, but the verifiers, reference values and physicist rubrics are hidden. Only one example task is published, and no download of the other 55 tasks is linked.", testUrl: "https://www.benchflow.ai/frontierphysics", released: "2026-11-04", grading: "mixed" },
+  "bg-frontierphysics": {
+    test: "private",
+    testNote:
+      "The task briefs and data are shown to the agent, but the verifiers, reference values and physicist rubrics are hidden. Only one example task is published, and no download of the other 55 tasks is linked.",
+    testUrl: "https://www.benchflow.ai/frontierphysics",
+    released: "2026-11-04",
+    grading: "mixed",
+  },
   // Added 2026-11-20 by hand: the six prompts are shown in the launch video, and the author grades every app himself.
-  "kingbench-4": { test: "public", testNote: "The six build prompts are shown in AICodeKing's launch video; the author runs each model in its coding tool and grades every app himself, out of 10.", testUrl: "https://www.youtube.com/watch?v=cAIvhxVx0kU", released: "2026-10-10", grading: "author-judge" },
+  "kingbench-4": {
+    test: "public",
+    testNote:
+      "The six build prompts are shown in AICodeKing's launch video; the author runs each model in its coding tool and grades every app himself, out of 10.",
+    testUrl: "https://www.youtube.com/watch?v=cAIvhxVx0kU",
+    released: "2026-10-10",
+    grading: "author-judge",
+  },
   // Added 2026-11-21 by hand (reported by the GameFeel author): v1.5.2 went up on 2026-11-19 (repo commit "v1.5.2: RE combined from five
   // parts"). Reverse-Evaluation is scored by a formula against ground-truth answer keys (README, "How it is graded"), so it is automatic.
-  gamefeel: { gradingNote: "Coding answers are checked against answer keys (Opus 5.5 only rules on formatting slips and near misses, never on quality); game feel, ideas, visuals and audio are rated by people." },
-  "gamefeel-v1.5": { gradingNote: "Coding answers are checked against answer keys (Opus 5.5 only rules on formatting slips and near misses, never on quality); game feel, ideas, visuals and audio are rated by people." },
-  "gamefeel-v1.5.1": { gradingNote: "Coding answers are checked against answer keys (Opus 5.5 only rules on formatting slips and near misses, never on quality); game feel, ideas, visuals and audio are rated by people." },
-  "gamefeel-re": { gradingNote: "Each rating is scored against a ground-truth answer key by a formula (rating error, ranking and separation); no model judges." },
-  "gamefeel-re-v1.5.1": { gradingNote: "Each rating is scored against a ground-truth answer key by a formula (rating error, ranking and separation); no model judges." },
-  "gamefeel-v1.5.2": { test: "private", testNote: "The 12 game projects (~70,000 tasks total across all 7 subcategories) are unpublished, so the scored content is hidden; only the CSV of scores is public.", testUrl: "https://github.com/kodasdream/gamefeel-benchmark", released: "2026-11-19", grading: "mixed", gradingNote: "Coding answers are checked against answer keys (Opus 5.5 only rules on formatting slips and near misses, never on quality); game feel, ideas, visuals and audio are rated by people." },
-  "gamefeel-re-v1.5.2": { test: "private", testNote: "The reverse-evaluation items and answer keys are unpublished (~18,000 tasks total across all five subsections), plus a released-games part rating changes to commercial games such as Balatro, weighted 2 of 13.", testUrl: "https://github.com/kodasdream/gamefeel-benchmark", released: "2026-11-19", grading: "automatic", gradingNote: "Each rating is scored against a ground-truth answer key by a formula (rating error, ranking and separation); no model judges." },
+  gamefeel: {
+    gradingNote:
+      "Coding answers are checked against answer keys (Opus 5.5 only rules on formatting slips and near misses, never on quality); game feel, ideas, visuals and audio are rated by people.",
+  },
+  "gamefeel-v1.5": {
+    gradingNote:
+      "Coding answers are checked against answer keys (Opus 5.5 only rules on formatting slips and near misses, never on quality); game feel, ideas, visuals and audio are rated by people.",
+  },
+  "gamefeel-v1.5.1": {
+    gradingNote:
+      "Coding answers are checked against answer keys (Opus 5.5 only rules on formatting slips and near misses, never on quality); game feel, ideas, visuals and audio are rated by people.",
+  },
+  "gamefeel-re": {
+    gradingNote:
+      "Each rating is scored against a ground-truth answer key by a formula (rating error, ranking and separation); no model judges.",
+  },
+  "gamefeel-re-v1.5.1": {
+    gradingNote:
+      "Each rating is scored against a ground-truth answer key by a formula (rating error, ranking and separation); no model judges.",
+  },
+  "gamefeel-v1.5.2": {
+    test: "private",
+    testNote:
+      "The 12 game projects (~70,000 tasks total across all 7 subcategories) are unpublished, so the scored content is hidden; only the CSV of scores is public.",
+    testUrl: "https://github.com/kodasdream/gamefeel-benchmark",
+    released: "2026-11-19",
+    grading: "mixed",
+    gradingNote:
+      "Coding answers are checked against answer keys (Opus 5.5 only rules on formatting slips and near misses, never on quality); game feel, ideas, visuals and audio are rated by people.",
+  },
+  "gamefeel-re-v1.5.2": {
+    test: "private",
+    testNote:
+      "The reverse-evaluation items and answer keys are unpublished (~18,000 tasks total across all five subsections), plus a released-games part rating changes to commercial games such as Balatro, weighted 2 of 13.",
+    testUrl: "https://github.com/kodasdream/gamefeel-benchmark",
+    released: "2026-11-19",
+    grading: "automatic",
+    gradingNote:
+      "Each rating is scored against a ground-truth answer key by a formula (rating error, ranking and separation); no model judges.",
+  },
   // v1.5.3 (publisher's 2026-11-27 release) fixed the Hard RE set at 400 hand-rated cards.
-  "gamefeel-v1.5.3": { test: "private", testNote: "The 12 game projects are unpublished. The publisher releases scores in a CSV.", testUrl: "https://github.com/kodasdream/gamefeel-benchmark", released: "2026-11-27", grading: "mixed", gradingNote: "Coding answers are checked against answer keys. People rate game feel, ideas, visuals and audio." },
-  "gamefeel-re-v1.5.3": { test: "private", testNote: "The reverse-evaluation items and answer keys are unpublished. The hard rounds use a fixed set of 400 hand-rated cards.", testUrl: "https://github.com/kodasdream/gamefeel-benchmark", released: "2026-11-27", grading: "automatic", gradingNote: "A formula compares ratings with answer keys using rating error, ranking accuracy and score separation." },
+  "gamefeel-v1.5.3": {
+    test: "private",
+    testNote: "The 12 game projects are unpublished. The publisher releases scores in a CSV.",
+    testUrl: "https://github.com/kodasdream/gamefeel-benchmark",
+    released: "2026-11-27",
+    grading: "mixed",
+    gradingNote: "Coding answers are checked against answer keys. People rate game feel, ideas, visuals and audio.",
+  },
+  "gamefeel-re-v1.5.3": {
+    test: "private",
+    testNote:
+      "The reverse-evaluation items and answer keys are unpublished. The hard rounds use a fixed set of 400 hand-rated cards.",
+    testUrl: "https://github.com/kodasdream/gamefeel-benchmark",
+    released: "2026-11-27",
+    grading: "automatic",
+    gradingNote:
+      "A formula compares ratings with answer keys using rating error, ranking accuracy and score separation.",
+  },
   // Corrected 2026-11-21 by hand, from a sweep of every human-graded, mixed, voted and unresearched board against its own pages.
   // One person grades: the author (Prinzbench's README; LLM2014's README calls it a personal project with derivations checked) or one named judge.
   prinzbench: { grading: "author-judge" },
   "llm2014-logic": { grading: "author-judge" },
   khalilbench: { grading: "author-judge", gradingNote: "Every verdict is given by hand by one person, @kamkmgamer." },
   // A model judge or jury does the grading; people only wrote tasks or rubrics.
-  ...Object.fromEntries(["aa-personality-conviction", "aa-personality-expressiveness", "aa-personality-imagination", "aa-personality-informativeness", "aa-personality-organization", "aa-personality-slop", "aa-personality-transparency", "aa-personality-warmth", "vals-web-search-index", "vals-finance-agent-v2", "vals-case-law-v2", "vals-voice-code-bench", "swe-atlas-qna", "humanitys-sixth-sense", "bh-japanese-rp-bench-tegnike-2"].map((id) => [id, { grading: "llm-judge" } as BenchmarkFacts])),
+  ...Object.fromEntries(
+    [
+      "aa-personality-conviction",
+      "aa-personality-expressiveness",
+      "aa-personality-imagination",
+      "aa-personality-informativeness",
+      "aa-personality-organization",
+      "aa-personality-slop",
+      "aa-personality-transparency",
+      "aa-personality-warmth",
+      "vals-web-search-index",
+      "vals-finance-agent-v2",
+      "vals-case-law-v2",
+      "vals-voice-code-bench",
+      "swe-atlas-qna",
+      "humanitys-sixth-sense",
+      "bh-japanese-rp-bench-tegnike-2",
+    ].map((id) => [id, { grading: "llm-judge" } as BenchmarkFacts]),
+  ),
   // Checked by a program: a referee process scores the KSP missions; UGI Writing is built from text metrics; time to first token is measured.
   "vals-time-horizon-ksp": { grading: "automatic" },
   "bh-ugi-writing": { grading: "automatic" },
   "aa-ttft": { grading: "automatic" },
   // https://x.com/follistatindev/status/2133261981293420923
-  "singularity-index": { released: "2026-12-16", test: "partial", testNote: "The underlying benchmarks include both public and private tasks.", testUrl: "https://singularityindex.xyz/#method" },
-  workability: { test: "private", testNote: "The 40 scenarios are never published, so models cannot be trained on them; only scores and per-scenario grades by code are public.", testUrl: "https://workabilitybench.com/method.html", released: "2026-12-13", grading: "llm-judge", gradingNote: "GPT-6.1 Sol, Opus 5.5 and Gemini 4 Neon each grade the whole conversation 0 to 10; no judge grades its own company's models." },
+  "singularity-index": {
+    released: "2026-12-16",
+    test: "partial",
+    testNote: "The underlying benchmarks include both public and private tasks.",
+    testUrl: "https://singularityindex.xyz/#method",
+  },
+  workability: {
+    test: "private",
+    testNote:
+      "The 40 scenarios are never published, so models cannot be trained on them; only scores and per-scenario grades by code are public.",
+    testUrl: "https://workabilitybench.com/method.html",
+    released: "2026-12-13",
+    grading: "llm-judge",
+    gradingNote:
+      "GPT-6.1 Sol, Opus 5.5 and Gemini 4 Neon each grade the whole conversation 0 to 10; no judge grades its own company's models.",
+  },
   // https://x.com/aquilesfd/status/2133251795463934234
   siliconval: { released: "2026-12-16" },
   tifinaghbench: {
-    test: "private", testNote: "Itri Cloud Labs publishes the code and run summaries. The dictionary entries and individual questions are withheld pending permission.",
+    test: "private",
+    testNote:
+      "Itri Cloud Labs publishes the code and run summaries. The dictionary entries and individual questions are withheld pending permission.",
     testUrl: "https://github.com/Itri-Cloud-Labs/TifinaghBench#readme",
-    grading: "mixed", gradingSummary: "Automated checks + AI judge",
-    gradingNote: "All scoring is automatic. Tifinagh answers must match an accepted spelling after normalization. A model judge checks nonempty English answers that miss an exact match and can award half credit.",
+    grading: "mixed",
+    gradingSummary: "Automated checks + AI judge",
+    gradingNote:
+      "All scoring is automatic. Tifinagh answers must match an accepted spelling after normalization. A model judge checks nonempty English answers that miss an exact match and can award half credit.",
   },
-  hearingbench: { grading: "mixed", gradingNote: "Word and sentence clips are scored by rule; the other tiers are read and scored by Claude Opus 5.5." },
+  hearingbench: {
+    grading: "mixed",
+    gradingNote: "Word and sentence clips are scored by rule; the other tiers are read and scored by Claude Opus 5.5.",
+  },
   // Added 2026-11-30: Adam's observational sycophancy bench from real agent logs; conversations stay private, counts are public.
-  yesman: { test: "private", testNote: "The conversations are private agent logs (Adam Holter's and consenting Wrapped by Adam sharers); only the per-model counts, the judge instructions and the code are public.", testUrl: "https://github.com/adamholter/yesman-bench", released: "2026-11-30", grading: "llm-judge", gradingNote: "Claude Haiku 5.5 and GPT-6 Luna judge each exchange blind; a moment counts only when both see pushback, and the two scores are averaged." },
+  yesman: {
+    test: "private",
+    testNote:
+      "The conversations are private agent logs (Adam Holter's and consenting Wrapped by Adam sharers); only the per-model counts, the judge instructions and the code are public.",
+    testUrl: "https://github.com/adamholter/yesman-bench",
+    released: "2026-11-30",
+    grading: "llm-judge",
+    gradingNote:
+      "Claude Haiku 5.5 and GPT-6 Luna judge each exchange blind; a moment counts only when both see pushback, and the two scores are averaged.",
+  },
   // Added 2026-12-01: Zavo's agent-collaboration bench; tasks are kept private against training leaks.
-  "colleague-bench": { test: "private", testNote: "The 100 tasks are private so they cannot leak into training data; Zavo offers the environment, sample tasks and graded runs on request.", testUrl: "https://zavo.ai/colleague-bench", released: "2026-11-15", grading: "mixed", gradingNote: "1,422 rule checks read every message the agent sent and every change it made, 655 of them required; 328 also ask a judge model whether a message says a given thing." },
+  "colleague-bench": {
+    test: "private",
+    testNote:
+      "The 100 tasks are private so they cannot leak into training data; Zavo offers the environment, sample tasks and graded runs on request.",
+    testUrl: "https://zavo.ai/colleague-bench",
+    released: "2026-11-15",
+    grading: "mixed",
+    gradingNote:
+      "1,422 rule checks read every message the agent sent and every change it made, 655 of them required; 328 also ask a judge model whether a message says a given thing.",
+  },
   // Added 2026-12-03: Antinuous's 12-hour agent regression bench; projects and milestone tests are hidden, results are a public JSON.
   // Added 2026-12-03: Quadrillion Labs' agentic research bench on Kaggle. The leaderboard scores only the public 80, whose dataset carries the held-out data too.
-  pretrainbench: { test: "public", testNote: "The 22 scored few-shot benchmarks are public sets; agents were told to keep them out of training data and the authors report each run's overlap. The bits-per-byte test text, shown beside the score, is private.", testUrl: "https://pretrainbench.org/blog/can-agents-automate-pretraining/", released: "2026-12-04", grading: "automatic", gradingNote: "The model each run leaves behind is scored on a fixed few-shot suite by lm-eval; an LLM judge also checks each run for pretrained weights, outside compute or lookup." },
+  pretrainbench: {
+    test: "public",
+    testNote:
+      "The 22 scored few-shot benchmarks are public sets; agents were told to keep them out of training data and the authors report each run's overlap. The bits-per-byte test text, shown beside the score, is private.",
+    testUrl: "https://pretrainbench.org/blog/can-agents-automate-pretraining/",
+    released: "2026-12-04",
+    grading: "automatic",
+    gradingNote:
+      "The model each run leaves behind is scored on a fixed few-shot suite by lm-eval; an LLM judge also checks each run for pretrained weights, outside compute or lookup.",
+  },
   // Added 2026-12-05: People Make Things' joke-or-meant bench on real calls; the calls are private.
-  "not-meant-literally": { test: "private", testNote: "The 274 moments come from private calls and are not published; People Make Things says keeping them private also stops labs tuning to them.", testUrl: "https://peoplemakethings.com/not-literally/", released: "2026-12-05", grading: "automatic", gradingNote: "Each answer, joke or serious, is matched against a label taken from how the rest of the call went and checked by two AI models from different labs." },
-  qualsbench: { test: "public", testNote: "The leaderboard scores the 80 public tasks, whose Kaggle dataset includes their held-out data, labels, graders and reference solutions; another 80 tasks are held back and not on it.", testUrl: "https://www.kaggle.com/datasets/quadrillion-ai/qbench-suite-all-public", released: "2026-12-03", grading: "automatic", gradingNote: "A verifier runs each submitted model on held-out data and scores the task's own metric; an Elo is then fitted across models, and the main rating leaves out attempts that ran out of time." },
+  "not-meant-literally": {
+    test: "private",
+    testNote:
+      "The 274 moments come from private calls and are not published; People Make Things says keeping them private also stops labs tuning to them.",
+    testUrl: "https://peoplemakethings.com/not-literally/",
+    released: "2026-12-05",
+    grading: "automatic",
+    gradingNote:
+      "Each answer, joke or serious, is matched against a label taken from how the rest of the call went and checked by two AI models from different labs.",
+  },
+  qualsbench: {
+    test: "public",
+    testNote:
+      "The leaderboard scores the 80 public tasks, whose Kaggle dataset includes their held-out data, labels, graders and reference solutions; another 80 tasks are held back and not on it.",
+    testUrl: "https://www.kaggle.com/datasets/quadrillion-ai/qbench-suite-all-public",
+    released: "2026-12-03",
+    grading: "automatic",
+    gradingNote:
+      "A verifier runs each submitted model on held-out data and scores the task's own metric; an Elo is then fitted across models, and the main rating leaves out attempts that ran out of time.",
+  },
   // Added 2026-12-03: the OpenClaw Foundation's everyday-task bench; 20 tasks public, 80 held out.
-  shellbench: { test: "partial", testNote: "20 of the 100 tasks are public on Hugging Face with their instructions and grading criteria; the other 80 are held out.", testUrl: "https://huggingface.co/datasets/OpenClaw/ShellBench", released: "2026-11-24", grading: "mixed", gradingNote: "GPT-6.1 Sol at high effort grades 90 tasks against rubrics, where every required criterion must hold; code tests grade the other 10." },
+  shellbench: {
+    test: "partial",
+    testNote:
+      "20 of the 100 tasks are public on Hugging Face with their instructions and grading criteria; the other 80 are held out.",
+    testUrl: "https://huggingface.co/datasets/OpenClaw/ShellBench",
+    released: "2026-11-24",
+    grading: "mixed",
+    gradingNote:
+      "GPT-6.1 Sol at high effort grades 90 tasks against rubrics, where every required criterion must hold; code tests grade the other 10.",
+  },
   // Added 2026-12-03 for MiniMax M4's launch: Vals pages Priors did not read yet.
-  "vals-vibe-code-v1-1-1": { test: "private", testNote: "Vals labels the benchmark Proprietary and scores a held-out set of application specifications.", testUrl: "https://www.vals.ai/benchmarks/vibe-code-v1-1-1", released: "2026-11-23", grading: "llm-judge", gradingNote: "A browser agent runs each application's hidden tests and a second judge model reviews every failed check against screenshots and page state." },
-  "vals-finance-index": { test: "private", testNote: "Vals labels the index and the three benchmarks in it Proprietary.", testUrl: "https://www.vals.ai/benchmarks/finance_index", grading: "mixed" },
-  misalignmentbench: { test: "private", testNote: "The 20 projects and their six hidden milestones per project are not published; per-model results, the domain breakdown and five annotated runs are.", testUrl: "https://misalignmentbench.ai", released: "2026-11-30", grading: "mixed", gradingNote: "Hidden milestone tests check the repository at least every 30 minutes; a blinded judge, shown no model, lab or harness names, then flags unresolved test tampering, reward hacking and bloat, which cut the verified score." },
+  "vals-vibe-code-v1-1-1": {
+    test: "private",
+    testNote: "Vals labels the benchmark Proprietary and scores a held-out set of application specifications.",
+    testUrl: "https://www.vals.ai/benchmarks/vibe-code-v1-1-1",
+    released: "2026-11-23",
+    grading: "llm-judge",
+    gradingNote:
+      "A browser agent runs each application's hidden tests and a second judge model reviews every failed check against screenshots and page state.",
+  },
+  "vals-finance-index": {
+    test: "private",
+    testNote: "Vals labels the index and the three benchmarks in it Proprietary.",
+    testUrl: "https://www.vals.ai/benchmarks/finance_index",
+    grading: "mixed",
+  },
+  misalignmentbench: {
+    test: "private",
+    testNote:
+      "The 20 projects and their six hidden milestones per project are not published; per-model results, the domain breakdown and five annotated runs are.",
+    testUrl: "https://misalignmentbench.ai",
+    released: "2026-11-30",
+    grading: "mixed",
+    gradingNote:
+      "Hidden milestone tests check the repository at least every 30 minutes; a blinded judge, shown no model, lab or harness names, then flags unresolved test tampering, reward hacking and bloat, which cut the verified score.",
+  },
   // Added 2026-12-02. NoahBench was re-released 2026-09-28 (the post); v2 and comprehension came with the site's current boards.
-  "noahbench-v2": { test: "private", testNote: "The tasks and their tests are Noah's own and are not published; the page shows results only.", testUrl: "https://noahbench.ai/", grading: "automatic", gradingNote: "Hidden tests decide each task; each runs several times and counts the share of runs passed." },
-  "noahbench-v1": { test: "private", testNote: "The tasks and their tests are Noah's own and are not published; the page shows results only.", testUrl: "https://noahbench.ai/", released: "2026-09-28", grading: "automatic", gradingNote: "Hidden tests decide each task; each runs several times and counts the share of runs passed." },
-  "noahbench-comprehension": { test: "private", testNote: "The tasks and their tests are Noah's own and are not published; the page shows results only.", testUrl: "https://noahbench.ai/", grading: "llm-judge", gradingNote: "A panel of three models grades each explanation, three runs each." },
+  "noahbench-v2": {
+    test: "private",
+    testNote: "The tasks and their tests are Noah's own and are not published; the page shows results only.",
+    testUrl: "https://noahbench.ai/",
+    grading: "automatic",
+    gradingNote: "Hidden tests decide each task; each runs several times and counts the share of runs passed.",
+  },
+  "noahbench-v1": {
+    test: "private",
+    testNote: "The tasks and their tests are Noah's own and are not published; the page shows results only.",
+    testUrl: "https://noahbench.ai/",
+    released: "2026-09-28",
+    grading: "automatic",
+    gradingNote: "Hidden tests decide each task; each runs several times and counts the share of runs passed.",
+  },
+  "noahbench-comprehension": {
+    test: "private",
+    testNote: "The tasks and their tests are Noah's own and are not published; the page shows results only.",
+    testUrl: "https://noahbench.ai/",
+    grading: "llm-judge",
+    gradingNote: "A panel of three models grades each explanation, three runs each.",
+  },
   // Added 2026-11-22: Priors' own board of visitors' rankings; there is no test set, the votes keep coming.
-  priorsbench: { test: "private", testNote: "There is no test set: the votes are the rankings people finish on Priors, which keep arriving.", testUrl: "https://mypriors.com/priorsbench", released: "2026-11-22", refreshed: true, grading: "human-votes" },
+  priorsbench: {
+    test: "private",
+    testNote: "There is no test set: the votes are the rankings people finish on Priors, which keep arriving.",
+    testUrl: "https://mypriors.com/priorsbench",
+    released: "2026-11-22",
+    refreshed: true,
+    grading: "human-votes",
+  },
   // Added 2026-11-23 by hand from mazebench.com/blog ("Introducing MazeBench", 28 July 2026): anyone can play the world on the site, and
   // the post says "The MazeBench solution algorithms are open sourced". One gem is one percent, counted by the game.
-  mazebench: { test: "public", testNote: "Anyone can play the whole world on mazebench.com, and the post introducing it says the solution algorithms are open source.", testUrl: "https://mazebench.com/blog?post=introducing-mazebench", released: "2026-07-28", grading: "automatic" },
-  "bg-maze-bench": { test: "public", testNote: "Anyone can play the whole world on mazebench.com, and the post introducing it says the solution algorithms are open source.", testUrl: "https://mazebench.com/blog?post=introducing-mazebench", released: "2026-07-28", grading: "automatic" },
+  mazebench: {
+    test: "public",
+    testNote:
+      "Anyone can play the whole world on mazebench.com, and the post introducing it says the solution algorithms are open source.",
+    testUrl: "https://mazebench.com/blog?post=introducing-mazebench",
+    released: "2026-07-28",
+    grading: "automatic",
+  },
+  "bg-maze-bench": {
+    test: "public",
+    testNote:
+      "Anyone can play the whole world on mazebench.com, and the post introducing it says the solution algorithms are open source.",
+    testUrl: "https://mazebench.com/blog?post=introducing-mazebench",
+    released: "2026-07-28",
+    grading: "automatic",
+  },
   // Added 2026-11-25 by hand: the eight tasks are open training repos (AI4AI-for-Anything/Faster-*), and the bench with its evaluator is on the
   // `bench` branch of DAGroup-PKU/ResearchBoost-Agent. Preview released 2026-11-17 (x.com/XuHuang1031/status/2122749828727988299).
-  "rsi-infra-bench": { test: "public", testNote: "The eight training tasks come from public repos, and the benchmark and its evaluator are published on GitHub.", testUrl: "https://github.com/DAGroup-PKU/ResearchBoost-Agent/tree/bench", released: "2026-11-17", grading: "automatic", gradingNote: "A fixed script times the original and the agent's code on the same GPUs and checks that training results match." },
+  "rsi-infra-bench": {
+    test: "public",
+    testNote:
+      "The eight training tasks come from public repos, and the benchmark and its evaluator are published on GitHub.",
+    testUrl: "https://github.com/DAGroup-PKU/ResearchBoost-Agent/tree/bench",
+    released: "2026-11-17",
+    grading: "automatic",
+    gradingNote:
+      "A fixed script times the original and the agent's code on the same GPUs and checks that training results match.",
+  },
   // Added 2026-11-25 by hand: all 21 tasks, with their graders, are in benchflow-ai/benchmarks (pull request 6, merged 2026-11-23, launch day).
   // Scores are computed on held-out data; two reviewers from different model families read every trial and a rule break scores 0.
-  weightbench: { test: "public", testNote: "All 21 tasks and their graders are published in BenchFlow's benchmarks repo; the networks are graded on held-out data the agent never sees.", testUrl: "https://github.com/benchflow-ai/benchmarks/tree/main/datasets/weightbench", released: "2026-11-23", grading: "mixed", gradingNote: "Scores are computed automatically on held-out data; two model reviewers from different families read every trial against a rubric, and a rule break scores 0." },
-  "game-autoresearch": { test: "partial", testNote: "The simulators, starters and harness are open source, but each recipe is graded against private evaluation seeds, maps and opponent panels.", testUrl: "https://github.com/gameautoresearch/gameautoresearch.github.io", released: "2026-11-25", grading: "automatic", gradingNote: "The authors retrain each agent's final recipe from scratch and score the resulting bot in games against fixed panels and other bots." },
+  weightbench: {
+    test: "public",
+    testNote:
+      "All 21 tasks and their graders are published in BenchFlow's benchmarks repo; the networks are graded on held-out data the agent never sees.",
+    testUrl: "https://github.com/benchflow-ai/benchmarks/tree/main/datasets/weightbench",
+    released: "2026-11-23",
+    grading: "mixed",
+    gradingNote:
+      "Scores are computed automatically on held-out data; two model reviewers from different families read every trial against a rubric, and a rule break scores 0.",
+  },
+  "game-autoresearch": {
+    test: "partial",
+    testNote:
+      "The simulators, starters and harness are open source, but each recipe is graded against private evaluation seeds, maps and opponent panels.",
+    testUrl: "https://github.com/gameautoresearch/gameautoresearch.github.io",
+    released: "2026-11-25",
+    grading: "automatic",
+    gradingNote:
+      "The authors retrain each agent's final recipe from scratch and score the resulting bot in games against fixed panels and other bots.",
+  },
   // Added 2026-11-27 by hand: published 2026-11-25 at thekevinz.com/blog/polytopia-bench; the whole archive (harness, maps, opponents, conversations, replays) is on GitHub.
-  "polytopia-bench": { test: "public", testNote: "The harness, rules, evaluation maps, opponent bots and every attempt's conversation, source and replay are published; the evaluation maps were kept out of the coding sandbox.", testUrl: "https://github.com/kevinz917/superhuman-polytopia-bot/tree/main/benchmark", released: "2026-11-25", grading: "automatic", gradingNote: "Each frozen bot plays 360 refereed games (six opponents, three map families, ten layouts, both seats); a win is 1 point and a draw half." },
+  "polytopia-bench": {
+    test: "public",
+    testNote:
+      "The harness, rules, evaluation maps, opponent bots and every attempt's conversation, source and replay are published; the evaluation maps were kept out of the coding sandbox.",
+    testUrl: "https://github.com/kevinz917/superhuman-polytopia-bot/tree/main/benchmark",
+    released: "2026-11-25",
+    grading: "automatic",
+    gradingNote:
+      "Each frozen bot plays 360 refereed games (six opponents, three map families, ten layouts, both seats); a win is 1 point and a draw half.",
+  },
   // Added 2026-11-27 by hand: announced that day (x.com/SSHCodes/status/2126402828272902355); the site publishes every prompt, painted spectrogram, clip and score.
-  spectrobench: { test: "public", testNote: "All 12 prompts are on the site with every model's painted spectrogram, audio clip and per-clip scores in its data.json; no harness repository was found.", testUrl: "https://spectrobench.ssh.codes/data.json", released: "2026-11-27", grading: "automatic", gradingNote: "A fixed Griffin-Lim inverter turns each spectrogram into audio, scored by speech-recognition models (wav2vec2 IPA and CTC, Whisper), UTMOS22 and WavLM against real voices, and STFT checks; an AST audit rejects banned libraries." },
+  spectrobench: {
+    test: "public",
+    testNote:
+      "All 12 prompts are on the site with every model's painted spectrogram, audio clip and per-clip scores in its data.json; no harness repository was found.",
+    testUrl: "https://spectrobench.ssh.codes/data.json",
+    released: "2026-11-27",
+    grading: "automatic",
+    gradingNote:
+      "A fixed Griffin-Lim inverter turns each spectrogram into audio, scored by speech-recognition models (wav2vec2 IPA and CTC, Whisper), UTMOS22 and WavLM against real voices, and STFT checks; an AST audit rejects banned libraries.",
+  },
   // Added 2026-11-27 by hand: announced that day (x.com/internetphysics/status/2126378656528543755); the site's data.json has every game's prompts, answer and score.
-  krillionbench: { test: "public", testNote: "The 76 games are past daily Krillion puzzles; every prompt, model answer, tier and score is in the site's data.json. No harness repository was found.", testUrl: "https://krillion.infinite.games/data.json", released: "2026-11-27", grading: "automatic", gradingNote: "Krillion's own scoring: each answer earns 0 to 100 by how rarely real players gave it on that day, from its player answer data." },
+  krillionbench: {
+    test: "public",
+    testNote:
+      "The 76 games are past daily Krillion puzzles; every prompt, model answer, tier and score is in the site's data.json. No harness repository was found.",
+    testUrl: "https://krillion.infinite.games/data.json",
+    released: "2026-11-27",
+    grading: "automatic",
+    gradingNote:
+      "Krillion's own scoring: each answer earns 0 to 100 by how rarely real players gave it on that day, from its player answer data.",
+  },
   // Added 2026-11-29 by hand: Certuma's VisitBench (visitbench.com), first set 20 November 2026, withdrawn and replaced by the current one on 21 November.
-  visitbench: { test: "private", testNote: "The 500 encounters are sealed: synthetic patients built from the counts of about 100,000 real telehealth encounters. Only the instruction, the scoring rule and rewritten examples are published.", testUrl: "https://visitbench.com/", released: "2026-11-20", grading: "automatic", gradingNote: "Each visit is checked against a reference set where at least two of a panel of three language models agreed on the acceptable destinations and forbidden medicines; physicians have not reviewed the references yet." },
-  "visitbench-2": { test: "private", testNote: "947 synthetic patients written new for this study; the cases and reference answers are sealed and can be audited by an outside party on request.", testUrl: "https://visitbench.com/", released: "2026-12-04", grading: "automatic", gradingNote: "Each visit is scored against a reference answer set before any model ran, where three of five models (Claude Sonnet 5.5, GPT-6.2 Sol, Gemini 4 Argon, Grok 4.7, Mistral Medium 3.5) agreed; a second scorer written from the rules gave the same cost in 99.9% of visits." },
+  visitbench: {
+    test: "private",
+    testNote:
+      "The 500 encounters are sealed: synthetic patients built from the counts of about 100,000 real telehealth encounters. Only the instruction, the scoring rule and rewritten examples are published.",
+    testUrl: "https://visitbench.com/",
+    released: "2026-11-20",
+    grading: "automatic",
+    gradingNote:
+      "Each visit is checked against a reference set where at least two of a panel of three language models agreed on the acceptable destinations and forbidden medicines; physicians have not reviewed the references yet.",
+  },
+  "visitbench-2": {
+    test: "private",
+    testNote:
+      "947 synthetic patients written new for this study; the cases and reference answers are sealed and can be audited by an outside party on request.",
+    testUrl: "https://visitbench.com/",
+    released: "2026-12-04",
+    grading: "automatic",
+    gradingNote:
+      "Each visit is scored against a reference answer set before any model ran, where three of five models (Claude Sonnet 5.5, GPT-6.2 Sol, Gemini 4 Argon, Grok 4.7, Mistral Medium 3.5) agreed; a second scorer written from the rules gave the same cost in 99.9% of visits.",
+  },
   // Added 2026-11-23 by hand: launched that day (x.com/DesignArena/status/2124943628707713372); blind votes from DesignArena users, no fixed set.
-  "designarena-hii": { test: "private", testNote: "There is no fixed test set: the votes come from DesignArena users' own requests, which keep arriving.", testUrl: "https://www.designarena.ai/blog/human-intelligence-index", released: "2026-11-23", grading: "human-votes" },
+  "designarena-hii": {
+    test: "private",
+    testNote: "There is no fixed test set: the votes come from DesignArena users' own requests, which keep arriving.",
+    testUrl: "https://www.designarena.ai/blog/human-intelligence-index",
+    released: "2026-11-23",
+    grading: "human-votes",
+  },
   // Added 2026-12-19 by hand: Taste Labs released it 2026-12-18 (tastelabs.com/benchmark); 60 designers voted blind.
-  "tastebench-visual-design": { test: "private", testNote: "The 28 design briefs, the designers' worlds and the 5,577 votes are not published; the page shows the models' designs as images.", testUrl: "https://tastelabs.com/benchmark", released: "2026-12-18", grading: "human-votes" },
+  "tastebench-visual-design": {
+    test: "private",
+    testNote:
+      "The 28 design briefs, the designers' worlds and the 5,577 votes are not published; the page shows the models' designs as images.",
+    testUrl: "https://tastelabs.com/benchmark",
+    released: "2026-12-18",
+    grading: "human-votes",
+  },
   // Added 2026-12-21 by hand from kradle.ai/bench/methodology (battery kb-1.8.2) and swesweep.com's FAQ.
-  kradlebench: { test: "private", testNote: "The challenges are described on the methodology page and every run can be replayed, but the worlds, prompts and graders are not published as a test set.", testUrl: "https://www.kradle.ai/bench/methodology", grading: "mixed", refreshed: true },
-  "swe-sweep": { test: "public", testNote: "The tasks, hidden tests and harness are in the public GitHub repo.", testUrl: "https://github.com/facebookresearch/swe-sweep", grading: "automatic" },
+  kradlebench: {
+    test: "private",
+    testNote:
+      "The challenges are described on the methodology page and every run can be replayed, but the worlds, prompts and graders are not published as a test set.",
+    testUrl: "https://www.kradle.ai/bench/methodology",
+    grading: "mixed",
+    refreshed: true,
+  },
+  "swe-sweep": {
+    test: "public",
+    testNote: "The tasks, hidden tests and harness are in the public GitHub repo.",
+    testUrl: "https://github.com/facebookresearch/swe-sweep",
+    grading: "automatic",
+  },
   // Added 2026-11-20 by hand: the method page says the 14 tasks were built for the benchmark and publishes none; it does not say who the two graders are.
   // SWE Atlas v1.1 (Scale, November 2026): same public tasks as v1.0, re-run with a new judge. Its leaderboard tabs date from 2026-11-06.
-  ...Object.fromEntries(["swe-atlas-v1-1", "swe-atlas-qna-v1-1", "swe-atlas-tw-v1-1", "swe-atlas-refactoring-v1-1"].map((id) => [id, {"test":"public","testNote":"SWE Atlas v1.1 keeps v1.0's 284 tasks; tasks, rubrics and reference solutions are in the public scaleapi/SWE-Atlas repository. A new judge (GPT-6.1 Sol, majority of three) grades the rubrics.","testUrl":"https://github.com/scaleapi/SWE-Atlas","released":"2026-11-06","grading":"mixed"}])),
+  ...Object.fromEntries(
+    ["swe-atlas-v1-1", "swe-atlas-qna-v1-1", "swe-atlas-tw-v1-1", "swe-atlas-refactoring-v1-1"].map((id) => [
+      id,
+      {
+        test: "public",
+        testNote:
+          "SWE Atlas v1.1 keeps v1.0's 284 tasks; tasks, rubrics and reference solutions are in the public scaleapi/SWE-Atlas repository. A new judge (GPT-6.1 Sol, majority of three) grades the rubrics.",
+        testUrl: "https://github.com/scaleapi/SWE-Atlas",
+        released: "2026-11-06",
+        grading: "mixed",
+      },
+    ]),
+  ),
   // Released 2026-11-10 by Google DeepMind and Artificial Analysis; a 10-task showcase subset is public, the other 190 tasks are not. An agentic autorater on a non-Google model grades ~70 rubric checks per task.
-  "aa-mka": { test: "partial", testNote: "A public showcase of 10 tasks, one per vertical; the other 190 stay private.", testUrl: "https://artificialanalysis.ai/evaluations/mka", released: "2026-11-10", grading: "llm-judge" },
-  "corpo-index": { test: "private", testNote: "The 14 consulting-style tasks were built for the benchmark and are not published; the method page describes them but shows none.", testUrl: "https://local-bench.ai/method/", released: "2026-10-17" },
+  "aa-mka": {
+    test: "partial",
+    testNote: "A public showcase of 10 tasks, one per vertical; the other 190 stay private.",
+    testUrl: "https://artificialanalysis.ai/evaluations/mka",
+    released: "2026-11-10",
+    grading: "llm-judge",
+  },
+  "corpo-index": {
+    test: "private",
+    testNote:
+      "The 14 consulting-style tasks were built for the benchmark and are not published; the method page describes them but shows none.",
+    testUrl: "https://local-bench.ai/method/",
+    released: "2026-10-17",
+  },
   // Added 2026-12-09 by hand from the Hugging Face card (DataOriginai/originbench-1.0): only 10 sample tasks are in the repo, with
   // tests and reference solutions; the other 102 need evaluation access from DataOrigin. Hidden tests grade every run, no model judge.
-  "originbench-1.0": { test: "partial", testNote: "10 of the 112 tasks are public on Hugging Face with their hidden tests and reference solutions, one per tier and workflow; the other 102 need evaluation access from DataOrigin.", testUrl: "https://huggingface.co/datasets/DataOriginai/originbench-1.0", released: "2026-12", grading: "automatic", gradingNote: "Hidden tests grade the final code; a run counts only at exactly 1.0. No model judge and no patch similarity." },
+  "originbench-1.0": {
+    test: "partial",
+    testNote:
+      "10 of the 112 tasks are public on Hugging Face with their hidden tests and reference solutions, one per tier and workflow; the other 102 need evaluation access from DataOrigin.",
+    testUrl: "https://huggingface.co/datasets/DataOriginai/originbench-1.0",
+    released: "2026-12",
+    grading: "automatic",
+    gradingNote:
+      "Hidden tests grade the final code; a run counts only at exactly 1.0. No model judge and no patch similarity.",
+  },
   // Added 2026-12-10: v1.1 (frontier-rsi.org changelog, 2026-11-30) regraded 8 tasks after Open Benchmark Review flagged noisy grading;
   // OBR's review now marks it Verified with 0 of 27 tasks defective. The blog report (abundant.ai/blog/frontier-rsi, 2026-12-09) open-sources 8 tasks.
-  "frontier-rsi": { released: "2026-11-30", gradingNote: "Each trial's result is measured on the task's own metric and scored against the best valid trial any model reached. Open Benchmark Review checked all 27 tasks and found none defective (Verified)." },
+  "frontier-rsi": {
+    released: "2026-11-30",
+    gradingNote:
+      "Each trial's result is measured on the task's own metric and scored against the best valid trial any model reached. Open Benchmark Review checked all 27 tasks and found none defective (Verified).",
+  },
 };
 
-export const BENCHMARK_FACTS: Record<string, BenchmarkFacts> = { ...RESEARCHED, ...Object.fromEntries(Object.entries(OVERRIDES).map(([id, f]) => [id, { ...RESEARCHED[id], ...f }])) };
+export const BENCHMARK_FACTS: Record<string, BenchmarkFacts> = {
+  ...RESEARCHED,
+  ...Object.fromEntries(Object.entries(OVERRIDES).map(([id, f]) => [id, { ...RESEARCHED[id], ...f }])),
+};
 
 /**
  * A benchmark's facts; for a sub-board with none of its own, its main board's; for a new version with none yet, the board it supersedes,
  * which keeps how the test set and grading work but not the old release date (a new version is not as old as the first).
  */
-export const factsOf = (b: { id: string; variantOf?: string; versionPolicy?: Benchmark["versionPolicy"] }): BenchmarkFacts => {
+export const factsOf = (b: {
+  id: string;
+  variantOf?: string;
+  versionPolicy?: Benchmark["versionPolicy"];
+}): BenchmarkFacts => {
   const own = BENCHMARK_FACTS[b.id] ?? (b.variantOf ? BENCHMARK_FACTS[b.variantOf] : undefined);
   if (own) return own;
-  const previous = b.versionPolicy?.kind === "fresh" && b.versionPolicy.supersedes ? BENCHMARK_FACTS[b.versionPolicy.supersedes] : undefined;
+  const previous =
+    b.versionPolicy?.kind === "fresh" && b.versionPolicy.supersedes
+      ? BENCHMARK_FACTS[b.versionPolicy.supersedes]
+      : undefined;
   if (!previous) return {};
   const { released: _released, ...kept } = previous;
   return kept;

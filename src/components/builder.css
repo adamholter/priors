@@ -1,101 +1,321 @@
 /* The data page (home and /builder). On large screens the page centers and grows: --t scales the ranking's text and the charts
    take the matching sizes from useBuilderSize(). The header does not scale: it is the site header every page shares, the same
    size everywhere (Adam, 2026-11-27). Tokens only. */
-.builder { --t: 1; --max: 1720px; }
-@media (min-width: 1280px) { .builder { --t: 1.1; } }
-@media (min-width: 1600px) { .builder { --t: 1.2; } }
+.builder {
+  --t: 1;
+  --max: 1720px;
+}
+@media (min-width: 1280px) {
+  .builder {
+    --t: 1.1;
+  }
+}
+@media (min-width: 1600px) {
+  .builder {
+    --t: 1.2;
+  }
+}
 @media (min-width: 1024px) {
-  .builder { --pad: max(32px, calc((100vw - var(--max)) / 2)); --head: 56px; }
+  .builder {
+    --pad: max(32px, calc((100vw - var(--max)) / 2));
+    --head: 56px;
+  }
 }
 
 /* Remove a benchmark from the mix: a real hit target, quiet until hovered. */
-.bench-remove { display: inline-grid; place-items: center; width: 24px; height: 24px; margin-right: -6px; border-radius: 4px; color: var(--grey); font-size: 15px; line-height: 1; background: none; border: 0; }
-.bench-remove:hover { color: var(--ink); background: var(--hair-2); }
+.bench-remove {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-right: -6px;
+  border-radius: 4px;
+  color: var(--grey);
+  font-size: 15px;
+  line-height: 1;
+  background: none;
+  border: 0;
+}
+.bench-remove:hover {
+  color: var(--ink);
+  background: var(--hair-2);
+}
 
 /* The page: the ranking as columns, then one chart at a time under its name. */
-.builder .dp-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 64px; padding: 28px 16px 96px; }
-@media (min-width: 640px) { .builder .dp-main { padding-inline: 32px; } }
-@media (min-width: 1024px) { .builder .dp-main { padding: 40px var(--pad, 32px) 96px; } }
-@media (max-width: 639.98px) { .builder .dp-main { gap: 44px; padding-top: 18px; } }
+.builder .dp-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 64px;
+  padding: 28px 16px 96px;
+}
+@media (min-width: 640px) {
+  .builder .dp-main {
+    padding-inline: 32px;
+  }
+}
+@media (min-width: 1024px) {
+  .builder .dp-main {
+    padding: 40px var(--pad, 32px) 96px;
+  }
+}
+@media (max-width: 639.98px) {
+  .builder .dp-main {
+    gap: 44px;
+    padding-top: 18px;
+  }
+}
 /* Never the browser's scroll anchor. Its last line sits behind the sticky header, so Chrome held that in place and let the chart under it jump whenever the ranking changed height. */
-.builder .dp-board { min-width: 0; overflow-anchor: none; }
-.builder #rankings { align-items: center; margin-bottom: 8px; }
-.builder #rankings h1 { font-size: 46px; line-height: 1.08; letter-spacing: -.02em; margin-bottom: 6px; }
-@media (max-width: 1023.98px) { .builder #rankings h1 { font-size: 34px; } }
-@media (max-width: 639.98px) { .builder #rankings h1 { font-size: 27px; } }
+.builder .dp-board {
+  min-width: 0;
+  overflow-anchor: none;
+}
+.builder #rankings {
+  align-items: center;
+  margin-bottom: 8px;
+}
+.builder #rankings h1 {
+  font-size: 46px;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  margin-bottom: 6px;
+}
+@media (max-width: 1023.98px) {
+  .builder #rankings h1 {
+    font-size: 34px;
+  }
+}
+@media (max-width: 639.98px) {
+  .builder #rankings h1 {
+    font-size: 27px;
+  }
+}
 
 /* A narrow ranking heading (phones, and a column beside a chart): the source gets its own line; Change the mix and the ranking's tools share the next. */
 @media (max-width: 639.98px) {
-  .builder #rankings { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; row-gap: 2px; }
-  .builder #rankings > :first-child { grid-column: 1 / -1; }
-  .builder #rankings > :nth-child(2), .builder #rankings .builder-source { display: contents; }
-  .builder #rankings .source-line { grid-column: 1 / -1; }
-  .builder #rankings .builder-change { grid-column: 1; justify-self: start; display: inline-flex; align-items: center; min-height: 44px; }
-  .builder #rankings > :last-child:not(:first-child) { grid-column: 2; }
+  .builder #rankings {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 2px;
+  }
+  .builder #rankings > :first-child {
+    grid-column: 1 / -1;
+  }
+  .builder #rankings > :nth-child(2),
+  .builder #rankings .builder-source {
+    display: contents;
+  }
+  .builder #rankings .source-line {
+    grid-column: 1 / -1;
+  }
+  .builder #rankings .builder-change {
+    grid-column: 1;
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .builder #rankings > :last-child:not(:first-child) {
+    grid-column: 2;
+  }
 }
 /* The narrowest phones: the tools take a line of their own rather than crowding the link. */
 @media (max-width: 359.98px) {
-  .builder #rankings .builder-change { grid-column: 1 / -1; }
-  .builder #rankings > :last-child:not(:first-child) { grid-column: 1 / -1; justify-self: end; }
+  .builder #rankings .builder-change {
+    grid-column: 1 / -1;
+  }
+  .builder #rankings > :last-child:not(:first-child) {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
 }
 /* Tap targets: the title's menu and the mix link are at least 44px where there is no mouse. */
 @media (pointer: coarse) {
-  .builder #rankings .mix-menu-trigger { min-height: 44px; }
+  .builder #rankings .mix-menu-trigger {
+    min-height: 44px;
+  }
 }
 
 /* Touch screens: the chart tools and the editor's controls reach 44px (the shared components draw them smaller). */
 @media (pointer: coarse) {
-  .builder :is(#rankings, .chart-toolbar) summary { min-width: 44px; min-height: 44px; }
-  .builder .chart-toolbar .seg > button { min-width: 44px; min-height: 42px; }
-  .builder .mix-menu-trigger { min-height: 44px; }
-  .cl-sheet :is(input[type="search"], button.mt-4) { min-height: 44px; }
-  .cl-sheet input[type="search"] { margin-block: -6px; }
-  .cl-sheet button.mt-4 { margin-top: 4px; }
-  .cl-sheet button.cap { min-height: 44px; margin-block: -8px; }
-  .cl-sheet .bench-remove { width: 44px; height: 44px; margin: -6px -10px -6px 0; }
-  .cl-sheet input[type="range"] { height: 44px; margin-block: -10px; }
+  .builder :is(#rankings, .chart-toolbar) summary {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .builder .chart-toolbar .seg > button {
+    min-width: 44px;
+    min-height: 42px;
+  }
+  .builder .mix-menu-trigger {
+    min-height: 44px;
+  }
+  .cl-sheet :is(input[type="search"], button.mt-4) {
+    min-height: 44px;
+  }
+  .cl-sheet input[type="search"] {
+    margin-block: -6px;
+  }
+  .cl-sheet button.mt-4 {
+    margin-top: 4px;
+  }
+  .cl-sheet button.cap {
+    min-height: 44px;
+    margin-block: -8px;
+  }
+  .cl-sheet .bench-remove {
+    width: 44px;
+    height: 44px;
+    margin: -6px -10px -6px 0;
+  }
+  .cl-sheet input[type="range"] {
+    height: 44px;
+    margin-block: -10px;
+  }
 }
 /* One chart: the charts by name, the chosen one under them. */
-.dp-charts { min-width: 0; }
-.chart-tabs { display: flex; flex-wrap: wrap; gap: 2px 26px; margin-bottom: 22px; border-bottom: 1px solid var(--hair); }
-.chart-tabs > button { padding: 9px 0 10px; margin-bottom: -1px; border-bottom: 2px solid transparent; font-size: 14px; color: var(--grey); white-space: nowrap; }
-.chart-tabs > button:hover { color: var(--ink); }
-.chart-tabs > button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
-@media (pointer: coarse) { .chart-tabs > button { min-height: 44px; } }
+.dp-charts {
+  min-width: 0;
+}
+.chart-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 26px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--hair);
+}
+.chart-tabs > button {
+  padding: 9px 0 10px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  font-size: 14px;
+  color: var(--grey);
+  white-space: nowrap;
+}
+.chart-tabs > button:hover {
+  color: var(--ink);
+}
+.chart-tabs > button[aria-selected="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+@media (pointer: coarse) {
+  .chart-tabs > button {
+    min-height: 44px;
+  }
+}
 /* On a phone, one row that slides sideways, not three. */
 @media (max-width: 639.98px) {
-  .chart-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; gap: 22px; overscroll-behavior-x: contain; }
-  .chart-tabs::-webkit-scrollbar { display: none; }
-  .chart-tabs > button { flex: none; margin-bottom: 0; }
+  .chart-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline: -16px;
+    padding-inline: 16px;
+    gap: 22px;
+    overscroll-behavior-x: contain;
+  }
+  .chart-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .chart-tabs > button {
+    flex: none;
+    margin-bottom: 0;
+  }
 }
 /* The chart's place while the page loads (ChartSkeleton): the height ChartTabs takes when it mounts, so the ranking above stays and the
    footer stays off a phone's first screen. Tabs row and its 22px gap, the chart's toolbar, the plot (Builder's height times
    useBuilderSize's step), the lab line under it on a touch screen (`.touch-labs`), 4px of the panel. Measured on the production build,
    2026-12-28: 625px at 390 on a phone, 570 at 768, 756 at 1440, 831 at 1920. Change these with the chart's own sizes. */
-.dp-skeleton { --sk-tabs: 43px; --sk-tools: 37px; --sk-plot: 420px; --sk-key: 0px; height: calc(var(--sk-tabs) + 22px + var(--sk-tools) + var(--sk-plot) + var(--sk-key) + 4px); }
-@media (pointer: coarse) { .dp-skeleton { --sk-tabs: 45px; --sk-key: 52px; } }
-@media (max-width: 639.98px) { .dp-skeleton { --sk-tools: 82px; } }
-@media (max-width: 359.98px) { .dp-skeleton { --sk-tools: 116px; } }
-@media (min-width: 640px) and (max-width: 1023.98px) { .dp-skeleton { --sk-tabs: 86px; } }
-@media (min-width: 1024px) { .dp-skeleton { --sk-plot: 580px; } }
-@media (min-width: 1280px) { .dp-skeleton { --sk-plot: 650px; } }
-@media (min-width: 1600px) { .dp-skeleton { --sk-plot: 725px; } }
+.dp-skeleton {
+  --sk-tabs: 43px;
+  --sk-tools: 37px;
+  --sk-plot: 420px;
+  --sk-key: 0px;
+  height: calc(var(--sk-tabs) + 22px + var(--sk-tools) + var(--sk-plot) + var(--sk-key) + 4px);
+}
+@media (pointer: coarse) {
+  .dp-skeleton {
+    --sk-tabs: 45px;
+    --sk-key: 52px;
+  }
+}
+@media (max-width: 639.98px) {
+  .dp-skeleton {
+    --sk-tools: 82px;
+  }
+}
+@media (max-width: 359.98px) {
+  .dp-skeleton {
+    --sk-tools: 116px;
+  }
+}
+@media (min-width: 640px) and (max-width: 1023.98px) {
+  .dp-skeleton {
+    --sk-tabs: 86px;
+  }
+}
+@media (min-width: 1024px) {
+  .dp-skeleton {
+    --sk-plot: 580px;
+  }
+}
+@media (min-width: 1280px) {
+  .dp-skeleton {
+    --sk-plot: 650px;
+  }
+}
+@media (min-width: 1600px) {
+  .dp-skeleton {
+    --sk-plot: 725px;
+  }
+}
 /* From a laptop up, the chosen chart's tools (the group holding its share buttons) sit at the right end of the tab row, so the chart
    starts with its title (Adam, 2026-12-07). The row keeps their room and wraps before it; an expanded chart keeps its tools. */
 @media (min-width: 1024px) {
-  .dp-charts { position: relative; }
-  .dp-charts:not(:has(.chart-expanded)) .chart-tabs { padding-right: var(--tools-w, 310px); }
-  .dp-charts:not(:has(.chart-expanded)) #chart-panel .chart-toolbar { position: static !important; }
-  .dp-charts:not(:has(.chart-expanded)) #chart-panel div:has(> .chart-share) { position: absolute; top: 0; right: 0; z-index: 30; min-height: 41px; }
+  .dp-charts {
+    position: relative;
+  }
+  .dp-charts:not(:has(.chart-expanded)) .chart-tabs {
+    padding-right: var(--tools-w, 310px);
+  }
+  .dp-charts:not(:has(.chart-expanded)) #chart-panel .chart-toolbar {
+    position: static !important;
+  }
+  .dp-charts:not(:has(.chart-expanded)) #chart-panel div:has(> .chart-share) {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 30;
+    min-height: 41px;
+  }
 }
 
-
 /* Native model links and proportional bars until the editable ranking measures its container. */
-.cl-track[data-fluid] { display: flex; }
-.cl-track[data-fluid] .cl-col { position: relative; flex: 1 0 76px; }
-.cl-track[data-fluid] .cl-plot { height: calc(300px * var(--t) + 26px); }
-.cl-track[data-fluid] .cl-word { white-space: normal; overflow-wrap: anywhere; }
-@media (max-width: 639.98px) { .cl-track[data-fluid] .cl-plot { height: 174px; } }
-.dp-near { margin-top: 10px; }
+.cl-track[data-fluid] {
+  display: flex;
+}
+.cl-track[data-fluid] .cl-col {
+  position: relative;
+  flex: 1 0 76px;
+}
+.cl-track[data-fluid] .cl-plot {
+  height: calc(300px * var(--t) + 26px);
+}
+.cl-track[data-fluid] .cl-word {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 639.98px) {
+  .cl-track[data-fluid] .cl-plot {
+    height: 174px;
+  }
+}
+.dp-near {
+  margin-top: 10px;
+}
 /* Keeps its one line when there is nothing to say, so the chart below stays put. */
-.dp-under { display: flow-root; min-height: calc(10px + 1lh); }
+.dp-under {
+  display: flow-root;
+  min-height: calc(10px + 1lh);
+}

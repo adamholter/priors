@@ -8,5 +8,10 @@ import { openSiteSearch } from "./SiteSearch";
 export function BigSearch({ label, fromPath }: { label: string; fromPath?: boolean }) {
   const pathname = usePathname();
   const text = fromPath ? missingPageSearch(pathname) : undefined;
-  return <button type="button" className="stg-bigsearch" onClick={() => openSiteSearch(text)}><IconSearch size={20} stroke={1.6} aria-hidden="true" /><span>{label}</span></button>;
+  return (
+    <button type="button" className="stg-bigsearch" onClick={() => openSiteSearch(text)}>
+      <IconSearch size={20} stroke={1.6} aria-hidden="true" />
+      <span>{label}</span>
+    </button>
+  );
 }

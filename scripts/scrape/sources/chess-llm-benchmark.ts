@@ -15,9 +15,22 @@ const MAX_RD = 150;
 const INSTRUCT = "gpt-3.5-turbo-instruct";
 
 export type ChessLlmPlayer = {
-  player_id: string; rating?: number; rating_deviation?: number; confidence_low?: number; confidence_high?: number; fide_estimate?: number;
-  games_played?: number; wins?: number; draws?: number; losses?: number; legal_move_rate?: number; avg_cost_per_game?: number;
-  is_anchor?: boolean; is_engine?: boolean; retired?: boolean; rank?: number;
+  player_id: string;
+  rating?: number;
+  rating_deviation?: number;
+  confidence_low?: number;
+  confidence_high?: number;
+  fide_estimate?: number;
+  games_played?: number;
+  wins?: number;
+  draws?: number;
+  losses?: number;
+  legal_move_rate?: number;
+  avg_cost_per_game?: number;
+  is_anchor?: boolean;
+  is_engine?: boolean;
+  retired?: boolean;
+  rank?: number;
 };
 
 export function parseChessLlmBenchmark(list: ChessLlmPlayer[]): RawRow[] {
@@ -27,11 +40,24 @@ export function parseChessLlmBenchmark(list: ChessLlmPlayer[]): RawRow[] {
     if (typeof p.rating !== "number" || !Number.isFinite(p.rating) || (p.games_played ?? 0) < MIN_GAMES) continue;
     if (typeof p.rating_deviation === "number" && p.rating_deviation > MAX_RD) continue;
     rows.push({
-      benchmarkId: "chess-llm-benchmark", modelLabel: p.player_id, value: p.rating, sourceUrl: SITE,
-      ci: typeof p.confidence_low === "number" && typeof p.confidence_high === "number" ? [p.confidence_low, p.confidence_high] : undefined,
+      benchmarkId: "chess-llm-benchmark",
+      modelLabel: p.player_id,
+      value: p.rating,
+      sourceUrl: SITE,
+      ci:
+        typeof p.confidence_low === "number" && typeof p.confidence_high === "number"
+          ? [p.confidence_low, p.confidence_high]
+          : undefined,
       details: {
-        ratingDeviation: p.rating_deviation, fideEstimate: p.fide_estimate, games: p.games_played, wins: p.wins, draws: p.draws, losses: p.losses,
-        legalMoveRate: p.legal_move_rate, avgCostPerGameUsd: p.avg_cost_per_game, siteRank: p.rank,
+        ratingDeviation: p.rating_deviation,
+        fideEstimate: p.fide_estimate,
+        games: p.games_played,
+        wins: p.wins,
+        draws: p.draws,
+        losses: p.losses,
+        legalMoveRate: p.legal_move_rate,
+        avgCostPerGameUsd: p.avg_cost_per_game,
+        siteRank: p.rank,
       },
     });
   }
@@ -48,11 +74,21 @@ const source: Source = {
     const rows = parseChessLlmBenchmark(list);
     if (!rows.length) throw new Error("Chess LLM Benchmark: no rated LLM players");
     return {
-      benchmarks: [{
-        id: "chess-llm-benchmark", name: "Chess LLM Benchmark", sourceId: this.id, url: SITE,
-        description: "LLMs play rated chess games in a pool anchored by chess engines and Maia bots; the value is the Glicko rating, with a FIDE-scale estimate in details, for models with 10+ games.",
-        unit: "elo" as const, higherIsBetter: true, category: "reasoning" as const, eligibleForDefault: false, defaultWeight: 0,
-      }],
+      benchmarks: [
+        {
+          id: "chess-llm-benchmark",
+          name: "Chess LLM Benchmark",
+          sourceId: this.id,
+          url: SITE,
+          description:
+            "LLMs play rated chess games in a pool anchored by chess engines and Maia bots; the value is the Glicko rating, with a FIDE-scale estimate in details, for models with 10+ games.",
+          unit: "elo" as const,
+          higherIsBetter: true,
+          category: "reasoning" as const,
+          eligibleForDefault: false,
+          defaultWeight: 0,
+        },
+      ],
       rows,
       raw: { "leaderboard.json": JSON.stringify(list) },
       notes: [`${rows.length} of ${list.length} players`],

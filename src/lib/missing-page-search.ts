@@ -3,8 +3,18 @@ export function missingPageSearch(pathname: string | null | undefined): string |
   const m = /^\/(?:models|benchmarks)\/([^/?#]+)/.exec(pathname ?? "");
   if (!m) return undefined;
   let segment = m[1].slice(0, 200);
-  try { segment = decodeURIComponent(segment); } catch { /* a broken escape: read it as written */ }
+  try {
+    segment = decodeURIComponent(segment);
+  } catch {
+    /* a broken escape: read it as written */
+  }
   // Letters, digits and the dots and pluses of version names; dashes and underscores are the address's spaces.
-  const text = segment.replace(/[-_]+/g, " ").replace(/[^\p{L}\p{N}.+ ]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60).trim();
+  const text = segment
+    .replace(/[-_]+/g, " ")
+    .replace(/[^\p{L}\p{N}.+ ]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 60)
+    .trim();
   return text || undefined;
 }

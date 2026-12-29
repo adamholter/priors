@@ -12,13 +12,22 @@ import { speedTierLegend } from "@/data/speed-tiers";
 import { anchorOf, formulaInputs, metricPanels, type MetricPanel } from "@/lib/metrics";
 import { usageData } from "@/lib/usage-stream";
 
-export interface Entry { id: string; title: string; desc: string; anchor: string; panel?: MetricPanel }
+export interface Entry {
+  id: string;
+  title: string;
+  desc: string;
+  anchor: string;
+  panel?: MetricPanel;
+}
 
 /** Tabs need the available charts, not a summary of every point in each chart. */
 function useCharts(b: ChartsModel, pick?: (entries: Entry[]) => Entry[]) {
   const { snapshot, active, metricRanked, metricEstimated, result, strengths } = b;
   const timeSource = result.timeSource;
-  const panels = useMemo(() => metricPanels(snapshot, metricRanked, timeSource, metricEstimated), [snapshot, metricRanked, timeSource, metricEstimated]);
+  const panels = useMemo(
+    () => metricPanels(snapshot, metricRanked, timeSource, metricEstimated),
+    [snapshot, metricRanked, timeSource, metricEstimated],
+  );
   const scoring = b.scoring ?? active;
   const composite = useMemo(() => strengths?.(), [strengths]);
   const radar = composite ?? { ranked: metricRanked, benchmarks: result.benchmarks, config: scoring };
@@ -26,8 +35,19 @@ function useCharts(b: ChartsModel, pick?: (entries: Entry[]) => Entry[]) {
   const hasStrengths = radar.ranked.length > 0 && radarReady(radar.benchmarks);
   const axes = radar.benchmarks.length;
   const entries = useMemo(() => {
-    const list: Entry[] = [{ id: "cost", title: "Cost per task", desc: "", anchor: "cost" }, ...panels.filter((p) => p.speed || p.chart).map((p) => ({ id: p.id, title: p.title, desc: p.desc, anchor: anchorOf(p.title), panel: p }))];
-    if (hasStrengths) list.splice(list.findIndex((e) => e.id === "tpt") + 1, 0, { id: "strengths", title: "Strengths", desc: `each model's shape across the ${axes} benchmarks in this index`, anchor: "strengths" });
+    const list: Entry[] = [
+      { id: "cost", title: "Cost per task", desc: "", anchor: "cost" },
+      ...panels
+        .filter((p) => p.speed || p.chart)
+        .map((p) => ({ id: p.id, title: p.title, desc: p.desc, anchor: anchorOf(p.title), panel: p })),
+    ];
+    if (hasStrengths)
+      list.splice(list.findIndex((e) => e.id === "tpt") + 1, 0, {
+        id: "strengths",
+        title: "Strengths",
+        desc: `each model's shape across the ${axes} benchmarks in this index`,
+        anchor: "strengths",
+      });
     return pick ? pick(list) : list;
   }, [panels, hasStrengths, axes, pick]);
   return { entries, radar, panels, timeSource };
@@ -36,8 +56,11 @@ type Charts = ReturnType<typeof useCharts>;
 
 /** The chart a link points at (`?c=latency` or `#latency`), if it is one of these. */
 function linkedChart(entries: Entry[], resolve: (c: string) => string = (c) => c) {
-  const url = new URL(window.location.href), want = url.searchParams.get("c") ?? hashAnchor(url.hash);
-  return want ? entries.find((e) => e.anchor === want || e.anchor === resolve(want) || e.id === resolve(want))?.id : undefined;
+  const url = new URL(window.location.href),
+    want = url.searchParams.get("c") ?? hashAnchor(url.hash);
+  return want
+    ? entries.find((e) => e.anchor === want || e.anchor === resolve(want) || e.id === resolve(want))?.id
+    : undefined;
 }
 
 const sentence = (s: string) => (s ? `${s.charAt(0).toUpperCase()}${s.slice(1)}${/[.!?]$/.test(s) ? "" : "."}` : "");
@@ -48,14 +71,34 @@ const TITLE = "text-[24px] max-sm:text-[22px]";
  * one later switches to it. Arrow keys, Home and End move along the names. A profile page keeps the charts its owner shows, in their
  * order (`pick`), maps its older chart links (`resolve`) and opens each chart on the owner's saved view (`owners`).
  */
-export function ChartTabs({ b, height, pick, resolve, owners, clientOnly }: { clientOnly?: boolean; b: ChartsModel; height: number; pick?: (entries: Entry[]) => Entry[]; resolve?: (c: string) => string; owners?: Map<string, OwnerView> }) {
-  const charts = useCharts(b, pick), { entries } = charts;
+export function ChartTabs({
+  b,
+  height,
+  pick,
+  resolve,
+  owners,
+  clientOnly,
+}: {
+  clientOnly?: boolean;
+  b: ChartsModel;
+  height: number;
+  pick?: (entries: Entry[]) => Entry[];
+  resolve?: (c: string) => string;
+  owners?: Map<string, OwnerView>;
+}) {
+  const charts = useCharts(b, pick),
+    { entries } = charts;
   // The Builder mounts after hydration. It can go straight to a shared chart. Profiles also render on the server.
-  const [chosen, setChosen] = useState(() => (clientOnly ? linkedChart(entries, resolve) : undefined) ?? entries[0]?.id ?? "cost");
+  const [chosen, setChosen] = useState(
+    () => (clientOnly ? linkedChart(entries, resolve) : undefined) ?? entries[0]?.id ?? "cost",
+  );
   // A link's chart, once the list is known (it depends on the data); then each hash change a link makes.
   const ids = entries.map((e) => e.id).join();
   useEffect(() => {
-    const follow = () => { const id = linkedChart(entries, resolve); if (id) setChosen(id); };
+    const follow = () => {
+      const id = linkedChart(entries, resolve);
+      if (id) setChosen(id);
+    };
     follow();
     window.addEventListener("hashchange", follow);
     return () => window.removeEventListener("hashchange", follow);
@@ -65,7 +108,8 @@ export function ChartTabs({ b, height, pick, resolve, owners, clientOnly }: { cl
   // From a laptop up the chosen chart's tools sit at the right end of this row (builder.css): the row keeps their width free.
   const row = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const list = row.current, panel = list?.parentElement?.querySelector("#chart-panel");
+    const list = row.current,
+      panel = list?.parentElement?.querySelector("#chart-panel");
     if (!list || !panel) return;
     let tools: HTMLElement | null = null;
     const sized = new ResizeObserver(([entry]) => {
@@ -83,46 +127,157 @@ export function ChartTabs({ b, height, pick, resolve, owners, clientOnly }: { cl
     const changed = new MutationObserver(find);
     changed.observe(panel, { childList: true, subtree: true });
     find();
-    return () => { changed.disconnect(); sized.disconnect(); };
+    return () => {
+      changed.disconnect();
+      sized.disconnect();
+    };
   }, [value]);
   // Where the names slide sideways (the phone chart), the chosen one comes into view.
   useEffect(() => {
-    const list = row.current, tab = list?.querySelector<HTMLElement>('[aria-selected="true"]');
-    if (list && tab && list.scrollWidth > list.clientWidth + 1) list.scrollTo({ left: tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2, behavior: "smooth" });
+    const list = row.current,
+      tab = list?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (list && tab && list.scrollWidth > list.clientWidth + 1)
+      list.scrollTo({ left: tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2, behavior: "smooth" });
   }, [value]);
   const selectTab = (id: string) => {
     if (id !== value) track("chart_tab_changed", { tab: id });
     startTransition(() => setChosen(id));
   };
   const keys = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
-    const n = entries.length, to = e.key === "ArrowRight" ? (i + 1) % n : e.key === "ArrowLeft" ? (i + n - 1) % n : e.key === "Home" ? 0 : e.key === "End" ? n - 1 : -1;
+    const n = entries.length,
+      to =
+        e.key === "ArrowRight"
+          ? (i + 1) % n
+          : e.key === "ArrowLeft"
+            ? (i + n - 1) % n
+            : e.key === "Home"
+              ? 0
+              : e.key === "End"
+                ? n - 1
+                : -1;
     if (to < 0) return;
     e.preventDefault();
     selectTab(entries[to].id);
     e.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="tab"]')[to]?.focus();
   };
   if (!value) return null;
-  return <section className="dp-charts">
-    <div ref={row} role="tablist" aria-label="Charts" className="chart-tabs">
-      {entries.map((e, i) => <button key={e.id} type="button" role="tab" id={`chart-tab-${e.id}`} aria-selected={e.id === value} aria-controls="chart-panel" tabIndex={e.id === value ? 0 : -1} onClick={() => selectTab(e.id)} onKeyDown={(k) => keys(k, i)}>{e.title}</button>)}
-    </div>
-    <div id="chart-panel" role="tabpanel" aria-labelledby={`chart-tab-${value}`}><Chart key={value} b={b} charts={charts} entry={entries.find((e) => e.id === value)!} height={height} owner={owners?.get(value)} /></div>
-  </section>;
+  return (
+    <section className="dp-charts">
+      <div ref={row} role="tablist" aria-label="Charts" className="chart-tabs">
+        {entries.map((e, i) => (
+          <button
+            key={e.id}
+            type="button"
+            role="tab"
+            id={`chart-tab-${e.id}`}
+            aria-selected={e.id === value}
+            aria-controls="chart-panel"
+            tabIndex={e.id === value ? 0 : -1}
+            onClick={() => selectTab(e.id)}
+            onKeyDown={(k) => keys(k, i)}
+          >
+            {e.title}
+          </button>
+        ))}
+      </div>
+      <div id="chart-panel" role="tabpanel" aria-labelledby={`chart-tab-${value}`}>
+        <Chart
+          key={value}
+          b={b}
+          charts={charts}
+          entry={entries.find((e) => e.id === value)!}
+          height={height}
+          owner={owners?.get(value)}
+        />
+      </div>
+    </section>
+  );
 }
 
 /** One chart with its heading, tools and share menu. */
-function Chart({ b, charts, entry, height, owner }: { b: ChartsModel; charts: Charts; entry: Entry; height: number; owner?: OwnerView }) {
+function Chart({
+  b,
+  charts,
+  entry,
+  height,
+  owner,
+}: {
+  b: ChartsModel;
+  charts: Charts;
+  entry: Entry;
+  height: number;
+  owner?: OwnerView;
+}) {
   const { snapshot, active, update, metricRanked, speedRanked, paretoMode } = b;
   if (entry.id === "cost") return <CostChart b={b} height={height} titleClass={TITLE} />;
-  const heading = <div className="flex items-center gap-1.5 min-w-0"><h2 className={TITLE}>{entry.title}</h2>{entry.desc && <ChartMethod name={entry.title.toLowerCase()}><span>{sentence(entry.desc)}</span></ChartMethod>}</div>;
-  if (entry.id === "strengths") return <div id="strengths" className="scroll-mt-20"><div className="mb-3">{heading}</div><StrengthsRadar ranked={charts.radar.ranked} benchmarks={charts.radar.benchmarks} labs={snapshot.labs} snapshot={snapshot} config={charts.radar.config} /></div>;
-  const panel = entry.panel!, tiered = tierable(panel.id, panel.speed, charts.timeSource);
+  const heading = (
+    <div className="flex items-center gap-1.5 min-w-0">
+      <h2 className={TITLE}>{entry.title}</h2>
+      {entry.desc && (
+        <ChartMethod name={entry.title.toLowerCase()}>
+          <span>{sentence(entry.desc)}</span>
+        </ChartMethod>
+      )}
+    </div>
+  );
+  if (entry.id === "strengths")
+    return (
+      <div id="strengths" className="scroll-mt-20">
+        <div className="mb-3">{heading}</div>
+        <StrengthsRadar
+          ranked={charts.radar.ranked}
+          benchmarks={charts.radar.benchmarks}
+          labs={snapshot.labs}
+          snapshot={snapshot}
+          config={charts.radar.config}
+        />
+      </div>
+    );
+  const panel = entry.panel!,
+    tiered = tierable(panel.id, panel.speed, charts.timeSource);
   const legend = tiered ? speedTierLegend(speedRanked, "speed") : "";
-  const chart = <GalleryChart id={panel.id} anchor={entry.anchor} title={entry.title} chart={panel.chart} speed={panel.speed} ranked={metricRanked} tiered={tiered ? speedRanked : undefined} speedTiers={tiered ? b.speedTiers : undefined}
-    defaultMode={paretoMode} owner={owner} labs={snapshot.labs} settings={{ ...b.releaseProps, ...b.effortProps, ...b.modelPicker }} inputs={formulaInputs(snapshot, metricRanked, charts.timeSource, charts.panels)} height={height}
-    dataSource={panel.id === "tpt" ? { value: charts.timeSource, options: () => taskMetricOptions(snapshot, "time"), onChange: (timeSource) => update({ ...active, timeSource }) } : undefined}
-    heading={entry.id === "usage" ? undefined : <>{heading}{legend && <p className="cap">{legend}</p>}</>} />;
+  const chart = (
+    <GalleryChart
+      id={panel.id}
+      anchor={entry.anchor}
+      title={entry.title}
+      chart={panel.chart}
+      speed={panel.speed}
+      ranked={metricRanked}
+      tiered={tiered ? speedRanked : undefined}
+      speedTiers={tiered ? b.speedTiers : undefined}
+      defaultMode={paretoMode}
+      owner={owner}
+      labs={snapshot.labs}
+      settings={{ ...b.releaseProps, ...b.effortProps, ...b.modelPicker }}
+      inputs={formulaInputs(snapshot, metricRanked, charts.timeSource, charts.panels)}
+      height={height}
+      dataSource={
+        panel.id === "tpt"
+          ? {
+              value: charts.timeSource,
+              options: () => taskMetricOptions(snapshot, "time"),
+              onChange: (timeSource) => update({ ...active, timeSource }),
+            }
+          : undefined
+      }
+      heading={
+        entry.id === "usage" ? undefined : (
+          <>
+            {heading}
+            {legend && <p className="cap">{legend}</p>}
+          </>
+        )
+      }
+    />
+  );
   // Usage opens as daily share over time; the score against usage chart is one click away.
-  if (entry.id === "usage" && usageData(snapshot)) return <div><div className="mb-3">{heading}</div><UsageGallery snapshot={snapshot} labs={snapshot.labs} scatter={chart} /></div>;
+  if (entry.id === "usage" && usageData(snapshot))
+    return (
+      <div>
+        <div className="mb-3">{heading}</div>
+        <UsageGallery snapshot={snapshot} labs={snapshot.labs} scatter={chart} />
+      </div>
+    );
   return chart;
 }

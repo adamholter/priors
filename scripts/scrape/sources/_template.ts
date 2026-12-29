@@ -21,14 +21,25 @@ const source: Source = {
     const raw: Record<string, string> = { "page.html": html };
     // ... locate payload, parse rows
     const rows = [] as ScrapeResult["rows"];
-    void num; void ci;
+    void num;
+    void ci;
     return {
-      benchmarks: [{
-        id: "example", name: "Example Bench", sourceId: this.id, url: this.url,
-        description: "What it measures, in one or two sentences.",
-        unit: "percent", higherIsBetter: true, category: "coding", eligibleForDefault: true, defaultWeight: 10,
-      }],
-      rows, raw,
+      benchmarks: [
+        {
+          id: "example",
+          name: "Example Bench",
+          sourceId: this.id,
+          url: this.url,
+          description: "What it measures, in one or two sentences.",
+          unit: "percent",
+          higherIsBetter: true,
+          category: "coding",
+          eligibleForDefault: true,
+          defaultWeight: 10,
+        },
+      ],
+      rows,
+      raw,
     };
   },
 };

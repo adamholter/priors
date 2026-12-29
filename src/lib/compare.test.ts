@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { biggestGaps, mixOverlap, mixRows, pairUp, rankCorrelation, topOverlap, type Placed } from "./compare";
 
-const list = (ids: string[]): Placed[] => ids.map((id, i) => ({ modelId: id, name: id.toUpperCase(), labId: "x", rank: i + 1, score: 90 - i, effort: "max" }));
-const bench = (id: string, share: number) => ({ benchmark: { id, name: id, shortName: id.toUpperCase() } as never, share, required: false });
+const list = (ids: string[]): Placed[] =>
+  ids.map((id, i) => ({ modelId: id, name: id.toUpperCase(), labId: "x", rank: i + 1, score: 90 - i, effort: "max" }));
+const bench = (id: string, share: number) => ({
+  benchmark: { id, name: id, shortName: id.toUpperCase() } as never,
+  share,
+  required: false,
+});
 
 describe("pairUp", () => {
   it("pairs models by id, A's order first, then B's extras", () => {
@@ -14,8 +19,16 @@ describe("pairUp", () => {
   });
   it("sameModels keeps shared models and ranks them again", () => {
     const { a, b, pairs } = pairUp(list(["a", "x", "b", "c"]), list(["b", "y", "a", "c"]), true);
-    expect(a.map((p) => [p.modelId, p.rank])).toEqual([["a", 1], ["b", 2], ["c", 3]]);
-    expect(b.map((p) => [p.modelId, p.rank])).toEqual([["b", 1], ["a", 2], ["c", 3]]);
+    expect(a.map((p) => [p.modelId, p.rank])).toEqual([
+      ["a", 1],
+      ["b", 2],
+      ["c", 3],
+    ]);
+    expect(b.map((p) => [p.modelId, p.rank])).toEqual([
+      ["b", 1],
+      ["a", 2],
+      ["c", 3],
+    ]);
     expect(pairs.find((p) => p.modelId === "a")!.shift).toBe(-1);
   });
 });
@@ -32,11 +45,15 @@ describe("agreement", () => {
   });
   it("ignores models only one side ranks", () => {
     const r = rankCorrelation(list(["a", "x", "b", "c"]), list(["a", "b", "y", "c"]));
-    expect(r.common).toBe(3); expect(r.rho).toBeCloseTo(1);
+    expect(r.common).toBe(3);
+    expect(r.rho).toBeCloseTo(1);
   });
   it("finds the biggest rank gaps among models both rank", () => {
     const { pairs } = pairUp(list(["a", "b", "c", "d", "e", "f"]), list(["f", "b", "c", "d", "e", "a"]));
-    expect(biggestGaps(pairs, 2).map((p) => [p.modelId, p.shift])).toEqual([["a", -5], ["f", 5]]);
+    expect(biggestGaps(pairs, 2).map((p) => [p.modelId, p.shift])).toEqual([
+      ["a", -5],
+      ["f", 5],
+    ]);
     expect(biggestGaps(pairs, 5, 6)).toEqual([]);
     const far = pairUp(list(["a", "b", "c", "d", "e", "f", "g", "h"]), list(["a", "b", "c", "h", "e", "f", "g", "d"]));
     expect(biggestGaps(far.pairs, 3, 3, 4).map((p) => p.modelId)).toEqual(["d", "h"]); // #8 vs #4 counts, a gap that never reaches the top 4 does not
@@ -46,8 +63,16 @@ describe("agreement", () => {
 
 describe("mixRows", () => {
   it("lists every benchmark either side uses, biggest difference first", () => {
-    const rows = mixRows([bench("x", 50), bench("y", 30), bench("z", 20)], [bench("x", 10), bench("y", 30), bench("w", 60)]);
-    expect(rows.map((r) => [r.id, r.a, r.b])).toEqual([["w", 0, 60], ["x", 50, 10], ["z", 20, 0], ["y", 30, 30]]);
+    const rows = mixRows(
+      [bench("x", 50), bench("y", 30), bench("z", 20)],
+      [bench("x", 10), bench("y", 30), bench("w", 60)],
+    );
+    expect(rows.map((r) => [r.id, r.a, r.b])).toEqual([
+      ["w", 0, 60],
+      ["x", 50, 10],
+      ["z", 20, 0],
+      ["y", 30, 30],
+    ]);
     expect(mixOverlap(rows)).toBe(40);
   });
 });

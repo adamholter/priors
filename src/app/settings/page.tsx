@@ -2,7 +2,14 @@ import { SiteSettingsPanel } from "@/components/SiteSettings";
 import { pageMeta } from "@/lib/site-meta";
 import { SiteHeader } from "@/components/SiteHeader";
 
-export const metadata = { ...pageMeta({ title: "Settings", description: "Advanced settings for this device: theme, mode and update notices.", path: "/settings" }), robots: { index: false, follow: false } };
+export const metadata = {
+  ...pageMeta({
+    title: "Settings",
+    description: "Advanced settings for this device: theme, mode and update notices.",
+    path: "/settings",
+  }),
+  robots: { index: false, follow: false },
+};
 
 /** Advanced settings for this device. Not in any menu: a page owner's settings link here, and so can anyone who knows the address. */
 export default function SettingsPage() {

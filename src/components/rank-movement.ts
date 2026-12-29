@@ -19,14 +19,26 @@ export function useRankMovement(active: IndexConfig, rows: RankedVariant[], all:
   };
   useEffect(() => {
     if (held === null) return;
-    const end = () => { drag.current = null; setHeld(null); };
-    const stop = new AbortController(), options = { signal: stop.signal, capture: true };
+    const end = () => {
+      drag.current = null;
+      setHeld(null);
+    };
+    const stop = new AbortController(),
+      options = { signal: stop.signal, capture: true };
     if (typeof held === "number") {
-      const release = (e: PointerEvent) => { if (e.pointerId === held) end(); };
+      const release = (e: PointerEvent) => {
+        if (e.pointerId === held) end();
+      };
       window.addEventListener("pointerup", release, options);
       window.addEventListener("pointercancel", release, options);
     } else {
-      window.addEventListener("keyup", (e) => { if (e.key === held) end(); }, options);
+      window.addEventListener(
+        "keyup",
+        (e) => {
+          if (e.key === held) end();
+        },
+        options,
+      );
     }
     window.addEventListener("blur", end, { signal: stop.signal });
     return () => stop.abort();
@@ -40,7 +52,10 @@ export function useRankMovement(active: IndexConfig, rows: RankedVariant[], all:
     if (!edit || held !== null) return;
     const fade = setTimeout(() => setFading(true), 1800);
     const clear = setTimeout(() => setEdit(null), 2100);
-    return () => { clearTimeout(fade); clearTimeout(clear); };
+    return () => {
+      clearTimeout(fade);
+      clearTimeout(clear);
+    };
   }, [edit, held]);
   const before = edit?.config === active ? edit.before : null;
   const ranks = useMemo(() => before && displayedRanks(before, all), [before, all]);

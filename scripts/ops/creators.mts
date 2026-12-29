@@ -15,14 +15,27 @@
 import { execFileSync } from "node:child_process";
 
 const args = process.argv.slice(2);
-const flag = (name: string) => { const i = args.indexOf(`--${name}`); if (i < 0) return undefined; const v = args[i + 1]; args.splice(i, 2); return v; };
-const dev = args.includes("--dev"); if (dev) args.splice(args.indexOf("--dev"), 1);
-const note = flag("note"), as = flag("handle");
+const flag = (name: string) => {
+  const i = args.indexOf(`--${name}`);
+  if (i < 0) return undefined;
+  const v = args[i + 1];
+  args.splice(i, 2);
+  return v;
+};
+const dev = args.includes("--dev");
+if (dev) args.splice(args.indexOf("--dev"), 1);
+const note = flag("note"),
+  as = flag("handle");
 const [cmd, benchArg, handle] = args;
 
-const call = (fn: string, payload: Record<string, unknown>) => execFileSync("npx", ["convex", "run", ...(dev ? [] : ["--prod"]), `benchmarkPages:${fn}`, JSON.stringify(payload)], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }).trim();
+const call = (fn: string, payload: Record<string, unknown>) =>
+  execFileSync("npx", ["convex", "run", ...(dev ? [] : ["--prod"]), `benchmarkPages:${fn}`, JSON.stringify(payload)], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "inherit"],
+  }).trim();
 const run = (fn: string, payload: Record<string, unknown>) => console.log(call(fn, payload));
-const claims = () => JSON.parse(call("claims", {})) as { id: string; benchmarkId: string; contact: string; sentBy: string | null }[];
+const claims = () =>
+  JSON.parse(call("claims", {})) as { id: string; benchmarkId: string; contact: string; sentBy: string | null }[];
 
 async function snapshot() {
   process.env.SNAPSHOT_BASE_URL ??= "https://raw.githubusercontent.com/adamholter/priors/data-live/data/snapshots";
@@ -41,10 +54,15 @@ async function benchmarkId(name: string) {
   return id;
 }
 
-const usage = "usage: npm run creators -- grant|revoke <benchmark> <handle> [--note text] | clear <benchmark> | list [benchmark] | claims | approve <claim id> --handle h | decline <claim id>   (--dev for the dev deployment)";
+const usage =
+  "usage: npm run creators -- grant|revoke <benchmark> <handle> [--note text] | clear <benchmark> | list [benchmark] | claims | approve <claim id> --handle h | decline <claim id>   (--dev for the dev deployment)";
 if (cmd === "grant" || cmd === "revoke") {
   if (!benchArg || !handle) throw new Error(usage);
-  run(cmd, { benchmarkId: await benchmarkId(benchArg), handle: handle.replace(/^@/, ""), ...(cmd === "grant" && note ? { note } : {}) });
+  run(cmd, {
+    benchmarkId: await benchmarkId(benchArg),
+    handle: handle.replace(/^@/, ""),
+    ...(cmd === "grant" && note ? { note } : {}),
+  });
 } else if (cmd === "clear") {
   if (!benchArg) throw new Error(usage);
   run("clearPage", { benchmarkId: await benchmarkId(benchArg) });
@@ -54,12 +72,24 @@ if (cmd === "grant" || cmd === "revoke") {
   const open = claims();
   const s = open.length ? await snapshot() : null;
   // The sender types the benchmark's id into the request, so it is read against the live data here.
-  console.log(JSON.stringify(open.map((c) => ({ ...c, benchmark: s!.benchmarks.find((b) => b.id === c.benchmarkId)?.name ?? "NOT ON PRIORS" })), null, 2));
+  console.log(
+    JSON.stringify(
+      open.map((c) => ({
+        ...c,
+        benchmark: s!.benchmarks.find((b) => b.id === c.benchmarkId)?.name ?? "NOT ON PRIORS",
+      })),
+      null,
+      2,
+    ),
+  );
 } else if (cmd === "approve") {
   if (!benchArg) throw new Error(usage);
   const c = claims().find((x) => x.id === benchArg);
   if (!c) throw new Error("No open claim has that id. See: npm run creators -- claims");
-  if (!as) throw new Error(`Ask ${c.contact} which Priors handle is theirs, then approve with --handle.${c.sentBy ? ` (The claim was sent by @${c.sentBy}. Anyone can send a claim with someone else's contact, so have ${c.contact} confirm it.)` : ""}`);
+  if (!as)
+    throw new Error(
+      `Ask ${c.contact} which Priors handle is theirs, then approve with --handle.${c.sentBy ? ` (The claim was sent by @${c.sentBy}. Anyone can send a claim with someone else's contact, so have ${c.contact} confirm it.)` : ""}`,
+    );
   const b = (await snapshot()).benchmarks.find((x) => x.id === c.benchmarkId);
   if (!b) throw new Error(`"${c.benchmarkId}" is not a benchmark on Priors.`);
   console.error(`benchmark: ${b.id} (${b.name})`);

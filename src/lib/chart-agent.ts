@@ -36,18 +36,93 @@ Replies: plain words, two or three short sentences, no markdown headings. Say wh
 
 export const CHART_AGENT_TOOL: ToolSpec = {
   name: "apply_changes",
-  description: "End the turn: apply any changes to the chart and give the reply the person reads. With nothing to change, send only reply.",
+  description:
+    "End the turn: apply any changes to the chart and give the reply the person reads. With nothing to change, send only reply.",
   parameters: {
-    type: "object", additionalProperties: false, required: ["reply"],
+    type: "object",
+    additionalProperties: false,
+    required: ["reply"],
     properties: {
       reply: { type: "string" },
-      view: { type: "object", additionalProperties: false, properties: { labelScale: { type: "number" }, dotScale: { type: "number" }, lineScale: { type: "number" }, density: { type: "number" }, frontier: { type: "boolean" }, links: { type: "boolean" }, guides: { type: "boolean" }, scale: { type: "string", enum: ["log", "linear"] }, allModels: { type: "boolean" }, paretoOnly: { type: "boolean" }, kind: { type: "string", enum: ["scatter", "bars"] }, formula: { type: "string" }, formulaBetter: { type: "string", enum: ["higher", "lower"] } } },
+      view: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          labelScale: { type: "number" },
+          dotScale: { type: "number" },
+          lineScale: { type: "number" },
+          density: { type: "number" },
+          frontier: { type: "boolean" },
+          links: { type: "boolean" },
+          guides: { type: "boolean" },
+          scale: { type: "string", enum: ["log", "linear"] },
+          allModels: { type: "boolean" },
+          paretoOnly: { type: "boolean" },
+          kind: { type: "string", enum: ["scatter", "bars"] },
+          formula: { type: "string" },
+          formulaBetter: { type: "string", enum: ["higher", "lower"] },
+        },
+      },
       grid: { type: "boolean" },
-      settings: { type: "object", additionalProperties: false, properties: { costBasis: { type: "string", enum: ["subscription", "api"] }, efforts: { type: "array", items: { type: "string" } }, mode: { type: "string", enum: ["all", "best"] }, releasedAfter: { type: "string" }, dataSource: { type: "string" }, freeTiers: { type: "string", enum: ["generous", "limited", "off"] }, planResets: { type: "boolean" }, planReading: { type: "string" }, minUsers: { type: ["number", "null"] }, speedTiers: { type: ["array", "null"], items: { type: "string" } } } },
-      plans: { type: "array", items: { type: "object", additionalProperties: false, required: ["lab"], properties: { lab: { type: "string" }, plan: { type: ["string", "null"] } } } },
-      models: { type: "object", additionalProperties: false, properties: { showOnly: { type: "array", items: { type: "string" } }, hide: { type: "array", items: { type: "string" } }, show: { type: "array", items: { type: "string" } } } },
-      highlight: { type: "object", additionalProperties: false, required: ["mode"], properties: { mode: { type: "string", enum: ["set", "add", "remove", "clear"] }, models: { type: "array", items: { type: "string" } } } },
-      dataOverrides: { type: "array", items: { type: "object", additionalProperties: false, required: ["kind", "factor", "note"], properties: { kind: { type: "string", enum: ["subsidy", "cost"] }, factor: { type: "number" }, lab: { type: "string" }, plan: { type: "string" }, model: { type: "string" }, note: { type: "string" } } } },
+      settings: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          costBasis: { type: "string", enum: ["subscription", "api"] },
+          efforts: { type: "array", items: { type: "string" } },
+          mode: { type: "string", enum: ["all", "best"] },
+          releasedAfter: { type: "string" },
+          dataSource: { type: "string" },
+          freeTiers: { type: "string", enum: ["generous", "limited", "off"] },
+          planResets: { type: "boolean" },
+          planReading: { type: "string" },
+          minUsers: { type: ["number", "null"] },
+          speedTiers: { type: ["array", "null"], items: { type: "string" } },
+        },
+      },
+      plans: {
+        type: "array",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["lab"],
+          properties: { lab: { type: "string" }, plan: { type: ["string", "null"] } },
+        },
+      },
+      models: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          showOnly: { type: "array", items: { type: "string" } },
+          hide: { type: "array", items: { type: "string" } },
+          show: { type: "array", items: { type: "string" } },
+        },
+      },
+      highlight: {
+        type: "object",
+        additionalProperties: false,
+        required: ["mode"],
+        properties: {
+          mode: { type: "string", enum: ["set", "add", "remove", "clear"] },
+          models: { type: "array", items: { type: "string" } },
+        },
+      },
+      dataOverrides: {
+        type: "array",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["kind", "factor", "note"],
+          properties: {
+            kind: { type: "string", enum: ["subsidy", "cost"] },
+            factor: { type: "number" },
+            lab: { type: "string" },
+            plan: { type: "string" },
+            model: { type: "string" },
+            note: { type: "string" },
+          },
+        },
+      },
     },
   },
 };
@@ -58,5 +133,8 @@ export type ChartTurn = { role: "user" | "assistant"; content: string };
 export const chartAgentMessages = (context: string, message: string, history: ChartTurn[] = []): Msg[] => [
   { role: "system", content: CHART_AGENT_SYSTEM },
   ...history.slice(-8).map((t): Msg => ({ role: t.role, content: t.content.slice(0, 2000) })),
-  { role: "user", content: `The chart right now:\n${context.slice(0, 80_000)}\n\nRequest: ${message.trim().slice(0, 2000)}` },
+  {
+    role: "user",
+    content: `The chart right now:\n${context.slice(0, 80_000)}\n\nRequest: ${message.trim().slice(0, 2000)}`,
+  },
 ];

@@ -3,7 +3,17 @@ import type { Snapshot } from "../data/types";
 import { SI_ID, SI_NAME } from "../data/singularity";
 import { indexScoreAxis } from "../components/chart/score-scale";
 import { isPristineDefault, restorable } from "../lib/default-index";
-import { aaIndexMix, defaultScoreMix, singularityMix, DEFAULT_PRIORS_MIX, defaultPriorsMix, LEGACY_DEFAULTS, defaultLineup, savedLineup, savedMix } from "./defaults";
+import {
+  aaIndexMix,
+  defaultScoreMix,
+  singularityMix,
+  DEFAULT_PRIORS_MIX,
+  defaultPriorsMix,
+  LEGACY_DEFAULTS,
+  defaultLineup,
+  savedLineup,
+  savedMix,
+} from "./defaults";
 import { encodeIndex } from "../lib/url";
 import { computeIndex, PAGE_VIEW, rankingRows } from "../engine";
 import { loadSnapshot } from "../data/load";
@@ -16,12 +26,33 @@ function snapshot(n: number): Snapshot {
   // Model i scores 90-i on every mix benchmark, so the mix ranks m0, m1, ... in order.
   const models = Array.from({ length: n }, (_, i) => `m${i}`);
   return {
-    version: 1, date: "2026-09-23", generatedAt: "2026-09-23T00:00:00Z", labs: [],
+    version: 1,
+    date: "2026-09-23",
+    generatedAt: "2026-09-23T00:00:00Z",
+    labs: [],
     models: models.map((id) => ({ id, name: id, labId: "lab", kind: "llm", reasoning: true, aliases: [] })),
     variants: models.map((id) => ({ id: `${id}@max`, modelId: id, effort: "max" as const })),
-    benchmarks: benchmarkIds.map((id) => ({ id, name: id, sourceId: "test", url: "https://example.com", description: "", unit: "percent" as const, higherIsBetter: true, category: "reasoning" as const })),
-    observations: models.flatMap((id, i) => benchmarkIds.map((benchmarkId) => ({ benchmarkId, variantId: `${id}@max`, value: 90 - i, observedAt: "2026-09-23", sourceUrl: "https://example.com" }))),
-    series: [], sources: [],
+    benchmarks: benchmarkIds.map((id) => ({
+      id,
+      name: id,
+      sourceId: "test",
+      url: "https://example.com",
+      description: "",
+      unit: "percent" as const,
+      higherIsBetter: true,
+      category: "reasoning" as const,
+    })),
+    observations: models.flatMap((id, i) =>
+      benchmarkIds.map((benchmarkId) => ({
+        benchmarkId,
+        variantId: `${id}@max`,
+        value: 90 - i,
+        observedAt: "2026-09-23",
+        sourceUrl: "https://example.com",
+      })),
+    ),
+    series: [],
+    sources: [],
   };
 }
 
@@ -30,7 +61,9 @@ describe("default score source", () => {
     const s = snapshot(3);
     s.benchmarks.push({ ...s.benchmarks[0], id: SI_ID, name: SI_NAME, unit: "score", category: "composite" });
     const scores = [212.34, 172.08, 155.6];
-    s.observations.push(...scores.map((value, i) => ({ ...s.observations[0], variantId: s.variants[i].id, benchmarkId: SI_ID, value })));
+    s.observations.push(
+      ...scores.map((value, i) => ({ ...s.observations[0], variantId: s.variants[i].id, benchmarkId: SI_ID, value })),
+    );
     expect(defaultScoreMix(s)).toEqual(aaIndexMix(s));
     const si = singularityMix();
     expect(computeIndex(s, si).ranked.map((r) => r.score)).toEqual(scores);
@@ -45,8 +78,12 @@ describe("default score source", () => {
 
 describe("aaIndexMix", () => {
   it("shows AA's published score for every model it ranks, to the decimal", async () => {
-    const snapshot = (await loadSnapshot(FINISHED_DAY))!, mix = aaIndexMix(snapshot), latest = latestAAIndex(snapshot)!;
-    const published = new Map(snapshot.observations.filter((o) => o.benchmarkId === latest.id).map((o) => [o.variantId, o.value]));
+    const snapshot = (await loadSnapshot(FINISHED_DAY))!,
+      mix = aaIndexMix(snapshot),
+      latest = latestAAIndex(snapshot)!;
+    const published = new Map(
+      snapshot.observations.filter((o) => o.benchmarkId === latest.id).map((o) => [o.variantId, o.value]),
+    );
     const rows = rankingRows(computeIndex(snapshot, { ...mix, variants: "all" }, PAGE_VIEW).ranked, mix);
     expect(rows.length).toBeGreaterThan(20);
     for (const r of rows) expect(r.score).toBeCloseTo(published.get(r.variant.id)!, 6);
@@ -65,7 +102,15 @@ describe("defaultLineup", () => {
     const after = snapshot(20);
     after.models.push({ id: "new-model", name: "new-model", labId: "lab", kind: "llm", reasoning: true, aliases: [] });
     after.variants.push({ id: "new-model@max", modelId: "new-model", effort: "max" });
-    after.observations.push(...benchmarkIds.map((benchmarkId) => ({ benchmarkId, variantId: "new-model@max", value: 100, observedAt: after.date, sourceUrl: "https://example.com" })));
+    after.observations.push(
+      ...benchmarkIds.map((benchmarkId) => ({
+        benchmarkId,
+        variantId: "new-model@max",
+        value: 100,
+        observedAt: after.date,
+        sourceUrl: "https://example.com",
+      })),
+    );
     const mix = savedMix(encodeURIComponent(encodeIndex(DEFAULT_PRIORS_MIX)), after);
     expect(mix).not.toBeNull();
     expect(defaultLineup(before, 5, mix!)).toEqual(["m0", "m1", "m2", "m3", "m4"]);
@@ -74,7 +119,14 @@ describe("defaultLineup", () => {
   it("uses the newest AA composite and never fills the lineup with an unmeasured Pro model", () => {
     const s = snapshot(20);
     s.benchmarks.push({ ...s.benchmarks[0], id: "aa-intelligence-index-v5.10" });
-    s.observations.push(...s.models.map((m, i) => ({ ...s.observations[0], benchmarkId: "aa-intelligence-index-v5.10", variantId: `${m.id}@max`, value: i })));
+    s.observations.push(
+      ...s.models.map((m, i) => ({
+        ...s.observations[0],
+        benchmarkId: "aa-intelligence-index-v5.10",
+        variantId: `${m.id}@max`,
+        value: i,
+      })),
+    );
     s.models.push({ ...s.models[0], id: "gpt-6-pro" });
     s.variants.push({ id: "gpt-6-pro@max", modelId: "gpt-6-pro", effort: "max" });
     expect(defaultPriorsMix(s).weights).toEqual({ "aa-intelligence-index-v5.10": 100 });
@@ -86,7 +138,16 @@ describe("defaultLineup", () => {
     const parts = { "aa-frontiercode-2-0": 60, "aa-hle-diamond": 40 };
     s.benchmarks = s.benchmarks.map((b) => ({ ...b, components: parts }));
     s.benchmarks.push(...Object.keys(parts).map((id) => ({ ...s.benchmarks[0], id, components: undefined })));
-    s.observations.push(...s.models.flatMap((m, i) => Object.keys(parts).map((benchmarkId) => ({ ...s.observations[0], benchmarkId, variantId: `${m.id}@max`, value: 50 + i }))));
+    s.observations.push(
+      ...s.models.flatMap((m, i) =>
+        Object.keys(parts).map((benchmarkId) => ({
+          ...s.observations[0],
+          benchmarkId,
+          variantId: `${m.id}@max`,
+          value: 50 + i,
+        })),
+      ),
+    );
     s.observations = s.observations.filter((o) => !(o.benchmarkId === "aa-hle-diamond" && o.variantId === "m19@max"));
     const mix = defaultPriorsMix(s);
     expect(mix.weights).toEqual(parts);
@@ -102,7 +163,12 @@ describe("defaultLineup", () => {
     s.benchmarks.push({ ...s.benchmarks[0], id: "second" });
     s.variants.push({ id: "m0@low", modelId: "m0", effort: "low" });
     s.observations.push({ ...s.observations[0], variantId: "m0@low", value: 99 });
-    const mix = { ...DEFAULT_PRIORS_MIX, weights: { [benchmarkIds[0]]: 49, second: 51 }, rankingVariants: "all" as const, strictness: 50 };
+    const mix = {
+      ...DEFAULT_PRIORS_MIX,
+      weights: { [benchmarkIds[0]]: 49, second: 51 },
+      rankingVariants: "all" as const,
+      strictness: 50,
+    };
     expect(defaultLineup(s, 16, mix)).toEqual([]);
     const loose = defaultLineup(s, 16, { ...mix, strictness: 0 });
     expect(loose).toHaveLength(16);

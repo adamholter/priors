@@ -74,61 +74,150 @@ export interface PlanUsageSample {
 }
 
 /** Published evidence that bears on a plan's figure but is not comparable enough to count in it. */
-export interface PlanUsageContext { modelId: string; plan: string; by: string; source: string; note: string }
+export interface PlanUsageContext {
+  modelId: string;
+  plan: string;
+  by: string;
+  source: string;
+  note: string;
+}
 
-const QWEN_STANDARD = { plan: "Qwen Token Plan Standard", feeUsd: 18, checked: "2026-11-18" }, STANDARD_CREDITS = 80_000;
-const QWEN_38_MAX = { ...QWEN_STANDARD, modelId: "qwen-3.8-max", label: "Qwen 3.8 Max (max)", listPrice: { cached: 0.25, input: 2, output: 6, cacheWrite: 2.5 }, caveat: "Usage from August 2026, rescaled to today's quotas." };
+const QWEN_STANDARD = { plan: "Qwen Token Plan Standard", feeUsd: 18, checked: "2026-11-18" },
+  STANDARD_CREDITS = 80_000;
+const QWEN_38_MAX = {
+  ...QWEN_STANDARD,
+  modelId: "qwen-3.8-max",
+  label: "Qwen 3.8 Max (max)",
+  listPrice: { cached: 0.25, input: 2, output: 6, cacheWrite: 2.5 },
+  caveat: "Usage from August 2026, rescaled to today's quotas.",
+};
 
 export const PLAN_USAGE_SAMPLES: PlanUsageSample[] = [
   // @SSHCodes used all 80,000 credits of the $18 plan with Qwen4-Max in T3 Code, 2,094 responses. 731.6M cached x $0.075 + 15.1M input x $1.50 + 2.26M output x $4.50 per 1M is $87.69
   // from the rounded counts; his logs give $87.76. Alibaba's plan page confirms $18 and 80,000 credits a month.
   {
-    ...QWEN_STANDARD, modelId: "qwen-4-max", label: "Qwen 4 Max (max)", apiUsd: 87.76, usedShare: 1, listPrice: { cached: 0.075, input: 1.5, output: 4.5 },
-    tokens: { cached: 731.6e6, input: 15.1e6, output: 2.26e6 }, by: "@SSHCodes", source: "https://x.com/SSHCodes/status/2123184045572096137", period: "November 15 to 16, 2026",
+    ...QWEN_STANDARD,
+    modelId: "qwen-4-max",
+    label: "Qwen 4 Max (max)",
+    apiUsd: 87.76,
+    usedShare: 1,
+    listPrice: { cached: 0.075, input: 1.5, output: 4.5 },
+    tokens: { cached: 731.6e6, input: 15.1e6, output: 2.26e6 },
+    by: "@SSHCodes",
+    source: "https://x.com/SSHCodes/status/2123184045572096137",
+    period: "November 15 to 16, 2026",
     note: "749M tokens over 2,094 responses in T3 Code, 98% of input cached, using all 80,000 of the plan's monthly credits",
   },
   // Qwen3.8-Max, August 2026, from the screenshots in each post: API value per credit at the standard rate, applied to today's 80,000-credit plan. Quotas were weekly and far smaller then,
   // so this assumes credits per token have not changed. $0.25 per 1M cached is from price trackers; Alibaba does not publish it. Research: ~/Projects/qwen-plan-subsidy-research/REPORT.md.
   {
-    ...QWEN_38_MAX, apiUsd: 9.858515, usedShare: 5_000 / STANDARD_CREDITS, tokens: { cached: 6_805_823, input: 3_269_275, cacheWrite: 597_906, output: 20_624 }, by: "u/DertekAn",
-    source: "https://www.reddit.com/r/Qwen_AI/comments/1vhv1z8/alibaba_blocked_me_for_saying_please_fix_your/", period: "August 6, 2026", note: "a full 2,500-credit Lite week at the 50% night rate, so 5,000 credits at the standard rate; 3.52 times the fee on the plan as it was then",
+    ...QWEN_38_MAX,
+    apiUsd: 9.858515,
+    usedShare: 5_000 / STANDARD_CREDITS,
+    tokens: { cached: 6_805_823, input: 3_269_275, cacheWrite: 597_906, output: 20_624 },
+    by: "u/DertekAn",
+    source: "https://www.reddit.com/r/Qwen_AI/comments/1vhv1z8/alibaba_blocked_me_for_saying_please_fix_your/",
+    period: "August 6, 2026",
+    note: "a full 2,500-credit Lite week at the 50% night rate, so 5,000 credits at the standard rate; 3.52 times the fee on the plan as it was then",
   },
   {
-    ...QWEN_38_MAX, apiUsd: 17.580912, usedShare: 10_000 / STANDARD_CREDITS, tokens: { cached: 49_490_304, input: 1_897_824, output: 235_448 }, by: "u/Particular_Dingo_210",
-    source: "https://www.reddit.com/r/Qwen_AI/comments/1vu9stj/qwen_standard_token_plan_usage_limits/", period: "August 17, 2026", note: "a full 10,000-credit Standard week; 4.19 times the fee as the plan was then, and 3.91 times today's if all of it ran at the night rate",
+    ...QWEN_38_MAX,
+    apiUsd: 17.580912,
+    usedShare: 10_000 / STANDARD_CREDITS,
+    tokens: { cached: 49_490_304, input: 1_897_824, output: 235_448 },
+    by: "u/Particular_Dingo_210",
+    source: "https://www.reddit.com/r/Qwen_AI/comments/1vu9stj/qwen_standard_token_plan_usage_limits/",
+    period: "August 17, 2026",
+    note: "a full 10,000-credit Standard week; 4.19 times the fee as the plan was then, and 3.91 times today's if all of it ran at the night rate",
   },
   {
-    ...QWEN_38_MAX, apiUsd: 3.884281, usedShare: 2_500 / STANDARD_CREDITS, atLeast: true, tokens: { cached: 6_974_483, input: 911_543, output: 52_929 }, by: "u/Weak_Lock_4076",
-    source: "https://www.reddit.com/r/Qwen_AI/comments/1vhtr3m/wth_spent_my_week_quota_with_10m_token_for_qwen/", period: "August 6, 2026", note: "a full 2,500-credit Lite week with only the first day's tokens readable, so a floor; assumes no night discount",
+    ...QWEN_38_MAX,
+    apiUsd: 3.884281,
+    usedShare: 2_500 / STANDARD_CREDITS,
+    atLeast: true,
+    tokens: { cached: 6_974_483, input: 911_543, output: 52_929 },
+    by: "u/Weak_Lock_4076",
+    source: "https://www.reddit.com/r/Qwen_AI/comments/1vhtr3m/wth_spent_my_week_quota_with_10m_token_for_qwen/",
+    period: "August 6, 2026",
+    note: "a full 2,500-credit Lite week with only the first day's tokens readable, so a floor; assumes no night discount",
   },
 ];
 
 export const PLAN_USAGE_CONTEXT: PlanUsageContext[] = [
   {
-    ...QWEN_STANDARD, modelId: "qwen-4-max", by: "mamaruo", source: "https://github.com/Fei2411/real-api-pricing/issues/240",
+    ...QWEN_STANDARD,
+    modelId: "qwen-4-max",
+    by: "mamaruo",
+    source: "https://github.com/Fei2411/real-api-pricing/issues/240",
     note: "Not counted: mamaruo's Qwen4-Max-Preview usage works out to 3.89 times the fee at Standard's credits per dollar. It is a discounted preview on the China site, priced here at Qwen4-Max's API rates, and it retires November 25, 2026.",
   },
 ];
 
-export interface PlanUsageEstimate { modelId: string; label: string; plan: string; feeUsd: number; ratio: number; listPrice: PlanUsageSample["listPrice"]; source: string; checked: string; preliminary: PlanCaveat }
+export interface PlanUsageEstimate {
+  modelId: string;
+  label: string;
+  plan: string;
+  feeUsd: number;
+  ratio: number;
+  listPrice: PlanUsageSample["listPrice"];
+  source: string;
+  checked: string;
+  preliminary: PlanCaveat;
+}
 
 const times = (n: number) => `${n.toFixed(1)} times`;
 /** One estimate per model and plan: the median person's API value for a full allowance, as a share paid of it. */
-export function planUsageEstimates(samples: PlanUsageSample[] = PLAN_USAGE_SAMPLES, context: PlanUsageContext[] = PLAN_USAGE_CONTEXT): PlanUsageEstimate[] {
-  const groups = new Map<string, PlanUsageSample[]>(), key = (s: { modelId: string; plan: string }) => `${s.modelId}|${s.plan}`;
-  for (const s of samples) if (s.apiUsd > 0 && s.usedShare > 0 && s.feeUsd > 0) (groups.get(key(s)) ?? groups.set(key(s), []).get(key(s))!).push(s);
+export function planUsageEstimates(
+  samples: PlanUsageSample[] = PLAN_USAGE_SAMPLES,
+  context: PlanUsageContext[] = PLAN_USAGE_CONTEXT,
+): PlanUsageEstimate[] {
+  const groups = new Map<string, PlanUsageSample[]>(),
+    key = (s: { modelId: string; plan: string }) => `${s.modelId}|${s.plan}`;
+  for (const s of samples)
+    if (s.apiUsd > 0 && s.usedShare > 0 && s.feeUsd > 0)
+      (groups.get(key(s)) ?? groups.set(key(s), []).get(key(s))!).push(s);
   return [...groups.values()].map((list) => {
-    const value = (s: PlanUsageSample) => s.apiUsd / s.usedShare / s.feeUsd, multiples = list.map(value).sort((a, b) => a - b), mid = multiples.length >> 1, multiple = multiples.length % 2 ? multiples[mid] : (multiples[mid - 1] + multiples[mid]) / 2;
-    const first = list[0], people = [...new Set(list.map((s) => s.by))], who = people.join(", "), n = people.length, latest = list.map((s) => s.checked).sort().at(-1)!, caveat = [...new Set(list.flatMap((s) => s.caveat ?? []))].join(" "), related = context.filter((c) => key(c) === key(first));
+    const value = (s: PlanUsageSample) => s.apiUsd / s.usedShare / s.feeUsd,
+      multiples = list.map(value).sort((a, b) => a - b),
+      mid = multiples.length >> 1,
+      multiple = multiples.length % 2 ? multiples[mid] : (multiples[mid - 1] + multiples[mid]) / 2;
+    const first = list[0],
+      people = [...new Set(list.map((s) => s.by))],
+      who = people.join(", "),
+      n = people.length,
+      latest = list
+        .map((s) => s.checked)
+        .sort()
+        .at(-1)!,
+      caveat = [...new Set(list.flatMap((s) => s.caveat ?? []))].join(" "),
+      related = context.filter((c) => key(c) === key(first));
     const source = first.source ?? "";
     const base = `From ${n === 1 ? "one user's" : `${n} users'`} data (${who})`;
-    const about = list.map((s) => `${s.by}: ${s.atLeast ? "at least " : ""}${times(value(s))}, ${s.period}${s.note ? ` (${s.note})` : ""}`).join("; ");
+    const about = list
+      .map(
+        (s) => `${s.by}: ${s.atLeast ? "at least " : ""}${times(value(s))}, ${s.period}${s.note ? ` (${s.note})` : ""}`,
+      )
+      .join("; ");
     return {
-      modelId: first.modelId, label: first.label, plan: first.plan, feeUsd: first.feeUsd, ratio: 1 / multiple, listPrice: first.listPrice, source, checked: latest,
+      modelId: first.modelId,
+      label: first.label,
+      plan: first.plan,
+      feeUsd: first.feeUsd,
+      ratio: 1 / multiple,
+      listPrice: first.listPrice,
+      source,
+      checked: latest,
       preliminary: {
-        label: `Preliminary, ${n} user${n === 1 ? "" : "s"}`, short: caveat ? `${base}. ${caveat} Pending larger-scale data.` : `${base}, pending larger-scale data.`,
+        label: `Preliminary, ${n} user${n === 1 ? "" : "s"}`,
+        short: caveat ? `${base}. ${caveat} Pending larger-scale data.` : `${base}, pending larger-scale data.`,
         note: `${times(multiple)} the fee in API value${n > 1 ? `, the median of ${n} users` : ""}. ${about}. Results depend on each person's cache use.${related.length ? ` ${related.map((c) => c.note).join(" ")}` : ""}`,
-        credit: who, ...(source ? { source } : {}), samples: n, sources: [...list.map((s) => ({ by: s.by, ...(s.source ? { url: s.source } : {}), counted: true })), ...related.map((c) => ({ by: c.by, url: c.source, counted: false }))],
+        credit: who,
+        ...(source ? { source } : {}),
+        samples: n,
+        sources: [
+          ...list.map((s) => ({ by: s.by, ...(s.source ? { url: s.source } : {}), counted: true })),
+          ...related.map((c) => ({ by: c.by, url: c.source, counted: false })),
+        ],
       },
     };
   });
@@ -158,18 +247,43 @@ export const PLAN_CHANGES: PlanChange[] = [
   // OpenAI's GPT-6.2 billing mistake (Tibo, https://x.com/thsottiaux/status/2125784147889393806, 2026-11-26 02:50 UTC): Astra and Sol were under-counted on ChatGPT plans from launch;
   // since the fix the same work reaches the limits 40% faster on Astra and 25% faster on Sol. A Real API Pricing point measured before the
   // fix gets that factor on its token price. A measurement whose range ends on or after the 26th is taken as is.
-  ...(["chatgpt_go", "chatgpt_plus", "chatgpt_pro_10x", "chatgpt_pro_20x", "chatgpt_pro_500", "chatgpt_business"] as const).flatMap((planId): PlanChange[] =>
-    ([["astra", "Astra", 1.4, 40], ["sol", "Sol", 1.25, 25]] as const).map(([slug, name, factor, pct]): PlanChange => ({
-      planId, plan: "", factor, until: "2026-11-26", models: new RegExp(`^gpt-6\\.2-${slug}$`), source: "https://x.com/thsottiaux/status/2125784147889393806",
-      caveat: { label: "Corrected", short: `Measured before OpenAI fixed a launch billing mistake that under-counted GPT-6.2 ${name} usage; divided by ${factor} to today's billing.`, note: `OpenAI under-counted GPT-6.2 ${name} usage on ChatGPT plans from launch (17 November 2026) until 26 November; since the fix the same work reaches the limits ${pct}% faster (Tibo, https://x.com/thsottiaux/status/2125784147889393806), so a measurement from before it is divided by ${factor}.`, source: "https://x.com/thsottiaux/status/2125784147889393806" },
+  ...(
+    ["chatgpt_go", "chatgpt_plus", "chatgpt_pro_10x", "chatgpt_pro_20x", "chatgpt_pro_500", "chatgpt_business"] as const
+  ).flatMap((planId): PlanChange[] =>
+    (
+      [
+        ["astra", "Astra", 1.4, 40],
+        ["sol", "Sol", 1.25, 25],
+      ] as const
+    ).map(([slug, name, factor, pct]): PlanChange => ({
+      planId,
+      plan: "",
+      factor,
+      until: "2026-11-26",
+      models: new RegExp(`^gpt-6\\.2-${slug}$`),
+      source: "https://x.com/thsottiaux/status/2125784147889393806",
+      caveat: {
+        label: "Corrected",
+        short: `Measured before OpenAI fixed a launch billing mistake that under-counted GPT-6.2 ${name} usage; divided by ${factor} to today's billing.`,
+        note: `OpenAI under-counted GPT-6.2 ${name} usage on ChatGPT plans from launch (17 November 2026) until 26 November; since the fix the same work reaches the limits ${pct}% faster (Tibo, https://x.com/thsottiaux/status/2125784147889393806), so a measurement from before it is divided by ${factor}.`,
+        source: "https://x.com/thsottiaux/status/2125784147889393806",
+      },
       note: "GPT-6.2 billing fix, 26 November 2026.",
-    }))),
+    })),
+  ),
   {
-    planId: "chatgpt_pro_5x", plan: "ChatGPT Pro 10x", factor: 0.5, until: "2026-10-29", source: "https://help.openai.com/en/articles/9793128-what-is-chatgpt-pro",
+    planId: "chatgpt_pro_5x",
+    plan: "ChatGPT Pro 10x",
+    factor: 0.5,
+    until: "2026-10-29",
+    source: "https://help.openai.com/en/articles/9793128-what-is-chatgpt-pro",
     note: "OpenAI doubled Pro 100's Work and Codex allowance on 29 October 2026: 5× to 10× Plus. The Pro 200 cut announced on 29 September was canceled the same day, so Pro 200 keeps the 20× allowance Real API Pricing measured.",
   },
   {
-    planId: "claude_max_20x", plan: "Claude Ultra", factor: 1, source: "https://support.claude.com/en/articles/17728952-what-is-the-ultra-plan",
+    planId: "claude_max_20x",
+    plan: "Claude Ultra",
+    factor: 1,
+    source: "https://support.claude.com/en/articles/17728952-what-is-the-ultra-plan",
     note: "Anthropic renamed Max 20x to Ultra at the same $200, moving subscribers over with no price change. Its weekly allowance is 10 times Pro's, in line with the 10.33 times Real API Pricing measured under the old name, so the measurements stand.",
   },
 ];
@@ -180,7 +294,17 @@ export const PLAN_CHANGES: PlanChange[] = [
  * (cursor.com/docs/models-and-pricing, read 2026-11-04). Moonshot: "Andante, Moderato, Allegretto, and Allegro are legacy plans" (kimi.com/en/help/membership/membership-pricing, read 2026-11-05).
  */
 // SuperGrok (Lite, $30, Plus, Heavy) gave way to the X Subscription on 2026-10-12 for new customers (BUDGET_PLANS below). "supergrok::" so the prefix does not match the other SuperGrok ids.
-export const LEGACY_PLANS = ["cursor_", "kimi_andante", "kimi_moderato", "kimi_allegretto", "kimi_allegro", "supergrok::", "supergrok_lite", "supergrok_plus", "supergrok_heavy"];
+export const LEGACY_PLANS = [
+  "cursor_",
+  "kimi_andante",
+  "kimi_moderato",
+  "kimi_allegretto",
+  "kimi_allegro",
+  "supergrok::",
+  "supergrok_lite",
+  "supergrok_plus",
+  "supergrok_heavy",
+];
 
 /** API list prices (USD per 1M) of models Real API Pricing gives none for, used only to move a plan's token price from one workload to another. */
 export const LIST_PRICES: Record<string, { cached: number; input: number; output: number }> = {
@@ -193,10 +317,26 @@ export const LIST_PRICES: Record<string, { cached: number; input: number; output
  * A plan's share of API price uses this until `until`; then the row falls back on its own. Artificial Analysis' measured costs stay priced
  * at its own list, so the engine prices those at the plan's token price either way (`aaCostRatio` in `src/data/subscription.ts`).
  */
-export interface ListPriceUntil { model: string; until: string; cached: number; input: number; output: number; source: string; checked: string }
+export interface ListPriceUntil {
+  model: string;
+  until: string;
+  cached: number;
+  input: number;
+  output: number;
+  source: string;
+  checked: string;
+}
 export const LIST_PRICES_UNTIL: ListPriceUntil[] = [
   // "$2.00 through November 30, 2026", "$4.00 starting December 1, 2026"; output $10 then $20; caching $0.10 then $0.20.
-  { model: "gemini-4-argon", until: "2026-12-01T00:00:00Z", cached: 0.1, input: 2, output: 10, source: "https://aistudio.google.com/docs/pricing", checked: "2026-11-05" },
+  {
+    model: "gemini-4-argon",
+    until: "2026-12-01T00:00:00Z",
+    cached: 0.1,
+    input: 2,
+    output: 10,
+    source: "https://aistudio.google.com/docs/pricing",
+    checked: "2026-11-05",
+  },
 ];
 
 /**
@@ -219,11 +359,35 @@ export interface PlanMultiple {
 }
 
 export const PLAN_MULTIPLES: PlanMultiple[] = [
-  { base: "chatgpt_plus", planId: "chatgpt_pro_5x", plan: "ChatGPT Pro 10x", feeUsd: 100, multiple: 10, source: "https://help.openai.com/en/articles/9793128-what-is-chatgpt-pro", checked: "2026-10-29" },
-  { base: "chatgpt_plus", planId: "chatgpt_pro_20x", plan: "ChatGPT Pro 20x", feeUsd: 200, multiple: 20, source: "https://help.openai.com/en/articles/9793128-what-is-chatgpt-pro", checked: "2026-10-29" },
+  {
+    base: "chatgpt_plus",
+    planId: "chatgpt_pro_5x",
+    plan: "ChatGPT Pro 10x",
+    feeUsd: 100,
+    multiple: 10,
+    source: "https://help.openai.com/en/articles/9793128-what-is-chatgpt-pro",
+    checked: "2026-10-29",
+  },
+  {
+    base: "chatgpt_plus",
+    planId: "chatgpt_pro_20x",
+    plan: "ChatGPT Pro 20x",
+    feeUsd: 200,
+    multiple: 20,
+    source: "https://help.openai.com/en/articles/9793128-what-is-chatgpt-pro",
+    checked: "2026-10-29",
+  },
   // Launched 29 September 2026 at 25 times Plus; OpenAI doubled Pro 100 and Pro 500 on 29 October ("twice their previous Work and Codex allowance"), so 50 times. OpenAI states neither the launch figure nor 50 on the current page: 50 is that arithmetic.
   // The only self-serve plan with Ultrafast, which is why it is listed. It competes for the default price like any other plan.
-  { base: "chatgpt_plus", planId: "chatgpt_pro_500", plan: "ChatGPT Pro 500", feeUsd: 500, multiple: 50, source: "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers", checked: "2026-11-05" },
+  {
+    base: "chatgpt_plus",
+    planId: "chatgpt_pro_500",
+    plan: "ChatGPT Pro 500",
+    feeUsd: 500,
+    multiple: 50,
+    source: "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers",
+    checked: "2026-11-05",
+  },
 ];
 
 /**
@@ -264,9 +428,15 @@ export interface BudgetPlan {
   models: BudgetModel[];
 }
 
-export interface BudgetRates { input: number; cached?: number; output: number }
+export interface BudgetRates {
+  input: number;
+  cached?: number;
+  output: number;
+}
 export interface BudgetModel extends BudgetRates {
-  model: string; display: string; vendor: string;
+  model: string;
+  display: string;
+  vendor: string;
   /** The figure for this model rests on something the seller does not publish: shown wherever it appears. */
   preliminary?: PlanCaveat;
   list?: { input: number; cached: number; output: number };
@@ -279,11 +449,32 @@ export interface BudgetModel extends BudgetRates {
 const HY4_LIST = { input: 0.834, cached: 0.042, output: 2.501 };
 const HY4_CREDITS = { input: 130.313, cached: 6.563, output: 390.781 };
 const tencentTokenPlan = (tier: string, feeUsd: number, credits: number): BudgetPlan => ({
-  planId: `tencent_token_plan_${tier.toLowerCase()}`, plan: `Tencent Token Plan ${tier}`, channel: "Tencent", feeUsd, budgetUsd: credits, confidence: "medium", source: "https://intl.cloud.tencent.com/document/product/1300/81315", checked: "2026-11-04",
+  planId: `tencent_token_plan_${tier.toLowerCase()}`,
+  plan: `Tencent Token Plan ${tier}`,
+  channel: "Tencent",
+  feeUsd,
+  budgetUsd: credits,
+  confidence: "medium",
+  source: "https://intl.cloud.tencent.com/document/product/1300/81315",
+  checked: "2026-11-04",
   note: `${credits.toLocaleString("en-US")} credits a month, no rollover, spent at Tencent's credit rates per 1M tokens (intl.cloud.tencent.com/ind/document/product/1300/81316): 130.313 input, 390.781 output, 6.563 cached, about list price. Promotional rates apply until 12:00 Beijing time on 17 November 2026 for Hy4 (33, 98, 2) and 30 November for Hy4 preview (105, 215, 5).`,
   models: [
-    { model: "hy4", display: "Hy4", vendor: "Tencent", ...HY4_CREDITS, list: HY4_LIST, promo: { until: "2026-11-17T04:00:00Z", input: 33, cached: 2, output: 98 } },
-    { model: "hy4-preview", display: "Hy4 preview", vendor: "Tencent", ...HY4_CREDITS, list: HY4_LIST, promo: { until: "2026-11-30T04:00:00Z", input: 105, cached: 5, output: 215 } },
+    {
+      model: "hy4",
+      display: "Hy4",
+      vendor: "Tencent",
+      ...HY4_CREDITS,
+      list: HY4_LIST,
+      promo: { until: "2026-11-17T04:00:00Z", input: 33, cached: 2, output: 98 },
+    },
+    {
+      model: "hy4-preview",
+      display: "Hy4 preview",
+      vendor: "Tencent",
+      ...HY4_CREDITS,
+      list: HY4_LIST,
+      promo: { until: "2026-11-30T04:00:00Z", input: 105, cached: 5, output: 215 },
+    },
   ],
 });
 
@@ -313,8 +504,21 @@ const G63_ASTRA_CAVEAT: PlanCaveat = {
  * come out well under Premium times 15/4 and 50/4; each is one subscriber's reading, so they are low confidence. These replaced SuperGrok-scaled guesses on 2026-12-07.
  */
 const GROK_LIST = { input: 2, cached: 0.5, output: 6 };
-const xSubscription = (tier: string, feeUsd: number, budgetUsd: number, confidence: BudgetPlan["confidence"], how: string): BudgetPlan => ({
-  planId: `xai_x_${tier.toLowerCase()}`, plan: `X ${tier}`, channel: "SpaceXAI", feeUsd, budgetUsd, confidence, source: "https://docs.grok.com/build/agents-window/models-and-pricing", checked: "2026-12-07",
+const xSubscription = (
+  tier: string,
+  feeUsd: number,
+  budgetUsd: number,
+  confidence: BudgetPlan["confidence"],
+  how: string,
+): BudgetPlan => ({
+  planId: `xai_x_${tier.toLowerCase()}`,
+  plan: `X ${tier}`,
+  channel: "SpaceXAI",
+  feeUsd,
+  budgetUsd,
+  confidence,
+  source: "https://docs.grok.com/build/agents-window/models-and-pricing",
+  checked: "2026-12-07",
   note: `About $${Math.round(budgetUsd).toLocaleString("en-US")} a month of Grok at xAI's API rates: ${how} xAI publishes only the tiers' multiples of Plus and meters the pool at each model's API price.`,
   models: [
     { model: "grok-4.7", display: "Grok 4.7", vendor: "SpaceXAI", ...GROK_LIST },
@@ -325,43 +529,134 @@ const xSubscription = (tier: string, feeUsd: number, budgetUsd: number, confiden
 const X_PREMIUM_BUDGET = (679 + 885) / 2;
 
 export const BUDGET_PLANS: BudgetPlan[] = [
-  xSubscription("Plus", 8, X_PREMIUM_BUDGET / 4, "low", "a quarter of Premium's measured pool, by xAI's 1x and 4x multiples."),
-  xSubscription("Premium", 30, X_PREMIUM_BUDGET, "medium", "one subscriber's full weekly pool over four weeks, from usage exports (forum.cursor.com/t/174450/696)."),
-  xSubscription("Super", 100, (1508 + 1966) / 2, "low", "one subscriber's 62.2M tokens for 10% of the week (forum.cursor.com/t/176909/266)."),
-  xSubscription("Ultra", 200, 3460, "low", "one subscriber's 43.5M tokens for 3% of the week (forum.cursor.com/t/175736/15)."),
-  tencentTokenPlan("Lite", 7, 1000), tencentTokenPlan("Standard", 17, 2600), tencentTokenPlan("Pro", 51, 7900), tencentTokenPlan("Max", 103, 15900),
+  xSubscription(
+    "Plus",
+    8,
+    X_PREMIUM_BUDGET / 4,
+    "low",
+    "a quarter of Premium's measured pool, by xAI's 1x and 4x multiples.",
+  ),
+  xSubscription(
+    "Premium",
+    30,
+    X_PREMIUM_BUDGET,
+    "medium",
+    "one subscriber's full weekly pool over four weeks, from usage exports (forum.cursor.com/t/174450/696).",
+  ),
+  xSubscription(
+    "Super",
+    100,
+    (1508 + 1966) / 2,
+    "low",
+    "one subscriber's 62.2M tokens for 10% of the week (forum.cursor.com/t/176909/266).",
+  ),
+  xSubscription(
+    "Ultra",
+    200,
+    3460,
+    "low",
+    "one subscriber's 43.5M tokens for 3% of the week (forum.cursor.com/t/175736/15).",
+  ),
+  tencentTokenPlan("Lite", 7, 1000),
+  tencentTokenPlan("Standard", 17, 2600),
+  tencentTokenPlan("Pro", 51, 7900),
+  tencentTokenPlan("Max", 103, 15900),
   {
-    planId: "mistral_vibe_pro", plan: "Mistral Vibe Pro", channel: "Mistral", feeUsd: 14.99, budgetUsd: 300 + 15, confidence: "medium", source: "https://mistral.ai/pricing", checked: "2026-11-04",
+    planId: "mistral_vibe_pro",
+    plan: "Mistral Vibe Pro",
+    channel: "Mistral",
+    feeUsd: 14.99,
+    budgetUsd: 300 + 15,
+    confidence: "medium",
+    source: "https://mistral.ai/pricing",
+    checked: "2026-11-04",
     note: "$300 a month of Vibe usage at Mistral's API rates, the budget a Pro account shows (Mistral does not publish it; reported by SSHCodes on X, 29 October 2026), plus the $15 of API credits the pricing page lists for Pro ($25.50 is the student plan), spendable on the same models. Rates from docs.mistral.ai/models.",
     models: [
       { model: "mistral-medium-3.5", display: "Mistral Medium 3.5", vendor: "Mistral", input: 1.5, output: 7.5 },
-      { model: "mistral-large-4", display: "Mistral Large 4", vendor: "Mistral", input: 0.7, cached: 0.07, output: 2.1 },
+      {
+        model: "mistral-large-4",
+        display: "Mistral Large 4",
+        vendor: "Mistral",
+        input: 0.7,
+        cached: 0.07,
+        output: 2.1,
+      },
       { model: "mistral-large-3", display: "Mistral Large 3", vendor: "Mistral", input: 0.5, output: 1.5 },
       { model: "mistral-small-4", display: "Mistral Small 4", vendor: "Mistral", input: 0.15, output: 0.6 },
       { model: "glm-5.3", display: "GLM 5.3", vendor: "Zhipu", input: 1.4, cached: 0.14, output: 4.4 },
       { model: "glm-5.2", display: "GLM 5.2", vendor: "Zhipu", input: 1.4, cached: 0.14, output: 4.4 },
       { model: "glm-5.3-flash", display: "GLM 5.3 Flash", vendor: "Zhipu", input: 0.15, cached: 0.03, output: 0.5 },
       {
-        model: "deepseek-v4.1-flash-1017", display: "DeepSeek V4.1 Flash 1017", vendor: "DeepSeek", input: 0.3, cached: 0.007, output: 1.2,
+        model: "deepseek-v4.1-flash-1017",
+        display: "DeepSeek V4.1 Flash 1017",
+        vendor: "DeepSeek",
+        input: 0.3,
+        cached: 0.007,
+        output: 1.2,
         preliminary: {
-          label: "Preliminary", short: "Mistral does not publish the $300 Vibe budget (two reports on X), and DeepSeek on Vibe may hit the cache less often than DeepSeek's own API, which buys fewer tokens. Pending a measurement.",
+          label: "Preliminary",
+          short:
+            "Mistral does not publish the $300 Vibe budget (two reports on X), and DeepSeek on Vibe may hit the cache less often than DeepSeek's own API, which buys fewer tokens. Pending a measurement.",
           note: "$300 a month of Vibe usage plus $15 of API credits, at Mistral's rates for DeepSeek V4.1 Flash 1017. The budget is what Pro accounts show, not a published figure: SSHCodes (29 October 2026) and @yuhasbeentaken (19 November 2026), who warns that cache hit rates on Vibe can be much worse than on DeepSeek's own API. The standard workload assumes 97% cache reads; fewer hits spend the budget faster.",
-          sources: [{ by: "SSHCodes", counted: true }, { by: "@yuhasbeentaken", url: "https://x.com/yuhasbeentaken/status/2123398659093995885", counted: true }],
+          sources: [
+            { by: "SSHCodes", counted: true },
+            { by: "@yuhasbeentaken", url: "https://x.com/yuhasbeentaken/status/2123398659093995885", counted: true },
+          ],
         },
       },
     ],
   },
   // DeepRelay sells DeepSeek V4.1 Flash 1017 (and Kimi K3, GLM 5.3 and GLM 5.3 Flash at usage factors, not listed here) as token
   // allowances, input and output capped apart. Cached input counts as input. Checked on deeprelay.ai/pricing, 2026-11-19.
-  ...([["Base", 0.99, 1], ["Plus", 4.99, 5]] as const).map(([tier, feeUsd, n]): BudgetPlan => ({
-    planId: `deeprelay_${tier.toLowerCase()}`, plan: `DeepRelay ${tier}`, channel: "DeepRelay", feeUsd, budgetUsd: 500 * n, outputBudget: 50 * n, confidence: "medium", source: "https://deeprelay.ai/pricing", checked: "2026-11-19",
+  ...(
+    [
+      ["Base", 0.99, 1],
+      ["Plus", 4.99, 5],
+    ] as const
+  ).map(([tier, feeUsd, n]): BudgetPlan => ({
+    planId: `deeprelay_${tier.toLowerCase()}`,
+    plan: `DeepRelay ${tier}`,
+    channel: "DeepRelay",
+    feeUsd,
+    budgetUsd: 500 * n,
+    outputBudget: 50 * n,
+    confidence: "medium",
+    source: "https://deeprelay.ai/pricing",
+    checked: "2026-11-19",
     note: `${500 * n}M input and ${50 * n}M output tokens a month (${125 * n}M and ${12.5 * n}M per rolling 7 days, which a month's use stays under), from deeprelay.ai/pricing. Cached input counts as input at the model's usage factor (1 for DeepSeek V4.1 Flash 1017), so on the standard workload, 97% cache reads, the input cap runs out first. Past a cap calls continue at pay-as-you-go rates. Budgets and rates here are in millions of tokens.`,
-    models: [{ model: "deepseek-v4.1-flash-1017", display: "DeepSeek V4.1 Flash 1017", vendor: "DeepSeek", input: 1, cached: 1, output: 1 }],
+    models: [
+      {
+        model: "deepseek-v4.1-flash-1017",
+        display: "DeepSeek V4.1 Flash 1017",
+        vendor: "DeepSeek",
+        input: 1,
+        cached: 1,
+        output: 1,
+      },
+    ],
   })),
   {
-    planId: "command_code_max", plan: "Command Code Max 10×", channel: "Command Code", feeUsd: 100, budgetUsd: 150, confidence: "medium", source: "https://commandcode.ai/pricing", checked: "2026-10-14", exactIds: true,
+    planId: "command_code_max",
+    plan: "Command Code Max 10×",
+    channel: "Command Code",
+    feeUsd: 100,
+    budgetUsd: 150,
+    confidence: "medium",
+    source: "https://commandcode.ai/pricing",
+    checked: "2026-10-14",
+    exactIds: true,
     note: "Max includes $150 of credits, charged at the model's API rate with no markup.",
-    models: [{ model: "muse-wonder", display: "Muse Wonder", vendor: "Meta", input: 4, cached: 0.2, output: 20, list: { input: 4, cached: 0.2, output: 20 } }],
+    models: [
+      {
+        model: "muse-wonder",
+        display: "Muse Wonder",
+        vendor: "Meta",
+        input: 4,
+        cached: 0.2,
+        output: 20,
+        list: { input: 4, cached: 0.2, output: 20 },
+      },
+    ],
   },
   devinMax(),
   chatgptPlusAstra(),
@@ -374,13 +669,33 @@ export const BUDGET_PLANS: BudgetPlan[] = [
  * Budgets and rates here are in percent of Pro 10x's weekly limit, 4 weeks a month; Plus is a tenth of Pro 10x by OpenAI's multiples.
  */
 function chatgptPlusAstra(): BudgetPlan {
-  const rates = (perPercent: number) => ({ list: ASTRA_LIST, input: ASTRA_LIST.input / perPercent, cached: ASTRA_LIST.cached / perPercent, output: ASTRA_LIST.output / perPercent });
+  const rates = (perPercent: number) => ({
+    list: ASTRA_LIST,
+    input: ASTRA_LIST.input / perPercent,
+    cached: ASTRA_LIST.cached / perPercent,
+    output: ASTRA_LIST.output / perPercent,
+  });
   return {
-    planId: "chatgpt_plus", plan: "ChatGPT Plus", channel: "OpenAI", feeUsd: 20, budgetUsd: 100 * 4 / 10, confidence: "medium", source: "https://developers.openai.com/codex/pricing", checked: "2026-11-27", supersedes: true, exactIds: true,
+    planId: "chatgpt_plus",
+    plan: "ChatGPT Plus",
+    channel: "OpenAI",
+    feeUsd: 20,
+    budgetUsd: (100 * 4) / 10,
+    confidence: "medium",
+    source: "https://developers.openai.com/codex/pricing",
+    checked: "2026-11-27",
+    supersedes: true,
+    exactIds: true,
     note: `Measured for Priors on 27 November 2026, after OpenAI fixed GPT-6.2's launch billing (26 November): on a ChatGPT Pro 10x account, one percent of the weekly limit took $${G62_ASTRA_PER_PERCENT.toFixed(2)} of GPT-6.2 Astra at API prices. Plus has a tenth of that allowance. Four weeks a month. Good to about 5%.`,
     models: [
       { model: "gpt-6.2-astra", display: "GPT 6.2 Astra", vendor: "OpenAI", ...rates(G62_ASTRA_PER_PERCENT) },
-      { model: "gpt-6.3-astra", display: "GPT 6.3 Astra", vendor: "OpenAI", ...rates(3 * G62_ASTRA_PER_PERCENT), preliminary: G63_ASTRA_CAVEAT },
+      {
+        model: "gpt-6.3-astra",
+        display: "GPT 6.3 Astra",
+        vendor: "OpenAI",
+        ...rates(3 * G62_ASTRA_PER_PERCENT),
+        preliminary: G63_ASTRA_CAVEAT,
+      },
     ],
   };
 }
@@ -403,15 +718,33 @@ function devinMax(): BudgetPlan {
     ["claude-haiku-5.5", "Claude Haiku 5.5", "Anthropic", { input: 0.1, cached: 0.01, output: 0.5 }, 0.99, 1.15],
     ["gemini-4-neon", "Gemini 4 Neon", "Google", { input: 3, cached: 0.15, output: 15 }, 0.93, 1.08],
     ["muse-wonder", "Muse Wonder", "Meta", { input: 4, cached: 0.2, output: 20 }, 0.85, 1.04],
-    ["gpt-6.2-astra", "GPT-6.2 Astra", "OpenAI", { input: 8, cached: 0.4, output: 40 }, 0.70, 1.16],
+    ["gpt-6.2-astra", "GPT-6.2 Astra", "OpenAI", { input: 8, cached: 0.4, output: 40 }, 0.7, 1.16],
     ["gpt-6.1-terra", "GPT-6.1 Terra", "OpenAI", { input: 1, cached: 0.05, output: 5 }, 0.86, 1.29],
   ];
   return {
-    planId: "devin_max", plan: "Devin Max", channel: "Cognition", feeUsd: 200, budgetUsd: 100 * 4.35, confidence: "medium", source: "https://devin.ai/pricing", checked: "2026-11-23", supersedes: true, listOnly: true,
+    planId: "devin_max",
+    plan: "Devin Max",
+    channel: "Cognition",
+    feeUsd: 200,
+    budgetUsd: 100 * 4.35,
+    confidence: "medium",
+    source: "https://devin.ai/pricing",
+    checked: "2026-11-23",
+    supersedes: true,
+    listOnly: true,
     note: "A weekly quota, no daily cap, measured for Priors on 23 November 2026: dollars of Devin's listed API price per percent of the weekly quota, per model, at its lowest effort, on prompts that were mostly cache writes (counted at the input price) with almost no output. Output is assumed to count at the same share of list price as input. Each model saw one or two one-percent drops, so each figure is good to about 15%. DeepSeek V4.1 Flash dropped once in 14 runs, too few to measure, and is left out. GPT-6.1 Terra was measured the same day, after a first pass that skipped it. Claude Opus 5.6 was measured on 29 December 2026 on long sessions that were 97% cache reads, over nine one-percent drops, and is good to about 5%. Budgets and rates here are in percent of the weekly quota.",
     models: rows.map(([model, display, vendor, list, lo, hi]) => {
       const perPercent = (lo + hi) / 2;
-      return { model, display, vendor, list, input: list.input / perPercent, cached: list.cached / perPercent, output: list.output / perPercent, ...(model === "claude-opus-5.6" ? { checked: "2026-12-29" } : {}) };
+      return {
+        model,
+        display,
+        vendor,
+        list,
+        input: list.input / perPercent,
+        cached: list.cached / perPercent,
+        output: list.output / perPercent,
+        ...(model === "claude-opus-5.6" ? { checked: "2026-12-29" } : {}),
+      };
     }),
   };
 }

@@ -18,7 +18,11 @@ describe("Human Intelligence Index", () => {
     expect(row("gpt-6.2-astra")?.note).toMatch(/5,125 votes/);
   });
   it("resolves the site's model ids; codenames in testing match nothing", () => {
-    for (const [label, id] of [["claude-fable-5-2", "claude-fable-5.2"], ["gemini-4-carbon", "gemini-4-carbon"], ["kimi-k3.1-pro", "kimi-k3.1"]]) {
+    for (const [label, id] of [
+      ["claude-fable-5-2", "claude-fable-5.2"],
+      ["gemini-4-carbon", "gemini-4-carbon"],
+      ["kimi-k3.1-pro", "kimi-k3.1"],
+    ]) {
       const n = normalizeLabel(label);
       expect(n.ok && n.modelId).toBe(id);
     }

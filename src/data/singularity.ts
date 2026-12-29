@@ -12,5 +12,9 @@ export const hasSingularity = (s: Pick<Snapshot, "benchmarks">) => s.benchmarks.
 
 /** Only the standalone, published index uses SI units. Mixed scores use Priors' usual scale. */
 export function publishedSI(config: Pick<IndexConfig, "weights" | "scoring">): boolean {
-  return !config.scoring && config.weights[SI_ID] > 0 && Object.entries(config.weights).every(([k, w]) => k === SI_ID || !(w > 0));
+  return (
+    !config.scoring &&
+    config.weights[SI_ID] > 0 &&
+    Object.entries(config.weights).every(([k, w]) => k === SI_ID || !(w > 0))
+  );
 }
