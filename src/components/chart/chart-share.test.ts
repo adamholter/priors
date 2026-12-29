@@ -4,10 +4,17 @@ import { fingerprint, framedSvg, menuPlace, plotAction, toCsv } from "./chart-sh
 
 describe("toCsv", () => {
   it("takes columns from every row, in first-seen order, and leaves gaps empty", () => {
-    expect(toCsv([{ a: 1, b: "x" }, { a: 2, c: true }])).toBe("a,b,c\n1,x,\n2,,true");
+    expect(
+      toCsv([
+        { a: 1, b: "x" },
+        { a: 2, c: true },
+      ]),
+    ).toBe("a,b,c\n1,x,\n2,,true");
   });
   it("quotes commas, quotes and newlines, and writes null as empty", () => {
-    expect(toCsv([{ name: 'He said "hi", twice', note: "a\nb", none: null }])).toBe('name,note,none\n"He said ""hi"", twice","a\nb",');
+    expect(toCsv([{ name: 'He said "hi", twice', note: "a\nb", none: null }])).toBe(
+      'name,note,none\n"He said ""hi"", twice","a\nb",',
+    );
   });
 });
 
@@ -38,7 +45,9 @@ describe("framedSvg", () => {
     expect(out).toBe('<svg width="400" height="200" style="font-family: Inter"><text>hi</text></svg>');
   });
   it("frames the chart under its title when asked", () => {
-    const out = framedSvg({ name: "Cost", title: "Cost per task", frame: true, trim: false, getSvg: () => svg }, LIGHT_PALETTE) ?? "";
+    const out =
+      framedSvg({ name: "Cost", title: "Cost per task", frame: true, trim: false, getSvg: () => svg }, LIGHT_PALETTE) ??
+      "";
     expect(out).toContain("Cost per task");
     expect(out).toContain("mypriors.com");
   });

@@ -8,5 +8,6 @@ it("bounds saved and linked label sizes while preserving the existing default", 
   expect(labelScale(5)).toBe(3);
   expect(labelScale(2.5)).toBe(2.5);
   expect(linkedLabelScale(new URLSearchParams("ls=125"))).toBe(1.25);
-  for (const query of ["", "ls=", "ls=bad", "ls=Infinity"]) expect(linkedLabelScale(new URLSearchParams(query))).toBeUndefined();
+  for (const query of ["", "ls=", "ls=bad", "ls=Infinity"])
+    expect(linkedLabelScale(new URLSearchParams(query))).toBeUndefined();
 });

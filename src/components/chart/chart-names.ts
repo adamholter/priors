@@ -12,15 +12,25 @@ const listeners = new Set<() => void>();
 /** `fit` undefined: the chart has no count (a time axis names models without this layout). */
 export function reportChartNames(anchor: string, fit: number | undefined) {
   if (fits.get(anchor) === fit) return;
-  if (fit == null) fits.delete(anchor); else fits.set(anchor, fit);
+  if (fit == null) fits.delete(anchor);
+  else fits.set(anchor, fit);
   listeners.forEach((f) => f());
 }
 
-const subscribe = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
+const subscribe = (f: () => void) => {
+  listeners.add(f);
+  return () => {
+    listeners.delete(f);
+  };
+};
 
 /** How many names had room on the chart with this anchor ("All that fit"), once it has laid them out. */
 export function useChartNames(anchor: string | undefined): number | undefined {
-  return useSyncExternalStore(subscribe, () => (anchor ? fits.get(anchor) : undefined), () => undefined);
+  return useSyncExternalStore(
+    subscribe,
+    () => (anchor ? fits.get(anchor) : undefined),
+    () => undefined,
+  );
 }
 
 /** How many names the slider keeps at `share` (0 to 1) of the `fit` that had room. */

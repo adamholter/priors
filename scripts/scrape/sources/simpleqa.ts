@@ -36,11 +36,22 @@ const source: Source = {
       });
     }
     return {
-      benchmarks: [{
-        id: "simpleqa-verified", name: "SimpleQA Verified", shortName: "SimpleQA", sourceId: this.id, url: SITE,
-        description: "1,000 short fact-seeking questions with human-verified answer keys (DeepMind's relabeling of OpenAI's SimpleQA); accuracy on the verified set.",
-        unit: "percent", higherIsBetter: true, category: "reasoning", eligibleForDefault: true, defaultWeight: 5,
-      }],
+      benchmarks: [
+        {
+          id: "simpleqa-verified",
+          name: "SimpleQA Verified",
+          shortName: "SimpleQA",
+          sourceId: this.id,
+          url: SITE,
+          description:
+            "1,000 short fact-seeking questions with human-verified answer keys (DeepMind's relabeling of OpenAI's SimpleQA); accuracy on the verified set.",
+          unit: "percent",
+          higherIsBetter: true,
+          category: "reasoning",
+          eligibleForDefault: true,
+          defaultWeight: 5,
+        },
+      ],
       rows,
       raw: { "leaderboard.json": JSON.stringify(json) },
       notes: [`${rows.length} leaderboard rows from Kaggle API`],

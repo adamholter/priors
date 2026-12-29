@@ -7,5 +7,11 @@ import { openData } from "@/lib/open-data";
 export async function GET() {
   const [s, archive] = await Promise.all([loadSnapshot(), loadHistoryArchive().catch(() => null)]);
   if (!s) return NextResponse.json({ error: "no snapshot" }, { status: 503 });
-  return NextResponse.json(openData(s, archive), { headers: { "access-control-allow-origin": "*", "cache-control": "public, max-age=0, s-maxage=900, stale-while-revalidate=86400", ...DATA_TAG_HEADER } });
+  return NextResponse.json(openData(s, archive), {
+    headers: {
+      "access-control-allow-origin": "*",
+      "cache-control": "public, max-age=0, s-maxage=900, stale-while-revalidate=86400",
+      ...DATA_TAG_HEADER,
+    },
+  });
 }

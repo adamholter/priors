@@ -10,10 +10,27 @@ const SITE = "https://chessbench.org";
 const DATA = `${SITE}/data/leaderboard.json`;
 
 type Setup = {
-  name?: string; model?: string; effort?: string; rating?: number; deviation?: number; provisional?: boolean; qualified?: boolean;
-  games?: number; wins?: number; draws?: number; losses?: number; illegalRate?: number; avgCost?: number; avgOutputTokens?: number; status?: string; rank?: number;
+  name?: string;
+  model?: string;
+  effort?: string;
+  rating?: number;
+  deviation?: number;
+  provisional?: boolean;
+  qualified?: boolean;
+  games?: number;
+  wins?: number;
+  draws?: number;
+  losses?: number;
+  illegalRate?: number;
+  avgCost?: number;
+  avgOutputTokens?: number;
+  status?: string;
+  rank?: number;
 };
-export type ChessBenchData = { updatedAt?: string; models?: { slug?: string; name?: string; url?: string; setups?: Setup[] }[] };
+export type ChessBenchData = {
+  updatedAt?: string;
+  models?: { slug?: string; name?: string; url?: string; setups?: Setup[] }[];
+};
 
 export function parseChessBench(data: ChessBenchData): { rows: RawRow[]; lastUpdated?: string } {
   const rows: RawRow[] = [];
@@ -24,10 +41,24 @@ export function parseChessBench(data: ChessBenchData): { rows: RawRow[]; lastUpd
       if (!label) continue;
       const d = s.deviation;
       rows.push({
-        benchmarkId: "chessbench", modelLabel: label, effort: s.effort || undefined, value: s.rating, rank: s.rank,
-        sourceUrl: m.url || (m.slug ? `${SITE}/models/${m.slug}` : SITE), sourceModelId: s.model,
+        benchmarkId: "chessbench",
+        modelLabel: label,
+        effort: s.effort || undefined,
+        value: s.rating,
+        rank: s.rank,
+        sourceUrl: m.url || (m.slug ? `${SITE}/models/${m.slug}` : SITE),
+        sourceModelId: s.model,
         ci: typeof d === "number" ? [s.rating - 1.96 * d, s.rating + 1.96 * d] : undefined,
-        details: { ratingDeviation: d, games: s.games, wins: s.wins, draws: s.draws, losses: s.losses, illegalRatePct: s.illegalRate, avgCostPerGameUsd: s.avgCost, avgOutputTokensPerGame: s.avgOutputTokens },
+        details: {
+          ratingDeviation: d,
+          games: s.games,
+          wins: s.wins,
+          draws: s.draws,
+          losses: s.losses,
+          illegalRatePct: s.illegalRate,
+          avgCostPerGameUsd: s.avgCost,
+          avgOutputTokensPerGame: s.avgOutputTokens,
+        },
       });
     }
   }
@@ -43,11 +74,22 @@ const source: Source = {
     const { rows, lastUpdated } = parseChessBench(data);
     if (!rows.length) throw new Error("ChessBench: no qualified setups");
     return {
-      benchmarks: [{
-        id: "chessbench", name: "ChessBench", sourceId: this.id, url: SITE, lastUpdated,
-        description: "LLMs play rated chess games against each other, one rating per model and reasoning effort; the value is a Glicko-2 rating within this benchmark's pool, qualified setups only.",
-        unit: "elo" as const, higherIsBetter: true, category: "reasoning" as const, eligibleForDefault: false, defaultWeight: 0,
-      }],
+      benchmarks: [
+        {
+          id: "chessbench",
+          name: "ChessBench",
+          sourceId: this.id,
+          url: SITE,
+          lastUpdated,
+          description:
+            "LLMs play rated chess games against each other, one rating per model and reasoning effort; the value is a Glicko-2 rating within this benchmark's pool, qualified setups only.",
+          unit: "elo" as const,
+          higherIsBetter: true,
+          category: "reasoning" as const,
+          eligibleForDefault: false,
+          defaultWeight: 0,
+        },
+      ],
       rows,
       raw: { "leaderboard.json": JSON.stringify(data) },
       notes: [`${rows.length} qualified setups`],

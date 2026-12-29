@@ -5,7 +5,7 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
 # failures: a header that only wraps with sign-in off stayed red on CI for days).
 #   check job: npm run ci (also part of every Vercel build, so a red ci is a failed, billed deploy)
 #   e2e job:   npm run build, then npm run e2e (smoke + interactions against the production build)
-# Full mode, `npm run prepush:full`: tests, tsc-rs and eslint side by side with the history archive, next build and then the
+# Full mode, `npm run prepush:full`: tests, tsc-rs, eslint and the format check side by side with the history archive, next build and then the
 # browser checks (smoke and the interaction shards), so the build never waits for the tests and e2e starts the moment it is built.
 # Light mode, `npm run prepush:light` plus eslint on the changed files: for pushes that only touch the scrapers, ops scripts,
 # docs, benchmark descriptions, label rules or Vitest files (LIGHT below). Those cannot change a page except through data, which the build
@@ -70,19 +70,20 @@ while read -r _ local_sha remote_ref remote_sha; do
   start=$(date +%s)
   changed=$(git diff --name-only $range)
   if [ -z "${PRIORS_PUSH_FULL:-}" ] && ! printf '%s\n' "$changed" | grep -qvE "$LIGHT" && ! printf '%s\n' "$changed" | grep -qE "$BUILD"; then
-    echo "pre-push: light (only scrapers, ops, docs, descriptions, label rules or tests changed): tsc-rs, the tests of the changed files, eslint on them..." >&2
+    echo "pre-push: light (only scrapers, ops, docs, descriptions, label rules or tests changed): tsc-rs, formatting, the tests of the changed files, eslint on them..." >&2
     lintable=$(printf '%s\n' "$changed" | grep -E '^(src|scripts|convex)/.*\.(ts|tsx|mjs|mts)$' | while read -r f; do [ -f "$f" ] && echo "$f"; done)
     clean npm run prepush:light >>"$log" 2>&1 || fail "npm run prepush:light"
+    clean npx prettier --check --ignore-unknown $(printf '%s\n' "$changed" | while read -r f; do [ -f "$f" ] && echo "$f"; done) package.json >>"$log" 2>&1 || fail "formatting (run: npm run format)"
     # vitest related: every test that imports a changed file, directly or not (a changed test runs itself).
     if [ -n "$lintable" ]; then
       clean npx vitest related --run --passWithNoTests $lintable >>"$log" 2>&1 || fail "vitest related"
-      clean npx eslint $lintable >>"$log" 2>&1 || fail "eslint"
+      clean npx eslint --max-warnings 0 $lintable >>"$log" 2>&1 || fail "eslint"
     fi
   elif [ -n "${PRIORS_PUSH_SKIP_E2E:-}" ]; then
     echo "pre-push: npm run ci (skipping build and e2e: PRIORS_PUSH_SKIP_E2E)..." >&2
     clean npm run ci >>"$log" 2>&1 || fail "npm run ci"
   else
-    echo "pre-push: full: tests, tsc-rs, eslint beside the history archive, next build (Vercel's build) and then e2e..." >&2
+    echo "pre-push: full: tests, tsc-rs, eslint and formatting beside the history archive, next build (Vercel's build) and then e2e..." >&2
     clean npm run prepush:full >>"$log" 2>&1 || fail "npm run prepush:full"
   fi
   echo "pre-push: all CI checks passed under CI's conditions in $(( $(date +%s) - start ))s" >&2

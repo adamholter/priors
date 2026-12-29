@@ -29,19 +29,34 @@ try {
   site = await serve(app.getRequestHandler());
   const core = "/api/snapshot?view=core&packed=2";
   const { snapshot } = await (await fetch(site.url + core)).json();
-  const benchmark = snapshot.benchmarks.find(b => b.id.startsWith("aa-intelligence-index")) ?? snapshot.benchmarks[0];
+  const benchmark = snapshot.benchmarks.find((b) => b.id.startsWith("aa-intelligence-index")) ?? snapshot.benchmarks[0];
   profile = {
-    _id: "local", displayName: "Refresh test", handle: "refresh-test", sections: [],
-    indices: [{ id: "index", name: "Test mix", weights: { [benchmark.id]: 100 }, required: [], cutoff: 5, estimateMissing: false, variants: "best" }],
+    _id: "local",
+    displayName: "Refresh test",
+    handle: "refresh-test",
+    sections: [],
+    indices: [
+      {
+        id: "index",
+        name: "Test mix",
+        weights: { [benchmark.id]: 100 },
+        required: [],
+        cutoff: 5,
+        estimateMissing: false,
+        variants: "best",
+      },
+    ],
     imports: [{ benchmark: { ...benchmark, id: "local-import" }, rows: [] }],
   };
   const context = await browser.newContext();
   const page = await context.newPage();
-  const errors = [], versions = [];
-  let checks = 0, current = snapshot;
-  page.on("pageerror", e => errors.push(e.message));
+  const errors = [],
+    versions = [];
+  let checks = 0,
+    current = snapshot;
+  page.on("pageerror", (e) => errors.push(e.message));
   await page.clock.install();
-  await page.route("**/api/snapshot?*", async route => {
+  await page.route("**/api/snapshot?*", async (route) => {
     const params = new URL(route.request().url()).searchParams;
     if (params.get("view") === "meta") {
       checks++;
@@ -52,7 +67,7 @@ try {
   });
   const response = await page.goto(site.url + "/" + profile.handle);
   assert.equal(response.status(), 200, "Build without a configured Convex URL to use the local profile");
-  const displayed = async date => {
+  const displayed = async (date) => {
     const summary = page.locator("footer summary").filter({ hasText: "Data as of " + date });
     await summary.waitFor();
     assert.match(await summary.locator("..").textContent(), /\bimport\b/);
@@ -60,7 +75,11 @@ try {
   await displayed(snapshot.date);
   assert.deepEqual(versions, [snapshot.generatedAt]);
   const generatedAt = new Date(Date.parse(snapshot.generatedAt) + 86400000).toISOString();
-  current = { ...snapshot, generatedAt, date: new Date(Date.parse(snapshot.date) + 86400000).toISOString().slice(0, 10) };
+  current = {
+    ...snapshot,
+    generatedAt,
+    date: new Date(Date.parse(snapshot.date) + 86400000).toISOString().slice(0, 10),
+  };
   await page.clock.fastForward(29 * 60000);
   assert.equal(checks, 0);
   await page.clock.fastForward(60000);
@@ -70,7 +89,7 @@ try {
   // A different tab announces a rollback. The profile must verify it and reapply its imports.
   const other = await context.newPage();
   await other.goto(site.url + "/api/snapshot?view=meta");
-  await other.evaluate(version => {
+  await other.evaluate((version) => {
     const channel = new BroadcastChannel("priors:core-p2");
     channel.postMessage(version);
     channel.close();

@@ -30,25 +30,44 @@ export const ASTRA_63 = 847.3;
 
 export function parseVoicesBench(postText: string): Pick<ScrapeResult, "benchmarks" | "rows" | "notes"> {
   // The post's text names four scores; if it no longer says them, the chart may have changed too.
-  for (const n of [ASTRA_63, 64.8, 61.5, 59.1]) if (!postText.includes(String(n))) throw new Error(`VoicesBench: the post no longer says ${n}; check the chart`);
-  const rows: RawRow[] = BARS.map((b, i) => ({
-    benchmarkId: VOICES_ID, modelLabel: b.model, effort: b.effort, value: b.value, sourceUrl: VOICES_POST,
+  for (const n of [ASTRA_63, 64.8, 61.5, 59.1])
+    if (!postText.includes(String(n))) throw new Error(`VoicesBench: the post no longer says ${n}; check the chart`);
+  const rows: RawRow[] = BARS.map((b) => ({
+    benchmarkId: VOICES_ID,
+    modelLabel: b.model,
+    effort: b.effort,
+    value: b.value,
+    sourceUrl: VOICES_POST,
     note: `Read from the chart in @Ananth7e's post. GPT-6.3 Astra, then unreleased, is first at ${ASTRA_63}.`,
   }));
   return {
-    benchmarks: [{
-      id: VOICES_ID, name: "VoicesBench 6.3 (meme)", shortName: "VoicesBench (meme)", sourceId: VOICES_ID, url: VOICES_POST, version: "6.3",
-      description: `Meme benchmark from one X post by @Ananth7e: GPT-6.3 Astra, unreleased when the post appeared, scores ${ASTRA_63}, 13.1 times Claude Fable 5.2's 64.8. The "intelligence index" is "powered by voices", with no tasks or method.`,
-      unit: "score", higherIsBetter: true, category: "other", normalization: { kind: "linear", min: 0, max: 100 },
-      eligibleForDefault: false, defaultWeight: 0, lastUpdated: "2026-12-10",
-    }],
+    benchmarks: [
+      {
+        id: VOICES_ID,
+        name: "VoicesBench 6.3 (meme)",
+        shortName: "VoicesBench (meme)",
+        sourceId: VOICES_ID,
+        url: VOICES_POST,
+        version: "6.3",
+        description: `Meme benchmark from one X post by @Ananth7e: GPT-6.3 Astra, unreleased when the post appeared, scores ${ASTRA_63}, 13.1 times Claude Fable 5.2's 64.8. The "intelligence index" is "powered by voices", with no tasks or method.`,
+        unit: "score",
+        higherIsBetter: true,
+        category: "other",
+        normalization: { kind: "linear", min: 0, max: 100 },
+        eligibleForDefault: false,
+        defaultWeight: 0,
+        lastUpdated: "2026-12-10",
+      },
+    ],
     rows,
     notes: [`${rows.length} models from the chart; post still up and its scores match`],
   };
 }
 
 const source: Source = {
-  id: VOICES_ID, name: "VoicesBench (meme)", url: VOICES_POST,
+  id: VOICES_ID,
+  name: "VoicesBench (meme)",
+  url: VOICES_POST,
   // The fxtwitter answer carries live counts (the author's followers and likes, the post's views and replies) that move
   // on every ask; only the post's text is read, so they are left out of the comparison.
   strip: String.raw`"(?:followers|following|likes|media_count|tweets|statuses|bookmarks|quotes|replies|retweets|views)":\d+`,

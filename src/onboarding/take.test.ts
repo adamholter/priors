@@ -10,7 +10,9 @@ describe("takeOn", () => {
     expect(t.lines).toHaveLength(1);
   });
   it("calls out a riser below #1", () => {
-    expect(takeOn(["a", "e", "b", "c", "d"], ["a", "b", "c", "d", "e"], name, "your last index").lines).toEqual(["You rank E 3 places higher than your last index does."]);
+    expect(takeOn(["a", "e", "b", "c", "d"], ["a", "b", "c", "d", "e"], name, "your last index").lines).toEqual([
+      "You rank E 3 places higher than your last index does.",
+    ]);
   });
   it("ignores baseline models outside your lineup", () => {
     expect(takeOn(["a", "b", "c"], ["z", "a", "b", "c"], name, "x").hook).toBe("");

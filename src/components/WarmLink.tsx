@@ -12,9 +12,34 @@ const REST_MS = 60;
 export function WarmLink(props: ComponentProps<typeof Link>) {
   const [warm, setWarm] = useState(false);
   const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const heat = () => setWarm(true), leave = () => clearTimeout(rest.current);
+  const heat = () => setWarm(true),
+    leave = () => clearTimeout(rest.current);
   useEffect(() => leave, []);
-  return <Link {...props} prefetch={warm ? true : props.prefetch}
-    onPointerEnter={(e) => { props.onPointerEnter?.(e); leave(); if (!warm) rest.current = setTimeout(heat, REST_MS); }} onPointerLeave={(e) => { props.onPointerLeave?.(e); leave(); }}
-    onPointerDown={(e) => { props.onPointerDown?.(e); heat(); }} onFocus={(e) => { props.onFocus?.(e); heat(); }} onTouchStart={(e) => { props.onTouchStart?.(e); heat(); }} />;
+  return (
+    <Link
+      {...props}
+      prefetch={warm ? true : props.prefetch}
+      onPointerEnter={(e) => {
+        props.onPointerEnter?.(e);
+        leave();
+        if (!warm) rest.current = setTimeout(heat, REST_MS);
+      }}
+      onPointerLeave={(e) => {
+        props.onPointerLeave?.(e);
+        leave();
+      }}
+      onPointerDown={(e) => {
+        props.onPointerDown?.(e);
+        heat();
+      }}
+      onFocus={(e) => {
+        props.onFocus?.(e);
+        heat();
+      }}
+      onTouchStart={(e) => {
+        props.onTouchStart?.(e);
+        heat();
+      }}
+    />
+  );
 }

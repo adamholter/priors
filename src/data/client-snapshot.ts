@@ -10,12 +10,35 @@ import type { Benchmark, Lab, Model, Observation, Snapshot } from "./types";
 export function slimObservation(o: Observation): Observation {
   const { note, sourceModelId, observedAt: _observedAt, ...rest } = o;
   void _observedAt;
-  return { ...rest, observedAt: "", ...(note && SCORE_ESTIMATED.test(note) ? { note } : {}), ...(sourceModelId && o.costUsd != null ? { sourceModelId } : {}) };
+  return {
+    ...rest,
+    observedAt: "",
+    ...(note && SCORE_ESTIMATED.test(note) ? { note } : {}),
+    ...(sourceModelId && o.costUsd != null ? { sourceModelId } : {}),
+  };
 }
 
 /** Source-model metadata the browser reads (release date, reasoning, API prices) or shows in the builder's
  * per-model detail. AA's creator and release records, links and modality flags stay on the server. */
-const CLIENT_METADATA = ["releaseDate", "knowledgeCutoffDate", "isReasoning", "reasoningTokens", "effort", "isOpenWeights", "parameters", "activeParams", "inferenceParametersActiveBillions", "contextWindowTokens", "licenseName", "sizeClass", "deprecated", "price1mInputTokens", "price1mOutputTokens", "cacheHitPrice", "cacheWritePrice"];
+const CLIENT_METADATA = [
+  "releaseDate",
+  "knowledgeCutoffDate",
+  "isReasoning",
+  "reasoningTokens",
+  "effort",
+  "isOpenWeights",
+  "parameters",
+  "activeParams",
+  "inferenceParametersActiveBillions",
+  "contextWindowTokens",
+  "licenseName",
+  "sizeClass",
+  "deprecated",
+  "price1mInputTokens",
+  "price1mOutputTokens",
+  "cacheHitPrice",
+  "cacheWritePrice",
+];
 function slimSource<T extends { metadata?: Record<string, unknown> }>(s: T): T {
   if (!s.metadata) return s;
   const metadata: Record<string, unknown> = {};
@@ -28,7 +51,15 @@ function slimSource<T extends { metadata?: Record<string, unknown> }>(s: T): T {
 export function clientSnapshot(snapshot: Snapshot): Snapshot {
   return {
     ...snapshot,
-    variants: snapshot.variants.map((v) => v.sourceModel || v.sourceModels ? { ...v, ...(v.sourceModel ? { sourceModel: slimSource(v.sourceModel) } : {}), ...(v.sourceModels ? { sourceModels: v.sourceModels.map(slimSource) } : {}) } : v),
+    variants: snapshot.variants.map((v) =>
+      v.sourceModel || v.sourceModels
+        ? {
+            ...v,
+            ...(v.sourceModel ? { sourceModel: slimSource(v.sourceModel) } : {}),
+            ...(v.sourceModels ? { sourceModels: v.sourceModels.map(slimSource) } : {}),
+          }
+        : v,
+    ),
     // Long per-model time series (Vending-Bench balances) are only drawn on the benchmark's own page.
     series: [],
     observations: snapshot.observations.map((full): Observation => {
@@ -39,16 +70,23 @@ export function clientSnapshot(snapshot: Snapshot): Snapshot {
         ...(details.priorsEstimate !== undefined && { priorsEstimate: details.priorsEstimate }),
         // Marks a figure announced at launch, so its row is tagged until the board's own result replaces it.
         ...(details.launchClaim !== undefined && { launchClaim: details.launchClaim }),
-        ...(details.estimatedDecodeSecondsPerTask !== undefined && { estimatedDecodeSecondsPerTask: details.estimatedDecodeSecondsPerTask }),
+        ...(details.estimatedDecodeSecondsPerTask !== undefined && {
+          estimatedDecodeSecondsPerTask: details.estimatedDecodeSecondsPerTask,
+        }),
         ...(details.outputTokensPerTask !== undefined && { outputTokensPerTask: details.outputTokensPerTask }),
         ...(observation.benchmarkId === "t3-usage-share" && details.window !== undefined && { window: details.window }),
         // Users and turns behind a T3 Code real-use figure: the charts' hover says how many, and Advanced can hide thin samples.
-        ...((observation.benchmarkId === "t3-turn-time" || observation.benchmarkId === "t3-cost-per-turn") && typeof details.users === "number" && { users: details.users, turns: details.turns }),
-        ...(observation.benchmarkId === "t3-usage-share" && details.tokenMix !== undefined && { tokenMix: details.tokenMix }),
+        ...((observation.benchmarkId === "t3-turn-time" || observation.benchmarkId === "t3-cost-per-turn") &&
+          typeof details.users === "number" && { users: details.users, turns: details.turns }),
+        ...(observation.benchmarkId === "t3-usage-share" &&
+          details.tokenMix !== undefined && { tokenMix: details.tokenMix }),
         // Daily turns per model and all models, for the usage-over-time chart.
-        ...(observation.benchmarkId === "t3-usage-share" && details.daily !== undefined && { start: details.start, daily: details.daily, dayTotals: details.dayTotals }),
+        ...(observation.benchmarkId === "t3-usage-share" &&
+          details.daily !== undefined && { start: details.start, daily: details.daily, dayTotals: details.dayTotals }),
       };
-      return Object.keys(usedDetails).length ? { ...observation, details: usedDetails } : { ...observation, details: undefined };
+      return Object.keys(usedDetails).length
+        ? { ...observation, details: usedDetails }
+        : { ...observation, details: undefined };
     }),
   };
 }
@@ -58,15 +96,28 @@ export function coreSnapshot(snapshot: Snapshot): Snapshot {
   const client = clientSnapshot(snapshot);
   return {
     ...client,
-    sources: client.sources.map(({ rawPath: _rawPath, ...source }) => { void _rawPath; return source; }) as Snapshot["sources"],
-    observations: client.observations.map(({ ci: _ci, rank: _rank, ...o }) => { void _ci; void _rank; return o; }),
+    sources: client.sources.map(({ rawPath: _rawPath, ...source }) => {
+      void _rawPath;
+      return source;
+    }) as Snapshot["sources"],
+    observations: client.observations.map(({ ci: _ci, rank: _rank, ...o }) => {
+      void _ci;
+      void _rank;
+      return o;
+    }),
   };
 }
 
 /** What the ranking onboarding shows before anyone asks for a fit: the rankable models and each benchmark's label. The search downloads the calculation rows when it starts. */
 export type OnboardingModel = Pick<Model, "id" | "name" | "labId" | "kind" | "releaseDate" | "priceTier" | "reasoning">;
 export type OnboardingBenchmark = Pick<Benchmark, "id" | "name" | "shortName" | "category" | "proxy">;
-export interface OnboardingSnapshot { date: string; generatedAt: string; labs: Lab[]; models: OnboardingModel[]; benchmarks: OnboardingBenchmark[] }
+export interface OnboardingSnapshot {
+  date: string;
+  generatedAt: string;
+  labs: Lab[];
+  models: OnboardingModel[];
+  benchmarks: OnboardingBenchmark[];
+}
 
 /**
  * Drops keys with no value. React writes an undefined prop into the page as `"key":"$undefined"`, so the 1,300 models and benchmarks sent to
@@ -80,8 +131,16 @@ export function defined<T extends object>(row: T): T {
 export function onboardingSnapshot(snapshot: Snapshot, modelIds: Iterable<string>): OnboardingSnapshot {
   const keep = new Set(modelIds);
   return {
-    date: snapshot.date, generatedAt: snapshot.generatedAt, labs: snapshot.labs,
-    models: snapshot.models.filter((m) => keep.has(m.id)).map(({ id, name, labId, kind, releaseDate, priceTier, reasoning }) => defined({ id, name, labId, kind, releaseDate, priceTier, reasoning })),
-    benchmarks: snapshot.benchmarks.map(({ id, name, shortName, category, proxy }) => defined({ id, name, shortName, category, proxy })),
+    date: snapshot.date,
+    generatedAt: snapshot.generatedAt,
+    labs: snapshot.labs,
+    models: snapshot.models
+      .filter((m) => keep.has(m.id))
+      .map(({ id, name, labId, kind, releaseDate, priceTier, reasoning }) =>
+        defined({ id, name, labId, kind, releaseDate, priceTier, reasoning }),
+      ),
+    benchmarks: snapshot.benchmarks.map(({ id, name, shortName, category, proxy }) =>
+      defined({ id, name, shortName, category, proxy }),
+    ),
   };
 }

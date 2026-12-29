@@ -8,7 +8,7 @@ import type { Metadata } from "next";
 import { api } from "../../../convex/_generated/api";
 import { loadSnapshot } from "@/data/load";
 import { mergeImports } from "@/lib/import";
-import type { Profile } from "@/components/page/IndexPage";
+import type { Profile } from "@/components/page/profile";
 import { ProfileLoader } from "@/components/page/ProfileLoader";
 import { JsonLd } from "@/components/JsonLd";
 import { PageTransition } from "@/components/PageTransition";
@@ -28,19 +28,43 @@ export const dynamic = "force-dynamic";
 
 // These guesses reached the 404 page. A published profile has priority, including one claimed later.
 const aliases = new Map([
-  ...["subsidy", "subsidies**", "subsidization", "subsidisation", "subsidized", "subsidize", "subscription", "plan", "plans", "plan-subsidies", "pricing"].map((s) => [s, "subsidies"] as const),
-  ["data", "builder"], ["charts", "builder"], ["cost", "builder"], ["home", ""], ["api", "tools"],
-  ["methods", "methods/scoring"], ["methodology", "methods/scoring"], ["priorbench", "priorsbench"],
+  ...[
+    "subsidy",
+    "subsidies**",
+    "subsidization",
+    "subsidisation",
+    "subsidized",
+    "subsidize",
+    "subscription",
+    "plan",
+    "plans",
+    "plan-subsidies",
+    "pricing",
+  ].map((s) => [s, "subsidies"] as const),
+  ["data", "builder"],
+  ["charts", "builder"],
+  ["cost", "builder"],
+  ["usage", "builder"],
+  ["home", ""],
+  ["api", "tools"],
+  ["methods", "methods/scoring"],
+  ["methodology", "methods/scoring"],
+  ["scoring", "methods/scoring"],
+  ["priorbench", "priorsbench"],
 ]);
 
 const getProfile = cache(async function getProfile(handle: string): Promise<Profile | null> {
   const url = process.env.NEXT_PUBLIC_CONVEX_URL;
   if (!url) return null;
-  const [saved, snapshot] = await Promise.all([new ConvexHttpClient(url).query(api.profiles.byHandle, { handle }) as Promise<Profile | null>, loadSnapshot()]);
+  const [saved, snapshot] = await Promise.all([
+    new ConvexHttpClient(url).query(api.profiles.byHandle, { handle }) as Promise<Profile | null>,
+    loadSnapshot(),
+  ]);
   return saved && snapshot ? { ...saved, indices: saved.indices.map((i) => onCurrentAA(snapshot, i)) } : saved;
 });
 // Metadata, the page and its description ask for the same merge and the same words: one of each per request. Never kept longer, so an owner's edit shows on the next load.
-const mergeOnce = cache(mergeImports), summaryOnce = cache(indexSummary);
+const mergeOnce = cache(mergeImports),
+  summaryOnce = cache(indexSummary);
 
 function profileWithLink(p: Profile, sp: Record<string, string | string[] | undefined>): Profile {
   // A link that opens the editor never applies its overrides: the editor autosaves what it shows, so a link must not be able to change the page.
@@ -57,7 +81,12 @@ function profileCard(p: Profile, sp: Record<string, string | string[] | undefine
   const sub = [index && index !== p.indices[0] ? index.name : undefined, chartTitle(chart)].filter(Boolean);
   const title = sub.length ? [p.displayName, ...sub].join(" · ") : `${p.displayName}'s AI rankings`;
   const summary = index && snapshot ? summaryOnce(mergeOnce(snapshot, p.imports ?? []).snapshot, index) : undefined;
-  const description = previewText([p.bio, summary ? `${index.name}: ${summary}` : `${p.indices.map((i) => i.name).join(", ")}: a personal AI model index on Priors`]);
+  const description = previewText([
+    p.bio,
+    summary
+      ? `${index.name}: ${summary}`
+      : `${p.indices.map((i) => i.name).join(", ")}: a personal AI model index on Priors`,
+  ]);
   return { chart, index, title, description };
 }
 
@@ -70,7 +99,24 @@ function fullHandleHref(handle: string, sp: Record<string, string | string[] | u
 }
 function shareHref(handle: string, sp: Record<string, string | string[] | undefined>) {
   const query = new URLSearchParams();
-  for (const key of ["c", "cv", "cm", "cs", "ls", "ch", "cf", "xe", "xs", "xv", "pv", "scheme", "hl", "hi", "hv", ...RADAR_PARAM_KEYS]) {
+  for (const key of [
+    "c",
+    "cv",
+    "cm",
+    "cs",
+    "ls",
+    "ch",
+    "cf",
+    "xe",
+    "xs",
+    "xv",
+    "pv",
+    "scheme",
+    "hl",
+    "hi",
+    "hv",
+    ...RADAR_PARAM_KEYS,
+  ]) {
     const value = sp[key];
     for (const item of Array.isArray(value) ? value : typeof value === "string" ? [value] : []) query.append(key, item);
   }
@@ -85,20 +131,48 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/[ha
   const p = profileWithLink(saved, sp);
   const { chart, index, title, description } = profileCard(p, sp, await loadSnapshot());
   // The view and look the chart was copied with (`xe` screenshot editor, `xs` plot size, `cf` all models, `scheme`), so the preview is that image.
-  const viewParams = ["cv", "cm", "cs", "ls", "cf", "xe", "xs", "xv", "pv", "scheme"].map((key) => typeof sp[key] === "string" ? `&${key}=${encodeURIComponent(sp[key] as string)}` : "").join("");
-  const size = framedSize(chart ? linkFrame(new URLSearchParams(Object.entries({ c: chart, xe: sp.xe, xs: sp.xs }).filter((e): e is [string, string] => typeof e[1] === "string"))) : undefined);
-  const radarQuery = RADAR_PARAM_KEYS.map((key) => typeof sp[key] === "string" ? `&${key}=${encodeURIComponent(sp[key] as string)}` : "").join("");
+  const viewParams = ["cv", "cm", "cs", "ls", "cf", "xe", "xs", "xv", "pv", "scheme"]
+    .map((key) => (typeof sp[key] === "string" ? `&${key}=${encodeURIComponent(sp[key] as string)}` : ""))
+    .join("");
+  const size = framedSize(
+    chart
+      ? linkFrame(
+          new URLSearchParams(
+            Object.entries({ c: chart, xe: sp.xe, xs: sp.xs }).filter(
+              (e): e is [string, string] => typeof e[1] === "string",
+            ),
+          ),
+        )
+      : undefined,
+  );
+  const radarQuery = RADAR_PARAM_KEYS.map((key) =>
+    typeof sp[key] === "string" ? `&${key}=${encodeURIComponent(sp[key] as string)}` : "",
+  ).join("");
   const viewIndexParam = typeof sp.hv === "string" ? `&hv=${encodeURIComponent(sp.hv)}` : "";
-  const hiddenParams = (Array.isArray(sp.ch) ? sp.ch : typeof sp.ch === "string" ? [sp.ch] : []).map(value => `&ch=${encodeURIComponent(value)}`).join("");
+  const hiddenParams = (Array.isArray(sp.ch) ? sp.ch : typeof sp.ch === "string" ? [sp.ch] : [])
+    .map((value) => `&ch=${encodeURIComponent(value)}`)
+    .join("");
   // `v` gives every saved version of the page its own image address, so a cached preview never outlives an edit.
   const v = Math.round((p as { updatedAt?: number }).updatedAt ?? 0);
   // A link to a chart, a selection or another tab unfurls as that index; the plain page link as the first.
   // The image names the page and the index instead of spelling the index out, which keeps its address short.
   const canonical = saved.handle;
-  const image = (chart || typeof sp.hl === "string" || typeof sp.hv === "string" || index !== p.indices[0]) && index
-    ? { url: `/og?handle=${canonical}&hi=${encodeURIComponent(index.id)}${typeof sp.hl === "string" ? `&hl=${encodeURIComponent(sp.hl)}` : ""}${chart ? `&c=${encodeURIComponent(typeof sp.c === "string" ? sp.c : chart)}` : ""}${viewParams}${viewIndexParam}${radarQuery}${hiddenParams}&v=${v}`, ...size, alt: title }
-    : { url: `/${canonical}/opengraph-image?v=${v}`, width: 1200, height: 630, alt: title };
-  return pageMeta({ title, description, path: `/${canonical}`, share: shareHref(canonical, sp), image, type: "profile" });
+  const image =
+    (chart || typeof sp.hl === "string" || typeof sp.hv === "string" || index !== p.indices[0]) && index
+      ? {
+          url: `/og?handle=${canonical}&hi=${encodeURIComponent(index.id)}${typeof sp.hl === "string" ? `&hl=${encodeURIComponent(sp.hl)}` : ""}${chart ? `&c=${encodeURIComponent(typeof sp.c === "string" ? sp.c : chart)}` : ""}${viewParams}${viewIndexParam}${radarQuery}${hiddenParams}&v=${v}`,
+          ...size,
+          alt: title,
+        }
+      : { url: `/${canonical}/opengraph-image?v=${v}`, width: 1200, height: 630, alt: title };
+  return pageMeta({
+    title,
+    description,
+    path: `/${canonical}`,
+    share: shareHref(canonical, sp),
+    image,
+    type: "profile",
+  });
 }
 
 export default async function Page({ params, searchParams }: PageProps<"/[handle]">) {
@@ -106,8 +180,10 @@ export default async function Page({ params, searchParams }: PageProps<"/[handle
   const sp = await searchParams;
   const saved = await getProfile(handle);
   if (!saved) {
-    const name = handle.toLowerCase(), alias = aliases.get(name);
-    if (alias !== undefined) redirect((fullHandleHref(alias, sp) + (name === "cost" ? "#cost" : "")) as "/");
+    const name = handle.toLowerCase(),
+      alias = aliases.get(name);
+    if (alias !== undefined)
+      redirect((fullHandleHref(alias, sp) + (name === "cost" || name === "usage" ? `#${name}` : "")) as "/");
     notFound();
   }
   // Canonicalize mixed-case handles (e.g. /AdamHolter -> /adamholter) so SEO and analytics stay unified.
@@ -128,10 +204,41 @@ export default async function Page({ params, searchParams }: PageProps<"/[handle
   const linkedHighlight = typeof sp.hl === "string" && sp.edit !== "1" ? open?.id : undefined;
   // Likewise the index whose display settings (hidden models and so on) came from the link.
   const linkedView = typeof sp.hv === "string" && sp.edit !== "1" ? open?.id : undefined;
-  const leaders = open ? rankingRows(computeIndex(snapshot, { ...open, variants: "all" }, PAGE_VIEW).ranked, open).slice(0, 10).map((r) => ({ id: r.model.id, name: r.model.name, score: r.score })) : [];
+  const leaders = open
+    ? rankingRows(computeIndex(snapshot, { ...open, variants: "all" }, PAGE_VIEW).ranked, open)
+        .slice(0, 10)
+        .map((r) => ({ id: r.model.id, name: r.model.name, score: r.score }))
+    : [];
   const { description } = profileCard(p, sp, snap);
   // Starts the data with the page instead of after its scripts have run. The address has to match the loader's fetch exactly.
   // Search bots also get this lightweight SSR view (~65 KB) instead of serializing the 13 MB snapshot into HTML.
-  preload(`/api/snapshot?view=core&packed=2&version=${encodeURIComponent(snapshot.generatedAt)}`, { as: "fetch", crossOrigin: "anonymous" });
-  return <><JsonLd data={profileJsonLd({ handle: p.handle, displayName: p.displayName, bio: p.bio, description, avatarUrl: p.avatarUrl })} /><PageTransition><ProfileLoader key={`${p.handle}-${snapshot.generatedAt}`} profile={p} version={snapshot.generatedAt} edit={sp.edit === "1"} tab={tab} linkedHighlight={linkedHighlight} linkedView={linkedView} leaders={leaders} /></PageTransition></>;
+  preload(`/api/snapshot?view=core&packed=2&version=${encodeURIComponent(snapshot.generatedAt)}`, {
+    as: "fetch",
+    crossOrigin: "anonymous",
+  });
+  return (
+    <>
+      <JsonLd
+        data={profileJsonLd({
+          handle: p.handle,
+          displayName: p.displayName,
+          bio: p.bio,
+          description,
+          avatarUrl: p.avatarUrl,
+        })}
+      />
+      <PageTransition>
+        <ProfileLoader
+          key={`${p.handle}-${snapshot.generatedAt}`}
+          profile={p}
+          version={snapshot.generatedAt}
+          edit={sp.edit === "1"}
+          tab={tab}
+          linkedHighlight={linkedHighlight}
+          linkedView={linkedView}
+          leaders={leaders}
+        />
+      </PageTransition>
+    </>
+  );
 }

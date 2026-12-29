@@ -7,7 +7,13 @@ import type { ScrapeResult, Source } from "../../../src/data/types";
 import { CODEX_LIMITS_BENCHMARK } from "../../../src/data/subscription";
 
 const URL = "https://developers.openai.com/codex/pricing";
-const cells = (row: string) => [...row.matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/g)].map((m) => m[1].replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").trim());
+const cells = (row: string) =>
+  [...row.matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/g)].map((m) =>
+    m[1]
+      .replace(/<[^>]+>/g, "")
+      .replace(/&amp;/g, "&")
+      .trim(),
+  );
 const count = (s: string) => Number(s.replace(/,/g, ""));
 
 /** The Plus column of the limits table: model, low, high. */
@@ -37,13 +43,32 @@ const source: Source = {
     const limits = parseCodexLimits(html);
     if (limits.length < 3) throw new Error(`Codex limits table not found (${limits.length} rows); page changed?`);
     return {
-      benchmarks: [{
-        id: CODEX_LIMITS_BENCHMARK, name: "Codex messages per 5 hours (Plus)", shortName: "Codex Plus messages", sourceId: this.id, url: URL,
-        description: "OpenAI's estimate of local Codex messages per five-hour window on ChatGPT Plus, per model (geometric middle of the published range). Used to price new models' plans, not to rank.",
-        unit: "count", higherIsBetter: true, category: "cost", proxy: true, eligibleForDefault: false, defaultWeight: 0,
-      }],
+      benchmarks: [
+        {
+          id: CODEX_LIMITS_BENCHMARK,
+          name: "Codex messages per 5 hours (Plus)",
+          shortName: "Codex Plus messages",
+          sourceId: this.id,
+          url: URL,
+          description:
+            "OpenAI's estimate of local Codex messages per five-hour window on ChatGPT Plus, per model (geometric middle of the published range). Used to price new models' plans, not to rank.",
+          unit: "count",
+          higherIsBetter: true,
+          category: "cost",
+          proxy: true,
+          eligibleForDefault: false,
+          defaultWeight: 0,
+        },
+      ],
       // The range's geometric middle: the ends differ tenfold, so the arithmetic middle would sit near the top end.
-      rows: limits.map((l) => ({ benchmarkId: CODEX_LIMITS_BENCHMARK, modelLabel: l.model, labHint: "OpenAI", value: Math.sqrt(l.low * l.high), sourceUrl: URL, details: { low: l.low, high: l.high, plan: "ChatGPT Plus", window: "5 hours" } })),
+      rows: limits.map((l) => ({
+        benchmarkId: CODEX_LIMITS_BENCHMARK,
+        modelLabel: l.model,
+        labHint: "OpenAI",
+        value: Math.sqrt(l.low * l.high),
+        sourceUrl: URL,
+        details: { low: l.low, high: l.high, plan: "ChatGPT Plus", window: "5 hours" },
+      })),
       raw: { "pricing.html": html },
       notes: [limits.map((l) => `${l.model} ${l.low}-${l.high}`).join(", ")],
     };

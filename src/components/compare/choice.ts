@@ -11,9 +11,20 @@ import { tabKey } from "../../lib/page-layout";
 type Imports = Parameters<typeof mergeImports>[1];
 
 /** A published page as /compare needs it: who, and every index (tab) it holds. */
-export interface PageData { handle: string; displayName: string; avatarUrl?: string; indices: IndexConfig[]; imports?: Imports }
+export interface PageData {
+  handle: string;
+  displayName: string;
+  avatarUrl?: string;
+  indices: IndexConfig[];
+  imports?: Imports;
+}
 /** One row of the picker's list of published pages (Explore's data: the main index only). */
-export interface Published { handle: string; displayName: string; avatarUrl?: string; indexName: string }
+export interface Published {
+  handle: string;
+  displayName: string;
+  avatarUrl?: string;
+  indexName: string;
+}
 
 /** One side, fully resolved: the ranking to draw and who it belongs to. */
 export interface Choice {
@@ -39,18 +50,42 @@ export function choiceFromPage(page: PageData, tab?: string, mine = false): Choi
   const config = pageIndex(page.indices, tab);
   if (!config) return undefined;
   return {
-    ref: pageRef(page.handle, page.indices, config), title: mine ? "You" : page.displayName, short: mine ? "you" : page.displayName,
-    sub: config.name, handle: page.handle, avatarUrl: page.avatarUrl, config, imports: page.imports,
-    tabs: page.indices.length > 1 ? page.indices.map((i) => ({ key: i === page.indices[0] ? "" : tabKey(page.indices, i), name: i.name })) : undefined,
-    href: `/${page.handle}${config === page.indices[0] ? "" : `?hi=${tabKey(page.indices, config)}`}`, mine,
+    ref: pageRef(page.handle, page.indices, config),
+    title: mine ? "You" : page.displayName,
+    short: mine ? "you" : page.displayName,
+    sub: config.name,
+    handle: page.handle,
+    avatarUrl: page.avatarUrl,
+    config,
+    imports: page.imports,
+    tabs:
+      page.indices.length > 1
+        ? page.indices.map((i) => ({ key: i === page.indices[0] ? "" : tabKey(page.indices, i), name: i.name }))
+        : undefined,
+    href: `/${page.handle}${config === page.indices[0] ? "" : `?hi=${tabKey(page.indices, config)}`}`,
+    mine,
   };
 }
 
-export function choiceFromIndex(config: IndexConfig, opts: { title?: string; short?: string; mine?: boolean; ref?: Ref } = {}): Choice {
-  return { ref: opts.ref ?? { kind: "index", config }, title: opts.title ?? config.name, short: opts.short ?? config.name, sub: opts.mine ? config.name : "From a link", config, mine: opts.mine };
+export function choiceFromIndex(
+  config: IndexConfig,
+  opts: { title?: string; short?: string; mine?: boolean; ref?: Ref } = {},
+): Choice {
+  return {
+    ref: opts.ref ?? { kind: "index", config },
+    title: opts.title ?? config.name,
+    short: opts.short ?? config.name,
+    sub: opts.mine ? config.name : "From a link",
+    config,
+    mine: opts.mine,
+  };
 }
 
-export interface Side { choice: Choice; result: ReturnType<typeof computeIndex>; placed: Placed[] }
+export interface Side {
+  choice: Choice;
+  result: ReturnType<typeof computeIndex>;
+  placed: Placed[];
+}
 
 /** Rank one side against the snapshot, with the side's own imported benchmarks and the page's default view. */
 export function rankSide(snapshot: Snapshot, choice: Choice): Side {
@@ -61,6 +96,13 @@ export function rankSide(snapshot: Snapshot, choice: Choice): Side {
 
 /** A named starting point, built on today's data. */
 export function choiceFromPreset(snapshot: Snapshot, id: string): Choice | undefined {
-  const config = id === "si" && hasSingularity(snapshot) ? singularityMix() : id === "aa" ? defaultPriorsMix(snapshot) : id === "general" ? defaultConfig(snapshot, "general", "General frontier") : featuredMixes(snapshot).find((m) => m.id === `featured-${id}`);
+  const config =
+    id === "si" && hasSingularity(snapshot)
+      ? singularityMix()
+      : id === "aa"
+        ? defaultPriorsMix(snapshot)
+        : id === "general"
+          ? defaultConfig(snapshot, "general", "General frontier")
+          : featuredMixes(snapshot).find((m) => m.id === `featured-${id}`);
   return config && { ref: { kind: "preset", id }, title: config.name, short: config.name, sub: "Preset mix", config };
 }

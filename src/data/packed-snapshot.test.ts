@@ -3,11 +3,45 @@ import { packSnapshot, unpackSnapshot } from "./packed-snapshot";
 import type { Snapshot } from "./types";
 
 const snap = (): Snapshot => ({
-  version: 1, date: "2026-10-28", generatedAt: "2026-10-28T12:00:00Z", labs: [], models: [], variants: [], benchmarks: [], series: [], sources: [],
+  version: 1,
+  date: "2026-10-28",
+  generatedAt: "2026-10-28T12:00:00Z",
+  labs: [],
+  models: [],
+  variants: [],
+  benchmarks: [],
+  series: [],
+  sources: [],
   observations: [
-    { benchmarkId: "a", variantId: "m@high", value: 50, observedAt: "", sourceUrl: "https://a.example", ci: [48, 52], harness: "codex" },
-    { benchmarkId: "a", variantId: "n@max", value: 40, observedAt: "", sourceUrl: "https://a.example", costUsd: 1.5, sourceModelId: "n", note: "estimated" },
-    { benchmarkId: "b", variantId: "m@high", value: 7, observedAt: "", sourceUrl: "https://b.example", details: { priorsEstimate: 1 }, rank: 2, harness: "codex" },
+    {
+      benchmarkId: "a",
+      variantId: "m@high",
+      value: 50,
+      observedAt: "",
+      sourceUrl: "https://a.example",
+      ci: [48, 52],
+      harness: "codex",
+    },
+    {
+      benchmarkId: "a",
+      variantId: "n@max",
+      value: 40,
+      observedAt: "",
+      sourceUrl: "https://a.example",
+      costUsd: 1.5,
+      sourceModelId: "n",
+      note: "estimated",
+    },
+    {
+      benchmarkId: "b",
+      variantId: "m@high",
+      value: 7,
+      observedAt: "",
+      sourceUrl: "https://b.example",
+      details: { priorsEstimate: 1 },
+      rank: 2,
+      harness: "codex",
+    },
   ],
 });
 

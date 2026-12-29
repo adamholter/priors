@@ -12,7 +12,12 @@ export function builderInputs() {
     for (const key of display) delete next[key];
     const keys = Object.keys(next) as (keyof IndexConfig)[];
     const previous = last;
-    if (previous && keys.length === Object.keys(previous).length && keys.every((key) => Object.hasOwn(previous, key) && Object.is(previous[key], next[key]))) return previous;
+    if (
+      previous &&
+      keys.length === Object.keys(previous).length &&
+      keys.every((key) => Object.hasOwn(previous, key) && Object.is(previous[key], next[key]))
+    )
+      return previous;
     last = next;
     return next;
   };

@@ -2,7 +2,10 @@ import type { Benchmark } from "./types";
 
 export const cleanVersion = (v: string) => v.trim().replace(/^v(?=\d)/i, "");
 const baseId = (id: string) => id.replace(/-v\d+(?:\.\d+)*$/, "");
-export const versionedId = (id: string, version: string) => `${baseId(id)}-v${cleanVersion(version).replace(/[^0-9a-z.]+/gi, "-").toLowerCase()}`;
+export const versionedId = (id: string, version: string) =>
+  `${baseId(id)}-v${cleanVersion(version)
+    .replace(/[^0-9a-z.]+/gi, "-")
+    .toLowerCase()}`;
 
 /** Match only numeric releases filed by the version splitter. Explicit links between other boards stay as published. */
 export function splitBase(b: Benchmark): string | undefined {
@@ -28,7 +31,8 @@ export function chainVersions(benchmarks: Benchmark[]): Benchmark[] {
     if (group.length < 2) continue;
     group.sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true }));
     for (let i = 1; i < group.length; i++) {
-      const b = group[i], older = group[i - 1].id;
+      const b = group[i],
+        older = group[i - 1].id;
       const old = b.versionPolicy?.kind === "fresh" && b.versionPolicy.supersedes;
       if (old && old !== older && byId.get(old)?.sourceId === b.sourceId)
         changes.set(b.id, { ...b, versionPolicy: { kind: "fresh", supersedes: older } });

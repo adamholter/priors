@@ -27,7 +27,15 @@ export function summary(previous, current) {
 }
 
 /** A name that is safe to write inside one folder, whatever the server sent: no path, no control characters, never empty or a dot file. */
-export const safeName = (name) => (String(name ?? "").split(/[\\/]/).pop().replace(/[\u0000-\u001f\u007f<>:"|?*]/g, "").trim().replace(/^\.+/, "") || "file").slice(0, 140);
+export const safeName = (name) =>
+  (
+    String(name ?? "")
+      .split(/[\\/]/)
+      .pop()
+      .replace(/[\u0000-\u001f\u007f<>:"|?*]/g, "")
+      .trim()
+      .replace(/^\.+/, "") || "file"
+  ).slice(0, 140);
 
 /**
  * Where each of a request's files goes, relative to the JSON: `files/<request id>/<name>`. Two files with one name get
@@ -37,7 +45,11 @@ export function filePlan(request) {
   const used = new Set();
   return (request.files ?? []).map((f) => {
     let name = safeName(f.name);
-    for (let n = 2; used.has(name.toLowerCase()); n++) { const base = safeName(f.name), dot = base.lastIndexOf("."); name = dot > 0 ? `${base.slice(0, dot)}-${n}${base.slice(dot)}` : `${base}-${n}`; }
+    for (let n = 2; used.has(name.toLowerCase()); n++) {
+      const base = safeName(f.name),
+        dot = base.lastIndexOf(".");
+      name = dot > 0 ? `${base.slice(0, dot)}-${n}${base.slice(dot)}` : `${base}-${n}`;
+    }
     used.add(name.toLowerCase());
     return { name: f.name, type: f.type, size: f.size, url: f.url, path: join("files", safeName(request.id), name) };
   });
@@ -50,7 +62,8 @@ export function filePlan(request) {
 export async function withFiles(request, dir, get = (url) => fetch(url, { signal: AbortSignal.timeout(120_000) })) {
   const files = [];
   for (const f of filePlan(request)) {
-    const to = join(dir, f.path), entry = { name: f.name, type: f.type, size: f.size, path: f.path };
+    const to = join(dir, f.path),
+      entry = { name: f.name, type: f.type, size: f.size, path: f.path };
     if (!(existsSync(to) && statSync(to).size === f.size)) {
       try {
         if (!f.url) throw new Error("no link");
@@ -60,7 +73,9 @@ export async function withFiles(request, dir, get = (url) => fetch(url, { signal
         const tmp = `${to}.${process.pid}.tmp`;
         writeFileSync(tmp, Buffer.from(await res.arrayBuffer()));
         renameSync(tmp, to);
-      } catch { entry.missing = true; }
+      } catch {
+        entry.missing = true;
+      }
     }
     files.push(entry);
   }
@@ -75,12 +90,16 @@ export const scrub = (message, token) => (token ? String(message).split(token).j
  * undefined). Pages overlap by a millisecond so two requests stored in the same one are never split, and ids dedupe.
  */
 export async function pullAll(page, size = PAGE) {
-  const all = [], ids = new Set();
+  const all = [],
+    ids = new Set();
   for (let before; ;) {
     const rows = await page(before);
     if (!Array.isArray(rows)) throw new Error("requests:list did not return a list");
     const added = rows.filter((r) => !ids.has(r.id));
-    for (const r of added) { ids.add(r.id); all.push(r); }
+    for (const r of added) {
+      ids.add(r.id);
+      all.push(r);
+    }
     if (rows.length < size || !added.length) return all;
     before = rows[rows.length - 1].createdAt + 1;
   }
@@ -89,9 +108,18 @@ export async function pullAll(page, size = PAGE) {
 /** The previous run's list, or null when there is no file yet. A file that is not a JSON array is an error, never overwritten. */
 export function readPrevious(file) {
   let text;
-  try { text = readFileSync(file, "utf8"); } catch (e) { if (e.code === "ENOENT") return null; throw new Error(`cannot read ${file}: ${e.message}`); }
+  try {
+    text = readFileSync(file, "utf8");
+  } catch (e) {
+    if (e.code === "ENOENT") return null;
+    throw new Error(`cannot read ${file}: ${e.message}`);
+  }
   let data;
-  try { data = JSON.parse(text); } catch { throw new Error(`${file} is not valid JSON. Move it aside and run again.`); }
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error(`${file} is not valid JSON. Move it aside and run again.`);
+  }
   if (!Array.isArray(data)) throw new Error(`${file} is not a list of requests. Move it aside and run again.`);
   return data;
 }
@@ -107,9 +135,23 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
     const file = resolve(out);
     const previous = readPrevious(file);
     const pulled = await pullAll(async (before) => {
-      const res = await fetch(`${base}/api/query`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: "requests:list", args: { token, limit: PAGE, ...(before === undefined ? {} : { before }) }, format: "json" }), signal: AbortSignal.timeout(30_000) });
+      const res = await fetch(`${base}/api/query`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          path: "requests:list",
+          args: { token, limit: PAGE, ...(before === undefined ? {} : { before }) },
+          format: "json",
+        }),
+        signal: AbortSignal.timeout(30_000),
+      });
       const body = await res.json().catch(() => null);
-      if (!body || body.status !== "success") throw new Error(body?.errorData === "forbidden" ? "the token was refused (wrong token, or REQUESTS_TOKEN is not set on that deployment)" : `requests:list failed: ${body?.errorMessage ?? `HTTP ${res.status}`}`);
+      if (!body || body.status !== "success")
+        throw new Error(
+          body?.errorData === "forbidden"
+            ? "the token was refused (wrong token, or REQUESTS_TOKEN is not set on that deployment)"
+            : `requests:list failed: ${body?.errorMessage ?? `HTTP ${res.status}`}`,
+        );
       return body.value;
     });
     mkdirSync(dirname(file), { recursive: true });
