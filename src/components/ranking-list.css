@@ -31,10 +31,9 @@
   height: calc(var(--pitch) - 4px);
   transform: translateY(calc(var(--i) * var(--pitch)));
   display: grid;
-  grid-template-columns: calc(28px * var(--u)) calc(16px * var(--u)) minmax(120px, calc(210px * var(--u))) minmax(
-      0,
-      1fr
-    ) var(--sc);
+  grid-template-columns:
+    calc(28px * var(--u)) calc(16px * var(--u)) minmax(120px, calc(210px * var(--u))) minmax(0, 1fr)
+    var(--sc);
   align-items: center;
   gap: calc(10px * var(--u));
   padding: 0 4px;
@@ -49,9 +48,9 @@
     background-color 120ms ease;
 }
 .rl-list[data-eff] .rl-row {
-  grid-template-columns: calc(28px * var(--u)) calc(16px * var(--u)) minmax(120px, calc(210px * var(--u))) calc(
-      44px * var(--u)
-    ) minmax(0, 1fr) var(--sc);
+  grid-template-columns:
+    calc(28px * var(--u)) calc(16px * var(--u)) minmax(120px, calc(210px * var(--u))) calc(44px * var(--u))
+    minmax(0, 1fr) var(--sc);
 }
 a.rl-row {
   color: inherit;
@@ -124,16 +123,15 @@ a.rl-row {
 .rl-list[data-task] .rl-row,
 .rl-head {
   gap: calc(8px * var(--u));
-  grid-template-columns: calc(24px * var(--u)) calc(16px * var(--u)) minmax(120px, calc(168px * var(--u))) minmax(
-      0,
-      1fr
-    ) calc(54px * var(--u)) calc(40px * var(--u)) var(--sc);
+  grid-template-columns:
+    calc(24px * var(--u)) calc(16px * var(--u)) minmax(120px, calc(168px * var(--u))) minmax(0, 1fr)
+    calc(54px * var(--u)) calc(40px * var(--u)) var(--sc);
 }
 .rl-list[data-task][data-eff] .rl-row,
 .rl-head[data-eff] {
-  grid-template-columns: calc(24px * var(--u)) calc(16px * var(--u)) minmax(120px, calc(160px * var(--u))) calc(
-      44px * var(--u)
-    ) minmax(0, 1fr) calc(54px * var(--u)) calc(40px * var(--u)) var(--sc);
+  grid-template-columns:
+    calc(24px * var(--u)) calc(16px * var(--u)) minmax(120px, calc(160px * var(--u))) calc(44px * var(--u))
+    minmax(0, 1fr) calc(54px * var(--u)) calc(40px * var(--u)) var(--sc);
 }
 .rl-head {
   display: grid;

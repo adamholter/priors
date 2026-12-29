@@ -82,7 +82,7 @@ if (write) {
   }
   const next = src.replace(
     between,
-    (_, a, b) => `${a}const RESEARCHED: Record<string, BenchmarkFacts> = {\n${body}\n};\n${b}`,
+    (_, a, b) => `${a}// prettier-ignore\nconst RESEARCHED: Record<string, BenchmarkFacts> = {\n${body}\n};\n${b}`,
   );
   writeFileSync(file, next);
   console.log(`wrote ${file}`);

@@ -6,7 +6,7 @@ import { onCurrentAA } from "@/data/aa-index";
 import { loadSnapshot } from "@/data/load";
 import { mergeImports } from "@/lib/import";
 import { decodeIndex } from "@/lib/url";
-import type { Profile } from "@/components/page/IndexPage";
+import type { Profile } from "@/components/page/profile";
 import { agentRoutes, runAgent, type AgentEvent } from "@/agent/agent";
 import { envKeys } from "@/agent/providers";
 

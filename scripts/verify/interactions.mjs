@@ -1833,13 +1833,11 @@ try {
           { modelLabel: "Nobody 9000", value: 10, sourceUrl: "https://example.com" },
         ],
       };
-      await c
-        .locator('input[type="file"]')
-        .setInputFiles({
-          name: "mine.json",
-          mimeType: "application/json",
-          buffer: Buffer.from(JSON.stringify(payload)),
-        });
+      await c.locator('input[type="file"]').setInputFiles({
+        name: "mine.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(payload)),
+      });
       await c.getByRole("heading", { name: "My bench" }).waitFor({ timeout: 10000 });
       assert.match(await c.locator(".imp-warn").innerText(), /Nobody 9000/);
       await c.getByRole("button", { name: "Use in this browser only" }).click();

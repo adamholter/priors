@@ -146,13 +146,11 @@ export async function runAgent(opts: {
       role: "system",
       content: `Current mix and ranking (snapshot ${snapshot.date}, index "${config.name}"):\n${JSON.stringify(state)}\nView: ${JSON.stringify(view)}`,
     },
-    ...opts.history
-      .slice(-10)
-      .map((m) => ({
-        role: m.role,
-        content: m.content.slice(0, m.role === "user" ? 16000 : 4000),
-        ...(m.images?.length ? { images: m.images } : {}),
-      })),
+    ...opts.history.slice(-10).map((m) => ({
+      role: m.role,
+      content: m.content.slice(0, m.role === "user" ? 16000 : 4000),
+      ...(m.images?.length ? { images: m.images } : {}),
+    })),
   ];
   const tools = TOOL_SPECS;
   for (let turn = 0; turn < MAX_TURNS; turn++) {

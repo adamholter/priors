@@ -44,22 +44,20 @@ export async function POST(req: Request) {
             error: { code: -32000, message: "Only one fit_ranking or solve_edit call per batch. Send it on its own." },
           })
         : handle(m as never, env);
-    const over = body
-      .slice(MAX_BATCH)
-      .flatMap((m: { id?: string | number | null } | null) =>
-        m?.id === undefined
-          ? []
-          : [
-              {
-                jsonrpc: "2.0" as const,
-                id: m.id,
-                error: {
-                  code: -32000,
-                  message: `At most ${MAX_BATCH} messages per batch. Send the rest on their own.`,
-                },
+    const over = body.slice(MAX_BATCH).flatMap((m: { id?: string | number | null } | null) =>
+      m?.id === undefined
+        ? []
+        : [
+            {
+              jsonrpc: "2.0" as const,
+              id: m.id,
+              error: {
+                code: -32000,
+                message: `At most ${MAX_BATCH} messages per batch. Send the rest on their own.`,
               },
-            ],
-      );
+            },
+          ],
+    );
     const replies = [...(await Promise.all(body.slice(0, MAX_BATCH).map(one))), ...over].filter(Boolean);
     return replies.length
       ? Response.json(replies, { headers: CORS })

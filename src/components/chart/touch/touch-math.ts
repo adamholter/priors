@@ -22,8 +22,6 @@ export const pxBox = (a: Pt, b: Pt, g: Rect): PxBox => {
     q = clampTo(b, g);
   return { x0: Math.min(p.x, q.x), x1: Math.max(p.x, q.x), y0: Math.min(p.y, q.y), y1: Math.max(p.y, q.y) };
 };
-export const within = (p: Pt, b: PxBox, pad = 0) =>
-  p.x >= b.x0 - pad && p.x <= b.x1 + pad && p.y >= b.y0 - pad && p.y <= b.y1 + pad;
 
 /** What a moving finger is doing: still pressing, drawing a box, or scrolling the page. `free` charts (full screen, Select on) have no page to scroll. */
 export function intent(from: Pt, to: Pt, armed: boolean, free: boolean): "press" | "box" | "scroll" {

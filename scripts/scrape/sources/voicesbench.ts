@@ -32,7 +32,7 @@ export function parseVoicesBench(postText: string): Pick<ScrapeResult, "benchmar
   // The post's text names four scores; if it no longer says them, the chart may have changed too.
   for (const n of [ASTRA_63, 64.8, 61.5, 59.1])
     if (!postText.includes(String(n))) throw new Error(`VoicesBench: the post no longer says ${n}; check the chart`);
-  const rows: RawRow[] = BARS.map((b, i) => ({
+  const rows: RawRow[] = BARS.map((b) => ({
     benchmarkId: VOICES_ID,
     modelLabel: b.model,
     effort: b.effort,

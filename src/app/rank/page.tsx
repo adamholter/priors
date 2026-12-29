@@ -2,7 +2,7 @@ import { auth } from "@clerk/nextjs/server";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "../../../convex/_generated/api";
 import { mergeImports } from "@/lib/import";
-import type { Profile } from "@/components/page/IndexPage";
+import type { Profile } from "@/components/page/profile";
 import { encodeIndex, encodeIndices, prettyQuery } from "@/lib/url";
 import { cookies } from "next/headers";
 import { loadMixLibrary, loadSnapshot } from "@/data/load";

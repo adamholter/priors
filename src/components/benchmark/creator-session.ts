@@ -75,8 +75,8 @@ export function useCreatorSession(
   const version = live?.updatedAt ?? null;
   useEffect(() => {
     if (!live || saving) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the server's copy arriving is the external event this follows
     if (editing) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the server's copy arriving is the external event this follows
       if (!stored || (clean && (version ?? 0) > (stored.base ?? 0))) adopt(live);
     } else if (stored && clean) setStored(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `live` changes with every render of its query; its version is what matters

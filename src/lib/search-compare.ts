@@ -40,17 +40,6 @@ export function leadsIn(models: SearchModel[]): Map<string, string[]> {
   );
 }
 
-/** The middle value of what the ranking's current models have, for a model with nothing beside it yet. */
-export function middle(models: SearchModel[], of: (m: SearchModel) => number | undefined): number | undefined {
-  const v = models
-    .flatMap((m) => {
-      const x = m.rank != null ? of(m) : undefined;
-      return x != null ? [x] : [];
-    })
-    .sort((a, b) => a - b);
-  return v.length ? v[v.length >> 1] : undefined;
-}
-
 /** "opus vs astra, sonnet": the models already settled, and what is still being typed after the last "vs" or comma. */
 export function splitVersus(query: string): { before: string[]; typing: string } {
   const parts = query.split(/\s+(?:vs\.?|versus|against|or|and)\s+|\s*,\s*/i);

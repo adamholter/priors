@@ -9,7 +9,8 @@ import { DARK_PALETTE, LIGHT_PALETTE, markColor, useChartPalette, useEChart } fr
 import { useHighlight } from "./highlight";
 import { StarList, StarMenu, StarScope } from "./StarMenu";
 import { toggleStar } from "./star-state";
-import { chartLabel, type ScatterPoint } from "./ScoreScatter";
+import type { ScatterPoint } from "./scatter-option";
+import { chartLabel } from "@/lib/metrics";
 import { useChartGrid } from "@/lib/chart-grid-pref";
 import { barsOption, compact, selectBars } from "./bars-option";
 import { barsHtml, unitOf } from "./embed";

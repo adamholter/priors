@@ -18,7 +18,7 @@ export const INDEX_SCORE_AXIS: ScoreAxis = { name: "Index score", format: (v) =>
  * The index score under a scoring method other than the weighted average (`IndexConfig.scoring`): the axis says which. IRT
  * ability keeps the 0 to 100 frame; an ECI-style score has no such frame (frontier models sit near 170), so its axis fits the data.
  */
-export function methodScoreAxis(method: "irt" | "eci" | undefined): ScoreAxis {
+function methodScoreAxis(method: "irt" | "eci" | undefined): ScoreAxis {
   return method === "eci"
     ? { name: "ECI-style score", format: (v) => v.toFixed(1), fit: true }
     : method === "irt"
