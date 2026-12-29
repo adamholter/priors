@@ -254,10 +254,6 @@ export function guidePoints(pts: ScatterPoint[], highlight?: Highlight): Scatter
 
 export { frontierOf };
 
-function escapeHtml(s: string) {
-  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-}
-
 /**
  * The ECharts option behind ScoreScatter — shared verbatim by the browser chart and the
  * server-side share-card rasterizer. `hasTitle` mirrors the page's title row (gallery
@@ -291,16 +287,13 @@ export function scatterOption({
   better,
   xName,
   xShort,
-  xUnit = "",
   scale = "linear",
   formatX,
-  formatValue,
   view,
   pal,
   narrow,
   tight,
   hasTitle = false,
-  tooltipExtra,
   width,
   height,
   dots,
@@ -330,16 +323,13 @@ export function scatterOption({
   better: "lower" | "higher";
   xName: string;
   xShort?: string;
-  xUnit?: string;
   scale?: "linear" | "log" | "time";
   formatX: (x: number) => string;
-  formatValue?: (x: number) => string;
   view: ScatterView;
   pal: ChartPalette;
   narrow: boolean;
   tight?: boolean;
   hasTitle?: boolean;
-  tooltipExtra?: (p: ScatterPoint) => string;
   /** Canvas width at layout time, so point labels near the right edge flip inward instead of clipping. */
   width?: () => number | undefined;
   height?: () => number | undefined;

@@ -1,6 +1,6 @@
 import { anchorOf, CHART_TITLES } from "./metrics";
 import { pageLayout } from "./page-layout";
-import type { Profile, Section } from "@/components/page/IndexPage";
+import type { Profile, Section } from "@/components/page/profile";
 
 /** Titles shown when a profile section has no custom title (mirrors IndexPage defaultTitle). */
 function sectionTitle(s: Section, indexName?: string, subscription = false): string {

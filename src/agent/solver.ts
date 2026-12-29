@@ -563,14 +563,12 @@ export function solveEdit(
       moved: Math.round(e.dist * 1000) / 10,
       churn: Math.round(e.churn * 10) / 10,
       metrics: e.metrics,
-      ranking: rows
-        .slice(0, 25)
-        .map((r) => ({
-          modelId: r.modelId,
-          name: r.name,
-          score: Math.round(r.score * 10) / 10,
-          was: wasPos.get(r.modelId) ?? null,
-        })),
+      ranking: rows.slice(0, 25).map((r) => ({
+        modelId: r.modelId,
+        name: r.name,
+        score: Math.round(r.score * 10) / 10,
+        was: wasPos.get(r.modelId) ?? null,
+      })),
     });
   }
   const note = solved.length

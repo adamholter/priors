@@ -3,7 +3,7 @@ import { useMutation, useQuery, useConvexAuth } from "convex/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "../../../convex/_generated/api";
 import { storableIndex, type Section } from "../../../convex/validators";
-import type { Profile } from "./IndexPage";
+import type { Profile } from "./profile";
 import { midCode } from "@/lib/konami";
 import { markPublished } from "@/lib/publish-mark";
 import {

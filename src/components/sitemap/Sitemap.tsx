@@ -29,7 +29,7 @@ function Shot({ name }: { name: string }) {
         />
       ))}
     </span>
-  ); // eslint-disable-line @next/next/no-img-element
+  );
 }
 
 export function Sitemap({ d }: { d: SitemapData }) {

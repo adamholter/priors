@@ -258,8 +258,8 @@ export function PlanMarket({
     },
     [ordered],
   );
-  // eslint-disable-next-line react-hooks/refs -- the layout reads the chart when ECharts runs it, never during render (as in ScoreScatter)
   const layout = useMemo(
+    // eslint-disable-next-line react-hooks/refs -- the layout reads the chart when ECharts runs it, never during render (as in ScoreScatter)
     () => nearLabels(plotW, named, dots, plot, font, onLabel),
     [plotW, named, dots, plot, font, onLabel],
   );

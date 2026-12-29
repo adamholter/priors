@@ -167,8 +167,9 @@ describe("one ranking, explained", () => {
   const ok = async (name: string, args: object) => {
     const r = await callTool(name, args, env);
     if (!r.ok) throw new Error(`${name}: ${r.error}`);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     return r.result as Record<string, any>;
-  }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  };
   it("query_data ranks exactly the models rank_models does, in the same order", async () => {
     const r = await ok("rank_models", { top: 200 }),
       q = await ok("query_data", { metrics: ["index"], top: 200 });

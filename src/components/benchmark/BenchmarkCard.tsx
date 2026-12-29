@@ -42,7 +42,6 @@ function Favicon({ host, sourceId }: { host: string; sourceId?: string }) {
     sourceId === "gamefeel" || host in LOCAL_FAVICON
       ? (LOCAL_FAVICON[host] ?? "/logos/gamefeel.png")
       : `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=32`;
-  // eslint-disable-next-line @next/next/no-img-element
   return (
     <img className="bench-fav" src={src} alt="" width={14} height={14} loading="lazy" onError={() => setOk(false)} />
   );

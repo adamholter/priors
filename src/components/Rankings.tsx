@@ -347,19 +347,17 @@ function RankingsRows({
             if (picture) {
               const best = Math.max(...ranked.map((x) => x.score), 1);
               return posterSvg(
-                rows
-                  .slice(0, expanded ? 25 : limit)
-                  .map((r) => ({
-                    extra: task?.of(r),
-                    id: r.variant.id,
-                    rank: r.rank,
-                    name: r.model.name,
-                    effort: showEffort && r.variant.effort !== "default" ? r.variant.effort : undefined,
-                    value: format ? format(r) : r.score.toFixed(1),
-                    share: barShare(r, best),
-                    labId: r.model.labId,
-                    labColor: labs.find((l) => l.id === r.model.labId)?.color,
-                  })),
+                rows.slice(0, expanded ? 25 : limit).map((r) => ({
+                  extra: task?.of(r),
+                  id: r.variant.id,
+                  rank: r.rank,
+                  name: r.model.name,
+                  effort: showEffort && r.variant.effort !== "default" ? r.variant.effort : undefined,
+                  value: format ? format(r) : r.score.toFixed(1),
+                  share: barShare(r, best),
+                  labId: r.model.labId,
+                  labColor: labs.find((l) => l.id === r.model.labId)?.color,
+                })),
                 {
                   W: 1600,
                   H: 900,
