@@ -33,7 +33,7 @@ import {
 import { EFFORT_CHOICES } from "@/engine";
 import { isHighlighted, toggleModel, useHighlight } from "./highlight";
 import { readChart } from "./chart-reading";
-import type { ScatterView } from "./ScoreScatter";
+import type { ScatterView } from "./scatter-option";
 import { labelScale } from "./label-size";
 import { chartLinkUrl } from "@/lib/highlight-link";
 import { FormulaEditor, type FormulaSettings } from "./formula-chart";

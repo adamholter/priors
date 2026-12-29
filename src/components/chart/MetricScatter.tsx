@@ -1,7 +1,8 @@
 "use client";
 import type { ReactNode } from "react";
 import type { Lab } from "@/data/types";
-import { ScoreScatter, type ScatterPoint, type ScatterView } from "./ScoreScatter";
+import type { ScatterPoint, ScatterView } from "./scatter-option";
+import { ScoreScatter } from "./ScoreScatter";
 import type { ChartLinkParams } from "./ChartLink";
 
 export type MetricPoint = ScatterPoint;

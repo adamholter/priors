@@ -9,7 +9,9 @@ import { presetStyle, resolveAccent, resolvePreset } from "@/lib/page-presets";
 import { useTheme } from "../Theme";
 import { SettingsButton } from "../SiteSettings";
 import { Wordmark } from "../Wordmark";
-import { IndexPage, VisitorBanner, type Profile } from "./IndexPage";
+import { IndexPage } from "./IndexPage";
+import { VisitorBanner } from "./PageBanners";
+import type { Profile } from "./profile";
 import { watchSnapshot } from "../snapshot-sync";
 import { avatarSrc, bannerSrc } from "@/lib/avatar";
 

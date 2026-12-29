@@ -255,7 +255,6 @@ function ClaimForm({
     <section className="claim-card ph-no-capture" data-claim-card>
       {/* The benchmark's own share card: the same picture its page is shared with. */}
       <a href={benchmarkPath(item.id)} className="claim-shot" tabIndex={-1} aria-hidden="true">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={`${benchmarkPath(item.id)}/opengraph-image${dark ? "?c=rankings&scheme=dark" : ""}`}
           alt=""

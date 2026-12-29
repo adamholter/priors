@@ -400,7 +400,6 @@ function FactRow({ f, b, host }: { f: Facts; b: Benchmark; host: string }) {
       {host && (
         <a href={b.url} target="_blank" rel="noreferrer" className="bench-top-source" aria-label={`Source: ${host}`}>
           {b.sourceId === "gamefeel" ? (
-            // eslint-disable-next-line @next/next/no-img-element
             <img src="/logos/gamefeel.png" alt="" width={16} height={16} className="bench-top-fav" />
           ) : (
             <IconExternalLink size={16} stroke={1.6} aria-hidden="true" />

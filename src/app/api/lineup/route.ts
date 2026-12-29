@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { api } from "../../../../convex/_generated/api";
 import { loadSnapshot } from "@/data/load";
 import { mergeImports } from "@/lib/import";
-import type { Profile } from "@/components/page/IndexPage";
+import type { Profile } from "@/components/page/profile";
 import { encodeIndex } from "@/lib/url";
 import { defaultLineup, savedMix } from "@/onboarding/defaults";
 
