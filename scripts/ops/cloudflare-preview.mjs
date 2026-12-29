@@ -6,7 +6,13 @@ const app = cloudflareEnv(readFileSync(process.env.PRIORS_ENV_FILE || ".env.clou
 delete app.CONVEX_DEPLOY_KEY;
 const file = ".wrangler/priors-runtime.env";
 mkdirSync(".wrangler", { recursive: true });
-writeFileSync(file, Object.entries(app).map(([key, value]) => `${key}=${JSON.stringify(value)}`).join("\n"), { mode: 0o600 });
+writeFileSync(
+  file,
+  Object.entries(app)
+    .map(([key, value]) => `${key}=${JSON.stringify(value)}`)
+    .join("\n"),
+  { mode: 0o600 },
+);
 try {
   const result = spawnSync("npx", ["wrangler", "dev", "--port", "48742", "--env-file", file], { stdio: "inherit" });
   if (result.error) throw result.error;

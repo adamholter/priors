@@ -13,10 +13,17 @@
  *   const bad = await clippedText(page); // [{ text, selector, cut }]
  */
 export async function clippedText(page, { tolerance = 1 } = {}) {
-  await page.evaluate(() => Promise.race([
-    Promise.all(document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)).map((a) => a.finished.catch(() => {}))),
-    new Promise((r) => setTimeout(r, 4000)),
-  ]));
+  await page.evaluate(() =>
+    Promise.race([
+      Promise.all(
+        document
+          .getAnimations()
+          .filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime))
+          .map((a) => a.finished.catch(() => {})),
+      ),
+      new Promise((r) => setTimeout(r, 4000)),
+    ]),
+  );
   const first = await measure(page, tolerance);
   if (!first.length) return first;
   await page.waitForTimeout(700);
@@ -31,13 +38,16 @@ function measure(page, tolerance) {
     const path = (el) => {
       const bits = [];
       for (let e = el; e && e !== document.body && bits.length < 4; e = e.parentElement) {
-        const cls = [...e.classList].filter((c) => !c.includes(":") && !c.includes("[")).slice(0, 2).join(".");
+        const cls = [...e.classList]
+          .filter((c) => !c.includes(":") && !c.includes("["))
+          .slice(0, 2)
+          .join(".");
         bits.unshift(e.tagName.toLowerCase() + (cls ? `.${cls}` : ""));
       }
       return bits.join(" > ");
     };
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
-      acceptNode: (n) => n.textContent.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT,
+      acceptNode: (n) => (n.textContent.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
     });
     const range = document.createRange();
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -54,15 +64,25 @@ function measure(page, tolerance) {
         if (["auto", "scroll"].includes(s.overflowY)) continue;
         const box = a.getBoundingClientRect();
         if (box.width <= 2 || box.height <= 2) continue; // sr-only and collapsed panels
-        const top = box.top + parseFloat(s.borderTopWidth), bottom = box.bottom - parseFloat(s.borderBottomWidth);
-        const left = box.left + parseFloat(s.borderLeftWidth), right = box.right - parseFloat(s.borderRightWidth);
+        const top = box.top + parseFloat(s.borderTopWidth),
+          bottom = box.bottom - parseFloat(s.borderBottomWidth);
+        const left = box.left + parseFloat(s.borderLeftWidth),
+          right = box.right - parseFloat(s.borderRightWidth);
         for (const r of lines) {
           if (r.right <= left || r.left >= right) continue; // off to the side: an ellipsis or a carousel
           const inside = r.bottom > top && r.top < bottom;
           if (!inside) continue; // wholly hidden on purpose
-          const cutTop = top - r.top, cutBottom = r.bottom - bottom;
+          const cutTop = top - r.top,
+            cutBottom = r.bottom - bottom;
           if (cutTop > tol || cutBottom > tol) {
-            out.push({ text: n.textContent.trim().slice(0, 60), selector: path(host), clippedBy: path(a), cut: `${Math.max(cutTop, cutBottom).toFixed(1)}px ${cutBottom > cutTop ? "bottom" : "top"}`, fontSize: hs.fontSize, lineHeight: hs.lineHeight });
+            out.push({
+              text: n.textContent.trim().slice(0, 60),
+              selector: path(host),
+              clippedBy: path(a),
+              cut: `${Math.max(cutTop, cutBottom).toFixed(1)}px ${cutBottom > cutTop ? "bottom" : "top"}`,
+              fontSize: hs.fontSize,
+              lineHeight: hs.lineHeight,
+            });
             break;
           }
         }

@@ -7,7 +7,8 @@ export default createValsSource({
   name: "Vals Finance Index",
   shortName: "Finance Index",
   category: "composite",
-  description: "Vals AI's GDP-weighted index of agent performance on finance work: Finance Agent, Excel Modeling and Tax Agent Bench.",
+  description:
+    "Vals AI's GDP-weighted index of agent performance on finance work: Finance Agent, Excel Modeling and Tax Agent Bench.",
   eligibleForDefault: false,
   defaultWeight: 0,
 });

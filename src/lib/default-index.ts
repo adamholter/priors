@@ -10,7 +10,13 @@ export const REFERENCE_LABEL = "Compare with the AA Index";
 
 // Compared through the URL encoding, which is how the index travels: a link or a saved copy loses its id and fills in defaults.
 // Sorted, because AA's own component order changes between versions and that is not an edit.
-const signature = (i: IndexConfig) => encodeIndex({ ...i, id: "x", weights: Object.fromEntries(Object.entries(i.weights).sort(([a], [b]) => a.localeCompare(b))), highlight: i.highlight?.length ? i.highlight : undefined });
+const signature = (i: IndexConfig) =>
+  encodeIndex({
+    ...i,
+    id: "x",
+    weights: Object.fromEntries(Object.entries(i.weights).sort(([a], [b]) => a.localeCompare(b))),
+    highlight: i.highlight?.length ? i.highlight : undefined,
+  });
 
 /** True when the weights are only AA's composite. Hiding a model or starring one leaves this true; changing the mix does not. */
 export function isAAWeights(i: IndexConfig): boolean {
@@ -27,7 +33,11 @@ export function scoreSource(i: IndexConfig): "si" | "aa" | undefined {
 
 /** Unedited published defaults should not displace a visitor's own work. */
 export function isPristineDefault(i: IndexConfig): boolean {
-  return i.id !== REFERENCE_ID && !!scoreSource(i) && signature(i) === signature({ ...AA_INDEX_SETTINGS, name: i.name, weights: i.weights });
+  return (
+    i.id !== REFERENCE_ID &&
+    !!scoreSource(i) &&
+    signature(i) === signature({ ...AA_INDEX_SETTINGS, name: i.name, weights: i.weights })
+  );
 }
 
 /** The old opening mix, saved in the browser of anyone who visited before AA's index became the default. Nobody chose it. */
@@ -47,11 +57,16 @@ export function withoutPristineDefault<T extends IndexConfig>(list: T[]): T[] {
  * What to restore from this browser: the visitor's own indices, so a saved default never pins someone to an old index.
  * Singularity Index counts as theirs: nobody opens on it without picking it.
  */
-export const restorable = <T extends IndexConfig>(list: T[]): T[] => list.filter((i) => (!isPristineDefault(i) || scoreSource(i) === "si") && !isOldDefault(i));
+export const restorable = <T extends IndexConfig>(list: T[]): T[] =>
+  list.filter((i) => (!isPristineDefault(i) || scoreSource(i) === "si") && !isOldDefault(i));
 
 /** What a tab is, in words: whose it is and where it came from. */
 export function indexNote(i: IndexConfig, whose: "yours" | string): string | undefined {
-  if (i.id === REFERENCE_ID ? scoreSource(i) : isPristineDefault(i)) return publishedSI(i) ? "As published by Singularity Index." : "As published by Artificial Analysis.";
-  if (i.focus) return whose === "yours" ? "Fitted from your comparisons. Every weight is open to edit." : `Fitted from ${whose}'s comparisons.`;
+  if (i.id === REFERENCE_ID ? scoreSource(i) : isPristineDefault(i))
+    return publishedSI(i) ? "As published by Singularity Index." : "As published by Artificial Analysis.";
+  if (i.focus)
+    return whose === "yours"
+      ? "Fitted from your comparisons. Every weight is open to edit."
+      : `Fitted from ${whose}'s comparisons.`;
   return undefined;
 }

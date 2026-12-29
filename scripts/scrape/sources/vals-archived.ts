@@ -1,14 +1,35 @@
 import type { Benchmark, BenchmarkCategory, RawRow, ScrapeResult, Source } from "../../../src/data/types";
-import { fetchValsDisplayNames, loadValsBenchmarkView, parseValsBenchmarkView, valsDisplayName, VALS_ORIGIN, VALS_STRIP } from "./_vals";
+import {
+  fetchValsDisplayNames,
+  loadValsBenchmarkView,
+  parseValsBenchmarkView,
+  valsDisplayName,
+  VALS_ORIGIN,
+  VALS_STRIP,
+} from "./_vals";
 
 const INDEX_URL = `${VALS_ORIGIN}/benchmarks`;
 const SOURCE_ID = "vals-archived";
 
 /** Routes listed by VALS under "View archived benchmark(s)" on 2026-09-23. */
 export const ARCHIVED_BENCHMARK_SLUGS = [
-  "vals_multimodal_index", "case_law_v2", "corp_fin_v2", "mortgage_tax", "tax_eval_v2",
-  "medqa", "aime", "math500", "mgsm", "gpqa", "mmlu_pro", "mmmu",
-  "terminal-bench-2-1", "swebench", "lcb", "terminal-bench-2", "public-benefits-bench-v1",
+  "vals_multimodal_index",
+  "case_law_v2",
+  "corp_fin_v2",
+  "mortgage_tax",
+  "tax_eval_v2",
+  "medqa",
+  "aime",
+  "math500",
+  "mgsm",
+  "gpqa",
+  "mmlu_pro",
+  "mmmu",
+  "terminal-bench-2-1",
+  "swebench",
+  "lcb",
+  "terminal-bench-2",
+  "public-benefits-bench-v1",
 ] as const;
 
 type Json = Record<string, unknown>;
@@ -48,7 +69,12 @@ function decodeHtml(value: string): string {
 function pageTitle(html: string, fallback: string): string {
   const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
   // Titles read "AIME Leaderboard and Methodology | Vals AI"; keep just the benchmark name.
-  const clean = title ? decodeHtml(title.replace(/<[^>]*>/g, "")).replace(/\s*\|\s*Vals AI\s*$/i, "").replace(/\s+Leaderboard(\s+and\s+Methodology)?\s*$/i, "").trim() : "";
+  const clean = title
+    ? decodeHtml(title.replace(/<[^>]*>/g, ""))
+        .replace(/\s*\|\s*Vals AI\s*$/i, "")
+        .replace(/\s+Leaderboard(\s+and\s+Methodology)?\s*$/i, "")
+        .trim()
+    : "";
   return clean || fallback;
 }
 
@@ -103,7 +129,12 @@ function idFor(slug: string): string {
   return normalized.startsWith("vals-") ? normalized : `vals-${normalized}`;
 }
 
-export function parseArchivedPage(html: string, slug: string, displayNames: Record<string, string> = {}, view?: unknown): ParsedArchivedPage {
+export function parseArchivedPage(
+  html: string,
+  slug: string,
+  displayNames: Record<string, string> = {},
+  view?: unknown,
+): ParsedArchivedPage {
   const payload = (view ?? parseValsBenchmarkView(html, slug)) as unknown as Json;
   const metadata = payload.metadata as Json | undefined;
   const taskRows = payload.tasks as Record<string, Record<string, Score>> | undefined;
@@ -121,18 +152,28 @@ export function parseArchivedPage(html: string, slug: string, displayNames: Reco
   const modelIds = metadata.models;
   const expectedCount = finite(metadata.total_models)
     ? metadata.total_models
-    : Array.isArray(modelIds) ? modelIds.length : undefined;
+    : Array.isArray(modelIds)
+      ? modelIds.length
+      : undefined;
   const overallIds = Object.keys(taskRows.overall);
   if (missingTasks.length || unnamedTasks.length) {
-    throw new Error(`VALS ${slug}: task map mismatch (missing data: ${missingTasks.join(", ") || "none"}; missing labels: ${unnamedTasks.join(", ") || "none"})`);
+    throw new Error(
+      `VALS ${slug}: task map mismatch (missing data: ${missingTasks.join(", ") || "none"}; missing labels: ${unnamedTasks.join(", ") || "none"})`,
+    );
   }
   if (!expectedCount || overallIds.length !== expectedCount) {
-    throw new Error(`VALS ${slug}: expected ${String(expectedCount ?? "a model count")} overall rows, found ${overallIds.length}`);
+    throw new Error(
+      `VALS ${slug}: expected ${String(expectedCount ?? "a model count")} overall rows, found ${overallIds.length}`,
+    );
   }
   if (Array.isArray(modelIds)) {
     const expected = new Set(modelIds.filter((id): id is string => typeof id === "string"));
     const actual = new Set(overallIds);
-    if (expected.size !== modelIds.length || expected.size !== actual.size || [...expected].some((id) => !actual.has(id))) {
+    if (
+      expected.size !== modelIds.length ||
+      expected.size !== actual.size ||
+      [...expected].some((id) => !actual.has(id))
+    ) {
       throw new Error(`VALS ${slug}: overall scores do not match metadata.models`);
     }
   }
@@ -165,10 +206,14 @@ export function parseArchivedPage(html: string, slug: string, displayNames: Reco
     sourceId: SOURCE_ID,
     url: sourceUrl,
     description: [
-      typeof metadata.description === "string" ? metadata.description : `Archived VALS benchmark results for ${sourceName}.`,
+      typeof metadata.description === "string"
+        ? metadata.description
+        : `Archived VALS benchmark results for ${sourceName}.`,
       "Scores are the values published by VALS AI.",
       version ? `Source benchmark version ${version}.` : "",
-    ].filter(Boolean).join(" "),
+    ]
+      .filter(Boolean)
+      .join(" "),
     ...(lastUpdated ? { lastUpdated } : {}),
     unit: "percent",
     higherIsBetter: true,
@@ -185,7 +230,8 @@ export function parseArchivedPage(html: string, slug: string, displayNames: Reco
   for (const [sourceModelId, score] of Object.entries(taskRows.overall)) {
     const value = score?.accuracy;
     if (!finite(value)) throw new Error(`VALS ${slug}: missing overall score for ${sourceModelId}`);
-    if (value < 0 || value > 100) throw new Error(`VALS ${slug}: score for ${sourceModelId} is outside the published percent scale`);
+    if (value < 0 || value > 100)
+      throw new Error(`VALS ${slug}: score for ${sourceModelId} is outside the published percent scale`);
     const catalogKey = typeof score.model_key === "string" && score.model_key ? score.model_key : sourceModelId;
     const catalogLabel = displayNames[catalogKey];
     const modelLabel = valsDisplayName(displayNames, catalogKey);
@@ -196,7 +242,8 @@ export function parseArchivedPage(html: string, slug: string, displayNames: Reco
     for (const { id: taskId } of advanced) {
       const subScore = taskRows[taskId]?.[sourceModelId]?.accuracy;
       if (subScore == null || !finite(subScore)) continue;
-      if (subScore < 0 || subScore > 100) throw new Error(`VALS ${slug}: ${taskId} score for ${sourceModelId} is outside the published percent scale`);
+      if (subScore < 0 || subScore > 100)
+        throw new Error(`VALS ${slug}: ${taskId} score for ${sourceModelId} is outside the published percent scale`);
       details[taskId] = subScore;
     }
     rows.push({
@@ -232,20 +279,18 @@ export function parseBenchmarkCatalogue(html: string): Set<string> {
   return slugs;
 }
 
-async function mapWithConcurrency<T, R>(
-  items: readonly T[],
-  limit: number,
-  fn: (item: T) => Promise<R>,
-): Promise<R[]> {
+async function mapWithConcurrency<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const results = new Array<R>(items.length);
   let next = 0;
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (true) {
-      const index = next++;
-      if (index >= items.length) return;
-      results[index] = await fn(items[index]);
-    }
-  }));
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, async () => {
+      while (true) {
+        const index = next++;
+        if (index >= items.length) return;
+        results[index] = await fn(items[index]);
+      }
+    }),
+  );
   return results;
 }
 
@@ -277,7 +322,9 @@ const source: Source = {
     }
     const benchmarks = pages.map((page) => page.parsed.benchmark);
     const rows = pages.flatMap((page) => page.parsed.rows);
-    const labelFallbacks = pages.flatMap((page) => page.parsed.modelLabelFallbacks.map((key) => page.slug + ": " + key));
+    const labelFallbacks = pages.flatMap((page) =>
+      page.parsed.modelLabelFallbacks.map((key) => page.slug + ": " + key),
+    );
     return {
       benchmarks,
       rows,
@@ -285,7 +332,14 @@ const source: Source = {
       notes: [
         `all ${pages.length} archived routes from the VALS catalogue were fetched and parsed`,
         `${rows.length} overall model scores; benchmark task splits are retained in observation details and raw payloads`,
-        ...(labelFallbacks.length ? ["raw VALS model-key fallback used for " + labelFallbacks.length + " retired model labels: " + labelFallbacks.join(", ")] : []),
+        ...(labelFallbacks.length
+          ? [
+              "raw VALS model-key fallback used for " +
+                labelFallbacks.length +
+                " retired model labels: " +
+                labelFallbacks.join(", "),
+            ]
+          : []),
       ],
     };
   },

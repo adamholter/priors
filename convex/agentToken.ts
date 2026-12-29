@@ -10,5 +10,8 @@ export async function sha256(s: string) {
 export async function profileByToken(ctx: QueryCtx, token: string) {
   if (!token) return null;
   const hash = await sha256(token);
-  return ctx.db.query("profiles").withIndex("by_token", (q) => q.eq("agentTokenHash", hash)).unique();
+  return ctx.db
+    .query("profiles")
+    .withIndex("by_token", (q) => q.eq("agentTokenHash", hash))
+    .unique();
 }

@@ -23,8 +23,11 @@ export const TABLE_SHA256 = "9eafbeea632c81e44e19d9cda7d2e724ca12ed72168beb96c59
 const UPDATED = "2026-12-03";
 
 export const HARNESSES = [
-  { id: "openclaw", name: "OpenClaw" }, { id: "pi", name: "Pi" }, { id: "hermes", name: "Hermes" },
-  { id: "codex", name: "Codex" }, { id: "claude-code", name: "Claude Code" },
+  { id: "openclaw", name: "OpenClaw" },
+  { id: "pi", name: "Pi" },
+  { id: "hermes", name: "Hermes" },
+  { id: "codex", name: "Codex" },
+  { id: "claude-code", name: "Claude Code" },
 ] as const;
 
 type PerHarness = [number | null, number | null, number | null, number | null, number | null];
@@ -68,7 +71,7 @@ export const COST: Record<string, [...PerHarness, average: number]> = {
   "GPT-6 Luna": [0.019, 0.007, 0.012, 0.011, 0.02, 0.014],
 };
 /** December models whose average the post's cost figure labels; no per-harness dollars are published for them. */
-const COST_LABELLED: Record<string, number> = { "GPT-6.2 Sol": 0.18, "Hy4": 0.085, "Qwen 3.8 Flash": 0.024 };
+const COST_LABELLED: Record<string, number> = { "GPT-6.2 Sol": 0.18, Hy4: 0.085, "Qwen 3.8 Flash": 0.024 };
 const COST_NOTE: Record<string, string> = {
   "Gemini 4 Carbon": "cost averages four harnesses (no token counts in Pi)",
   "Muse Wonder Full": "cost estimated at Muse Wonder 1.0 prices",
@@ -92,37 +95,97 @@ export const BY_EFFORT: Record<string, [lowest: number, middle: number, highest:
 /** These offer low, high and max as their three levels; the rest low, medium and high. */
 const LOW_HIGH_MAX = new Set(["DeepSeek V4.1 Flash", "Kimi K3.1 Pro", "DeepSeek V4 Pro"]);
 /** The paper's model identifiers name the DeepSeek checkpoints the tables do not (deepseek-v4.1-flash-1017, deepseek-v4-pro-0813). */
-const LABEL: Record<string, string> = { "DeepSeek V4.1 Flash": "DeepSeek V4.1 Flash 1017", "DeepSeek V4 Pro": "DeepSeek V4 Pro 0813" };
+const LABEL: Record<string, string> = {
+  "DeepSeek V4.1 Flash": "DeepSeek V4.1 Flash 1017",
+  "DeepSeek V4 Pro": "DeepSeek V4 Pro 0813",
+};
 
 const levels = (model: string) => (LOW_HIGH_MAX.has(model) ? ["low", "high", "max"] : ["low", "medium", "high"]);
 
 export function shellBenchResult(): ScrapeResult {
-  const common = { sourceId: SHELLBENCH_ID, url: POST, lastUpdated: UPDATED, unit: "percent" as const, higherIsBetter: true, effortBasis: "averaged" as const, category: "agentic" as const, normalization: { kind: "linear" as const, min: 0, max: 100 }, defaultWeight: 0 };
-  const benchmarks: Benchmark[] = [{
-    ...common, id: SHELLBENCH_ID, name: "ShellBench", shortName: "ShellBench", eligibleForDefault: true,
-    description: "Agents get 100 short everyday requests in realistic file workspaces (mail, calendars, spreadsheets, receipts, saved pages) and work in Claude Code, Codex, Hermes, OpenClaw or Pi. An attempt passes only when every check holds, safety checks included; GPT-6.1 Sol grades 90 tasks against rubrics and 10 are tested by code. Value is the share of attempts passed, averaged over the harnesses and three reasoning efforts. From the OpenClaw Foundation and collaborators.",
-    notice: "DeepSeek V4.1 Flash was not run in Hermes, so its score averages four harnesses.",
-  }, ...HARNESSES.map((h): Benchmark => ({
-    ...common, id: `${SHELLBENCH_ID}-${h.id}`, name: `ShellBench: ${h.name}`, shortName: `ShellBench ${h.name}`, variantOf: SHELLBENCH_ID, variantLabel: h.name, eligibleForDefault: false,
-    description: `ShellBench's 100 everyday requests with every model working in ${h.name}. Value is the share of attempts passed, averaged over three reasoning efforts.`,
-    ...(h.id === "hermes" ? { notice: "DeepSeek V4.1 Flash was not run in Hermes." } : {}),
-  }))];
+  const common = {
+    sourceId: SHELLBENCH_ID,
+    url: POST,
+    lastUpdated: UPDATED,
+    unit: "percent" as const,
+    higherIsBetter: true,
+    effortBasis: "averaged" as const,
+    category: "agentic" as const,
+    normalization: { kind: "linear" as const, min: 0, max: 100 },
+    defaultWeight: 0,
+  };
+  const benchmarks: Benchmark[] = [
+    {
+      ...common,
+      id: SHELLBENCH_ID,
+      name: "ShellBench",
+      shortName: "ShellBench",
+      eligibleForDefault: true,
+      description:
+        "Agents get 100 short everyday requests in realistic file workspaces (mail, calendars, spreadsheets, receipts, saved pages) and work in Claude Code, Codex, Hermes, OpenClaw or Pi. An attempt passes only when every check holds, safety checks included; GPT-6.1 Sol grades 90 tasks against rubrics and 10 are tested by code. Value is the share of attempts passed, averaged over the harnesses and three reasoning efforts. From the OpenClaw Foundation and collaborators.",
+      notice: "DeepSeek V4.1 Flash was not run in Hermes, so its score averages four harnesses.",
+    },
+    ...HARNESSES.map((h): Benchmark => ({
+      ...common,
+      id: `${SHELLBENCH_ID}-${h.id}`,
+      name: `ShellBench: ${h.name}`,
+      shortName: `ShellBench ${h.name}`,
+      variantOf: SHELLBENCH_ID,
+      variantLabel: h.name,
+      eligibleForDefault: false,
+      description: `ShellBench's 100 everyday requests with every model working in ${h.name}. Value is the share of attempts passed, averaged over three reasoning efforts.`,
+      ...(h.id === "hermes" ? { notice: "DeepSeek V4.1 Flash was not run in Hermes." } : {}),
+    })),
+  ];
 
   const rows: RawRow[] = [];
   for (const [model, byHarness, overall] of PASS) {
-    const modelLabel = LABEL[model] ?? model, cost = COST[model], effort = BY_EFFORT[model], ran = byHarness.filter((v) => v != null).length;
-    const average = cost?.[5] ?? COST_LABELLED[model], names = levels(model);
+    const modelLabel = LABEL[model] ?? model,
+      cost = COST[model],
+      effort = BY_EFFORT[model],
+      ran = byHarness.filter((v) => v != null).length;
+    const average = cost?.[5] ?? COST_LABELLED[model],
+      names = levels(model);
     rows.push({
-      benchmarkId: SHELLBENCH_ID, modelLabel, value: overall, sourceUrl: POST, ...(average != null ? { costUsd: average } : {}),
-      note: [ran === 5 ? "average of five harnesses" : "average of four harnesses (not run in Hermes)", effort && `${names.map((n, i) => `${n} ${effort[i]}%`).join(", ")}`, effort && `passed all three attempts on ${effort[3]}%`, COST_NOTE[model]].filter(Boolean).join(" · "),
+      benchmarkId: SHELLBENCH_ID,
+      modelLabel,
+      value: overall,
+      sourceUrl: POST,
+      ...(average != null ? { costUsd: average } : {}),
+      note: [
+        ran === 5 ? "average of five harnesses" : "average of four harnesses (not run in Hermes)",
+        effort && `${names.map((n, i) => `${n} ${effort[i]}%`).join(", ")}`,
+        effort && `passed all three attempts on ${effort[3]}%`,
+        COST_NOTE[model],
+      ]
+        .filter(Boolean)
+        .join(" · "),
       details: {
-        byHarnessPct: Object.fromEntries(HARNESSES.flatMap((h, i) => (byHarness[i] == null ? [] : [[h.name, byHarness[i]]]))),
-        ...(effort ? { byEffortPct: Object.fromEntries(names.map((n, i) => [n, effort[i]])), passedAllThreePct: effort[3], paper: PAPER } : {}),
+        byHarnessPct: Object.fromEntries(
+          HARNESSES.flatMap((h, i) => (byHarness[i] == null ? [] : [[h.name, byHarness[i]]])),
+        ),
+        ...(effort
+          ? {
+              byEffortPct: Object.fromEntries(names.map((n, i) => [n, effort[i]])),
+              passedAllThreePct: effort[3],
+              paper: PAPER,
+            }
+          : {}),
       },
     });
     HARNESSES.forEach((h, i) => {
-      const value = byHarness[i], spent = cost?.[i];
-      if (value != null) rows.push({ benchmarkId: `${SHELLBENCH_ID}-${h.id}`, modelLabel, value, harness: h.name, sourceUrl: POST, ...(spent != null ? { costUsd: spent } : {}), note: `in ${h.name}, three reasoning efforts averaged` });
+      const value = byHarness[i],
+        spent = cost?.[i];
+      if (value != null)
+        rows.push({
+          benchmarkId: `${SHELLBENCH_ID}-${h.id}`,
+          modelLabel,
+          value,
+          harness: h.name,
+          sourceUrl: POST,
+          ...(spent != null ? { costUsd: spent } : {}),
+          note: `in ${h.name}, three reasoning efforts averaged`,
+        });
     });
   }
   return { benchmarks, rows, raw: {}, notes: [`${PASS.length} models, ${HARNESSES.length} harnesses, December study`] };
@@ -131,20 +194,32 @@ export function shellBenchResult(): ScrapeResult {
 /** Fails when the study this source copied is no longer what the publisher serves. */
 export function checkStudy(post: string, release: string, tableSha256: string): void {
   for (const said of ["adds seven models to reach 19", "84,600 attempts", "GPT-6 Astra leads at 62.5%", TABLE_FIGURE]) {
-    if (!post.includes(said)) throw new Error(`ShellBench's December post changed: it no longer says "${said}". Re-read the results.`);
+    if (!post.includes(said))
+      throw new Error(`ShellBench's December post changed: it no longer says "${said}". Re-read the results.`);
   }
-  const unread = [...new Set([...`${post}\n${release}`.matchAll(/\/blog\/(shellbench[a-z0-9-]*)/g)].map((m) => m[1]))].filter((slug) => slug !== "shellbench" && slug !== "shellbench-december-update");
+  const unread = [
+    ...new Set([...`${post}\n${release}`.matchAll(/\/blog\/(shellbench[a-z0-9-]*)/g)].map((m) => m[1])),
+  ].filter((slug) => slug !== "shellbench" && slug !== "shellbench-december-update");
   if (unread.length) throw new Error(`ShellBench has a new post: ${unread.join(", ")}. Read its results.`);
-  if (tableSha256 !== TABLE_SHA256) throw new Error("ShellBench replaced its December results table. Re-read the figure.");
+  if (tableSha256 !== TABLE_SHA256)
+    throw new Error("ShellBench replaced its December results table. Re-read the figure.");
 }
 
 const source: Source = {
-  id: SHELLBENCH_ID, name: "ShellBench", url: POST,
+  id: SHELLBENCH_ID,
+  name: "ShellBench",
+  url: POST,
   async scrape(ctx) {
     const [post, release] = await Promise.all([ctx.fetchText(`${POST}.md`), ctx.fetchText(`${RELEASE}.md`)]);
     const figure = await fetch(TABLE_FIGURE, { signal: AbortSignal.timeout(60_000) });
     if (!figure.ok) throw new Error(`ShellBench results table: HTTP ${figure.status}`);
-    checkStudy(post, release, createHash("sha256").update(Buffer.from(await figure.arrayBuffer())).digest("hex"));
+    checkStudy(
+      post,
+      release,
+      createHash("sha256")
+        .update(Buffer.from(await figure.arrayBuffer()))
+        .digest("hex"),
+    );
     return { ...shellBenchResult(), raw: { "december-update.md": post } };
   },
 };

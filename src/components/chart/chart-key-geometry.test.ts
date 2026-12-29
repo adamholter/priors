@@ -6,7 +6,18 @@ describe("chart key corners", () => {
   it("takes the corner with the fewest marks, top left first on a tie", () => {
     expect(emptiestCorner([], grid, 132, 100)).toBe("tl");
     expect(emptiestCorner([{ x: 100, y: 60 }], grid, 132, 100)).toBe("br");
-    expect(emptiestCorner([{ x: 100, y: 60 }, { x: 600, y: 380 }, { x: 600, y: 60 }], grid, 132, 100)).toBe("bl");
+    expect(
+      emptiestCorner(
+        [
+          { x: 100, y: 60 },
+          { x: 600, y: 380 },
+          { x: 600, y: 60 },
+        ],
+        grid,
+        132,
+        100,
+      ),
+    ).toBe("bl");
   });
 });
 

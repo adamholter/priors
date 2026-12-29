@@ -15,7 +15,9 @@ export const RANKED_SECONDS = 900;
 export async function builtFromData<T>(name: string, build: () => Promise<T>, seconds = 60): Promise<T> {
   const sha = await liveCommit();
   if (!sha) return build();
-  return unstable_cache(build, ["data-built", name, sha, process.env.VERCEL_GIT_COMMIT_SHA ?? ""], { revalidate: seconds })();
+  return unstable_cache(build, ["data-built", name, sha, process.env.VERCEL_GIT_COMMIT_SHA ?? ""], {
+    revalidate: seconds,
+  })();
 }
 
 /** Equal arrays made one array again, as they were before they were stored: React sends each once, however many cards hold it. */
@@ -23,7 +25,12 @@ export function reshare<T extends object>(rows: T[], keys: (keyof T)[]): T[] {
   const seen = new Map<string, unknown>();
   return rows.map((r) => {
     const out = { ...r };
-    for (const k of keys) { const s = JSON.stringify(r[k]), hit = seen.get(s); if (hit) out[k] = hit as T[keyof T]; else seen.set(s, r[k]); }
+    for (const k of keys) {
+      const s = JSON.stringify(r[k]),
+        hit = seen.get(s);
+      if (hit) out[k] = hit as T[keyof T];
+      else seen.set(s, r[k]);
+    }
     return out;
   });
 }

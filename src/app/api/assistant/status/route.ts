@@ -13,8 +13,11 @@ export const dynamic = "force-dynamic";
 let cached: { at: number; body: Awaited<ReturnType<typeof assistantStatus>> } | undefined;
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 export async function GET(req: Request) {
-  if (!cached || Date.now() - cached.at > 600_000) cached = { at: Date.now(), body: await assistantStatus(envKeys(), process.env) };
-  const s = cached.body, secret = process.env.AGENT_SERVER_SECRET, given = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+  if (!cached || Date.now() - cached.at > 600_000)
+    cached = { at: Date.now(), body: await assistantStatus(envKeys(), process.env) };
+  const s = cached.body,
+    secret = process.env.AGENT_SERVER_SECRET,
+    given = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
   const ok = s.routes.some((r) => s.keys[r.provider] === 200);
   const body = secret && given && same(given, secret) ? { ok, ...s } : { ok, routes: s.routes.length };
   return Response.json(body, { headers: { "cache-control": "no-store" } });

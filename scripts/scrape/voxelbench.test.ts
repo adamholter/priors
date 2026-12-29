@@ -10,7 +10,13 @@ describe("VoxelBench", () => {
   it("reads the Elo board (2026-12-23 API): rating with its ± interval, votes in the note", () => {
     const rows = parseVoxelBench(load("voxelbench-text.json"), VOXEL_TRACKS[0]);
     expect(rows).toHaveLength(49);
-    expect(rows[0]).toMatchObject({ benchmarkId: "voxelbench-text", modelLabel: "GPT-6.3 Astra", effort: undefined, value: 1667.94, ci: [1667.94 - 70.95, 1667.94 + 70.95] });
+    expect(rows[0]).toMatchObject({
+      benchmarkId: "voxelbench-text",
+      modelLabel: "GPT-6.3 Astra",
+      effort: undefined,
+      value: 1667.94,
+      ci: [1667.94 - 70.95, 1667.94 + 70.95],
+    });
     expect(rows[0].note).toContain("412 votes");
     expect(rows.map((r) => r.modelLabel).filter((l) => !normalizeLabel(l).ok)).toEqual([]);
   });
