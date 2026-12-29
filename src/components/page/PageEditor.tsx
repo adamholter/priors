@@ -41,7 +41,6 @@ function CardPreview({ src }: { src: string }) {
       seen.disconnect();
     };
   }, [src]);
-  // eslint-disable-next-line @next/next/no-img-element
   return <img ref={image} src={shown} alt="" className="aspect-[1200/630] w-full object-cover bg-hair-2" />;
 }
 
@@ -354,7 +353,6 @@ function MediaFields({ profile, set }: { profile: Profile; set: (patch: Partial<
       )}
       <Field label="Photo">
         <div className="flex flex-wrap items-center gap-2">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
           {profile.avatarUrl && (
             <img src={avatarSrc(profile.avatarUrl, 40)} alt="" className="w-10 h-10 rounded-full object-cover" />
           )}
@@ -389,7 +387,6 @@ function MediaFields({ profile, set }: { profile: Profile; set: (patch: Partial<
       </Field>
       <Field label="Banner">
         <div className="flex flex-wrap items-center gap-2">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
           {profile.bannerUrl && <img src={profile.bannerUrl} alt="" className="h-10 w-40 rounded-sm object-cover" />}
           <button type="button" className="btn-quiet" onClick={() => bannerRef.current?.click()}>
             {profile.bannerUrl ? "Replace" : "Upload"}

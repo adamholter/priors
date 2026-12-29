@@ -205,7 +205,6 @@ export const ExploreCard = memo(function ExploreCard({ c, via }: { c: ExploreCar
     <Shell href={c.pageHref} label={`Open ${c.name}'s page`} theme={c.theme}>
       <div className="ex-head">
         {c.avatarUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
           <img
             src={avatarSrc(c.avatarUrl, 36)}
             alt=""

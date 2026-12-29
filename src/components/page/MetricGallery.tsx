@@ -453,6 +453,7 @@ export function GalleryChart({
       else url.searchParams.delete(key);
     }
     window.history.replaceState(null, "", url.toString());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     bars,
     mode,
@@ -463,7 +464,7 @@ export function GalleryChart({
     view.scale,
     formula.link.cf,
     formula.link.cb,
-  ]); // eslint-disable-line react-hooks/exhaustive-deps
+  ]);
   const kind = bars ? ("bars" as const) : ("scatter" as const);
   const linkParams = {
     cv: kind !== defaultKind ? kind : undefined,

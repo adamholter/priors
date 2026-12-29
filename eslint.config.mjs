@@ -12,6 +12,19 @@ const eslintConfig = defineConfig([
     linterOptions: { noInlineConfig: true },
     rules: { "react-hooks/exhaustive-deps": "error" },
   },
+  {
+    rules: {
+      // `_name` says a value is dropped on purpose: `const { focus: _focus, ...rest } = mix`.
+      "@typescript-eslint/no-unused-vars": [
+        "warn",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_", ignoreRestSiblings: true },
+      ],
+      // Images are avatars, logos and data URLs, sized by hand. next/image would bill each one on Vercel for no gain.
+      "@next/next/no-img-element": "off",
+      // The few full page loads are deliberate: they drop the editor's state.
+      "@next/next/no-location-assign-relative-destination": "off",
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:
@@ -20,6 +33,8 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     "convex/_generated/**",
+    // Other sites' bundles, kept as scraper test inputs.
+    "**/fixtures/**",
   ]),
 ]);
 

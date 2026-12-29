@@ -89,7 +89,6 @@ export function Intro({
           </div>
         ) : (
           <div className="ob-demo ob-demo-cards" key="cards">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
             {INTRO_CARDS.map((c, i) => (
               <img key={c} src={card(c)} alt="" width={1200} height={630} style={{ "--i": i } as CSSProperties} />
             ))}

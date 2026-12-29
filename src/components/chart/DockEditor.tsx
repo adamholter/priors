@@ -199,8 +199,9 @@ export default function DockEditor({
     raw = doc.title.trim() || name;
   const layout = useMemo(
     () => (text != null ? scaledLayout(doc.w, doc.h, text, raw, (line, size) => measure(line, size, SERIF)) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [doc.w, doc.h, text, raw, fonts],
-  ); // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const place: ImagePlace = layout
     ? { ...layout.place, tx: doc.place.tx, ty: doc.place.ty, fx: doc.place.fx, fy: doc.place.fy }
     : doc.place;

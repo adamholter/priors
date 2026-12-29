@@ -741,66 +741,64 @@ export function ScoreScatter(props: ScatterProps) {
   const nameLimit = share < 1 && namesFit !== undefined ? keptNames(share, namesFit) : undefined;
   const hasTitle = !!title;
   const nameGrid = useCallback(() => gridRect(handle.current), []);
-  // eslint-disable-next-line react-hooks/refs
-  const option = useMemo<EChartsOption>(
-    () => (
-      labelAt.current.clear(),
-      scatterOption({
-        axis,
-        pts: shown,
-        labs,
-        better,
-        xName,
-        xShort,
-        xUnit,
-        scale,
-        formatX,
-        view,
-        pal,
-        narrow,
-        tight,
-        hasTitle,
-        width: plotWidth,
-        height: plotHeight,
-        dots,
-        onLabel,
-        originalLabels,
-        highlight,
-        fallen,
-        nameLimit,
-        nameStats: nameStats.current,
-        nameGrid,
-        zoom: zoomRange ? { range: zoomRange, context: pts } : undefined,
-      })
-    ),
-    [
+  const option = useMemo<EChartsOption>(() => {
+    // The layout below writes names as ECharts places them, so it starts from none.
+    // eslint-disable-next-line react-hooks/refs
+    labelAt.current.clear();
+    // eslint-disable-next-line react-hooks/refs
+    return scatterOption({
       axis,
-      shown,
-      pts,
-      zoomRange,
+      pts: shown,
       labs,
       better,
-      view,
-      narrow,
-      tight,
       xName,
       xShort,
-      xUnit,
       scale,
       formatX,
-      hasTitle,
+      view,
       pal,
-      plotWidth,
-      plotHeight,
+      narrow,
+      tight,
+      hasTitle,
+      width: plotWidth,
+      height: plotHeight,
       dots,
       onLabel,
       originalLabels,
       highlight,
       fallen,
       nameLimit,
+      // eslint-disable-next-line react-hooks/refs
+      nameStats: nameStats.current,
       nameGrid,
-    ],
-  );
+      zoom: zoomRange ? { range: zoomRange, context: pts } : undefined,
+    });
+  }, [
+    axis,
+    shown,
+    pts,
+    zoomRange,
+    labs,
+    better,
+    view,
+    narrow,
+    tight,
+    xName,
+    xShort,
+    scale,
+    formatX,
+    hasTitle,
+    pal,
+    plotWidth,
+    plotHeight,
+    dots,
+    onLabel,
+    originalLabels,
+    highlight,
+    fallen,
+    nameLimit,
+    nameGrid,
+  ]);
   const [hover, setHover] = useState<ScatterPoint | null>(null),
     [pinned, setPinned] = useState<ScatterPoint | null>(null);
   // Clicking a mark toggles that exact effort's highlight (several efforts per model are allowed).
