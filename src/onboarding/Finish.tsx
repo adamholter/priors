@@ -38,7 +38,6 @@ function Card({ url, top }: { url: string; top: string[] }) {
           </ol>
         </div>
       )}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         ref={img}
         key={`${url}${mine.retry}`}

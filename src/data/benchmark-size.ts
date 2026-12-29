@@ -15,8 +15,6 @@ export interface BenchmarkSize {
   url?: string;
 }
 
-export const SIZE_CHECKED = "2026-11-23";
-
 // GENERATED-START (scripts/research/benchmark-size.mjs writes between these markers; hand edits go in OVERRIDES below)
 // prettier-ignore
 const RESEARCHED: Record<string, BenchmarkSize> = {

@@ -118,8 +118,9 @@ export function useAssistant({
         items: config?.highlight ?? NONE,
         set: (items) => apply((c) => ({ ...c, highlight: items.length ? items : undefined })),
       }),
+      // eslint-disable-next-line react-hooks/exhaustive-deps
       [config?.highlight],
-    ); // eslint-disable-line react-hooks/exhaustive-deps
+    );
 
   /**
    * Changes the ranking on screen, bringing the data page up first where there is none, and says what it was before. With `swap` the

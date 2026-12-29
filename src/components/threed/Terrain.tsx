@@ -141,8 +141,9 @@ export function Terrain({
           ? { l: mix(26, 52), r: mix(26, 12), t: mix(30, 14), b: mix(58, 50) }
           : { l: mix(84, 96), r: mix(70, 28), t: mix(30, 22), b: mix(64, 58) },
       ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [az, el, zoom, size.w, size.h, narrow, flat],
-  ); // eslint-disable-line react-hooks/exhaustive-deps
+  );
   useEffect(() => {
     scene?.draw({ az, el, zoom }, L, size.w, size.h);
   }, [scene, L, az, el, zoom, size.w, size.h]);
