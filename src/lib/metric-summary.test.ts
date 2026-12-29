@@ -6,11 +6,25 @@ import { frontier, placeMarks } from "./metric-thumbs";
 import type { MetricChart } from "./metrics";
 
 const rv = (model: string, variant: string, score: number, metric?: number) =>
-  ({ model: { id: model, name: model, labId: `lab-${model}` }, variant: { id: variant, effort: variant.split("@")[1] ?? "default" }, score, metric }) as unknown as RankedVariant;
+  ({
+    model: { id: model, name: model, labId: `lab-${model}` },
+    variant: { id: variant, effort: variant.split("@")[1] ?? "default" },
+    score,
+    metric,
+  }) as unknown as RankedVariant;
 const snapshot = { date: "2026-11-26" } as Snapshot;
 const chart = (better: "lower" | "higher", extra: Partial<MetricChart> = {}): MetricChart => ({
-  better, xLabel: "", xName: "", aria: "", formatX: (v) => `${v}s`,
-  points: (rows) => rows.flatMap((r) => ((r as unknown as { metric?: number }).metric != null ? [{ x: (r as unknown as { metric: number }).metric, r }] : [])),
+  better,
+  xLabel: "",
+  xName: "",
+  aria: "",
+  formatX: (v) => `${v}s`,
+  points: (rows) =>
+    rows.flatMap((r) =>
+      (r as unknown as { metric?: number }).metric != null
+        ? [{ x: (r as unknown as { metric: number }).metric, r }]
+        : [],
+    ),
   ...extra,
 });
 const src = (id: string, c: MetricChart, rows: RankedVariant[]): MetricSource => ({ id, title: id, chart: c, rows });
@@ -23,7 +37,12 @@ describe("contendersOf", () => {
 });
 
 describe("metricSummary", () => {
-  const rows = [rv("tiny", "tiny@max", 20, 0.39), rv("top", "top@max", 70, 2.02), rv("mid", "mid@max", 60, 3), rv("slow", "slow@max", 40, 9)];
+  const rows = [
+    rv("tiny", "tiny@max", 20, 0.39),
+    rv("top", "top@max", 70, 2.02),
+    rv("mid", "mid@max", 60, 3),
+    rv("slow", "slow@max", 40, 9),
+  ];
   const contenders = new Set(["top", "mid"]);
   it("answers with the best of the top models, not of all models", () => {
     const s = metricSummary(src("latency", chart("lower"), rows), "best", snapshot, contenders)!;
@@ -52,14 +71,20 @@ describe("metricSummary", () => {
 
 describe("thumbnail geometry", () => {
   const rows = [rv("top", "top@max", 70, 2), rv("mid", "mid@max", 60, 4), rv("low", "low@max", 40, 8)];
-  const sum = (id: string, c: MetricChart): Summary => metricSummary(src(id, c, rows), "best", snapshot, new Set(["top", "mid"]))!;
+  const sum = (id: string, c: MetricChart): Summary =>
+    metricSummary(src(id, c, rows), "best", snapshot, new Set(["top", "mid"]))!;
   it("draws bars best first, inside the box, never shorter than the minimum", () => {
-    const s = sum("latency", chart("lower", { scale: "log" })), placed = placeMarks(s, 200, 100);
+    const s = sum("latency", chart("lower", { scale: "log" })),
+      placed = placeMarks(s, 200, 100);
     expect(placed.map((p) => p.m.modelId)).toEqual(["top", "mid", "low"]);
-    for (const p of placed) { expect(p.x + (p.bw ?? 0) / 2).toBeLessThanOrEqual(200); expect(p.bh).toBeGreaterThanOrEqual(4); }
+    for (const p of placed) {
+      expect(p.x + (p.bw ?? 0) / 2).toBeLessThanOrEqual(200);
+      expect(p.bh).toBeGreaterThanOrEqual(4);
+    }
   });
   it("keeps the points no other point beats on both axes in the frontier", () => {
-    const s = sum("tpt", chart("lower")), placed = placeMarks(s, 200, 100);
+    const s = sum("tpt", chart("lower")),
+      placed = placeMarks(s, 200, 100);
     expect(frontier(placed).map((p) => p.m.modelId)).toEqual(["top"]);
   });
 });

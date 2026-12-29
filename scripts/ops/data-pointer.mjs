@@ -24,14 +24,24 @@ const TAG = "priors-data";
 let cached;
 function token() {
   if (cached) return cached;
-  try { execFileSync("npx", ["--yes", "vercel", "whoami"], { stdio: "ignore", timeout: 30_000 }); } catch { /* use what is on disk */ }
-  const file = process.platform === "darwin" ? path.join(os.homedir(), "Library/Application Support/com.vercel.cli/auth.json") : path.join(os.homedir(), ".local/share/com.vercel.cli/auth.json");
+  try {
+    execFileSync("npx", ["--yes", "vercel", "whoami"], { stdio: "ignore", timeout: 30_000 });
+  } catch {
+    /* use what is on disk */
+  }
+  const file =
+    process.platform === "darwin"
+      ? path.join(os.homedir(), "Library/Application Support/com.vercel.cli/auth.json")
+      : path.join(os.homedir(), ".local/share/com.vercel.cli/auth.json");
   return (cached = JSON.parse(readFileSync(file, "utf8")).token);
 }
 
 async function api(method, url, body) {
   const res = await fetch(`https://api.vercel.com${url}${url.includes("?") ? "&" : "?"}teamId=${TEAM}`, {
-    method, headers: { authorization: `Bearer ${token()}`, "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(20_000),
+    method,
+    headers: { authorization: `Bearer ${token()}`, "content-type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(20_000),
   });
   if (!res.ok) throw new Error(`${method} ${url.split("?")[0]}: ${res.status} ${(await res.text()).slice(0, 200)}`);
   return res.json().catch(() => ({}));
@@ -43,14 +53,22 @@ try {
   if (cmd === "set" || cmd === "touch") {
     if (!/^[0-9a-f]{40}$/.test(sha ?? "")) throw new Error("need a 40-character commit sha");
     // A pointer that already names this commit keeps what else it says: the packed dataset (`coreP2`) and, on a touch, the publish time.
-    const items = await api("GET", `/v1/edge-config/${EDGE_CONFIG}/items`).catch((e) => { if (cmd === "touch") throw e; return []; });
+    const items = await api("GET", `/v1/edge-config/${EDGE_CONFIG}/items`).catch((e) => {
+      if (cmd === "touch") throw e;
+      return [];
+    });
     const cur = (Array.isArray(items) ? items : []).find((i) => i.key === "dataLive")?.value;
     const kept = cur?.sha === sha ? cur : {};
     const published = (cmd === "touch" && kept.published) || now;
-    await api("PATCH", `/v1/edge-config/${EDGE_CONFIG}/items`, { items: [{ operation: "upsert", key: "dataLive", value: { ...kept, sha, published, checked: now } }] });
+    await api("PATCH", `/v1/edge-config/${EDGE_CONFIG}/items`, {
+      items: [{ operation: "upsert", key: "dataLive", value: { ...kept, sha, published, checked: now } }],
+    });
     console.log(`data pointer ${cmd}: ${sha.slice(0, 8)}`);
   } else if (cmd === "purge") {
-    await api("POST", `/v1/edge-cache/dangerously-delete-by-tags?projectIdOrName=${PROJECT}`, { tags: [TAG], target: "production" });
+    await api("POST", `/v1/edge-cache/dangerously-delete-by-tags?projectIdOrName=${PROJECT}`, {
+      tags: [TAG],
+      target: "production",
+    });
     console.log(`purged CDN tag ${TAG}`);
   } else {
     console.error("usage: data-pointer.mjs set <sha> | touch <sha> | purge");

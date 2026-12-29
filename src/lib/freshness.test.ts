@@ -3,11 +3,24 @@ import type { Snapshot, SourceRun } from "@/data/types";
 import type { IndexConfig } from "@/engine";
 import { ago, DAY, HOUR, MIN, oldestFetch, sourcesFor } from "./freshness";
 
-const run = (sourceId: string, fetchedAt: string, status: SourceRun["status"] = "ok"): SourceRun => ({ sourceId, status, fetchedAt, rowCount: 1, unknownLabels: [], rawPath: "" });
-const snapshot = (sources: SourceRun[]) => ({
-  generatedAt: "2026-11-01T00:00:00Z", sources,
-  benchmarks: [{ id: "a", sourceId: "aa" }, { id: "b", sourceId: "or" }, { id: "c", sourceId: "x" }],
-}) as unknown as Snapshot;
+const run = (sourceId: string, fetchedAt: string, status: SourceRun["status"] = "ok"): SourceRun => ({
+  sourceId,
+  status,
+  fetchedAt,
+  rowCount: 1,
+  unknownLabels: [],
+  rawPath: "",
+});
+const snapshot = (sources: SourceRun[]) =>
+  ({
+    generatedAt: "2026-11-01T00:00:00Z",
+    sources,
+    benchmarks: [
+      { id: "a", sourceId: "aa" },
+      { id: "b", sourceId: "or" },
+      { id: "c", sourceId: "x" },
+    ],
+  }) as unknown as Snapshot;
 const mix = (weights: Record<string, number>) => ({ weights }) as IndexConfig;
 
 describe("ago", () => {
@@ -21,7 +34,11 @@ describe("ago", () => {
 });
 
 describe("sourcesFor and oldestFetch", () => {
-  const s = snapshot([run("aa", "2026-11-02T10:00:00Z"), run("or", "2026-11-02T08:00:00Z"), run("x", "2026-11-02T07:00:00Z")]);
+  const s = snapshot([
+    run("aa", "2026-11-02T10:00:00Z"),
+    run("or", "2026-11-02T08:00:00Z"),
+    run("x", "2026-11-02T07:00:00Z"),
+  ]);
   it("lists only the sources of benchmarks with weight, oldest first", () => {
     expect(sourcesFor(s, mix({ a: 50, b: 50, c: 0 })).map((r) => r.sourceId)).toEqual(["or", "aa"]);
   });

@@ -7,7 +7,13 @@ import * as ts from "typescript";
 type Data = string | number | boolean | null | undefined | Data[] | { [key: string]: Data };
 
 function keyOf(name: ts.PropertyName): string | undefined {
-  if (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name) || ts.isNoSubstitutionTemplateLiteral(name)) return name.text;
+  if (
+    ts.isIdentifier(name) ||
+    ts.isStringLiteral(name) ||
+    ts.isNumericLiteral(name) ||
+    ts.isNoSubstitutionTemplateLiteral(name)
+  )
+    return name.text;
   return undefined;
 }
 
@@ -22,13 +28,16 @@ export function readJsLiteral(node: ts.Expression): Data {
   if (ts.isIdentifier(node) && node.text === "undefined") return undefined;
   if (ts.isVoidExpression(node)) return undefined;
   if (ts.isPrefixUnaryExpression(node)) {
-    if (node.operator === ts.SyntaxKind.ExclamationToken && ts.isNumericLiteral(node.operand)) return !Number(node.operand.text);
-    if (node.operator === ts.SyntaxKind.MinusToken && ts.isNumericLiteral(node.operand)) return -Number(node.operand.text);
+    if (node.operator === ts.SyntaxKind.ExclamationToken && ts.isNumericLiteral(node.operand))
+      return !Number(node.operand.text);
+    if (node.operator === ts.SyntaxKind.MinusToken && ts.isNumericLiteral(node.operand))
+      return -Number(node.operand.text);
   }
-  if (ts.isArrayLiteralExpression(node)) return node.elements.map((e) => {
-    if (ts.isSpreadElement(e) || ts.isOmittedExpression(e)) throw new Error("JS literal: unsupported array element");
-    return readJsLiteral(e);
-  });
+  if (ts.isArrayLiteralExpression(node))
+    return node.elements.map((e) => {
+      if (ts.isSpreadElement(e) || ts.isOmittedExpression(e)) throw new Error("JS literal: unsupported array element");
+      return readJsLiteral(e);
+    });
   if (ts.isObjectLiteralExpression(node)) {
     const out: Record<string, Data> = {};
     for (const p of node.properties) {
@@ -49,10 +58,13 @@ export function findJsObject(source: string, keys: string[]): Record<string, Dat
     if (found) return;
     if (ts.isObjectLiteralExpression(node)) {
       const own = new Set(node.properties.map((p) => (p.name ? keyOf(p.name as ts.PropertyName) : undefined)));
-      if (keys.every((k) => own.has(k))) { found = node; return; }
+      if (keys.every((k) => own.has(k))) {
+        found = node;
+        return;
+      }
     }
     ts.forEachChild(node, visit);
   };
   visit(file);
-  return found ? readJsLiteral(found) as Record<string, Data> : undefined;
+  return found ? (readJsLiteral(found) as Record<string, Data>) : undefined;
 }

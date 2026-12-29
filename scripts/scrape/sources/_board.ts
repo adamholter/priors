@@ -1,6 +1,11 @@
 /** Shared bits for leaderboard pages that print "Model (effort) (with tools)" labels. */
 const EFFORT_WORD = /^(none|minimal|low|medium|med|high|xhigh|x-high|extra-high|max|adaptive\/max)(?:\s+reasoning)?$/i;
-const EFFORTS: Record<string, string> = { med: "medium", "x-high": "xhigh", "extra-high": "xhigh", "adaptive/max": "max" };
+const EFFORTS: Record<string, string> = {
+  med: "medium",
+  "x-high": "xhigh",
+  "extra-high": "xhigh",
+  "adaptive/max": "max",
+};
 
 export const effortOf = (word: string): string | undefined => {
   const w = word.trim().toLowerCase();
@@ -14,7 +19,9 @@ export const endsInName = (label: string) => /^qwen[\s-]*\d+(\.\d+)?[\s-]max$/i.
 
 /** "Fable 5 (max) (with tools)" → label "Fable 5", effort "max", tools true. Unknown parentheticals stay in the label. */
 export function splitLabel(raw: string): { label: string; effort?: string; tools: boolean } {
-  let rest = raw.replace(/&amp;/g, "&").replace(/\s+/g, " ").trim(), effort: string | undefined, tools = false;
+  let rest = raw.replace(/&amp;/g, "&").replace(/\s+/g, " ").trim(),
+    effort: string | undefined,
+    tools = false;
   for (;;) {
     const m = rest.match(/\s*\(([^()]*)\)\s*$/);
     if (!m) break;
@@ -28,4 +35,12 @@ export function splitLabel(raw: string): { label: string; effort?: string; tools
   return { label: rest, effort, tools };
 }
 
-export const text = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/\s+/g, " ").trim();
+export const text = (html: string) =>
+  html
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#x27;|&#39;/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();

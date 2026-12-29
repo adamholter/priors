@@ -10,7 +10,11 @@ export const SITE_THEME_KEY = "priors:site-theme";
 export const DEFAULT_SITE_THEME = "bone";
 
 /** What localStorage holds: the theme id plus the tokens of each mode, so the head script can paint them before React loads. */
-export interface SavedSiteTheme { id: string; light?: Record<string, string>; dark?: Record<string, string> }
+export interface SavedSiteTheme {
+  id: string;
+  light?: Record<string, string>;
+  dark?: Record<string, string>;
+}
 
 /** The theme's light and dark versions. Single-mode themes have one, and force the site into it. */
 export function siteThemeModes(id: string): { light?: PagePreset; dark?: PagePreset } {
@@ -23,17 +27,22 @@ export function siteThemeModes(id: string): { light?: PagePreset; dark?: PagePre
 /** The preset to paint and whether the site is dark. No preset means the site's built-in look. */
 export function resolveSiteTheme(id: string, wantDark: boolean): { preset?: PagePreset; dark: boolean } {
   if (id === DEFAULT_SITE_THEME || !themeById(id)) return { dark: wantDark };
-  const modes = siteThemeModes(id), preset = (wantDark ? modes.dark : modes.light) ?? modes.dark ?? modes.light!;
+  const modes = siteThemeModes(id),
+    preset = (wantDark ? modes.dark : modes.light) ?? modes.dark ?? modes.light!;
   return { preset, dark: preset.dark };
 }
 
 /** Site tokens for a theme: the page tokens, plus the brand mark and the primary button's hover and depth. */
 export function siteThemeVars(p: PagePreset): Record<string, string> {
   const vars = Object.fromEntries(Object.entries(presetStyle(p)).filter(([k]) => k.startsWith("--")));
-  const fill = vars["--indigo-fill"], toward = p.dark ? "#FFFFFF" : "#000000";
+  const fill = vars["--indigo-fill"],
+    toward = p.dark ? "#FFFFFF" : "#000000";
   return {
-    ...vars, "--brand-i": vars["--indigo"],
-    "--indigo-fill-hover": `color-mix(in srgb, ${fill} 86%, ${toward})`, "--indigo-depth-243e8d": `color-mix(in srgb, ${fill} 78%, #000000)`, "--indigo-depth-203778": `color-mix(in srgb, ${fill} 70%, #000000)`,
+    ...vars,
+    "--brand-i": vars["--indigo"],
+    "--indigo-fill-hover": `color-mix(in srgb, ${fill} 86%, ${toward})`,
+    "--indigo-depth-243e8d": `color-mix(in srgb, ${fill} 78%, #000000)`,
+    "--indigo-depth-203778": `color-mix(in srgb, ${fill} 70%, #000000)`,
   };
 }
 

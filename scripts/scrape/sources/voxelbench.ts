@@ -14,18 +14,42 @@ import type { Source, ScrapeResult, RawRow } from "../../../src/data/types";
 const SITE = "https://www.voxelbench.ai/leaderboard";
 const API = "https://voxelbench.ai/api/leaderboard";
 
-type Entry = { name: string; slug?: string; providerId?: string; rating: number; ci?: number; votes?: number; winRate?: number; confidence?: string; generations?: number; costUsd?: number };
+type Entry = {
+  name: string;
+  slug?: string;
+  providerId?: string;
+  rating: number;
+  ci?: number;
+  votes?: number;
+  winRate?: number;
+  confidence?: string;
+  generations?: number;
+  costUsd?: number;
+};
 
 const TRACKS = [
-  { type: "Text", id: "voxelbench-text", name: "VoxelBench (text)", description: "Models build 3D voxel scenes from text prompts; humans vote head-to-head on the renders. Elo rating." },
-  { type: "Image", id: "voxelbench-image", name: "VoxelBench (image)", description: "Models recreate a reference image as a 3D voxel build; humans vote head-to-head on the renders. Elo rating." },
+  {
+    type: "Text",
+    id: "voxelbench-text",
+    name: "VoxelBench (text)",
+    description: "Models build 3D voxel scenes from text prompts; humans vote head-to-head on the renders. Elo rating.",
+  },
+  {
+    type: "Image",
+    id: "voxelbench-image",
+    name: "VoxelBench (image)",
+    description:
+      "Models recreate a reference image as a 3D voxel build; humans vote head-to-head on the renders. Elo rating.",
+  },
 ] as const;
 
 function split(label: string): { model: string; effort?: string } {
   const m = label.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
   if (!m) return { model: label.trim() };
   const effort = m[2].trim().toLowerCase().replace(/\s+/g, "");
-  return /^(none|minimal|low|medium|high|xhigh|max)$/.test(effort) ? { model: m[1].trim(), effort } : { model: label.trim() };
+  return /^(none|minimal|low|medium|high|xhigh|max)$/.test(effort)
+    ? { model: m[1].trim(), effort }
+    : { model: label.trim() };
 }
 
 export function parseVoxelBench(json: { entries?: Entry[] }, track: (typeof TRACKS)[number]): RawRow[] {
@@ -36,10 +60,18 @@ export function parseVoxelBench(json: { entries?: Entry[] }, track: (typeof TRAC
     if (typeof r.rating !== "number" || !r.name || !r.votes) continue;
     const { model, effort } = split(r.name);
     rows.push({
-      benchmarkId: track.id, modelLabel: model, effort, value: r.rating, sourceUrl: SITE,
+      benchmarkId: track.id,
+      modelLabel: model,
+      effort,
+      value: r.rating,
+      sourceUrl: SITE,
       ci: typeof r.ci === "number" ? [r.rating - r.ci, r.rating + r.ci] : undefined,
       note: `${r.votes} votes · ${r.winRate ?? "?"}% win rate${r.confidence ? ` · ${r.confidence} confidence` : ""} · slug ${r.slug ?? "?"}`,
-      details: { votes: r.votes, ...(r.confidence ? { confidence: r.confidence } : {}), ...(r.providerId ? { provider: r.providerId } : {}) },
+      details: {
+        votes: r.votes,
+        ...(r.confidence ? { confidence: r.confidence } : {}),
+        ...(r.providerId ? { provider: r.providerId } : {}),
+      },
     });
   }
   if (!rows.length) throw new Error(`VoxelBench ${track.type}: no rated models`);
@@ -57,7 +89,7 @@ const source: Source = {
     const rows: RawRow[] = [];
     const notes: string[] = [];
     for (const t of TRACKS) {
-      const json = await ctx.fetchJson(`${API}?limit=500&type=${t.type}`) as { entries?: Entry[] };
+      const json = (await ctx.fetchJson(`${API}?limit=500&type=${t.type}`)) as { entries?: Entry[] };
       raw[`leaderboard-${t.type.toLowerCase()}.json`] = JSON.stringify(json);
       const got = parseVoxelBench(json, t);
       rows.push(...got);
@@ -65,10 +97,20 @@ const source: Source = {
     }
     return {
       benchmarks: TRACKS.map((t) => ({
-        id: t.id, name: t.name, sourceId: this.id, url: SITE, description: t.description,
-        unit: "elo" as const, higherIsBetter: true, category: "creative" as const, eligibleForDefault: false, defaultWeight: 0,
+        id: t.id,
+        name: t.name,
+        sourceId: this.id,
+        url: SITE,
+        description: t.description,
+        unit: "elo" as const,
+        higherIsBetter: true,
+        category: "creative" as const,
+        eligibleForDefault: false,
+        defaultWeight: 0,
       })),
-      rows, raw, notes,
+      rows,
+      raw,
+      notes,
     };
   },
 };

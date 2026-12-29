@@ -1,0 +1,12 @@
+# Written by jobs, tools or other projects.
+/data/
+/public/
+/convex/_generated/
+src/engine/fixtures/
+**/fixtures/
+package-lock.json
+next-env.d.ts
+.next/
+.open-next/
+# Prose keeps its own line breaks.
+*.md

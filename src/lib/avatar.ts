@@ -9,8 +9,12 @@ export function storageHosts(deployment = process.env.NEXT_PUBLIC_CONVEX_URL) {
 }
 
 const storage = new Set(storageHosts());
-const storagePhoto = (u: URL) => u.protocol === "https:" && !u.port && u.href === u.origin + u.pathname &&
-  storage.has(u.hostname) && /^\/api\/storage\/[a-zA-Z0-9_-]+$/.test(u.pathname);
+const storagePhoto = (u: URL) =>
+  u.protocol === "https:" &&
+  !u.port &&
+  u.href === u.origin + u.pathname &&
+  storage.has(u.hostname) &&
+  /^\/api\/storage\/[a-zA-Z0-9_-]+$/.test(u.pathname);
 
 /** The widths a stored photo is made at. */
 const WIDTHS = [32, 48, 64, 96, 128, 256, 384];
@@ -31,23 +35,38 @@ export function avatarSrc(url: string, shownPx: number): string {
     u.searchParams.set("height", String(shownPx * 2));
     u.searchParams.set("fit", "crop");
     return u.toString();
-  } catch { return url; }
+  } catch {
+    return url;
+  }
 }
 
 /** The stored photo and width an `/api/photo` address asks for. Null unless it is written exactly as `avatarSrc` writes it, so a copy has one address and the cache cannot be filled with others. */
 export function photoRequest(address: string): { url: string; width: number; whole: string } | null {
   try {
-    const { pathname, search, searchParams } = new URL(address), photo = new URL(searchParams.get("url") ?? ""), url = photo.href, width = Number(searchParams.get("w"));
-    return WIDTHS.includes(width) && storagePhoto(photo) && pathname + search === resized(url, width) ? { url, width, whole: optimized(url, width) } : null;
-  } catch { return null; }
+    const { pathname, search, searchParams } = new URL(address),
+      photo = new URL(searchParams.get("url") ?? ""),
+      url = photo.href,
+      width = Number(searchParams.get("w"));
+    return WIDTHS.includes(width) && storagePhoto(photo) && pathname + search === resized(url, width)
+      ? { url, width, whole: optimized(url, width) }
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 /** What a page's banner `<img>` loads. An upload is kept up to 2400px wide, so the browser picks the copy that fits the screen (`.page-banner` stops growing at 1440px). */
 export function bannerSrc(url: string): { src: string; srcSet?: string; sizes?: string } {
   try {
     if (!storagePhoto(new URL(url))) return { src: url };
-  } catch { return { src: url }; }
-  return { src: optimized(url, 1920), srcSet: BANNER_WIDTHS.map((w) => `${optimized(url, w)} ${w}w`).join(", "), sizes: "(min-width: 1440px) 1440px, 100vw" };
+  } catch {
+    return { src: url };
+  }
+  return {
+    src: optimized(url, 1920),
+    srcSet: BANNER_WIDTHS.map((w) => `${optimized(url, w)} ${w}w`).join(", "),
+    sizes: "(min-width: 1440px) 1440px, 100vw",
+  };
 }
 
 /** Hosts of Clerk sign-in photos and Google account photos. */
@@ -63,7 +82,9 @@ export function serverAvatar(url: string | undefined): string | undefined {
     const u = new URL(url);
     if (u.protocol !== "https:" || u.username || u.password || u.port) return undefined;
     return storagePhoto(u) || SIGN_IN_HOSTS.some((h) => h.test(u.hostname)) ? u.toString() : undefined;
-  } catch { return undefined; }
+  } catch {
+    return undefined;
+  }
 }
 
 /** The size to shrink a photo to: it fits inside `max` and keeps its shape, and a smaller photo stays as it is. */

@@ -8,7 +8,13 @@ describe("AA-Robotics", () => {
   it("averages every task per model, keeps the harness and effort, and skips models missing a task", () => {
     const r = parseRobotics(bundle, "GPT models run in Codex, all at the high effort setting.");
     expect(r.rows).toHaveLength(1);
-    expect(r.rows[0]).toMatchObject({ modelLabel: "GPT-6 Astra", value: 70, effort: "high", harness: "Codex", labHint: "OpenAI" });
+    expect(r.rows[0]).toMatchObject({
+      modelLabel: "GPT-6 Astra",
+      value: 70,
+      effort: "high",
+      harness: "Codex",
+      labHint: "OpenAI",
+    });
   });
   it("fails loudly when the bundle no longer carries a score map", () => {
     expect(() => parseRobotics(bundle.replace(/let s=.*$/, ""), "")).toThrow(/score map/);

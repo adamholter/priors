@@ -21,7 +21,8 @@ describe("validPath", () => {
     expect(validPath("/")).toBe(true);
   });
   it("rejects other origins and control characters", () => {
-    for (const bad of ["", "builder", "//evil.com", "/\\evil.com", "https://evil.com/x", "/a\nb", "/a\u0000b"]) expect(validPath(bad)).toBe(false);
+    for (const bad of ["", "builder", "//evil.com", "/\\evil.com", "https://evil.com/x", "/a\nb", "/a\u0000b"])
+      expect(validPath(bad)).toBe(false);
   });
   it("caps the size", () => {
     expect(validPath("/" + "a".repeat(MAX_PATH_BYTES - 1))).toBe(true);

@@ -27,7 +27,13 @@ export function pageIndexId(index: FromPage, handle: string, key: string | null 
 }
 
 export function encodeIndex(c: FromPage, keepPage = false): string {
-  const parts = [encodeURIComponent(c.name), Object.entries(c.weights).filter(([, w]) => w > 0).map(([k, w]) => `${k}:${roundWeight(w)}`).join(",")];
+  const parts = [
+    encodeURIComponent(c.name),
+    Object.entries(c.weights)
+      .filter(([, w]) => w > 0)
+      .map(([k, w]) => `${k}:${roundWeight(w)}`)
+      .join(","),
+  ];
   if (c.required.length) parts.push(`req=${c.required.join(",")}`);
   if (c.optional?.length) parts.push(`opt=${c.optional.join(",")}`);
   if (c.strictness != null) parts.push(`strict=${round(c.strictness)}`);
@@ -48,11 +54,24 @@ export function encodeIndex(c: FromPage, keepPage = false): string {
   if (c.costSource) parts.push(`costsrc=${c.costSource}`);
   if (c.costBasis === "api") parts.push(`costbasis=${c.costBasis}`);
   if (c.planResets === true) parts.push("resets=on");
-  if (c.fableResets !== undefined && Number.isInteger(c.fableResets) && c.fableResets >= 0 && c.fableResets <= 3 && c.fableResets !== 1) parts.push(`fresets=${c.fableResets}`);
+  if (
+    c.fableResets !== undefined &&
+    Number.isInteger(c.fableResets) &&
+    c.fableResets >= 0 &&
+    c.fableResets <= 3 &&
+    c.fableResets !== 1
+  )
+    parts.push(`fresets=${c.fableResets}`);
   if (c.freeTiers === false) parts.push("free=off");
   else if (c.freeTiers === "limited") parts.push("free=limited");
   if (c.planReading && /^[a-z0-9-]{1,24}$/.test(c.planReading)) parts.push(`reading=${c.planReading}`);
-  if (c.subscriptionPlans && Object.keys(c.subscriptionPlans).length) parts.push(`plans=${Object.entries(c.subscriptionPlans).sort(([a], [b]) => a.localeCompare(b)).map(([lab, plan]) => `${lab}:${encodeURIComponent(plan)}`).join(",")}`);
+  if (c.subscriptionPlans && Object.keys(c.subscriptionPlans).length)
+    parts.push(
+      `plans=${Object.entries(c.subscriptionPlans)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([lab, plan]) => `${lab}:${encodeURIComponent(plan)}`)
+        .join(",")}`,
+    );
   if (c.timeSource) parts.push(`timesrc=${c.timeSource}`);
   if (c.focus) parts.push(`focus=${c.focus}`);
   // The scoring method: absent is the weighted average, so links made before it existed read the same.
@@ -66,23 +85,60 @@ export function encodeIndex(c: FromPage, keepPage = false): string {
  * Retired benchmark ids → their live equivalents. The frozen Real Index import (Sept 2026) was removed
  * in favour of live scrapers; old links keep their weights by pointing at the live benchmark.
  */
-const RETIRED: Record<string, string> = Object.fromEntries(Object.entries({
-  "automationbench-aa": "aa-automationbench-aa", "gdp-pdf": "aa-gdp-pdf", "arena-text-multi-turn": "arena-text-multi-turn", "agent-arena": "arena-agent",
-  "osworld-2": "osworld-2", "osworld-verified": "osworld-verified", "roboflow-visual-reasoning": "roboflow-visual-reasoning", "terminal-bench-2-1": "aa-terminalbench-v2-1",
-  "mmmu-pro": "aa-mmmu-pro", "arc-agi-2": "arc-agi-2", "automationbench": "automationbench", "enterprise-ops-gym-aa": "aa-enterprise-ops-gym-aa",
-  "terminal-bench-science": "aa-terminalbench-science", "aa-lcr": "aa-artificial-analysis-long-context-reasoning", "aa-briefcase": "aa-briefcase",
-  "terminal-bench-v4": "terminalbench-4", "deepswe-1-1": "deepswe-1.1", "swe-atlas-qna": "swe-atlas-qna", "arc-agi-3": "arc-agi-3", "hle": "aa-humanitys-last-exam",
-  "aa-omniscience": "aa-omniscience-v1-1", "tau3-banking": "aa-tau3-banking", "scicode": "aa-scicode", "aa-omniscience-accuracy": "aa-omniscience-accuracy",
-  "aa-omniscience-hallucination-rate": "aa-omniscience-non-hallucination", "critpt": "aa-critpt", "output-speed": "aa-output-speed", "cost-per-task": "aa-cost-per-task-index",
-}).map(([k, v]) => [`real-index:${k}`, v]));
+const RETIRED: Record<string, string> = Object.fromEntries(
+  Object.entries({
+    "automationbench-aa": "aa-automationbench-aa",
+    "gdp-pdf": "aa-gdp-pdf",
+    "arena-text-multi-turn": "arena-text-multi-turn",
+    "agent-arena": "arena-agent",
+    "osworld-2": "osworld-2",
+    "osworld-verified": "osworld-verified",
+    "roboflow-visual-reasoning": "roboflow-visual-reasoning",
+    "terminal-bench-2-1": "aa-terminalbench-v2-1",
+    "mmmu-pro": "aa-mmmu-pro",
+    "arc-agi-2": "arc-agi-2",
+    automationbench: "automationbench",
+    "enterprise-ops-gym-aa": "aa-enterprise-ops-gym-aa",
+    "terminal-bench-science": "aa-terminalbench-science",
+    "aa-lcr": "aa-artificial-analysis-long-context-reasoning",
+    "aa-briefcase": "aa-briefcase",
+    "terminal-bench-v4": "terminalbench-4",
+    "deepswe-1-1": "deepswe-1.1",
+    "swe-atlas-qna": "swe-atlas-qna",
+    "arc-agi-3": "arc-agi-3",
+    hle: "aa-humanitys-last-exam",
+    "aa-omniscience": "aa-omniscience-v1-1",
+    "tau3-banking": "aa-tau3-banking",
+    scicode: "aa-scicode",
+    "aa-omniscience-accuracy": "aa-omniscience-accuracy",
+    "aa-omniscience-hallucination-rate": "aa-omniscience-non-hallucination",
+    critpt: "aa-critpt",
+    "output-speed": "aa-output-speed",
+    "cost-per-task": "aa-cost-per-task-index",
+  }).map(([k, v]) => [`real-index:${k}`, v]),
+);
 export const liveBenchmarkId = (id: string) => RETIRED[id] ?? id;
 
 export function decodeIndex(s: string, id: string): IndexConfig | null {
   const [name, weightsStr, ...rest] = s.split("|");
   if (name == null || weightsStr == null) return null;
   const weights: Record<string, number> = {};
-  for (const kv of weightsStr.split(",")) { const split = kv.lastIndexOf(":"); const k = liveBenchmarkId(kv.slice(0, split)), v = kv.slice(split + 1); const w = Number(v); if (split > 0 && k && Number.isFinite(w) && w > 0) weights[k] = (weights[k] ?? 0) + w; }
-  const c: IndexConfig = { id, name: decodeName(name) || "Untitled", weights, required: [], cutoff: DEFAULT_CUTOFF, estimateMissing: true, variants: "all" };
+  for (const kv of weightsStr.split(",")) {
+    const split = kv.lastIndexOf(":");
+    const k = liveBenchmarkId(kv.slice(0, split)),
+      v = kv.slice(split + 1);
+    const w = Number(v);
+    if (split > 0 && k && Number.isFinite(w) && w > 0) weights[k] = (weights[k] ?? 0) + w;
+  }
+  const c: IndexConfig = {
+    id,
+    name: decodeName(name) || "Untitled",
+    weights,
+    required: [],
+    cutoff: DEFAULT_CUTOFF,
+    estimateMissing: true,
+    variants: "all",
+  };
   // Default: strictness 50. `strict=` or `cut=` (legacy) override; `after=` is
   // explicit-only — absent means the engine default (snapshot date − 6 months),
   // and `after=` with no value means "all time" (no age filter).
@@ -95,11 +151,16 @@ export function decodeIndex(s: string, id: string): IndexConfig | null {
     else if (k === "bars" && (v === "all" || v === "best")) c.rankingVariants = v;
     else if (k === "pareto" && (v === "all" || v === "best")) c.paretoVariants = v;
     else if (k === "eff") c.efforts = v.split(",").filter((e) => (EFFORT_CHOICES as readonly string[]).includes(e));
-    else if (k === "tier") { const tiers = v.split(",").filter(isSpeedTierChoice); if (tiers.length) c.speedTiers = tiers; }
-    else if (k === "reff") c.rankingEfforts = v.split(",").filter((e) => (EFFORT_CHOICES as readonly string[]).includes(e));
+    else if (k === "tier") {
+      const tiers = v.split(",").filter(isSpeedTierChoice);
+      if (tiers.length) c.speedTiers = tiers;
+    } else if (k === "reff")
+      c.rankingEfforts = v.split(",").filter((e) => (EFFORT_CHOICES as readonly string[]).includes(e));
     else if (k === "task") c.taskColumns = v === "1" || undefined;
-    else if (k === "cut") { const n = parseFloat(v); if (Number.isFinite(n)) c.cutoff = n; }
-    else if (k === "est") c.estimateMissing = v !== "0";
+    else if (k === "cut") {
+      const n = parseFloat(v);
+      if (Number.isFinite(n)) c.cutoff = n;
+    } else if (k === "est") c.estimateMissing = v !== "0";
     else if (k === "var" && (v === "all" || v === "best")) c.variants = v;
     else if (k === "effort" && (v === "calibrated" || v === "nearest" || v === "strict")) c.effortMatching = v;
     else if (k === "labs") c.labs = v.split(",").filter(Boolean);
@@ -113,8 +174,23 @@ export function decodeIndex(s: string, id: string): IndexConfig | null {
     else if (k === "free" && v === "off") c.freeTiers = false;
     else if (k === "free" && v === "limited") c.freeTiers = "limited";
     else if (k === "reading" && /^[a-z0-9-]{1,24}$/.test(v)) c.planReading = v;
-    else if (k === "plans") { const plans = Object.fromEntries(v.split(",").flatMap((e) => { const at = e.indexOf(":"); if (at < 1) return []; try { return [[e.slice(0, at), decodeURIComponent(e.slice(at + 1))]]; } catch { return []; } }).filter(([, plan]) => plan)); if (Object.keys(plans).length) c.subscriptionPlans = plans; }
-    else if (k === "timesrc" && isTaskMetricSource(v)) c.timeSource = v;
+    else if (k === "plans") {
+      const plans = Object.fromEntries(
+        v
+          .split(",")
+          .flatMap((e) => {
+            const at = e.indexOf(":");
+            if (at < 1) return [];
+            try {
+              return [[e.slice(0, at), decodeURIComponent(e.slice(at + 1))]];
+            } catch {
+              return [];
+            }
+          })
+          .filter(([, plan]) => plan),
+      );
+      if (Object.keys(plans).length) c.subscriptionPlans = plans;
+    } else if (k === "timesrc" && isTaskMetricSource(v)) c.timeSource = v;
     else if (k === "focus" && FOCUS_IDS.includes(v as FocusId)) c.focus = v as FocusId;
     else if (k === "score" && isScoringMethod(v)) c.scoring = v;
     else if (k === "hl") c.highlight = v.split(",").filter(Boolean).slice(0, 12);
@@ -148,4 +224,10 @@ const round = (n: number) => Math.round(n * 10) / 10;
 /** Weights that sum to 1 are as valid as ones out of 100, so a small one keeps three digits. */
 const roundWeight = (n: number) => (n >= 10 ? round(n) : +n.toPrecision(3));
 /** A name typed by hand can hold a bare `%`. */
-const decodeName = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
+const decodeName = (s: string) => {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+};

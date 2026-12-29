@@ -13,8 +13,15 @@ export function snapshotContent(snapshot: Snapshot): string {
   const cutoff = defaultReleasedAfter(date);
   const content = {
     ...data,
-    observations: data.observations.map(({ observedAt: _observedAt, ...row }) => { void _observedAt; return row; }),
-    sources: data.sources.map(({ fetchedAt: _fetchedAt, rawPath: _rawPath, ...run }) => { void _fetchedAt; void _rawPath; return run; }),
+    observations: data.observations.map(({ observedAt: _observedAt, ...row }) => {
+      void _observedAt;
+      return row;
+    }),
+    sources: data.sources.map(({ fetchedAt: _fetchedAt, rawPath: _rawPath, ...run }) => {
+      void _fetchedAt;
+      void _rawPath;
+      return run;
+    }),
     // Date rollovers matter only when they change the engine's default age gate.
     defaultAgeEligible: data.models.filter((m) => !m.releaseDate || m.releaseDate >= cutoff).map((m) => m.id),
     // A promotion starting or ending moves plan prices with no other data changing.
@@ -43,8 +50,15 @@ if (process.argv[1]?.endsWith("snapshot-changed.ts")) {
     const current = decode(readFileSync(file));
     const ref = process.env.SNAPSHOT_BASELINE_REF || "HEAD";
     const tracked = execFileSync("git", ["ls-tree", ref, "--", file], { encoding: "utf8" });
-    const changed = !tracked.trim() || snapshotChanged(decode(execFileSync("git", ["show", `${ref}:${file}`], { maxBuffer: 64 * 1024 * 1024 })), current);
-    console.log(changed ? "Snapshot data changed; publishing update." : "No new snapshot data; skipping commit and push.");
+    const changed =
+      !tracked.trim() ||
+      snapshotChanged(
+        decode(execFileSync("git", ["show", `${ref}:${file}`], { maxBuffer: 64 * 1024 * 1024 })),
+        current,
+      );
+    console.log(
+      changed ? "Snapshot data changed; publishing update." : "No new snapshot data; skipping commit and push.",
+    );
     process.exitCode = changed ? 10 : 0;
   } catch (error) {
     console.error("Snapshot change check failed:", error);

@@ -4,7 +4,8 @@ import { featuredMixes } from "./featured-mixes";
 import { FINISHED_DAY } from "@/data/finished-day";
 
 describe("featured mixes on a finished day's data", async () => {
-  const snapshot = (await loadSnapshot(FINISHED_DAY))!, mixes = featuredMixes(snapshot);
+  const snapshot = (await loadSnapshot(FINISHED_DAY))!,
+    mixes = featuredMixes(snapshot);
   it("offers every hand-built mix, each on benchmarks the snapshot has", () => {
     expect(mixes.length).toBeGreaterThan(0);
     const have = new Set(snapshot.benchmarks.map((b) => b.id));

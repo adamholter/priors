@@ -1,7 +1,13 @@
 import { v, type Infer } from "convex/values";
 import type { IndexConfig } from "../src/engine";
 
-const taskMetricSource = v.union(v.literal("aa"), v.literal("terminalbench-4"), v.literal("deepswe-1.1"), v.literal("frontierswe-v2"), v.literal("t3-code"));
+const taskMetricSource = v.union(
+  v.literal("aa"),
+  v.literal("terminalbench-4"),
+  v.literal("deepswe-1.1"),
+  v.literal("frontierswe-v2"),
+  v.literal("t3-code"),
+);
 
 /**
  * The stored shape of an index. It must describe exactly the engine's `IndexConfig`: the assertion
@@ -38,7 +44,9 @@ export const indexConfig = v.object({
   onlyModels: v.optional(v.array(v.string())),
   releasedAfter: v.optional(v.string()),
   highlight: v.optional(v.array(v.string())),
-  focus: v.optional(v.union(v.literal("capabilities"), v.literal("knowledge"), v.literal("problem-solving"), v.literal("general"))),
+  focus: v.optional(
+    v.union(v.literal("capabilities"), v.literal("knowledge"), v.literal("problem-solving"), v.literal("general")),
+  ),
   /** Scoring method. Absent on every index saved before it existed, and on any index using the default: the weighted average. */
   scoring: v.optional(v.union(v.literal("irt"), v.literal("eci"))),
 });
@@ -62,15 +70,26 @@ export const chartView = v.object({
 });
 export type ChartViewDefault = Infer<typeof chartView>;
 /** One More-metrics panel: shown or hidden, open by default, and its chart default. Order is array order. */
-export const galleryMetric = v.object({ id: v.string(), hidden: v.optional(v.boolean()), open: v.optional(v.boolean()), view: v.optional(chartView) });
+export const galleryMetric = v.object({
+  id: v.string(),
+  hidden: v.optional(v.boolean()),
+  open: v.optional(v.boolean()),
+  view: v.optional(chartView),
+});
 export type GalleryMetric = Infer<typeof galleryMetric>;
 
 /** A page is a list of sections; the editor and the agent skill both manipulate this. */
 export const section = v.object({
   id: v.string(),
   kind: v.union(
-    v.literal("rankings"), v.literal("pareto"), v.literal("speed"), v.literal("benchmark"),
-    v.literal("text"), v.literal("links"), v.literal("history"), v.literal("gallery"),
+    v.literal("rankings"),
+    v.literal("pareto"),
+    v.literal("speed"),
+    v.literal("benchmark"),
+    v.literal("text"),
+    v.literal("links"),
+    v.literal("history"),
+    v.literal("gallery"),
   ),
   title: v.optional(v.string()),
   indexId: v.optional(v.string()), // rankings/pareto/speed/history
@@ -86,7 +105,18 @@ export const section = v.object({
 export type Section = Infer<typeof section>;
 
 /** Owner-chosen page appearance. */
-export const profileTheme = v.object({ accent: v.optional(v.string()), surface: v.optional(v.union(v.literal("bone"), v.literal("white"))), preset: v.optional(v.string()), /** "fixed" locks the chosen light/dark version; default follows the visitor. */ mode: v.optional(v.union(v.literal("auto"), v.literal("fixed"))), cardDesign: v.optional(v.string()), serif: v.optional(v.string()), mono: v.optional(v.string()), css: v.optional(v.string()) });
+export const profileTheme = v.object({
+  accent: v.optional(v.string()),
+  surface: v.optional(v.union(v.literal("bone"), v.literal("white"))),
+  preset: v.optional(v.string()),
+  /** "fixed" locks the chosen light/dark version; default follows the visitor. */ mode: v.optional(
+    v.union(v.literal("auto"), v.literal("fixed")),
+  ),
+  cardDesign: v.optional(v.string()),
+  serif: v.optional(v.string()),
+  mono: v.optional(v.string()),
+  css: v.optional(v.string()),
+});
 export type ProfileTheme = Infer<typeof profileTheme>;
 
 /**
@@ -94,29 +124,64 @@ export type ProfileTheme = Infer<typeof profileTheme>;
  * the sender. `client` is the sender's cooldown key and never leaves the server. A `claim` is someone asking to edit the page of the
  * benchmark they made (`/benchmarks/claim`); only it has a `benchmarkId`.
  */
-export const requestKind = v.union(v.literal("bug"), v.literal("feature"), v.literal("benchmark"), v.literal("other"), v.literal("claim"));
+export const requestKind = v.union(
+  v.literal("bug"),
+  v.literal("feature"),
+  v.literal("benchmark"),
+  v.literal("other"),
+  v.literal("claim"),
+);
 export const requestStatus = v.union(v.literal("new"), v.literal("seen"), v.literal("done"));
-export const claimReview = v.object({ at: v.number(), /** The proof link it looked at. */ url: v.optional(v.string()), codeFound: v.boolean(), /** Where the code was found. */ where: v.optional(v.string()), verdict: v.union(v.literal("maker"), v.literal("unsure"), v.literal("not_maker")), notes: v.string(), /** How many reviews this claim has had. */ count: v.optional(v.number()) });
-export const request = v.object({ kind: requestKind, benchmarkId: v.optional(v.string()), text: v.string(), url: v.optional(v.string()), contact: v.optional(v.string()), context: v.optional(v.string()), handle: v.optional(v.string()), client: v.optional(v.string()), createdAt: v.number(), status: requestStatus,
+export const claimReview = v.object({
+  at: v.number(),
+  /** The proof link it looked at. */ url: v.optional(v.string()),
+  codeFound: v.boolean(),
+  /** Where the code was found. */ where: v.optional(v.string()),
+  verdict: v.union(v.literal("maker"), v.literal("unsure"), v.literal("not_maker")),
+  notes: v.string(),
+  /** How many reviews this claim has had. */ count: v.optional(v.number()),
+});
+export const request = v.object({
+  kind: requestKind,
+  benchmarkId: v.optional(v.string()),
+  text: v.string(),
+  url: v.optional(v.string()),
+  contact: v.optional(v.string()),
+  context: v.optional(v.string()),
+  handle: v.optional(v.string()),
+  client: v.optional(v.string()),
+  createdAt: v.number(),
+  status: requestStatus,
   /** A bug report from a verified creator of `benchmarkId`, set by the server. */
   creator: v.optional(v.boolean()),
   /** A claim sent by a signed-in account: the code that account proves the benchmark is theirs with (claims.ts), and when they last said where it is (`url`). */
-  code: v.optional(v.string()), proofAt: v.optional(v.number()),
+  code: v.optional(v.string()),
+  proofAt: v.optional(v.number()),
   /** What the automatic review made of a claim, and how the claim ended. */
-  review: v.optional(claimReview), outcome: v.optional(v.union(v.literal("approved"), v.literal("declined"))), });
+  review: v.optional(claimReview),
+  outcome: v.optional(v.union(v.literal("approved"), v.literal("declined"))),
+});
 /**
  * A file sent with a report (a screenshot, a log). The server stores it and writes this row itself (http.ts), so a file id
  * never comes from a browser. A row is written before the body is read, with no `storageId` yet, so uploads still arriving count against the limits.
  * `requestId` is set when its report is sent; a file still without one after a day is deleted.
  */
-export const requestFile = v.object({ storageId: v.optional(v.id("_storage")), name: v.string(), type: v.string(), size: v.number(), client: v.optional(v.string()), createdAt: v.number(), requestId: v.optional(v.id("requests")) });
+export const requestFile = v.object({
+  storageId: v.optional(v.id("_storage")),
+  name: v.string(),
+  type: v.string(),
+  size: v.number(),
+  client: v.optional(v.string()),
+  createdAt: v.number(),
+  requestId: v.optional(v.id("requests")),
+});
 export type StoredRequest = Infer<typeof request>;
 export type StoredRequestFile = Infer<typeof requestFile>;
 
 /** Field names the database stores; used to drop transient client-only keys before saving. */
 export const INDEX_CONFIG_FIELDS = Object.keys(indexConfig.fields) as (keyof IndexConfig)[];
 
-type Exact<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
+type Exact<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Assert<T extends true> = T;
 // If this line errors, convex/validators.ts and IndexConfig (src/engine/index.ts) have drifted apart.
 export type IndexConfigMatchesEngine = Assert<Exact<Required<Infer<typeof indexConfig>>, Required<IndexConfig>>>;

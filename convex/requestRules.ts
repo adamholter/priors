@@ -1,9 +1,18 @@
 /** Pure rules for the `requests` table, shared by `requests.ts`, the form on `/request` and the tests. No Convex imports. */
-export const MAX_TEXT = 5000, MAX_URL = 500, MAX_CONTACT = 120, MAX_CONTEXT = 600;
+export const MAX_TEXT = 5000,
+  MAX_URL = 500,
+  MAX_CONTACT = 120,
+  MAX_CONTEXT = 600;
 /** Attachments: how many a report may carry, how big each may be, and how many one sender and everyone together may upload. */
-export const MAX_FILES = 5, MAX_FILE_BYTES = 15 * 1024 * 1024, MAX_FILE_NAME = 120, FILES_PER_HOUR = 20, FILES_DAILY_CAP = 200, FILES_DAILY_BYTES = 1024 * 1024 * 1024;
+export const MAX_FILES = 5,
+  MAX_FILE_BYTES = 15 * 1024 * 1024,
+  MAX_FILE_NAME = 120,
+  FILES_PER_HOUR = 20,
+  FILES_DAILY_CAP = 200,
+  FILES_DAILY_BYTES = 1024 * 1024 * 1024;
 /** Stored requests per rolling 24 hours, all visitors together, and the wait between two from one sender. */
-export const DAILY_CAP = 200, COOLDOWN_MS = 30_000;
+export const DAILY_CAP = 200,
+  COOLDOWN_MS = 30_000;
 /**
  * The share of the daily cap that senders without an account may use. A browser's id is its own word, so a script can
  * mint a new one per request and walk past the cooldown; this keeps the rest of the day's room for signed-in people.
@@ -18,7 +27,14 @@ export type RequestKind = RequestFormKind | "claim";
 /** A benchmark's id as it is stored and as it stands in its page's address. */
 export const BENCHMARK_ID = /^[a-z0-9][a-z0-9._:-]{0,119}$/i;
 /** `context` is what the form adds to a bug report by itself: the browser, the screen and the page the sender came from. */
-export interface CleanRequest { kind: RequestKind; benchmarkId?: string; text: string; url?: string; contact?: string; context?: string }
+export interface CleanRequest {
+  kind: RequestKind;
+  benchmarkId?: string;
+  text: string;
+  url?: string;
+  contact?: string;
+  context?: string;
+}
 export type Cleaned = { ok: true; value: CleanRequest } | { ok: false; error: string };
 
 // Everything below a space except tab and newline, plus DEL.
@@ -29,7 +45,11 @@ export function cleanUrl(raw: string): string | null {
   const typed = raw.trim();
   if (!typed || typed.length > MAX_URL || /[\s\u0000-\u001f\u007f]/.test(typed)) return null;
   let url: URL;
-  try { url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(typed) ? typed : `https://${typed}`); } catch { return null; }
+  try {
+    url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(typed) ? typed : `https://${typed}`);
+  } catch {
+    return null;
+  }
   if (url.protocol !== "http:" && url.protocol !== "https:") return null;
   if (url.username || url.password || !/^[^.]+(\.[^.]+)+$/.test(url.hostname)) return null;
   return url.href.length <= MAX_URL ? url.href : null;
@@ -37,27 +57,45 @@ export function cleanUrl(raw: string): string | null {
 
 /** A claimant's X handle, however they typed it ("@x", "x", "x.com/x"), or null. */
 export function cleanXHandle(raw: string): string | null {
-  const m = raw.trim().match(/^(?:(?:https?:\/\/)?(?:www\.|mobile\.)?(?:x|twitter)\.com\/)?@?([A-Za-z0-9_]{1,15})\/?(?:\?.*)?$/i);
+  const m = raw
+    .trim()
+    .match(/^(?:(?:https?:\/\/)?(?:www\.|mobile\.)?(?:x|twitter)\.com\/)?@?([A-Za-z0-9_]{1,15})\/?(?:\?.*)?$/i);
   return m ? `@${m[1]}` : null;
 }
 /** An email address as typed, or null. Only its shape is checked. */
-export const cleanEmail = (raw: string): string | null => { const t = raw.trim(); return t.length <= MAX_CONTACT && /^[^\s@<>"]+@[^\s@<>".]+(\.[^\s@<>".]+)+$/.test(t) ? t : null; };
+export const cleanEmail = (raw: string): string | null => {
+  const t = raw.trim();
+  return t.length <= MAX_CONTACT && /^[^\s@<>"]+@[^\s@<>".]+(\.[^\s@<>".]+)+$/.test(t) ? t : null;
+};
 
 /**
  * What a request must be before it is stored: a known kind, some text within the cap, and a real link when one is given. A claim names
  * a benchmark and says how to reach the claimant (an X handle or an email); its text, what shows the benchmark is theirs, is optional.
  */
-export function cleanRequest(input: { kind: string; benchmarkId?: string; text: string; url?: string; contact?: string; context?: string }): Cleaned {
+export function cleanRequest(input: {
+  kind: string;
+  benchmarkId?: string;
+  text: string;
+  url?: string;
+  contact?: string;
+  context?: string;
+}): Cleaned {
   const claim = input.kind === "claim";
-  if (!claim && !(REQUEST_KINDS as readonly string[]).includes(input.kind)) return { ok: false, error: "Choose what this is." };
+  if (!claim && !(REQUEST_KINDS as readonly string[]).includes(input.kind))
+    return { ok: false, error: "Choose what this is." };
   const kind = input.kind as RequestKind;
   const benchmarkId = (input.benchmarkId ?? "").trim();
   if (claim && !BENCHMARK_ID.test(benchmarkId)) return { ok: false, error: "Choose your benchmark." };
   const text = input.text.replace(/\r\n?/g, "\n").replace(CONTROL, "").trim();
-  if (!text && !claim) return { ok: false, error: kind === "bug" ? "Write what went wrong." : "Write what you are asking for." };
+  if (!text && !claim)
+    return { ok: false, error: kind === "bug" ? "Write what went wrong." : "Write what you are asking for." };
   if (text.length > MAX_TEXT) return { ok: false, error: `Keep it under ${MAX_TEXT} characters.` };
   // A claim names its benchmark; a bug report may, when it is about one.
-  const value: CleanRequest = { kind, ...(claim || (kind === "bug" && BENCHMARK_ID.test(benchmarkId)) ? { benchmarkId } : {}), text };
+  const value: CleanRequest = {
+    kind,
+    ...(claim || (kind === "bug" && BENCHMARK_ID.test(benchmarkId)) ? { benchmarkId } : {}),
+    text,
+  };
   if (input.url?.trim()) {
     const url = cleanUrl(input.url);
     if (!url) return { ok: false, error: "The link must be a web address, like https://example.com/leaderboard." };
@@ -67,7 +105,13 @@ export function cleanRequest(input: { kind: string; benchmarkId?: string; text: 
   if (contact.length > MAX_CONTACT) return { ok: false, error: `Keep the contact under ${MAX_CONTACT} characters.` };
   if (claim) {
     const reach = cleanXHandle(contact) ?? cleanEmail(contact);
-    if (!reach) return { ok: false, error: contact ? "That is not an X handle or an email address." : "Leave an X handle or an email, so Adam can reach you." };
+    if (!reach)
+      return {
+        ok: false,
+        error: contact
+          ? "That is not an X handle or an email address."
+          : "Leave an X handle or an email, so Adam can reach you.",
+      };
     value.contact = reach;
   } else if (contact) value.contact = contact;
   // Written by the form, not the sender, so it is cut to size rather than refused.
@@ -78,10 +122,15 @@ export function cleanRequest(input: { kind: string; benchmarkId?: string; text: 
 
 /** A file's name as it is stored and later written to disk: no folders, no control characters, never empty, never a dot file. */
 export function cleanFileName(raw: string): string {
-  const base = (raw.split(/[\\/]/).pop() ?? "").replace(/[\u0000-\u001f\u007f<>:"|?*]/g, "").replace(/\s+/g, " ").trim().replace(/^\.+/, "");
+  const base = (raw.split(/[\\/]/).pop() ?? "")
+    .replace(/[\u0000-\u001f\u007f<>:"|?*]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^\.+/, "");
   if (!base) return "file";
   if (base.length <= MAX_FILE_NAME) return base;
-  const dot = base.lastIndexOf("."), ext = dot > 0 && base.length - dot <= 10 ? base.slice(dot) : "";
+  const dot = base.lastIndexOf("."),
+    ext = dot > 0 && base.length - dot <= 10 ? base.slice(dot) : "";
   return base.slice(0, MAX_FILE_NAME - ext.length) + ext;
 }
 
@@ -110,18 +159,44 @@ export function sniffFile(b: Uint8Array): string | undefined {
 export function isText(bytes: Uint8Array): boolean {
   if (!bytes.length) return false;
   let odd = 0;
-  for (const v of bytes) { if (v === 0) return false; if (v < 9 || (v > 13 && v < 32 && v !== 27)) odd++; }
+  for (const v of bytes) {
+    if (v === 0) return false;
+    if (v < 9 || (v > 13 && v < 32 && v !== 27)) odd++;
+  }
   if (odd > bytes.length / 100) return false;
-  try { new TextDecoder("utf-8", { fatal: true }).decode(bytes); return true; } catch { return false; }
+  try {
+    new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return true;
+  } catch {
+    return false;
+  }
 }
 export const FILE_KINDS = "an image, a PDF, a video, or a text file such as a log";
 /**
  * Why a sender cannot upload another file right now, or null. `hourCount` is theirs in the last hour; `dayCount` and
  * `dayBytes` are everyone's in the last day, uploads still arriving included, and `size` is the one being asked for.
  */
-export function fileLimitOf({ hourCount, dayCount, dayBytes = 0, size = 0, perHour = FILES_PER_HOUR, cap = FILES_DAILY_CAP, bytes = FILES_DAILY_BYTES }: { hourCount: number; dayCount: number; dayBytes?: number; size?: number; perHour?: number; cap?: number; bytes?: number }): string | null {
+export function fileLimitOf({
+  hourCount,
+  dayCount,
+  dayBytes = 0,
+  size = 0,
+  perHour = FILES_PER_HOUR,
+  cap = FILES_DAILY_CAP,
+  bytes = FILES_DAILY_BYTES,
+}: {
+  hourCount: number;
+  dayCount: number;
+  dayBytes?: number;
+  size?: number;
+  perHour?: number;
+  cap?: number;
+  bytes?: number;
+}): string | null {
   if (hourCount >= perHour) return "Too many files from you in the last hour. Try again later.";
-  return dayCount >= cap || dayBytes + size > bytes ? "Too many files came in today. Send it without the file, or try again tomorrow." : null;
+  return dayCount >= cap || dayBytes + size > bytes
+    ? "Too many files came in today. Send it without the file, or try again tomorrow."
+    : null;
 }
 /**
  * Whose hourly limit an upload counts against: the address it came from when the server can see one, else the id the
@@ -153,7 +228,23 @@ export const isAccountKey = (key: string | undefined) => !!key && key.startsWith
  * in the last 24 hours and `anonCount` the part of it sent without an account. A sender without an account stops at
  * `anonCapOf(cap)`, a signed-in one at `cap`.
  */
-export function limitOf({ now, lastAt, dayCount, anonCount = dayCount, signedIn = false, cap = DAILY_CAP, cooldown = COOLDOWN_MS }: { now: number; lastAt?: number; dayCount: number; anonCount?: number; signedIn?: boolean; cap?: number; cooldown?: number }): LimitReason | null {
+export function limitOf({
+  now,
+  lastAt,
+  dayCount,
+  anonCount = dayCount,
+  signedIn = false,
+  cap = DAILY_CAP,
+  cooldown = COOLDOWN_MS,
+}: {
+  now: number;
+  lastAt?: number;
+  dayCount: number;
+  anonCount?: number;
+  signedIn?: boolean;
+  cap?: number;
+  cooldown?: number;
+}): LimitReason | null {
   if (lastAt !== undefined && now - lastAt < cooldown) return "cooldown";
   if (dayCount >= cap) return "full";
   return !signedIn && anonCount >= anonCapOf(cap) ? "full" : null;
@@ -164,7 +255,11 @@ export function limitOf({ now, lastAt, dayCount, anonCount = dayCount, signedIn 
  * The sender's address when the site's own server forwards an upload (the extension's report form can only reach the site). It counts
  * only with the shared server secret, so nobody else can choose whose hourly limit an upload lands on. Otherwise null.
  */
-export function relayedAddress(secretGiven: string | null | undefined, secret: string | undefined, address: string | null | undefined): string | null {
+export function relayedAddress(
+  secretGiven: string | null | undefined,
+  secret: string | undefined,
+  address: string | null | undefined,
+): string | null {
   return tokenMatches(secretGiven ?? "", secret) && address ? address : null;
 }
 

@@ -11,7 +11,9 @@ type Data = string | number | boolean | null | Data[] | { [key: string]: Data };
 type Obj = Record<string, unknown>;
 
 function propName(name: ts.PropertyName | undefined): string | undefined {
-  return name && (ts.isIdentifier(name) || ts.isStringLiteralLike(name) || ts.isNumericLiteral(name)) ? name.text : undefined;
+  return name && (ts.isIdentifier(name) || ts.isStringLiteralLike(name) || ts.isNumericLiteral(name))
+    ? name.text
+    : undefined;
 }
 function parseJs(text: string, file: string): ts.SourceFile {
   const ast = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
@@ -29,21 +31,38 @@ function readLiteral(node: ts.Expression): Data {
   if (node.kind === ts.SyntaxKind.TrueKeyword) return true;
   if (node.kind === ts.SyntaxKind.FalseKeyword) return false;
   if (node.kind === ts.SyntaxKind.NullKeyword) return null;
-  if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.ExclamationToken) return !readLiteral(node.operand);
+  if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.ExclamationToken)
+    return !readLiteral(node.operand);
   // Large tables ship as JSON.parse(`...`).
-  if (ts.isCallExpression(node) && node.arguments.length === 1 && ts.isPropertyAccessExpression(node.expression) && node.expression.getText() === "JSON.parse") {
+  if (
+    ts.isCallExpression(node) &&
+    node.arguments.length === 1 &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    node.expression.getText() === "JSON.parse"
+  ) {
     const arg = node.arguments[0];
     if (ts.isStringLiteralLike(arg) || ts.isNoSubstitutionTemplateLiteral(arg)) return JSON.parse(arg.text) as Data;
   }
   // Lists ship as `a,b,c`.split(`,`).
-  if (ts.isCallExpression(node) && node.arguments.length === 1 && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === "split") {
-    const text = node.expression.expression, sep = node.arguments[0];
-    if ((ts.isStringLiteralLike(text) || ts.isNoSubstitutionTemplateLiteral(text)) && (ts.isStringLiteralLike(sep) || ts.isNoSubstitutionTemplateLiteral(sep))) return text.text.split(sep.text);
+  if (
+    ts.isCallExpression(node) &&
+    node.arguments.length === 1 &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    node.expression.name.text === "split"
+  ) {
+    const text = node.expression.expression,
+      sep = node.arguments[0];
+    if (
+      (ts.isStringLiteralLike(text) || ts.isNoSubstitutionTemplateLiteral(text)) &&
+      (ts.isStringLiteralLike(sep) || ts.isNoSubstitutionTemplateLiteral(sep))
+    )
+      return text.text.split(sep.text);
   }
-  if (ts.isArrayLiteralExpression(node)) return node.elements.map((entry) => {
-    if (ts.isSpreadElement(entry)) throw new Error("VALS RSI: unsupported spread in static data");
-    return readLiteral(entry);
-  });
+  if (ts.isArrayLiteralExpression(node))
+    return node.elements.map((entry) => {
+      if (ts.isSpreadElement(entry)) throw new Error("VALS RSI: unsupported spread in static data");
+      return readLiteral(entry);
+    });
   if (ts.isObjectLiteralExpression(node)) {
     const value: Record<string, Data> = {};
     for (const item of node.properties) {
@@ -66,7 +85,7 @@ function binding(ast: ts.SourceFile, name: string): ts.Expression {
   throw new Error(`VALS RSI: missing static ${name} data binding`);
 }
 function object(value: unknown): Obj | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value) ? value as Obj : undefined;
+  return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Obj) : undefined;
 }
 function validDate(value: unknown): value is string {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -82,7 +101,12 @@ function catalogBinding(ast: ts.SourceFile): ts.Expression {
     for (const d of statement.declarationList.declarations) {
       const init = d.initializer;
       if (!init || !ts.isObjectLiteralExpression(init)) continue;
-      const size = init.properties.filter((p) => ts.isPropertyAssignment(p) && ts.isObjectLiteralExpression(p.initializer) && /^[^/]+\/[^/]+$/.test(propName(p.name) ?? "")).length;
+      const size = init.properties.filter(
+        (p) =>
+          ts.isPropertyAssignment(p) &&
+          ts.isObjectLiteralExpression(p.initializer) &&
+          /^[^/]+\/[^/]+$/.test(propName(p.name) ?? ""),
+      ).length;
       if (size && (!best || size > best.size)) best = { init, size };
     }
   }
@@ -97,13 +121,21 @@ function catalogModel(ast: ts.SourceFile, id: string): Obj | undefined {
   return object(readLiteral(item.initializer));
 }
 function slug(value: string): string {
-  return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
 }
 
-export function parseRsiData(dataJs: string, catalogJs: string, pageHtml: string): Pick<ScrapeResult, "benchmarks" | "rows" | "notes"> {
+export function parseRsiData(
+  dataJs: string,
+  catalogJs: string,
+  pageHtml: string,
+): Pick<ScrapeResult, "benchmarks" | "rows" | "notes"> {
   const dataAst = parseJs(dataJs, "benchmark_view_rsi_index.js");
   // The bundler renames the constants between deploys; the module's export map names them.
-  const exported = (key: string, fallback: string) => dataJs.match(new RegExp(`\\b${key}:\\(\\)=>([\\w$]+)`))?.[1] ?? fallback;
+  const exported = (key: string, fallback: string) =>
+    dataJs.match(new RegExp(`\\b${key}:\\(\\)=>([\\w$]+)`))?.[1] ?? fallback;
   const metadata = object(readLiteral(binding(dataAst, exported("metadata", "e"))));
   const tasks = object(readLiteral(binding(dataAst, exported("tasks", "t"))));
   if (!metadata || !tasks || metadata.benchmark !== "Vals RSI Index" || metadata.slug !== "rsi_index") {
@@ -114,10 +146,19 @@ export function parseRsiData(dataJs: string, catalogJs: string, pageHtml: string
   }
   const modelIds = metadata.models;
   const labels = object(metadata.tasks);
-  if (!Array.isArray(modelIds) || !modelIds.length || modelIds.some((id) => typeof id !== "string") || !labels || typeof labels.overall !== "string") {
+  if (
+    !Array.isArray(modelIds) ||
+    !modelIds.length ||
+    modelIds.some((id) => typeof id !== "string") ||
+    !labels ||
+    typeof labels.overall !== "string"
+  ) {
     throw new Error("VALS RSI: model/task catalog missing or malformed");
   }
-  if (new Set(modelIds).size !== modelIds.length || (typeof metadata.total_models === "number" && metadata.total_models !== modelIds.length)) {
+  if (
+    new Set(modelIds).size !== modelIds.length ||
+    (typeof metadata.total_models === "number" && metadata.total_models !== modelIds.length)
+  ) {
     throw new Error("VALS RSI: model count does not match the published catalog");
   }
 
@@ -130,7 +171,10 @@ export function parseRsiData(dataJs: string, catalogJs: string, pageHtml: string
   const catalogAst = parseJs(catalogJs, "constants.js");
   const version = metadata.version.replace(/[^0-9a-z.]+/gi, "-");
   const overallId = `vals-rsi-index-v${version}`;
-  const description = typeof metadata.description === "string" ? metadata.description : "Vals AI's Recursive Self-Improvement Index measures autonomous research on LLM development tasks.";
+  const description =
+    typeof metadata.description === "string"
+      ? metadata.description
+      : "Vals AI's Recursive Self-Improvement Index measures autonomous research on LLM development tasks.";
   const benchmarks: Benchmark[] = [];
   const rows: RawRow[] = [];
   const notes: string[] = [];
@@ -142,18 +186,34 @@ export function parseRsiData(dataJs: string, catalogJs: string, pageHtml: string
     const id = taskKey === "overall" ? overallId : `${overallId}-${slug(taskKey)}`;
     const taskRows: RawRow[] = [];
     benchmarks.push({
-      id, name: taskKey === "overall" ? `Vals RSI Index v${version}` : `Vals RSI Index v${version}: ${label}`,
+      id,
+      name: taskKey === "overall" ? `Vals RSI Index v${version}` : `Vals RSI Index v${version}: ${label}`,
       shortName: taskKey === "overall" ? "RSI Index" : `RSI ${label}`,
-      sourceId: "vals-rsi", url: PAGE,
-      description: taskKey === "overall" ? `${description} Overall score in percentage points.` : `${description} Published ${label} score in percentage points.`,
-      lastUpdated: metadata.updated, normalization: { kind: "linear", min: 0, max: 100 },
-      unit: "percent", higherIsBetter: true, category: "composite",
-      versionPolicy: { kind: "fresh" }, eligibleForDefault: false, defaultWeight: 0,
+      sourceId: "vals-rsi",
+      url: PAGE,
+      description:
+        taskKey === "overall"
+          ? `${description} Overall score in percentage points.`
+          : `${description} Published ${label} score in percentage points.`,
+      lastUpdated: metadata.updated,
+      normalization: { kind: "linear", min: 0, max: 100 },
+      unit: "percent",
+      higherIsBetter: true,
+      category: "composite",
+      versionPolicy: { kind: "fresh" },
+      eligibleForDefault: false,
+      defaultWeight: 0,
     });
     for (const [modelId, raw] of Object.entries(scores)) {
       if (!modelIds.includes(modelId)) throw new Error(`VALS RSI: uncatalogued model ${modelId} in ${taskKey}`);
       const metric = object(raw);
-      if (!metric || typeof metric.accuracy !== "number" || !Number.isFinite(metric.accuracy) || metric.accuracy < 0 || metric.accuracy > 100) {
+      if (
+        !metric ||
+        typeof metric.accuracy !== "number" ||
+        !Number.isFinite(metric.accuracy) ||
+        metric.accuracy < 0 ||
+        metric.accuracy > 100
+      ) {
         throw new Error(`VALS RSI: invalid score for ${modelId} in ${taskKey}`);
       }
       const model = catalogModel(catalogAst, modelId);
@@ -161,18 +221,25 @@ export function parseRsiData(dataJs: string, catalogJs: string, pageHtml: string
         throw new Error(`VALS RSI: exact model display name missing for ${modelId}`);
       }
       taskRows.push({
-        benchmarkId: id, modelLabel: model.label, sourceModelId: modelId, value: metric.accuracy,
-        rank: taskRows.length + 1, sourceUrl: PAGE, labHint: model.company,
+        benchmarkId: id,
+        modelLabel: model.label,
+        sourceModelId: modelId,
+        value: metric.accuracy,
+        rank: taskRows.length + 1,
+        sourceUrl: PAGE,
+        labHint: model.company,
         releaseDateHint: typeof model.release_date === "string" ? model.release_date : undefined,
         details: { ...metric, taskKey, taskLabel: label, sourceModelId: modelId },
         note: `Vals AI RSI Index v${version}; ${label}; updated ${metadata.updated}`,
       });
     }
-    if (taskKey === "overall" && taskRows.length !== modelIds.length) throw new Error("VALS RSI: overall score count does not match model catalog");
+    if (taskKey === "overall" && taskRows.length !== modelIds.length)
+      throw new Error("VALS RSI: overall score count does not match model catalog");
     rows.push(...taskRows);
     notes.push(`${label}: ${taskRows.length} models`);
   }
-  if (!benchmarks.length || !rows.some((row) => row.benchmarkId === overallId)) throw new Error("VALS RSI: no overall results");
+  if (!benchmarks.length || !rows.some((row) => row.benchmarkId === overallId))
+    throw new Error("VALS RSI: no overall results");
   return { benchmarks, rows, notes: [`v${version}, updated ${metadata.updated}`, ...notes] };
 }
 
@@ -194,7 +261,9 @@ function absoluteAsset(base: string, path: string): string {
 }
 
 const source: Source = {
-  id: "vals-rsi", name: "Vals RSI Index", url: PAGE,
+  id: "vals-rsi",
+  name: "Vals RSI Index",
+  url: PAGE,
   async scrape(ctx): Promise<ScrapeResult> {
     const pageHtml = await ctx.fetchText(PAGE);
     const component = componentPath(pageHtml);
@@ -202,7 +271,8 @@ const source: Source = {
     const dataPath = asset(componentJs, "benchmark_view_rsi_index");
     const catalogPath = asset(componentJs, "constants.");
     const [dataJs, catalogJs] = await Promise.all([
-      ctx.fetchText(absoluteAsset(component, dataPath)), ctx.fetchText(absoluteAsset(component, catalogPath)),
+      ctx.fetchText(absoluteAsset(component, dataPath)),
+      ctx.fetchText(absoluteAsset(component, catalogPath)),
     ]);
     const result = parseRsiData(dataJs, catalogJs, pageHtml);
     return {

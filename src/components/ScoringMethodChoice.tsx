@@ -9,8 +9,15 @@ const OPTIONS: { value: ScoringMethod | "average"; name: string; note: string }[
 ];
 
 /** The scoring method of an index, in Calculation settings: three cards. Unset is the weighted average, which is what every index used before this existed. */
-export function ScoringMethodChoice({ config, onChange }: { config: IndexConfig; onChange: (config: IndexConfig) => void }) {
-  const name = useId(), value = config.scoring ?? "average";
+export function ScoringMethodChoice({
+  config,
+  onChange,
+}: {
+  config: IndexConfig;
+  onChange: (config: IndexConfig) => void;
+}) {
+  const name = useId(),
+    value = config.scoring ?? "average";
   const pick = (next: ScoringMethod | "average") => {
     const rest = { ...config };
     delete rest.scoring;
@@ -18,7 +25,22 @@ export function ScoringMethodChoice({ config, onChange }: { config: IndexConfig;
   };
   return (
     <div role="radiogroup" aria-label="Scoring method" className="calc-methods" data-scoring-choice={value}>
-      {OPTIONS.map((o) => <label key={o.value} className="calc-method"><span><input type="radio" name={name} value={o.value} className="accent-indigo" checked={value === o.value} onChange={() => pick(o.value)} />{o.name}</span><small>{o.note}</small></label>)}
+      {OPTIONS.map((o) => (
+        <label key={o.value} className="calc-method">
+          <span>
+            <input
+              type="radio"
+              name={name}
+              value={o.value}
+              className="accent-indigo"
+              checked={value === o.value}
+              onChange={() => pick(o.value)}
+            />
+            {o.name}
+          </span>
+          <small>{o.note}</small>
+        </label>
+      ))}
     </div>
   );
 }

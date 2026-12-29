@@ -7,7 +7,8 @@ export default createValsSource({
   name: "Vibe Code Bench 1-100",
   shortName: "VCB 1-100",
   category: "coding",
-  description: "Can models extend a working web application across a long sequence of dependent requests? Vals AI's overall score for Vibe Code Bench 1-100.",
+  description:
+    "Can models extend a working web application across a long sequence of dependent requests? Vals AI's overall score for Vibe Code Bench 1-100.",
   eligibleForDefault: false,
   defaultWeight: 0,
 });

@@ -2,10 +2,26 @@ import { FOCUS_IDS, type Snapshot } from "@/data/types";
 import { computeIndex, defaultConfig, selectVariants } from "@/engine";
 import { FOCUSES } from "@/onboarding/focus";
 import { giveWay } from "./give-way";
-import { countVotes, dedupe, headToHead, historySteps, rankBands, rateSteps, rateVotes, voteCount, type Ranking } from "./priorsbench";
+import {
+  countVotes,
+  dedupe,
+  headToHead,
+  historySteps,
+  rankBands,
+  rateSteps,
+  rateVotes,
+  voteCount,
+  type Ranking,
+} from "./priorsbench";
 
 /** Everything the /priorsbench page draws, computed on the server from the rankings and the snapshot's model names and labs. */
-export interface ModelRef { id: string; name: string; labId: string; labName: string; color?: string }
+export interface ModelRef {
+  id: string;
+  name: string;
+  labId: string;
+  labName: string;
+  color?: string;
+}
 export interface BoardRow extends ModelRef {
   rating: number;
   ci?: [number, number];
@@ -21,9 +37,14 @@ export interface BoardRow extends ModelRef {
   benchRank?: number;
   benchScore?: number;
 }
-export interface BoardSeries extends ModelRef { values: (number | null)[] }
+export interface BoardSeries extends ModelRef {
+  values: (number | null)[];
+}
 /** Compact upper-triangle head-to-head: each entry is `[i, j, above, both]` for i < j with both > 0. */
-export interface CompactH2H { models: ModelRef[]; pairs: [number, number, number, number][] }
+export interface CompactH2H {
+  models: ModelRef[];
+  pairs: [number, number, number, number][];
+}
 export interface BoardView {
   key: string;
   label: string;
@@ -32,7 +53,11 @@ export interface BoardView {
   history: { dates: string[]; series: BoardSeries[] };
   h2h: CompactH2H;
 }
-export interface DailyActivity { dates: string[]; total: number[]; byFocus: Record<string, number[]> }
+export interface DailyActivity {
+  dates: string[];
+  total: number[];
+  byFocus: Record<string, number[]>;
+}
 export interface BoardData {
   views: BoardView[];
   totals: { rankings: number; votes: number; models: number; since: string };
@@ -40,11 +65,15 @@ export interface BoardData {
   activity: DailyActivity;
 }
 
-const DAY = 86_400_000, MIN_VIEW = 8;
+const DAY = 86_400_000,
+  MIN_VIEW = 8;
 const round1 = (x: number) => Math.round(x * 10) / 10;
 
 function compactH2H(rankings: Ranking[], models: ModelRef[]): CompactH2H {
-  const mat = headToHead(rankings, models.map((m) => m.id));
+  const mat = headToHead(
+    rankings,
+    models.map((m) => m.id),
+  );
   const pairs: [number, number, number, number][] = [];
   for (let i = 0; i < models.length; i++) {
     for (let j = i + 1; j < models.length; j++) {
@@ -59,9 +88,11 @@ function dailyActivity(kept: Ranking[], now: number): DailyActivity {
   if (!kept.length) return { dates: [], total: [], byFocus: {} };
   const firstDay = Math.floor(Math.min(...kept.map((r) => r.createdAt)) / DAY);
   const lastDay = Math.floor(now / DAY);
-  const dates: string[] = [], total: number[] = [];
+  const dates: string[] = [],
+    total: number[] = [];
   const byFocus: Record<string, number[]> = Object.fromEntries(FOCUSES.map((f) => [f.id, []]));
-  const counts = new Map<string, number>(), focusCounts = new Map<string, number>();
+  const counts = new Map<string, number>(),
+    focusCounts = new Map<string, number>();
   for (const r of kept) {
     const iso = new Date(r.createdAt).toISOString().slice(0, 10);
     counts.set(iso, (counts.get(iso) ?? 0) + 1);
@@ -77,7 +108,10 @@ function dailyActivity(kept: Ranking[], now: number): DailyActivity {
   return { dates, total, byFocus };
 }
 
-function benchmarkStandings(snapshot: Snapshot | null): { name?: string; byId: Map<string, { rank: number; score: number }> } {
+function benchmarkStandings(snapshot: Snapshot | null): {
+  name?: string;
+  byId: Map<string, { rank: number; score: number }>;
+} {
   const byId = new Map<string, { rank: number; score: number }>();
   if (!snapshot?.benchmarks.length || !snapshot.observations.length) return { byId };
   try {
@@ -92,7 +126,11 @@ function benchmarkStandings(snapshot: Snapshot | null): { name?: string; byId: M
 
 /** Runs a calculation that pauses after each step, letting the server's other requests through at every pause. */
 async function inTurns<T>(steps: Generator<void, T>): Promise<T> {
-  for (;;) { const step = steps.next(); if (step.done) return step.value; await giveWay(); }
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+    await giveWay();
+  }
 }
 
 /** Some 800 fits over all the votes, 2.5 s of work, made every 15 minutes while people visit: in turns, so nobody else on the server waits for it. */
@@ -101,10 +139,13 @@ export async function buildBoard(rankings: Ranking[], snapshot: Snapshot | null,
   const labs = new Map(snapshot?.labs.map((l) => [l.id, l]));
   const known = (id: string) => models.has(id);
   const who = (id: string): ModelRef => {
-    const m = models.get(id), lab = labs.get(m?.labId ?? "");
-    return { id, name: m?.name ?? id, labId: m?.labId ?? "", labName: lab?.name ?? (m?.labId ?? ""), color: lab?.color };
+    const m = models.get(id),
+      lab = labs.get(m?.labId ?? "");
+    return { id, name: m?.name ?? id, labId: m?.labId ?? "", labName: lab?.name ?? m?.labId ?? "", color: lab?.color };
   };
-  const kept = dedupe(rankings).filter((r) => r.createdAt <= now && FOCUS_IDS.includes(r.focus as never) && r.lineup.some(known));
+  const kept = dedupe(rankings).filter(
+    (r) => r.createdAt <= now && FOCUS_IDS.includes(r.focus as never) && r.lineup.some(known),
+  );
   const bench = benchmarkStandings(snapshot);
 
   const view = async (key: string, label: string, focus?: string): Promise<BoardView> => {
@@ -129,29 +170,52 @@ export async function buildBoard(rankings: Ranking[], snapshot: Snapshot | null,
     });
     const currentIds = now_.map((r) => r.modelId);
     const currentSet = new Set(currentIds);
-    const formerIds = [...peaks.keys()].filter((id) => !currentSet.has(id)).sort((a, b) => (peaks.get(b)?.rating ?? 0) - (peaks.get(a)?.rating ?? 0));
+    const formerIds = [...peaks.keys()]
+      .filter((id) => !currentSet.has(id))
+      .sort((a, b) => (peaks.get(b)?.rating ?? 0) - (peaks.get(a)?.rating ?? 0));
     const seriesIds = [...currentIds, ...formerIds];
-    const series: BoardSeries[] = seriesIds.map((id) => ({ ...who(id), values: dayMaps.map((m) => m.get(id) ?? null) }));
+    const series: BoardSeries[] = seriesIds.map((id) => ({
+      ...who(id),
+      values: dayMaps.map((m) => m.get(id) ?? null),
+    }));
 
     const rows: BoardRow[] = now_.map((r, i) => {
-      const p = prev.get(r.modelId), b = bench.byId.get(r.modelId);
+      const p = prev.get(r.modelId),
+        b = bench.byId.get(r.modelId);
       return {
-        ...who(r.modelId), rating: r.rating, ci: r.ci, band: bands.get(r.modelId)!, rankings: r.rankings,
-        delta: p ? round1(r.rating - p.rating) : null, move: p ? p.place - (i + 1) : null,
+        ...who(r.modelId),
+        rating: r.rating,
+        ci: r.ci,
+        band: bands.get(r.modelId)!,
+        rankings: r.rankings,
+        delta: p ? round1(r.rating - p.rating) : null,
+        move: p ? p.place - (i + 1) : null,
         peak: peaks.get(r.modelId),
         ...(b ? { benchRank: b.rank, benchScore: b.score } : {}),
       };
     });
-    const h2h = compactH2H(subKept, rows.map((r) => ({ id: r.id, name: r.name, labId: r.labId, labName: r.labName, color: r.color })));
+    const h2h = compactH2H(
+      subKept,
+      rows.map((r) => ({ id: r.id, name: r.name, labId: r.labId, labName: r.labName, color: r.color })),
+    );
     return { key, label, rankings: subKept.length, rows, history: { dates, series }, h2h };
   };
 
-  const all = await view("all", "All"), views = [all];
-  for (const f of FOCUSES) { const v = await view(f.id, f.name, f.id); if (v.rows.length >= MIN_VIEW) views.push(v); }
+  const all = await view("all", "All"),
+    views = [all];
+  for (const f of FOCUSES) {
+    const v = await view(f.id, f.name, f.id);
+    if (v.rows.length >= MIN_VIEW) views.push(v);
+  }
   const first = Math.min(...kept.map((r) => r.createdAt));
   return {
     views,
-    totals: { rankings: kept.length, votes: voteCount(kept), models: all.rows.length, since: new Date(Number.isFinite(first) ? first : now).toISOString().slice(0, 10) },
+    totals: {
+      rankings: kept.length,
+      votes: voteCount(kept),
+      models: all.rows.length,
+      since: new Date(Number.isFinite(first) ? first : now).toISOString().slice(0, 10),
+    },
     benchIndexName: bench.name,
     activity: dailyActivity(kept, now),
   };

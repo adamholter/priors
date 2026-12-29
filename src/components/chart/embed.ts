@@ -7,13 +7,17 @@ import { barLayout } from "./bars-option";
 import { labelScale } from "./label-size";
 
 const ECHARTS = "https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js";
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+const esc = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const json = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c");
 
 /** Axis formatting that survives serialization: a unit prefix/suffix read off the app's own formatter. */
 export function unitOf(format: (x: number) => string) {
   const sample = format(1);
-  return { prefix: sample.startsWith("$") ? "$" : "", suffix: sample.replace(/^[$]?[\d.,]+/, "").replace(/^k(?=\s|$)/, "") };
+  return {
+    prefix: sample.startsWith("$") ? "$" : "",
+    suffix: sample.replace(/^[$]?[\d.,]+/, "").replace(/^k(?=\s|$)/, ""),
+  };
 }
 
 /**
@@ -21,18 +25,42 @@ export function unitOf(format: (x: number) => string) {
  * a dollar balance). ECharts splits a span in about five, on a step of 1, 2, 3 or 5 times a power of ten.
  */
 export function tickTexts(format: (v: number) => string, lo: number, hi: number): Record<string, string> {
-  const ten = 10 ** Math.floor(Math.log10((hi - lo || Math.abs(hi) || 1) / 5)), out: Record<string, string> = {};
-  const add = (v: number) => { const at = +v.toPrecision(10); out[at] = format(at); };
-  for (const step of [1, 2, 3, 5, 10].map((m) => m * ten)) for (let k = Math.floor(lo / step); k <= Math.ceil(hi / step); k++) add(k * step);
-  add(lo); add(hi);
+  const ten = 10 ** Math.floor(Math.log10((hi - lo || Math.abs(hi) || 1) / 5)),
+    out: Record<string, string> = {};
+  const add = (v: number) => {
+    const at = +v.toPrecision(10);
+    out[at] = format(at);
+  };
+  for (const step of [1, 2, 3, 5, 10].map((m) => m * ten))
+    for (let k = Math.floor(lo / step); k <= Math.ceil(hi / step); k++) add(k * step);
+  add(lo);
+  add(hi);
   return out;
 }
 
 /** Both schemes ship in every export; the embed follows the viewer's color scheme (or `?theme=light|dark`, or
  *  `#dark` / `#light` on the URL) and re-renders when it changes. Lab colors carry a dark variant per mark. */
 const SCHEMES = {
-  light: { bg: "#FBFBF9", ink: "#1A1A1A", ink2: "#595B53", grey: "#8A8A80", hair: "#ECEAE3", tipBg: "#FFFFFF", tipBorder: "#DDDBD4", link: "#2F4FB0" },
-  dark: { bg: "#141413", ink: "#EDECE6", ink2: "#C2C1B9", grey: "#8C8B83", hair: "#262624", tipBg: "#1F1F1C", tipBorder: "#3A3A35", link: "#9AABF5" },
+  light: {
+    bg: "#FBFBF9",
+    ink: "#1A1A1A",
+    ink2: "#595B53",
+    grey: "#8A8A80",
+    hair: "#ECEAE3",
+    tipBg: "#FFFFFF",
+    tipBorder: "#DDDBD4",
+    link: "#2F4FB0",
+  },
+  dark: {
+    bg: "#141413",
+    ink: "#EDECE6",
+    ink2: "#C2C1B9",
+    grey: "#8C8B83",
+    hair: "#262624",
+    tipBg: "#1F1F1C",
+    tipBorder: "#3A3A35",
+    link: "#9AABF5",
+  },
 };
 
 function page(title: string, date: string, script: string, height: number, grid = true) {
@@ -68,22 +96,64 @@ addEventListener("resize",()=>chart.resize());
 }
 
 export type ScatterSpec = {
-  title: string; date?: string; labelScale?: number; grid?: boolean; xName: string; scale: "linear" | "log" | "time"; unit: { prefix: string; suffix: string }; yMin: number; yMax: number; /** The score axis's name, when it is not the plain index score. */ yName?: string;
-  /** Tick texts (`tickTexts`) where the unit alone does not give them. */ xTicks?: Record<string, string>; yTicks?: Record<string, string>;
+  title: string;
+  date?: string;
+  labelScale?: number;
+  grid?: boolean;
+  xName: string;
+  scale: "linear" | "log" | "time";
+  unit: { prefix: string; suffix: string };
+  yMin: number;
+  yMax: number;
+  /** The score axis's name, when it is not the plain index score. */ yName?: string;
+  /** Tick texts (`tickTexts`) where the unit alone does not give them. */ xTicks?: Record<string, string>;
+  yTicks?: Record<string, string>;
   /** Where free models sit: a dashed "free" line. */ freeX?: number;
-  highlight: string[]; guides: boolean;
-  points: { v: [number, number]; c: string; d: string; dc: string; dd: string; m: string; id: string; e: string; h: boolean; a: boolean; g: boolean; gx?: string; gy?: string; /** An estimated score, drawn as a ring. */ est?: boolean; n: string; /** The standing label; `n` shows on hover. */ l?: string; s: boolean; f: boolean; t: string }[];
-  frontier: [number, number][]; links: { m: string; h: boolean; c: string; d: string; dc: string; dd: string; p: [number, number][] }[];
+  highlight: string[];
+  guides: boolean;
+  points: {
+    v: [number, number];
+    c: string;
+    d: string;
+    dc: string;
+    dd: string;
+    m: string;
+    id: string;
+    e: string;
+    h: boolean;
+    a: boolean;
+    g: boolean;
+    gx?: string;
+    gy?: string;
+    /** An estimated score, drawn as a ring. */ est?: boolean;
+    n: string;
+    /** The standing label; `n` shows on hover. */ l?: string;
+    s: boolean;
+    f: boolean;
+    t: string;
+  }[];
+  frontier: [number, number][];
+  links: { m: string; h: boolean; c: string; d: string; dc: string; dd: string; p: [number, number][] }[];
 };
 
 export function scatterHtml(spec: ScatterSpec) {
   const pareto = spec.scale !== "time";
-  const names = new Map(spec.points.filter(p => p.s).map(p => [p.m, p.l ?? p.n]));
-  const points = spec.points.map(p => pareto ? {
-    ...p, s: names.get(p.m) === (p.l ?? p.n), rank: effortRank(p.e),
-    lightName: paretoNameColor(p.c, LIGHT_PALETTE), darkName: paretoNameColor(p.d, DARK_PALETTE),
-  } : p);
-  return page(spec.title, spec.date ?? "", `const S=${json({ ...spec, points, labelScale: labelScale(spec.labelScale) })};
+  const names = new Map(spec.points.filter((p) => p.s).map((p) => [p.m, p.l ?? p.n]));
+  const points = spec.points.map((p) =>
+    pareto
+      ? {
+          ...p,
+          s: names.get(p.m) === (p.l ?? p.n),
+          rank: effortRank(p.e),
+          lightName: paretoNameColor(p.c, LIGHT_PALETTE),
+          darkName: paretoNameColor(p.d, DARK_PALETTE),
+        }
+      : p,
+  );
+  return page(
+    spec.title,
+    spec.date ?? "",
+    `const S=${json({ ...spec, points, labelScale: labelScale(spec.labelScale) })};
 const fontScale=S.labelScale;
 const fmt=compact(S.unit),tick=(texts,or)=>(v)=>texts[+v.toPrecision(10)]??or(v);
 const active=S.highlight.length>0,dim=(o)=>D?o.dd:o.dc;
@@ -114,27 +184,64 @@ series:[...S.links.map((l)=>({type:"line",data:l.p,showSymbol:false,silent:true,
 ...(S.frontier.length>1?[{type:"line",data:S.frontier,showSymbol:false,silent:true,lineStyle:{color:S.scale==="time"?P.ink:P.ink2,width:1.4,opacity:active ? .3 : S.scale==="time"?1:.72},z:2}]:[]),
 {type:"scatter",id:"marks",z:5,data:order.map((p)=>({value:p.v,name:p.n,id:p.id,t:p.t,symbolSize:active?(p.a?12:9):(p.f?11:9),itemStyle:{color:p.est?P.bg:active&&!p.h?dim(p):lab(p),borderColor:p.est?(active&&!p.h?dim(p):lab(p)):active?(p.h?P.ink:P.bg):(p.f?P.ink:P.bg),borderWidth:p.est?(active?(p.h?2.2:1.2):1.6):active?(p.h?(p.a?1.8:1.2):1):(p.f?1.5:1.5),opacity:active&&!p.h?(D ? .55 : .6):(active||p.s||p.f?1:.8)},label:active?(p.a?{show:true,formatter:p.n,fontWeight:600,color:P.ink}:{show:p.h&&p.e!=="default",formatter:p.e.toUpperCase(),fontSize:9*fontScale,color:P.grey,backgroundColor:"transparent",textBorderColor:P.bg,textBorderWidth:3,distance:5}):{show:p.s,formatter:p.l??p.n,color:(D?p.darkName:p.lightName)??P.ink}})),
 label:{position:"right",formatter:"{b}",fontSize:11.5*fontScale,color:P.ink,distance:7,textBorderColor:P.bg,textBorderWidth:3},labelLayout:scatterLabels,...(S.freeX===undefined?{}:{markLine:{silent:true,symbol:"none",z:0,animation:false,lineStyle:{color:GREY,type:"dashed",width:1,opacity:.7},label:{show:true,position:"insideEndBottom",rotate:0,align:"left",padding:[0,0,0,6],formatter:"free",color:GREY,fontSize:10.5},data:[[{xAxis:S.freeX,yAxis:S.yMin},{xAxis:S.freeX,yAxis:S.yMax}]]}}),emphasis:{scale:1.4,label:{show:true,fontWeight:600,formatter:"{b}"}}}]},true);
-guides();`, 520, spec.grid !== false);
+guides();`,
+    520,
+    spec.grid !== false,
+  );
 }
 
-export type BarSpec = { title: string; date?: string; labelScale?: number; grid?: boolean; yName: string; /** Where the value axis starts, when not at 0. */ yMin?: number; unit: { prefix: string; suffix: string }; highlight: string[]; bars: { n: string; v: number; c: string; d: string; dc: string; dd: string; m: string; mn: string; id: string; e: string; h: boolean; a: boolean; /** Costs nothing: labeled "free". */ free?: boolean; t: string }[] };
+export type BarSpec = {
+  title: string;
+  date?: string;
+  labelScale?: number;
+  grid?: boolean;
+  yName: string;
+  /** Where the value axis starts, when not at 0. */ yMin?: number;
+  unit: { prefix: string; suffix: string };
+  highlight: string[];
+  bars: {
+    n: string;
+    v: number;
+    c: string;
+    d: string;
+    dc: string;
+    dd: string;
+    m: string;
+    mn: string;
+    id: string;
+    e: string;
+    h: boolean;
+    a: boolean;
+    /** Costs nothing: labeled "free". */ free?: boolean;
+    t: string;
+  }[];
+};
 
 export function barsHtml(spec: BarSpec) {
-  const layout = barLayout(spec.bars.map((bar) => ({ bar, modelId: bar.m, modelName: bar.mn, effort: bar.e, label: bar.n })));
-  return page(spec.title, spec.date ?? "", `const S=${json({ ...spec, layout: { entries: layout.entries.map((entry) => entry?.bar ?? null), effortLabels: layout.effortLabels, modelLabels: layout.modelLabels }, labelScale: labelScale(spec.labelScale) })};
+  const layout = barLayout(
+    spec.bars.map((bar) => ({ bar, modelId: bar.m, modelName: bar.mn, effort: bar.e, label: bar.n })),
+  );
+  return page(
+    spec.title,
+    spec.date ?? "",
+    `const S=${json({ ...spec, layout: { entries: layout.entries.map((entry) => entry?.bar ?? null), effortLabels: layout.effortLabels, modelLabels: layout.modelLabels }, labelScale: labelScale(spec.labelScale) })};
 const fontScale=S.labelScale;
 const fmt=compact(S.unit);
 const active=S.highlight.length>0,dim=(o)=>D?o.dd:o.dc;
 chart.setOption({textStyle:{fontFamily:"Inter,system-ui,sans-serif",color:P.ink},grid:{left:52,right:16,top:34,bottom:100,...CONTAIN},tooltip:{...tip,trigger:"item",formatter:(p)=>p.data&&p.data.t||""},
 xAxis:[{...axis,type:"category",data:S.layout.effortLabels,axisTick:{show:false},axisLine:{show:false},axisLabel:{...axis.axisLabel,fontFamily:"Inter,system-ui,sans-serif",color:P.ink2,rotate:0,interval:0,hideOverlap:true,fontSize:9.5*fontScale,width:84*fontScale,overflow:"truncate"}},{...axis,type:"category",data:S.layout.modelLabels.map((name,i)=>{const b=S.layout.entries[i];return active&&name&&b&&(b.h||S.bars.some(x=>x.m===b.m&&x.a))?{value:name,textStyle:{color:P.ink,fontWeight:600}}:name}),position:"bottom",offset:32,axisTick:{show:false},axisLine:{show:false},axisLabel:{...axis.axisLabel,fontFamily:"Inter,system-ui,sans-serif",color:P.ink,rotate:0,margin:4,interval:0,hideOverlap:true,fontSize:9.5*fontScale,width:100*fontScale,overflow:"truncate"}}],
 yAxis:{...axis,type:"value",...(S.yMin===undefined?{}:{min:S.yMin}),name:S.yName,nameTextStyle:{color:GREY,fontSize:11,align:"left",padding:[0,0,0,-30]},axisLabel:{...axis.axisLabel,formatter:fmt}},
-series:[{type:"bar",barMaxWidth:28,data:S.layout.entries.map((b)=>b?{id:b.id,value:b.v,t:b.t,free:b.free,itemStyle:{color:active&&!b.h?dim(b):lab(b),opacity:active&&!b.h ? .6 : 1,borderRadius:[2,2,0,0]},label:active&&!b.h?{color:GREY}:active&&b.a?{fontWeight:700}:undefined}:{value:null,itemStyle:{color:"transparent"}}),label:{show:true,position:"top",fontSize:10*fontScale,fontFamily:MONO,color:P.ink,formatter:(p)=>p.data&&p.data.free?"free":fmt(p.value)},labelLayout:{hideOverlap:true}}]},true);`, 460, spec.grid !== false);
+series:[{type:"bar",barMaxWidth:28,data:S.layout.entries.map((b)=>b?{id:b.id,value:b.v,t:b.t,free:b.free,itemStyle:{color:active&&!b.h?dim(b):lab(b),opacity:active&&!b.h ? .6 : 1,borderRadius:[2,2,0,0]},label:active&&!b.h?{color:GREY}:active&&b.a?{fontWeight:700}:undefined}:{value:null,itemStyle:{color:"transparent"}}),label:{show:true,position:"top",fontSize:10*fontScale,fontFamily:MONO,color:P.ink,formatter:(p)=>p.data&&p.data.free?"free":fmt(p.value)},labelLayout:{hideOverlap:true}}]},true);`,
+    460,
+    spec.grid !== false,
+  );
 }
 
 /** Standalone radar embed: the same static SVG in both schemes (native hover titles on every point),
  *  following the viewer's color scheme unless `?theme=` or `#dark` / `#light` forces one. */
 export function radarHtml({ title, date, light, dark }: { title: string; date?: string; light: string; dark: string }) {
-  const L = SCHEMES.light, D = SCHEMES.dark;
+  const L = SCHEMES.light,
+    D = SCHEMES.dark;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">
 <title>${esc(title)} · Priors</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono&family=Newsreader:opsz@6..72&display=swap" rel="stylesheet">
