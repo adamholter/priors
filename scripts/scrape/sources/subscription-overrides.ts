@@ -271,6 +271,8 @@ export interface BudgetModel extends BudgetRates {
   preliminary?: PlanCaveat;
   list?: { input: number; cached: number; output: number };
   promo?: BudgetRates & { until: string };
+  /** When this model was measured, if later than the rest of the plan. */
+  checked?: string;
 }
 
 /** Tencent's Token Plan (intl): monthly credits with no rollover, spent at per-model credit rates. No five-hour or weekly limit is stated. */
@@ -387,13 +389,15 @@ function chatgptPlusAstra(): BudgetPlan {
  * Devin Max ($200 a month) has only a weekly quota, shown in whole percents. Measured on 23 November 2026 (~/Projects/devin-quota): each model at
  * its lowest effort on unique short prompts, the dollars of Devin's listed API price spent between one-percent drops fitted per model. Budgets and
  * rates here are in percent of the weekly quota: 100 a week, 4.35 weeks a month, and each model's list price ÷ the dollars one percent buys (the
- * middle of the fitted range). Real API Pricing's Devin Max point for Opus 5.5 (23 September, 97% cache reads) gave 14 times the fee; this one
- * gives 2.7, so for both to hold Devin must count cache reads at well under the API's share of input, and cache-heavy work gets more than shown.
+ * middle of the fitted range). Opus 5.6 was measured on 29 December 2026 on long tool-call sessions, 97% cache reads by tokens: 16 sessions,
+ * $12.69 of list price, the meter from 100 to 91. That gives 3.2 times the fee, close to Opus 5.5's 2.7 on uncached prompts, so Devin counts cache
+ * reads at about list price. Real API Pricing's older point for Opus 5.5 (23 September, 97% cache reads, 14 times the fee) no longer holds.
  */
 function devinMax(): BudgetPlan {
   const rows: [string, string, string, { input: number; cached: number; output: number }, number, number][] = [
     ["gpt-6.2-sol", "GPT-6.2 Sol", "OpenAI", { input: 2, cached: 0.1, output: 10 }, 1.37, 1.71],
     ["claude-sonnet-5.5", "Claude Sonnet 5.5", "Anthropic", { input: 2, cached: 0.1, output: 10 }, 1.27, 1.48],
+    ["claude-opus-5.6", "Claude Opus 5.6", "Anthropic", { input: 4, cached: 0.2, output: 20 }, 1.41, 1.54],
     ["claude-opus-5.5", "Claude Opus 5.5", "Anthropic", { input: 4, cached: 0.2, output: 20 }, 1.24, 1.26],
     ["claude-fable-5.2", "Claude Fable 5.2", "Anthropic", { input: 8, cached: 0.2, output: 40 }, 0.92, 1.38],
     ["claude-haiku-5.5", "Claude Haiku 5.5", "Anthropic", { input: 0.1, cached: 0.01, output: 0.5 }, 0.99, 1.15],
@@ -404,10 +408,10 @@ function devinMax(): BudgetPlan {
   ];
   return {
     planId: "devin_max", plan: "Devin Max", channel: "Cognition", feeUsd: 200, budgetUsd: 100 * 4.35, confidence: "medium", source: "https://devin.ai/pricing", checked: "2026-11-23", supersedes: true, listOnly: true,
-    note: "A weekly quota, no daily cap, measured for Priors on 23 November 2026: dollars of Devin's listed API price per percent of the weekly quota, per model, at its lowest effort, on prompts that were mostly cache writes (counted at the input price) with almost no output. Output is assumed to count at the same share of list price as input. Each model saw one or two one-percent drops, so each figure is good to about 15%. DeepSeek V4.1 Flash dropped once in 14 runs, too few to measure, and is left out. GPT-6.1 Terra was measured the same day, after a first pass that skipped it. Budgets and rates here are in percent of the weekly quota.",
+    note: "A weekly quota, no daily cap, measured for Priors on 23 November 2026: dollars of Devin's listed API price per percent of the weekly quota, per model, at its lowest effort, on prompts that were mostly cache writes (counted at the input price) with almost no output. Output is assumed to count at the same share of list price as input. Each model saw one or two one-percent drops, so each figure is good to about 15%. DeepSeek V4.1 Flash dropped once in 14 runs, too few to measure, and is left out. GPT-6.1 Terra was measured the same day, after a first pass that skipped it. Claude Opus 5.6 was measured on 29 December 2026 on long sessions that were 97% cache reads, over nine one-percent drops, and is good to about 5%. Budgets and rates here are in percent of the weekly quota.",
     models: rows.map(([model, display, vendor, list, lo, hi]) => {
       const perPercent = (lo + hi) / 2;
-      return { model, display, vendor, list, input: list.input / perPercent, cached: list.cached / perPercent, output: list.output / perPercent };
+      return { model, display, vendor, list, input: list.input / perPercent, cached: list.cached / perPercent, output: list.output / perPercent, ...(model === "claude-opus-5.6" ? { checked: "2026-12-29" } : {}) };
     }),
   };
 }

@@ -289,7 +289,7 @@ export function budgetPoints(conventions: Conventions, now = new Date()): Point[
   return BUDGET_PLANS.flatMap((b) => b.models.map((m): Point => ({
     id: `${b.planId}::${m.model}`, plan: b.plan, plan_en: b.plan, billing: "subscription", model: m.model, model_display: m.display, vendor: m.vendor, workload: "standard",
     // On the seller's own model its rates are the list price. Another lab's model keeps that lab's.
-    list_price: m.list ? { ...m.list, currency: "USD" } : m.vendor === b.channel ? { cached: m.cached ?? m.input * 0.1, input: m.input, output: m.output, currency: "USD" } : null, price_usd: b.feeUsd, confidence: b.confidence, data_date: b.checked, real_usd_per_mtok: perMtok(b, m.promo && now < new Date(m.promo.until) ? m.promo : m),
+    list_price: m.list ? { ...m.list, currency: "USD" } : m.vendor === b.channel ? { cached: m.cached ?? m.input * 0.1, input: m.input, output: m.output, currency: "USD" } : null, price_usd: b.feeUsd, confidence: b.confidence, data_date: m.checked ?? b.checked, real_usd_per_mtok: perMtok(b, m.promo && now < new Date(m.promo.until) ? m.promo : m),
     ...(m.preliminary ? { preliminary: m.preliminary } : {}),
   })));
 }

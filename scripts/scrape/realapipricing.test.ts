@@ -352,6 +352,9 @@ describe("Devin Max, measured for Priors", () => {
   it("pays the fee for 100% a week over 4.35 weeks, at the dollars of list price one percent bought", () => {
     // Opus 5.5: one percent of the week bought $1.24 to $1.26 of Devin's listed price.
     expect(1 / share(opus(payload))).toBeCloseTo(435 * 1.25 / 200, 6);
+    // Opus 5.6: $1.41 to $1.54.
+    const opus56 = devin.models.find((m) => m.model === "claude-opus-5.6")!;
+    expect(devin.budgetUsd / opus56.input * opus56.list!.input / devin.feeUsd).toBeCloseTo(435 * 1.475 / 200, 6);
     expect(devin.models.map((m) => m.model)).not.toContain("deepseek-v4.1-flash");
   });
   it("replaces Real API Pricing's older Devin Max point for the same model, and stays a pickable reseller plan, not the price", () => {
