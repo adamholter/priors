@@ -12,7 +12,7 @@ import { ExploreThemes } from "../ExploreThemes";
 import { ThemeSwatch } from "../ThemeSwatch";
 import { SHARE_DESIGNS } from "@/lib/share-designs";
 import { api } from "../../../convex/_generated/api";
-import type { Profile } from "./IndexPage";
+import type { Profile } from "./profile";
 import { encodeIndices, PAGE_KEY, pageRef, prettyQuery } from "@/lib/url";
 import { authEnabled } from "@/app/providers";
 import { markPublished } from "@/lib/publish-mark";

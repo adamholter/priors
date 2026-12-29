@@ -208,7 +208,7 @@ function Chart({
   height: number;
   owner?: OwnerView;
 }) {
-  const { snapshot, active, update, metricRanked, speedRanked, paretoMode } = b;
+  const { snapshot, edit, metricRanked, speedRanked, paretoMode } = b;
   if (entry.id === "cost") return <CostChart b={b} height={height} titleClass={TITLE} />;
   const heading = (
     <div className="flex items-center gap-1.5 min-w-0">
@@ -245,11 +245,11 @@ function Chart({
       speed={panel.speed}
       ranked={metricRanked}
       tiered={tiered ? speedRanked : undefined}
-      speedTiers={tiered ? b.speedTiers : undefined}
+      speedTiers={tiered ? b.settings.speedTiers : undefined}
       defaultMode={paretoMode}
       owner={owner}
       labs={snapshot.labs}
-      settings={{ ...b.releaseProps, ...b.effortProps, ...b.modelPicker }}
+      settings={b.settings.chart}
       inputs={formulaInputs(snapshot, metricRanked, charts.timeSource, charts.panels)}
       height={height}
       dataSource={
@@ -257,7 +257,7 @@ function Chart({
           ? {
               value: charts.timeSource,
               options: () => taskMetricOptions(snapshot, "time"),
-              onChange: (timeSource) => update({ ...active, timeSource }),
+              onChange: (timeSource) => edit(() => ({ timeSource })),
             }
           : undefined
       }

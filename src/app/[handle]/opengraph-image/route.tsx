@@ -5,7 +5,7 @@ import { loadSnapshot } from "@/data/load";
 import { mergeImports } from "@/lib/import";
 import { renderShareCard } from "@/lib/og";
 import { profileCardLook } from "@/lib/og-chart";
-import type { Profile } from "@/components/page/IndexPage";
+import type { Profile } from "@/components/page/profile";
 
 export const dynamic = "force-dynamic";
 
