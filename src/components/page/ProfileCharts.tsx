@@ -4,7 +4,7 @@ import { arrangeMetrics } from "@/lib/gallery-layout";
 import type { GalleryMetric, Section } from "../../../convex/validators";
 import type { ChartsModel } from "../Builder";
 import { ChartTabs, type Entry } from "../ChartTabs";
-import { useScatterView, type OwnerView } from "../chart/ScoreScatter";
+import { useScatterView, type OwnerView } from "../chart/scatter/view";
 
 /** The sections a visitor sees as one block of chart tabs. */
 export const CHART_KINDS = new Set<Section["kind"]>(["pareto", "speed", "gallery"]);

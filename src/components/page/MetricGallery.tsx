@@ -20,7 +20,7 @@ import { MetricScatter } from "../chart/MetricScatter";
 import { SpeedChart } from "../chart/SpeedChart";
 import { ChartSettings } from "../chart/ChartSettings";
 import { ChartMethod } from "../chart/ChartMethod";
-import { toOwnerView, useScatterView, type OwnerView } from "../chart/ScoreScatter";
+import { toOwnerView, useScatterView, type OwnerView } from "../chart/scatter/view";
 import type { GalleryMetric } from "../../../convex/validators";
 import { arrangeMetrics } from "@/lib/gallery-layout";
 import { MetricBars } from "../chart/MetricBars";

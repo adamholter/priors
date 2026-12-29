@@ -21,7 +21,8 @@ import { indexChartSettings, type EditIndex } from "../chart/index-chart-setting
 import { ParetoChart } from "../chart/ParetoChart";
 import { pickerModels } from "../chart/picker-models";
 import { indexScoreAxis, ScoreAxisContext } from "../chart/score-axis";
-import { toOwnerView, useScatterView, type OwnerView, type ScatterView } from "../chart/ScoreScatter";
+import { toOwnerView, useScatterView, type OwnerView } from "../chart/scatter/view";
+import type { ScatterView } from "../chart/scatter-option";
 import { SpeedChart } from "../chart/SpeedChart";
 import { STAR_CAP } from "../chart/star-menu";
 import { RankColumns } from "../RankColumns";

@@ -49,7 +49,7 @@ import { measure, useLogos } from "./poster-parts";
 import { scaledLayout } from "./scaled-layout";
 import { ZoomedPlot } from "./zoomed-plot";
 import type { LabelPlace, ScatterView } from "./scatter-option";
-import type { ChartGeometry } from "./ScoreScatter";
+import type { ChartGeometry } from "./scatter/use-guides";
 import type { EditorProps } from "./ExportEditor";
 import "./dock-editor.css";
 

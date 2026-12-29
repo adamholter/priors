@@ -49,7 +49,7 @@ import { MixDrawer, useMixComparison } from "./MixDrawer";
 import { ChartTabs } from "./ChartTabs";
 import { ChartSkeleton } from "./chart/ChartSkeleton";
 import "./builder.css";
-import { useScatterView } from "./chart/ScoreScatter";
+import { useScatterView } from "./chart/scatter/view";
 import { SiteFooter } from "./SiteFooter";
 import { SiteHeader } from "./SiteHeader";
 import { MixMenu } from "./MixMenu";
@@ -105,7 +105,7 @@ const scoreStrengths = defaultScoreCache((snapshot: Snapshot, config: IndexConfi
 });
 const restorableOwn = (list: IndexConfig[] | null) => list && restorable(list);
 
-/** Everything the data page does apart from where it puts things: the open mixes, what they rank and every control's handler. The design labs (`src/lab/data`) lay it out differently. */
+/** Everything the data page does apart from where it puts things: the open mixes, what they rank and every control's handler. */
 export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   // Benchmarks imported in this browser (via /import without an account) are merged client-side.
   const [local] = useState<ImportPayload[]>(() => {

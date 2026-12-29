@@ -3,7 +3,7 @@ import { hashAnchor } from "@/lib/hash-anchor";
 import { startTransition, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { track } from "@/lib/analytics";
 import { CostChart, type ChartsModel } from "./Builder";
-import type { OwnerView } from "./chart/ScoreScatter";
+import type { OwnerView } from "./chart/scatter/view";
 import { ChartMethod } from "./chart/ChartMethod";
 import { radarReady, StrengthsRadar } from "./chart/StrengthsRadar";
 import { GalleryChart, tierable, UsageGallery } from "./page/MetricGallery";

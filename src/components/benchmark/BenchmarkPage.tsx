@@ -25,7 +25,7 @@ import { ParetoChart } from "../chart/ParetoChart";
 import { ChartSettings } from "../chart/ChartSettings";
 import { indexChartSettings, type EditIndex } from "../chart/index-chart-settings";
 import { pickerModels } from "../chart/picker-models";
-import { useScatterView } from "../chart/ScoreScatter";
+import { useScatterView } from "../chart/scatter/view";
 import { HighlightContext } from "../chart/highlight";
 import { STAR_CAP } from "../chart/star-menu";
 import { markColor, useChartPalette } from "../chart/echarts";

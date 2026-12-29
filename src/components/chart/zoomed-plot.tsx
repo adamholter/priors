@@ -4,7 +4,7 @@ import type { ECharts } from "echarts";
 import { scaleSvg } from "./export-frame";
 import type { EditorPlot } from "./ExportEditor";
 import type { ScatterView } from "./scatter-option";
-import type { ChartGeometry } from "./ScoreScatter";
+import type { ChartGeometry } from "./scatter/use-guides";
 
 /** The editor's plot, drawn at `zoom` times less than its room and enlarged to fill it, so type keeps pace with the picture. Its SVG comes out at the room's size. */
 export function ZoomedPlot({
