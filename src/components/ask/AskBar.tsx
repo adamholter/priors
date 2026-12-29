@@ -266,8 +266,9 @@ export default function AskBar({
     close = useCallback(() => {
       setOpen(false);
       setMenu(false);
+      // eslint-disable-next-line @typescript-eslint/no-unused-expressions
       was.current?.isConnected && was.current.focus({ preventScroll: true });
-    }, [setOpen]); // eslint-disable-line @typescript-eslint/no-unused-expressions
+    }, [setOpen]);
 
   /* ---------- opening ---------- */
   const start = useEffectEvent((s: AskSignal) => {
@@ -287,8 +288,9 @@ export default function AskBar({
     track("site_search_opened", {});
   });
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!signal.command) start(signal);
-  }, [signal]); // eslint-disable-line react-hooks/set-state-in-effect
+  }, [signal]);
   useEffect(() => {
     if (open && !menu) {
       const f = requestAnimationFrame(() => input.current?.focus({ preventScroll: true }));
@@ -297,8 +299,9 @@ export default function AskBar({
   }, [open, signal, chatting, menu]);
   useEffect(() => {
     const s = load<Size>(SIZE_KEY);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (s?.w && s?.h) setSize(s);
-  }, []); // eslint-disable-line react-hooks/set-state-in-effect
+  }, []);
   useEffect(() => {
     if (!toast) return;
     const t = window.setTimeout(() => setToast(null), 7000);
@@ -529,8 +532,9 @@ export default function AskBar({
   };
   const act = useEffectEvent((c: Command) => run(c));
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (signal.command) act(signal.command);
-  }, [signal]); // eslint-disable-line react-hooks/set-state-in-effect
+  }, [signal]);
   const pick = (row: Row) => {
     if (row.kind === "agent") return askAgent();
     if (row.kind === "fill") return fill(row.query);

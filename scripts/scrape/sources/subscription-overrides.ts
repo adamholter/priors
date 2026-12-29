@@ -1,4 +1,3 @@
-import type { RawRow } from "../../../src/data/types";
 import type { PlanCaveat } from "../../../src/data/subscription";
 
 /**

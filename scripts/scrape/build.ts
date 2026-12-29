@@ -21,7 +21,6 @@ import type {
   RawSeries,
   Series,
   Snapshot,
-  Source,
   SourceRun,
   ScrapeResult,
   Variant,

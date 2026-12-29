@@ -61,17 +61,15 @@ export async function computeHistory(config: IndexConfig, mode: "fixed" | "adapt
       const k = r.model.openWeights === true ? "open" : r.model.openWeights === false ? "closed" : undefined;
       if (k && (best[k] === undefined || r.score > best[k]!)) best[k] = +r.score.toFixed(2);
     }
-    const rows = ranked
-      .slice(0, KEEP)
-      .map((r) => ({
-        id: r.variant.id,
-        modelId: r.model.id,
-        name: r.model.name,
-        effort: r.variant.effort,
-        labId: r.model.labId,
-        score: +r.score.toFixed(2),
-        ...(r.model.openWeights !== undefined ? { open: r.model.openWeights } : {}),
-      }));
+    const rows = ranked.slice(0, KEEP).map((r) => ({
+      id: r.variant.id,
+      modelId: r.model.id,
+      name: r.model.name,
+      effort: r.variant.effort,
+      labId: r.model.labId,
+      score: +r.score.toFixed(2),
+      ...(r.model.openWeights !== undefined ? { open: r.model.openWeights } : {}),
+    }));
     for (const l of dayLabs)
       if (rows.some((r) => r.labId === l.id)) labs.set(l.id, { id: l.id, name: l.name, color: l.color });
     frames.push({ date, rows, best, used: established.length, of: ids.length, models: result.length });

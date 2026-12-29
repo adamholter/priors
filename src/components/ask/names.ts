@@ -107,18 +107,16 @@ export function useNameHits(catalog: Catalog | null, q: string): NameHits {
             .slice(0, 3),
         ];
       return [
-        ...models
-          .slice(0, 6)
-          .map(([m, fit]): NameHit => ({
-            key: `m:${m.id}`,
-            group: "Models",
-            fit,
-            label: m.name,
-            model: m,
-            labId: m.labId,
-            icon: IconChartBar,
-            href: modelPath(m.id),
-          })),
+        ...models.slice(0, 6).map(([m, fit]): NameHit => ({
+          key: `m:${m.id}`,
+          group: "Models",
+          fit,
+          label: m.name,
+          model: m,
+          labId: m.labId,
+          icon: IconChartBar,
+          href: modelPath(m.id),
+        })),
         ...(catalog
           ? [
               ...ranked(

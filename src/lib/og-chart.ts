@@ -378,7 +378,6 @@ export async function renderChartPng(
     const opt = scatterOption({
       ...spec.chart,
       axis: spec.axis,
-      xUnit: spec.chart.xLabel,
       pts: spec.pts,
       hasTitle: spec.hasTitle,
       labs,
@@ -598,7 +597,6 @@ export async function renderFramedPng(
     ...chartSpec,
     zoom: crop,
     axis: spec.axis,
-    xUnit: chartSpec.xLabel,
     pts: spec.pts,
     hasTitle: spec.hasTitle,
     labs,
