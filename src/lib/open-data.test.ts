@@ -3,11 +3,14 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { parseSnapshot } from "@/data/load";
 import { openData, type OpenData } from "./open-data";
 
-const CLOSED = /artificialanalysis\.ai|vals\.ai|arcprize\.org|openrouter\.ai|semianalysis\.com|(^|\/)arena\.ai|scale\.com|surgehq\.ai|matharena\.ai|kaggle\.com|designarena|cursor\.com|mypriors\.com/;
+const CLOSED =
+  /artificialanalysis\.ai|vals\.ai|arcprize\.org|openrouter\.ai|semianalysis\.com|(^|\/)arena\.ai|scale\.com|surgehq\.ai|matharena\.ai|kaggle\.com|designarena|cursor\.com|mypriors\.com/;
 
 describe("the feed the paid Actors read", () => {
   let d: OpenData;
-  beforeAll(() => { d = openData(parseSnapshot(readFileSync("data/snapshots/latest.json.gz")), null); });
+  beforeAll(() => {
+    d = openData(parseSnapshot(readFileSync("data/snapshots/latest.json.gz")), null);
+  });
 
   it("carries no board or score from a publisher whose terms forbid reuse", () => {
     expect(d.benchmarks.filter((b) => CLOSED.test(b.url))).toEqual([]);

@@ -6,7 +6,8 @@ import { isClosedPlan } from "./plan-subsidies";
  * plan when that is another one, a free tier, and the first provider (they come cheapest first).
  */
 export function bestValue({ plans, providers }: Pick<ModelAvailability, "plans" | "providers">) {
-  const sold = plans.filter((p) => !p.free && !isClosedPlan(p.plan) && p.feeUsd != null), byFee = [...sold].sort((a, b) => a.feeUsd! - b.feeUsd!);
+  const sold = plans.filter((p) => !p.free && !isClosedPlan(p.plan) && p.feeUsd != null),
+    byFee = [...sold].sort((a, b) => a.feeUsd! - b.feeUsd!);
   const best = byFee.filter((p) => p.ratio).sort((a, b) => a.ratio! - b.ratio!)[0];
   const cheapest = byFee.find((p) => p.ratio) ?? byFee[0];
   const api = providers.find((p) => p.input != null && p.output != null);

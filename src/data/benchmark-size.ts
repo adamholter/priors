@@ -18,6 +18,7 @@ export interface BenchmarkSize {
 export const SIZE_CHECKED = "2026-11-23";
 
 // GENERATED-START (scripts/research/benchmark-size.mjs writes between these markers; hand edits go in OVERRIDES below)
+// prettier-ignore
 const RESEARCHED: Record<string, BenchmarkSize> = {
   "aa-3d": {"tasks":23000,"votes":true,"url":"https://artificialanalysis.ai/evaluations/aa-3d"},
   "aa-aime-2025": {"tasks":30,"url":"https://artificialanalysis.ai/evaluations/aime-2025"},
@@ -297,12 +298,26 @@ const OVERRIDES: Record<string, BenchmarkSize | null> = {
   "siliconval-medium": { tasks: 10, url: "https://siliconval.vercel.app/" },
   "siliconval-hard": { tasks: 11, url: "https://siliconval.vercel.app/" },
   // Both translation directions for 1,000 Standard Moroccan Amazigh, 993 Tarifit and 997 Kabyle entries. The separate script test adds no points.
-  tifinaghbench: { tasks: 5_980, runs: 1, url: "https://tifinaghbench.ic-labs.cloud/en/models/opencode-go-gemini-4-argon-high" },
-  ...Object.fromEntries(["informativeness", "transparency", "organization", "warmth", "conviction", "expressiveness"].map((t) => [`aa-personality-${t}`, { tasks: 30, url: "https://artificialanalysis.ai/evaluations/personality" }])),
+  tifinaghbench: {
+    tasks: 5_980,
+    runs: 1,
+    url: "https://tifinaghbench.ic-labs.cloud/en/models/opencode-go-gemini-4-argon-high",
+  },
+  ...Object.fromEntries(
+    ["informativeness", "transparency", "organization", "warmth", "conviction", "expressiveness"].map((t) => [
+      `aa-personality-${t}`,
+      { tasks: 30, url: "https://artificialanalysis.ai/evaluations/personality" },
+    ]),
+  ),
   "aa-intelligence-index-v5.0": null,
   // The hard subset is 40 of CritPt v2's 70 problems. Each AA-Omniscience topic board scores its own part of the 3,000 questions; AA does not say how many.
   "aa-critpt-v2-hard": { tasks: 40, url: "https://artificialanalysis.ai/evaluations/critpt-v2" },
-  ...Object.fromEntries(["business", "health", "humanities", "law", "science", "software-engineering"].map((t) => [`aa-omniscience-v1-1-${t}`, null])),
+  ...Object.fromEntries(
+    ["business", "health", "humanities", "law", "science", "software-engineering"].map((t) => [
+      `aa-omniscience-v1-1-${t}`,
+      null,
+    ]),
+  ),
   // AA runs a filtered 131 of the 920 tasks, once each, as its refusal-rate board says too.
   "aa-cybergym-e2e": { tasks: 131, url: "https://artificialanalysis.ai/methodology/cyber-index" },
   // Eight tasks, one 10-hour run per model and task (the blog's protocol section).
@@ -315,7 +330,11 @@ const OVERRIDES: Record<string, BenchmarkSize | null> = {
   // v2 (2026-12-21): the training-compute advantage over five RL training tasks; forecasting left the headline.
   "game-autoresearch-v2": { tasks: 5, runs: 1, url: "https://gameautoresearch.github.io/" },
   // One bot-writing task; its five attempts are what vary (each plays 360 games, so each attempt's own score is precise).
-  "polytopia-bench": { tasks: 1, runs: 5, url: "https://github.com/kevinz917/superhuman-polytopia-bot/blob/main/benchmark/INDEX.md" },
+  "polytopia-bench": {
+    tasks: 1,
+    runs: 5,
+    url: "https://github.com/kevinz917/superhuman-polytopia-bot/blob/main/benchmark/INDEX.md",
+  },
   // 12 prompts in three rounds, one clip per model and prompt (the site's data.json, 144 clips).
   spectrobench: { tasks: 12, runs: 1, url: "https://spectrobench.ssh.codes" },
   // 76 daily games of seven prompts each, one play per model (the site's data.json).
@@ -329,7 +348,11 @@ const OVERRIDES: Record<string, BenchmarkSize | null> = {
   // Added 2026-11-27: 544 prompts in 136 families of four; each family is scored as a whole (family pass^4).
   hfe: { tasks: 544, url: "https://www.kaggle.com/benchmarks/deepmind/hfe" },
   // The board's own vote count on 2026-11-23 (its page data, `metadata.totalVotes`).
-  "designarena-hii": { tasks: 2_314_337, votes: true, url: "https://www.designarena.ai/leaderboard?section=overall&board=human-intelligence-index" },
+  "designarena-hii": {
+    tasks: 2_314_337,
+    votes: true,
+    url: "https://www.designarena.ai/leaderboard?section=overall&board=human-intelligence-index",
+  },
   // TasteBench Visual Design's methodology (tastelabs.com/benchmark, 2026-12-18): 5,577 blind votes on 28 briefs.
   "tastebench-visual-design": { tasks: 5577, votes: true, url: "https://tastelabs.com/benchmark" },
   // KradleBench's methodology (kb-1.8.2): 345 runs per model across 16 challenges, about 21 each. SWE-sweep: 100 repositories holding 4,068 bugs.
@@ -358,4 +381,7 @@ export const BENCHMARK_SIZE: Record<string, BenchmarkSize> = Object.fromEntries(
 );
 
 /** A sub-board that rates the same tasks another way takes its main board's size; one marked null above holds only some of them. */
-export const sizeOf = (b: { id: string; variantOf?: string }): BenchmarkSize | undefined => OVERRIDES[b.id] === null ? undefined : BENCHMARK_SIZE[b.id] ?? (b.variantOf ? BENCHMARK_SIZE[b.variantOf] : undefined);
+export const sizeOf = (b: { id: string; variantOf?: string }): BenchmarkSize | undefined =>
+  OVERRIDES[b.id] === null
+    ? undefined
+    : (BENCHMARK_SIZE[b.id] ?? (b.variantOf ? BENCHMARK_SIZE[b.variantOf] : undefined));

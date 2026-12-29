@@ -12,12 +12,27 @@ describe("DeepFinance parser", () => {
   it("reads the RSC results: score, CI, effort, cost per task and tokens", () => {
     const r = parseDeepFinance(page(`${stats}${caption}${updated}${results}`));
     expect(r.rows).toHaveLength(2);
-    expect(r.rows[0]).toMatchObject({ modelLabel: "Claude Opus 5.5", effort: "max", value: 54.8, ci: [46.2, 64.4], costUsd: 8.6307, labHint: "anthropic", rank: 1 });
+    expect(r.rows[0]).toMatchObject({
+      modelLabel: "Claude Opus 5.5",
+      effort: "max",
+      value: 54.8,
+      ci: [46.2, 64.4],
+      costUsd: 8.6307,
+      labHint: "anthropic",
+      rank: 1,
+    });
     expect(r.rows[1]).toMatchObject({ modelLabel: "GPT-6.1 Sol", effort: "xhigh", value: 52.9, costUsd: 0.8113 });
     expect(r.rows[0].details).toMatchObject({ attempts: 210, tokensPerTask: 10494721 });
     expect(r.rows[0].outputTokens, "total tokens are not output tokens").toBeUndefined();
-    expect(r.benchmarks[0]).toMatchObject({ id: "julius-deepfinance", unit: "percent", defaultWeight: 0, lastUpdated: "2026-11-05" });
-    expect(r.benchmarks[0].description).toMatch(/21 tasks that take a professional about 27\.1 hours each, scored against 84 rubric criteria per task, 10 attempts/);
+    expect(r.benchmarks[0]).toMatchObject({
+      id: "julius-deepfinance",
+      unit: "percent",
+      defaultWeight: 0,
+      lastUpdated: "2026-11-05",
+    });
+    expect(r.benchmarks[0].description).toMatch(
+      /21 tasks that take a professional about 27\.1 hours each, scored against 84 rubric criteria per task, 10 attempts/,
+    );
   });
   it("fails visibly when the payload shape changes", () => {
     expect(() => parseDeepFinance(page(`${stats}`))).toThrow(/results array not found/);

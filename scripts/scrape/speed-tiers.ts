@@ -22,7 +22,8 @@ export const ULTRAFAST_PLAN = "ChatGPT Pro 500";
 /** The labs a plan rate or a first-party tier is read for. */
 const LABS = ["openai", "anthropic"];
 /** A day of hourly throughput, and this many requests in OpenRouter's window, on both sides before a ratio means anything. */
-const MIN_HOURS = 24, MIN_REQUESTS = 100;
+const MIN_HOURS = 24,
+  MIN_REQUESTS = 100;
 
 export interface AaEndpoint {
   label?: string;
@@ -36,31 +37,67 @@ const positive = (v: unknown): v is number => typeof v === "number" && Number.is
 const round = (v: number) => +v.toFixed(3);
 
 /** Tier endpoints on a lab's own API, against the standard endpoint of the same model. `modelIdOf` maps an Artificial Analysis slug to a Priors model; anything it does not know is left out. */
-export function parseAaTiers(endpoints: AaEndpoint[], modelIdOf: (slug: string) => string | undefined): SpeedTierRate[] {
-  const standard = new Map<string, AaEndpoint>(), out: SpeedTierRate[] = [];
+export function parseAaTiers(
+  endpoints: AaEndpoint[],
+  modelIdOf: (slug: string) => string | undefined,
+): SpeedTierRate[] {
+  const standard = new Map<string, AaEndpoint>(),
+    out: SpeedTierRate[] = [];
   const slugOf = (e: AaEndpoint) => e.model?.slug ?? e.model?.release?.slug;
   // By label, effort included: since November 2026 the table names only the release, which every effort shares.
-  const key = (e: AaEndpoint) => `${e.host?.slug}|${slugOf(e)}|${(e.label ?? "").replace(/\s*\((?:fast|ultrafast|flex)\)\s*$/i, "").toLowerCase()}`;
-  const tierOf = (e: AaEndpoint) => AA_TIER[/\((fast|ultrafast|flex)\)\s*$/i.exec(e.label ?? "")?.[1].toLowerCase() ?? ""];
+  const key = (e: AaEndpoint) =>
+    `${e.host?.slug}|${slugOf(e)}|${(e.label ?? "").replace(/\s*\((?:fast|ultrafast|flex)\)\s*$/i, "").toLowerCase()}`;
+  const tierOf = (e: AaEndpoint) =>
+    AA_TIER[/\((fast|ultrafast|flex)\)\s*$/i.exec(e.label ?? "")?.[1].toLowerCase() ?? ""];
   for (const e of endpoints) if (LABS.includes(e.host?.slug ?? "") && !tierOf(e)) standard.set(key(e), e);
   for (const e of endpoints) {
-    const tier = tierOf(e), base = standard.get(key(e)), slug = slugOf(e), modelId = slug ? modelIdOf(slug) : undefined;
+    const tier = tierOf(e),
+      base = standard.get(key(e)),
+      slug = slugOf(e),
+      modelId = slug ? modelIdOf(slug) : undefined;
     if (!tier || !base || !modelId) continue;
-    const price = e.pricing?.price1mOutputTokens, basePrice = base.pricing?.price1mOutputTokens, speed = e.performance?.outputSpeed, baseSpeed = base.performance?.outputSpeed;
+    const price = e.pricing?.price1mOutputTokens,
+      basePrice = base.pricing?.price1mOutputTokens,
+      speed = e.performance?.outputSpeed,
+      baseSpeed = base.performance?.outputSpeed;
     if (!positive(price) || !positive(basePrice)) continue;
     out.push({
-      modelId, tier, priceMultiple: round(price / basePrice),
-      ...(positive(speed) && positive(baseSpeed) ? { speedMultiple: round(speed / baseSpeed), speedSource: `Artificial Analysis, ${/\((?:max|xhigh|high|medium|low)\)/i.exec(e.label ?? "")?.[0].slice(1, -1).toLowerCase() ?? "one"} effort` } : {}),
+      modelId,
+      tier,
+      priceMultiple: round(price / basePrice),
+      ...(positive(speed) && positive(baseSpeed)
+        ? {
+            speedMultiple: round(speed / baseSpeed),
+            speedSource: `Artificial Analysis, ${
+              /\((?:max|xhigh|high|medium|low)\)/i
+                .exec(e.label ?? "")?.[0]
+                .slice(1, -1)
+                .toLowerCase() ?? "one"
+            } effort`,
+          }
+        : {}),
       ...(positive(e.performance?.endpointErrorRate) ? { errorRate: round(e.performance.endpointErrorRate) } : {}),
     });
   }
   return out;
 }
 
-export interface OrEndpoint { id: string; provider_slug?: string; service_tier?: string | null; pricing?: { completion?: string }; stats?: { throughput_request_count?: number | null } | null }
-export interface OrSeries { data?: { x: string; y: Record<string, number | null> }[] }
+export interface OrEndpoint {
+  id: string;
+  provider_slug?: string;
+  service_tier?: string | null;
+  pricing?: { completion?: string };
+  stats?: { throughput_request_count?: number | null } | null;
+}
+export interface OrSeries {
+  data?: { x: string; y: Record<string, number | null> }[];
+}
 const OR_TIER: Record<string, SpeedTierId> = { flex: "flex", fast: "fast", ultrafast: "ultrafast" };
-const median = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const median = (xs: number[]) => {
+  const s = [...xs].sort((a, b) => a - b),
+    m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
 
 /**
  * One model's tiers from its first-party endpoints on OpenRouter ("openai/fast" against "openai"), by the median of three days
@@ -68,20 +105,36 @@ const median = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b), m = 
  * A side with little traffic has no speed, and neither does a Fast or Ultrafast that reads slower than standard: on real traffic that is
  * a different mix of requests on a thin tier, not the tier. Its price still stands.
  */
-export function parseOpenRouterTiers(modelId: string, lab: string, endpoints: OrEndpoint[], throughput: OrSeries): SpeedTierRate[] {
+export function parseOpenRouterTiers(
+  modelId: string,
+  lab: string,
+  endpoints: OrEndpoint[],
+  throughput: OrSeries,
+): SpeedTierRate[] {
   const own = endpoints.filter((e) => e.provider_slug === lab || e.provider_slug?.startsWith(`${lab}/`));
-  const base = own.find((e) => e.provider_slug === lab), basePrice = Number(base?.pricing?.completion);
+  const base = own.find((e) => e.provider_slug === lab),
+    basePrice = Number(base?.pricing?.completion);
   if (!base || !positive(basePrice)) return [];
   const speedOf = (e: OrEndpoint) => {
-    const xs = (throughput.data ?? []).flatMap((p) => positive(p.y[e.id]) ? [p.y[e.id] as number] : []);
+    const xs = (throughput.data ?? []).flatMap((p) => (positive(p.y[e.id]) ? [p.y[e.id] as number] : []));
     return xs.length >= MIN_HOURS && (e.stats?.throughput_request_count ?? 0) >= MIN_REQUESTS ? median(xs) : undefined;
   };
-  const baseSpeed = speedOf(base), out: SpeedTierRate[] = [];
+  const baseSpeed = speedOf(base),
+    out: SpeedTierRate[] = [];
   for (const e of own) {
-    const tier = OR_TIER[e.provider_slug!.split("/")[1] ?? ""], price = Number(e.pricing?.completion);
+    const tier = OR_TIER[e.provider_slug!.split("/")[1] ?? ""],
+      price = Number(e.pricing?.completion);
     if (!tier || !positive(price)) continue;
-    const speed = speedOf(e), ratio = speed && baseSpeed ? speed / baseSpeed : undefined;
-    out.push({ modelId, tier, priceMultiple: round(price / basePrice), ...(ratio && (tier === "flex" || ratio >= 1) ? { speedMultiple: round(ratio), speedSource: "OpenRouter, real traffic" } : {}) });
+    const speed = speedOf(e),
+      ratio = speed && baseSpeed ? speed / baseSpeed : undefined;
+    out.push({
+      modelId,
+      tier,
+      priceMultiple: round(price / basePrice),
+      ...(ratio && (tier === "flex" || ratio >= 1)
+        ? { speedMultiple: round(ratio), speedSource: "OpenRouter, real traffic" }
+        : {}),
+    });
   }
   return out;
 }
@@ -95,10 +148,20 @@ export function mergeTierRates(aa: SpeedTierRate[], openRouter: SpeedTierRate[])
   const out = new Map<string, SpeedTierRate>();
   for (const r of openRouter) out.set(`${r.modelId}|${r.tier}`, r);
   for (const r of aa) {
-    const k = `${r.modelId}|${r.tier}`, other = out.get(k);
+    const k = `${r.modelId}|${r.tier}`,
+      other = out.get(k);
     const unpriced = r.tier !== "flex" && r.priceMultiple <= 1;
     if (unpriced && !other) continue;
-    out.set(k, { ...other, ...r, ...(unpriced ? { priceMultiple: other!.priceMultiple } : {}), ...(r.speedMultiple ? {} : other?.speedMultiple ? { speedMultiple: other.speedMultiple, speedSource: other.speedSource } : {}) });
+    out.set(k, {
+      ...other,
+      ...r,
+      ...(unpriced ? { priceMultiple: other!.priceMultiple } : {}),
+      ...(r.speedMultiple
+        ? {}
+        : other?.speedMultiple
+          ? { speedMultiple: other.speedMultiple, speedSource: other.speedSource }
+          : {}),
+    });
   }
   return [...out.values()].sort((a, b) => a.modelId.localeCompare(b.modelId) || a.tier.localeCompare(b.tier));
 }
@@ -106,9 +169,12 @@ export function mergeTierRates(aa: SpeedTierRate[], openRouter: SpeedTierRate[])
 /** OpenAI's allowance rates. Throws when the page no longer says them, so the caller keeps the last ones instead of guessing. */
 export function parseOpenAiPlanRates(doc: string): SpeedTierPlanRate[] {
   const text = doc.replace(/\s+/g, " ");
-  const fast = /Fast mode uses included subscription limits at ([\d.]+)x/i.exec(text)?.[1], ultra = /Ultrafast uses included subscription limits at ([\d.]+)x/i.exec(text)?.[1];
-  if (!positive(Number(fast)) || !positive(Number(ultra))) throw new Error("OpenAI speed doc: allowance rates not found; page changed?");
-  if (!/Ultrafast is available in [^.]*Pro \$500/i.test(text)) throw new Error("OpenAI speed doc: Ultrafast no longer names Pro $500; page changed?");
+  const fast = /Fast mode uses included subscription limits at ([\d.]+)x/i.exec(text)?.[1],
+    ultra = /Ultrafast uses included subscription limits at ([\d.]+)x/i.exec(text)?.[1];
+  if (!positive(Number(fast)) || !positive(Number(ultra)))
+    throw new Error("OpenAI speed doc: allowance rates not found; page changed?");
+  if (!/Ultrafast is available in [^.]*Pro \$500/i.test(text))
+    throw new Error("OpenAI speed doc: Ultrafast no longer names Pro $500; page changed?");
   return [
     { labId: "openai", tier: "fast", usageMultiple: Number(fast), source: SPEED_DOC },
     { labId: "openai", tier: "ultrafast", usageMultiple: Number(ultra), plan: ULTRAFAST_PLAN, source: SPEED_DOC },
@@ -116,31 +182,62 @@ export function parseOpenAiPlanRates(doc: string): SpeedTierPlanRate[] {
 }
 
 /** Whether Anthropic still bills Fast outside the plan. When this stops being true the tier needs a plan rate, so the caller says so. */
-export const claudeFastOutsidePlan = (doc: string) => /usage credits only and not included in the subscription rate limits/i.test(doc.replace(/\s+/g, " "));
+export const claudeFastOutsidePlan = (doc: string) =>
+  /usage credits only and not included in the subscription rate limits/i.test(doc.replace(/\s+/g, " "));
 
 /** `modelIdOf` maps an Artificial Analysis slug to a Priors model; `previous` is the last snapshot's data, kept for whatever cannot be read this run. */
-export async function fetchSpeedTiers(ctx: ScrapeContext, modelIdOf: (slug: string) => string | undefined, known: (modelId: string) => boolean, previous?: SpeedTierData): Promise<{ data: SpeedTierData; raw: Record<string, string> }> {
+export async function fetchSpeedTiers(
+  ctx: ScrapeContext,
+  modelIdOf: (slug: string) => string | undefined,
+  known: (modelId: string) => boolean,
+  previous?: SpeedTierData,
+): Promise<{ data: SpeedTierData; raw: Record<string, string> }> {
   const raw: Record<string, string> = {};
-  const endpoints = await fetchProviderEndpoints(ctx).catch((e) => { ctx.log(`Artificial Analysis endpoints: ${e instanceof Error ? e.message : e}`); return [] as AaEndpoint[]; });
-  raw["aa-tier-endpoints.json"] = JSON.stringify(endpoints.filter((e) => LABS.includes(e.host?.slug ?? "")).map((e) => ({ label: e.label, host: e.host?.slug, model: e.model?.slug ?? e.model?.release?.slug, pricing: e.pricing, performance: e.performance })));
+  const endpoints = await fetchProviderEndpoints(ctx).catch((e) => {
+    ctx.log(`Artificial Analysis endpoints: ${e instanceof Error ? e.message : e}`);
+    return [] as AaEndpoint[];
+  });
+  raw["aa-tier-endpoints.json"] = JSON.stringify(
+    endpoints
+      .filter((e) => LABS.includes(e.host?.slug ?? ""))
+      .map((e) => ({
+        label: e.label,
+        host: e.host?.slug,
+        model: e.model?.slug ?? e.model?.release?.slug,
+        pricing: e.pricing,
+        performance: e.performance,
+      })),
+  );
   const aa = parseAaTiers(endpoints, modelIdOf);
-  if (endpoints.length && !aa.length) ctx.log("Artificial Analysis: no speed tiers in its endpoint table; did it change?");
+  if (endpoints.length && !aa.length)
+    ctx.log("Artificial Analysis: no speed tiers in its endpoint table; did it change?");
 
   const openRouter: SpeedTierRate[] = [];
   try {
     const list = await ctx.fetchJson<{ data: { id: string; name: string; canonical_slug?: string }[] }>(OR_MODELS);
-    const targets = list.data.filter((m) => LABS.includes(m.id.split("/")[0]) && !/:|-pro$|-fast$/.test(m.id)).flatMap((m) => {
-      const n = normalizeLabel(m.name);
-      return n.ok && known(n.modelId) ? [{ modelId: n.modelId, lab: m.id.split("/")[0], permaslug: m.canonical_slug ?? m.id }] : [];
-    });
-    for (let i = 0; i < targets.length; i += 6) await Promise.all(targets.slice(i, i + 6).map(async (t) => {
-      const q = `permaslug=${encodeURIComponent(t.permaslug)}&variant=standard`;
-      const eps = await ctx.fetchJson<{ data?: OrEndpoint[] }>(`${OR_STATS}/endpoint?${q}`).catch(() => undefined);
-      if (!eps?.data?.some((e) => OR_TIER[e.provider_slug?.split("/")[1] ?? ""])) return;
-      const series = await ctx.fetchJson<OrSeries>(`${OR_STATS}/throughput-comparison?perfWorkload=text_generation&${q}&timeRange=3d`).catch(() => ({}) as OrSeries);
-      openRouter.push(...parseOpenRouterTiers(t.modelId, t.lab, eps.data, series));
-    }));
-  } catch (e) { ctx.log(`OpenRouter tiers: ${e instanceof Error ? e.message : e}`); }
+    const targets = list.data
+      .filter((m) => LABS.includes(m.id.split("/")[0]) && !/:|-pro$|-fast$/.test(m.id))
+      .flatMap((m) => {
+        const n = normalizeLabel(m.name);
+        return n.ok && known(n.modelId)
+          ? [{ modelId: n.modelId, lab: m.id.split("/")[0], permaslug: m.canonical_slug ?? m.id }]
+          : [];
+      });
+    for (let i = 0; i < targets.length; i += 6)
+      await Promise.all(
+        targets.slice(i, i + 6).map(async (t) => {
+          const q = `permaslug=${encodeURIComponent(t.permaslug)}&variant=standard`;
+          const eps = await ctx.fetchJson<{ data?: OrEndpoint[] }>(`${OR_STATS}/endpoint?${q}`).catch(() => undefined);
+          if (!eps?.data?.some((e) => OR_TIER[e.provider_slug?.split("/")[1] ?? ""])) return;
+          const series = await ctx
+            .fetchJson<OrSeries>(`${OR_STATS}/throughput-comparison?perfWorkload=text_generation&${q}&timeRange=3d`)
+            .catch(() => ({}) as OrSeries);
+          openRouter.push(...parseOpenRouterTiers(t.modelId, t.lab, eps.data, series));
+        }),
+      );
+  } catch (e) {
+    ctx.log(`OpenRouter tiers: ${e instanceof Error ? e.message : e}`);
+  }
   raw["openrouter-tiers.json"] = JSON.stringify(openRouter);
 
   let planRates = previous?.planRates ?? [];
@@ -148,14 +245,22 @@ export async function fetchSpeedTiers(ctx: ScrapeContext, modelIdOf: (slug: stri
     const doc = await ctx.fetchText(SPEED_DOC);
     raw["openai-speed.md"] = doc;
     planRates = parseOpenAiPlanRates(doc);
-  } catch (e) { ctx.log(`${e instanceof Error ? e.message : e}; kept the last plan rates`); }
+  } catch (e) {
+    ctx.log(`${e instanceof Error ? e.message : e}; kept the last plan rates`);
+  }
   try {
-    if (!claudeFastOutsidePlan(await ctx.fetchText(CLAUDE_FAST_DOC))) ctx.log("Claude Code docs no longer say Fast sits outside the plan: check it, it may need a plan rate");
-  } catch (e) { ctx.log(`Claude fast mode doc: ${e instanceof Error ? e.message : e}`); }
+    if (!claudeFastOutsidePlan(await ctx.fetchText(CLAUDE_FAST_DOC)))
+      ctx.log("Claude Code docs no longer say Fast sits outside the plan: check it, it may need a plan rate");
+  } catch (e) {
+    ctx.log(`Claude fast mode doc: ${e instanceof Error ? e.message : e}`);
+  }
 
   // A source down this run costs nothing: the last rows stand in for it.
   const last = previous?.rates ?? [];
-  const rates = mergeTierRates(aa.length ? aa : last.filter((r) => r.speedSource?.startsWith("Artificial Analysis")), openRouter.length ? openRouter : last);
+  const rates = mergeTierRates(
+    aa.length ? aa : last.filter((r) => r.speedSource?.startsWith("Artificial Analysis")),
+    openRouter.length ? openRouter : last,
+  );
   if (!rates.length) throw new Error("no speed tiers read from any source");
   return { data: { rates, planRates }, raw };
 }

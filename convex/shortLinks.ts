@@ -15,14 +15,26 @@ export const create = mutation({
   handler: async (ctx, { path }) => {
     if (!validPath(path)) throw new Error("Invalid path.");
     const hash = await pathHash(path);
-    const existing = await ctx.db.query("shortLinks").withIndex("by_hash", (q) => q.eq("hash", hash)).first();
+    const existing = await ctx.db
+      .query("shortLinks")
+      .withIndex("by_hash", (q) => q.eq("hash", hash))
+      .first();
     if (existing && existing.path === path) return existing.slug;
     const now = Date.now();
-    const recent = await ctx.db.query("shortLinks").withIndex("by_created", (q) => q.gt("createdAt", now - 3_600_000)).take(NEW_PER_HOUR);
+    const recent = await ctx.db
+      .query("shortLinks")
+      .withIndex("by_created", (q) => q.gt("createdAt", now - 3_600_000))
+      .take(NEW_PER_HOUR);
     if (recent.length >= NEW_PER_HOUR) throw new Error("Too many new links. Try again later.");
     for (let attempt = 0; attempt < 8; attempt++) {
       const slug = randomSlug();
-      if (await ctx.db.query("shortLinks").withIndex("by_slug", (q) => q.eq("slug", slug)).first()) continue;
+      if (
+        await ctx.db
+          .query("shortLinks")
+          .withIndex("by_slug", (q) => q.eq("slug", slug))
+          .first()
+      )
+        continue;
       await ctx.db.insert("shortLinks", { slug, path, hash, createdAt: now });
       return slug;
     }
@@ -36,6 +48,13 @@ export const resolve = query({
   returns: v.union(v.string(), v.null()),
   handler: async (ctx, { slug }) => {
     if (!validSlug(slug)) return null;
-    return (await ctx.db.query("shortLinks").withIndex("by_slug", (q) => q.eq("slug", slug)).first())?.path ?? null;
+    return (
+      (
+        await ctx.db
+          .query("shortLinks")
+          .withIndex("by_slug", (q) => q.eq("slug", slug))
+          .first()
+      )?.path ?? null
+    );
   },
 });

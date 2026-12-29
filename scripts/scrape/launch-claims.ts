@@ -18,7 +18,9 @@ export interface LaunchClaim {
   effort: Effort;
   releaseDate: string;
   /** Who published the numbers, where, and when. */
-  by: string; url: string; published: string;
+  by: string;
+  url: string;
+  published: string;
   /** Priors benchmark id → score in that benchmark's unit. */
   scores: Record<string, number>;
   /**
@@ -61,7 +63,13 @@ const BLOG_62 = "https://openai.com/index/introducing-gpt-6-2-astra-sol/";
  * GPT-6.3 Astra: AA, Vals and Julius now publish their own measurements. Only the official
  * Terminal-Bench 4.1 harness still relies on OpenAI's launch table (max effort).
  */
-const ASTRA_63 = { model: "GPT-6.3 Astra", releaseDate: "2026-12-11", by: "OpenAI", url: "https://openai.com/index/introducing-gpt-6-3-astra/", published: "2026-12-11" };
+const ASTRA_63 = {
+  model: "GPT-6.3 Astra",
+  releaseDate: "2026-12-11",
+  by: "OpenAI",
+  url: "https://openai.com/index/introducing-gpt-6-3-astra/",
+  published: "2026-12-11",
+};
 
 /**
  * Gemini 4 Helium (Google, 2026-12-18; Google's own name drops the 4). AA, Vals, Zapier, Cursor, FrontierCode and Surge listed it on launch day, so the launch table adds
@@ -70,7 +78,12 @@ const ASTRA_63 = { model: "GPT-6.3 Astra", releaseDate: "2026-12-11", by: "OpenA
  * (Google's own runs: its Hydrogen and Terra references differ from both boards), the Agent Arena Index (1,284; Priors tracks Agent
  * Arena's dataset score, another measure), and the rows nothing here tracks (SWE-sweep, Video-MME-v2, GraphWalks, TrustyWebBench).
  */
-const HELIUM = { model: "Gemini 4 Helium", effort: "xhigh" as const, releaseDate: "2026-12-18", published: "2026-12-18" };
+const HELIUM = {
+  model: "Gemini 4 Helium",
+  effort: "xhigh" as const,
+  releaseDate: "2026-12-18",
+  published: "2026-12-18",
+};
 
 /**
  * Claude Opus 5.6 and Sonnet 5.6 (Anthropic, 2026-12-21). AA, FrontierCode and Zapier listed both within two hours, so the launch table adds one
@@ -78,106 +91,246 @@ const HELIUM = { model: "Gemini 4 Helium", effort: "xhigh" as const, releaseDate
  * Left out: Terminal-Bench 4.1 and Terminal-Bench-Science 0.1 (Anthropic's references differ from tbench.ai, AA and Vals, so another harness),
  * Harvey LAB 2.0 Elo, HealthBench Professional and BenchCAD 2.1 (not tracked), and CVE Rediscovery and the materials-science eval (internal).
  */
-const CLAUDE_56 = { releaseDate: "2026-12-21", by: "Anthropic", url: "https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6", published: "2026-12-21" };
+const CLAUDE_56 = {
+  releaseDate: "2026-12-21",
+  by: "Anthropic",
+  url: "https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6",
+  published: "2026-12-21",
+};
 
-export const LAUNCH_CLAIMS: LaunchClaim[] = [{
-  ...CLAUDE_56, model: "Claude Opus 5.6", effort: "default",
-  scores: { "bg-robodojo": 82.2 },
-}, {
-  ...CLAUDE_56, model: "Claude Sonnet 5.6", effort: "default",
-  scores: { "bg-robodojo": 59.6 },
-}, {
-  ...HELIUM, by: "Arena", url: "https://arena.ai/leaderboard/code/webdev", fromBoard: true,
-  scores: { "arena-webdev": 1755 },
-}, {
-  ...ASTRA_63, effort: "max",
-  scores: { "terminalbench-4.1": 67.3 },
-}, {
-  ...M4, by: "MiniMax", url: "https://www.minimax.io/blog/m4",
-  scores: { "aa-frontiercode-2-0": 33, "aa-terminalbench-v4-1": 56.6, "frontierswe-v2": 38.8 },
-}, {
-  ...M4, by: "Arena", url: "https://x.com/arena/status/2128512608303247805", fromBoard: true,
-  scores: { "arena-webdev": 1731 },
-}, {
-  model: "Gemini 4 Carbon",
-  effort: "high",
-  releaseDate: "2026-10-28",
-  by: "Google",
-  url: "https://deepmind.google/models/evals-methodology/gemini-4-carbon",
-  published: "2026-10-28",
-  // The launch table's rows that match a board Priors tracks. Rows left out: SWE-sweep, GraphWalks,
-  // ExploitGym and SEC-bench Pro (not tracked); OSWorld-2.1 offline subset and CWE-bench (versions
-  // that differ from the boards here); Terminal-Bench 4.0 and Terminal-Bench-Science (AA's harness,
-  // and AA already lists the model). Rows whose board already lists Carbon are kept: they step aside.
-  scores: {
-    "aa-intelligence-index-v5.0": 59,
-    "vals-index-v2": 70.4,
-    "frontierswe-v2": 61.2,
-    "aa-terminalbench-v4-0": 65.2,
-    "agents-last-exam": 77.4,
-    automationbench: 53.9,
-    "vendingbench-2": 16484,
-    chartography: 72.5,
-    "blueprintbench-2": 58.6,
-    "bg-riemann-bench": 80,
-    "aa-terminalbench-science": 64.8,
+export const LAUNCH_CLAIMS: LaunchClaim[] = [
+  {
+    ...CLAUDE_56,
+    model: "Claude Opus 5.6",
+    effort: "default",
+    scores: { "bg-robodojo": 82.2 },
   },
-}, {
-  model: "Hy4",
-  effort: "high",
-  releaseDate: "2026-11-04",
-  by: "Tencent",
-  url: "https://hy.tencent.ai/research/hy4?langVersion=en",
-  published: "2026-11-04",
-  // Tencent's appendix has 34 rows, all its own runs at the highest reasoning. Only FrontierCode 2.0 is kept: its five reference
-  // scores match AA's board exactly. Rows left out: 20 internal benchmarks; ProgramBench, APEX-Agents, DeepSWE, Terminal-Bench 4.0
-  // and Science, AutomationBench, Agents' Last Exam, MMMU-Pro and ZeroBench (reference scores differ from the boards here, so not
-  // the same harness or version); SWE-Marathon, PostTrainBench v1.2, HLE-Full and OSWorld 2.1 (not tracked).
-  scores: {
-    "aa-frontiercode-2-0": 31,
+  {
+    ...CLAUDE_56,
+    model: "Claude Sonnet 5.6",
+    effort: "default",
+    scores: { "bg-robodojo": 59.6 },
   },
-}, {
-  model: "GPT-6.2 Astra", effort: "low", releaseDate: "2026-11-17", by: "OpenAI", url: BLOG_62, published: "2026-11-17",
-  scores: { "agents-last-exam": 65.8, "aa-intelligence-index-v5.0.1": 45.7, "aa-cost-per-task-index": 0.6617, "aa-harvey-lab-aa": 2.2 },
-},
-{
-  model: "GPT-6.2 Astra", effort: "medium", releaseDate: "2026-11-17", by: "OpenAI", url: BLOG_62, published: "2026-11-17",
-  scores: { "agents-last-exam": 72.1, "aa-intelligence-index-v5.0.1": 57, "aa-cost-per-task-index": 1.6177, "aa-harvey-lab-aa": 8.1 },
-},
-{
-  model: "GPT-6.2 Astra", effort: "high", releaseDate: "2026-11-17", by: "OpenAI", url: BLOG_62, published: "2026-11-17",
-  scores: { "agents-last-exam": 76.0, "aa-intelligence-index-v5.0.1": 60.1, "aa-cost-per-task-index": 2.0739, "aa-harvey-lab-aa": 13.3 },
-},
-{
-  model: "GPT-6.2 Astra", effort: "xhigh", releaseDate: "2026-11-17", by: "OpenAI", url: BLOG_62, published: "2026-11-17",
-  scores: { "agents-last-exam": 78.3, "aa-intelligence-index-v5.0.1": 61.6, "aa-cost-per-task-index": 2.5211, "aa-harvey-lab-aa": 12.8 },
-},
-{
-  model: "GPT-6.2 Astra", effort: "max", releaseDate: "2026-11-17", by: "OpenAI", url: BLOG_62, published: "2026-11-17",
-  scores: { "agents-last-exam": 77.6, "aa-intelligence-index-v5.0.1": 62.1, "aa-cost-per-task-index": 3.9979, "aa-harvey-lab-aa": 15.0, "aa-3d": 1318, "aa-analyst-agent": 62.5 },
-},
-{
-  model: "GPT-6.2 Sol", effort: "low", releaseDate: "2026-11-17", by: "OpenAI", url: BLOG_62, published: "2026-11-17", fillEfforts: true,
-  scores: { "agents-last-exam": 66.7, "aa-intelligence-index-v5.0.1": 40.6, "aa-cost-per-task-index": 0.18, "aa-harvey-lab-aa": 3.1 },
-},
-{
-  model: "GPT-6.2 Sol", effort: "medium", releaseDate: "2026-11-17", by: "OpenAI", url: BLOG_62, published: "2026-11-17", fillEfforts: true,
-  scores: { "agents-last-exam": 70.3, "aa-intelligence-index-v5.0.1": 52.7, "aa-cost-per-task-index": 0.41, "aa-harvey-lab-aa": 5.0 },
-},
-{
-  model: "GPT-6.2 Sol", effort: "high", releaseDate: "2026-11-17", by: "OpenAI", url: BLOG_62, published: "2026-11-17", fillEfforts: true,
-  scores: { "agents-last-exam": 72.0, "aa-intelligence-index-v5.0.1": 54.9, "aa-cost-per-task-index": 0.56, "aa-harvey-lab-aa": 5.8 },
-},
-{
-  model: "GPT-6.2 Sol", effort: "xhigh", releaseDate: "2026-11-17", by: "OpenAI", url: BLOG_62, published: "2026-11-17", fillEfforts: true,
-  scores: { "agents-last-exam": 72.5, "aa-intelligence-index-v5.0.1": 55.7, "aa-cost-per-task-index": 0.65, "aa-harvey-lab-aa": 6.1 },
-},
-{
-  model: "GPT-6.2 Sol", effort: "max", releaseDate: "2026-11-17", by: "OpenAI", url: BLOG_62, published: "2026-11-17", fillEfforts: true,
-  scores: { "agents-last-exam": 73.0, "aa-intelligence-index-v5.0.1": 57.3, "aa-cost-per-task-index": 1.01, "aa-harvey-lab-aa": 11.1, "aa-3d": 1259 },
-}];
+  {
+    ...HELIUM,
+    by: "Arena",
+    url: "https://arena.ai/leaderboard/code/webdev",
+    fromBoard: true,
+    scores: { "arena-webdev": 1755 },
+  },
+  {
+    ...ASTRA_63,
+    effort: "max",
+    scores: { "terminalbench-4.1": 67.3 },
+  },
+  {
+    ...M4,
+    by: "MiniMax",
+    url: "https://www.minimax.io/blog/m4",
+    scores: { "aa-frontiercode-2-0": 33, "aa-terminalbench-v4-1": 56.6, "frontierswe-v2": 38.8 },
+  },
+  {
+    ...M4,
+    by: "Arena",
+    url: "https://x.com/arena/status/2128512608303247805",
+    fromBoard: true,
+    scores: { "arena-webdev": 1731 },
+  },
+  {
+    model: "Gemini 4 Carbon",
+    effort: "high",
+    releaseDate: "2026-10-28",
+    by: "Google",
+    url: "https://deepmind.google/models/evals-methodology/gemini-4-carbon",
+    published: "2026-10-28",
+    // The launch table's rows that match a board Priors tracks. Rows left out: SWE-sweep, GraphWalks,
+    // ExploitGym and SEC-bench Pro (not tracked); OSWorld-2.1 offline subset and CWE-bench (versions
+    // that differ from the boards here); Terminal-Bench 4.0 and Terminal-Bench-Science (AA's harness,
+    // and AA already lists the model). Rows whose board already lists Carbon are kept: they step aside.
+    scores: {
+      "aa-intelligence-index-v5.0": 59,
+      "vals-index-v2": 70.4,
+      "frontierswe-v2": 61.2,
+      "aa-terminalbench-v4-0": 65.2,
+      "agents-last-exam": 77.4,
+      automationbench: 53.9,
+      "vendingbench-2": 16484,
+      chartography: 72.5,
+      "blueprintbench-2": 58.6,
+      "bg-riemann-bench": 80,
+      "aa-terminalbench-science": 64.8,
+    },
+  },
+  {
+    model: "Hy4",
+    effort: "high",
+    releaseDate: "2026-11-04",
+    by: "Tencent",
+    url: "https://hy.tencent.ai/research/hy4?langVersion=en",
+    published: "2026-11-04",
+    // Tencent's appendix has 34 rows, all its own runs at the highest reasoning. Only FrontierCode 2.0 is kept: its five reference
+    // scores match AA's board exactly. Rows left out: 20 internal benchmarks; ProgramBench, APEX-Agents, DeepSWE, Terminal-Bench 4.0
+    // and Science, AutomationBench, Agents' Last Exam, MMMU-Pro and ZeroBench (reference scores differ from the boards here, so not
+    // the same harness or version); SWE-Marathon, PostTrainBench v1.2, HLE-Full and OSWorld 2.1 (not tracked).
+    scores: {
+      "aa-frontiercode-2-0": 31,
+    },
+  },
+  {
+    model: "GPT-6.2 Astra",
+    effort: "low",
+    releaseDate: "2026-11-17",
+    by: "OpenAI",
+    url: BLOG_62,
+    published: "2026-11-17",
+    scores: {
+      "agents-last-exam": 65.8,
+      "aa-intelligence-index-v5.0.1": 45.7,
+      "aa-cost-per-task-index": 0.6617,
+      "aa-harvey-lab-aa": 2.2,
+    },
+  },
+  {
+    model: "GPT-6.2 Astra",
+    effort: "medium",
+    releaseDate: "2026-11-17",
+    by: "OpenAI",
+    url: BLOG_62,
+    published: "2026-11-17",
+    scores: {
+      "agents-last-exam": 72.1,
+      "aa-intelligence-index-v5.0.1": 57,
+      "aa-cost-per-task-index": 1.6177,
+      "aa-harvey-lab-aa": 8.1,
+    },
+  },
+  {
+    model: "GPT-6.2 Astra",
+    effort: "high",
+    releaseDate: "2026-11-17",
+    by: "OpenAI",
+    url: BLOG_62,
+    published: "2026-11-17",
+    scores: {
+      "agents-last-exam": 76.0,
+      "aa-intelligence-index-v5.0.1": 60.1,
+      "aa-cost-per-task-index": 2.0739,
+      "aa-harvey-lab-aa": 13.3,
+    },
+  },
+  {
+    model: "GPT-6.2 Astra",
+    effort: "xhigh",
+    releaseDate: "2026-11-17",
+    by: "OpenAI",
+    url: BLOG_62,
+    published: "2026-11-17",
+    scores: {
+      "agents-last-exam": 78.3,
+      "aa-intelligence-index-v5.0.1": 61.6,
+      "aa-cost-per-task-index": 2.5211,
+      "aa-harvey-lab-aa": 12.8,
+    },
+  },
+  {
+    model: "GPT-6.2 Astra",
+    effort: "max",
+    releaseDate: "2026-11-17",
+    by: "OpenAI",
+    url: BLOG_62,
+    published: "2026-11-17",
+    scores: {
+      "agents-last-exam": 77.6,
+      "aa-intelligence-index-v5.0.1": 62.1,
+      "aa-cost-per-task-index": 3.9979,
+      "aa-harvey-lab-aa": 15.0,
+      "aa-3d": 1318,
+      "aa-analyst-agent": 62.5,
+    },
+  },
+  {
+    model: "GPT-6.2 Sol",
+    effort: "low",
+    releaseDate: "2026-11-17",
+    by: "OpenAI",
+    url: BLOG_62,
+    published: "2026-11-17",
+    fillEfforts: true,
+    scores: {
+      "agents-last-exam": 66.7,
+      "aa-intelligence-index-v5.0.1": 40.6,
+      "aa-cost-per-task-index": 0.18,
+      "aa-harvey-lab-aa": 3.1,
+    },
+  },
+  {
+    model: "GPT-6.2 Sol",
+    effort: "medium",
+    releaseDate: "2026-11-17",
+    by: "OpenAI",
+    url: BLOG_62,
+    published: "2026-11-17",
+    fillEfforts: true,
+    scores: {
+      "agents-last-exam": 70.3,
+      "aa-intelligence-index-v5.0.1": 52.7,
+      "aa-cost-per-task-index": 0.41,
+      "aa-harvey-lab-aa": 5.0,
+    },
+  },
+  {
+    model: "GPT-6.2 Sol",
+    effort: "high",
+    releaseDate: "2026-11-17",
+    by: "OpenAI",
+    url: BLOG_62,
+    published: "2026-11-17",
+    fillEfforts: true,
+    scores: {
+      "agents-last-exam": 72.0,
+      "aa-intelligence-index-v5.0.1": 54.9,
+      "aa-cost-per-task-index": 0.56,
+      "aa-harvey-lab-aa": 5.8,
+    },
+  },
+  {
+    model: "GPT-6.2 Sol",
+    effort: "xhigh",
+    releaseDate: "2026-11-17",
+    by: "OpenAI",
+    url: BLOG_62,
+    published: "2026-11-17",
+    fillEfforts: true,
+    scores: {
+      "agents-last-exam": 72.5,
+      "aa-intelligence-index-v5.0.1": 55.7,
+      "aa-cost-per-task-index": 0.65,
+      "aa-harvey-lab-aa": 6.1,
+    },
+  },
+  {
+    model: "GPT-6.2 Sol",
+    effort: "max",
+    releaseDate: "2026-11-17",
+    by: "OpenAI",
+    url: BLOG_62,
+    published: "2026-11-17",
+    fillEfforts: true,
+    scores: {
+      "agents-last-exam": 73.0,
+      "aa-intelligence-index-v5.0.1": 57.3,
+      "aa-cost-per-task-index": 1.01,
+      "aa-harvey-lab-aa": 11.1,
+      "aa-3d": 1259,
+    },
+  },
+];
 
-export interface ClaimResult { added: string[]; replaced: string[]; untracked: string[] }
+export interface ClaimResult {
+  added: string[];
+  replaced: string[];
+  untracked: string[];
+}
 
 /** Adds each claim the boards have not superseded. Mutates `snap`; returns what it did, for the build log. */
 export function applyLaunchClaims(snap: Snapshot, date: string, claims: LaunchClaim[] = LAUNCH_CLAIMS): ClaimResult {
@@ -186,21 +339,36 @@ export function applyLaunchClaims(snap: Snapshot, date: string, claims: LaunchCl
   const benchmarks = new Set(snap.benchmarks.map((b) => b.id));
   // Claims a failed source carried over from the last run, by variant and benchmark: those are already in place. Counted once, up front,
   // so a model's claims at several efforts don't see each other's fresh rows as carried.
-  const carriedAtStart = new Set(snap.observations.filter((o) => o.details?.launchClaim).map((o) => `${o.variantId}|${o.benchmarkId}`));
+  const carriedAtStart = new Set(
+    snap.observations.filter((o) => o.details?.launchClaim).map((o) => `${o.variantId}|${o.benchmarkId}`),
+  );
   for (const c of claims) {
     const n = normalizeLabel(c.model);
     if (!n.ok) throw new Error(`launch claim for unknown model "${c.model}": add it to normalize.ts`);
     const mine = snap.observations.filter((o) => modelOf.get(o.variantId) === n.modelId);
     const vid = variantId(n.modelId, c.effort);
-    const listed = new Set(mine.filter((o) => !o.details?.launchClaim && (!c.fillEfforts || o.variantId === vid)).map((o) => o.benchmarkId));
+    const listed = new Set(
+      mine.filter((o) => !o.details?.launchClaim && (!c.fillEfforts || o.variantId === vid)).map((o) => o.benchmarkId),
+    );
     for (const [benchmarkId, value] of Object.entries(c.scores)) {
       const key = `${n.modelName} ${benchmarkId}`;
-      if (!benchmarks.has(benchmarkId)) { out.untracked.push(key); continue; }
-      if (listed.has(benchmarkId)) { out.replaced.push(key); continue; }
+      if (!benchmarks.has(benchmarkId)) {
+        out.untracked.push(key);
+        continue;
+      }
+      if (listed.has(benchmarkId)) {
+        out.replaced.push(key);
+        continue;
+      }
       if (carriedAtStart.has(`${vid}|${benchmarkId}`)) continue;
       snap.observations.push({
-        benchmarkId, variantId: vid, value, observedAt: date, sourceUrl: c.url,
-        note: c.fromBoard ? `${c.by}'s own launch figure (${c.published}), posted before the data Priors reads carries it; the data replaces it`
+        benchmarkId,
+        variantId: vid,
+        value,
+        observedAt: date,
+        sourceUrl: c.url,
+        note: c.fromBoard
+          ? `${c.by}'s own launch figure (${c.published}), posted before the data Priors reads carries it; the data replaces it`
           : `${c.by}'s self-reported launch figure (${c.published}); the board's own result replaces it once it lists the model`,
         details: { launchClaim: { by: c.by, published: c.published } },
       });
@@ -212,7 +380,15 @@ export function applyLaunchClaims(snap: Snapshot, date: string, claims: LaunchCl
     const known = snap.models.find((m) => m.id === n.modelId);
     if (known && !known.releaseDate) known.releaseDate = c.releaseDate;
     if (!known) {
-      const model: Model = { id: n.modelId, name: n.modelName, labId: n.labId, kind: "llm", reasoning: n.reasoningFamily, aliases: [c.model.toLowerCase()], releaseDate: c.releaseDate };
+      const model: Model = {
+        id: n.modelId,
+        name: n.modelName,
+        labId: n.labId,
+        kind: "llm",
+        reasoning: n.reasoningFamily,
+        aliases: [c.model.toLowerCase()],
+        releaseDate: c.releaseDate,
+      };
       snap.models.push(model);
       snap.models.sort((a, b) => a.id.localeCompare(b.id));
     }

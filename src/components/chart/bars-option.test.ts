@@ -5,18 +5,35 @@ import { LIGHT_PALETTE } from "./theme";
 
 const point = (model: string, effort: string, score: number, metric: number): ScatterPoint => ({
   x: metric,
-  r: { model: { id: model, name: model }, variant: { id: `${model}@${effort}`, effort }, score, rank: 100 - score } as ScatterPoint["r"],
+  r: {
+    model: { id: model, name: model },
+    variant: { id: `${model}@${effort}`, effort },
+    score,
+    rank: 100 - score,
+  } as ScatterPoint["r"],
 });
 
 describe("default vertical metric visibility", () => {
   it("adds Pareto models and the index top three distinct models", () => {
     const points = [
-      point("top-1", "default", 100, 10), point("top-2", "default", 95, 20), point("top-3", "default", 90, 30),
-      point("frontier", "low", 80, 1), point("frontier", "high", 70, 40), point("hidden", "default", 60, 50),
+      point("top-1", "default", 100, 10),
+      point("top-2", "default", 95, 20),
+      point("top-3", "default", 90, 30),
+      point("frontier", "low", 80, 1),
+      point("frontier", "high", 70, 40),
+      point("hidden", "default", 60, 50),
     ];
-    const visible = defaultBarModels(points, "lower", points.map((p) => p.r));
+    const visible = defaultBarModels(
+      points,
+      "lower",
+      points.map((p) => p.r),
+    );
     expect([...visible].sort()).toEqual(["frontier", "top-1", "top-2", "top-3"]);
-    expect(filterBarModels(points, visible).filter((p) => p.r.model.id === "frontier").map((p) => p.r.variant.id)).toEqual(["frontier@low", "frontier@high"]);
+    expect(
+      filterBarModels(points, visible)
+        .filter((p) => p.r.model.id === "frontier")
+        .map((p) => p.r.variant.id),
+    ).toEqual(["frontier@low", "frontier@high"]);
   });
 });
 
@@ -40,8 +57,18 @@ describe("selectBars highlights", () => {
 });
 
 it("sorts model groups by each group's maximum metric and efforts ascending inside each group", () => {
-  const points = [point("zeta", "low", 70, 10), point("alpha", "high", 80, 8), point("beta", "default", 90, 5), point("alpha", "low", 60, 3)];
-  expect(selectBars(points, "higher", 10).map((p) => p.r.variant.id)).toEqual(["beta@default", "alpha@low", "alpha@high", "zeta@low"]);
+  const points = [
+    point("zeta", "low", 70, 10),
+    point("alpha", "high", 80, 8),
+    point("beta", "default", 90, 5),
+    point("alpha", "low", 60, 3),
+  ];
+  expect(selectBars(points, "higher", 10).map((p) => p.r.variant.id)).toEqual([
+    "beta@default",
+    "alpha@low",
+    "alpha@high",
+    "zeta@low",
+  ]);
 });
 
 describe("barLabelFit", () => {
@@ -55,7 +82,15 @@ describe("barLabelFit", () => {
 describe("zoomed value axis", () => {
   const yMin = (zoom: boolean, values: number[]) => {
     const bars = values.map((v, i) => point(`m${i}`, "default", 90 - i, v));
-    const opt = barsOption({ bars, labs: [], xName: "Uptime (%)", formatValue: (x) => `${x}%`, pal: LIGHT_PALETTE, narrow: false, zoomAxis: zoom });
+    const opt = barsOption({
+      bars,
+      labs: [],
+      xName: "Uptime (%)",
+      formatValue: (x) => `${x}%`,
+      pal: LIGHT_PALETTE,
+      narrow: false,
+      zoomAxis: zoom,
+    });
     return (opt.yAxis as { min?: number }).min;
   };
   it("starts near the data for measures that all sit near the top, such as uptime", () => {

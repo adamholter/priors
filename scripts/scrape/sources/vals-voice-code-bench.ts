@@ -6,5 +6,6 @@ export default createValsSource({
   benchmarkId: "vals-voice-code-bench",
   name: "VoiceCodeBench",
   category: "other",
-  description: "Speech-to-text task success on English workplace recordings that contain exact structured values such as addresses, email, dates, and file paths.",
+  description:
+    "Speech-to-text task success on English workplace recordings that contain exact structured values such as addresses, email, dates, and file paths.",
 });

@@ -13,15 +13,28 @@ const warmed = new Map<string, HTMLImageElement>();
 export function useLogoWarmup(labIds: Iterable<string>) {
   const key = [...new Set(labIds)].sort().join(",");
   useEffect(() => {
-    const files = key.split(",").map((id) => labLogo(id)?.file).filter((f): f is string => !!f && !warmed.has(f));
-    const later = (run: () => void) => window.requestIdleCallback ? window.requestIdleCallback(run, { timeout: 100 }) : window.setTimeout(run, 50);
+    const files = key
+      .split(",")
+      .map((id) => labLogo(id)?.file)
+      .filter((f): f is string => !!f && !warmed.has(f));
+    const later = (run: () => void) =>
+      window.requestIdleCallback ? window.requestIdleCallback(run, { timeout: 100 }) : window.setTimeout(run, 50);
     let next = 0;
     const run = () => {
       if (!files.length) return;
-      for (const f of files.splice(0, 8)) if (!warmed.has(f)) { const img = new Image(); img.decoding = "async"; img.src = `/logos/${f}`; warmed.set(f, img); }
+      for (const f of files.splice(0, 8))
+        if (!warmed.has(f)) {
+          const img = new Image();
+          img.decoding = "async";
+          img.src = `/logos/${f}`;
+          warmed.set(f, img);
+        }
       next = later(run);
     };
     next = later(run);
-    return () => { if (window.cancelIdleCallback) window.cancelIdleCallback(next); else window.clearTimeout(next); };
+    return () => {
+      if (window.cancelIdleCallback) window.cancelIdleCallback(next);
+      else window.clearTimeout(next);
+    };
   }, [key]);
 }
