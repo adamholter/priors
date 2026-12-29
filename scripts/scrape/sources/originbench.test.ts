@@ -8,13 +8,26 @@ const js = readFileSync(new URL("../fixtures/originbench/originbench-data-2026-1
 describe("OriginBench data file", () => {
   it("reads pass@5 per model, best first, with run coverage kept", () => {
     const r = parseOriginBench(js);
-    expect(r.benchmarks[0]).toMatchObject({ id: ORIGINBENCH_ID, higherIsBetter: true, unit: "percent", category: "coding" });
+    expect(r.benchmarks[0]).toMatchObject({
+      id: ORIGINBENCH_ID,
+      higherIsBetter: true,
+      unit: "percent",
+      category: "coding",
+    });
     expect(r.rows).toHaveLength(7);
-    expect(r.rows[0]).toMatchObject({ modelLabel: "GPT-6.1 Sol", effort: "medium", value: 77.7, details: { tasksSolved: 87, tasks: 112, gradedRuns: 336, runs: 460 } });
+    expect(r.rows[0]).toMatchObject({
+      modelLabel: "GPT-6.1 Sol",
+      effort: "medium",
+      value: 77.7,
+      details: { tasksSolved: 87, tasks: 112, gradedRuns: 336, runs: 460 },
+    });
     expect(r.rows.at(-1)).toMatchObject({ modelLabel: "Muse Spark 1.3", value: 60.7 });
   });
   it("every label resolves to a known model", () => {
-    const ids = parseOriginBench(js).rows.map((x) => { const n = normalizeLabel(x.modelLabel, x.effort); return n.ok ? n.modelId : `unknown:${x.modelLabel}`; });
+    const ids = parseOriginBench(js).rows.map((x) => {
+      const n = normalizeLabel(x.modelLabel, x.effort);
+      return n.ok ? n.modelId : `unknown:${x.modelLabel}`;
+    });
     expect(ids.filter((i) => i.startsWith("unknown"))).toEqual([]);
     expect(ids).toContain("claude-opus-5.5");
   });

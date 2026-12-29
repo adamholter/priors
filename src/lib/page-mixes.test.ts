@@ -3,7 +3,7 @@ import type { IndexConfig } from "@/engine";
 import { openCopyOf, openedFromPage, type PageMixes } from "./page-mixes";
 import { pageIndexId } from "./url";
 
-const mix = (id: string, name: string) => ({ id, name, weights: { a: 1 }, required: [] } as unknown as IndexConfig);
+const mix = (id: string, name: string) => ({ id, name, weights: { a: 1 }, required: [] }) as unknown as IndexConfig;
 const page: PageMixes = { handle: "adam", indices: [mix("i-1", "Coding"), mix("i-2", "Writing")] };
 
 describe("page mixes in the builder", () => {

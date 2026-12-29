@@ -125,8 +125,20 @@ export const OPEN_BOARDS: Record<string, { publisher: string; license?: string }
   "mazur-creative-writing": { publisher: "Lech Mazur" },
   "bh-mazur-divergent-thinking": { publisher: "Lech Mazur" },
   "bh-mazur-elimination-game": { publisher: "Lech Mazur" },
-  "yesman": { publisher: "Yesman Bench" },
+  yesman: { publisher: "Yesman Bench" },
 };
 
 /** Where a listed board may keep its own files or cite a lab's published number. A row from any other unlisted host is left out. */
-export const NEUTRAL_HOSTS = new Set(["github.com", "raw.githubusercontent.com", "huggingface.co", "arxiv.org", "storage.googleapis.com", "www-cdn.anthropic.com", "www.anthropic.com", "mistral.ai", "www.minimax.io", "realswe.withspecific.com", "dashboard.safe.ai"]);
+export const NEUTRAL_HOSTS = new Set([
+  "github.com",
+  "raw.githubusercontent.com",
+  "huggingface.co",
+  "arxiv.org",
+  "storage.googleapis.com",
+  "www-cdn.anthropic.com",
+  "www.anthropic.com",
+  "mistral.ai",
+  "www.minimax.io",
+  "realswe.withspecific.com",
+  "dashboard.safe.ai",
+]);

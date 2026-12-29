@@ -9,7 +9,11 @@ const TIMEOUT_MS = 4000;
 export function pathToShorten(url: string, origin: string, threshold = SHORTEN_OVER): string | null {
   if (url.length <= threshold) return null;
   let parsed: URL;
-  try { parsed = new URL(url, origin); } catch { return null; }
+  try {
+    parsed = new URL(url, origin);
+  } catch {
+    return null;
+  }
   if (parsed.origin !== origin) return null;
   const path = parsed.pathname + parsed.search + parsed.hash;
   return path.startsWith("/") && !path.startsWith("//") ? path : null;
@@ -39,7 +43,9 @@ export function shortenUrl(url: string): Promise<string> {
   ]).catch(() => url);
   cache.set(path, made);
   // Only keep successes: a failure or timeout should be retried on the next copy.
-  void made.then((result) => { if (result === url) cache.delete(path); });
+  void made.then((result) => {
+    if (result === url) cache.delete(path);
+  });
   return made;
 }
 
@@ -52,7 +58,12 @@ export async function copyLink(url: string): Promise<void> {
   if (!long) return navigator.clipboard.writeText(url);
   if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
     const text = shortenUrl(url).then((short) => new Blob([short], { type: "text/plain" }));
-    try { await navigator.clipboard.write([new ClipboardItem({ "text/plain": text })]); return; } catch { /* fall back below */ }
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ "text/plain": text })]);
+      return;
+    } catch {
+      /* fall back below */
+    }
   }
   await navigator.clipboard.writeText(await shortenUrl(url));
 }

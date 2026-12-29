@@ -17,9 +17,24 @@ const MARKER = '"agents":[{"rank"';
 type Stat = { avg3?: number; ci?: number; pass3?: number };
 type PerRollout = { perRollout?: number; estimated?: boolean };
 type Agent = {
-  rank?: number; id?: string; model?: string; baseModel?: string; provider?: string; harness?: string; effort?: string | null;
-  overall?: Stat; verifier?: Stat; score?: { mean?: number; ci?: number }; passes?: number; rollouts?: number; tasksSolved?: number;
-  cost?: PerRollout; minutes?: PerRollout; steps?: PerRollout; outputTokens?: PerRollout; paretoOptimal?: boolean;
+  rank?: number;
+  id?: string;
+  model?: string;
+  baseModel?: string;
+  provider?: string;
+  harness?: string;
+  effort?: string | null;
+  overall?: Stat;
+  verifier?: Stat;
+  score?: { mean?: number; ci?: number };
+  passes?: number;
+  rollouts?: number;
+  tasksSolved?: number;
+  cost?: PerRollout;
+  minutes?: PerRollout;
+  steps?: PerRollout;
+  outputTokens?: PerRollout;
+  paretoOptimal?: boolean;
 };
 
 /** The last `"key":value` before the leaderboard, so a field of an earlier module in the chunk never wins. */
@@ -32,34 +47,65 @@ export function parseFrontierPhysics(js: string): ScrapeResult {
   if (!body) throw new Error("FrontierPhysics: leaderboard unterminated");
   const agents = JSON.parse(body) as Agent[];
   const head = js.slice(Math.max(0, at - 4000), at);
-  const tasks = field(head, "tasks"), trials = field(head, "trialsPerTask"), date = field(head, "date");
+  const tasks = field(head, "tasks"),
+    trials = field(head, "trialsPerTask"),
+    date = field(head, "date");
   const rows: RawRow[] = [];
   for (const a of agents) {
-    const label = a.baseModel || a.model, v = a.overall?.avg3;
+    const label = a.baseModel || a.model,
+      v = a.overall?.avg3;
     if (!label || typeof v !== "number" || !Number.isFinite(v)) continue;
     const ci = a.overall?.ci;
     const per = (x?: PerRollout) => (typeof x?.perRollout === "number" ? x.perRollout : undefined);
     const minutes = per(a.minutes);
     rows.push({
-      benchmarkId: "frontierphysics", modelLabel: label, effort: a.effort || undefined, value: v,
-      ...(typeof ci === "number" ? { ci: [Math.max(0, +(v - ci).toFixed(2)), Math.min(100, +(v + ci).toFixed(2))] as [number, number] } : {}),
-      costUsd: per(a.cost), durationSec: minutes === undefined ? undefined : minutes * 60, steps: per(a.steps), outputTokens: per(a.outputTokens),
-      harness: a.harness, rank: a.rank, labHint: a.provider, sourceUrl: SITE,
+      benchmarkId: "frontierphysics",
+      modelLabel: label,
+      effort: a.effort || undefined,
+      value: v,
+      ...(typeof ci === "number"
+        ? { ci: [Math.max(0, +(v - ci).toFixed(2)), Math.min(100, +(v + ci).toFixed(2))] as [number, number] }
+        : {}),
+      costUsd: per(a.cost),
+      durationSec: minutes === undefined ? undefined : minutes * 60,
+      steps: per(a.steps),
+      outputTokens: per(a.outputTokens),
+      harness: a.harness,
+      rank: a.rank,
+      labHint: a.provider,
+      sourceUrl: SITE,
       note: `${a.passes ?? "?"} of ${a.rollouts ?? "?"} rollouts passed · verifier ${a.verifier?.avg3 ?? "?"}% · pass@3 ${a.overall?.pass3 ?? "?"}%${a.cost?.estimated ? " · cost estimated" : ""}`,
       details: {
-        verifierPass: a.verifier?.avg3, verifierPass3: a.verifier?.pass3, pass3: a.overall?.pass3, rubricScore: a.score?.mean,
-        passes: a.passes, rollouts: a.rollouts, tasksSolved: a.tasksSolved, costEstimated: a.cost?.estimated, configuration: a.id,
+        verifierPass: a.verifier?.avg3,
+        verifierPass3: a.verifier?.pass3,
+        pass3: a.overall?.pass3,
+        rubricScore: a.score?.mean,
+        passes: a.passes,
+        rollouts: a.rollouts,
+        tasksSolved: a.tasksSolved,
+        costEstimated: a.cost?.estimated,
+        configuration: a.id,
       },
     });
   }
   if (!rows.length) throw new Error("FrontierPhysics: no usable rows");
   return {
-    benchmarks: [{
-      id: "frontierphysics", name: "FrontierPhysics", sourceId: "frontierphysics", url: SITE, lastUpdated: date,
-      description: `End-to-end physics research by agents: ${tasks ?? 56} tasks across nine domains (theory, computation and experiment), written by 42 physicists from 26 institutions, ${trials ?? 3} trials each. A pass needs every deterministic verifier test and every blocker rubric. Value is the overall pass rate averaged over the trials. Cost is per rollout, one attempt at one task.`,
-      normalization: { kind: "linear", min: 0, max: 100 },
-      unit: "percent", higherIsBetter: true, category: "agentic", eligibleForDefault: false, defaultWeight: 0,
-    }],
+    benchmarks: [
+      {
+        id: "frontierphysics",
+        name: "FrontierPhysics",
+        sourceId: "frontierphysics",
+        url: SITE,
+        lastUpdated: date,
+        description: `End-to-end physics research by agents: ${tasks ?? 56} tasks across nine domains (theory, computation and experiment), written by 42 physicists from 26 institutions, ${trials ?? 3} trials each. A pass needs every deterministic verifier test and every blocker rubric. Value is the overall pass rate averaged over the trials. Cost is per rollout, one attempt at one task.`,
+        normalization: { kind: "linear", min: 0, max: 100 },
+        unit: "percent",
+        higherIsBetter: true,
+        category: "agentic",
+        eligibleForDefault: false,
+        defaultWeight: 0,
+      },
+    ],
     rows,
     raw: { "leaderboard.js": js },
     notes: [`${rows.length} configurations`],

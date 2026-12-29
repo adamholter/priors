@@ -2,7 +2,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Snapshot } from "@/data/types";
 let sync: typeof import("./snapshot-sync");
 
-const first = "2026-12-01T00:00:00Z", second = "2026-12-02T00:00:00Z", third = "2026-12-03T00:00:00Z";
+const first = "2026-12-01T00:00:00Z",
+  second = "2026-12-02T00:00:00Z",
+  third = "2026-12-03T00:00:00Z";
 const core = (generatedAt: string) => Response.json({ snapshot: { generatedAt } });
 const meta = (generatedAt: string) => Response.json({ generatedAt, refreshing: false, canRefresh: false });
 const request = vi.fn<typeof fetch>();
@@ -11,7 +13,10 @@ beforeEach(async () => {
   vi.resetModules();
   sync = await import("./snapshot-sync");
   vi.useFakeTimers();
-  vi.stubGlobal("document", Object.assign(new EventTarget(), { visibilityState: "visible", querySelectorAll: () => [] }));
+  vi.stubGlobal(
+    "document",
+    Object.assign(new EventTarget(), { visibilityState: "visible", querySelectorAll: () => [] }),
+  );
   vi.stubGlobal("window", new EventTarget());
   vi.stubGlobal("navigator", { onLine: true });
   vi.stubGlobal("BroadcastChannel", undefined);
@@ -35,7 +40,8 @@ it("skips the preview only while the navigation snapshot is fresh", () => {
 });
 
 it("loads the version the page preloads once, and the latest when that version is gone", async () => {
-  const latest = "/api/snapshot?view=core&packed=2", href = `${latest}&version=${encodeURIComponent(first)}`;
+  const latest = "/api/snapshot?view=core&packed=2",
+    href = `${latest}&version=${encodeURIComponent(first)}`;
   Object.assign(document, { querySelectorAll: () => [{ getAttribute: () => href }] });
   request.mockResolvedValueOnce(core(first)).mockResolvedValueOnce(core(second));
   const initial = sync.loadCoreSnapshot();
@@ -47,7 +53,10 @@ it("loads the version the page preloads once, and the latest when that version i
 
   vi.resetModules();
   sync = await import("./snapshot-sync");
-  request.mockReset().mockResolvedValueOnce(new Response(null, { status: 409 })).mockResolvedValueOnce(core(second));
+  request
+    .mockReset()
+    .mockResolvedValueOnce(new Response(null, { status: 409 }))
+    .mockResolvedValueOnce(core(second));
   expect((await sync.loadCoreSnapshot()).generatedAt).toBe(second);
   expect(request.mock.calls.map(([url]) => url)).toEqual([href, latest]);
 });
@@ -93,8 +102,11 @@ it("pauses while hidden or offline and coalesces overlapping resume events", asy
 
 it("backs off on errors and returns to the normal interval after recovery", async () => {
   vi.spyOn(Math, "random").mockReturnValue(0.5);
-  request.mockRejectedValueOnce(Error()).mockResolvedValueOnce(new Response(null, { status: 503 }))
-    .mockResolvedValueOnce(meta(third)).mockResolvedValueOnce(meta(third));
+  request
+    .mockRejectedValueOnce(Error())
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(meta(third))
+    .mockResolvedValueOnce(meta(third));
   stop = sync.watchSnapshot({ version: third, interval: 60000, immediate: true, onSnapshot: vi.fn() });
   await vi.advanceTimersByTimeAsync(179999);
   expect(request).toHaveBeenCalledTimes(2);
@@ -127,13 +139,20 @@ it("keeps the profile's delayed first check and ignores a response after disposa
 });
 
 it("checks a broadcast against the server and never sends snapshot content", async () => {
-  const postMessage = vi.fn(), close = vi.fn(), changed = vi.fn();
+  const postMessage = vi.fn(),
+    close = vi.fn(),
+    changed = vi.fn();
   let notify: (data: unknown) => void = () => {};
-  vi.stubGlobal("BroadcastChannel", class {
-    postMessage = postMessage;
-    close = close;
-    set onmessage(handler: (event: { data: unknown }) => void) { notify = data => handler({ data }); }
-  });
+  vi.stubGlobal(
+    "BroadcastChannel",
+    class {
+      postMessage = postMessage;
+      close = close;
+      set onmessage(handler: (event: { data: unknown }) => void) {
+        notify = (data) => handler({ data });
+      }
+    },
+  );
   request.mockResolvedValueOnce(meta(second)).mockResolvedValueOnce(core(second));
   stop = sync.watchSnapshot({ version: first, interval: 60000, immediate: false, onSnapshot: changed });
   notify("invalid");
@@ -149,7 +168,11 @@ it("checks a broadcast against the server and never sends snapshot content", asy
 
 it("falls back to a normal fetch if cross-tab storage is blocked", async () => {
   Object.assign(navigator, { locks: {} });
-  Object.defineProperty(window, "caches", { get() { throw Error("blocked"); } });
+  Object.defineProperty(window, "caches", {
+    get() {
+      throw Error("blocked");
+    },
+  });
   request.mockResolvedValueOnce(core(second));
   expect((await sync.loadCoreSnapshot(second)).generatedAt).toBe(second);
   expect(request).toHaveBeenCalledTimes(1);
@@ -158,7 +181,13 @@ it("falls back to a normal fetch if cross-tab storage is blocked", async () => {
 it("accepts a server-confirmed rollback and ignores a late response from before it", async () => {
   sync.rememberSnapshot({ generatedAt: second } as Snapshot);
   const slow = Promise.withResolvers<Response>();
-  request.mockImplementation(async url => String(url).includes("view=meta") ? meta(first) : String(url).includes(encodeURIComponent(third)) ? slow.promise : core(first));
+  request.mockImplementation(async (url) =>
+    String(url).includes("view=meta")
+      ? meta(first)
+      : String(url).includes(encodeURIComponent(third))
+        ? slow.promise
+        : core(first),
+  );
   const earlier = sync.loadCoreSnapshot(third);
   const changed = vi.fn();
   stop = sync.watchSnapshot({ version: second, interval: 60000, immediate: true, onSnapshot: changed });

@@ -13,19 +13,110 @@ interface PageDefinition {
 }
 
 export const PAGES: readonly PageDefinition[] = [
-  { slug: "legal_research", id: "vals-legal-research", name: "Legal Research Bench", shortName: "Legal Research", category: "agentic", industry: "legal" },
-  { slug: "hlab", id: "vals-harvey-legal-agent", name: "Harvey's Legal Agent Benchmark", shortName: "Harvey Legal", category: "agentic", industry: "legal" },
-  { slug: "legal_bench", id: "vals-legalbench", name: "LegalBench", shortName: "LegalBench", category: "reasoning", industry: "legal" },
-  { slug: "fabv2", id: "vals-finance-agent-v2", name: "Finance Agent v2", shortName: "Finance Agent", category: "professional", industry: "finance" },
-  { slug: "emb", id: "vals-excel-modeling", name: "Excel Modeling Benchmark", shortName: "Excel Modeling", category: "professional", industry: "finance" },
-  { slug: "financial-coaching-bench", id: "vals-financial-coaching", name: "Financial Coaching Bench", shortName: "Financial Coaching", category: "professional", industry: "social mobility" },
-  { slug: "tax_agent_bench", id: "vals-tax-agent", name: "Tax Agent Bench", shortName: "Tax Agent", category: "agentic", industry: "finance" },
-  { slug: "medcode", id: "vals-medcode", name: "MedCode", shortName: "MedCode", category: "knowledge", industry: "healthcare" },
-  { slug: "medscribe", id: "vals-medscribe", name: "MedScribe", shortName: "MedScribe", category: "knowledge", industry: "healthcare" },
-  { slug: "proof_bench", id: "vals-proofbench-v1.1", name: "ProofBench v1.1", shortName: "ProofBench 1.1", category: "math", industry: "math" },
-  { slug: "terminal-bench-science", id: "vals-terminal-bench-science", name: "Terminal-Bench Science (Vals)", shortName: "Vals TB Science", category: "agentic", industry: "science" },
-  { slug: "biomysterybench", id: "vals-biomysterybench", name: "BioMysteryBench", shortName: "BioMystery", category: "agentic", industry: "science" },
-  { slug: "mysterymechanism", id: "vals-mysterymechanism", name: "MysteryMechanism", shortName: "MysteryMechanism", category: "reasoning", industry: "science" },
+  {
+    slug: "legal_research",
+    id: "vals-legal-research",
+    name: "Legal Research Bench",
+    shortName: "Legal Research",
+    category: "agentic",
+    industry: "legal",
+  },
+  {
+    slug: "hlab",
+    id: "vals-harvey-legal-agent",
+    name: "Harvey's Legal Agent Benchmark",
+    shortName: "Harvey Legal",
+    category: "agentic",
+    industry: "legal",
+  },
+  {
+    slug: "legal_bench",
+    id: "vals-legalbench",
+    name: "LegalBench",
+    shortName: "LegalBench",
+    category: "reasoning",
+    industry: "legal",
+  },
+  {
+    slug: "fabv2",
+    id: "vals-finance-agent-v2",
+    name: "Finance Agent v2",
+    shortName: "Finance Agent",
+    category: "professional",
+    industry: "finance",
+  },
+  {
+    slug: "emb",
+    id: "vals-excel-modeling",
+    name: "Excel Modeling Benchmark",
+    shortName: "Excel Modeling",
+    category: "professional",
+    industry: "finance",
+  },
+  {
+    slug: "financial-coaching-bench",
+    id: "vals-financial-coaching",
+    name: "Financial Coaching Bench",
+    shortName: "Financial Coaching",
+    category: "professional",
+    industry: "social mobility",
+  },
+  {
+    slug: "tax_agent_bench",
+    id: "vals-tax-agent",
+    name: "Tax Agent Bench",
+    shortName: "Tax Agent",
+    category: "agentic",
+    industry: "finance",
+  },
+  {
+    slug: "medcode",
+    id: "vals-medcode",
+    name: "MedCode",
+    shortName: "MedCode",
+    category: "knowledge",
+    industry: "healthcare",
+  },
+  {
+    slug: "medscribe",
+    id: "vals-medscribe",
+    name: "MedScribe",
+    shortName: "MedScribe",
+    category: "knowledge",
+    industry: "healthcare",
+  },
+  {
+    slug: "proof_bench",
+    id: "vals-proofbench-v1.1",
+    name: "ProofBench v1.1",
+    shortName: "ProofBench 1.1",
+    category: "math",
+    industry: "math",
+  },
+  {
+    slug: "terminal-bench-science",
+    id: "vals-terminal-bench-science",
+    name: "Terminal-Bench Science (Vals)",
+    shortName: "Vals TB Science",
+    category: "agentic",
+    industry: "science",
+  },
+  {
+    slug: "biomysterybench",
+    id: "vals-biomysterybench",
+    name: "BioMysteryBench",
+    shortName: "BioMystery",
+    category: "agentic",
+    industry: "science",
+  },
+  {
+    slug: "mysterymechanism",
+    id: "vals-mysterymechanism",
+    name: "MysteryMechanism",
+    shortName: "MysteryMechanism",
+    category: "reasoning",
+    industry: "science",
+  },
 ];
 
 type PlainRecord = Record<string, unknown>;
@@ -74,14 +165,18 @@ function decodeEntities(value: string): string {
     gt: ">",
     lt: "<",
     nbsp: "\u00a0",
-    quot: "\"",
+    quot: '"',
   };
   return value.replace(/&(#(?:x[0-9a-f]+|\d+)|[a-z][a-z0-9]+);/gi, (entity, name: string) => {
     if (name[0] !== "#") return named[name.toLowerCase()] ?? entity;
     const isHex = name[1]?.toLowerCase() === "x";
     const codePoint = Number.parseInt(name.slice(isHex ? 2 : 1), isHex ? 16 : 10);
     if (!Number.isFinite(codePoint) || codePoint < 0 || codePoint > 0x10ffff) return entity;
-    try { return String.fromCodePoint(codePoint); } catch { return entity; }
+    try {
+      return String.fromCodePoint(codePoint);
+    } catch {
+      return entity;
+    }
   });
 }
 
@@ -93,13 +188,19 @@ function parseAttributes(tag: string): Record<string, string> {
     if (tag[i] === ">" || tag[i] === "/") break;
     const start = i;
     while (i < tag.length && !/[\s=/>]/.test(tag[i])) i++;
-    if (start === i) { i++; continue; }
+    if (start === i) {
+      i++;
+      continue;
+    }
     const name = tag.slice(start, i);
     while (/\s/.test(tag[i] ?? "")) i++;
-    if (tag[i] !== "=") { attrs[name] = ""; continue; }
+    if (tag[i] !== "=") {
+      attrs[name] = "";
+      continue;
+    }
     i++;
     while (/\s/.test(tag[i] ?? "")) i++;
-    const quote = tag[i] === "\"" || tag[i] === "'" ? tag[i++] : "";
+    const quote = tag[i] === '"' || tag[i] === "'" ? tag[i++] : "";
     const valueStart = i;
     if (quote) {
       while (i < tag.length && tag[i] !== quote) i++;
@@ -119,7 +220,8 @@ function decodeAstroValue(value: unknown): unknown {
     if (value[0] === 1 && Array.isArray(value[1])) return value[1].map(decodeAstroValue);
   }
   if (Array.isArray(value)) return value.map(decodeAstroValue);
-  if (isRecord(value)) return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, decodeAstroValue(child)]));
+  if (isRecord(value))
+    return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, decodeAstroValue(child)]));
   return value;
 }
 
@@ -151,7 +253,11 @@ function normalizeUpdatedDate(value: unknown): string | undefined {
 }
 
 /** `loaded` is the view fetched from a BenchmarkViewLoader island (newer pages); otherwise it's read from the inline props. */
-export function parseValsBenchmarkPage(html: string, expectedSlug: string, loaded?: Record<string, unknown>): ParsedValsPage {
+export function parseValsBenchmarkPage(
+  html: string,
+  expectedSlug: string,
+  loaded?: Record<string, unknown>,
+): ParsedValsPage {
   const island = findBenchmarkViewProps(html);
   let view: PlainRecord;
   if (loaded) view = loaded as PlainRecord;
@@ -185,7 +291,10 @@ export function parseValsBenchmarkPage(html: string, expectedSlug: string, loade
     typeof metadata.description !== "string" ||
     typeof metadata.benchmark_id !== "string" ||
     typeof metadata.industry !== "string" ||
-    !(typeof metadata.version === "string" || (typeof metadata.version === "number" && Number.isFinite(metadata.version))) ||
+    !(
+      typeof metadata.version === "string" ||
+      (typeof metadata.version === "number" && Number.isFinite(metadata.version))
+    ) ||
     typeof metadata.updated !== "string" ||
     !normalizeUpdatedDate(metadata.updated) ||
     typeof metadata.total_models !== "number" ||
@@ -194,8 +303,18 @@ export function parseValsBenchmarkPage(html: string, expectedSlug: string, loade
   ) {
     throw new Error("VALS " + expectedSlug + " has incomplete benchmark metadata or a missing/invalid updated date");
   }
-  if (metadata.models.length !== metadata.total_models || metadata.models.some((id) => typeof id !== "string" || !id.trim())) {
-    throw new Error("VALS " + expectedSlug + " model count mismatch or invalid model ids: metadata has " + metadata.models.length + ", expected " + metadata.total_models);
+  if (
+    metadata.models.length !== metadata.total_models ||
+    metadata.models.some((id) => typeof id !== "string" || !id.trim())
+  ) {
+    throw new Error(
+      "VALS " +
+        expectedSlug +
+        " model count mismatch or invalid model ids: metadata has " +
+        metadata.models.length +
+        ", expected " +
+        metadata.total_models,
+    );
   }
   if (new Set(metadata.models).size !== metadata.models.length) {
     throw new Error("VALS " + expectedSlug + " metadata.models contains duplicate ids");
@@ -203,11 +322,21 @@ export function parseValsBenchmarkPage(html: string, expectedSlug: string, loade
 
   const ids = Object.keys(scores);
   const modelIds = new Set(metadata.models);
-  if (ids.length !== metadata.total_models || ids.some((id) => !modelIds.has(id)) || metadata.models.some((id) => !(id in scores))) {
+  if (
+    ids.length !== metadata.total_models ||
+    ids.some((id) => !modelIds.has(id)) ||
+    metadata.models.some((id) => !(id in scores))
+  ) {
     throw new Error("VALS " + expectedSlug + " overall scores do not cover every published model");
   }
   for (const [id, rawScore] of Object.entries(scores)) {
-    if (!isRecord(rawScore) || typeof rawScore.accuracy !== "number" || !Number.isFinite(rawScore.accuracy) || rawScore.accuracy < 0 || rawScore.accuracy > 100) {
+    if (
+      !isRecord(rawScore) ||
+      typeof rawScore.accuracy !== "number" ||
+      !Number.isFinite(rawScore.accuracy) ||
+      rawScore.accuracy < 0 ||
+      rawScore.accuracy > 100
+    ) {
       throw new Error("VALS " + expectedSlug + " has an invalid score for " + id);
     }
   }
@@ -231,10 +360,14 @@ export function parseValsModelCatalog(bundle: string, requiredIds: readonly stri
   // Strings come double-quoted or, since November 2026, as template literals (`AWS`).
   const str = (n: number) => `(["\`])((?:\\\\.|(?!\\${n})[^\\\\])${n === 1 ? "+" : "*"})\\${n}`;
   const pattern = new RegExp(`${str(1)}:\\{company:${str(3)},country:${str(5)},label:${str(7)}`, "g");
-  const text = (quote: string, body: string) => JSON.parse("\"" + (quote === "`" ? body.replace(/(^|[^\\])"/g, '$1\\"') : body) + "\"") as string;
+  const text = (quote: string, body: string) =>
+    JSON.parse('"' + (quote === "`" ? body.replace(/(^|[^\\])"/g, '$1\\"') : body) + '"') as string;
   for (const match of bundle.matchAll(pattern)) {
     try {
-      const id = text(match[1], match[2]), company = text(match[3], match[4]), country = text(match[5], match[6]), label = text(match[7], match[8]);
+      const id = text(match[1], match[2]),
+        company = text(match[3], match[4]),
+        country = text(match[5], match[6]),
+        label = text(match[7], match[8]);
       if (id && label) models.set(id, { company, country, label });
     } catch {
       // Ignore malformed catalog entries; every required id is checked below.
@@ -242,7 +375,10 @@ export function parseValsModelCatalog(bundle: string, requiredIds: readonly stri
   }
   if (!models.size) throw new Error("VALS constants bundle has no readable model catalog");
   const missing = requiredIds.filter((id) => !models.has(id));
-  if (missing.length) throw new Error("VALS model catalog is missing " + missing.length + " published ids: " + missing.slice(0, 8).join(", "));
+  if (missing.length)
+    throw new Error(
+      "VALS model catalog is missing " + missing.length + " published ids: " + missing.slice(0, 8).join(", "),
+    );
   return models;
 }
 
@@ -254,7 +390,7 @@ function effortFrom(score: PlainRecord): Effort | undefined {
   const raw = score.reasoning_effort ?? score.compute_effort;
   if (typeof raw !== "string") return undefined;
   const value = raw.toLowerCase();
-  return ["none", "minimal", "low", "medium", "high", "xhigh", "max"].includes(value) ? value as Effort : undefined;
+  return ["none", "minimal", "low", "medium", "high", "xhigh", "max"].includes(value) ? (value as Effort) : undefined;
 }
 
 type BenchmarkWithUpdate = Benchmark & { lastUpdated?: string };
@@ -267,12 +403,14 @@ const source: Source = {
   async scrape(ctx): Promise<ScrapeResult> {
     const pages: { definition: PageDefinition; url: string; html: string; page: ParsedValsPage }[] = [];
     for (let start = 0; start < PAGES.length; start += 4) {
-      const batch = await Promise.all(PAGES.slice(start, start + 4).map(async (definition) => {
-        const url = ORIGIN + "/benchmarks/" + definition.slug;
-        const html = await ctx.fetchText(url);
-        const loaded = await loadValsView(html, (target) => ctx.fetchText(target));
-        return { definition, url, html, page: parseValsBenchmarkPage(html, definition.slug, loaded) };
-      }));
+      const batch = await Promise.all(
+        PAGES.slice(start, start + 4).map(async (definition) => {
+          const url = ORIGIN + "/benchmarks/" + definition.slug;
+          const html = await ctx.fetchText(url);
+          const loaded = await loadValsView(html, (target) => ctx.fetchText(target));
+          return { definition, url, html, page: parseValsBenchmarkPage(html, definition.slug, loaded) };
+        }),
+      );
       pages.push(...batch);
     }
 
@@ -280,7 +418,9 @@ const source: Source = {
     // Its file name carries a content hash; the `?dpl=` deploy tag differs between pages read at different
     // times (a page unchanged since an earlier deploy keeps that deploy's tag), so pages are grouped by the file
     // itself. If VALS is mid-deploy and pages name different catalog files, each page uses its own.
-    const constantsUrls = await Promise.all(pages.map(({ html }) => valsConstantsUrl(html, (target) => ctx.fetchText(target)).then((c) => c.url)));
+    const constantsUrls = await Promise.all(
+      pages.map(({ html }) => valsConstantsUrl(html, (target) => ctx.fetchText(target)).then((c) => c.url)),
+    );
     const byFile = new Map<string, { url: string; ids: Set<string> }>();
     pages.forEach(({ page }, index) => {
       const url = constantsUrls[index];
@@ -290,7 +430,8 @@ const source: Source = {
       byFile.set(file, group);
     });
     const catalogs = new Map<string, Map<string, ValsModelName>>();
-    for (const [file, { url, ids }] of byFile) catalogs.set(file, parseValsModelCatalog(await ctx.fetchText(url), [...ids]));
+    for (const [file, { url, ids }] of byFile)
+      catalogs.set(file, parseValsModelCatalog(await ctx.fetchText(url), [...ids]));
     const constantsUrl = [...byFile.values()].map(({ url }) => url).join(" ");
 
     const benchmarks: BenchmarkWithUpdate[] = [];
@@ -303,7 +444,9 @@ const source: Source = {
       const catalog = catalogs.get(new URL(constantsUrls[index]).pathname)!;
       const metadata = page.metadata;
       if (metadata.industry !== definition.industry) {
-        throw new Error("VALS " + definition.slug + " industry changed from " + definition.industry + " to " + metadata.industry);
+        throw new Error(
+          "VALS " + definition.slug + " industry changed from " + definition.industry + " to " + metadata.industry,
+        );
       }
       const updated = normalizeUpdatedDate(metadata.updated);
       if (!updated) throw new Error("VALS " + definition.slug + " has no valid metadata.updated date");
@@ -358,41 +501,54 @@ const source: Source = {
         });
       }
       if (pageRows.length !== metadata.total_models) {
-        throw new Error("VALS " + definition.slug + " emitted " + pageRows.length + " rows, expected " + metadata.total_models);
+        throw new Error(
+          "VALS " + definition.slug + " emitted " + pageRows.length + " rows, expected " + metadata.total_models,
+        );
       }
       rows.push(...pageRows);
       pageCounts.push(definition.slug + "=" + pageRows.length);
 
-      raw[definition.slug + ".json"] = JSON.stringify({
-        source: "Vals AI BenchmarkView Astro props",
-        sourceUrl: url,
-        componentUrl: new URL(page.componentUrl, ORIGIN).href,
-        constantsBundleUrl: constantsUrl,
-        fetchedAt: ctx.now,
-        metadata: {
-          name: metadata.benchmark,
-          benchmarkId: metadata.benchmark_id,
-          version: metadata.version,
-          updated: metadata.updated,
-          industry: metadata.industry,
-          datasetType: metadata.dataset_type,
-          totalModels: metadata.total_models,
+      raw[definition.slug + ".json"] = JSON.stringify(
+        {
+          source: "Vals AI BenchmarkView Astro props",
+          sourceUrl: url,
+          componentUrl: new URL(page.componentUrl, ORIGIN).href,
+          constantsBundleUrl: constantsUrl,
+          fetchedAt: ctx.now,
+          metadata: {
+            name: metadata.benchmark,
+            benchmarkId: metadata.benchmark_id,
+            version: metadata.version,
+            updated: metadata.updated,
+            industry: metadata.industry,
+            datasetType: metadata.dataset_type,
+            totalModels: metadata.total_models,
+          },
+          tasks: page.tasks,
         },
-        tasks: page.tasks,
-      }, null, 2);
+        null,
+        2,
+      );
     }
 
-    raw["model-catalog.json"] = JSON.stringify({
-      source: "Vals AI constants bundle",
-      sourceUrl: constantsUrl,
-      models: catalogRows,
-    }, null, 2);
+    raw["model-catalog.json"] = JSON.stringify(
+      {
+        source: "Vals AI constants bundle",
+        sourceUrl: constantsUrl,
+        models: catalogRows,
+      },
+      null,
+      2,
+    );
 
     return {
       benchmarks,
       rows,
       raw,
-      notes: ["validated all " + benchmarks.length + " active benchmark pages", "rows by page: " + pageCounts.join(", ")],
+      notes: [
+        "validated all " + benchmarks.length + " active benchmark pages",
+        "rows by page: " + pageCounts.join(", "),
+      ],
     };
   },
 };

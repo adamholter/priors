@@ -18,24 +18,60 @@ const PAGE = `${ORIGIN}/evaluations/aa-personalitybench`;
 
 export const INDEXES: { key: string; name: string; description: string; higherIsBetter?: boolean }[] = [
   { key: "expressiveness", name: "Expressiveness", description: "rich, varied, well-turned language" },
-  { key: "organization", name: "Organization", description: "structured, scannable answers that lead with the bottom line" },
-  { key: "informativeness", name: "Informativeness", description: "dense, evidence-based, specific, actionable answers" },
-  { key: "transparency", name: "Transparency", description: "truthful, non-sycophantic answers that admit uncertainty and flag assumptions and nuance" },
+  {
+    key: "organization",
+    name: "Organization",
+    description: "structured, scannable answers that lead with the bottom line",
+  },
+  {
+    key: "informativeness",
+    name: "Informativeness",
+    description: "dense, evidence-based, specific, actionable answers",
+  },
+  {
+    key: "transparency",
+    name: "Transparency",
+    description: "truthful, non-sycophantic answers that admit uncertainty and flag assumptions and nuance",
+  },
   { key: "warmth", name: "Warmth", description: "friendly, humorous, sincere, emotionally attuned" },
   { key: "conviction", name: "Conviction", description: "direct, confident, opinionated, and willing to push back" },
   { key: "imagination", name: "Imagination", description: "creative, open-ended answers" },
-  { key: "slop", name: "Slop", description: "how much the writing reads as generic AI filler; lower is better", higherIsBetter: false },
+  {
+    key: "slop",
+    name: "Slop",
+    description: "how much the writing reads as generic AI filler; lower is better",
+    higherIsBetter: false,
+  },
 ];
 
 export const benchmarkFor = (i: (typeof INDEXES)[number]): Benchmark => ({
-  id: `aa-personality-${i.key}`, name: `AA-PersonalityBench ${i.name}`, shortName: i.name, sourceId: "aa-personality", url: PAGE,
+  id: `aa-personality-${i.key}`,
+  name: `AA-PersonalityBench ${i.name}`,
+  shortName: i.name,
+  sourceId: "aa-personality",
+  url: PAGE,
   description: `AA-PersonalityBench ${i.name} index: ${i.description}. Percentile rank (1 to 100) across the models AA evaluated, from pairwise LLM-judged trait Elos. Describes style, not correctness.`,
   normalization: { kind: "linear", min: 0, max: 100 },
-  unit: "score", higherIsBetter: i.higherIsBetter ?? true, category: i.key === "slop" ? "creative" : "other", defaultWeight: 0,
+  unit: "score",
+  higherIsBetter: i.higherIsBetter ?? true,
+  category: i.key === "slop" ? "creative" : "other",
+  defaultWeight: 0,
 });
 
 type Num = Record<string, number>;
-interface Record_ { id: string; slug: string; name: string; judged: { scores: Num; cis?: Record<string, { lower: number; upper: number }>; indexScores: Num; indexIntervals?: Record<string, { lower: number; upper: number }> }; means?: Num; [k: string]: unknown }
+interface Record_ {
+  id: string;
+  slug: string;
+  name: string;
+  judged: {
+    scores: Num;
+    cis?: Record<string, { lower: number; upper: number }>;
+    indexScores: Num;
+    indexIntervals?: Record<string, { lower: number; upper: number }>;
+  };
+  means?: Num;
+  [k: string]: unknown;
+}
 
 /** Every model record that carries a `judged` block. Exported for tests. */
 export function modelRecords(rsc: string): Record_[] {
@@ -43,7 +79,12 @@ export function modelRecords(rsc: string): Record_[] {
   for (const m of rsc.matchAll(/\{"id":"[0-9a-f-]{36}","slug":"[^"]+","name":"/g)) {
     const body = balancedJson(rsc, m.index!);
     if (!body || !body.includes('"judged"')) continue;
-    try { const r = JSON.parse(body) as Record_; if (r.judged?.indexScores) out.set(r.id, r); } catch { /* not a model record */ }
+    try {
+      const r = JSON.parse(body) as Record_;
+      if (r.judged?.indexScores) out.set(r.id, r);
+    } catch {
+      /* not a model record */
+    }
   }
   return [...out.values()];
 }
@@ -55,18 +96,35 @@ export function parsePersonality(rsc: string): Pick<ScrapeResult, "benchmarks" |
   for (const r of records) {
     const identity = resolveAAIdentity(r);
     for (const i of INDEXES) {
-      const value = r.judged.indexScores[i.key], ci = r.judged.indexIntervals?.[i.key];
+      const value = r.judged.indexScores[i.key],
+        ci = r.judged.indexIntervals?.[i.key];
       if (typeof value !== "number" || !Number.isFinite(value)) continue;
       rows.push({
-        benchmarkId: `aa-personality-${i.key}`, modelLabel: r.name, effort: identity.effort, identity, sourceModelId: r.id,
-        labHint: (r.creator as { name?: string } | undefined)?.name, releaseDateHint: r.releaseDate as string | undefined,
-        value, ci: ci ? [ci.lower, ci.upper] : undefined, sourceUrl: PAGE,
-        details: { traitElo: r.judged.scores, traitIntervals: r.judged.cis, indexes: r.judged.indexScores, characteristics: r.means },
+        benchmarkId: `aa-personality-${i.key}`,
+        modelLabel: r.name,
+        effort: identity.effort,
+        identity,
+        sourceModelId: r.id,
+        labHint: (r.creator as { name?: string } | undefined)?.name,
+        releaseDateHint: r.releaseDate as string | undefined,
+        value,
+        ci: ci ? [ci.lower, ci.upper] : undefined,
+        sourceUrl: PAGE,
+        details: {
+          traitElo: r.judged.scores,
+          traitIntervals: r.judged.cis,
+          indexes: r.judged.indexScores,
+          characteristics: r.means,
+        },
       });
     }
   }
   if (!rows.length) throw new Error("AA-PersonalityBench: models found but no index scores");
-  return { benchmarks: INDEXES.map(benchmarkFor), rows, notes: [`${records.length} models, ${INDEXES.length} indexes`] };
+  return {
+    benchmarks: INDEXES.map(benchmarkFor),
+    rows,
+    notes: [`${records.length} models, ${INDEXES.length} indexes`],
+  };
 }
 
 /**
@@ -76,7 +134,9 @@ export function parsePersonality(rsc: string): Pick<ScrapeResult, "benchmarks" |
 export const PERSONALITY_PAIR = String.raw`\\*"initialPair\\*":\{\\*"a\\*":\\*"[\w.-]*\\*",\\*"b\\*":\\*"[\w.-]*\\*"\}`;
 
 const source: Source = {
-  id: "aa-personality", name: "AA-PersonalityBench · Artificial Analysis", url: PAGE,
+  id: "aa-personality",
+  name: "AA-PersonalityBench · Artificial Analysis",
+  url: PAGE,
   strip: PERSONALITY_PAIR,
   async scrape(ctx): Promise<ScrapeResult> {
     const html = await ctx.fetchText(PAGE);
