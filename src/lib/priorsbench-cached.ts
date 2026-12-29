@@ -9,7 +9,9 @@ const building = new Map<string, Promise<BoardData>>();
 function build(date: string): Promise<BoardData> {
   let board = building.get(date);
   if (!board) {
-    board = (async () => buildBoard(await fetchRankings(PRIORS_CONVEX_URL), await loadSnapshot()))().finally(() => building.delete(date));
+    board = (async () => buildBoard(await fetchRankings(PRIORS_CONVEX_URL), await loadSnapshot()))().finally(() =>
+      building.delete(date),
+    );
     building.set(date, board);
   }
   return board;

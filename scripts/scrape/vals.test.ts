@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { astroIslandProps, createValsSource, parseValsBenchmarkView, parseValsModelCatalog, parseValsModelCatalogEntry } from "./sources/_vals";
+import {
+  astroIslandProps,
+  createValsSource,
+  parseValsBenchmarkView,
+  parseValsModelCatalog,
+  parseValsModelCatalogEntry,
+} from "./sources/_vals";
 import type { ScrapeContext } from "../../src/data/types";
 
 const astroNode = (value: unknown): unknown => {
@@ -33,7 +39,8 @@ const pageFixture = () => {
 };
 
 const componentFixture = 'import{r as m}from"./constants.test.js";';
-const catalogFixture = 'const p={"openai/gpt-6-astra":{label:"GPT-6 Astra",company:"OpenAI",supports:{transcription:!1},alternative_keys:["openai/gpt-6-astra-old"]},"anthropic/claude-opus-5-5":{label:"Claude Opus 5.5",company:"Anthropic",supports:{transcription:!1}}};';
+const catalogFixture =
+  'const p={"openai/gpt-6-astra":{label:"GPT-6 Astra",company:"OpenAI",supports:{transcription:!1},alternative_keys:["openai/gpt-6-astra-old"]},"anthropic/claude-opus-5-5":{label:"Claude Opus 5.5",company:"Anthropic",supports:{transcription:!1}}};';
 const fixtureFetch = (html: string) => async (url: string) => {
   if (url.endsWith("BenchmarkView.test.js")) return componentFixture;
   if (url.endsWith("constants.test.js")) return catalogFixture;
@@ -54,14 +61,25 @@ describe("Vals AI Astro benchmark payload", () => {
     expect(parseValsModelCatalog(catalogFixture)).toMatchObject({
       "openai/gpt-6-astra": { label: "GPT-6 Astra", company: "OpenAI", supports: { transcription: false } },
     });
-    expect(parseValsModelCatalogEntry(catalogFixture, "openai/gpt-6-astra-old")).toMatchObject({ label: "GPT-6 Astra" });
+    expect(parseValsModelCatalogEntry(catalogFixture, "openai/gpt-6-astra-old")).toMatchObject({
+      label: "GPT-6 Astra",
+    });
     expect(() => parseValsModelCatalog("export default {};")).toThrow(/model object missing/);
     // Since November 2026 an alias map of strings is declared first, in the same `var`.
     const withAliases = catalogFixture.replace("const p=", 'var e={"fireworks/kimi-k3":`kimi/kimi-k3`},p=');
-    expect(Object.keys(parseValsModelCatalog(withAliases))).toEqual(["openai/gpt-6-astra", "anthropic/claude-opus-5-5"]);
+    expect(Object.keys(parseValsModelCatalog(withAliases))).toEqual([
+      "openai/gpt-6-astra",
+      "anthropic/claude-opus-5-5",
+    ]);
     // Since December 2026 a one-model override map of the same shape is declared before the catalog.
-    const withOverride = catalogFixture.replace("const p=", 'var u={"azure/mai-thinking-1":{label:`MAI-Thinking-1`,company:`Microsoft`,open_source:!1}},p=');
-    expect(Object.keys(parseValsModelCatalog(withOverride))).toEqual(["openai/gpt-6-astra", "anthropic/claude-opus-5-5"]);
+    const withOverride = catalogFixture.replace(
+      "const p=",
+      'var u={"azure/mai-thinking-1":{label:`MAI-Thinking-1`,company:`Microsoft`,open_source:!1}},p=',
+    );
+    expect(Object.keys(parseValsModelCatalog(withOverride))).toEqual([
+      "openai/gpt-6-astra",
+      "anthropic/claude-opus-5-5",
+    ]);
   });
 
   it("emits every overall score with source update and metric provenance", async () => {
@@ -114,25 +132,41 @@ describe("Vals AI Astro benchmark payload", () => {
 
     expect(result.rows.map((row) => row.value)).toEqual([80.5, 70]);
     expect(result.rows.map((row) => row.modelLabel)).toEqual(["GPT-6 Astra", "Claude Opus 5.5"]);
-    expect(requests).toEqual(expect.arrayContaining([
-      "https://www.vals.ai/_astro/benchmark_view_fixture_loader.json",
-      "https://www.vals.ai/_astro/BenchmarkView.loader.js",
-      "https://www.vals.ai/_astro/constants.loader.js",
-    ]));
+    expect(requests).toEqual(
+      expect.arrayContaining([
+        "https://www.vals.ai/_astro/benchmark_view_fixture_loader.json",
+        "https://www.vals.ai/_astro/BenchmarkView.loader.js",
+        "https://www.vals.ai/_astro/constants.loader.js",
+      ]),
+    );
   });
 
   it("keeps VALS speech-to-text systems as audio identities", async () => {
-    const metadata = { benchmark: "Voice Code Bench", slug: "voice-code-bench", updated: "2026-09-18T00:00:00Z", total_models: 1, models: ["openai/gpt-4o-transcribe"] };
+    const metadata = {
+      benchmark: "Voice Code Bench",
+      slug: "voice-code-bench",
+      updated: "2026-09-18T00:00:00Z",
+      total_models: 1,
+      models: ["openai/gpt-4o-transcribe"],
+    };
     const tasks = { overall: { "openai/gpt-4o-transcribe": { accuracy: 91.2, provider: "OpenAI" } } };
     const payload = { benchmarkView: astroNode({ default: { metadata, tasks } }) };
     const encoded = JSON.stringify(payload).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
     const html = `<astro-island component-url="/_astro/BenchmarkView.voice.js" props="${encoded}"></astro-island>`;
     const fetchText = async (url: string) => {
       if (url.endsWith("BenchmarkView.voice.js")) return 'import{r as m}from"./constants.voice.js";';
-      if (url.endsWith("constants.voice.js")) return 'const p={"openai/gpt-4o-transcribe":{label:"GPT-4o Transcribe",company:"OpenAI",slug:"openai_gpt-4o-transcribe",supports:{transcription:!0}}};';
+      if (url.endsWith("constants.voice.js"))
+        return 'const p={"openai/gpt-4o-transcribe":{label:"GPT-4o Transcribe",company:"OpenAI",slug:"openai_gpt-4o-transcribe",supports:{transcription:!0}}};';
       return html;
     };
-    const source = createValsSource({ sourceId: "vals-voice-code-bench", slug: "voice-code-bench", benchmarkId: "vals-voice-code-bench", name: "VoiceCodeBench", category: "other", description: "Speech transcription fixture." });
+    const source = createValsSource({
+      sourceId: "vals-voice-code-bench",
+      slug: "voice-code-bench",
+      benchmarkId: "vals-voice-code-bench",
+      name: "VoiceCodeBench",
+      category: "other",
+      description: "Speech transcription fixture.",
+    });
     const result = await source.scrape({ fetchText } as ScrapeContext);
     expect(result.rows[0]).toMatchObject({
       modelLabel: "GPT-4o Transcribe",
@@ -146,7 +180,7 @@ describe("Vals AI Astro benchmark payload", () => {
 
   it("fails closed when the payload advertises more models than its overall table", async () => {
     const { html } = pageFixture();
-    const broken = html.replace('&quot;total_models&quot;:[0,2]', '&quot;total_models&quot;:[0,3]');
+    const broken = html.replace("&quot;total_models&quot;:[0,2]", "&quot;total_models&quot;:[0,3]");
     const source = createValsSource({
       sourceId: "vals-fixture",
       slug: "fixture_bench",

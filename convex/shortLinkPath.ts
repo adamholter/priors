@@ -14,9 +14,12 @@ export function validPath(path: string): boolean {
 export const validSlug = (slug: string) => /^[0-9A-Za-z]{7}$/.test(slug);
 
 /** Seven random base62 characters. Rejection sampling keeps every character equally likely. */
-export function randomSlug(bytes: (n: number) => Uint8Array = (n) => crypto.getRandomValues(new Uint8Array(n))): string {
+export function randomSlug(
+  bytes: (n: number) => Uint8Array = (n) => crypto.getRandomValues(new Uint8Array(n)),
+): string {
   let out = "";
-  while (out.length < SLUG_LENGTH) for (const b of bytes(16)) if (b < 248 && out.length < SLUG_LENGTH) out += ALPHABET[b % 62];
+  while (out.length < SLUG_LENGTH)
+    for (const b of bytes(16)) if (b < 248 && out.length < SLUG_LENGTH) out += ALPHABET[b % 62];
   return out;
 }
 

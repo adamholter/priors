@@ -2,8 +2,6 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { benchmarkBlock, benchmarkLink, indexConfig, profileTheme, request, requestFile, section } from "./validators";
 
-
-
 export default defineSchema({
   profiles: defineTable({
     clerkId: v.string(),
@@ -20,14 +18,30 @@ export default defineSchema({
     /** API token hash for agent writes (skill). */
     agentTokenHash: v.optional(v.string()),
     updatedAt: v.number(),
-  }).index("by_clerk", ["clerkId"]).index("by_handle", ["handle"]).index("by_token", ["agentTokenHash"])
+  })
+    .index("by_clerk", ["clerkId"])
+    .index("by_handle", ["handle"])
+    .index("by_token", ["agentTokenHash"])
     // Which page shows a stored file, for images stored before `uploads` recorded their owner (fileTaken in profiles.ts).
-    .index("by_avatar", ["avatarStorageId"]).index("by_banner", ["bannerStorageId"]),
+    .index("by_avatar", ["avatarStorageId"])
+    .index("by_banner", ["bannerStorageId"]),
 
   /** Image uploads per signed-in account per UTC day, for the daily cap (reserveUpload in profiles.ts). */
-  uploadUsage: defineTable({ userId: v.string(), day: v.string(), count: v.number() }).index("by_user_day", ["userId", "day"]),
+  uploadUsage: defineTable({ userId: v.string(), day: v.string(), count: v.number() }).index("by_user_day", [
+    "userId",
+    "day",
+  ]),
   /** Which page a stored image belongs to: written by the `/upload` endpoint when it stores one (setImage in profiles.ts). */
-  uploads: defineTable({ storageId: v.id("_storage"), profileId: v.id("profiles"), /** An image a creator added to this benchmark's page, rather than to their own. */ benchmarkId: v.optional(v.string()) }).index("by_storage", ["storageId"]).index("by_profile", ["profileId"]).index("by_benchmark", ["benchmarkId"]),
+  uploads: defineTable({
+    storageId: v.id("_storage"),
+    profileId: v.id("profiles"),
+    /** An image a creator added to this benchmark's page, rather than to their own. */ benchmarkId: v.optional(
+      v.string(),
+    ),
+  })
+    .index("by_storage", ["storageId"])
+    .index("by_profile", ["profileId"])
+    .index("by_benchmark", ["benchmarkId"]),
 
   /** User-imported benchmark data (from the skill / JSON upload). Merged into the snapshot at render time. */
   imports: defineTable({
@@ -38,13 +52,23 @@ export default defineSchema({
   }).index("by_profile", ["profileId"]),
 
   /** Mix assistant spend per UTC day (see agentBudget.ts). */
-  agentSpend: defineTable({ day: v.string(), spentUsd: v.number(), reservedUsd: v.number(), calls: v.number(), requests: v.number() }).index("by_day", ["day"]),
+  agentSpend: defineTable({
+    day: v.string(),
+    spentUsd: v.number(),
+    reservedUsd: v.number(),
+    calls: v.number(),
+    requests: v.number(),
+  }).index("by_day", ["day"]),
   /** Mix assistant requests per signed-in user per UTC day. */
-  agentUsers: defineTable({ userId: v.string(), day: v.string(), requests: v.number(), spentUsd: v.number() }).index("by_user_day", ["userId", "day"]),
+  agentUsers: defineTable({ userId: v.string(), day: v.string(), requests: v.number(), spentUsd: v.number() }).index(
+    "by_user_day",
+    ["userId", "day"],
+  ),
 
   /** Anonymous anti-spam receipts. No link to an account or ranking. Deleted after 24 hours. */
   lineupLimits: defineTable({ browser: v.string(), network: v.string() })
-    .index("by_browser", ["browser"]).index("by_network", ["network"]),
+    .index("by_browser", ["browser"])
+    .index("by_network", ["network"]),
 
   /** Completed onboarding lineups — anonymous, feeds the precomputed mix library. */
   lineups: defineTable({
@@ -65,20 +89,45 @@ export default defineSchema({
     path: v.string(),
     hash: v.string(),
     createdAt: v.number(),
-  }).index("by_slug", ["slug"]).index("by_hash", ["hash"]).index("by_created", ["createdAt"]),
+  })
+    .index("by_slug", ["slug"])
+    .index("by_hash", ["hash"])
+    .index("by_created", ["createdAt"]),
 
   /** One row per signed-in account per benchmark it starred (benchmarkStars.ts). `userId` is the Clerk subject, so starring needs no page. */
-  benchmarkStars: defineTable({ userId: v.string(), benchmarkId: v.string(), createdAt: v.number() }).index("by_user", ["userId", "benchmarkId"]).index("by_benchmark", ["benchmarkId"]),
+  benchmarkStars: defineTable({ userId: v.string(), benchmarkId: v.string(), createdAt: v.number() })
+    .index("by_user", ["userId", "benchmarkId"])
+    .index("by_benchmark", ["benchmarkId"]),
   /** Stars per benchmark, kept in step by the toggle so the directory reads a few hundred small rows, not every star. */
-  benchmarkStarCounts: defineTable({ benchmarkId: v.string(), count: v.number() }).index("by_benchmark", ["benchmarkId"]),
+  benchmarkStarCounts: defineTable({ benchmarkId: v.string(), count: v.number() }).index("by_benchmark", [
+    "benchmarkId",
+  ]),
 
   /** Who may edit a benchmark's page: verified creators, granted by Adam with `benchmarkPages:grant` (no public way in). By page, so a renamed handle keeps its grants. */
-  benchmarkCreators: defineTable({ benchmarkId: v.string(), profileId: v.id("profiles"), grantedAt: v.number(), note: v.optional(v.string()) }).index("by_benchmark", ["benchmarkId"]).index("by_profile", ["profileId"]),
+  benchmarkCreators: defineTable({
+    benchmarkId: v.string(),
+    profileId: v.id("profiles"),
+    grantedAt: v.number(),
+    note: v.optional(v.string()),
+  })
+    .index("by_benchmark", ["benchmarkId"])
+    .index("by_profile", ["profileId"]),
   /** What a benchmark's creators added to its page (benchmarkPages.ts): an ordered list of blocks, and their own description, links and cover. */
-  benchmarkPages: defineTable({ benchmarkId: v.string(), blocks: v.array(benchmarkBlock), description: v.optional(v.string()), links: v.optional(v.array(benchmarkLink)), cover: v.optional(v.id("_storage")), updatedAt: v.number(), updatedBy: v.id("profiles") }).index("by_benchmark", ["benchmarkId"]),
+  benchmarkPages: defineTable({
+    benchmarkId: v.string(),
+    blocks: v.array(benchmarkBlock),
+    description: v.optional(v.string()),
+    links: v.optional(v.array(benchmarkLink)),
+    cover: v.optional(v.id("_storage")),
+    updatedAt: v.number(),
+    updatedBy: v.id("profiles"),
+  }).index("by_benchmark", ["benchmarkId"]),
 
   /** Requests for a benchmark or a feature, sent from `/request` and read only with `REQUESTS_TOKEN` (requests.ts). */
   requests: defineTable(request).index("by_created", ["createdAt"]).index("by_client", ["client", "createdAt"]),
   /** Files attached to requests, uploaded through `POST /request-file` (http.ts). */
-  requestFiles: defineTable(requestFile).index("by_request", ["requestId"]).index("by_created", ["createdAt"]).index("by_client", ["client", "createdAt"]),
+  requestFiles: defineTable(requestFile)
+    .index("by_request", ["requestId"])
+    .index("by_created", ["createdAt"])
+    .index("by_client", ["client", "createdAt"]),
 });

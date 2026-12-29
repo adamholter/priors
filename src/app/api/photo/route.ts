@@ -12,10 +12,16 @@ export async function GET(req: Request) {
   try {
     const res = await fetch(photo.url, { redirect: "error", cache: "no-store", signal: AbortSignal.timeout(10_000) });
     if (res.status === 404) return new Response("Not found", { status: 404 });
-    if (!res.ok || Number(res.headers.get("content-length")) > MAX_BYTES) throw new Error(`Storage answered ${res.status}`);
-    return new Response(await shrinkPhoto(new Uint8Array(await res.arrayBuffer()), photo.width), { headers: { ...KEEP, "Content-Type": "image/webp" } });
+    if (!res.ok || Number(res.headers.get("content-length")) > MAX_BYTES)
+      throw new Error(`Storage answered ${res.status}`);
+    return new Response(await shrinkPhoto(new Uint8Array(await res.arrayBuffer()), photo.width), {
+      headers: { ...KEEP, "Content-Type": "image/webp" },
+    });
   } catch (error) {
     console.error("photo", error instanceof Error ? error.message : error);
-    return new Response(null, { status: 307, headers: { Location: photo.whole, "Cache-Control": "public, max-age=60" } });
+    return new Response(null, {
+      status: 307,
+      headers: { Location: photo.whole, "Cache-Control": "public, max-age=60" },
+    });
   }
 }

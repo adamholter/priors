@@ -11,6 +11,13 @@ export async function GET(req: Request) {
   const sp = Object.fromEntries(new URL(req.url).searchParams);
   const [snapshot, { a, b }] = await Promise.all([loadSnapshot(), sidesFromQuery(sp)]);
   if (!snapshot) return new Response("no data", { status: 503 });
-  if (!a || !b) { const c = PLAIN_CARDS.compare; return new Response(new Uint8Array(await renderPlainCard(snapshot, c.title, c.lead, c.path)), { headers: PNG_HEADERS }); }
-  return new Response(new Uint8Array(await renderCompareCard(snapshot, a, b)), { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=300, s-maxage=3600" } });
+  if (!a || !b) {
+    const c = PLAIN_CARDS.compare;
+    return new Response(new Uint8Array(await renderPlainCard(snapshot, c.title, c.lead, c.path)), {
+      headers: PNG_HEADERS,
+    });
+  }
+  return new Response(new Uint8Array(await renderCompareCard(snapshot, a, b)), {
+    headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=300, s-maxage=3600" },
+  });
 }

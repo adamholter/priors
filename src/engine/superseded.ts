@@ -6,7 +6,10 @@ const VERSION = /(?<![\w.])(\d{1,2})(?:\.(\d{1,2}))?(?![\w.])/;
 export function modelLine(labId: string, name: string): { key: string; version: number } | undefined {
   const m = VERSION.exec(name);
   if (!m) return undefined;
-  return { key: `${labId}|${name.replace(VERSION, "#").toLowerCase()}`, version: Number(m[1]) + Number(m[2] ?? 0) / 100 };
+  return {
+    key: `${labId}|${name.replace(VERSION, "#").toLowerCase()}`,
+    version: Number(m[1]) + Number(m[2] ?? 0) / 100,
+  };
 }
 
 /**
@@ -27,14 +30,21 @@ export function supersededModelIds(ranked: RankedVariant[], keep: Iterable<strin
   for (const r of ranked) {
     const line = modelLine(r.model.labId, r.model.name);
     if (!line) continue;
-    (lines.get(line.key) ?? lines.set(line.key, new Map()).get(line.key)!).set(r.model.id, { version: line.version, releaseDate: r.model.releaseDate });
+    (lines.get(line.key) ?? lines.set(line.key, new Map()).get(line.key)!).set(r.model.id, {
+      version: line.version,
+      releaseDate: r.model.releaseDate,
+    });
   }
   const out = new Set<string>();
   for (const members of lines.values()) {
     for (const [id, me] of members) {
       if (kept.has(id) || onFrontier.has(id)) continue;
-      const replaced = [...members].some(([other, o]) => o.version > me.version && (!o.releaseDate || !me.releaseDate || o.releaseDate >= me.releaseDate)
-        && (hasCost.has(id) || best.get(other)! >= best.get(id)!));
+      const replaced = [...members].some(
+        ([other, o]) =>
+          o.version > me.version &&
+          (!o.releaseDate || !me.releaseDate || o.releaseDate >= me.releaseDate) &&
+          (hasCost.has(id) || best.get(other)! >= best.get(id)!),
+      );
       if (replaced) out.add(id);
     }
   }

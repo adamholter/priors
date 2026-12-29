@@ -21,34 +21,79 @@ export type UsageRow = { day: string; harness: string; model: string; turns: num
 
 /** A model id as a harness sends it, without the route it took: provider, cloud (`vertex:`) and region prefixes, context and speed tags, and an effort written into the id. */
 export function foldModelId(raw: string): string {
-  return raw.trim().replace(/\[1m\]$/i, "").split("/").pop()!
-    .replace(/^(?:vertex|bedrock):/, "").replace(/^antigravity-(?=gemini-)/, "")
-    .replace(/^(?:us|eu|apac|global)\./, "").replace(/^(?:openai|anthropic|google)\./, "")
-    .replace(/-(?:us|eu)-sovereign$/, "").replace(/-(?:ultrafast|fast)$/, "")
+  return raw
+    .trim()
+    .replace(/\[1m\]$/i, "")
+    .split("/")
+    .pop()!
+    .replace(/^(?:vertex|bedrock):/, "")
+    .replace(/^antigravity-(?=gemini-)/, "")
+    .replace(/^(?:us|eu|apac|global)\./, "")
+    .replace(/^(?:openai|anthropic|google)\./, "")
+    .replace(/-(?:us|eu)-sovereign$/, "")
+    .replace(/-(?:ultrafast|fast)$/, "")
     .replace(/^((?:gemini|swe)-.+?)-(?:minimal|low|medium|high|xhigh|max)$/, "$1")
     .replace(/(\d)p(\d)/g, "$1.$2");
 }
 
-export interface UsageCount { label: string; turns: number; daily: number[]; harnesses: string[] }
-export interface UsageCounts { days: string[]; total: number; dayTotals: number[]; /** By Priors model id. */ models: Map<string, UsageCount>; /** Turns on names Priors cannot place, the feed's unnamed buckets included. */ unplaced: number; /** Turns on models under the floor. */ small: number }
+export interface UsageCount {
+  label: string;
+  turns: number;
+  daily: number[];
+  harnesses: string[];
+}
+export interface UsageCounts {
+  days: string[];
+  total: number;
+  dayTotals: number[];
+  /** By Priors model id. */ models: Map<string, UsageCount>;
+  /** Turns on names Priors cannot place, the feed's unnamed buckets included. */ unplaced: number;
+  /** Turns on models under the floor. */ small: number;
+}
 
 /** Turns per model and day over `days`. Every turn counts toward the totals; only models Priors knows, with MIN_USAGE_TURNS or more, are listed. */
 export function countUsage(rows: UsageRow[], days: string[]): UsageCounts {
   const at = new Map(days.map((d, i) => [d, i]));
-  const dayTotals = days.map(() => 0), models = new Map<string, UsageCount & { spellings: Map<string, number> }>();
-  let total = 0, unplaced = 0;
+  const dayTotals = days.map(() => 0),
+    models = new Map<string, UsageCount & { spellings: Map<string, number> }>();
+  let total = 0,
+    unplaced = 0;
   for (const { day, harness, model, turns: n } of rows) {
-    const i = at.get(day), turns = Number(n);
+    const i = at.get(day),
+      turns = Number(n);
     if (i === undefined || !(turns > 0)) continue;
-    total += turns; dayTotals[i] += turns;
-    const label = foldModelId(model ?? ""), named = label ? normalizeLabel(label) : undefined;
-    if (!named?.ok) { unplaced += turns; continue; }
-    const mine = models.get(named.modelId) ?? models.set(named.modelId, { label, turns: 0, daily: days.map(() => 0), harnesses: [], spellings: new Map() }).get(named.modelId)!;
-    mine.turns += turns; mine.daily[i] += turns;
+    total += turns;
+    dayTotals[i] += turns;
+    const label = foldModelId(model ?? ""),
+      named = label ? normalizeLabel(label) : undefined;
+    if (!named?.ok) {
+      unplaced += turns;
+      continue;
+    }
+    const mine =
+      models.get(named.modelId) ??
+      models
+        .set(named.modelId, { label, turns: 0, daily: days.map(() => 0), harnesses: [], spellings: new Map() })
+        .get(named.modelId)!;
+    mine.turns += turns;
+    mine.daily[i] += turns;
     mine.spellings.set(label, (mine.spellings.get(label) ?? 0) + turns);
     if (harness && !mine.harnesses.includes(harness)) mine.harnesses = [...mine.harnesses, harness].sort();
   }
   // The commonest spelling names the row.
-  const listed = [...models].filter(([, m]) => m.turns >= MIN_USAGE_TURNS), small = [...models.values()].reduce((a, m) => a + (m.turns < MIN_USAGE_TURNS ? m.turns : 0), 0);
-  return { days, total, dayTotals, unplaced, small, models: new Map(listed.map(([id, { spellings, ...c }]) => [id, { ...c, label: [...spellings].sort((a, b) => b[1] - a[1])[0][0] }])) };
+  const listed = [...models].filter(([, m]) => m.turns >= MIN_USAGE_TURNS),
+    small = [...models.values()].reduce((a, m) => a + (m.turns < MIN_USAGE_TURNS ? m.turns : 0), 0);
+  return {
+    days,
+    total,
+    dayTotals,
+    unplaced,
+    small,
+    models: new Map(
+      listed.map(([id, { spellings, ...c }]) => [
+        id,
+        { ...c, label: [...spellings].sort((a, b) => b[1] - a[1])[0][0] },
+      ]),
+    ),
+  };
 }

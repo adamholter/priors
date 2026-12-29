@@ -3,9 +3,14 @@ import type { Datum } from "./three-d";
 import { buildTerrain, cellAt } from "./terrain";
 
 /** `good` is across, up, depth, 1 the better end. */
-const model = (id: string, good: [number, number, number], frontier = true) => ({ id, modelId: id, good, frontier, gap: 1, color: "red" }) as unknown as Datum;
+const model = (id: string, good: [number, number, number], frontier = true) =>
+  ({ id, modelId: id, good, frontier, gap: 1, color: "red" }) as unknown as Datum;
 // A cheap weak model, a dearer better one, and one beaten by it.
-const points = [model("cheap", [0.8, 0.4, 0.8]), model("best", [0.2, 0.9, 0.2]), model("beaten", [0.1, 0.3, 0.1], false)];
+const points = [
+  model("cheap", [0.8, 0.4, 0.8]),
+  model("best", [0.2, 0.9, 0.2]),
+  model("beaten", [0.1, 0.3, 0.1], false),
+];
 
 describe("buildTerrain", () => {
   const t = buildTerrain(points);

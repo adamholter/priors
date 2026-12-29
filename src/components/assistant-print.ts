@@ -2,15 +2,27 @@ import type { AnswerChart } from "@/lib/answer-chart";
 import { answerHeight, answerOption } from "./chart/answer-option";
 import { echarts, GREY, HAIR, INK, LIGHT_PALETTE, themeFor } from "./chart/theme";
 
-export type PrintTurn = { role: "user" | "assistant"; content: string; question?: string; charts?: AnswerChart[]; error?: boolean };
+export type PrintTurn = {
+  role: "user" | "assistant";
+  content: string;
+  question?: string;
+  charts?: AnswerChart[];
+  error?: boolean;
+};
 
 const WIDTH = 640;
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+const esc = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const inline = (s: string) => esc(s).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
 
 /** A chart as standalone SVG, always in the light palette (paper is white). */
 function chartSvg(c: AnswerChart): string {
-  const chart = echarts.init(null, themeFor(LIGHT_PALETTE), { renderer: "svg", ssr: true, width: WIDTH, height: answerHeight(c) });
+  const chart = echarts.init(null, themeFor(LIGHT_PALETTE), {
+    renderer: "svg",
+    ssr: true,
+    width: WIDTH,
+    height: answerHeight(c),
+  });
   chart.setOption({ ...answerOption(c, LIGHT_PALETTE, () => WIDTH), animation: false });
   const svg = chart.renderToSVGString();
   chart.dispose();
@@ -20,22 +32,43 @@ function chartSvg(c: AnswerChart): string {
 
 /** Reply text the way AssistantAnswer reads it: paragraphs, "- " lists, **bold** and [[chart:N]]. */
 function replyHtml(text: string, charts: AnswerChart[] = []): string {
-  return text.split(/(\[\[chart:\d+\]\])/).filter(Boolean).map((block) => {
-    const n = block.match(/^\[\[chart:(\d+)\]\]$/);
-    if (n) { const c = charts[Number(n[1]) - 1]; return c ? chartSvg(c) : ""; }
-    return block.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean).map((p) => {
-      const lines = p.split("\n");
-      if (lines.every((l) => /^\s*[-•*]\s+/.test(l))) return `<ul>${lines.map((l) => `<li>${inline(l.replace(/^\s*[-•*]\s+/, ""))}</li>`).join("")}</ul>`;
-      return `<p>${lines.map(inline).join("<br>")}</p>`;
-    }).join("");
-  }).join("");
+  return text
+    .split(/(\[\[chart:\d+\]\])/)
+    .filter(Boolean)
+    .map((block) => {
+      const n = block.match(/^\[\[chart:(\d+)\]\]$/);
+      if (n) {
+        const c = charts[Number(n[1]) - 1];
+        return c ? chartSvg(c) : "";
+      }
+      return block
+        .split(/\n{2,}/)
+        .map((p) => p.trim())
+        .filter(Boolean)
+        .map((p) => {
+          const lines = p.split("\n");
+          if (lines.every((l) => /^\s*[-•*]\s+/.test(l)))
+            return `<ul>${lines.map((l) => `<li>${inline(l.replace(/^\s*[-•*]\s+/, ""))}</li>`).join("")}</ul>`;
+          return `<p>${lines.map(inline).join("<br>")}</p>`;
+        })
+        .join("");
+    })
+    .join("");
 }
 
 /** The conversation as a printable page: each question, its answer and charts, and where it came from. */
-export function chatDocument(turns: PrintTurn[], meta: { title: string; index: string; date: string; url: string }): string {
-  const body = turns.filter((t) => !t.error).map((t) => t.role === "user"
-    ? `<p class="q">${esc(t.content)}</p>`
-    : `<div class="a">${replyHtml(t.content, t.charts)}${t.question ? `<p>${esc(t.question)}</p>` : ""}</div>`).join("");
+export function chatDocument(
+  turns: PrintTurn[],
+  meta: { title: string; index: string; date: string; url: string },
+): string {
+  const body = turns
+    .filter((t) => !t.error)
+    .map((t) =>
+      t.role === "user"
+        ? `<p class="q">${esc(t.content)}</p>`
+        : `<div class="a">${replyHtml(t.content, t.charts)}${t.question ? `<p>${esc(t.question)}</p>` : ""}</div>`,
+    )
+    .join("");
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(meta.title)}</title><style>
 @page { margin: 16mm 14mm; }
 * { box-sizing: border-box; }
@@ -65,11 +98,16 @@ export function printDocument(html: string, title: string) {
     // Browsers name the PDF after the top page's title, so borrow it for the dialog.
     const prev = document.title;
     document.title = title;
-    const done = () => { document.title = prev; frame.remove(); };
+    const done = () => {
+      document.title = prev;
+      frame.remove();
+    };
     win.addEventListener("afterprint", done, { once: true });
     win.focus();
     win.print();
-    setTimeout(() => { if (frame.isConnected) done(); }, 120_000);
+    setTimeout(() => {
+      if (frame.isConnected) done();
+    }, 120_000);
   };
   document.body.appendChild(frame);
 }

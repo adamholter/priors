@@ -7,24 +7,47 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { filePlan, newSince, pullAll, readPrevious, safeName, scrub, summary, withFiles } from "./pull-requests.mjs";
 
-const row = (id: string, createdAt: number, status = "new") => ({ id, kind: "benchmark", text: `request ${id}`, createdAt, status });
+const row = (id: string, createdAt: number, status = "new") => ({
+  id,
+  kind: "benchmark",
+  text: `request ${id}`,
+  createdAt,
+  status,
+});
 
 describe("attached files", () => {
-  const request = { id: "req1", kind: "bug", text: "broken", createdAt: 5, status: "new", files: [
-    { id: "f1", name: "screen.png", type: "image/png", size: 4, url: "https://files.example/1" },
-    { id: "f2", name: "screen.png", type: "image/png", size: 5, url: "https://files.example/2" },
-    { id: "f3", name: "../../etc/passwd", type: "text/plain", size: 3, url: "https://files.example/3" },
-  ] };
+  const request = {
+    id: "req1",
+    kind: "bug",
+    text: "broken",
+    createdAt: 5,
+    status: "new",
+    files: [
+      { id: "f1", name: "screen.png", type: "image/png", size: 4, url: "https://files.example/1" },
+      { id: "f2", name: "screen.png", type: "image/png", size: 5, url: "https://files.example/2" },
+      { id: "f3", name: "../../etc/passwd", type: "text/plain", size: 3, url: "https://files.example/3" },
+    ],
+  };
   it("keeps every file inside its request's folder, whatever it is called", () => {
-    expect(filePlan(request).map((f: { path: string }) => f.path)).toEqual(["files/req1/screen.png", "files/req1/screen-2.png", "files/req1/passwd"]);
+    expect(filePlan(request).map((f: { path: string }) => f.path)).toEqual([
+      "files/req1/screen.png",
+      "files/req1/screen-2.png",
+      "files/req1/passwd",
+    ]);
     expect(safeName(".env")).toBe("env");
     expect(safeName("a/b\\c\u0000.log")).toBe("c.log");
     expect(safeName("")).toBe("file");
     expect(filePlan({ id: "../x", files: [{ name: "a.txt" }] })[0].path).toBe("files/x/a.txt");
   });
   it("downloads each file once and writes the request without the links", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "priors-request-files-")), asked: string[] = [];
-    const get = async (url: string) => { asked.push(url); return url.endsWith("/3") ? new Response("no", { status: 404 }) : new Response(url.endsWith("/1") ? "abcd" : "abcde"); };
+    const dir = mkdtempSync(path.join(tmpdir(), "priors-request-files-")),
+      asked: string[] = [];
+    const get = async (url: string) => {
+      asked.push(url);
+      return url.endsWith("/3")
+        ? new Response("no", { status: 404 })
+        : new Response(url.endsWith("/1") ? "abcd" : "abcde");
+    };
     const first = await withFiles(request, dir, get);
     expect(first.files).toEqual([
       { name: "screen.png", type: "image/png", size: 4, path: "files/req1/screen.png" },
@@ -36,13 +59,16 @@ describe("attached files", () => {
     asked.length = 0;
     await withFiles(request, dir, get);
     expect(asked).toEqual(["https://files.example/3"]);
-    expect((await withFiles({ id: "plain", kind: "feature", text: "x", createdAt: 1, status: "new" }, dir, get)).files).toEqual([]);
+    expect(
+      (await withFiles({ id: "plain", kind: "feature", text: "x", createdAt: 1, status: "new" }, dir, get)).files,
+    ).toEqual([]);
   });
 });
 
 describe("diffing against the previous file", () => {
   it("counts requests the previous file did not hold, by id", () => {
-    const previous = [row("b", 2), row("a", 1)], current = [row("d", 4), row("c", 3), row("b", 2, "seen"), row("a", 1)];
+    const previous = [row("b", 2), row("a", 1)],
+      current = [row("d", 4), row("c", 3), row("b", 2, "seen"), row("a", 1)];
     expect(newSince(previous, current).map((r: { id: string }) => r.id)).toEqual(["d", "c"]);
     expect(newSince(current, current)).toEqual([]);
     expect(newSince(null, current)).toHaveLength(4);
@@ -67,7 +93,10 @@ describe("pullAll", () => {
     // Two requests share a millisecond across the page boundary.
     const all = [row("f", 60), row("e", 50), row("d", 40), row("c", 40), row("b", 20), row("a", 10)];
     const asked: (number | undefined)[] = [];
-    const got = await pullAll(async (before: number | undefined) => { asked.push(before); return all.filter((r) => before === undefined || r.createdAt < before).slice(0, 3); }, 3);
+    const got = await pullAll(async (before: number | undefined) => {
+      asked.push(before);
+      return all.filter((r) => before === undefined || r.createdAt < before).slice(0, 3);
+    }, 3);
     expect(got.map((r: { id: string }) => r.id)).toEqual(["f", "e", "d", "c", "b", "a"]);
     expect(asked).toEqual([undefined, 41, 21]);
   });
@@ -84,30 +113,59 @@ it("scrub cuts the token out of a message", () => {
 
 describe("the script, against a stand-in for Convex's HTTP API", () => {
   const TOKEN = "tok_test_0123456789abcdef";
-  let server: Server, base = "", stored = [row("b", 2), row("a", 1)];
+  let server: Server,
+    base = "",
+    stored = [row("b", 2), row("a", 1)];
   const bodies: { path: string; args: { token: string }; format: string }[] = [];
   beforeAll(async () => {
     server = createServer((req, res) => {
       let raw = "";
-      req.on("data", (c) => { raw += c; });
+      req.on("data", (c) => {
+        raw += c;
+      });
       req.on("end", () => {
-        const body = JSON.parse(raw); bodies.push(body);
+        const body = JSON.parse(raw);
+        bodies.push(body);
         res.setHeader("content-type", "application/json");
-        if (req.url !== "/api/query" || body.path !== "requests:list") { res.statusCode = 404; return res.end("{}"); }
+        if (req.url !== "/api/query" || body.path !== "requests:list") {
+          res.statusCode = 404;
+          return res.end("{}");
+        }
         // What Convex answers when the function throws ConvexError("forbidden").
-        if (body.args.token !== TOKEN) return res.end(JSON.stringify({ status: "error", errorMessage: "Uncaught ConvexError: forbidden", errorData: "forbidden" }));
+        if (body.args.token !== TOKEN)
+          return res.end(
+            JSON.stringify({
+              status: "error",
+              errorMessage: "Uncaught ConvexError: forbidden",
+              errorData: "forbidden",
+            }),
+          );
         res.end(JSON.stringify({ status: "success", value: stored }));
       });
     });
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   });
-  afterAll(() => new Promise<void>((r) => { server.close(() => r()); }));
+  afterAll(
+    () =>
+      new Promise<void>((r) => {
+        server.close(() => r());
+      }),
+  );
   // The child sees only the variables a case names, whatever this shell has set.
-  const { PRIORS_REQUESTS_TOKEN: _t, PRIORS_CONVEX_URL: _u, NEXT_PUBLIC_CONVEX_URL: _n, ...clean } = process.env; void _t; void _u; void _n;
-  const run = (args: string[], env: Record<string, string>) => new Promise<{ code: number; stdout: string; stderr: string }>((resolve) => {
-    execFile(process.execPath, [path.resolve(__dirname, "pull-requests.mjs"), ...args], { env: { ...clean, ...env }, encoding: "utf8" }, (error, stdout, stderr) => resolve({ code: error ? Number(error.code ?? 1) : 0, stdout, stderr }));
-  });
+  const { PRIORS_REQUESTS_TOKEN: _t, PRIORS_CONVEX_URL: _u, NEXT_PUBLIC_CONVEX_URL: _n, ...clean } = process.env;
+  void _t;
+  void _u;
+  void _n;
+  const run = (args: string[], env: Record<string, string>) =>
+    new Promise<{ code: number; stdout: string; stderr: string }>((resolve) => {
+      execFile(
+        process.execPath,
+        [path.resolve(__dirname, "pull-requests.mjs"), ...args],
+        { env: { ...clean, ...env }, encoding: "utf8" },
+        (error, stdout, stderr) => resolve({ code: error ? Number(error.code ?? 1) : 0, stdout, stderr }),
+      );
+    });
 
   it("writes the list, creates the directory, and counts what is new on the next run", async () => {
     const out = path.join(mkdtempSync(path.join(tmpdir(), "priors-requests-")), "nested", "dir", "requests.json");
