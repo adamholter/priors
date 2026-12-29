@@ -1,11 +1,6 @@
 "use client";
-import { planResetsProps, usePlanResetsOn, withResetsPref } from "@/lib/plan-resets-pref";
-import {
-  planPicker,
-  useAdjustedSnapshot,
-  useSubscriptionPlansPref,
-  withPlansPref,
-} from "@/lib/subscription-plans-pref";
+import { usePlanResetsOn, withResetsPref } from "@/lib/plan-resets-pref";
+import { useAdjustedSnapshot, useSubscriptionPlansPref, withPlansPref } from "@/lib/subscription-plans-pref";
 import {
   startTransition,
   useCallback,
@@ -20,7 +15,7 @@ import { AskPageRemote } from "./ask/AskPageRemote";
 import { SharedChart } from "./SharedChart";
 import { track } from "@/lib/analytics";
 import { everyVersion } from "@/lib/model-lineage";
-import { HighlightContext, type HighlightModel } from "./chart/highlight";
+import { HighlightContext } from "./chart/highlight";
 import { STAR_CAP } from "./chart/star-menu";
 import type { Snapshot } from "@/data/types";
 import { builderInputs, defaultScoreCache } from "./builder-score";
@@ -28,8 +23,6 @@ import {
   chartVariantMode,
   computeIndex,
   DATA_PAGE_VIEW,
-  DEFAULT_EFFORTS,
-  EFFORT_CHOICES,
   filterEfforts,
   rankingRows as rankingRowsOf,
   type IndexConfig,
@@ -45,7 +38,6 @@ import { compositeParts } from "@/data/aa-index";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { IconX } from "@tabler/icons-react";
-import { hiddenIds, toggleVisibility, SHOW_ALL, type Vis } from "@/lib/model-visibility";
 import { WeightsPanel } from "./WeightsPanel";
 import { Rankings } from "./Rankings";
 import { ParetoChart } from "./chart/ParetoChart";
@@ -57,7 +49,7 @@ import { MixDrawer, useMixComparison } from "./MixDrawer";
 import { ChartTabs } from "./ChartTabs";
 import { ChartSkeleton } from "./chart/ChartSkeleton";
 import "./builder.css";
-import { useScatterView } from "./chart/ScoreScatter";
+import { useScatterView } from "./chart/scatter/view";
 import { SiteFooter } from "./SiteFooter";
 import { SiteHeader } from "./SiteHeader";
 import { MixMenu } from "./MixMenu";
@@ -66,7 +58,7 @@ import { usePageMixes } from "./use-page-mixes";
 import { openCopyOf, openedFromPage, tabPageKey } from "@/lib/page-mixes";
 import { SourceLine } from "./SourceLine";
 import { derivedMixName, renamed, withHonestAA } from "@/lib/mix-name";
-import { FEATURED_EFFORTS_KEY, healFeatured, indexNotes, mixEfforts } from "@/lib/mix-efforts";
+import { FEATURED_EFFORTS_KEY, healFeatured, mixEfforts } from "@/lib/mix-efforts";
 import { leadersLeftOut, withLeaders } from "@/lib/leaders";
 import {
   REFERENCE_ID,
@@ -81,15 +73,16 @@ import {
 import { CalculationSettings } from "./CalculationSettings";
 import { indexScoreAxis, ScoreAxisContext } from "./chart/score-axis";
 import { ChartSettings } from "./chart/ChartSettings";
+import { indexChartSettings, type EditIndex } from "./chart/index-chart-settings";
+import { pickerModels } from "./chart/picker-models";
 import { HeaderAuth } from "./HeaderAuth";
 import { mergeImports } from "@/lib/import-merge";
 import type { ImportPayload } from "@/lib/import";
 import { SourceStatus } from "./SourceStatus";
-import { effectiveBasis, planReadingSettings } from "@/data/subscription";
-import { costDescription, hasSubscriptionPrices, taskMetricOptions } from "@/data/task-metrics";
+import { effectiveBasis } from "@/data/subscription";
+import { costDescription, hasSubscriptionPrices } from "@/data/task-metrics";
 import { formulaInputs } from "@/lib/metrics";
-import { speedTierSettings, withSpeedTiers } from "@/data/speed-tiers";
-import { freeTierSettings } from "@/data/free-tier";
+import { withSpeedTiers } from "@/data/speed-tiers";
 import { threeDUrl } from "@/lib/compare-ref";
 import { useTripleD } from "@/lib/use-triple-d";
 import { useUndoable } from "@/lib/undoable";
@@ -112,7 +105,7 @@ const scoreStrengths = defaultScoreCache((snapshot: Snapshot, config: IndexConfi
 });
 const restorableOwn = (list: IndexConfig[] | null) => list && restorable(list);
 
-/** Everything the data page does apart from where it puts things: the open mixes, what they rank and every control's handler. The design labs (`src/lab/data`) lay it out differently. */
+/** Everything the data page does apart from where it puts things: the open mixes, what they rank and every control's handler. */
 export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   // Benchmarks imported in this browser (via /import without an account) are merged client-side.
   const [local] = useState<ImportPayload[]>(() => {
@@ -235,102 +228,53 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
       config,
     };
   }, [snapshot, scoring, resetsOn, plansPref, cacheDefault]);
-  // Settings-gear model picker: ranked models first (rank order), then the rest
-  // of the candidate pool, then any excluded ids resolved from the catalog so
-  // they can be re-checked.
   const labColor = useLabColor();
   const basePalette = useChartPalette(),
     size = useBuilderSize();
   const palette = useMemo(() => ({ ...basePalette, size }), [basePalette, size]);
-  const pickerModels = useMemo(() => {
-    const col = new Map(snapshot.labs.map((l) => [l.id, labColor(l.id, l.color)])),
-      labName = new Map(snapshot.labs.map((l) => [l.id, l.name]));
-    const seen = new Map<string, HighlightModel>();
-    const add = (id: string) => {
-      if (!seen.has(id)) {
-        const m = snapshot.models.find((x) => x.id === id);
-        if (m)
-          seen.set(id, {
-            id,
-            name: m.name,
-            color: col.get(m.labId),
-            open: m.openWeights,
-            lab: labName.get(m.labId),
-            labId: m.labId,
-          });
-      }
-    };
-    for (const r of result.ranked)
-      if (!seen.has(r.model.id))
-        seen.set(r.model.id, {
-          id: r.model.id,
-          name: r.model.name,
-          color: col.get(r.model.labId),
-          open: r.model.openWeights,
-          lab: labName.get(r.model.labId),
-          labId: r.model.labId,
-        });
-    for (const id of result.candidateModelIds) add(id);
-    for (const id of active.excludeModels ?? []) add(id);
-    return [...seen.values()];
-  }, [result, active.excludeModels, snapshot, labColor]);
+  const models = useMemo(
+    () => pickerModels(snapshot, result, active.excludeModels, (lab) => labColor(lab.id, lab.color)),
+    [result, active.excludeModels, snapshot, labColor],
+  );
   // The first of them are the ranked models, in rank order: the star picker lists those (plus anything starred), not the older versions after them.
   const rankedCount = useMemo(() => new Set(result.ranked.map((r) => r.model.id)).size, [result.ranked]);
-  const pickerIds = useMemo(() => pickerModels.map((m) => m.id), [pickerModels]);
-  const excludedIds = useMemo(
-    () => hiddenIds(active, pickerIds, result.autoHidden),
-    [active, pickerIds, result.autoHidden],
-  );
+  const pickerIds = useMemo(() => models.map((m) => m.id), [models]);
   // The index on screen, not `activeId`: a mix restored from this browser comes back with new ids ("i0"), and `active` falls back to the
   // first one. Matching `activeId` then changed nothing, so a ticked box sprang back as soon as the charts redrew.
   const shownId = active.id;
-  const setVisibility = useCallback(
-    (vis: Vis) =>
-      startTransition(() => setIndices((list) => list.map((i) => (i.id === shownId ? { ...i, ...vis } : i)))),
-    [shownId, setIndices],
-  );
-  const toggleModel = useCallback(
-    (id: string) =>
-      startTransition(() =>
-        setIndices((list) =>
-          list.map((i) => {
-            if (i.id !== shownId) return i;
-            return { ...i, ...toggleVisibility(i, id, pickerIds, result.autoHidden) };
-          }),
-        ),
+  // The one way a ranking changes in place, so a name nobody typed always says what is under it.
+  const change = useCallback(
+    (id: string, to: (now: IndexConfig) => IndexConfig) =>
+      setIndices((list) =>
+        list.map((now) => {
+          if (now.id !== id) return now;
+          const names = list.map((i) => i.name);
+          return renamed(snapshot, now, mixEfforts(now, to(now)), names);
+        }),
       ),
-    [shownId, setIndices, pickerIds, result.autoHidden],
+    [setIndices, snapshot],
   );
-  // A chart's "Hide model" (and its Undo) sets the same list the model picker does.
-  const setModelHidden = useCallback(
-    (id: string, hide: boolean) =>
-      startTransition(() =>
-        setIndices((list) =>
-          list.map((i) =>
-            i.id !== shownId || hiddenIds(i, pickerIds, result.autoHidden).has(id) === hide
-              ? i
-              : { ...i, ...toggleVisibility(i, id, pickerIds, result.autoHidden) },
-          ),
-        ),
-      ),
-    [shownId, setIndices, pickerIds, result.autoHidden],
+  const update = useCallback((next: IndexConfig) => change(next.id, () => next), [change]);
+  const edit = useCallback<EditIndex>((to) => change(shownId, (now) => ({ ...now, ...to(now) })), [change, shownId]);
+  const settings = useMemo(
+    () =>
+      indexChartSettings({
+        snapshot,
+        config: active,
+        result,
+        models,
+        edit,
+        editModels: (to) => startTransition(() => edit(to)),
+        plansPref,
+        resetsOn,
+      }),
+    [snapshot, active, result, models, edit, plansPref, resetsOn],
   );
-  // Legacy allowlists are converted when the user changes model visibility.
   // Back to the default view (top scores and cost frontier) after "Show all"; any other choice of models stays the visitor's.
   const defaultModels =
     active.excludeModels?.length === 0 && active.onlyModels === undefined
-      ? () => setVisibility({ excludeModels: undefined, onlyModels: undefined })
+      ? () => startTransition(() => edit(() => ({ excludeModels: undefined, onlyModels: undefined })))
       : undefined;
-  const modelPicker = {
-    indexNotes: () => indexNotes(result, snapshot.benchmarks),
-    models: pickerModels,
-    excluded: excludedIds,
-    onToggleModel: toggleModel,
-    onShowAllModels: () => setVisibility(SHOW_ALL),
-    onHideAllModels: () => setVisibility({ excludeModels: pickerIds, onlyModels: undefined }),
-    onShowOnly: (ids: string[]) =>
-      setVisibility({ excludeModels: pickerIds.filter((id) => !ids.includes(id)), onlyModels: undefined }),
-  };
   const [paretoView, setParetoView] = useScatterView("pareto");
   const topNames = useMemo(() => [...new Set(rankingRows.map((r) => r.model.name))].slice(0, 3), [rankingRows]);
   // After a few real edits, one gentle hint beside Share. Never a pop-up, never twice.
@@ -392,12 +336,6 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [undoEdit]);
-  const effortProps = {
-    efforts: {
-      value: active.efforts ?? DEFAULT_EFFORTS,
-      onChange: (efforts: string[]) => update({ ...active, efforts }),
-    },
-  };
   const metricRanked = useMemo(() => filterEfforts(result.ranked, active.efforts), [result.ranked, active.efforts]);
   const metricEstimated = useMemo(
     () => filterEfforts(result.estimated, active.efforts),
@@ -412,12 +350,6 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
     () => withSpeedTiers(metricRanked, snapshot, active.speedTiers, tierPlans, { chart: "speed" }),
     [metricRanked, snapshot, active.speedTiers, tierPlans],
   );
-  const speedTiers = speedTierSettings(snapshot, active.speedTiers, (next) => update({ ...active, speedTiers: next }));
-  const releaseProps = {
-    releasedAfter: active.releasedAfter,
-    onChangeReleased: (v: string) => update({ ...active, releasedAfter: v }),
-  };
-
   // write URL (debounced) when indices change
   const t = useRef<number | null>(null);
   useEffect(() => {
@@ -453,23 +385,6 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
     };
   }, [indices, active, plain]);
 
-  // The one way a ranking changes in place, so a name nobody typed always says what is under it.
-  const update = useCallback(
-    (c: IndexConfig) =>
-      setIndices((list) =>
-        list.map((i) =>
-          i.id === c.id
-            ? renamed(
-                snapshot,
-                i,
-                mixEfforts(i, c),
-                list.map((x) => x.name),
-              )
-            : i,
-        ),
-      ),
-    [setIndices, snapshot],
-  );
   /** Puts a new ranking beside the open one, which stays as it is. */
   const openBeside = (c: IndexConfig) => {
     const id = `i${Date.now().toString(36)}`,
@@ -491,14 +406,14 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   const highlightState = useMemo(
     () => ({
       items: active.highlight ?? [],
-      set: (h: string[]) => update({ ...active, highlight: h.length ? h.slice(0, STAR_CAP) : undefined }),
-      models: pickerModels,
+      set: (h: string[]) => edit(() => ({ highlight: h.length ? h.slice(0, STAR_CAP) : undefined })),
+      models,
       ranked: rankedCount,
       linkIndices: [active, ...indices.filter((i) => i.id !== active.id)],
       curated: active.excludeModels !== undefined || active.onlyModels !== undefined,
-      setModelHidden,
+      setModelHidden: settings.setModelHidden,
     }),
-    [active, indices, update, pickerModels, rankedCount, setModelHidden],
+    [active, indices, edit, models, rankedCount, settings],
   );
   // New mix copies the index you are viewing (weights, filters, highlights), so a variation never starts from a blank mix. It is named for what it holds.
   const add = () => {
@@ -579,6 +494,8 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
     active,
     scoring,
     update,
+    edit,
+    settings,
     defaultModels,
     undoEdit,
     canUndo,
@@ -595,24 +512,16 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
     pristine,
     strengths,
     palette,
-    pickerModels,
-    modelPicker,
     paretoView,
     setParetoView,
     topNames,
     pickerIds,
     shareHint,
     setShareHint,
-    effortProps,
     metricRanked,
     metricEstimated,
     costRanked,
     speedRanked,
-    speedTiers,
-    tierPlans,
-    releaseProps,
-    resetsOn,
-    plansPref,
     phone,
     fresh,
     scoreAxis,
@@ -638,7 +547,7 @@ export type ChartsModel = Pick<
   BuilderModel,
   | "snapshot"
   | "active"
-  | "update"
+  | "edit"
   | "result"
   | "versions"
   | "metricRanked"
@@ -648,12 +557,7 @@ export type ChartsModel = Pick<
   | "paretoMode"
   | "paretoView"
   | "setParetoView"
-  | "speedTiers"
-  | "releaseProps"
-  | "effortProps"
-  | "modelPicker"
-  | "plansPref"
-  | "resetsOn"
+  | "settings"
 > & { scoring?: IndexConfig; strengths?: BuilderModel["strengths"] };
 
 /** The header, the phone's bar, the footer and everything that floats, around a layout of the data page. */
@@ -687,7 +591,7 @@ export function BuilderFrame({ b, className, children }: { b: BuilderModel; clas
         </HighlightContext.Provider>
         <SharedChart
           highlight={active.highlight}
-          onHighlight={(items) => update({ ...active, highlight: items.length ? items : undefined })}
+          onHighlight={(items) => b.edit(() => ({ highlight: items.length ? items : undefined }))}
         />
         <AskPageRemote
           config={active}
@@ -738,26 +642,7 @@ export function MixTitle({ b, className = "text-[26px] leading-tight" }: { b: Bu
 
 /** The leaderboard's own settings. `columns` off leaves the cost and time switch out, for a layout that always shows them. */
 export function RankingSettings({ b, columns = true }: { b: BuilderModel; columns?: boolean }) {
-  const { active, update } = b;
-  return (
-    <ChartSettings
-      label="Ranking"
-      taskColumns={
-        columns
-          ? { value: !!active.taskColumns, onChange: (on) => update({ ...active, taskColumns: on || undefined }) }
-          : undefined
-      }
-      efforts={{
-        value: active.rankingEfforts ?? [...EFFORT_CHOICES],
-        onChange: (rankingEfforts) => update({ ...active, rankingEfforts }),
-        withMode: true,
-      }}
-      mode={b.rankingMode}
-      onChange={(rankingVariants) => update({ ...active, rankingVariants })}
-      {...b.releaseProps}
-      {...b.modelPicker}
-    />
-  );
+  return <ChartSettings {...b.settings.ranking(columns)} />;
 }
 
 /** Where a leaderboard row goes: the model's page. */
@@ -814,8 +699,7 @@ export function CostChart({
   height?: number;
   titleClass?: string;
 }) {
-  const { snapshot, active, update, result, costRanked, paretoMode, paretoView, setParetoView, plansPref, resetsOn } =
-    b;
+  const { snapshot, active, result, costRanked, paretoMode, paretoView, setParetoView } = b;
   return (
     <ParetoChart
       everyVersion={b.versions}
@@ -840,41 +724,7 @@ export function CostChart({
         </h2>
       }
       actions={(barModels) => (
-        <ChartSettings
-          anchor="cost"
-          defaultScale="log"
-          dataSource={{
-            value: result.costSource,
-            options: () => taskMetricOptions(snapshot, "cost"),
-            onChange: (costSource) => update({ ...active, costSource }),
-          }}
-          pricing={() => ({
-            freeTiers: freeTierSettings(snapshot, active.freeTiers, (freeTiers) => update({ ...active, freeTiers })),
-            planReading: planReadingSettings(snapshot, active.planReading, (planReading) =>
-              update({ ...active, planReading }),
-            ),
-            costBasis: hasSubscriptionPrices(snapshot)
-              ? {
-                  value: effectiveBasis(active.costBasis),
-                  onChange: (basis) => update({ ...active, costBasis: basis === "subscription" ? undefined : basis }),
-                }
-              : undefined,
-            planResets: planResetsProps(snapshot, active, resetsOn, (p) => update({ ...active, ...p })),
-            subscriptionPlans: planPicker(snapshot, active, plansPref, (subscriptionPlans) =>
-              update({ ...active, subscriptionPlans }),
-            ),
-          })}
-          speedTiers={b.speedTiers}
-          label="Pareto"
-          mode={paretoMode}
-          onChange={(paretoVariants) => update({ ...active, paretoVariants })}
-          view={paretoView}
-          onView={setParetoView}
-          {...b.releaseProps}
-          {...b.effortProps}
-          {...b.modelPicker}
-          {...(barModels ?? {})}
-        />
+        <ChartSettings {...b.settings.cost(barModels, { view: paretoView, onView: setParetoView })} />
       )}
     />
   );
@@ -981,8 +831,8 @@ export function MixEditor({
 function LeadersLeftOut({ b }: { b: BuilderModel }) {
   const { snapshot, result, active } = b;
   const left = useMemo(
-    () => leadersLeftOut(snapshot, result, b.modelPicker.excluded),
-    [snapshot, result, b.modelPicker.excluded],
+    () => leadersLeftOut(snapshot, result, b.settings.excluded),
+    [snapshot, result, b.settings.excluded],
   );
   if (!left.length) return null;
   const names = left.slice(0, left.length > 3 ? 2 : 3).map((m) => m.name),
@@ -1018,7 +868,7 @@ function NearFrontier({ b }: { b: BuilderModel }) {
         <button
           type="button"
           className="hit underline underline-offset-2 hover:text-ink"
-          onClick={b.modelPicker.onShowAllModels}
+          onClick={b.settings.chart.onShowAllModels}
         >
           Show all {shown + hidden}
         </button>

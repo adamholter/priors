@@ -263,9 +263,7 @@ export function tokenPrice(
 const FORMER_PLAN_NAMES: Record<string, string> = { "Claude Max 20x": "Claude Ultra" };
 export const currentPlanName = (plan: string) => FORMER_PLAN_NAMES[plan] ?? planDisplayName(plan);
 
-export function subscriptionPlanOptions(
-  snapshot: Snapshot,
-): {
+export function subscriptionPlanOptions(snapshot: Snapshot): {
   labId: string;
   plans: { plan: string; feeUsd?: number; models: number }[];
   median: { plan: string; models: number }[];

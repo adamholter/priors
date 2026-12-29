@@ -32,7 +32,7 @@ if (write) {
   const body = ids.map((id) => `  ${JSON.stringify(id)}: ${JSON.stringify(sizes[id])},`).join("\n");
   const next = src.replace(
     /(\/\/ GENERATED-START[^\n]*\n)[\s\S]*?(\/\/ GENERATED-END)/,
-    `$1const RESEARCHED: Record<string, BenchmarkSize> = {\n${body}\n};\n$2`,
+    `$1// prettier-ignore\nconst RESEARCHED: Record<string, BenchmarkSize> = {\n${body}\n};\n$2`,
   );
   writeFileSync(file, next);
 }
