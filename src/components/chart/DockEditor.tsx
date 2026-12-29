@@ -49,7 +49,7 @@ import { measure, useLogos } from "./poster-parts";
 import { scaledLayout } from "./scaled-layout";
 import { ZoomedPlot } from "./zoomed-plot";
 import type { LabelPlace, ScatterView } from "./scatter-option";
-import type { ChartGeometry } from "./ScoreScatter";
+import type { ChartGeometry } from "./scatter/use-guides";
 import type { EditorProps } from "./ExportEditor";
 import "./dock-editor.css";
 
@@ -199,8 +199,9 @@ export default function DockEditor({
     raw = doc.title.trim() || name;
   const layout = useMemo(
     () => (text != null ? scaledLayout(doc.w, doc.h, text, raw, (line, size) => measure(line, size, SERIF)) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [doc.w, doc.h, text, raw, fonts],
-  ); // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const place: ImagePlace = layout
     ? { ...layout.place, tx: doc.place.tx, ty: doc.place.ty, fx: doc.place.fx, fy: doc.place.fy }
     : doc.place;

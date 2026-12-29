@@ -12,7 +12,7 @@ import { renderSiteCard } from "@/lib/og-pages";
 import { profileCardLook } from "@/lib/og-chart";
 import { defaultScoreMix } from "@/onboarding/defaults";
 import { resolveProfileChart } from "@/lib/profile-chart";
-import type { Profile } from "@/components/page/IndexPage";
+import type { Profile } from "@/components/page/profile";
 import { readChartHidden } from "@/components/chart/chart-visibility";
 import { chartFromLink } from "@/agent/link-chart";
 import { cardPalette, linkFrame, renderAnswerChartPng } from "@/lib/og-chart";

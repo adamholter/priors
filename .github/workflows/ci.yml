@@ -38,7 +38,7 @@ jobs:
           restore-keys: eslint-${{ hashFiles('package-lock.json', 'eslint.config.*', 'tsconfig.json', 'next.config.ts') }}-${{ steps.pages.outputs.hash }}-
       - run: npx next typegen
       # tsc-rs is what `npm run ci` type-checks with (a Rust port, ~20x faster); the reference compiler stays the backstop here.
-      - run: node scripts/ops/parallel.mjs check:types check:lint check:types:tsc
+      - run: node scripts/ops/parallel.mjs check:types check:lint check:format check:types:tsc
   # Two runners, each with its own build and half of the browser checks (E2E_GROUP in scripts/verify/e2e.mjs).
   e2e:
     strategy:

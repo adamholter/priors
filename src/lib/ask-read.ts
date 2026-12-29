@@ -13,7 +13,7 @@ import {
   type SearchModel,
   type Span,
 } from "./search-needs";
-import { searchNames, siteQuery, withinOneEdit } from "./site-search";
+import { siteQuery, withinOneEdit } from "./site-search";
 
 /**
  * What the bar does with a query, decided here on every keystroke and without a model: rank the models that fit ("fastest above 50"), hold
@@ -356,4 +356,3 @@ export function readAsk(query: string, c: Catalog, now = Date.now()): Read {
 
 /** What the name search should look for: the query with its slips put right. */
 export const repaired = (query: string, c: Catalog) => repair(query, c).text;
-export { searchNames };

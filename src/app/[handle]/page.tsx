@@ -8,7 +8,7 @@ import type { Metadata } from "next";
 import { api } from "../../../convex/_generated/api";
 import { loadSnapshot } from "@/data/load";
 import { mergeImports } from "@/lib/import";
-import type { Profile } from "@/components/page/IndexPage";
+import type { Profile } from "@/components/page/profile";
 import { ProfileLoader } from "@/components/page/ProfileLoader";
 import { JsonLd } from "@/components/JsonLd";
 import { PageTransition } from "@/components/PageTransition";

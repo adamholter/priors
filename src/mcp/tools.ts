@@ -153,16 +153,14 @@ function excludedOut(s: Snapshot, res: IndexResult, limit = 25) {
   );
   return {
     count: list.length,
-    models: list
-      .slice(0, limit)
-      .map((e) => ({
-        model: e.model.name,
-        modelId: e.model.id,
-        effort: e.variant.effort,
-        reason: e.reason === "required" ? "missing a required benchmark" : "too little measured data",
-        measuredPct: Math.round(e.measuredShare * 100),
-        missing: e.missing.map((id) => names.get(id) ?? id),
-      })),
+    models: list.slice(0, limit).map((e) => ({
+      model: e.model.name,
+      modelId: e.model.id,
+      effort: e.variant.effort,
+      reason: e.reason === "required" ? "missing a required benchmark" : "too little measured data",
+      measuredPct: Math.round(e.measuredShare * 100),
+      missing: e.missing.map((id) => names.get(id) ?? id),
+    })),
   };
 }
 
@@ -309,22 +307,20 @@ const readTools: Tool[] = [
       const limit = cap(a.limit, 80, 400);
       return {
         total: list.length,
-        benchmarks: list
-          .slice(0, limit)
-          .map(({ b }) => ({
-            id: b.id,
-            name: b.name,
-            shortName: b.shortName,
-            category: b.category,
-            categories: categoriesOf(b),
-            unit: b.unit,
-            higherIsBetter: b.higherIsBetter,
-            measurements: rows.get(b.id),
-            models: models.get(b.id)!.size,
-            lastUpdated: b.lastUpdated ?? null,
-            url: b.url,
-            description: b.description,
-          })),
+        benchmarks: list.slice(0, limit).map(({ b }) => ({
+          id: b.id,
+          name: b.name,
+          shortName: b.shortName,
+          category: b.category,
+          categories: categoriesOf(b),
+          unit: b.unit,
+          higherIsBetter: b.higherIsBetter,
+          measurements: rows.get(b.id),
+          models: models.get(b.id)!.size,
+          lastUpdated: b.lastUpdated ?? null,
+          url: b.url,
+          description: b.description,
+        })),
       };
     },
   },
@@ -408,18 +404,16 @@ const readTools: Tool[] = [
         .sort((x, y) => (y.releaseDate ?? "").localeCompare(x.releaseDate ?? ""));
       return {
         total: list.length,
-        models: list
-          .slice(0, cap(a.limit, 100, 500))
-          .map((m) => ({
-            id: m.id,
-            name: m.name,
-            lab: labName(s, m.labId),
-            released: m.releaseDate ?? null,
-            openWeights: m.openWeights ?? null,
-            paramsB: m.paramsB ?? null,
-            paramsNote: m.paramsNote ?? null,
-            efforts: [...new Set(s.variants.filter((v) => v.modelId === m.id).map((v) => v.effort))],
-          })),
+        models: list.slice(0, cap(a.limit, 100, 500)).map((m) => ({
+          id: m.id,
+          name: m.name,
+          lab: labName(s, m.labId),
+          released: m.releaseDate ?? null,
+          openWeights: m.openWeights ?? null,
+          paramsB: m.paramsB ?? null,
+          paramsNote: m.paramsNote ?? null,
+          efforts: [...new Set(s.variants.filter((v) => v.modelId === m.id).map((v) => v.effort))],
+        })),
       };
     },
   },
@@ -655,10 +649,7 @@ const readTools: Tool[] = [
       "Shareable mypriors.com links for an index: the builder, the share-card image, and chart cards for cost, time and speed. Also the encoded `i=` string.",
     inputSchema: withIndex({}),
     async run(a, env) {
-      const { config } = await resolveIndex(a.index),
-        { id: _id, highlight: _h, ...cfg } = config;
-      void _id;
-      void _h;
+      const { config } = await resolveIndex(a.index);
       const q = prettyQuery(encodeIndices([config]));
       const charts = [
         "cost",
