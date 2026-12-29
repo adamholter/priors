@@ -1,11 +1,26 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { EXAMPLE_THEME, THEME_FONT_NAMES, THEME_FONTS, compileTheme, inlinePreset, parseTheme, parseThemeText, signaturePreset, themeId, themePrompt } from "./custom-theme";
+import {
+  EXAMPLE_THEME,
+  THEME_FONT_NAMES,
+  THEME_FONTS,
+  compileTheme,
+  inlinePreset,
+  parseTheme,
+  parseThemeText,
+  signaturePreset,
+  themeId,
+  themePrompt,
+} from "./custom-theme";
 import { pickerThemeOf, presetOf, presetStyle, resolvePreset, themeById } from "./page-presets";
 import { paletteFor } from "@/components/chart/theme";
 
-const parsed = (v: unknown) => { const r = parseTheme(v); if (!r.ok) throw new Error(r.errors.join("; ")); return r; };
+const parsed = (v: unknown) => {
+  const r = parseTheme(v);
+  if (!r.ok) throw new Error(r.errors.join("; "));
+  return r;
+};
 
 describe("custom themes", () => {
   it("accepts the example theme, which is also what the agent prompt shows", () => {
@@ -29,7 +44,9 @@ describe("custom themes", () => {
     }
     const font = parseTheme({ ...EXAMPLE_THEME, fonts: { sans: "Papyrus'; } body { display:none" } });
     expect(!font.ok && font.errors.join(" ")).toContain("fonts.sans");
-    expect(parseTheme({ ...EXAMPLE_THEME, light: { ...EXAMPLE_THEME.light, labs: { "bad id;": "#111111" } } }).ok).toBe(false);
+    expect(parseTheme({ ...EXAMPLE_THEME, light: { ...EXAMPLE_THEME.light, labs: { "bad id;": "#111111" } } }).ok).toBe(
+      false,
+    );
   });
 
   it("checks modes and readability: a dark light mode, a light dark mode, unreadable text", () => {
@@ -44,7 +61,8 @@ describe("custom themes", () => {
     expect(parseTheme({ ...EXAMPLE_THEME, priorsTheme: 2 }).ok).toBe(false);
     expect(parseTheme({ ...EXAMPLE_THEME, name: "" }).ok).toBe(false);
     expect(parseTheme({ priorsTheme: 1, name: "x" }).ok).toBe(false);
-    const noInk: Record<string, unknown> = { ...EXAMPLE_THEME.light }; delete noInk.ink;
+    const noInk: Record<string, unknown> = { ...EXAMPLE_THEME.light };
+    delete noInk.ink;
     const r = parseTheme({ ...EXAMPLE_THEME, light: noInk });
     expect(!r.ok && r.errors.join(" ")).toContain('"light.ink" is required');
   });
@@ -58,25 +76,31 @@ describe("custom themes", () => {
 
   it("compiles to presets that behave like any theme: pair, fonts, lab colors, chart style, card fonts", () => {
     const [light, dark] = compileTheme(parsed(EXAMPLE_THEME).theme);
-    expect(light.dark).toBe(false); expect(dark.dark).toBe(true);
-    expect(light.pair).toBe(dark.id); expect(dark.pair).toBe(light.id);
+    expect(light.dark).toBe(false);
+    expect(dark.dark).toBe(true);
+    expect(light.pair).toBe(dark.id);
+    expect(dark.pair).toBe(light.id);
     expect(light.library && light.family).toBe("classic");
     expect(light.labColors?.anthropic).toBe(EXAMPLE_THEME.light!.labs!.anthropic);
     expect(paletteFor(dark).labColors?.anthropic).toBe(EXAMPLE_THEME.dark!.labs!.anthropic);
     expect(paletteFor(dark).style?.frontierColor).toBe("#5CC0EC");
     expect(light.fonts?.sans).toContain("Inter");
-    for (const f of light.cardFonts ?? []) expect(existsSync(path.join(process.cwd(), "src/lib/og-fonts", f)), f).toBe(true);
+    for (const f of light.cardFonts ?? [])
+      expect(existsSync(path.join(process.cwd(), "src/lib/og-fonts", f)), f).toBe(true);
     const vars = presetStyle(light);
     expect(vars["--bone"]).toBe("#F5F8FA");
     expect(Object.values(vars).join(" ")).not.toMatch(/[;{}]/);
   });
 
   it("travels in its own id: the id resolves everywhere a theme id does, in both modes", () => {
-    const t = parsed(EXAMPLE_THEME).theme, id = themeId(t);
+    const t = parsed(EXAMPLE_THEME).theme,
+      id = themeId(t);
     expect(id.startsWith("u.")).toBe(true);
     expect(/^[A-Za-z0-9._-]+$/.test(id)).toBe(true);
-    const light = themeById(id)!, dark = themeById(`${id}.d`)!;
-    expect(light.name).toBe("Harbor"); expect(dark.name).toBe("Harbor Dark");
+    const light = themeById(id)!,
+      dark = themeById(`${id}.d`)!;
+    expect(light.name).toBe("Harbor");
+    expect(dark.name).toBe("Harbor Dark");
     expect(presetOf({ preset: id })).toBe(light);
     expect(resolvePreset({ preset: id }, true)).toBe(dark);
     expect(resolvePreset({ preset: id, mode: "fixed" }, true)).toBe(light);
@@ -85,24 +109,34 @@ describe("custom themes", () => {
   });
 
   it("a one-mode theme forces that mode; a malformed or tampered id is just not a theme", () => {
-    const t = parsed({ ...EXAMPLE_THEME, light: undefined }).theme, id = themeId(t), p = themeById(id)!;
-    expect(p.dark).toBe(true); expect(p.pair).toBeUndefined();
+    const t = parsed({ ...EXAMPLE_THEME, light: undefined }).theme,
+      id = themeId(t),
+      p = themeById(id)!;
+    expect(p.dark).toBe(true);
+    expect(p.pair).toBeUndefined();
     expect(themeById(`${id}.d`)).toBeUndefined();
     expect(inlinePreset("u.not-base64!!")).toBeUndefined();
     expect(inlinePreset("u.")).toBeUndefined();
-    const evil = "u." + Buffer.from(JSON.stringify({ ...EXAMPLE_THEME, light: { ...EXAMPLE_THEME.light, bg: "red; x: y" } })).toString("base64url");
+    const evil =
+      "u." +
+      Buffer.from(JSON.stringify({ ...EXAMPLE_THEME, light: { ...EXAMPLE_THEME.light, bg: "red; x: y" } })).toString(
+        "base64url",
+      );
     expect(themeById(evil)).toBeUndefined();
     expect(presetOf({ preset: evil }).id).toBe("bone");
   });
 
   it("offers only fonts the site bundles, and the prompt lists them all", () => {
-    for (const n of THEME_FONT_NAMES) for (const f of THEME_FONTS[n].ttf) expect(existsSync(path.join(process.cwd(), "src/lib/og-fonts", f)), f).toBe(true);
+    for (const n of THEME_FONT_NAMES)
+      for (const f of THEME_FONTS[n].ttf)
+        expect(existsSync(path.join(process.cwd(), "src/lib/og-fonts", f)), f).toBe(true);
     const prompt = themePrompt();
     for (const n of THEME_FONT_NAMES) expect(prompt).toContain(n);
   });
 
   it("every skill file the main one points at exists, and its description stays short", () => {
-    const dir = path.join(process.cwd(), "public/skill"), main = readFileSync(path.join(dir, "SKILL.md"), "utf8");
+    const dir = path.join(process.cwd(), "public/skill"),
+      main = readFileSync(path.join(dir, "SKILL.md"), "utf8");
     const linked = [...main.matchAll(/https:\/\/mypriors\.com\/skill\/([a-z-]+\.md)/g)].map((m) => m[1]);
     expect(new Set(linked)).toEqual(new Set(["data.md", "benchmark.md", "page.md", "benchmark-page.md"]));
     for (const f of linked) expect(existsSync(path.join(dir, f)), f).toBe(true);

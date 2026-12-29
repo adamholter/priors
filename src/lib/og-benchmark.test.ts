@@ -22,9 +22,12 @@ describe("benchmark share card", async () => {
   });
 
   it("draws the chart a copied link names, in its settings and scheme, instead of the general card", async () => {
-    const id = "frontiercode-1.1-main", i = encodeIndex({ ...benchmarkIndex(benchmarkSnapshot(snap, id), id), costBasis: "api" });
+    const id = "frontiercode-1.1-main",
+      i = encodeIndex({ ...benchmarkIndex(benchmarkSnapshot(snap, id), id), costBasis: "api" });
     const general = (await renderBenchmarkCard(snap, id))!;
-    const [rankings, dark] = await Promise.all(["rankings", "cost"].map((c) => renderBenchmarkChart(snap, id, new URLSearchParams({ c, i, scheme: "dark" }))));
+    const [rankings, dark] = await Promise.all(
+      ["rankings", "cost"].map((c) => renderBenchmarkChart(snap, id, new URLSearchParams({ c, i, scheme: "dark" }))),
+    );
     for (const png of [rankings, dark]) {
       expect(png?.subarray(1, 4).toString()).toBe("PNG");
       expect(png!.equals(general)).toBe(false);
@@ -32,7 +35,11 @@ describe("benchmark share card", async () => {
     // Light and dark differ: the card is drawn in the scheme it was copied in.
     const light = await renderBenchmarkChart(snap, id, new URLSearchParams({ c: "cost", i, scheme: "light" }));
     expect(light!.equals(dark!)).toBe(false);
-    const custom = await renderBenchmarkChart(snap, id, new URLSearchParams({ c: "cost", i, scheme: "light", fx: "score / value" }));
+    const custom = await renderBenchmarkChart(
+      snap,
+      id,
+      new URLSearchParams({ c: "cost", i, scheme: "light", fx: "score / value" }),
+    );
     expect(custom?.equals(light!)).toBe(false);
     expect(await renderBenchmarkChart(snap, "nope", new URLSearchParams({ c: "cost" }))).toBeNull();
   });

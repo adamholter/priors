@@ -12,22 +12,67 @@ import { SITEMAP_ROUTES, SITE_URL } from "@/lib/site-meta";
 export const dynamic = "force-dynamic";
 
 /** Pages that say something about the code, not the data: they carry no date, because a new score does not change them. */
-const UNDATED = new Set(["/tools", "/skill", "/cli", "/import", "/sitemap", "/request", "/privacy", "/support", "/benchmarks/methodology", "/benchmarks/claim", "/methods/scoring"]);
+const UNDATED = new Set([
+  "/tools",
+  "/skill",
+  "/cli",
+  "/import",
+  "/sitemap",
+  "/request",
+  "/privacy",
+  "/support",
+  "/benchmarks/methodology",
+  "/benchmarks/claim",
+  "/methods/scoring",
+]);
 
 /** The fixed routes, every model, benchmark and lab, and every published page, each with the day it last gained something. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const convex = process.env.NEXT_PUBLIC_CONVEX_URL;
   const [snapshot, archive, pages] = await Promise.all([
-    loadSnapshot().catch(() => null), loadHistoryArchive().catch(() => null),
+    loadSnapshot().catch(() => null),
+    loadHistoryArchive().catch(() => null),
     convex ? new ConvexHttpClient(convex).query(api.profiles.explore, {}).catch(() => []) : Promise.resolve([]),
   ]);
   const dates = snapshot ? changeDates(snapshot, archive) : undefined;
-  const labDay = (id: string) => (snapshot?.models ?? []).filter((m) => m.labId === id).map((m) => dates?.models.get(m.id) ?? "").sort().at(-1) || undefined;
+  const labDay = (id: string) =>
+    (snapshot?.models ?? [])
+      .filter((m) => m.labId === id)
+      .map((m) => dates?.models.get(m.id) ?? "")
+      .sort()
+      .at(-1) || undefined;
   return [
-    ...SITEMAP_ROUTES.map(([path, priority]) => ({ url: `${SITE_URL}${path}`, lastModified: UNDATED.has(path) ? undefined : dates?.latest, changeFrequency: "daily" as const, priority })),
-    ...pages.map((p) => ({ url: `${SITE_URL}/${p.handle}`, lastModified: new Date(p.updatedAt), changeFrequency: "daily" as const, priority: 0.7 })),
-    ...(snapshot?.benchmarks ?? []).filter((b, _, all) => !b.proxy && primaryBenchmark(all, b) === b).map((b) => ({ url: `${SITE_URL}/benchmarks/${encodeURIComponent(b.id)}`, lastModified: dates?.benchmarks.get(b.id), changeFrequency: "daily" as const, priority: 0.7 })),
-    ...(snapshot ? labDirectory(snapshot).labs : []).map((l) => ({ url: `${SITE_URL}${labPath(l.id)}`, lastModified: labDay(l.id), changeFrequency: "daily" as const, priority: 0.5 })),
-    ...(snapshot?.models ?? []).map((m) => ({ url: `${SITE_URL}/models/${encodeURIComponent(m.id)}`, lastModified: dates?.models.get(m.id), changeFrequency: "daily" as const, priority: 0.5 })),
+    ...SITEMAP_ROUTES.map(([path, priority]) => ({
+      url: `${SITE_URL}${path}`,
+      lastModified: UNDATED.has(path) ? undefined : dates?.latest,
+      changeFrequency: "daily" as const,
+      priority,
+    })),
+    ...pages.map((p) => ({
+      url: `${SITE_URL}/${p.handle}`,
+      lastModified: new Date(p.updatedAt),
+      changeFrequency: "daily" as const,
+      priority: 0.7,
+    })),
+    ...(snapshot?.benchmarks ?? [])
+      .filter((b, _, all) => !b.proxy && primaryBenchmark(all, b) === b)
+      .map((b) => ({
+        url: `${SITE_URL}/benchmarks/${encodeURIComponent(b.id)}`,
+        lastModified: dates?.benchmarks.get(b.id),
+        changeFrequency: "daily" as const,
+        priority: 0.7,
+      })),
+    ...(snapshot ? labDirectory(snapshot).labs : []).map((l) => ({
+      url: `${SITE_URL}${labPath(l.id)}`,
+      lastModified: labDay(l.id),
+      changeFrequency: "daily" as const,
+      priority: 0.5,
+    })),
+    ...(snapshot?.models ?? []).map((m) => ({
+      url: `${SITE_URL}/models/${encodeURIComponent(m.id)}`,
+      lastModified: dates?.models.get(m.id),
+      changeFrequency: "daily" as const,
+      priority: 0.5,
+    })),
   ];
 }

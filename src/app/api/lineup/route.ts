@@ -19,13 +19,20 @@ export async function GET(req: Request) {
   let data = snapshot;
   let mix = savedMix(raw ?? undefined, data);
   if (!mix && handle && /^[a-z0-9][a-z0-9-]{1,29}$/i.test(handle) && process.env.NEXT_PUBLIC_CONVEX_URL) {
-    const profile = await new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL)
-      .query(api.profiles.byHandle, { handle }) as Profile | null;
+    const profile = (await new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL).query(api.profiles.byHandle, {
+      handle,
+    })) as Profile | null;
     if (profile?.indices[0]) {
       data = mergeImports(snapshot, profile.imports ?? []).snapshot;
-      mix = savedMix(encodeURIComponent(encodeIndex({ ...profile.indices[0], onlyModels: undefined, excludeModels: undefined })), data);
+      mix = savedMix(
+        encodeURIComponent(encodeIndex({ ...profile.indices[0], onlyModels: undefined, excludeModels: undefined })),
+        data,
+      );
     }
   }
   if (!mix) return NextResponse.json({ error: "Saved mix unavailable." }, { status: 400 });
-  return NextResponse.json({ lineup: defaultLineup(data, 16, mix), mix: encodeIndex(mix) }, { headers: { "Cache-Control": "private, no-store" } });
+  return NextResponse.json(
+    { lineup: defaultLineup(data, 16, mix), mix: encodeIndex(mix) },
+    { headers: { "Cache-Control": "private, no-store" } },
+  );
 }

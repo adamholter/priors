@@ -9,11 +9,27 @@ import type { Source, ScrapeResult, RawRow } from "../../../src/data/types";
 const SITE = "https://deepswe.datacurve.ai";
 
 interface LiveRow {
-  model: string; harness?: string; provider?: string; reasoning_effort?: string | null; config?: string;
-  pass_at_1?: number; pass_rate?: number; ci_lo?: number; ci_hi?: number; n_tasks_attempted?: number; n_runs?: number;
-  mean_cost_usd?: number; mean_output_tokens?: number; mean_agent_steps?: number; mean_duration_seconds?: number;
+  model: string;
+  harness?: string;
+  provider?: string;
+  reasoning_effort?: string | null;
+  config?: string;
+  pass_at_1?: number;
+  pass_rate?: number;
+  ci_lo?: number;
+  ci_hi?: number;
+  n_tasks_attempted?: number;
+  n_runs?: number;
+  mean_cost_usd?: number;
+  mean_output_tokens?: number;
+  mean_agent_steps?: number;
+  mean_duration_seconds?: number;
 }
-interface Live { generated_at?: string; n_tasks_in_set?: number; rows: LiveRow[] }
+interface Live {
+  generated_at?: string;
+  n_tasks_in_set?: number;
+  rows: LiveRow[];
+}
 
 /** Mirrors the site's display function: strip provider prefix, join digit-digit hyphens with dots, drop -preview. */
 export function displayModel(id: string): string {
@@ -44,7 +60,9 @@ const source: Source = {
       const live = await ctx.fetchJson<Live>(url);
       raw[`leaderboard-live-${v}.json`] = JSON.stringify(live, null, 2);
       const benchId = v === "v1.1" ? "deepswe-1.1" : "deepswe-1";
-      const sorted = [...live.rows].sort((a, b) => (b.pass_at_1 ?? b.pass_rate ?? 0) - (a.pass_at_1 ?? a.pass_rate ?? 0));
+      const sorted = [...live.rows].sort(
+        (a, b) => (b.pass_at_1 ?? b.pass_rate ?? 0) - (a.pass_at_1 ?? a.pass_rate ?? 0),
+      );
       let n = 0;
       for (const r of sorted) {
         const p = r.pass_at_1 ?? r.pass_rate;
@@ -71,22 +89,40 @@ const source: Source = {
     }
 
     const common = {
-      sourceId: this.id, unit: "percent" as const, higherIsBetter: true, category: "coding" as const,
+      sourceId: this.id,
+      unit: "percent" as const,
+      higherIsBetter: true,
+      category: "coding" as const,
     };
     return {
       benchmarks: [
         {
-          ...common, id: "deepswe-1.1", name: "DeepSWE v1.1", shortName: "DeepSWE 1.1", url: this.url,
-          description: "Pass@1 on 113 original long-horizon software engineering tasks across 91 repos and 5 languages, run with mini-swe-agent in isolated environments (v1.1 fixes dependency drift and flaky tasks).",
-          versionPolicy: { kind: "fallback", fallbackTo: "deepswe-1" }, eligibleForDefault: true, defaultWeight: 10,
+          ...common,
+          id: "deepswe-1.1",
+          name: "DeepSWE v1.1",
+          shortName: "DeepSWE 1.1",
+          url: this.url,
+          description:
+            "Pass@1 on 113 original long-horizon software engineering tasks across 91 repos and 5 languages, run with mini-swe-agent in isolated environments (v1.1 fixes dependency drift and flaky tasks).",
+          versionPolicy: { kind: "fallback", fallbackTo: "deepswe-1" },
+          eligibleForDefault: true,
+          defaultWeight: 10,
         },
         {
-          ...common, id: "deepswe-1", name: "DeepSWE v1", shortName: "DeepSWE 1", url: this.url,
-          description: "Original DeepSWE leaderboard: pass@1 on 113 long-horizon SWE tasks with mini-swe-agent. Used as fallback for models not yet run on v1.1.",
-          eligibleForDefault: false, defaultWeight: 0,
+          ...common,
+          id: "deepswe-1",
+          name: "DeepSWE v1",
+          shortName: "DeepSWE 1",
+          url: this.url,
+          description:
+            "Original DeepSWE leaderboard: pass@1 on 113 long-horizon SWE tasks with mini-swe-agent. Used as fallback for models not yet run on v1.1.",
+          eligibleForDefault: false,
+          defaultWeight: 0,
         },
       ],
-      rows, raw, notes,
+      rows,
+      raw,
+      notes,
     };
   },
 };

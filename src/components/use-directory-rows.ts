@@ -7,7 +7,11 @@ const subscribe = () => () => {};
 /** Keep all server-rendered links through hydration and restore full lists on Back. A link click
  * starts at the top even on a repeat visit, so show the first screen before filling in the rest. */
 export function useDirectoryRows<T>(name: string, rows: T[]) {
-  const navigating = useSyncExternalStore(subscribe, () => true, () => false);
+  const navigating = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
   const [first, setFirst] = useState(() => navigating && (!visited.has(name) || leaving()));
   useEffect(() => {
     visited.add(name);

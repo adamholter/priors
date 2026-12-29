@@ -10,11 +10,23 @@ const context = async () => {
 };
 
 describe("search_benchmarks", () => {
-  type Listed = { complete?: boolean; total: number; shown?: number; note?: string; benchmarks: { id: string; name: string }[]; error?: string };
-  const search = async (args: Record<string, unknown>) => runTool(await context(), "search_benchmarks", args) as Promise<Listed>;
+  type Listed = {
+    complete?: boolean;
+    total: number;
+    shown?: number;
+    note?: string;
+    benchmarks: { id: string; name: string }[];
+    error?: string;
+  };
+  const search = async (args: Record<string, unknown>) =>
+    runTool(await context(), "search_benchmarks", args) as Promise<Listed>;
   it("lists every benchmark with a word in its name, past the 15 a search shows", async () => {
-    const ctx = await context(), seen = new Set(ctx.snapshot.observations.map((o) => o.benchmarkId));
-    const want = ctx.snapshot.benchmarks.filter((b) => seen.has(b.id) && /arena/i.test(`${b.name} ${b.shortName ?? ""} ${b.id}`)).map((b) => b.id).sort();
+    const ctx = await context(),
+      seen = new Set(ctx.snapshot.observations.map((o) => o.benchmarkId));
+    const want = ctx.snapshot.benchmarks
+      .filter((b) => seen.has(b.id) && /arena/i.test(`${b.name} ${b.shortName ?? ""} ${b.id}`))
+      .map((b) => b.id)
+      .sort();
     expect(want.length).toBeGreaterThan(15);
     const got = await search({ name: "Arena" });
     expect(got.complete).toBe(true);
@@ -35,16 +47,27 @@ describe("search_benchmarks", () => {
 
 describe("propose", () => {
   it("refuses a mix that changes nothing, rather than reporting it as applied", async () => {
-    const ctx = await context(), id = Object.keys(ctx.original.weights)[0];
+    const ctx = await context(),
+      id = Object.keys(ctx.original.weights)[0];
     // What the assistant sent: added benchmarks at 0, which are left out, so the mix stays 100% AA.
-    const result = await runTool(ctx, "propose", { pin: { [id]: 55 }, weights: { [id]: 100, "aa-terminalbench-v4-0": 0 }, summary: "Added coding", fresh: true }) as { error?: string };
+    const result = (await runTool(ctx, "propose", {
+      pin: { [id]: 55 },
+      weights: { [id]: 100, "aa-terminalbench-v4-0": 0 },
+      summary: "Added coding",
+      fresh: true,
+    })) as { error?: string };
     expect(result.error).toMatch(/same as the current one/);
     expect(ctx.proposal).toBeUndefined();
   });
 
   it("applies a real change to the same mix", async () => {
-    const ctx = await context(), id = Object.keys(ctx.original.weights)[0];
-    const result = await runTool(ctx, "propose", { weights: { [id]: 55, "aa-terminalbench-v4-0": 45 }, summary: "Added coding", fresh: true }) as { applied?: boolean };
+    const ctx = await context(),
+      id = Object.keys(ctx.original.weights)[0];
+    const result = (await runTool(ctx, "propose", {
+      weights: { [id]: 55, "aa-terminalbench-v4-0": 45 },
+      summary: "Added coding",
+      fresh: true,
+    })) as { applied?: boolean };
     expect(result.applied).toBe(true);
     expect(Object.keys(ctx.proposal!.weights).length).toBe(2);
   });

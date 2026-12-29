@@ -24,30 +24,64 @@ export function parseDuelLab(csv: string): ScrapeResult {
     const value = Number(r.score);
     if (!r.model_display_name || !Number.isFinite(value)) continue;
     release = r.results_cut_id || release;
-    const lo = Number(r.min_score), hi = Number(r.max_score);
+    const lo = Number(r.min_score),
+      hi = Number(r.max_score);
     const effort = EFFORT.test(r.reasoning_level) ? r.reasoning_level.toLowerCase() : undefined;
     rows.push({
-      benchmarkId: "duellab-gamebench2", modelLabel: r.model_display_name, effort, value,
+      benchmarkId: "duellab-gamebench2",
+      modelLabel: r.model_display_name,
+      effort,
+      value,
       ci: Number.isFinite(lo) && Number.isFinite(hi) ? [lo, hi] : undefined,
-      rank: Number(r.rank) || undefined, sourceUrl: SITE, labHint: r.provider || undefined,
+      rank: Number(r.rank) || undefined,
+      sourceUrl: SITE,
+      labHint: r.provider || undefined,
       note: `${r.reasoning_level || "default"} · Elo ${Math.round(Number(r.raw_elo))} · ${r.wins}W ${r.losses}L ${r.draws}D`,
-      details: { rawElo: Number(r.raw_elo), pluginSuccessRate: Number(r.plugin_success_rate), wins: Number(r.wins), losses: Number(r.losses), draws: Number(r.draws) },
+      details: {
+        rawElo: Number(r.raw_elo),
+        pluginSuccessRate: Number(r.plugin_success_rate),
+        wins: Number(r.wins),
+        losses: Number(r.losses),
+        draws: Number(r.draws),
+      },
     });
   }
   if (!rows.length) throw new Error("DuelLab GameBench 2: no ranked rows");
   return {
-    benchmarks: [{
-      id: "duellab-gamebench2", name: "DuelLab GameBench 2", shortName: "GameBench 2", sourceId: "duellab", url: SITE, lastUpdated: release.replace(/^gb2-/, "").slice(0, 8).replace(/^(\d{4})(\d\d)(\d\d)$/, "$1-$2-$3") || undefined,
-      description: "Models write game-playing programs from a rules description; the programs are compiled and play head-to-head tournaments on hidden abstract strategy games. 0-100 score, penalised for programs that fail to run.",
-      normalization: { kind: "linear", min: 0, max: 100 },
-      unit: "score", higherIsBetter: true, category: "coding", eligibleForDefault: false, defaultWeight: 0,
-    }],
-    rows, raw: { "leaderboard.csv": csv }, notes: [`${rows.length} rows`],
+    benchmarks: [
+      {
+        id: "duellab-gamebench2",
+        name: "DuelLab GameBench 2",
+        shortName: "GameBench 2",
+        sourceId: "duellab",
+        url: SITE,
+        lastUpdated:
+          release
+            .replace(/^gb2-/, "")
+            .slice(0, 8)
+            .replace(/^(\d{4})(\d\d)(\d\d)$/, "$1-$2-$3") || undefined,
+        description:
+          "Models write game-playing programs from a rules description; the programs are compiled and play head-to-head tournaments on hidden abstract strategy games. 0-100 score, penalised for programs that fail to run.",
+        normalization: { kind: "linear", min: 0, max: 100 },
+        unit: "score",
+        higherIsBetter: true,
+        category: "coding",
+        eligibleForDefault: false,
+        defaultWeight: 0,
+      },
+    ],
+    rows,
+    raw: { "leaderboard.csv": csv },
+    notes: [`${rows.length} rows`],
   };
 }
 
 const source: Source = {
-  id: "duellab", name: "DuelLab", url: SITE,
-  async scrape(ctx): Promise<ScrapeResult> { return parseDuelLab(await ctx.fetchText(CSV)); },
+  id: "duellab",
+  name: "DuelLab",
+  url: SITE,
+  async scrape(ctx): Promise<ScrapeResult> {
+    return parseDuelLab(await ctx.fetchText(CSV));
+  },
 };
 export default source;

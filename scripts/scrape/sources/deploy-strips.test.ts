@@ -20,7 +20,8 @@ describe("pages compared without what a deploy or the clock changes", () => {
     });
   }
   it("noahbench: the age attributes are not a change, the push time is", () => {
-    const page = (ago: string, iso = "21/12/2026, 22:53:02 UTC") => `<div data-ago="${ago}" data-updated-iso="${iso}"><span>Updated <b>${ago} ago</b></span></div>`;
+    const page = (ago: string, iso = "21/12/2026, 22:53:02 UTC") =>
+      `<div data-ago="${ago}" data-updated-iso="${iso}"><span>Updated <b>${ago} ago</b></span></div>`;
     expect(same(noahbench.strip, page("5h"), page("1d"))).toBe(true);
     expect(same(noahbench.strip, page("5h"), page("5h", "22/12/2026, 09:10:00 UTC"))).toBe(false);
   });

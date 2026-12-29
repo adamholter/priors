@@ -4,7 +4,11 @@
  */
 const KEY = "priors:published-at";
 export function markPublished(now = Date.now()) {
-  try { localStorage.setItem(KEY, String(now)); } catch { /* storage can be disabled */ }
+  try {
+    localStorage.setItem(KEY, String(now));
+  } catch {
+    /* storage can be disabled */
+  }
 }
 /** The address to load instead when this copy of Explore predates the visitor's own change, or null. */
 export function fresherExplore(here: string, renderedAt: number, mark: string | null): string | null {
@@ -16,4 +20,10 @@ export function fresherExplore(here: string, renderedAt: number, mark: string | 
   url.searchParams.set("v", mark);
   return `${url.pathname}${url.search}`;
 }
-export const publishMark = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
+export const publishMark = () => {
+  try {
+    return localStorage.getItem(KEY);
+  } catch {
+    return null;
+  }
+};

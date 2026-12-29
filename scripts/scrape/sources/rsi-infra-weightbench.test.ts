@@ -6,7 +6,10 @@ import { WEIGHTBENCH_ID, parseWeightBench } from "./weightbench";
 import { normalizeLabel } from "../../../src/data/normalize";
 
 const fixture = (f: string) => readFileSync(path.resolve("scripts/scrape/fixtures", f), "utf8");
-const id = (label: string) => { const n = normalizeLabel(label); return n.ok ? n.modelId : null; };
+const id = (label: string) => {
+  const n = normalizeLabel(label);
+  return n.ok ? n.modelId : null;
+};
 
 describe("RSI-Infra Bench", () => {
   const { rows, benchmark, tasks } = parseRsiInfra(fixture("rsi-infra-bench/leaderboard.html"));
@@ -14,9 +17,17 @@ describe("RSI-Infra Bench", () => {
   it("reads the index, harness and each task's speedup from the board", () => {
     expect(tasks).toEqual(["LLaVA", "YOCO", "NanoChat", "BAGEL SFT", "R3", "3DGS", "Slime GRPO", "Slime OPD"]);
     expect(rows).toHaveLength(17);
-    expect(row("Gemini 4 Neon")).toMatchObject({ benchmarkId: RSI_INFRA_ID, value: 43.2, harness: "Antigravity CLI", labHint: "Google" });
+    expect(row("Gemini 4 Neon")).toMatchObject({
+      benchmarkId: RSI_INFRA_ID,
+      value: 43.2,
+      harness: "Antigravity CLI",
+      labHint: "Google",
+    });
     expect(row("Claude Opus 5.5")).toMatchObject({ value: 40, harness: "Claude Code" });
-    expect((row("Claude Opus 5.5")!.details as { speedups: Record<string, number> }).speedups["3DGS"]).toBeCloseTo(5.82, 2);
+    expect((row("Claude Opus 5.5")!.details as { speedups: Record<string, number> }).speedups["3DGS"]).toBeCloseTo(
+      5.82,
+      2,
+    );
     expect(row("GPT-6 Astra")!.note).toMatch(/degraded/);
     expect(benchmark).toMatchObject({ unit: "score", defaultWeight: 0 });
   });

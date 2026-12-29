@@ -35,26 +35,46 @@ export function parseHearingBench(json: { clips?: number; updated?: string; mode
   for (const r of list) {
     if (!r.model || typeof r.correct !== "number") continue;
     rows.push({
-      benchmarkId: "hearingbench", modelLabel: r.model, effort: r.effort, value: (r.correct * 100) / clips,
-      sourceUrl: SITE, labHint: r.maker, harness: r.harness,
+      benchmarkId: "hearingbench",
+      modelLabel: r.model,
+      effort: r.effort,
+      value: (r.correct * 100) / clips,
+      sourceUrl: SITE,
+      labHint: r.maker,
+      harness: r.harness,
       costUsd: typeof r.cost_usd_per_run === "number" ? r.cost_usd_per_run / clips : undefined,
       outputTokens: r.output_tokens_per_clip ?? undefined,
       durationSec: r.seconds_per_clip ?? undefined,
       note: `${r.correct}/${clips} correct, ${r.near_misses ?? 0} near misses · ${r.harness ?? "?"} · cost at API list price`,
       details: {
-        correct: r.correct, nearMisses: r.near_misses, wrong: r.wrong, refused: r.refused,
-        tiers: r.tiers, statedConfidencePct: r.stated_confidence_pct,
+        correct: r.correct,
+        nearMisses: r.near_misses,
+        wrong: r.wrong,
+        refused: r.refused,
+        tiers: r.tiers,
+        statedConfidencePct: r.stated_confidence_pct,
       },
     });
   }
   if (!rows.length) throw new Error("Hearing Bench: no usable rows");
   return {
-    benchmarks: [{
-      id: "hearingbench", name: "Hearing Bench", sourceId: "hearingbench", url: SITE, lastUpdated: json.updated,
-      description: "Models see only a spectrogram image of a sound clip, never the audio, and must name the sound: everyday sounds, instrument notes, vocal sounds, spoken words and sentences. Strict grading; value is % of 100 clips correct.",
-      normalization: { kind: "linear", min: 0, max: 100 },
-      unit: "percent", higherIsBetter: true, category: "other", eligibleForDefault: false, defaultWeight: 0,
-    }],
+    benchmarks: [
+      {
+        id: "hearingbench",
+        name: "Hearing Bench",
+        sourceId: "hearingbench",
+        url: SITE,
+        lastUpdated: json.updated,
+        description:
+          "Models see only a spectrogram image of a sound clip, never the audio, and must name the sound: everyday sounds, instrument notes, vocal sounds, spoken words and sentences. Strict grading; value is % of 100 clips correct.",
+        normalization: { kind: "linear", min: 0, max: 100 },
+        unit: "percent",
+        higherIsBetter: true,
+        category: "other",
+        eligibleForDefault: false,
+        defaultWeight: 0,
+      },
+    ],
     rows,
     raw: { "results.json": JSON.stringify(json) },
     notes: [`${rows.length} rows (complete runs only)`],
@@ -62,11 +82,11 @@ export function parseHearingBench(json: { clips?: number; updated?: string; mode
 }
 
 const source: Source = {
-id: "hearingbench",
-name: "Hearing Bench",
+  id: "hearingbench",
+  name: "Hearing Bench",
   url: SITE,
   async scrape(ctx): Promise<ScrapeResult> {
-    return parseHearingBench(await ctx.fetchJson(API) as Parameters<typeof parseHearingBench>[0]);
+    return parseHearingBench((await ctx.fetchJson(API)) as Parameters<typeof parseHearingBench>[0]);
   },
 };
 export default source;

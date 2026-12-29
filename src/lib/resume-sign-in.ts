@@ -8,7 +8,9 @@ type Account = { provider: string; providerUserId: string; verification?: { stat
 
 /** What to store while signed in, or null when the account has no verified Google sign-in. */
 export function resumeHint(accounts: Account[]): string | null {
-  const google = accounts.find((a) => a.provider === "google" && a.verification?.status === "verified" && a.providerUserId);
+  const google = accounts.find(
+    (a) => a.provider === "google" && a.verification?.status === "verified" && a.providerUserId,
+  );
   return google ? GOOGLE + google.providerUserId : null;
 }
 
@@ -16,7 +18,11 @@ export function resumeHint(accounts: Account[]): string | null {
 export const signedOutMark = (sessionId: string | null | undefined) => `off:${sessionId ?? ""}`;
 
 /** What the key should hold while signed in: the Google hint, unless this very session was just signed out by hand. */
-export function resumeWhileSignedIn(stored: string | null, sessionId: string | null | undefined, accounts: Account[]): string | null {
+export function resumeWhileSignedIn(
+  stored: string | null,
+  sessionId: string | null | undefined,
+  accounts: Account[],
+): string | null {
   return stored === signedOutMark(sessionId) ? stored : resumeHint(accounts);
 }
 

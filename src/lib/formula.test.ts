@@ -2,8 +2,15 @@ import { describe, expect, it } from "vitest";
 import { compileFormula, formulaName, linkedFormula } from "./formula";
 
 const KNOWN = ["score", "cost", "time", "speed"];
-const run = (src: string, vars = { score: 60, cost: 2, time: 30, speed: 100 }) => { const f = compileFormula(src, KNOWN); if (!f.ok) throw new Error(f.error); return f.evaluate(vars); };
-const error = (src: string) => { const f = compileFormula(src, KNOWN); return f.ok ? "" : f.error; };
+const run = (src: string, vars = { score: 60, cost: 2, time: 30, speed: 100 }) => {
+  const f = compileFormula(src, KNOWN);
+  if (!f.ok) throw new Error(f.error);
+  return f.evaluate(vars);
+};
+const error = (src: string) => {
+  const f = compileFormula(src, KNOWN);
+  return f.ok ? "" : f.error;
+};
 
 it("reads the same calculation for the page and preview, keeping older models separate", () => {
   const read = (query: string) => linkedFormula(new URLSearchParams(query));

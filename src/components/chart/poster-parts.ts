@@ -15,14 +15,36 @@ export const measure: Measure = (text, size, family, weight = 400) => {
 
 /** Lab logos as data URLs, so the exported picture carries them. */
 export function useLogos(rows: { labId: string }[] | undefined) {
-  const [logos, setLogos] = useState<Logos>({}), labs = [...new Set((rows ?? []).slice(0, 80).map((r) => r.labId))].join(",");
+  const [logos, setLogos] = useState<Logos>({}),
+    labs = [...new Set((rows ?? []).slice(0, 80).map((r) => r.labId))].join(",");
   useEffect(() => {
-    if (!labs) return; let off = false;
-    void Promise.all(labs.split(",").map(async (id) => {
-      const entry = labLogo(id); if (!entry?.file) return undefined;
-      try { const r = await fetch(`/logos/${entry.file}`); if (!r.ok) return undefined; const blob = await r.blob(); const uri = await new Promise<string>((ok, no) => { const f = new FileReader(); f.onload = () => ok(String(f.result)); f.onerror = () => no(f.error); f.readAsDataURL(blob); }); return [id, { uri, flip: entry.dark === "flip" }] as const; } catch { return undefined; }
-    })).then((got) => { if (!off) setLogos(Object.fromEntries(got.filter((g) => !!g))); });
-    return () => { off = true; };
+    if (!labs) return;
+    let off = false;
+    void Promise.all(
+      labs.split(",").map(async (id) => {
+        const entry = labLogo(id);
+        if (!entry?.file) return undefined;
+        try {
+          const r = await fetch(`/logos/${entry.file}`);
+          if (!r.ok) return undefined;
+          const blob = await r.blob();
+          const uri = await new Promise<string>((ok, no) => {
+            const f = new FileReader();
+            f.onload = () => ok(String(f.result));
+            f.onerror = () => no(f.error);
+            f.readAsDataURL(blob);
+          });
+          return [id, { uri, flip: entry.dark === "flip" }] as const;
+        } catch {
+          return undefined;
+        }
+      }),
+    ).then((got) => {
+      if (!off) setLogos(Object.fromEntries(got.filter((g) => !!g)));
+    });
+    return () => {
+      off = true;
+    };
   }, [labs]);
   return logos;
 }

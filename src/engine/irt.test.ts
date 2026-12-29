@@ -14,7 +14,8 @@ describe("fitIrt", () => {
   it("is deterministic and gives a model with no cells the prior ability", () => {
     const { cells } = synthetic(40, 6, 3);
     const extra = { ...cells, n: cells.n + 1 };
-    const a = fitIrt(extra), b = fitIrt(extra);
+    const a = fitIrt(extra),
+      b = fitIrt(extra);
     expect(Array.from(a.theta)).toEqual(Array.from(b.theta));
     expect(Array.from(a.a)).toEqual(Array.from(b.a));
     expect(a.theta[cells.n]).toBe(0);
