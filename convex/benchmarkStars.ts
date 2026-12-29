@@ -24,7 +24,14 @@ export const counts = query({
   handler: async (ctx, { ids }) => {
     const out: Record<string, number> = {};
     const asked = [...new Set(ids ?? [])].slice(0, MAX_IDS).filter((id) => ID.test(id));
-    const rows = await Promise.all(asked.map((id) => ctx.db.query("benchmarkStarCounts").withIndex("by_benchmark", (q) => q.eq("benchmarkId", id)).unique()));
+    const rows = await Promise.all(
+      asked.map((id) =>
+        ctx.db
+          .query("benchmarkStarCounts")
+          .withIndex("by_benchmark", (q) => q.eq("benchmarkId", id))
+          .unique(),
+      ),
+    );
     for (const row of rows) if (row && row.count > 0) out[row.benchmarkId] = row.count;
     return out;
   },
@@ -36,7 +43,12 @@ export const mine = query({
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return [];
-    return (await ctx.db.query("benchmarkStars").withIndex("by_user", (q) => q.eq("userId", identity.subject)).collect()).map((r) => r.benchmarkId);
+    return (
+      await ctx.db
+        .query("benchmarkStars")
+        .withIndex("by_user", (q) => q.eq("userId", identity.subject))
+        .collect()
+    ).map((r) => r.benchmarkId);
   },
 });
 
@@ -47,19 +59,32 @@ export const toggle = mutation({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error("Sign in to star a benchmark.");
     if (!ID.test(benchmarkId)) throw new Error("Unknown benchmark.");
-    const existing = await ctx.db.query("benchmarkStars").withIndex("by_user", (q) => q.eq("userId", identity.subject).eq("benchmarkId", benchmarkId)).unique();
-    const counter = await ctx.db.query("benchmarkStarCounts").withIndex("by_benchmark", (q) => q.eq("benchmarkId", benchmarkId)).unique();
+    const existing = await ctx.db
+      .query("benchmarkStars")
+      .withIndex("by_user", (q) => q.eq("userId", identity.subject).eq("benchmarkId", benchmarkId))
+      .unique();
+    const counter = await ctx.db
+      .query("benchmarkStarCounts")
+      .withIndex("by_benchmark", (q) => q.eq("benchmarkId", benchmarkId))
+      .unique();
     if (existing) {
       await ctx.db.delete(existing._id);
       const count = Math.max(0, (counter?.count ?? 1) - 1);
-      if (counter) { if (count > 0) await ctx.db.patch(counter._id, { count }); else await ctx.db.delete(counter._id); }
+      if (counter) {
+        if (count > 0) await ctx.db.patch(counter._id, { count });
+        else await ctx.db.delete(counter._id);
+      }
       return { starred: false, count };
     }
-    const held = await ctx.db.query("benchmarkStars").withIndex("by_user", (q) => q.eq("userId", identity.subject)).take(MAX_PER_USER);
+    const held = await ctx.db
+      .query("benchmarkStars")
+      .withIndex("by_user", (q) => q.eq("userId", identity.subject))
+      .take(MAX_PER_USER);
     if (held.length >= MAX_PER_USER) throw new Error("That is a lot of stars. Remove one first.");
     await ctx.db.insert("benchmarkStars", { userId: identity.subject, benchmarkId, createdAt: Date.now() });
     const count = (counter?.count ?? 0) + 1;
-    if (counter) await ctx.db.patch(counter._id, { count }); else await ctx.db.insert("benchmarkStarCounts", { benchmarkId, count });
+    if (counter) await ctx.db.patch(counter._id, { count });
+    else await ctx.db.insert("benchmarkStarCounts", { benchmarkId, count });
     return { starred: true, count };
   },
 });
@@ -74,17 +99,29 @@ export const setMany = mutation({
   handler: async (ctx, { benchmarkIds, on }) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error("Sign in to star a benchmark.");
-    const rows = await ctx.db.query("benchmarkStars").withIndex("by_user", (q) => q.eq("userId", identity.subject)).collect();
+    const rows = await ctx.db
+      .query("benchmarkStars")
+      .withIndex("by_user", (q) => q.eq("userId", identity.subject))
+      .collect();
     const held = new Map(rows.map((r) => [r.benchmarkId, r._id]));
     const asked = [...new Set(benchmarkIds)].slice(0, MAX_IDS).filter((id) => ID.test(id) && held.has(id) !== on);
     const change = on ? asked.slice(0, Math.max(0, MAX_PER_USER - held.size)) : asked;
-    await Promise.all(change.map(async (id) => {
-      const counter = await ctx.db.query("benchmarkStarCounts").withIndex("by_benchmark", (q) => q.eq("benchmarkId", id)).unique();
-      if (on) await ctx.db.insert("benchmarkStars", { userId: identity.subject, benchmarkId: id, createdAt: Date.now() }); else await ctx.db.delete(held.get(id)!);
-      const count = Math.max(0, (counter?.count ?? (on ? 0 : 1)) + (on ? 1 : -1));
-      if (counter) { if (count > 0) await ctx.db.patch(counter._id, { count }); else await ctx.db.delete(counter._id); }
-      else if (count > 0) await ctx.db.insert("benchmarkStarCounts", { benchmarkId: id, count });
-    }));
+    await Promise.all(
+      change.map(async (id) => {
+        const counter = await ctx.db
+          .query("benchmarkStarCounts")
+          .withIndex("by_benchmark", (q) => q.eq("benchmarkId", id))
+          .unique();
+        if (on)
+          await ctx.db.insert("benchmarkStars", { userId: identity.subject, benchmarkId: id, createdAt: Date.now() });
+        else await ctx.db.delete(held.get(id)!);
+        const count = Math.max(0, (counter?.count ?? (on ? 0 : 1)) + (on ? 1 : -1));
+        if (counter) {
+          if (count > 0) await ctx.db.patch(counter._id, { count });
+          else await ctx.db.delete(counter._id);
+        } else if (count > 0) await ctx.db.insert("benchmarkStarCounts", { benchmarkId: id, count });
+      }),
+    );
     return { changed: change.length };
   },
 });

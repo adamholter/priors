@@ -18,7 +18,14 @@ import { VALS, VALS_RULES } from "./vals";
  * board's categories until then, but not its description, which may not hold for the new version.
  */
 export const CATALOG: Record<string, Entry> = { ...AA, ...ARENA, ...BOGGS, ...DIRECT, ...HEAVEN, ...VALS };
-export const RULES: Rule[] = [...AA_RULES, ...ARENA_RULES, ...BOGGS_RULES, ...DIRECT_RULES, ...HEAVEN_RULES, ...VALS_RULES];
+export const RULES: Rule[] = [
+  ...AA_RULES,
+  ...ARENA_RULES,
+  ...BOGGS_RULES,
+  ...DIRECT_RULES,
+  ...HEAVEN_RULES,
+  ...VALS_RULES,
+];
 
 const BOGGS_CREDIT = " Collected by Jake Boggs' benchmark dashboard.";
 const unique = (list: BenchmarkCategory[]) => list.filter((c, i) => list.indexOf(c) === i);
@@ -38,9 +45,12 @@ export const LIVE_NOTE = " \u2063";
 
 /** A benchmark as the site shows it: catalog description and categories over the source's own. */
 export function withCatalog(b: Benchmark): Benchmark {
-  const entry = catalogEntry(b), board = entry ? undefined : CATALOG[splitBase(b) ?? ""];
+  const entry = catalogEntry(b),
+    board = entry ? undefined : CATALOG[splitBase(b) ?? ""];
   const categories = unique((entry?.c ?? board?.c ?? [b.category, ...(b.categories ?? [])]).map(normalizeCategory));
-  const at = b.description.indexOf(LIVE_NOTE), note = at >= 0 ? b.description.slice(at + LIVE_NOTE.length) : "", own = at >= 0 ? b.description.slice(0, at) : b.description;
+  const at = b.description.indexOf(LIVE_NOTE),
+    note = at >= 0 ? b.description.slice(at + LIVE_NOTE.length) : "",
+    own = at >= 0 ? b.description.slice(0, at) : b.description;
   // The mark stays in the result, so applying the catalog again (the build does, then the site) keeps the note.
   let description = (entry?.d ?? own) + (note ? `${LIVE_NOTE}${note}` : "");
   if (entry?.d && b.sourceId === "boggs") description += BOGGS_CREDIT;
@@ -48,5 +58,8 @@ export function withCatalog(b: Benchmark): Benchmark {
 }
 
 export function applyCatalog(benchmarks: Benchmark[]): { benchmarks: Benchmark[]; missing: string[] } {
-  return { benchmarks: benchmarks.map(withCatalog), missing: benchmarks.filter((b) => !catalogEntry(b)).map((b) => b.id) };
+  return {
+    benchmarks: benchmarks.map(withCatalog),
+    missing: benchmarks.filter((b) => !catalogEntry(b)).map((b) => b.id),
+  };
 }

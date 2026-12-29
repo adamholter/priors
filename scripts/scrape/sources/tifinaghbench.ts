@@ -34,29 +34,56 @@ export function parseTifinaghBench(data: Board): ScrapeResult {
     const effort = mode && mode !== "default" && Object.hasOwn(EFFORT_WORDS, mode) ? EFFORT_WORDS[mode] : undefined;
     const ci = run.score_95_interval;
     rows.push({
-      benchmarkId: ID, modelLabel: run.name, sourceModelId: run.model, harness: run.harness,
-      ...(effort ? { effort } : { effortUnstated: true }), value: run.score,
+      benchmarkId: ID,
+      modelLabel: run.name,
+      sourceModelId: run.model,
+      harness: run.harness,
+      ...(effort ? { effort } : { effortUnstated: true }),
+      value: run.score,
       ...(ci && valid(ci[0]) && valid(ci[1]) && ci[0] <= ci[1] ? { ci } : {}),
       sourceUrl: run.slug ? `${SITE}/en/models/${encodeURIComponent(run.slug)}` : SITE,
       // Reported costs cover the entire run, including transliteration. They are not per-task prices.
-      details: { reading: run.reading, writing: run.writing, byDialect: run.by_dialect, strict: run.score_strict,
-        scriptScore: run.script_score, reasoning: run.reasoning, runCostUsd: run.cost_usd, costEstimated: run.cost_estimated },
+      details: {
+        reading: run.reading,
+        writing: run.writing,
+        byDialect: run.by_dialect,
+        strict: run.score_strict,
+        scriptScore: run.script_score,
+        reasoning: run.reasoning,
+        runCostUsd: run.cost_usd,
+        costEstimated: run.cost_estimated,
+      },
     });
   }
   if (!rows.length) throw new Error("TifinaghBench: no complete runs");
   return {
-    benchmarks: [{
-      id: ID, sourceId: ID, name: "TifinaghBench", url: SITE, lastUpdated: data.updated?.slice(0, 10),
-      description: "Closed-book translation between English and Amazigh words written in Tifinagh.",
-      unit: "score", normalization: { kind: "linear", min: 0, max: 100 }, higherIsBetter: true,
-      category: "multilingual", eligibleForDefault: false, defaultWeight: 0,
-    }],
-    rows, raw: { "leaderboard.json": JSON.stringify(data) },
+    benchmarks: [
+      {
+        id: ID,
+        sourceId: ID,
+        name: "TifinaghBench",
+        url: SITE,
+        lastUpdated: data.updated?.slice(0, 10),
+        description: "Closed-book translation between English and Amazigh words written in Tifinagh.",
+        unit: "score",
+        normalization: { kind: "linear", min: 0, max: 100 },
+        higherIsBetter: true,
+        category: "multilingual",
+        eligibleForDefault: false,
+        defaultWeight: 0,
+      },
+    ],
+    rows,
+    raw: { "leaderboard.json": JSON.stringify(data) },
   };
 }
 
 const source: Source = {
-  id: ID, name: "TifinaghBench", url: SITE,
-  async scrape(ctx) { return parseTifinaghBench(await ctx.fetchJson(`${SITE}/leaderboard.json`) as Board); },
+  id: ID,
+  name: "TifinaghBench",
+  url: SITE,
+  async scrape(ctx) {
+    return parseTifinaghBench((await ctx.fetchJson(`${SITE}/leaderboard.json`)) as Board);
+  },
 };
 export default source;

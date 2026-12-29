@@ -18,8 +18,17 @@ const clipped = [];
 const PART = process.env.SMOKE_PART;
 assert.ok(!PART || PART === "routes" || PART === "onboarding", `unknown SMOKE_PART ${PART}`);
 const SIZE = { viewport: { width: 1440, height: 1000 } };
-const open = async (options) => { const page = await (await browser.newContext(options)).newPage(); watch(page); return page; };
-const checkClipping = async (page, label) => { for (const c of await clippedText(page)) clipped.push(`${label}: "${c.text}" in ${c.selector}, cut ${c.cut} by ${c.clippedBy} (font ${c.fontSize}, line ${c.lineHeight})`); };
+const open = async (options) => {
+  const page = await (await browser.newContext(options)).newPage();
+  watch(page);
+  return page;
+};
+const checkClipping = async (page, label) => {
+  for (const c of await clippedText(page))
+    clipped.push(
+      `${label}: "${c.text}" in ${c.selector}, cut ${c.cut} by ${c.clippedBy} (font ${c.fontSize}, line ${c.lineHeight})`,
+    );
+};
 
 try {
   // Routes: each loads and shows its landmark (`page` is the tab that opens it).
@@ -34,7 +43,10 @@ try {
     ["/request", (page) => page.getByRole("button", { name: "Send", exact: true })],
     ["/benchmarks", (page) => page.getByRole("heading", { name: "Benchmarks" })],
     ["/subsidies", (page) => page.getByRole("heading", { name: "Plan subsidies" })],
-    ["/models/claude-opus-5.5/compare", (page) => page.getByRole("searchbox").or(page.getByLabel("Search models or labs")).first()],
+    [
+      "/models/claude-opus-5.5/compare",
+      (page) => page.getByRole("searchbox").or(page.getByLabel("Search models or labs")).first(),
+    ],
     ["/benchmarks/claim", (page) => page.getByRole("combobox", { name: "Find your benchmark" })],
     ["/benchmarks/methodology", (page) => page.getByRole("heading", { name: "How benchmark scores work" })],
     ["/methods/scoring", (page) => page.getByRole("heading", { name: "Scoring methods", exact: true })],
@@ -64,7 +76,11 @@ try {
     await landmark(page).waitFor({ timeout: 30000 });
     // Every header carries the same light/dark button, published pages included. Themes are on /settings, in no menu.
     assert.ok(await page.locator("[data-theme-toggle]").first().isVisible(), `${path} has the light/dark button`);
-    assert.equal(await page.getByRole("button", { name: "Settings", exact: true }).count(), 0, `${path} has no settings gear`);
+    assert.equal(
+      await page.getByRole("button", { name: "Settings", exact: true }).count(),
+      0,
+      `${path} has no settings gear`,
+    );
     await checkClipping(page, `1440 ${path}`);
   };
 
@@ -76,7 +92,9 @@ try {
     modelId = await page.locator(".ranking-list [data-k]").first().getAttribute("data-k");
   };
   const walkModelAndKey = async () => {
-    const model = await page.goto(`${BASE}/models/${encodeURIComponent(modelId.split("@")[0])}`, { waitUntil: "domcontentloaded" });
+    const model = await page.goto(`${BASE}/models/${encodeURIComponent(modelId.split("@")[0])}`, {
+      waitUntil: "domcontentloaded",
+    });
     assert.equal(model.status(), 200, "model page status");
     await page.getByRole("heading").first().waitFor();
     await checkClipping(page, "1440 model page");
@@ -87,18 +105,38 @@ try {
     await key.waitFor({ state: "attached", timeout: 30000 });
     await page.mouse.move(2, 2);
     await page.waitForTimeout(200);
-    assert.equal(await key.getAttribute("data-on"), "false", "the lab key is hidden while the pointer is off the chart");
-    const mid = await key.evaluate((e) => { let a = e; while (a && !a.querySelector('[role="img"]')) a = a.parentElement; const plot = a.querySelector('[role="img"]'); plot.scrollIntoView({ block: "center" }); const r = plot.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    assert.equal(
+      await key.getAttribute("data-on"),
+      "false",
+      "the lab key is hidden while the pointer is off the chart",
+    );
+    const mid = await key.evaluate((e) => {
+      let a = e;
+      while (a && !a.querySelector('[role="img"]')) a = a.parentElement;
+      const plot = a.querySelector('[role="img"]');
+      plot.scrollIntoView({ block: "center" });
+      const r = plot.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    });
     await page.mouse.move(mid.x, mid.y, { steps: 4 });
-    await page.waitForFunction(() => document.querySelector(".chart-key")?.getAttribute("data-on") === "true", null, { timeout: 5000 });
+    await page.waitForFunction(() => document.querySelector(".chart-key")?.getAttribute("data-on") === "true", null, {
+      timeout: 5000,
+    });
     await page.mouse.move(2, 2, { steps: 4 });
-    await page.waitForFunction(() => document.querySelector(".chart-key")?.getAttribute("data-on") === "false", null, { timeout: 5000 });
+    await page.waitForFunction(() => document.querySelector(".chart-key")?.getAttribute("data-on") === "false", null, {
+      timeout: 5000,
+    });
   };
 
   // Phone width: the same check where boxes are narrowest.
   const walkPhone = async () => {
     const phone = await open({ viewport: { width: 390, height: 844 } });
-    for (const path of ["/", "/benchmarks", "/benchmarks/frontiercode-2.0-main", `/models/${encodeURIComponent(modelId.split("@")[0])}`]) {
+    for (const path of [
+      "/",
+      "/benchmarks",
+      "/benchmarks/frontiercode-2.0-main",
+      `/models/${encodeURIComponent(modelId.split("@")[0])}`,
+    ]) {
       await phone.goto(BASE + path, { waitUntil: "networkidle" });
       await checkClipping(phone, `390 ${path}`);
     }
@@ -116,17 +154,23 @@ try {
   const walkOnboarding = async () => {
     const rank = await open(SIZE);
     // Automated fits must never cast votes when the smoke walk runs against production.
-    await rank.route("**/api/rank", route => route.fulfill({ status: 204 }));
+    await rank.route("**/api/rank", (route) => route.fulfill({ status: 204 }));
     await rank.goto(`${BASE}/rank`, { waitUntil: "domcontentloaded" });
     await rank.getByRole("region", { name: "Head-to-head matchups" }).waitFor();
     // The page is server-rendered: a click before hydration does nothing, so retry until the dialog opens.
     const how = rank.locator("dialog.ob-intro[open]");
-    for (let tries = 0; tries < 10 && !await how.isVisible(); tries++) { await rank.getByRole("button", { name: "How it works" }).click(); await rank.waitForTimeout(800); }
+    for (let tries = 0; tries < 10 && !(await how.isVisible()); tries++) {
+      await rank.getByRole("button", { name: "How it works" }).click();
+      await rank.waitForTimeout(800);
+    }
     await how.waitFor();
     await rank.keyboard.press("Escape");
     await how.waitFor({ state: "hidden" });
     const pick = rank.locator('.ob-half[data-side="left"]');
-    for (let calls = 0; calls < 20 && await pick.isVisible(); calls++) { await pick.click(); await rank.waitForTimeout(650); }
+    for (let calls = 0; calls < 20 && (await pick.isVisible()); calls++) {
+      await pick.click();
+      await rank.waitForTimeout(650);
+    }
     await rank.getByRole("heading", { name: /Does this look right/ }).waitFor({ timeout: 10000 });
     wanted = await rank.locator(".ob-row").count();
     assert.ok(wanted >= 3, "review list has the lineup");
@@ -141,7 +185,10 @@ try {
     await finish.locator(".ob-card[aria-busy=false] img").waitFor({ timeout: 30000 });
     // A guest can take the main action without an account, even when publishing is configured.
     const explore = finish.getByRole("link", { name: "Explore your index" });
-    assert.ok(await explore.evaluate(el => el.classList.contains("primary-action")), "the guest action opens the index");
+    assert.ok(
+      await explore.evaluate((el) => el.classList.contains("primary-action")),
+      "the guest action opens the index",
+    );
     assert.equal(await finish.locator("[data-publish-step]").count(), 0);
     const publish = finish.getByRole("button", { name: "Publish a page" });
     if (await publish.count()) {
@@ -164,13 +211,26 @@ try {
   };
 
   await Promise.all([
-    ...(PART === "onboarding" ? [] : [walkRoutes(), walkRoutes(), findModel().then(() => Promise.all([walkModelAndKey(), walkPhone().then(checkCard)]))]),
+    ...(PART === "onboarding"
+      ? []
+      : [
+          walkRoutes(),
+          walkRoutes(),
+          findModel().then(() => Promise.all([walkModelAndKey(), walkPhone().then(checkCard)])),
+        ]),
     ...(PART === "routes" ? [] : [walkOnboarding().then(skipToData)]),
   ]);
 
   assert.deepEqual(errors, [], "no page errors");
-  assert.deepEqual(clipped, [], "no text cut by its box (a descender or cap sliced off: give the box line-height 1.3 or more, or padding)");
-  const done = [PART !== "onboarding" && `${routes.length + 2} routes`, PART !== "routes" && `onboarding end to end (${wanted} models)`].filter(Boolean);
+  assert.deepEqual(
+    clipped,
+    [],
+    "no text cut by its box (a descender or cap sliced off: give the box line-height 1.3 or more, or padding)",
+  );
+  const done = [
+    PART !== "onboarding" && `${routes.length + 2} routes`,
+    PART !== "routes" && `onboarding end to end (${wanted} models)`,
+  ].filter(Boolean);
   console.log(`PASS smoke: ${done.join(", ")}, no page errors, no clipped text`);
 } finally {
   await browser.close();

@@ -9,5 +9,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const snapshot = await loadSnapshot();
   const png = snapshot ? await renderModelCard(snapshot, id) : null;
   if (!png) return new Response("not found", { status: 404 });
-  return new Response(png as unknown as BodyInit, { headers: { "content-type": "image/png", "cache-control": "public, max-age=600, s-maxage=86400, stale-while-revalidate=86400" } });
+  return new Response(png as unknown as BodyInit, {
+    headers: {
+      "content-type": "image/png",
+      "cache-control": "public, max-age=600, s-maxage=86400, stale-while-revalidate=86400",
+    },
+  });
 }

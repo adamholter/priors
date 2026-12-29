@@ -7,7 +7,11 @@ import { decodeIndex, encodeIndex, prettyQuery } from "./url";
  * `me` (this visitor's own ranking), `@handle` or `@handle~tab` (a published page, its main index or the tab a link would name),
  * or an index spelled out in the builder's own codec, so any ranking can be compared, saved or not.
  */
-export type Ref = { kind: "me" } | { kind: "preset"; id: string } | { kind: "page"; handle: string; tab?: string } | { kind: "index"; config: IndexConfig };
+export type Ref =
+  | { kind: "me" }
+  | { kind: "preset"; id: string }
+  | { kind: "page"; handle: string; tab?: string }
+  | { kind: "index"; config: IndexConfig };
 /** Starting points a side can be set to by name (`preset:aa`): Artificial Analysis' composite, the featured mixes, and the General frontier mix of older links. */
 export const PRESET_IDS = ["si", "aa", "coding", "knowledge-work", "science-reasoning", "general"] as const;
 /** The ones a picker offers. "general" ranks the same as "aa", so only a link still names it. */
@@ -19,10 +23,15 @@ export function parseRef(value: string | undefined | null, id = "cmp"): Ref | un
   const v = value?.trim();
   if (!v) return undefined;
   if (v === "me") return { kind: "me" };
-  if (v.startsWith("preset:")) { const id = v.slice(7); return (PRESET_IDS as readonly string[]).includes(id) ? { kind: "preset", id } : undefined; }
+  if (v.startsWith("preset:")) {
+    const id = v.slice(7);
+    return (PRESET_IDS as readonly string[]).includes(id) ? { kind: "preset", id } : undefined;
+  }
   if (v.startsWith("@")) {
     const [handle, tab] = v.slice(1).split("~");
-    return HANDLE.test(handle.toLowerCase()) ? { kind: "page", handle: handle.toLowerCase(), tab: tab || undefined } : undefined;
+    return HANDLE.test(handle.toLowerCase())
+      ? { kind: "page", handle: handle.toLowerCase(), tab: tab || undefined }
+      : undefined;
   }
   if (!v.includes("|") && !v.includes(":")) return undefined;
   const config = decodeIndex(v, id);
@@ -30,12 +39,22 @@ export function parseRef(value: string | undefined | null, id = "cmp"): Ref | un
 }
 
 export function formatRef(ref: Ref): string {
-  return ref.kind === "me" ? "me" : ref.kind === "preset" ? `preset:${ref.id}` : ref.kind === "page" ? `@${ref.handle}${ref.tab ? `~${ref.tab}` : ""}` : encodeIndex(ref.config);
+  return ref.kind === "me"
+    ? "me"
+    : ref.kind === "preset"
+      ? `preset:${ref.id}`
+      : ref.kind === "page"
+        ? `@${ref.handle}${ref.tab ? `~${ref.tab}` : ""}`
+        : encodeIndex(ref.config);
 }
 
 /** The ref that names one tab of a page, leaving the main index implicit. */
 export function pageRef(handle: string, indices: IndexConfig[], index: IndexConfig): Ref {
-  return { kind: "page", handle, tab: index === indices[0] || index.id === indices[0]?.id ? undefined : tabKey(indices, index) };
+  return {
+    kind: "page",
+    handle,
+    tab: index === indices[0] || index.id === indices[0]?.id ? undefined : tabKey(indices, index),
+  };
 }
 
 /** The index a page ref names: the tab it spells, else the main one. */
@@ -52,20 +71,63 @@ export function parsePasted(text: string): Ref | undefined {
   if (!t) return undefined;
   if (/^https?:\/\//i.test(t)) {
     let u: URL;
-    try { u = new URL(t); } catch { return undefined; }
+    try {
+      u = new URL(t);
+    } catch {
+      return undefined;
+    }
     const i = u.searchParams.get("i");
     if ((u.pathname === "/" || u.pathname.startsWith("/builder")) && i) return parseRef(i);
     const seg = u.pathname.split("/").filter(Boolean);
-    if (seg.length === 1 && !RESERVED.has(seg[0].toLowerCase())) return parseRef(`@${seg[0]}${u.searchParams.get("hi") ? `~${u.searchParams.get("hi")}` : ""}`);
+    if (seg.length === 1 && !RESERVED.has(seg[0].toLowerCase()))
+      return parseRef(`@${seg[0]}${u.searchParams.get("hi") ? `~${u.searchParams.get("hi")}` : ""}`);
     return undefined;
   }
   return parseRef(t) ?? parseRef(`@${t}`);
 }
 
-const RESERVED = new Set(["builder", "explore", "rank", "compare", "history", "models", "model-finder", "import", "skill", "cli", "mcp", "install", "privacy", "claim", "sign-in", "lab", "api", "og", "3d", "support", "labs", "sitemap", "benchmarks", "settings", "tools", "request", "subsidies", "subscriptions", "priorsbench", "methods", "leaderboard", "model", "benchmark"]);
+const RESERVED = new Set([
+  "builder",
+  "explore",
+  "rank",
+  "compare",
+  "history",
+  "models",
+  "model-finder",
+  "import",
+  "skill",
+  "cli",
+  "mcp",
+  "install",
+  "privacy",
+  "claim",
+  "sign-in",
+  "lab",
+  "api",
+  "og",
+  "3d",
+  "support",
+  "labs",
+  "sitemap",
+  "benchmarks",
+  "settings",
+  "tools",
+  "request",
+  "subsidies",
+  "subscriptions",
+  "priorsbench",
+  "methods",
+  "leaderboard",
+  "model",
+  "benchmark",
+]);
 
 /** The address of a comparison: `/compare?a=&b=`, plus `n` (top list length, 10 when absent) and `same` (same models only). */
-export function compareUrl(a: Ref | undefined, b: Ref | undefined, opts: { top?: number; same?: boolean } = {}): string {
+export function compareUrl(
+  a: Ref | undefined,
+  b: Ref | undefined,
+  opts: { top?: number; same?: boolean } = {},
+): string {
   const q = new URLSearchParams();
   if (a) q.set("a", formatRef(a));
   if (b) q.set("b", formatRef(b));

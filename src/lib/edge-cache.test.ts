@@ -3,10 +3,28 @@ import { cachesPage, edgeCached } from "./edge-cache";
 
 const CHROME = "Mozilla/5.0 (Macintosh) AppleWebKit/537.36 Chrome/140 Safari/537.36";
 function setup(control: string | null, { cookie = false, body = "body" } = {}) {
-  const items = new Map<string, Response>(), work: Promise<unknown>[] = [];
-  const cache = { match: async (k: Request) => items.get(k.url)?.clone(), put: async (k: Request, r: Response) => { items.set(k.url, r); } } as unknown as Cache;
-  const origin = vi.fn(async () => { const h = new Headers(control ? { "cache-control": control } : {}); if (cookie) h.set("set-cookie", "a=1"); return new Response(body, { headers: h }); });
-  const go = (url: string, init: RequestInit = {}, opts: { build?: string; now?: number } = {}) => edgeCached(new Request(url, { ...init, headers: { "user-agent": CHROME, ...(init.headers as object) } }), cache, (w) => work.push(w), origin, opts.build ?? "b1", opts.now ?? Date.now());
+  const items = new Map<string, Response>(),
+    work: Promise<unknown>[] = [];
+  const cache = {
+    match: async (k: Request) => items.get(k.url)?.clone(),
+    put: async (k: Request, r: Response) => {
+      items.set(k.url, r);
+    },
+  } as unknown as Cache;
+  const origin = vi.fn(async () => {
+    const h = new Headers(control ? { "cache-control": control } : {});
+    if (cookie) h.set("set-cookie", "a=1");
+    return new Response(body, { headers: h });
+  });
+  const go = (url: string, init: RequestInit = {}, opts: { build?: string; now?: number } = {}) =>
+    edgeCached(
+      new Request(url, { ...init, headers: { "user-agent": CHROME, ...(init.headers as object) } }),
+      cache,
+      (w) => work.push(w),
+      origin,
+      opts.build ?? "b1",
+      opts.now ?? Date.now(),
+    );
   return { items, work, origin, go };
 }
 
@@ -26,14 +44,21 @@ describe("edgeCached", () => {
 
   it("answers a browser that already holds this version without the body", async () => {
     const t = setup("public, max-age=0, s-maxage=60");
-    t.origin.mockImplementation(async () => new Response("body", { headers: { "cache-control": "public, max-age=0, s-maxage=60", etag: '"v1"' } }));
+    t.origin.mockImplementation(
+      async () =>
+        new Response("body", { headers: { "cache-control": "public, max-age=0, s-maxage=60", etag: '"v1"' } }),
+    );
     await t.go("https://x.test/api/snapshot?view=core");
     await Promise.all(t.work);
-    const same = await t.go("https://x.test/api/snapshot?view=core", { headers: { "user-agent": CHROME, "if-none-match": 'W/"v1"' } });
+    const same = await t.go("https://x.test/api/snapshot?view=core", {
+      headers: { "user-agent": CHROME, "if-none-match": 'W/"v1"' },
+    });
     expect(same.status).toBe(304);
     expect(same.headers.get("etag")).toBe('"v1"');
     expect(await same.text()).toBe("");
-    const older = await t.go("https://x.test/api/snapshot?view=core", { headers: { "user-agent": CHROME, "if-none-match": '"v0"' } });
+    const older = await t.go("https://x.test/api/snapshot?view=core", {
+      headers: { "user-agent": CHROME, "if-none-match": '"v0"' },
+    });
     expect(older.status).toBe(200);
     expect(await older.text()).toBe("body");
   });
@@ -48,7 +73,8 @@ describe("edgeCached", () => {
   });
 
   it("past the fresh window serves the stored copy and fetches the next one behind it", async () => {
-    const t = setup("private, no-store"), start = Date.now();
+    const t = setup("private, no-store"),
+      start = Date.now();
     await t.go("https://x.test/models/a", {}, { now: start });
     const later = await t.go("https://x.test/models/a", {}, { now: start + 120_000 });
     expect(later.headers.get("x-priors-edge")).toBe("stale");
@@ -66,7 +92,15 @@ describe("edgeCached", () => {
   it("leaves pages alone for a saved mix, a session or a bot, and bots never get stored page HTML", async () => {
     const t = setup("private, no-store");
     await t.go("https://x.test/builder");
-    for (const headers of [{ cookie: "priors%3Amix=abc" }, { cookie: "priors:mix=abc" }, { cookie: "__session=x" }, { cookie: "__client_uat=17" }, { "user-agent": "Twitterbot/1.0" }, { "user-agent": "Mozilla/5.0" }, { "user-agent": "Googlebot/2.1" }]) {
+    for (const headers of [
+      { cookie: "priors%3Amix=abc" },
+      { cookie: "priors:mix=abc" },
+      { cookie: "__session=x" },
+      { cookie: "__client_uat=17" },
+      { "user-agent": "Twitterbot/1.0" },
+      { "user-agent": "Mozilla/5.0" },
+      { "user-agent": "Googlebot/2.1" },
+    ]) {
       const r = await t.go("https://x.test/builder", { headers: headers as unknown as HeadersInit });
       expect(r.headers.get("x-priors-edge")).toBeNull();
     }
@@ -74,18 +108,31 @@ describe("edgeCached", () => {
   });
 
   it("a signed-out Clerk cookie and the theme cookie still share the page", () => {
-    const req = (cookie: string) => new Request("https://x.test/builder", { headers: { "user-agent": CHROME, cookie } });
+    const req = (cookie: string) =>
+      new Request("https://x.test/builder", { headers: { "user-agent": CHROME, cookie } });
     expect(cachesPage(req("__client_uat=0; priors_theme=dark"))).toBe(true);
     expect(cachesPage(new Request("https://x.test/rank", { headers: { "user-agent": CHROME } }))).toBe(false);
-    expect(cachesPage(new Request("https://x.test/builder", { headers: { "user-agent": CHROME, rsc: "1" } }))).toBe(false);
-    expect(cachesPage(new Request("https://x.test/builder?_rsc=a1", { headers: { "user-agent": CHROME, rsc: "1" } }))).toBe(false);
-    expect(cachesPage(new Request("https://x.test/builder?_rsc=a1", { headers: { "user-agent": CHROME } }))).toBe(false);
+    expect(cachesPage(new Request("https://x.test/builder", { headers: { "user-agent": CHROME, rsc: "1" } }))).toBe(
+      false,
+    );
+    expect(
+      cachesPage(new Request("https://x.test/builder?_rsc=a1", { headers: { "user-agent": CHROME, rsc: "1" } })),
+    ).toBe(false);
+    expect(cachesPage(new Request("https://x.test/builder?_rsc=a1", { headers: { "user-agent": CHROME } }))).toBe(
+      false,
+    );
   });
 
   it.each([
     ["no shared cache header", "https://x.test/api/thing", "private, no-store", {}, false],
     ["a response that sets a cookie", "https://x.test/og", "public, s-maxage=60", {}, true],
-    ["a signed-in request", "https://x.test/og", "public, s-maxage=60", { headers: { authorization: "Bearer t" } }, false],
+    [
+      "a signed-in request",
+      "https://x.test/og",
+      "public, s-maxage=60",
+      { headers: { authorization: "Bearer t" } },
+      false,
+    ],
     ["a POST", "https://x.test/mcp", "public, s-maxage=60", { method: "POST" }, false],
     ["analytics", "https://x.test/ingest/e", "public, s-maxage=60", {}, false],
   ] as const)("never stores %s", async (_name, url, control, init, cookie) => {

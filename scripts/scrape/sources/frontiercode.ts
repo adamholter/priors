@@ -38,11 +38,32 @@ interface FcVersion {
 }
 
 const SUBSETS = [
-  { key: "main" as const, benchmarkId: "frontiercode-1.1-main", name: "FrontierCode 1.1 Main", shortName: "FrontierCode 1.1", primary: false, supersedes: undefined as string | undefined },
-  { key: "extended" as const, benchmarkId: "frontiercode-1.1-extended", name: "FrontierCode 1.1 Extended", shortName: "FrontierCode 1.1 Ext", primary: false, supersedes: undefined as string | undefined },
+  {
+    key: "main" as const,
+    benchmarkId: "frontiercode-1.1-main",
+    name: "FrontierCode 1.1 Main",
+    shortName: "FrontierCode 1.1",
+    primary: false,
+    supersedes: undefined as string | undefined,
+  },
+  {
+    key: "extended" as const,
+    benchmarkId: "frontiercode-1.1-extended",
+    name: "FrontierCode 1.1 Extended",
+    shortName: "FrontierCode 1.1 Ext",
+    primary: false,
+    supersedes: undefined as string | undefined,
+  },
 ];
 const SUBSETS_2 = [
-  { key: "main" as const, benchmarkId: "frontiercode-2.0-main", name: "FrontierCode 2.0", shortName: "FrontierCode", primary: true, supersedes: "frontiercode-1.1-main" as string | undefined },
+  {
+    key: "main" as const,
+    benchmarkId: "frontiercode-2.0-main",
+    name: "FrontierCode 2.0",
+    shortName: "FrontierCode",
+    primary: true,
+    supersedes: "frontiercode-1.1-main" as string | undefined,
+  },
 ];
 type Subset = (typeof SUBSETS)[number] | (typeof SUBSETS_2)[number];
 
@@ -67,7 +88,11 @@ const source: Source = {
     const v2 = JSON.parse(res2) as FcVersion;
     if (!v2?.data || !v2.models?.length) throw new Error("FrontierCode: 2.0 leaderboard data missing");
 
-    try { raw["page.html"] = await ctx.fetchText(PAGE); } catch { /* page archive is best-effort */ }
+    try {
+      raw["page.html"] = await ctx.fetchText(PAGE);
+    } catch {
+      /* page archive is best-effort */
+    }
 
     const emit = (ver: FcVersion, subsets: readonly Subset[], label: string) => {
       // Rank = the model's position by its best-effort Main score, matching the site table.
@@ -109,8 +134,12 @@ const source: Source = {
               note: [
                 isNum(tasks) ? `${sub.key} subset, ${tasks} tasks` : `${sub.key} subset`,
                 isNum(c.correct) ? `mergeable ${(c.correct * 100).toFixed(1)}%` : undefined,
-                isNum(c.flagged_rate) && c.flagged_rate > 0 ? `${(c.flagged_rate * 100).toFixed(1)}% flagged for unfair internet use` : undefined,
-              ].filter(Boolean).join("; "),
+                isNum(c.flagged_rate) && c.flagged_rate > 0
+                  ? `${(c.flagged_rate * 100).toFixed(1)}% flagged for unfair internet use`
+                  : undefined,
+              ]
+                .filter(Boolean)
+                .join("; "),
             });
           }
         }
@@ -120,12 +149,23 @@ const source: Source = {
     emit(v, SUBSETS, "v1.1");
     emit(v2, SUBSETS_2, "v2.0");
 
-    const benchmarks: Benchmark[] = [...SUBSETS, ...SUBSETS_2].filter((s) => rows.some((r) => r.benchmarkId === s.benchmarkId)).map((s) => ({
-      id: s.benchmarkId, name: s.name, shortName: s.shortName, sourceId: this.id, url: PAGE,
-      description: "Mergeability of coding-agent changes on private maintainer-authored tasks, graded by unit tests, rubrics and verifiers (Cognition).",
-      unit: "percent", higherIsBetter: true, category: "coding",
-      versionPolicy: s.supersedes ? { kind: "fresh", supersedes: s.supersedes } : { kind: "fresh" }, eligibleForDefault: s.primary, defaultWeight: s.primary ? 25 : 0,
-    }));
+    const benchmarks: Benchmark[] = [...SUBSETS, ...SUBSETS_2]
+      .filter((s) => rows.some((r) => r.benchmarkId === s.benchmarkId))
+      .map((s) => ({
+        id: s.benchmarkId,
+        name: s.name,
+        shortName: s.shortName,
+        sourceId: this.id,
+        url: PAGE,
+        description:
+          "Mergeability of coding-agent changes on private maintainer-authored tasks, graded by unit tests, rubrics and verifiers (Cognition).",
+        unit: "percent",
+        higherIsBetter: true,
+        category: "coding",
+        versionPolicy: s.supersedes ? { kind: "fresh", supersedes: s.supersedes } : { kind: "fresh" },
+        eligibleForDefault: s.primary,
+        defaultWeight: s.primary ? 25 : 0,
+      }));
     return { benchmarks, rows, raw, notes };
   },
 };

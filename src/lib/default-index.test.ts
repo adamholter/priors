@@ -3,9 +3,17 @@ import type { Snapshot } from "../data/types";
 import { defaultConfig, type IndexConfig } from "../engine";
 import { aaIndexMix } from "../onboarding/defaults";
 import { decodeIndices, encodeIndices } from "./url";
-import { REFERENCE_ID, isAAWeights, isOldDefault, isPristineDefault, restorable, withoutPristineDefault } from "./default-index";
+import {
+  REFERENCE_ID,
+  isAAWeights,
+  isOldDefault,
+  isPristineDefault,
+  restorable,
+  withoutPristineDefault,
+} from "./default-index";
 
-const aa = (version: string) => ({ benchmarks: [{ id: `aa-intelligence-index-${version}` }] }) as unknown as Pick<Snapshot, "benchmarks">;
+const aa = (version: string) =>
+  ({ benchmarks: [{ id: `aa-intelligence-index-${version}` }] }) as unknown as Pick<Snapshot, "benchmarks">;
 const base = aaIndexMix(aa("v5.0.1"));
 const old = defaultConfig({} as Snapshot);
 const mine: IndexConfig = { ...base, id: "i1", name: "My priors", focus: "capabilities", weights: { a: 10, b: 20 } };

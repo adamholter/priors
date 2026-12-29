@@ -11,7 +11,27 @@ export async function GET() {
   const efforts = Map.groupBy(s.variants, (v) => v.modelId);
   return NextResponse.json({
     date: s.date,
-    benchmarks: s.benchmarks.map((b) => ({ id: b.id, name: b.name, unit: b.unit, higherIsBetter: b.higherIsBetter, category: b.category, categories: categoriesOf(b), url: b.url, description: b.description, rows: count.get(b.id) ?? 0, versionPolicy: b.versionPolicy, proxy: b.proxy })),
-    models: s.models.filter((m) => m.kind === "llm").map((m) => ({ id: m.id, name: m.name, lab: m.labId, releaseDate: m.releaseDate, efforts: (efforts.get(m.id) ?? []).map((v) => v.effort) })),
+    benchmarks: s.benchmarks.map((b) => ({
+      id: b.id,
+      name: b.name,
+      unit: b.unit,
+      higherIsBetter: b.higherIsBetter,
+      category: b.category,
+      categories: categoriesOf(b),
+      url: b.url,
+      description: b.description,
+      rows: count.get(b.id) ?? 0,
+      versionPolicy: b.versionPolicy,
+      proxy: b.proxy,
+    })),
+    models: s.models
+      .filter((m) => m.kind === "llm")
+      .map((m) => ({
+        id: m.id,
+        name: m.name,
+        lab: m.labId,
+        releaseDate: m.releaseDate,
+        efforts: (efforts.get(m.id) ?? []).map((v) => v.effort),
+      })),
   });
 }

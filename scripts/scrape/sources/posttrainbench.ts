@@ -12,7 +12,9 @@ const DATA = "https://posttrainbench.com/scores.json";
 
 const EFFORT = /-(?:xhigh|high|medium|low|minimal|max|none)$/;
 
-interface Scores { aggregatedScores?: Record<string, { avg?: number; std?: number; n?: number }> }
+interface Scores {
+  aggregatedScores?: Record<string, { avg?: number; std?: number; n?: number }>;
+}
 
 const source: Source = {
   id: "posttrainbench",
@@ -34,7 +36,9 @@ const source: Source = {
         modelLabel: m?.[1] ?? slug,
         effort: m?.[2],
         // "opus-4.8" beside "opus-4.8-max": a run at a setting the board does not name, so it must not take the named one's place.
-        ...(!m && sorted.some(([other]) => EFFORT.test(other) && other.replace(EFFORT, "") === slug) ? { effortUnstated: true } : {}),
+        ...(!m && sorted.some(([other]) => EFFORT.test(other) && other.replace(EFFORT, "") === slug)
+          ? { effortUnstated: true }
+          : {}),
         value: avg,
         rank,
         sourceUrl: SITE,
@@ -42,11 +46,21 @@ const source: Source = {
       });
     }
     return {
-      benchmarks: [{
-        id: "posttrainbench-v1.1", name: "PostTrainBench v1.1", sourceId: this.id, url: SITE,
-        description: "Agents act as post-training engineers: given a base model and a compute budget, run a full fine-tuning pipeline, scored on downstream benchmark gains averaged over seeds.",
-        unit: "percent", higherIsBetter: true, category: "agentic", eligibleForDefault: true, defaultWeight: 5,
-      }],
+      benchmarks: [
+        {
+          id: "posttrainbench-v1.1",
+          name: "PostTrainBench v1.1",
+          sourceId: this.id,
+          url: SITE,
+          description:
+            "Agents act as post-training engineers: given a base model and a compute budget, run a full fine-tuning pipeline, scored on downstream benchmark gains averaged over seeds.",
+          unit: "percent",
+          higherIsBetter: true,
+          category: "agentic",
+          eligibleForDefault: true,
+          defaultWeight: 5,
+        },
+      ],
       rows,
       raw: { "scores.json": JSON.stringify(json) },
       notes: [`${rows.length} config rows from scores.json`],

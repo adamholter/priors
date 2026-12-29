@@ -15,17 +15,23 @@ const PAGE = "https://zavo.ai/colleague-bench";
 export const COLLEAGUE_ID = "colleague-bench";
 
 const num = (s: string | undefined) => (s == null || s === "" ? NaN : Number(s.replace(/[$,%\s]/g, "")));
-const tokens = (s: string | undefined) => { const m = s?.match(/([\d.]+)\s*k/i); return m ? Math.round(Number(m[1]) * 1000) : num(s); };
+const tokens = (s: string | undefined) => {
+  const m = s?.match(/([\d.]+)\s*k/i);
+  return m ? Math.round(Number(m[1]) * 1000) : num(s);
+};
 
 /** The cost table under the charts ("Model, Score, pass^2, Cost / task, Turns / task, ..."), by model name. Added 2026-12-12; turns per task live only here. */
 function costTable(html: string): Map<string, Record<string, string>> {
   const out = new Map<string, Record<string, string>>();
   const table = html.match(/<table class="[^"]*hb-cost-table[^"]*">[\s\S]*?<\/table>/)?.[0];
   if (!table) return out;
-  const heads = [...(table.match(/<thead>[\s\S]*?<\/thead>/)?.[0] ?? "").matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)].map((m) => text(m[1]));
+  const heads = [...(table.match(/<thead>[\s\S]*?<\/thead>/)?.[0] ?? "").matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)].map(
+    (m) => text(m[1]),
+  );
   for (const tr of table.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)) {
     const cells = [...tr[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)].map((m) => text(m[1]));
-    if (cells.length === heads.length && cells[0]) out.set(cells[0], Object.fromEntries(heads.map((h, i) => [h, cells[i]])));
+    if (cells.length === heads.length && cells[0])
+      out.set(cells[0], Object.fromEntries(heads.map((h, i) => [h, cells[i]])));
   }
   return out;
 }
@@ -58,18 +64,40 @@ export function parseColleagueBench(html: string): RawRow[] {
     // `data-passk` (pass^2, both runs pass) and `data-passatk` (pass@2, at least one run passes).
     const printed = num(text(li.split('class="hb-board-passes"')[1] ?? "").match(/([\d.]+)%/)?.[1]);
     const passes = Number.isFinite(printed) ? printed : pctAttr(li, "data-pass1");
-    if (!name || !Number.isFinite(score) || !Number.isFinite(passes)) throw new Error(`Colleague-bench row changed shape: ${text(li).slice(0, 160)}`);
+    if (!name || !Number.isFinite(score) || !Number.isFinite(passes))
+      throw new Error(`Colleague-bench row changed shape: ${text(li).slice(0, 160)}`);
     if (score < 0 || score > 100) throw new Error(`Colleague-bench score out of range: ${name} ${score}`);
     const c = { ...table.get(name), ...cards.get(name) };
-    if (c["Mean score"] && num(c["Mean score"]) !== score) throw new Error(`Colleague-bench card and board disagree for ${name}`);
-    const cost = num(c["Cost / task"]), out = tokens(c["Output tokens / task"]), turns = num(c["Turns / task"]), tools = num(c["Tool calls / task"]);
+    if (c["Mean score"] && num(c["Mean score"]) !== score)
+      throw new Error(`Colleague-bench card and board disagree for ${name}`);
+    const cost = num(c["Cost / task"]),
+      out = tokens(c["Output tokens / task"]),
+      turns = num(c["Turns / task"]),
+      tools = num(c["Tool calls / task"]);
     const fin = (v: number) => (Number.isFinite(v) ? v : undefined);
     rows.push({
-      benchmarkId: COLLEAGUE_ID, modelLabel: name, effort: "high", value: score, sourceUrl: PAGE, costUsd: fin(cost),
-      note: [`mean score ${score}%`, ci ? `95% interval ${ci[1]}–${ci[2]}%` : undefined, `passed ${passes}% of runs`, Number.isFinite(cost) ? `$${cost} per task` : undefined].filter(Boolean).join(" · "),
+      benchmarkId: COLLEAGUE_ID,
+      modelLabel: name,
+      effort: "high",
+      value: score,
+      sourceUrl: PAGE,
+      costUsd: fin(cost),
+      note: [
+        `mean score ${score}%`,
+        ci ? `95% interval ${ci[1]}–${ci[2]}%` : undefined,
+        `passed ${passes}% of runs`,
+        Number.isFinite(cost) ? `$${cost} per task` : undefined,
+      ]
+        .filter(Boolean)
+        .join(" · "),
       details: {
-        passPct: passes, passBothPct: fin(pctAttr(li, "data-passk")), passAnyPct: fin(pctAttr(li, "data-passatk")),
-        ci95Pct: ci ? [Number(ci[1]), Number(ci[2])] : undefined, outputTokensPerTask: fin(out), turnsPerTask: fin(turns), toolCallsPerTask: fin(tools),
+        passPct: passes,
+        passBothPct: fin(pctAttr(li, "data-passk")),
+        passAnyPct: fin(pctAttr(li, "data-passatk")),
+        ci95Pct: ci ? [Number(ci[1]), Number(ci[2])] : undefined,
+        outputTokensPerTask: fin(out),
+        turnsPerTask: fin(turns),
+        toolCallsPerTask: fin(tools),
       },
     });
   }
@@ -78,7 +106,9 @@ export function parseColleagueBench(html: string): RawRow[] {
 }
 
 const source: Source = {
-  id: COLLEAGUE_ID, name: "Colleague-bench", url: PAGE,
+  id: COLLEAGUE_ID,
+  name: "Colleague-bench",
+  url: PAGE,
   // Zavo stamps each deploy of its site into the page head (build-number, build-version): a redeploy is not a new result.
   strip: String.raw`<meta name="build-(?:number|version)" content="[^"]*">`,
   async scrape(ctx) {
@@ -86,15 +116,32 @@ const source: Source = {
     const rows = parseColleagueBench(html);
     // The first date is the article's byline; the page dates each later change to the results after it.
     const [byline, ...changes] = [...html.matchAll(/<time datetime="(20\d\d-\d\d-\d\d)"/g)].map((m) => m[1]);
-    const lastUpdated = changes.filter((d) => d > byline).sort().at(-1);
+    const lastUpdated = changes
+      .filter((d) => d > byline)
+      .sort()
+      .at(-1);
     return {
-      benchmarks: [{
-        id: COLLEAGUE_ID, name: "Colleague-bench", shortName: "Colleague", sourceId: this.id, url: PAGE, lastUpdated,
-        description: "Zavo's test of how well an AI agent works with colleagues: 100 private tasks inside a simulated company (206 people, 29 teams, Slack, Gmail, Calendar, Jira and more) where it must work out whether to ask, whom, where and when, and follow up when answers are late, wrong or missing. Colleagues reply from fixed tables. Value is the mean share of weighted checks that hold over two runs at high effort.",
-        unit: "percent" as const, higherIsBetter: true, category: "agentic" as const,
-        normalization: { kind: "linear" as const, min: 0, max: 100 }, eligibleForDefault: true, defaultWeight: 0,
-      }],
-      rows, raw: { "colleague-bench.html": html }, notes: [`${rows.length} models`],
+      benchmarks: [
+        {
+          id: COLLEAGUE_ID,
+          name: "Colleague-bench",
+          shortName: "Colleague",
+          sourceId: this.id,
+          url: PAGE,
+          lastUpdated,
+          description:
+            "Zavo's test of how well an AI agent works with colleagues: 100 private tasks inside a simulated company (206 people, 29 teams, Slack, Gmail, Calendar, Jira and more) where it must work out whether to ask, whom, where and when, and follow up when answers are late, wrong or missing. Colleagues reply from fixed tables. Value is the mean share of weighted checks that hold over two runs at high effort.",
+          unit: "percent" as const,
+          higherIsBetter: true,
+          category: "agentic" as const,
+          normalization: { kind: "linear" as const, min: 0, max: 100 },
+          eligibleForDefault: true,
+          defaultWeight: 0,
+        },
+      ],
+      rows,
+      raw: { "colleague-bench.html": html },
+      notes: [`${rows.length} models`],
     };
   },
 };

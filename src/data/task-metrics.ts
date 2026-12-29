@@ -21,18 +21,22 @@ export function isTaskMetricSource(value: string): value is TaskMetricSource {
 
 /** `date` is the snapshot's: older snapshots keep the description of the method they were measured with. */
 export function taskMetricDescription(source: TaskMetricSource, metric: TaskMetric, date?: string): string {
-  if (source === "terminalbench-4") return metric === "cost"
-    ? "Terminal-Bench 4 · average cost per trial, including unsuccessful trials (4.1 re-grades 4.0's trials, so both share them)"
-    : "Terminal-Bench 4 · average trial duration, including unsuccessful trials (4.1 re-grades 4.0's trials, so both share them)";
-  if (source === "deepswe-1.1") return metric === "cost"
-    ? "DeepSWE 1.1 · average cost per task run, mini-swe-agent"
-    : "DeepSWE 1.1 · average task-run duration, mini-swe-agent";
-  if (source === "t3-code") return metric === "cost"
-    ? "T3 Code · API cost of an average turn in real coding sessions, by reasoning effort, its tokens by kind at the model's list price, last 30 days"
-    : "T3 Code · average time per completed turn in real coding sessions, by reasoning effort, tool and wait time included, last 30 days. Hover a model for how many users it rests on";
-  if (source === "frontierswe-v2") return metric === "cost"
-    ? "FrontierSWE v2 · average cost per trial, Proximus, five trials per task"
-    : "FrontierSWE v2 · average trial duration, Proximus, 20-hour budget";
+  if (source === "terminalbench-4")
+    return metric === "cost"
+      ? "Terminal-Bench 4 · average cost per trial, including unsuccessful trials (4.1 re-grades 4.0's trials, so both share them)"
+      : "Terminal-Bench 4 · average trial duration, including unsuccessful trials (4.1 re-grades 4.0's trials, so both share them)";
+  if (source === "deepswe-1.1")
+    return metric === "cost"
+      ? "DeepSWE 1.1 · average cost per task run, mini-swe-agent"
+      : "DeepSWE 1.1 · average task-run duration, mini-swe-agent";
+  if (source === "t3-code")
+    return metric === "cost"
+      ? "T3 Code · API cost of an average turn in real coding sessions, by reasoning effort, its tokens by kind at the model's list price, last 30 days"
+      : "T3 Code · average time per completed turn in real coding sessions, by reasoning effort, tool and wait time included, last 30 days. Hover a model for how many users it rests on";
+  if (source === "frontierswe-v2")
+    return metric === "cost"
+      ? "FrontierSWE v2 · average cost per trial, Proximus, five trials per task"
+      : "FrontierSWE v2 · average trial duration, Proximus, 20-hour budget";
   return metric === "cost"
     ? "Artificial Analysis · measured task costs, weighted by your mix when available"
     : onAaPerformanceV3(date)
@@ -43,11 +47,14 @@ export function taskMetricDescription(source: TaskMetricSource, metric: TaskMetr
 /** Cost chart caption: the measurement, then how it is priced when not at API list prices. */
 export function costDescription(source: TaskMetricSource, basis: CostBasis = "api"): string {
   const measured = taskMetricDescription(source, "cost");
-  return basis === "subscription" ? `${measured}, then priced by subscription where plan data exists (SemiAnalysis and Real API Pricing, full allowance used)` : measured;
+  return basis === "subscription"
+    ? `${measured}, then priced by subscription where plan data exists (SemiAnalysis and Real API Pricing, full allowance used)`
+    : measured;
 }
 
 /** The subscription view needs the plan-price source, which older snapshots predate. */
-export const hasSubscriptionPrices = (snapshot: Snapshot) => snapshot.benchmarks.some((b) => b.id === SUBSCRIPTION_BENCHMARK);
+export const hasSubscriptionPrices = (snapshot: Snapshot) =>
+  snapshot.benchmarks.some((b) => b.id === SUBSCRIPTION_BENCHMARK);
 
 /** Measurements only. Match the same model, effort and configuration, including legacy aliases. */
 /** `source` is a task-metric source, or any benchmark id whose observations carry their own `costUsd` / `durationSec`. */
@@ -55,7 +62,8 @@ export const hasSubscriptionPrices = (snapshot: Snapshot) => snapshot.benchmarks
  * The task-metric source "terminalbench-4" (the id saved links and Convex carry) reads tbench.ai's current 4.x board: 4.1
  * re-grades 4.0's trials, so cost and duration per trial are the same. Snapshots from before 4.1 read 4.0.
  */
-const tbBoard = (snapshot: Snapshot) => snapshot.benchmarks.some((b) => b.id === "terminalbench-4.1") ? "terminalbench-4.1" : "terminalbench-4";
+const tbBoard = (snapshot: Snapshot) =>
+  snapshot.benchmarks.some((b) => b.id === "terminalbench-4.1") ? "terminalbench-4.1" : "terminalbench-4";
 
 /**
  * T3 Code's per-effort rows from its ClickHouse telemetry (`t3-turn-time`) for time, and for cost where those rows were priced
@@ -63,24 +71,44 @@ const tbBoard = (snapshot: Snapshot) => snapshot.benchmarks.some((b) => b.id ===
  */
 function t3Benchmark(snapshot: Snapshot, metric: TaskMetric): string {
   if (!snapshot.benchmarks.some((b) => b.id === "t3-turn-time")) return "t3-usage-share";
-  return metric === "time" || observationsOf(snapshot, "t3-turn-time").some((o) => o.costUsd != null) ? "t3-turn-time" : "t3-usage-share";
+  return metric === "time" || observationsOf(snapshot, "t3-turn-time").some((o) => o.costUsd != null)
+    ? "t3-turn-time"
+    : "t3-usage-share";
 }
 
 export function taskMetricData(snapshot: Snapshot, source: string, metric: TaskMetric) {
-  const benchmarkId = source === "terminalbench-4" ? tbBoard(snapshot) : source === "t3-code" ? t3Benchmark(snapshot, metric) : source !== "aa" ? source : metric === "cost" ? "aa-cost-per-task-index"
-    : snapshot.benchmarks.filter((b) => b.id.startsWith("aa-intelligence-index")).sort((a, b) => b.id.localeCompare(a.id, undefined, { numeric: true }))[0]?.id;
+  const benchmarkId =
+    source === "terminalbench-4"
+      ? tbBoard(snapshot)
+      : source === "t3-code"
+        ? t3Benchmark(snapshot, metric)
+        : source !== "aa"
+          ? source
+          : metric === "cost"
+            ? "aa-cost-per-task-index"
+            : snapshot.benchmarks
+                .filter((b) => b.id.startsWith("aa-intelligence-index"))
+                .sort((a, b) => b.id.localeCompare(a.id, undefined, { numeric: true }))[0]?.id;
   const rows = new Map<string, { value: number; observation: Observation }>();
   for (const o of benchmarkId === undefined ? [] : observationsOf(snapshot, benchmarkId)) {
     if (o.details?.priorsEstimate) continue;
-    const value = source !== "aa" ? (metric === "cost" ? o.costUsd : o.durationSec)
-      : metric === "cost" ? o.value : o.details?.estimatedDecodeSecondsPerTask;
+    const value =
+      source !== "aa"
+        ? metric === "cost"
+          ? o.costUsd
+          : o.durationSec
+        : metric === "cost"
+          ? o.value
+          : o.details?.estimatedDecodeSecondsPerTask;
     if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) continue;
     // Scraper order selects the published best-scoring harness when several share an identity.
     if (!rows.has(o.variantId)) rows.set(o.variantId, { value, observation: o });
   }
   const { aliases, modelOf } = columnsOf(snapshot);
   return {
-    get modelCount() { return new Set([...rows.keys()].map((id) => modelOf.get(id)).filter(Boolean)).size; },
+    get modelCount() {
+      return new Set([...rows.keys()].map((id) => modelOf.get(id)).filter(Boolean)).size;
+    },
     get: (variantId: string) => rows.get(aliases.get(variantId) ?? variantId),
   };
 }
@@ -92,10 +120,15 @@ export function taskMetricData(snapshot: Snapshot, source: string, metric: TaskM
 const defaultTime = new WeakMap<Snapshot, TaskMetricSource>();
 export function defaultTimeSource(snapshot: Snapshot): TaskMetricSource {
   let s = defaultTime.get(snapshot);
-  if (!s) defaultTime.set(snapshot, s = taskMetricData(snapshot, "t3-code", "time").modelCount >= 5 ? "t3-code" : "aa");
+  if (!s)
+    defaultTime.set(snapshot, (s = taskMetricData(snapshot, "t3-code", "time").modelCount >= 5 ? "t3-code" : "aa"));
   return s;
 }
-export const timeSourceOf = (snapshot: Snapshot, chosen?: TaskMetricSource, rows?: readonly ViewRow[]): TaskMetricSource => chosen ?? viewDefault(snapshot, defaultTimeSource(snapshot), rows);
+export const timeSourceOf = (
+  snapshot: Snapshot,
+  chosen?: TaskMetricSource,
+  rows?: readonly ViewRow[],
+): TaskMetricSource => chosen ?? viewDefault(snapshot, defaultTimeSource(snapshot), rows);
 
 /** A ranked row: what `rows` passes to the source resolvers. */
 type ViewRow = { variant: { id: string } };
@@ -106,7 +139,10 @@ type ViewRow = { variant: { id: string } };
  */
 function viewDefault(snapshot: Snapshot, fallback: TaskMetricSource, rows?: readonly ViewRow[]): TaskMetricSource {
   if (!rows?.length || fallback === "aa") return fallback;
-  const covered = (source: TaskMetricSource) => { const d = taskMetricData(snapshot, source, "time"); return rows.reduce((n, r) => n + (d.get(r.variant.id) ? 1 : 0), 0); };
+  const covered = (source: TaskMetricSource) => {
+    const d = taskMetricData(snapshot, source, "time");
+    return rows.reduce((n, r) => n + (d.get(r.variant.id) ? 1 : 0), 0);
+  };
   return covered(fallback) * 2 < covered("aa") ? "aa" : fallback;
 }
 
@@ -119,5 +155,8 @@ export const DEFAULT_COST_SOURCE: TaskMetricSource = "aa";
 export const costSourceOf = (chosen?: TaskMetricSource): TaskMetricSource => chosen ?? DEFAULT_COST_SOURCE;
 
 export function taskMetricOptions(snapshot: Snapshot, metric: TaskMetric) {
-  return TASK_METRIC_SOURCES.map((source) => ({ ...source, modelCount: taskMetricData(snapshot, source.id, metric).modelCount }));
+  return TASK_METRIC_SOURCES.map((source) => ({
+    ...source,
+    modelCount: taskMetricData(snapshot, source.id, metric).modelCount,
+  }));
 }

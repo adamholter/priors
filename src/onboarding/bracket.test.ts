@@ -16,8 +16,13 @@ function play(judge: (a: string, b: string) => string | null, list = seeds, opts
   return { step, answers };
 }
 function shuffled(seed: number) {
-  const out = [...seeds]; let s = seed;
-  for (let i = out.length - 1; i > 0; i--) { s = (s * 1103515245 + 12345) % 2 ** 31; const j = s % (i + 1); [out[i], out[j]] = [out[j], out[i]]; }
+  const out = [...seeds];
+  let s = seed;
+  for (let i = out.length - 1; i > 0; i--) {
+    s = (s * 1103515245 + 12345) % 2 ** 31;
+    const j = s % (i + 1);
+    [out[i], out[j]] = [out[j], out[i]];
+  }
   return out;
 }
 
@@ -76,7 +81,12 @@ describe("runBracket full sort", () => {
 
 describe("runBracket quick (default)", () => {
   const judgeFor = (truth: string[]) => (a: string, b: string) => (truth.indexOf(a) < truth.indexOf(b) ? a : b);
-  const mv = (l: string[], from: number, to: number) => { const o = [...l]; const [x] = o.splice(from, 1); o.splice(to, 0, x); return o; };
+  const mv = (l: string[], from: number, to: number) => {
+    const o = [...l];
+    const [x] = o.splice(from, 1);
+    o.splice(to, 0, x);
+    return o;
+  };
 
   it("takes 11 calls when the user agrees with the index", () => {
     const { step, answers } = play(judgeFor(seeds), seeds, {});
@@ -85,7 +95,12 @@ describe("runBracket quick (default)", () => {
   });
 
   it("lets a lower model break into the top and finds its place", () => {
-    for (const [from, to] of [[11, 1], [4, 0], [0, 5], [9, 3]]) {
+    for (const [from, to] of [
+      [11, 1],
+      [4, 0],
+      [0, 5],
+      [9, 3],
+    ]) {
       const truth = mv(seeds, from, to);
       const { step, answers } = play(judgeFor(truth), seeds, {});
       expect(step.order.slice(0, 5)).toEqual(truth.slice(0, 5));
@@ -109,7 +124,9 @@ describe("runBracket quick (default)", () => {
 });
 
 it("undo takes back the last call and its autofill, and keeps a drag made after it", () => {
-  const call = (a: string): Answer => ({ a, b: "z", winner: a }), fill: Answer = { ...call("c"), auto: true }, drag: Answer = { ...call("d"), auto: true, drag: true };
+  const call = (a: string): Answer => ({ a, b: "z", winner: a }),
+    fill: Answer = { ...call("c"), auto: true },
+    drag: Answer = { ...call("d"), auto: true, drag: true };
   expect(withoutLastCall([call("a"), call("b"), fill, drag])).toEqual([call("a"), drag]);
   expect(withoutLastCall([drag])).toEqual([drag]);
 });

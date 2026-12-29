@@ -2,11 +2,31 @@ import { describe, expect, it } from "vitest";
 import { usageData, usageStack } from "./usage-stream";
 import type { Snapshot } from "@/data/types";
 
-const obs = (variantId: string, daily: number[], dayTotals: number[]) => ({ benchmarkId: "t3-usage-share", variantId, value: 1, observedAt: "", sourceUrl: "", details: { start: "2026-09-01", daily, dayTotals, window: "2026-09-01 to 2026-09-04" } });
+const obs = (variantId: string, daily: number[], dayTotals: number[]) => ({
+  benchmarkId: "t3-usage-share",
+  variantId,
+  value: 1,
+  observedAt: "",
+  sourceUrl: "",
+  details: { start: "2026-09-01", daily, dayTotals, window: "2026-09-01 to 2026-09-04" },
+});
 const snapshot = {
-  models: [{ id: "a", name: "Alpha", labId: "x" }, { id: "b", name: "Beta", labId: "y" }, { id: "c", name: "Gamma", labId: "x" }],
-  variants: [{ id: "a@max", modelId: "a" }, { id: "b@high", modelId: "b" }, { id: "c@low", modelId: "c" }],
-  observations: [obs("a@max", [10, 20, 30, 40], [100, 100, 100, 100]), obs("b@high", [60, 50, 40, 30], [100, 100, 100, 100]), obs("c@low", [5, 5, 5, 5], [100, 100, 100, 100]), { benchmarkId: "other", variantId: "a@max", value: 1, observedAt: "", sourceUrl: "" }],
+  models: [
+    { id: "a", name: "Alpha", labId: "x" },
+    { id: "b", name: "Beta", labId: "y" },
+    { id: "c", name: "Gamma", labId: "x" },
+  ],
+  variants: [
+    { id: "a@max", modelId: "a" },
+    { id: "b@high", modelId: "b" },
+    { id: "c@low", modelId: "c" },
+  ],
+  observations: [
+    obs("a@max", [10, 20, 30, 40], [100, 100, 100, 100]),
+    obs("b@high", [60, 50, 40, 30], [100, 100, 100, 100]),
+    obs("c@low", [5, 5, 5, 5], [100, 100, 100, 100]),
+    { benchmarkId: "other", variantId: "a@max", value: 1, observedAt: "", sourceUrl: "" },
+  ],
 } as unknown as Snapshot;
 
 describe("usage over time", () => {

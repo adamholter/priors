@@ -3,7 +3,10 @@ import { createChartUndo } from "./chart-undo";
 
 describe("chart undo", () => {
   it("reverses removals across charts in the order the user made them", () => {
-    const undo = createChartUndo(), bars = {}, scatter = {}, restored: string[] = [];
+    const undo = createChartUndo(),
+      bars = {},
+      scatter = {},
+      restored: string[] = [];
     undo.record(bars, () => restored.push("bars effort"));
     undo.record(scatter, () => restored.push("scatter model"));
     undo.record(bars, () => restored.push("bars model"));
@@ -14,7 +17,9 @@ describe("chart undo", () => {
     expect(restored).toEqual(["bars model", "scatter model", "bars effort"]);
   });
   it("names what each chart's next undo brings back, before and after an undo", () => {
-    const undo = createChartUndo(), bars = {}, scatter = {};
+    const undo = createChartUndo(),
+      bars = {},
+      scatter = {};
     undo.record(bars, () => {}, "Alpha");
     undo.record(bars, () => {}, "Beta");
     undo.record(scatter, () => {}, "Gamma");
@@ -25,7 +30,10 @@ describe("chart undo", () => {
     expect(undo.next(bars)).toBeUndefined();
   });
   it("lets a chart's Undo button reverse its own action without consuming another chart's action", () => {
-    const undo = createChartUndo(), bars = {}, scatter = {}, restored: string[] = [];
+    const undo = createChartUndo(),
+      bars = {},
+      scatter = {},
+      restored: string[] = [];
     undo.record(bars, () => restored.push("bars"));
     undo.record(scatter, () => restored.push("scatter"));
     expect(undo.undo(bars)).toBe(true);
@@ -34,7 +42,10 @@ describe("chart undo", () => {
     expect(restored).toEqual(["bars", "scatter"]);
   });
   it("forgets unmounted charts while preserving the remaining chart history", () => {
-    const undo = createChartUndo(), gone = {}, remaining = {}, restored: string[] = [];
+    const undo = createChartUndo(),
+      gone = {},
+      remaining = {},
+      restored: string[] = [];
     undo.record(remaining, () => restored.push("remaining"));
     undo.record(gone, () => restored.push("gone"));
     undo.forget(gone);

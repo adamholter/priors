@@ -85,17 +85,15 @@ describe("VALS archived benchmark parsing", () => {
   });
 
   it("normalizes timestamp update metadata to YYYY-MM-DD", () => {
-    const parsed = parseArchivedPage(
-      benchmarkPageHtml("2026-06-09T17:30:00Z"),
-      "example",
-      { "openai/gpt-5.2": "GPT-5.2" },
-    );
+    const parsed = parseArchivedPage(benchmarkPageHtml("2026-06-09T17:30:00Z"), "example", {
+      "openai/gpt-5.2": "GPT-5.2",
+    });
     expect(parsed.benchmark.lastUpdated).toBe("2026-06-09");
   });
 
   it("fails closed when the benchmark payload is missing or has no usable scores", () => {
     expect(() => parseArchivedPage("<html></html>", "example")).toThrow(/BenchmarkView island missing/);
-    const html = benchmarkPageHtml().replace('&quot;accuracy&quot;:[0,70.5]', '&quot;accuracy&quot;:[0,null]');
+    const html = benchmarkPageHtml().replace("&quot;accuracy&quot;:[0,70.5]", "&quot;accuracy&quot;:[0,null]");
     expect(() => parseArchivedPage(html, "example")).toThrow(/has a missing score/);
   });
 
@@ -110,16 +108,19 @@ describe("VALS archived benchmark parsing", () => {
       .map((slug) => '<a href="/benchmarks/' + slug + '">View Details</a>')
       .join("");
     let fetchCount = 0;
-    await expect(archivedSource.scrape({
-      fetchText: async () => { fetchCount++; return catalogue; },
-    } as never)).rejects.toThrow(/missing required routes/);
+    await expect(
+      archivedSource.scrape({
+        fetchText: async () => {
+          fetchCount++;
+          return catalogue;
+        },
+      } as never),
+    ).rejects.toThrow(/missing required routes/);
     expect(fetchCount).toBe(1);
   });
 
   it("checks that every configured archive route appears in the catalogue", () => {
-    const catalogue = ARCHIVED_BENCHMARK_SLUGS.map(
-      (slug) => `<a href="/benchmarks/${slug}">View Details</a>`,
-    ).join("");
+    const catalogue = ARCHIVED_BENCHMARK_SLUGS.map((slug) => `<a href="/benchmarks/${slug}">View Details</a>`).join("");
     const found = parseBenchmarkCatalogue(catalogue);
     expect(found.size).toBe(17);
     expect(ARCHIVED_BENCHMARK_SLUGS.filter((slug) => !found.has(slug))).toEqual([]);

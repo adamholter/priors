@@ -35,19 +35,26 @@ export interface AAIdentityCollision {
 
 const EFFORTS = new Set<Effort>([...EFFORT_ORDER, "default"]);
 const EFFORT_ALIASES: Record<string, Effort> = {
-  min: "minimal", med: "medium", mid: "medium", hi: "high",
-  "x-high": "xhigh", "extra-high": "xhigh", "extra high": "xhigh",
-  ultra: "max", maximum: "max",
+  min: "minimal",
+  med: "medium",
+  mid: "medium",
+  hi: "high",
+  "x-high": "xhigh",
+  "extra-high": "xhigh",
+  "extra high": "xhigh",
+  ultra: "max",
+  maximum: "max",
 };
 
 const text = (value: unknown): string | undefined =>
   typeof value === "string" && value.trim() ? value.trim() : undefined;
 
-const slugify = (value: string): string => value
-  .toLowerCase()
-  .replace(/[^a-z0-9]+/g, "-")
-  .replace(/^-+|-+$/g, "")
-  .replace(/-{2,}/g, "-");
+const slugify = (value: string): string =>
+  value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .replace(/-{2,}/g, "-");
 
 const creatorSlug = (value: unknown): string | undefined => {
   if (!value || typeof value !== "object") return undefined;
@@ -57,23 +64,38 @@ const creatorSlug = (value: unknown): string | undefined => {
 const labId = (creator: unknown): string => {
   const slug = slugify(creatorSlug(creator) ?? "other");
   const aliases: Record<string, string> = {
-    anthropic: "anthropic", openai: "openai", google: "google", meta: "meta",
-    xai: "xai", "x-ai": "xai", deepseek: "deepseek", alibaba: "alibaba",
-    qwen: "alibaba", moonshot: "moonshot", moonshotai: "moonshot",
-    mistral: "mistral", "z-ai": "zhipu", zai: "zhipu", zhipu: "zhipu",
-    minimax: "minimax", xiaomi: "xiaomi", cognition: "cognition",
-    tencent: "tencent", cursor: "cursor",
+    anthropic: "anthropic",
+    openai: "openai",
+    google: "google",
+    meta: "meta",
+    xai: "xai",
+    "x-ai": "xai",
+    deepseek: "deepseek",
+    alibaba: "alibaba",
+    qwen: "alibaba",
+    moonshot: "moonshot",
+    moonshotai: "moonshot",
+    mistral: "mistral",
+    "z-ai": "zhipu",
+    zai: "zhipu",
+    zhipu: "zhipu",
+    minimax: "minimax",
+    xiaomi: "xiaomi",
+    cognition: "cognition",
+    tencent: "tencent",
+    cursor: "cursor",
   };
   // Any other creator AA credits a model to (IBM, Liquid AI, Upstage) is that lab when we list it, so its logo shows; an unlisted one stays `other`.
   return aliases[slug] ?? aaCreatorLab(slug) ?? "other";
 };
 
 function explicitEffort(value: unknown): Effort | undefined {
-  const raw = typeof value === "string"
-    ? value
-    : value && typeof value === "object"
-      ? text((value as Record<string, unknown>).slug) ?? text((value as Record<string, unknown>).name)
-      : undefined;
+  const raw =
+    typeof value === "string"
+      ? value
+      : value && typeof value === "object"
+        ? (text((value as Record<string, unknown>).slug) ?? text((value as Record<string, unknown>).name))
+        : undefined;
   if (!raw) return undefined;
   const cleaned = raw.toLowerCase().trim();
   if (EFFORTS.has(cleaned as Effort)) return cleaned as Effort;
@@ -84,7 +106,9 @@ function effortFor(record: AAModelRecord, label: string): Effort {
   const shown = explicitEffort(record.effort);
   if (shown) return shown;
   if (/\bnon[ -]?reasoning\b|\bno[ -]?thinking\b/i.test(label) || record.isReasoning === false) return "none";
-  const named = label.match(/\b(minimal|low|medium|high|xhigh|x-high|extra[ -]high|max|maximum|ultra|persistent)(?:\s+effort)?\b/i)?.[1];
+  const named = label.match(
+    /\b(minimal|low|medium|high|xhigh|x-high|extra[ -]high|max|maximum|ultra|persistent)(?:\s+effort)?\b/i,
+  )?.[1];
   if (named) return explicitEffort(named)!;
   return "default";
 }
@@ -111,9 +135,15 @@ export function resolveAAIdentity(raw: AAModelRecord, tbl?: AAModelRecord): AAId
   // Evaluation and catalog rows are joined by UUID, but names can drift independently. A changed
   // release number must never turn an old evaluation into another model's reasoning effort.
   // Compare normalized identities so provider prefixes, punctuation and effort words still match.
-  const release = record.release && typeof record.release === "object" ? record.release as Record<string, unknown> : undefined;
+  const release =
+    record.release && typeof record.release === "object" ? (record.release as Record<string, unknown>) : undefined;
   const names = [label, text(record.name), text(release?.name)].filter((name): name is string => !!name);
-  const identities = new Set(names.map(name => normalizeLabel(name)).filter(identity => identity.ok).map(identity => identity.modelId));
+  const identities = new Set(
+    names
+      .map((name) => normalizeLabel(name))
+      .filter((identity) => identity.ok)
+      .map((identity) => identity.modelId),
+  );
   if (identities.size > 1) throw new Error(`AA model identity conflict for ${sourceModelId}: ${names.join(" / ")}`);
 
   const modelId = normalized.ok ? normalized.modelId : `aa-${sourceSlug || slugify(sourceModelId)}`;
@@ -128,8 +158,14 @@ export function resolveAAIdentity(raw: AAModelRecord, tbl?: AAModelRecord): AAId
   const variantId = `${modelId}@${effort}${configuration ? `~${configuration}` : ""}`;
 
   return {
-    modelId, modelName, labId: resolvedLabId, effort, variantId, configuration,
-    sourceModelId, sourceSlug,
+    modelId,
+    modelName,
+    labId: resolvedLabId,
+    effort,
+    variantId,
+    configuration,
+    sourceModelId,
+    sourceSlug,
   };
 }
 

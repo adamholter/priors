@@ -50,9 +50,24 @@ const PLANS: Record<string, { plan: string; feeUsd: number; vendor: string; work
   glm_coding_lite_global: { plan: "GLM Coding Lite", feeUsd: 18, vendor: "Zhipu", workload: "standard" },
   glm_coding_pro_global: { plan: "GLM Coding Pro", feeUsd: 80, vendor: "Zhipu", workload: "standard" },
   glm_coding_max_global: { plan: "GLM Coding Max", feeUsd: 168, vendor: "Zhipu", workload: "standard" },
-  minimax_token_plus_global: { plan: "MiniMax Token Plan Plus (Global)", feeUsd: 22, vendor: "MiniMax", workload: "standard" },
-  minimax_token_max_global: { plan: "MiniMax Token Plan Max (Global)", feeUsd: 55, vendor: "MiniMax", workload: "standard" },
-  minimax_token_ultra_global: { plan: "MiniMax Token Plan Ultra (Global)", feeUsd: 132, vendor: "MiniMax", workload: "standard" },
+  minimax_token_plus_global: {
+    plan: "MiniMax Token Plan Plus (Global)",
+    feeUsd: 22,
+    vendor: "MiniMax",
+    workload: "standard",
+  },
+  minimax_token_max_global: {
+    plan: "MiniMax Token Plan Max (Global)",
+    feeUsd: 55,
+    vendor: "MiniMax",
+    workload: "standard",
+  },
+  minimax_token_ultra_global: {
+    plan: "MiniMax Token Plan Ultra (Global)",
+    feeUsd: 132,
+    vendor: "MiniMax",
+    workload: "standard",
+  },
 };
 
 const list = (cached: number, input: number, output: number) => ({ cached, input, output });
@@ -84,13 +99,22 @@ const MODELS: Record<string, { display: string; list: PlanMeasurement["list"]; h
   "minimax-m3": { display: "MiniMax M3", list: list(0.06, 0.3, 1.2) },
 };
 
-type Table = { source: string; checked: string; confidence?: "medium"; preliminary?: PlanCaveat; models: Record<string, Record<string, number>> };
+type Table = {
+  source: string;
+  checked: string;
+  confidence?: "medium";
+  preliminary?: PlanCaveat;
+  models: Record<string, Record<string, number>>;
+};
 
 const DECEMBER = { source: "https://x.com/SemiAnalysis_/status/2128294233232585031", checked: "2026-12-03" };
 const ASTRA_63 = { source: "https://x.com/SemiAnalysis_/status/2132309660434571639", checked: "2026-12-14" };
 const HELIUM = { source: "https://x.com/SemiAnalysis_/status/2134000809830412641", checked: "2026-12-21" };
 const OPUS_56 = { source: "https://x.com/SemiAnalysis_/status/2135903620822401129", checked: "2026-12-26" };
-const ARTICLE = { source: "https://newsletter.semianalysis.com/p/anthropic-subscriptions-offer-5x", checked: "2026-10-05" };
+const ARTICLE = {
+  source: "https://newsletter.semianalysis.com/p/anthropic-subscriptions-offer-5x",
+  checked: "2026-10-05",
+};
 /** GPT-6.3 Astra's $10,474 on Pro 200 over GPT-6.2 Astra's $3,538. */
 const ASTRA_63_GAIN = 10474 / 3538;
 
@@ -98,14 +122,20 @@ const ASTRA_63_GAIN = 10474 / 3538;
 const TABLES: Table[] = [
   { ...ASTRA_63, models: { "gpt-6.3-astra": { chatgpt_pro_20x: 52.4 } } },
   {
-    ...ASTRA_63, confidence: "medium", models: { "gpt-6.3-astra": { chatgpt_pro_10x: 17.6 * ASTRA_63_GAIN, chatgpt_pro_500: 16.7 * ASTRA_63_GAIN } },
+    ...ASTRA_63,
+    confidence: "medium",
+    models: { "gpt-6.3-astra": { chatgpt_pro_10x: 17.6 * ASTRA_63_GAIN, chatgpt_pro_500: 16.7 * ASTRA_63_GAIN } },
     preliminary: {
-      label: "Estimated", short: "SemiAnalysis measured GPT-6.3 Astra on ChatGPT Pro 20x. This plan is its GPT-6.2 Astra figure here, raised by as much.",
-      note: "On Pro 20x GPT-6.3 Astra gave $10,474 of API value a month against $3,538 for GPT-6.2 Astra, in line with the 3x OpenAI states for every paid plan.", source: ASTRA_63.source,
+      label: "Estimated",
+      short:
+        "SemiAnalysis measured GPT-6.3 Astra on ChatGPT Pro 20x. This plan is its GPT-6.2 Astra figure here, raised by as much.",
+      note: "On Pro 20x GPT-6.3 Astra gave $10,474 of API value a month against $3,538 for GPT-6.2 Astra, in line with the 3x OpenAI states for every paid plan.",
+      source: ASTRA_63.source,
     },
   },
   {
-    ...DECEMBER, models: {
+    ...DECEMBER,
+    models: {
       "claude-opus-5.5": { claude_pro: 58.9, claude_max_5x: 57.3, claude_max_20x: 58.6 },
       "claude-fable-5.2": { claude_max_5x: 12.3, claude_max_20x: 12.3 },
       "claude-sonnet-5.5": { claude_pro: 41.9, claude_max_5x: 42.1, claude_max_20x: 42.7 },
@@ -120,27 +150,49 @@ const TABLES: Table[] = [
     },
   },
   {
-    ...DECEMBER, confidence: "medium", models: { "claude-haiku-5.5": { claude_max_20x: 38.4 } },
+    ...DECEMBER,
+    confidence: "medium",
+    models: { "claude-haiku-5.5": { claude_max_20x: 38.4 } },
     preliminary: {
-      label: "Estimated", short: "SemiAnalysis leaves Haiku 5.5 on Claude Ultra blank. This is its Claude Max figure.",
-      note: "Opus 5.5 and Sonnet 5.5 give about the same value per dollar on both plans.", source: DECEMBER.source,
+      label: "Estimated",
+      short: "SemiAnalysis leaves Haiku 5.5 on Claude Ultra blank. This is its Claude Max figure.",
+      note: "Opus 5.5 and Sonnet 5.5 give about the same value per dollar on both plans.",
+      source: DECEMBER.source,
     },
   },
   // Opus 5.6: $1,163, $5,841 and $11,463 a month of API value on Pro, Max and Ultra. SemiAnalysis also measured the holiday doubling, a full 2x
   // (Ultra $22,926); that is a promotion (scripts/scrape/plan-resets.ts), so it is not in these figures.
-  { ...OPUS_56, models: { "claude-opus-5.6": { claude_pro: 1163 / 20, claude_max_5x: 5841 / 100, claude_max_20x: 11463 / 200 } } },
+  {
+    ...OPUS_56,
+    models: { "claude-opus-5.6": { claude_pro: 1163 / 20, claude_max_5x: 5841 / 100, claude_max_20x: 11463 / 200 } },
+  },
   // Sonnet 5.6 launched at Sonnet 5.5's API prices with no published figure: 5.5's stand in until SemiAnalysis posts its own.
   {
-    ...DECEMBER, checked: "2026-12-26", confidence: "medium", models: { "claude-sonnet-5.6": { claude_pro: 41.9, claude_max_5x: 42.1, claude_max_20x: 42.7 } },
+    ...DECEMBER,
+    checked: "2026-12-26",
+    confidence: "medium",
+    models: { "claude-sonnet-5.6": { claude_pro: 41.9, claude_max_5x: 42.1, claude_max_20x: 42.7 } },
     preliminary: {
-      label: "Estimated", short: "Not measured on a plan yet. These are SemiAnalysis' figures for Sonnet 5.5.",
-      note: "It has the same API price as Sonnet 5.5. On Opus, where SemiAnalysis measured both, 5.6 came within 3% of 5.5 on every plan.", source: DECEMBER.source,
+      label: "Estimated",
+      short: "Not measured on a plan yet. These are SemiAnalysis' figures for Sonnet 5.5.",
+      note: "It has the same API price as Sonnet 5.5. On Opus, where SemiAnalysis measured both, 5.6 came within 3% of 5.5 on every plan.",
+      source: DECEMBER.source,
     },
   },
   // Gemini 4 Helium: $521, $2,608 and $10,416 a month of API value on AI Pro, Ultra 5x and Ultra 20x, measured on launch day.
-  { ...HELIUM, models: { "gemini-4-helium": { google_ai_pro_us: 521 / 20, google_ai_ultra_5x_us: 2608 / 100, google_ai_ultra_20x_us: 10416 / 200 } } },
   {
-    ...ARTICLE, models: {
+    ...HELIUM,
+    models: {
+      "gemini-4-helium": {
+        google_ai_pro_us: 521 / 20,
+        google_ai_ultra_5x_us: 2608 / 100,
+        google_ai_ultra_20x_us: 10416 / 200,
+      },
+    },
+  },
+  {
+    ...ARTICLE,
+    models: {
       "claude-opus-5": { claude_pro: 1437 / 20, claude_max_5x: 8770 / 100, claude_max_20x: 17275 / 200 },
       "claude-fable-5.1": { claude_max_5x: 12.7, claude_max_20x: 12.4 },
       "claude-fable-5": { claude_max_5x: 2350 / 100, claude_max_20x: 4713 / 200 },
@@ -151,20 +203,42 @@ const TABLES: Table[] = [
       "kimi-k3": { kimi_plus_cn: 2.5, kimi_pro_cn: 5.4, kimi_max_cn: 6.5, kimi_ultra_cn: 6.7 },
       "glm-5.3": { glm_coding_lite_global: 7.7, glm_coding_pro_global: 10.4, glm_coding_max_global: 11.6 },
       "glm-5.3-flash": { glm_coding_lite_global: 1.3, glm_coding_pro_global: 1.8, glm_coding_max_global: 2 },
-      "minimax-m3": { minimax_token_plus_global: 19.4, minimax_token_max_global: 23.7, minimax_token_ultra_global: 23.4 },
+      "minimax-m3": {
+        minimax_token_plus_global: 19.4,
+        minimax_token_max_global: 23.7,
+        minimax_token_ultra_global: 23.4,
+      },
     },
   },
   {
     // OpenAI doubled Pro 100 and Pro 500 on 29 October, after the article, and gave Pro 200 back the half it had cut.
-    ...ARTICLE, confidence: "medium", models: {
-      "gpt-6-astra": { chatgpt_pro_10x: 2 * 1322 / 100, chatgpt_pro_500: 2 * 6955 / 500 },
-      "gpt-6-sol": { chatgpt_pro_10x: 2 * 1482 / 100, chatgpt_pro_500: 2 * 7352 / 500 },
-      "gpt-6.1-sol": { chatgpt_pro_10x: 2 * 1055 / 100, chatgpt_pro_20x: 2 * 2084 / 200, chatgpt_pro_500: 2 * 5386 / 500 },
+    ...ARTICLE,
+    confidence: "medium",
+    models: {
+      "gpt-6-astra": { chatgpt_pro_10x: (2 * 1322) / 100, chatgpt_pro_500: (2 * 6955) / 500 },
+      "gpt-6-sol": { chatgpt_pro_10x: (2 * 1482) / 100, chatgpt_pro_500: (2 * 7352) / 500 },
+      "gpt-6.1-sol": {
+        chatgpt_pro_10x: (2 * 1055) / 100,
+        chatgpt_pro_20x: (2 * 2084) / 200,
+        chatgpt_pro_500: (2 * 5386) / 500,
+      },
     },
   },
 ];
 
-export const PLAN_MEASUREMENTS: PlanMeasurement[] = TABLES.flatMap(({ models, source, checked, confidence = "high" as const, preliminary }) =>
-  Object.entries(models).flatMap(([model, plans]) => Object.entries(plans).map(([planId, multiple]) => ({
-    id: `${planId}::${model}`, ...PLANS[planId], model, ...MODELS[model], multiple, confidence, ...(preliminary ? { preliminary } : {}), source, checked,
-  }))));
+export const PLAN_MEASUREMENTS: PlanMeasurement[] = TABLES.flatMap(
+  ({ models, source, checked, confidence = "high" as const, preliminary }) =>
+    Object.entries(models).flatMap(([model, plans]) =>
+      Object.entries(plans).map(([planId, multiple]) => ({
+        id: `${planId}::${model}`,
+        ...PLANS[planId],
+        model,
+        ...MODELS[model],
+        multiple,
+        confidence,
+        ...(preliminary ? { preliminary } : {}),
+        source,
+        checked,
+      })),
+    ),
+);
