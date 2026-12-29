@@ -45,15 +45,27 @@ describe("JSON-LD structured data", () => {
   });
 
   it("escapes < characters to prevent closing the script tag and drops non-http links", () => {
-    const raw = serializeJsonLd(profileJsonLd({ handle: "alice", displayName: "Alice </script>", bio: "<b>hi</b>", description: "desc", avatarUrl: "javascript:alert(1)" }));
+    const raw = serializeJsonLd(
+      profileJsonLd({
+        handle: "alice",
+        displayName: "Alice </script>",
+        bio: "<b>hi</b>",
+        description: "desc",
+        avatarUrl: "javascript:alert(1)",
+      }),
+    );
     expect(raw).not.toContain("<");
     const parsed = JSON.parse(raw);
     expect(parsed["@type"]).toBe("ProfilePage");
     expect(parsed.mainEntity.image).toBeUndefined();
-    expect(benchmarkJsonLd({ path: "/benchmarks/x", name: "X", description: "d", sourceUrl: "javascript:void(0)" })["@graph"]).toEqual(
-      expect.arrayContaining([expect.objectContaining({ "@type": "Dataset", isAccessibleForFree: true })]),
-    );
-    expect(modelJsonLd({ id: "m1", name: "M1", description: "d", labName: "Lab", labPath: "/labs/lab" })["@graph"]).toHaveLength(2);
+    expect(
+      benchmarkJsonLd({ path: "/benchmarks/x", name: "X", description: "d", sourceUrl: "javascript:void(0)" })[
+        "@graph"
+      ],
+    ).toEqual(expect.arrayContaining([expect.objectContaining({ "@type": "Dataset", isAccessibleForFree: true })]));
+    expect(
+      modelJsonLd({ id: "m1", name: "M1", description: "d", labName: "Lab", labPath: "/labs/lab" })["@graph"],
+    ).toHaveLength(2);
     expect(labJsonLd({ name: "Lab", path: "/labs/lab", description: "d" })["@graph"]).toHaveLength(2);
   });
 });

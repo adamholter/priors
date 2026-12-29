@@ -21,9 +21,16 @@ const NAV_PLACES = SITE_PLACES.filter((p) => p.id !== "rank");
 function useWarmNavigation(current?: Id) {
   const [ready, setReady] = useState<"directories" | "all">();
   useEffect(() => {
-    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } })
+      .connection;
     if (!["/", "/builder", "/models", "/benchmarks"].includes(location.pathname)) return;
-    if (!current || document.visibilityState !== "visible" || connection?.saveData || /2g|3g/.test(connection?.effectiveType ?? "")) return;
+    if (
+      !current ||
+      document.visibilityState !== "visible" ||
+      connection?.saveData ||
+      /2g|3g/.test(connection?.effectiveType ?? "")
+    )
+      return;
     const warm = () => setReady(cachedCoreSnapshot() ? "all" : "directories");
     if (window.requestIdleCallback) {
       // On the data page this starts under the preview, before the editor mounts: its chart then keeps the page busy for seconds.
@@ -34,19 +41,32 @@ function useWarmNavigation(current?: Id) {
     return () => clearTimeout(timer);
   }, [current]);
   // Models lists every lab, by logo.
-  useLogoWarmup(ready === "all" ? cachedCoreSnapshot()?.labs.map((l) => l.id) ?? [] : []);
+  useLogoWarmup(ready === "all" ? (cachedCoreSnapshot()?.labs.map((l) => l.id) ?? []) : []);
   // An unspecified Link policy still requests partial route data on sight. These
   // dynamic pages have no loading boundary. Leave the other links to WarmLink.
-  return (id: Id) => id !== current && (id === "builder" ? ready === "all" : !!ready && (id === "models" || id === "benchmarks"));
+  return (id: Id) =>
+    id !== current && (id === "builder" ? ready === "all" : !!ready && (id === "models" || id === "benchmarks"));
 }
 
 export function SiteNav({ current }: { current?: Id }) {
   const prefetch = useWarmNavigation(current);
-  return <nav aria-label="Site" className="flex items-center gap-0.5">
-    {NAV_PLACES.map((p) => <WarmLink key={p.id} href={p.href} prefetch={prefetch(p.id)} title={p.title} aria-current={current === p.id ? "page" : undefined}
-      className={`inline-flex items-center gap-1.5 px-1.5 lg:px-2.5 py-1.5 rounded-md text-[13px] whitespace-nowrap no-underline ${current === p.id ? "text-ink bg-hair-2" : "text-ink-2 hover:text-ink hover:bg-hair-2/60"}`}>
-      <p.icon size={16} stroke={1.6} aria-hidden="true" className="max-lg:hidden" />{p.label}</WarmLink>)}
-  </nav>;
+  return (
+    <nav aria-label="Site" className="flex items-center gap-0.5">
+      {NAV_PLACES.map((p) => (
+        <WarmLink
+          key={p.id}
+          href={p.href}
+          prefetch={prefetch(p.id)}
+          title={p.title}
+          aria-current={current === p.id ? "page" : undefined}
+          className={`inline-flex items-center gap-1.5 px-1.5 lg:px-2.5 py-1.5 rounded-md text-[13px] whitespace-nowrap no-underline ${current === p.id ? "text-ink bg-hair-2" : "text-ink-2 hover:text-ink hover:bg-hair-2/60"}`}
+        >
+          <p.icon size={16} stroke={1.6} aria-hidden="true" className="max-lg:hidden" />
+          {p.label}
+        </WarmLink>
+      ))}
+    </nav>
+  );
 }
 
 /** Headroom: the bar slides away while you scroll down and comes back as soon as you scroll up. It also shows at the page's top and end. */
@@ -55,7 +75,8 @@ function useScrolledAway() {
   useEffect(() => {
     let lastY = window.scrollY;
     const onScroll = () => {
-      const y = window.scrollY, dy = y - lastY;
+      const y = window.scrollY,
+        dy = y - lastY;
       lastY = y;
       if (y <= 48 || y + window.innerHeight >= document.documentElement.scrollHeight - 4) setAway(false);
       else if (Math.abs(dy) > 3) setAway(dy > 0);
@@ -70,9 +91,23 @@ function useScrolledAway() {
 export function PhoneTabs({ current }: { current?: Id }) {
   const away = useScrolledAway();
   const prefetch = useWarmNavigation(current);
-  return <nav aria-label="Site" className="site-tabs" data-away={away || undefined}>
-    {NAV_PLACES.map((p) => <WarmLink key={p.id} href={p.href} prefetch={prefetch(p.id)} aria-current={current === p.id ? "page" : undefined}>
-      <p.icon size={21} stroke={current === p.id ? 2.1 : 1.6} aria-hidden="true" />{p.short}</WarmLink>)}
-    <button type="button" onClick={() => openSiteSearch()}><IconSearch size={21} stroke={1.6} aria-hidden="true" />Search</button>
-  </nav>;
+  return (
+    <nav aria-label="Site" className="site-tabs" data-away={away || undefined}>
+      {NAV_PLACES.map((p) => (
+        <WarmLink
+          key={p.id}
+          href={p.href}
+          prefetch={prefetch(p.id)}
+          aria-current={current === p.id ? "page" : undefined}
+        >
+          <p.icon size={21} stroke={current === p.id ? 2.1 : 1.6} aria-hidden="true" />
+          {p.short}
+        </WarmLink>
+      ))}
+      <button type="button" onClick={() => openSiteSearch()}>
+        <IconSearch size={21} stroke={1.6} aria-hidden="true" />
+        Search
+      </button>
+    </nav>
+  );
 }

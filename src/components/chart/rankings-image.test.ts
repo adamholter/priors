@@ -1,8 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { rankingHeightFor, rankingRowsFit, rankingsImageSvg, type RankingImageRow } from "./rankings-image";
 
-const rows: RankingImageRow[] = Array.from({ length: 30 }, (_, i) => ({ rank: i + 1, label: i === 2 ? "A model with a very long name that cannot fit in the name column <b>" : `Model ${i + 1}`, effort: i % 2 ? "high" : undefined, value: (90 - i).toFixed(1), share: (90 - i) / 90, fill: "#2F4FB0" }));
-const look = { bg: "#FBFBF9", ink: "#1A1A1A", grey: "#8A8A80", track: "#ECEAE3", sans: "Inter", mono: "JetBrains Mono" };
+const rows: RankingImageRow[] = Array.from({ length: 30 }, (_, i) => ({
+  rank: i + 1,
+  label: i === 2 ? "A model with a very long name that cannot fit in the name column <b>" : `Model ${i + 1}`,
+  effort: i % 2 ? "high" : undefined,
+  value: (90 - i).toFixed(1),
+  share: (90 - i) / 90,
+  fill: "#2F4FB0",
+}));
+const look = {
+  bg: "#FBFBF9",
+  ink: "#1A1A1A",
+  grey: "#8A8A80",
+  track: "#ECEAE3",
+  sans: "Inter",
+  mono: "JetBrains Mono",
+};
 const names = (svg: string) => [...svg.matchAll(/font-family="Inter"[^>]*>([^<]*)</g)].map((m) => m[1]);
 
 describe("the leaderboard as an image", () => {
@@ -21,8 +35,16 @@ describe("the leaderboard as an image", () => {
     expect(rankingsImageSvg(rows, { ...look, width: 2400, height: 400, scale: 0.75 })).not.toContain("<b>");
   });
   it("draws each bar inside its track", () => {
-    const svg = rankingsImageSvg([{ ...rows[0], share: 1.4 }, { ...rows[1], share: -1 }], { ...look, width: 800, height: 100 });
-    const widths = [...svg.matchAll(/<rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)" height="12" rx="2" fill="(#[0-9A-F]+)"/gi)].map((m) => [m[3], Number(m[2])] as const);
+    const svg = rankingsImageSvg(
+      [
+        { ...rows[0], share: 1.4 },
+        { ...rows[1], share: -1 },
+      ],
+      { ...look, width: 800, height: 100 },
+    );
+    const widths = [
+      ...svg.matchAll(/<rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)" height="12" rx="2" fill="(#[0-9A-F]+)"/gi),
+    ].map((m) => [m[3], Number(m[2])] as const);
     const track = widths.find(([c]) => c === "#ECEAE3")![1];
     expect(widths.filter(([c]) => c === "#2F4FB0").map(([, w]) => w)).toEqual([track, 0]);
   });

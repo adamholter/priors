@@ -8,8 +8,16 @@ const KEY = "priors:seen-models";
  */
 export function newModels(ids: string[], stored: string | null): { fresh: Set<string>; save: string } {
   let seen: Set<string> | null = null;
-  try { const parsed = JSON.parse(stored ?? "null"); if (Array.isArray(parsed)) seen = new Set(parsed.filter((x) => typeof x === "string")); } catch { /* a damaged value counts as a first visit */ }
-  return { fresh: new Set(seen ? ids.filter((id) => !seen.has(id)) : []), save: JSON.stringify([...new Set([...(seen ?? []), ...ids])]) };
+  try {
+    const parsed = JSON.parse(stored ?? "null");
+    if (Array.isArray(parsed)) seen = new Set(parsed.filter((x) => typeof x === "string"));
+  } catch {
+    /* a damaged value counts as a first visit */
+  }
+  return {
+    fresh: new Set(seen ? ids.filter((id) => !seen.has(id)) : []),
+    save: JSON.stringify([...new Set([...(seen ?? []), ...ids])]),
+  };
 }
 
 // Decided once per page load, so a model stays labeled while moving between pages, then counts as seen on the next visit.
@@ -23,9 +31,18 @@ export function useNewModels(models: { id: string }[]): Set<string> {
     if (!models.length) return;
     const id = requestAnimationFrame(() => {
       try {
-        if (!decided) { const { fresh: found, save } = newModels(models.map((m) => m.id), localStorage.getItem(KEY)); decided = found.size ? found : EMPTY; localStorage.setItem(KEY, save); }
+        if (!decided) {
+          const { fresh: found, save } = newModels(
+            models.map((m) => m.id),
+            localStorage.getItem(KEY),
+          );
+          decided = found.size ? found : EMPTY;
+          localStorage.setItem(KEY, save);
+        }
         setFresh(decided);
-      } catch { /* storage can be disabled */ }
+      } catch {
+        /* storage can be disabled */
+      }
     });
     return () => cancelAnimationFrame(id);
   }, [models]);

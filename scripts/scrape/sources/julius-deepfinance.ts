@@ -13,8 +13,17 @@ import { rscText, balancedJson } from "./_rsc";
 const SITE = "https://www.juliusresearch.ai/deep-finance";
 
 type Result = {
-  rank?: number; model?: string; lab?: string; reasoning?: string; score?: number; ciLow?: number; ciHigh?: number;
-  ci?: number; attempts?: number; costPerTask?: number; tokensPerTask?: number;
+  rank?: number;
+  model?: string;
+  lab?: string;
+  reasoning?: string;
+  score?: number;
+  ciLow?: number;
+  ciHigh?: number;
+  ci?: number;
+  attempts?: number;
+  costPerTask?: number;
+  tokensPerTask?: number;
 };
 
 const stat = (text: string, label: string) => {
@@ -39,22 +48,39 @@ export function parseDeepFinance(html: string): ScrapeResult {
   for (const r of results) {
     if (!r.model || typeof r.score !== "number" || !Number.isFinite(r.score)) continue;
     rows.push({
-      benchmarkId: "julius-deepfinance", modelLabel: r.model, effort: r.reasoning || undefined, value: r.score,
-      ...(typeof r.ciLow === "number" && typeof r.ciHigh === "number" ? { ci: [r.ciLow, r.ciHigh] as [number, number] } : {}),
+      benchmarkId: "julius-deepfinance",
+      modelLabel: r.model,
+      effort: r.reasoning || undefined,
+      value: r.score,
+      ...(typeof r.ciLow === "number" && typeof r.ciHigh === "number"
+        ? { ci: [r.ciLow, r.ciHigh] as [number, number] }
+        : {}),
       costUsd: typeof r.costPerTask === "number" ? r.costPerTask : undefined,
-      rank: r.rank, labHint: r.lab, sourceUrl: SITE,
+      rank: r.rank,
+      labHint: r.lab,
+      sourceUrl: SITE,
       note: `${r.attempts ?? "?"} attempts${tasks ? ` over ${tasks} tasks` : ""}, 95% CI ${r.ciLow}–${r.ciHigh}`,
       details: { attempts: r.attempts, tokensPerTask: r.tokensPerTask, ciHalfWidth: r.ci },
     });
   }
   if (!rows.length) throw new Error("DeepFinance: no usable rows");
   return {
-    benchmarks: [{
-      id: "julius-deepfinance", name: "DeepFinance", sourceId: "julius-deepfinance", url: SITE, lastUpdated: updated,
-      description: `Julius Research's ultra long-horizon benchmark of real Private Equity and Investment Banking workflows: ${tasks ?? 21} tasks that take a professional about ${hours ?? 27} hours each, scored against ${criteria ?? "about 84"} rubric criteria per task, ${attempts ?? 10} attempts per task. Value is the mean share of rubric criteria met. Cost is mean API cost per task.`,
-      normalization: { kind: "linear", min: 0, max: 100 },
-      unit: "percent", higherIsBetter: true, category: "agentic", eligibleForDefault: false, defaultWeight: 0,
-    }],
+    benchmarks: [
+      {
+        id: "julius-deepfinance",
+        name: "DeepFinance",
+        sourceId: "julius-deepfinance",
+        url: SITE,
+        lastUpdated: updated,
+        description: `Julius Research's ultra long-horizon benchmark of real Private Equity and Investment Banking workflows: ${tasks ?? 21} tasks that take a professional about ${hours ?? 27} hours each, scored against ${criteria ?? "about 84"} rubric criteria per task, ${attempts ?? 10} attempts per task. Value is the mean share of rubric criteria met. Cost is mean API cost per task.`,
+        normalization: { kind: "linear", min: 0, max: 100 },
+        unit: "percent",
+        higherIsBetter: true,
+        category: "agentic",
+        eligibleForDefault: false,
+        defaultWeight: 0,
+      },
+    ],
     rows,
     raw: { "page.html": html },
     notes: [`${rows.length} configurations`],

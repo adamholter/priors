@@ -9,7 +9,12 @@ const known = new Map(LABS.map((l) => [l.id, l]));
 /** A snapshot lab with the name and chart color the code knows. Only a lab with no color of its own takes LABS' color; a named lab keeps its name. */
 export function labIdentity(lab: Lab): Lab {
   const own = known.get(lab.id);
-  if (own) return { ...lab, name: lab.name === lab.id || !lab.name ? own.name : lab.name, color: !lab.color || lab.color.toUpperCase() === NO_COLOR ? own.color : lab.color };
+  if (own)
+    return {
+      ...lab,
+      name: lab.name === lab.id || !lab.name ? own.name : lab.name,
+      color: !lab.color || lab.color.toUpperCase() === NO_COLOR ? own.color : lab.color,
+    };
   const logo = lab.name === lab.id ? labLogo(lab.id) : undefined;
   return logo ? { ...lab, name: logo.name } : lab;
 }
@@ -23,7 +28,9 @@ const CREATOR_LAB: Record<string, string> = { aws: "amazon", azure: "microsoft" 
 /** The lab id for an Artificial Analysis creator slug ("liquidai", "ai21-labs", "kwaikat"), or undefined when it is not a lab we list. A provider or plan seller is never a model's lab. */
 export function aaCreatorLab(slug: unknown): string | undefined {
   if (typeof slug !== "string" || !slug.trim()) return undefined;
-  const key = labKey(slug), id = CREATOR_LAB[key] ?? labLogo(key)?.id, entry = labLogo(id);
+  const key = labKey(slug),
+    id = CREATOR_LAB[key] ?? labLogo(key)?.id,
+    entry = labLogo(id);
   return entry && !entry.kind && entry.id !== "other" ? entry.id : undefined;
 }
 
@@ -34,8 +41,12 @@ function creatorOf(s: Snapshot): Map<string, string> {
     if (creators.has(v.modelId)) continue;
     for (const src of [v.sourceModel, ...(v.sourceModels ?? [])]) {
       if (!src?.url.startsWith("https://artificialanalysis.ai/")) continue;
-      const c = src.metadata?.creator as { slug?: unknown } | undefined, lab = aaCreatorLab(c?.slug);
-      if (lab) { creators.set(v.modelId, lab); break; }
+      const c = src.metadata?.creator as { slug?: unknown } | undefined,
+        lab = aaCreatorLab(c?.slug);
+      if (lab) {
+        creators.set(v.modelId, lab);
+        break;
+      }
     }
   }
   return creators;
@@ -62,4 +73,7 @@ function withCreatorLabs(s: Snapshot): Snapshot {
 }
 
 /** Snapshots saved before a lab was named or colored (a lab seen first on a benchmark board is listed by its id, in grey) read as today's. */
-export const withLabIdentity = (s: Snapshot): Snapshot => { const r = withCreatorLabs(s); return { ...r, labs: r.labs.map(labIdentity) }; };
+export const withLabIdentity = (s: Snapshot): Snapshot => {
+  const r = withCreatorLabs(s);
+  return { ...r, labs: r.labs.map(labIdentity) };
+};

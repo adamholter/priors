@@ -1,6 +1,13 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
-  "entry": ["src/app/**/*.{ts,tsx}", "edge/worker.ts", "open-next.config.ts", "convex/*.ts", "scripts/**/*.{ts,mts,mjs}", "vitest.config.*"],
+  "entry": [
+    "src/app/**/*.{ts,tsx}",
+    "edge/worker.ts",
+    "open-next.config.ts",
+    "convex/*.ts",
+    "scripts/**/*.{ts,mts,mjs}",
+    "vitest.config.*"
+  ],
   "project": ["src/**/*.{ts,tsx}", "scripts/**/*.{ts,mts,mjs}", "convex/**/*.ts", "edge/**/*.ts"],
   "ignoreDependencies": ["tailwindcss", "server-only", "sharp", "playwright-core"],
   "ignoreExportsUsedInFile": true

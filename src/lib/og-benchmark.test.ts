@@ -22,9 +22,12 @@ describe("benchmark share card", async () => {
   });
 
   it("draws the chart a copied link names, in its settings and scheme, instead of the general card", async () => {
-    const id = "frontiercode-1.1-main", i = encodeIndex({ ...benchmarkIndex(benchmarkSnapshot(snap, id), id), costBasis: "api" });
+    const id = "frontiercode-1.1-main",
+      i = encodeIndex({ ...benchmarkIndex(benchmarkSnapshot(snap, id), id), costBasis: "api" });
     const general = (await renderBenchmarkCard(snap, id))!;
-    const [rankings, dark] = await Promise.all(["rankings", "cost"].map((c) => renderBenchmarkChart(snap, id, new URLSearchParams({ c, i, scheme: "dark" }))));
+    const [rankings, dark] = await Promise.all(
+      ["rankings", "cost"].map((c) => renderBenchmarkChart(snap, id, new URLSearchParams({ c, i, scheme: "dark" }))),
+    );
     for (const png of [rankings, dark]) {
       expect(png?.subarray(1, 4).toString()).toBe("PNG");
       expect(png!.equals(general)).toBe(false);

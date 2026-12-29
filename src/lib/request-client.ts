@@ -3,7 +3,12 @@ const CLIENT_KEY = "priors:request-client";
 export function requestClient(): string | undefined {
   try {
     let id = localStorage.getItem(CLIENT_KEY);
-    if (!id) { id = crypto.randomUUID(); localStorage.setItem(CLIENT_KEY, id); }
+    if (!id) {
+      id = crypto.randomUUID();
+      localStorage.setItem(CLIENT_KEY, id);
+    }
     return id;
-  } catch { return undefined; }
+  } catch {
+    return undefined;
+  }
 }

@@ -10,7 +10,7 @@ describe("matchup drags", () => {
   it("leans past the first few pixels and locks at the threshold", () => {
     expect(dragLean(null)).toEqual({ lean: null, pull: 0 });
     expect(dragLean(6)).toEqual({ lean: null, pull: 0 });
-    expect(dragLean(-SWIPE / 2)).toEqual({ lean: "left", pull: .5 });
+    expect(dragLean(-SWIPE / 2)).toEqual({ lean: "left", pull: 0.5 });
     expect(dragLean(SWIPE * 3)).toEqual({ lean: "right", pull: 1 });
   });
 });

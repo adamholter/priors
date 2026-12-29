@@ -75,8 +75,12 @@ function fakeContext(html = fixtureHtml()): ScrapeContext {
       if (response == null) throw new Error(`unexpected fetch: ${url}`);
       return response;
     },
-    fetchJson: async () => { throw new Error("JSON fetch is not used"); },
-    withPage: async () => { throw new Error("browser rendering is not used"); },
+    fetchJson: async () => {
+      throw new Error("JSON fetch is not used");
+    },
+    withPage: async () => {
+      throw new Error("browser rendering is not used");
+    },
     now: "2026-09-23T12:00:00.000Z",
     log: () => undefined,
   };
@@ -138,27 +142,40 @@ describe("Vals benchmark source modules", () => {
   });
 
   it("rejects payload identity drift rather than consuming another benchmark's rows", () => {
-    expect(() => parseValsBenchmarkView(fixtureHtml({ slug: "vibe-code-v1-1-1" }), "vibe-code-v1-1"))
-      .toThrow(/payload belongs to vibe-code-v1-1-1/);
-    expect(() => parseValsBenchmarkView(fixtureHtml({ slug: "code-migration" }), "vibe-code-v1-1"))
-      .toThrow(/payload belongs to code-migration/);
+    expect(() => parseValsBenchmarkView(fixtureHtml({ slug: "vibe-code-v1-1-1" }), "vibe-code-v1-1")).toThrow(
+      /payload belongs to vibe-code-v1-1-1/,
+    );
+    expect(() => parseValsBenchmarkView(fixtureHtml({ slug: "code-migration" }), "vibe-code-v1-1")).toThrow(
+      /payload belongs to code-migration/,
+    );
   });
 
   it("does not invent a display label when a source model is absent from the catalog", () => {
-    const entry = parseValsModelCatalogEntry('const p={"provider/model-x":{company:"Provider",country:"X"}};', "provider/model-x");
+    const entry = parseValsModelCatalogEntry(
+      'const p={"provider/model-x":{company:"Provider",country:"X"}};',
+      "provider/model-x",
+    );
     expect(entry?.label).toBeUndefined();
   });
 
   it("reads a list the bundler wrote as a split string", () => {
-    const entry = parseValsModelCatalogEntry('const p={"provider/model-x":{label:`Model X`,dates:`2026-10-01.2026-10-02`.split(`.`),open_source:!1}};', "provider/model-x");
+    const entry = parseValsModelCatalogEntry(
+      'const p={"provider/model-x":{label:`Model X`,dates:`2026-10-01.2026-10-02`.split(`.`),open_source:!1}};',
+      "provider/model-x",
+    );
     expect(entry?.label).toBe("Model X");
     expect((entry as unknown as { dates: string[] }).dates).toEqual(["2026-10-01", "2026-10-02"]);
-    expect(() => parseValsModelCatalogEntry('const p={"provider/model-x":{label:`a`.replace(`a`)}};', "provider/model-x")).toThrow(/expected comma/);
+    expect(() =>
+      parseValsModelCatalogEntry('const p={"provider/model-x":{label:`a`.replace(`a`)}};', "provider/model-x"),
+    ).toThrow(/expected comma/);
   });
 
   it("finds the model catalog whatever the bundler named it", () => {
     for (const name of ["p", "_", "$a1"]) {
-      const entry = parseValsModelCatalogEntry(`const ${name}={"provider/model-x":{company:"Provider",label:"Model X",open_source:!1}};export{${name} as C};`, "provider/model-x");
+      const entry = parseValsModelCatalogEntry(
+        `const ${name}={"provider/model-x":{company:"Provider",label:"Model X",open_source:!1}};export{${name} as C};`,
+        "provider/model-x",
+      );
       expect(entry?.label).toBe("Model X");
     }
   });

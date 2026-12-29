@@ -71,10 +71,15 @@ function pageHtml(slug: string, updates: Record<string, unknown> = {}): string {
   };
   const payload = { benchmarkView: astroNode({ default: { metadata, tasks } }) };
   const encoded = JSON.stringify(payload).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
-  return '<html><astro-island data-trap="a > b" component-url="/_astro/BenchmarkView.fixture.js" props="' + encoded + '"></astro-island></html>';
+  return (
+    '<html><astro-island data-trap="a > b" component-url="/_astro/BenchmarkView.fixture.js" props="' +
+    encoded +
+    '"></astro-island></html>'
+  );
 }
 
-const modelBundle = 'const models={"openai/gpt-6-astra":{company:"OpenAI",country:"US",label:"GPT-6 Astra"},"meta/muse_spark":{company:"Meta",country:"US",label:"Muse Spark"}};';
+const modelBundle =
+  'const models={"openai/gpt-6-astra":{company:"OpenAI",country:"US",label:"GPT-6 Astra"},"meta/muse_spark":{company:"Meta",country:"US",label:"Muse Spark"}};';
 const moduleText = 'import { models } from "./constants.fixture.js";';
 
 function makeContext(options: { missingSlug?: string; onPageFetch?: (delta: number) => void } = {}): ScrapeContext {
@@ -113,8 +118,9 @@ describe("VALS benchmark source", () => {
     expect(page.metadata.updated).toBe("2026-09-22T08:30:00.000Z");
     expect(Object.keys(page.tasks)).toEqual(["overall", "criteria"]);
     expect(Object.keys(page.scores)).toHaveLength(2);
-    expect(() => parseValsBenchmarkPage(pageHtml("legal_research", { updated: "not-a-date" }), "legal_research"))
-      .toThrow(/updated date/);
+    expect(() =>
+      parseValsBenchmarkPage(pageHtml("legal_research", { updated: "not-a-date" }), "legal_research"),
+    ).toThrow(/updated date/);
   });
 
   it("emits every benchmark row and archives all published task maps", async () => {
@@ -122,8 +128,9 @@ describe("VALS benchmark source", () => {
     expect(result.benchmarks).toHaveLength(slugs.length);
     expect(result.rows).toHaveLength(slugs.length * 2);
     expect(slugs.every((slug) => result.raw[slug + ".json"] !== undefined)).toBe(true);
-    expect(result.benchmarks.map((benchmark) => (benchmark as typeof benchmark & { lastUpdated?: string }).lastUpdated))
-      .toEqual(Array(slugs.length).fill("2026-09-22"));
+    expect(
+      result.benchmarks.map((benchmark) => (benchmark as typeof benchmark & { lastUpdated?: string }).lastUpdated),
+    ).toEqual(Array(slugs.length).fill("2026-09-22"));
     const legalRaw = JSON.parse(result.raw["legal_research.json"] ?? "{}");
     expect(legalRaw.tasks).toHaveProperty("criteria");
     expect(legalRaw.tasks.criteria["openai/gpt-6-astra"].accuracy).toBe(82);
@@ -143,12 +150,14 @@ describe("VALS benchmark source", () => {
   it("limits page fetches to four at a time", async () => {
     let active = 0;
     let maximum = 0;
-    await source.scrape(makeContext({
-      onPageFetch: (delta) => {
-        active += delta;
-        maximum = Math.max(maximum, active);
-      },
-    }));
+    await source.scrape(
+      makeContext({
+        onPageFetch: (delta) => {
+          active += delta;
+          maximum = Math.max(maximum, active);
+        },
+      }),
+    );
     expect(maximum).toBe(4);
   });
 
@@ -157,18 +166,31 @@ describe("VALS benchmark source", () => {
   });
 
   it("fails when the advertised model count no longer matches overall scores", () => {
-    expect(() => parseValsBenchmarkPage(pageHtml("legal_research", { total_models: 3 }), "legal_research"))
-      .toThrow(/model count mismatch|overall scores do not cover/);
+    expect(() => parseValsBenchmarkPage(pageHtml("legal_research", { total_models: 3 }), "legal_research")).toThrow(
+      /model count mismatch|overall scores do not cover/,
+    );
   });
 });
 
 describe("Vals deploys", () => {
   it("compares a page without the script names each deploy renames, but not without its data file or text", () => {
-    const page = (script: string, dpl: string, data = "benchmark_view_ioi.Bz-DZwtu.json", text = "GPT-6.3 Astra 61.5") =>
-      Buffer.from(`<link rel="stylesheet" href="/_astro/Layout.${script === "DiUffism" ? "DMYtC4Da" : "c-k3Zohd"}.css"><script src="/_astro/page.${script}.js"></script><script src="/_astro/ClientRouter.astro_astro_type_script_index_0_lang.${script}.js?dpl=dpl_${dpl}"></script><x props="&quot;/_astro/${data}"></x><td>${text}</td>`);
-    const before = page("DiUffism", "5fiur7euhv8yeC3ZnT6ttwrdMxrY"), strip = noiseIn(before, VALS_STRIP);
+    const page = (
+      script: string,
+      dpl: string,
+      data = "benchmark_view_ioi.Bz-DZwtu.json",
+      text = "GPT-6.3 Astra 61.5",
+    ) =>
+      Buffer.from(
+        `<link rel="stylesheet" href="/_astro/Layout.${script === "DiUffism" ? "DMYtC4Da" : "c-k3Zohd"}.css"><script src="/_astro/page.${script}.js"></script><script src="/_astro/ClientRouter.astro_astro_type_script_index_0_lang.${script}.js?dpl=dpl_${dpl}"></script><x props="&quot;/_astro/${data}"></x><td>${text}</td>`,
+      );
+    const before = page("DiUffism", "5fiur7euhv8yeC3ZnT6ttwrdMxrY"),
+      strip = noiseIn(before, VALS_STRIP);
     expect(bodyHash(page("B-36AOzL", "JCTu4WfygWByxUwowEtGJNenvu1L"), strip)).toBe(bodyHash(before, strip));
-    expect(bodyHash(page("DiUffism", "5fiur7euhv8yeC3ZnT6ttwrdMxrY", "benchmark_view_ioi.Qq1-x9Zz.json"), strip)).not.toBe(bodyHash(before, strip));
-    expect(bodyHash(page("DiUffism", "5fiur7euhv8yeC3ZnT6ttwrdMxrY", undefined, "GPT-6.3 Astra 62.0"), strip)).not.toBe(bodyHash(before, strip));
+    expect(
+      bodyHash(page("DiUffism", "5fiur7euhv8yeC3ZnT6ttwrdMxrY", "benchmark_view_ioi.Qq1-x9Zz.json"), strip),
+    ).not.toBe(bodyHash(before, strip));
+    expect(bodyHash(page("DiUffism", "5fiur7euhv8yeC3ZnT6ttwrdMxrY", undefined, "GPT-6.3 Astra 62.0"), strip)).not.toBe(
+      bodyHash(before, strip),
+    );
   });
 });

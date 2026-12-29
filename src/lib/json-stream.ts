@@ -28,13 +28,17 @@ export function* jsonPieces(value: Record<string, unknown>, depth = 1): Generato
  * server for about 0.16 s each time; here they go in between, and the text is never in memory whole.
  */
 export function jsonStream(value: Record<string, unknown>): ReadableStream<Uint8Array> {
-  const pieces = jsonPieces(value), encoder = new TextEncoder();
+  const pieces = jsonPieces(value),
+    encoder = new TextEncoder();
   return new ReadableStream({
     async pull(controller) {
       await setImmediate();
       const { done, value: text } = pieces.next();
-      if (done) controller.close(); else controller.enqueue(encoder.encode(text));
+      if (done) controller.close();
+      else controller.enqueue(encoder.encode(text));
     },
-    cancel() { pieces.return(undefined); },
+    cancel() {
+      pieces.return(undefined);
+    },
   });
 }

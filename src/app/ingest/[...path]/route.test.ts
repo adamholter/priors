@@ -4,16 +4,27 @@ import { POST } from "./route";
 afterEach(() => vi.unstubAllGlobals());
 
 it("keeps browser credentials and page addresses out of analytics transport headers", async () => {
-  const send = vi.fn(async (_url: string, _init: RequestInit) => new Response("ok", {
-    headers: { "content-type": "text/plain", "set-cookie": "example=ignored" },
-  }));
+  const send = vi.fn(
+    async (_url: string, _init: RequestInit) =>
+      new Response("ok", {
+        headers: { "content-type": "text/plain", "set-cookie": "example=ignored" },
+      }),
+  );
   vi.stubGlobal("fetch", send);
-  const result = await POST(new Request("https://example.org/ingest/e/", {
-    method: "POST", body: "{}", headers: {
-      "content-type": "application/json", cookie: "example=local", authorization: "Bearer example",
-      referer: "https://example.org/my-page?chart=example", origin: "https://example.org",
-    },
-  }), { params: Promise.resolve({ path: ["e"] }) });
+  const result = await POST(
+    new Request("https://example.org/ingest/e/", {
+      method: "POST",
+      body: "{}",
+      headers: {
+        "content-type": "application/json",
+        cookie: "example=local",
+        authorization: "Bearer example",
+        referer: "https://example.org/my-page?chart=example",
+        origin: "https://example.org",
+      },
+    }),
+    { params: Promise.resolve({ path: ["e"] }) },
+  );
   const [target, init] = send.mock.calls[0];
   expect(target).toBe("https://us.i.posthog.com/e/");
   expect(init.redirect).toBe("manual");

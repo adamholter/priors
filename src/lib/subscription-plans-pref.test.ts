@@ -8,16 +8,24 @@ afterEach(() => vi.unstubAllGlobals());
 
 it("applies a whole tier once, round trips its picks, and allows one lab to change independently", async () => {
   const snapshot = (await loadSnapshot("2026-12-12"))!;
-  const notify = vi.fn(), setItem = vi.fn(), removeItem = vi.fn(), update = vi.fn();
+  const notify = vi.fn(),
+    setItem = vi.fn(),
+    removeItem = vi.fn(),
+    update = vi.fn();
   vi.stubGlobal("window", { dispatchEvent: notify });
   vi.stubGlobal("localStorage", { getItem: () => null, setItem, removeItem });
-  const config = defaultConfig(snapshot), picker = planPicker(snapshot, config, {}, update);
+  const config = defaultConfig(snapshot),
+    picker = planPicker(snapshot, config, {}, update);
   expect(picker.activeTier).toBeUndefined();
   expect(picker.tiers).toEqual([20, 100, 200]);
   picker.onTier(100);
   expect(update).toHaveBeenCalledTimes(1);
   const subscriptionPlans = update.mock.calls[0][0];
-  expect(subscriptionPlans).toMatchObject({ openai: "ChatGPT Pro 10x", anthropic: "Claude Max 5x", google: "Google AI Ultra 5x" });
+  expect(subscriptionPlans).toMatchObject({
+    openai: "ChatGPT Pro 10x",
+    anthropic: "Claude Max 5x",
+    google: "Google AI Ultra 5x",
+  });
   expect(notify).toHaveBeenCalledTimes(1);
   expect(setItem).toHaveBeenCalledWith(SUBSCRIPTION_PLANS_KEY, JSON.stringify(subscriptionPlans));
   const linked = decodeIndex(encodeIndex({ ...config, subscriptionPlans }), "linked")!;

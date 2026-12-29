@@ -7,44 +7,131 @@ import { baseModelId, tierModelIds, withSpeedTiers } from "./speed-tiers";
 import type { Snapshot } from "./types";
 
 const STANDARD_MIX = { cache: 0.97, input: 0.025, output: 0.005 };
-const plans = (fee: number, usd: number, plan: string) => ({ plan, feeUsd: fee, usdPerMtok: usd, confidence: "medium" });
+const plans = (fee: number, usd: number, plan: string) => ({
+  plan,
+  feeUsd: fee,
+  usdPerMtok: usd,
+  confidence: "medium",
+});
 /** The plan's token price over this list price gives Sol's share of API price; Pro 500 here is half of Pro 10x, so a test can tell which one a tier used. */
 const sol = { mix: STANDARD_MIX, listPrice: { cached: 0.1, input: 2, output: 10 } };
 const snapshot = {
-  date: "2026-11-05", labs: [{ id: "openai", name: "OpenAI" }, { id: "anthropic", name: "Anthropic" }, { id: "google", name: "Google" }],
-  models: [{ id: "gpt-6.1-sol", labId: "openai" }, { id: "claude-opus-5.5", labId: "anthropic" }, { id: "gemini-4", labId: "google" }],
-  variants: [{ id: "gpt-6.1-sol@high", modelId: "gpt-6.1-sol", effort: "high" }, { id: "claude-opus-5.5@high", modelId: "claude-opus-5.5", effort: "high" }, { id: "gemini-4@high", modelId: "gemini-4", effort: "high" }],
+  date: "2026-11-05",
+  labs: [
+    { id: "openai", name: "OpenAI" },
+    { id: "anthropic", name: "Anthropic" },
+    { id: "google", name: "Google" },
+  ],
+  models: [
+    { id: "gpt-6.1-sol", labId: "openai" },
+    { id: "claude-opus-5.5", labId: "anthropic" },
+    { id: "gemini-4", labId: "google" },
+  ],
+  variants: [
+    { id: "gpt-6.1-sol@high", modelId: "gpt-6.1-sol", effort: "high" },
+    { id: "claude-opus-5.5@high", modelId: "claude-opus-5.5", effort: "high" },
+    { id: "gemini-4@high", modelId: "gemini-4", effort: "high" },
+  ],
   benchmarks: [{ id: SUBSCRIPTION_BENCHMARK }, { id: "aa-intelligence-index-v5.0.1" }],
   observations: [
-    { benchmarkId: SUBSCRIPTION_BENCHMARK, variantId: "gpt-6.1-sol@high", value: 0.02, details: { plan: "ChatGPT Pro 10x", feeUsd: 100, confidence: "high", ...sol, plans: [plans(100, 0.02, "ChatGPT Pro 10x"), plans(500, 0.01, "ChatGPT Pro 500")] } },
-    { benchmarkId: "aa-intelligence-index-v5.0.1", variantId: "gpt-6.1-sol@high", value: 50, details: { estimatedDecodeSecondsPerTask: 300 } },
-    { benchmarkId: "aa-intelligence-index-v5.0.1", variantId: "gemini-4@high", value: 50, details: { estimatedDecodeSecondsPerTask: 100 } },
-    { benchmarkId: "aa-intelligence-index-v5.0.1", variantId: "claude-opus-5.5@high", value: 50, details: { estimatedDecodeSecondsPerTask: 200 } },
+    {
+      benchmarkId: SUBSCRIPTION_BENCHMARK,
+      variantId: "gpt-6.1-sol@high",
+      value: 0.02,
+      details: {
+        plan: "ChatGPT Pro 10x",
+        feeUsd: 100,
+        confidence: "high",
+        ...sol,
+        plans: [plans(100, 0.02, "ChatGPT Pro 10x"), plans(500, 0.01, "ChatGPT Pro 500")],
+      },
+    },
+    {
+      benchmarkId: "aa-intelligence-index-v5.0.1",
+      variantId: "gpt-6.1-sol@high",
+      value: 50,
+      details: { estimatedDecodeSecondsPerTask: 300 },
+    },
+    {
+      benchmarkId: "aa-intelligence-index-v5.0.1",
+      variantId: "gemini-4@high",
+      value: 50,
+      details: { estimatedDecodeSecondsPerTask: 100 },
+    },
+    {
+      benchmarkId: "aa-intelligence-index-v5.0.1",
+      variantId: "claude-opus-5.5@high",
+      value: 50,
+      details: { estimatedDecodeSecondsPerTask: 200 },
+    },
   ],
   speedTiers: {
     rates: [
-      { modelId: "gpt-6.1-sol", tier: "flex", priceMultiple: 0.5, speedMultiple: 1.1, speedSource: "Artificial Analysis, max effort", errorRate: 0.074 },
-      { modelId: "gpt-6.1-sol", tier: "fast", priceMultiple: 2, speedMultiple: 1.5, speedSource: "Artificial Analysis, max effort" },
-      { modelId: "gpt-6.1-sol", tier: "ultrafast", priceMultiple: 6, speedMultiple: 4, speedSource: "Artificial Analysis, max effort" },
-      { modelId: "claude-opus-5.5", tier: "fast", priceMultiple: 2, speedMultiple: 2.4, speedSource: "OpenRouter, real traffic" },
+      {
+        modelId: "gpt-6.1-sol",
+        tier: "flex",
+        priceMultiple: 0.5,
+        speedMultiple: 1.1,
+        speedSource: "Artificial Analysis, max effort",
+        errorRate: 0.074,
+      },
+      {
+        modelId: "gpt-6.1-sol",
+        tier: "fast",
+        priceMultiple: 2,
+        speedMultiple: 1.5,
+        speedSource: "Artificial Analysis, max effort",
+      },
+      {
+        modelId: "gpt-6.1-sol",
+        tier: "ultrafast",
+        priceMultiple: 6,
+        speedMultiple: 4,
+        speedSource: "Artificial Analysis, max effort",
+      },
+      {
+        modelId: "claude-opus-5.5",
+        tier: "fast",
+        priceMultiple: 2,
+        speedMultiple: 2.4,
+        speedSource: "OpenRouter, real traffic",
+      },
     ],
     planRates: [
       { labId: "openai", tier: "fast", usageMultiple: 2.5, source: "doc" },
       { labId: "openai", tier: "ultrafast", usageMultiple: 8, plan: "ChatGPT Pro 500", source: "doc" },
     ],
   },
-  series: [], sources: [],
+  series: [],
+  sources: [],
 } as unknown as Snapshot;
 
-const row = (modelId: string, labId: string, over: Partial<RankedVariant> = {}): RankedVariant => ({
-  variant: { id: `${modelId}@high`, modelId, effort: "high" }, model: { id: modelId, labId, name: modelId }, score: 50, coverage: 1, measuredShare: 1, values: [], onFrontier: false, rank: 1, speed: 100, ...over,
-} as unknown as RankedVariant);
+const row = (modelId: string, labId: string, over: Partial<RankedVariant> = {}): RankedVariant =>
+  ({
+    variant: { id: `${modelId}@high`, modelId, effort: "high" },
+    model: { id: modelId, labId, name: modelId },
+    score: 50,
+    coverage: 1,
+    measuredShare: 1,
+    values: [],
+    onFrontier: false,
+    rank: 1,
+    speed: 100,
+    ...over,
+  }) as unknown as RankedVariant;
 /** On subscription pricing: $1 a task on the API, so $0.10 at a 0.1 share. */
-const solOnPlan = (ratio: number) => row("gpt-6.1-sol", "openai", { costUsd: ratio, costPlan: { ratio, plan: "ChatGPT Pro 10x", confidence: "high" } });
-const opusOnPlan = () => row("claude-opus-5.5", "anthropic", { costUsd: 0.05, costPlan: { ratio: 0.05, plan: "Claude Ultra", confidence: "high" } });
+const solOnPlan = (ratio: number) =>
+  row("gpt-6.1-sol", "openai", { costUsd: ratio, costPlan: { ratio, plan: "ChatGPT Pro 10x", confidence: "high" } });
+const opusOnPlan = () =>
+  row("claude-opus-5.5", "anthropic", {
+    costUsd: 0.05,
+    costPlan: { ratio: 0.05, plan: "Claude Ultra", confidence: "high" },
+  });
 const close = (a: number | undefined, b: number) => expect(a).toBeCloseTo(b, 6);
 /** Pro 10x's own share of API price at the test's mix, and Pro 500's, which is half. */
-const blended = 0.97 * 0.1 + 0.025 * 2 + 0.005 * 10, proShare = 0.02 / blended, pro500Share = 0.01 / blended;
+const blended = 0.97 * 0.1 + 0.025 * 2 + 0.005 * 10,
+  proShare = 0.02 / blended,
+  pro500Share = 0.01 / blended;
 
 describe("what a tier does to a model", () => {
   it("leaves rows alone with nothing picked, or only standard", () => {
@@ -64,19 +151,19 @@ describe("what a tier does to a model", () => {
     const [fast] = withSpeedTiers([solOnPlan(proShare)], snapshot, ["fast"]);
     close(fast.costUsd, proShare * 2.5);
     expect(fast.costPlan?.plan).toBe("ChatGPT Pro 10x");
-    close(fast.costPlan?.ratio, proShare * 2.5 / 2);
+    close(fast.costPlan?.ratio, (proShare * 2.5) / 2);
     expect(fast.speedTier).toMatchObject({ usageMultiple: 2.5, plan: "ChatGPT Pro 10x" });
   });
   it("on a plan, Ultrafast is priced on Pro 500 whichever plan the chart uses, so it shows a subsidy", () => {
     const [ultra] = withSpeedTiers([solOnPlan(proShare)], snapshot, ["ultrafast"]);
     close(ultra.costUsd, pro500Share * 8);
     expect(ultra.costPlan?.plan).toBe("ChatGPT Pro 500");
-    close(ultra.costPlan?.ratio, pro500Share * 8 / 6);
+    close(ultra.costPlan?.ratio, (pro500Share * 8) / 6);
     expect(ultra.costUsd!).toBeLessThan(6);
   });
   it("carries limit resets over to Pro 500", () => {
     const [ultra] = withSpeedTiers([solOnPlan(proShare / 2)], snapshot, ["ultrafast"]);
-    close(ultra.costUsd, pro500Share / 2 * 8);
+    close(ultra.costUsd, (pro500Share / 2) * 8);
   });
   it("bills Opus Fast at API rates even on subscription pricing, and says so", () => {
     const [fast] = withSpeedTiers([opusOnPlan()], snapshot, ["fast"]);
@@ -94,7 +181,14 @@ describe("what a tier does to a model", () => {
     expect(flex.speedTier?.apiRates).toBe(true);
   });
   it("falls back to API rates when Pro 500 is not in the data, never to another plan's price", () => {
-    const old = { ...snapshot, observations: snapshot.observations.map((o) => o.benchmarkId === SUBSCRIPTION_BENCHMARK ? { ...o, details: { ...o.details, plans: [plans(100, 0.02, "ChatGPT Pro 10x")] } } : o) } as Snapshot;
+    const old = {
+      ...snapshot,
+      observations: snapshot.observations.map((o) =>
+        o.benchmarkId === SUBSCRIPTION_BENCHMARK
+          ? { ...o, details: { ...o.details, plans: [plans(100, 0.02, "ChatGPT Pro 10x")] } }
+          : o,
+      ),
+    } as Snapshot;
     const [ultra] = withSpeedTiers([solOnPlan(proShare)], old, ["ultrafast"]);
     close(ultra.costUsd, 6);
     expect(ultra.speedTier?.apiRates).toBe(true);
@@ -106,14 +200,24 @@ describe("what a tier does to a model", () => {
 });
 
 describe("which rows a pick draws", () => {
-  const rows = [row("gpt-6.1-sol", "openai", { costUsd: 1 }), row("claude-opus-5.5", "anthropic", { costUsd: 1 }), row("gemini-4", "google", { costUsd: 1 })];
+  const rows = [
+    row("gpt-6.1-sol", "openai", { costUsd: 1 }),
+    row("claude-opus-5.5", "anthropic", { costUsd: 1 }),
+    row("gemini-4", "google", { costUsd: 1 }),
+  ];
   const ids = (tiers: string[]) => withSpeedTiers(rows, snapshot, tiers).map((r) => r.model.id);
   it("replaces standard where a model has the tier, and keeps every other model", () => {
     expect(ids(["fast"])).toEqual(["gpt-6.1-sol+fast", "claude-opus-5.5+fast", "gemini-4"]);
     expect(ids(["ultrafast"])).toEqual(["gpt-6.1-sol+ultrafast", "claude-opus-5.5", "gemini-4"]);
   });
   it("keeps standard beside the tier when Standard stays on", () => {
-    expect(ids(["standard", "fast"])).toEqual(["gpt-6.1-sol", "gpt-6.1-sol+fast", "claude-opus-5.5", "claude-opus-5.5+fast", "gemini-4"]);
+    expect(ids(["standard", "fast"])).toEqual([
+      "gpt-6.1-sol",
+      "gpt-6.1-sol+fast",
+      "claude-opus-5.5",
+      "claude-opus-5.5+fast",
+      "gemini-4",
+    ]);
   });
   it("gives a tier its own model and variant ids, so effort lines never cross tiers", () => {
     const [fast] = withSpeedTiers(rows, snapshot, ["fast"]);
@@ -122,18 +226,36 @@ describe("which rows a pick draws", () => {
     expect(tierModelIds("gpt-6.1-sol")).toContain("gpt-6.1-sol+ultrafast");
   });
   it("keeps a model at standard on a speed chart when its tier has no measured speed", () => {
-    const unmeasured = { ...snapshot, speedTiers: { rates: [{ modelId: "gemini-4", tier: "fast", priceMultiple: 2 }], planRates: [] } } as unknown as Snapshot;
-    expect(withSpeedTiers(rows, unmeasured, ["fast"], {}, { chart: "speed" }).map((r) => r.model.id)).toEqual(["gpt-6.1-sol", "claude-opus-5.5", "gemini-4"]);
-    expect(withSpeedTiers(rows, unmeasured, ["fast"], {}, { chart: "cost" }).map((r) => r.model.id)).toEqual(["gpt-6.1-sol", "claude-opus-5.5", "gemini-4+fast"]);
+    const unmeasured = {
+      ...snapshot,
+      speedTiers: { rates: [{ modelId: "gemini-4", tier: "fast", priceMultiple: 2 }], planRates: [] },
+    } as unknown as Snapshot;
+    expect(withSpeedTiers(rows, unmeasured, ["fast"], {}, { chart: "speed" }).map((r) => r.model.id)).toEqual([
+      "gpt-6.1-sol",
+      "claude-opus-5.5",
+      "gemini-4",
+    ]);
+    expect(withSpeedTiers(rows, unmeasured, ["fast"], {}, { chart: "cost" }).map((r) => r.model.id)).toEqual([
+      "gpt-6.1-sol",
+      "claude-opus-5.5",
+      "gemini-4+fast",
+    ]);
   });
 });
 
 describe("time per task", () => {
   const rows = [row("gpt-6.1-sol", "openai"), row("claude-opus-5.5", "anthropic"), row("gemini-4", "google")];
-  const time = (source: "aa" | "terminalbench-4", r: RankedVariant[]) => metricPanels(snapshot, r, source).find((p) => p.id === "tpt")?.chart?.points(r) ?? [];
+  const time = (source: "aa" | "terminalbench-4", r: RankedVariant[]) =>
+    metricPanels(snapshot, r, source)
+      .find((p) => p.id === "tpt")
+      ?.chart?.points(r) ?? [];
   it("divides by the tier's speed: same tokens, faster", () => {
     const pts = time("aa", withSpeedTiers(rows, snapshot, ["fast"], {}, { chart: "speed" }));
-    expect(pts.map((p) => [p.r.model.id, p.x])).toEqual([["gpt-6.1-sol+fast", 200], ["claude-opus-5.5+fast", 200 / 2.4], ["gemini-4", 100]]);
+    expect(pts.map((p) => [p.r.model.id, p.x])).toEqual([
+      ["gpt-6.1-sol+fast", 200],
+      ["claude-opus-5.5+fast", 200 / 2.4],
+      ["gemini-4", 100],
+    ]);
   });
   it("does not scale a harness's measured run, which also holds tool time", () => {
     expect(time("terminalbench-4", withSpeedTiers(rows, snapshot, ["fast"], {}, { chart: "speed" }))).toEqual([]);

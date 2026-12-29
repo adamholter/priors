@@ -5,11 +5,15 @@ export type Undoable<T> = { present: T; past: T[]; at: number };
 export const QUIET_MS = 800;
 const DEPTH = 30;
 
-export const startUndoable = <T,>(present: T): Undoable<T> => ({ present, past: [], at: 0 });
+export const startUndoable = <T>(present: T): Undoable<T> => ({ present, past: [], at: 0 });
 
 export function applyEdit<T>(state: Undoable<T>, next: T, now: number): Undoable<T> {
   if (next === state.present) return state;
-  return { present: next, past: now - state.at < QUIET_MS ? state.past : [...state.past.slice(-(DEPTH - 1)), state.present], at: now };
+  return {
+    present: next,
+    past: now - state.at < QUIET_MS ? state.past : [...state.past.slice(-(DEPTH - 1)), state.present],
+    at: now,
+  };
 }
 
 export function undoEdit<T>(state: Undoable<T>): Undoable<T> {
@@ -19,7 +23,13 @@ export function undoEdit<T>(state: Undoable<T>): Undoable<T> {
 
 export function useUndoable<T>(initial: () => T) {
   const [state, setState] = useState(() => startUndoable(initial()));
-  const set = useCallback((action: SetStateAction<T>) => setState((s) => applyEdit(s, typeof action === "function" ? (action as (prev: T) => T)(s.present) : action, Date.now())), []);
+  const set = useCallback(
+    (action: SetStateAction<T>) =>
+      setState((s) =>
+        applyEdit(s, typeof action === "function" ? (action as (prev: T) => T)(s.present) : action, Date.now()),
+      ),
+    [],
+  );
   /** For state that is not an edit, such as restoring a saved mix on load: nothing to undo back to. */
   const load = useCallback((value: T) => setState(startUndoable(value)), []);
   const undo = useCallback(() => setState(undoEdit), []);

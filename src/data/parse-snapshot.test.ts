@@ -14,7 +14,7 @@ describe("parseTopLevel", () => {
   });
 
   it.each([
-    ["strings that look like syntax", { "k\"ey": "a,]}\"\\", u: "é 😀 \n", l: ["],[", "\\"] }],
+    ["strings that look like syntax", { 'k"ey': 'a,]}"\\', u: "é 😀 \n", l: ["],[", "\\"] }],
     ["empty", {}],
     ["a top-level array", [1, 2]],
   ])("handles %s, compact and indented", (_name, value) => {

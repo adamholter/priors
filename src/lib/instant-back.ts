@@ -22,7 +22,8 @@ export function restorable(value: unknown, method: string | undefined, url: stri
 export function letBackRestore(proto: ServerResponse) {
   const set = proto.setHeader;
   proto.setHeader = function (name, value) {
-    if (name.length === 13 && name.toLowerCase() === "cache-control") value = restorable(value, this.req?.method, this.req?.url, this.req?.headers.rsc !== undefined) as string;
+    if (name.length === 13 && name.toLowerCase() === "cache-control")
+      value = restorable(value, this.req?.method, this.req?.url, this.req?.headers.rsc !== undefined) as string;
     return set.call(this, name, value);
   };
 }
