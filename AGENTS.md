@@ -62,6 +62,7 @@ Read the one for the area you are changing. Update it in the same change when be
 
 - `npm run dev`: dev server. The main checkout uses port 48740 (`npx next dev -p 48740`); give each worktree its own port.
 - `npm test`: Vitest (engine, normalizer, optimizer, solver, scrapers, share cards).
+- `npm run format`: Prettier over the repo. `npm run check:format` only checks.
 - `npm run check:types`: the type check to run while working (tsc-rs, about a second; `npx tsc` takes 6 to 32). GitHub CI also runs the reference `tsc`.
 - `npm run ci`: route types, tests, types, ESLint. This is the deploy gate.
 - `npm run validate`: `ci` plus a production build. A push to `main` runs all of it, and the browser checks, on the exact commit (`.githooks/pre-push`), and GitHub runs them on every pull request. Do not run it just before either. The hook is per clone: if `git config core.hooksPath` does not print `.githooks`, run `git config core.hooksPath .githooks` once.
@@ -84,4 +85,4 @@ Read the one for the area you are changing. Update it in the same change when be
 - **A fix is done when it is live.** When Adam asks for a fix or a change, ship it in the same turn: check what you changed (the tests of the files you touched with `npx vitest related --run <files>`, `npx next typegen && npm run check:types`, and the page itself in a browser), commit, rebase on `origin/main`, push to `main` (the pre-push hook runs every test, the build and the browser checks and stops the push if one fails), run `npm run ship:wait -- --path /models --text "words the page now shows"` (waits for CI and the Vercel deploy together, stops at the first failure with its log lines, then checks the live page; do not write a polling loop), then report. A push is not done while CI is red. Do not stop to ask "should I deploy?". This overrides any broader "do not deploy unless asked" rule from outside this repo.
 - Ask before shipping only when the change would delete or rewrite stored user data, or when Adam said to hold it.
 - A design question, or the word "lab", gets a lab: three or four switchable variants on the real page under `/lab/`, run locally. **A lab is never live:** push nothing to `main` until Adam picks, and give him a localhost link. Then ship the winner and delete the lab and the losing variants.
-- Code style is dense on purpose. Match the file you are in.
+- Prettier owns the formatting: run `npm run format` before you commit (the pre-push hook and CI check it). Lint warnings fail too. Keep a file to one job: when a component grows a second one, or passes about 500 lines, move that part to a file beside it. Never copy a block between pages: chart settings come from `indexChartSettings` (docs/charts.md).

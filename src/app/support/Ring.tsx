@@ -94,7 +94,6 @@ export function Ring({ lead, costs: { bill, lines } }: { lead: string; costs: Co
               rel="noreferrer"
               aria-label="Adam Holter on X"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/support/adam.jpg" alt="Adam Holter" width={400} height={400} />
               <XLogo />
             </a>

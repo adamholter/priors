@@ -333,7 +333,6 @@ export function EditCover({ session: { draft, set }, benchmarkId }: { session: C
     );
   return (
     <div className="creator-cover-edit" data-edit-cover>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={draft.coverUrl} alt="" className="creator-cover" />
       <div className="creator-cover-tools">
         <ImageDrop benchmarkId={benchmarkId} onImage={take} className="edit-btn" label="Replace the cover">

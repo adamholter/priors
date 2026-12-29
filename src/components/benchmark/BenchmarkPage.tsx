@@ -1,26 +1,18 @@
 "use client";
-import { planResetsProps, usePlanResetsOn, withResetsPref } from "@/lib/plan-resets-pref";
-import {
-  planPicker,
-  useAdjustedSnapshot,
-  useSubscriptionPlansPref,
-  withPlansPref,
-} from "@/lib/subscription-plans-pref";
+import { usePlanResetsOn, withResetsPref } from "@/lib/plan-resets-pref";
+import { useAdjustedSnapshot, useSubscriptionPlansPref, withPlansPref } from "@/lib/subscription-plans-pref";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Snapshot } from "@/data/types";
 import {
   chartVariantMode,
   computeIndex,
-  DEFAULT_EFFORTS,
-  EFFORT_CHOICES,
   filterEfforts,
   rankingRows as rankingRowsOf,
   type IndexConfig,
   type RankedVariant,
 } from "@/engine";
 import { hasSubscriptionPrices, taskMetricData } from "@/data/task-metrics";
-import { effectiveBasis, planReadingSettings, type CostBasis } from "@/data/subscription";
-import { hiddenIds, toggleVisibility, SHOW_ALL, type Vis } from "@/lib/model-visibility";
+import { effectiveBasis } from "@/data/subscription";
 import { formulaInputs } from "@/lib/metrics";
 import { formatBenchValue } from "@/lib/benchmark-format";
 import { benchmarkIndex, benchmarkView, hasOwnCost } from "@/lib/benchmark-page";
@@ -30,11 +22,11 @@ import { BenchmarkHeader } from "./BenchmarkHeader";
 import { QualityPanel, type QualityView } from "./QualityPanel";
 import { Rankings } from "../Rankings";
 import { ParetoChart } from "../chart/ParetoChart";
-import { freeTierSettings } from "@/data/free-tier";
 import { ChartSettings } from "../chart/ChartSettings";
-import { indexNotes } from "@/lib/mix-efforts";
-import { useScatterView } from "../chart/ScoreScatter";
-import { HighlightContext, type HighlightModel } from "../chart/highlight";
+import { indexChartSettings, type EditIndex } from "../chart/index-chart-settings";
+import { pickerModels } from "../chart/picker-models";
+import { useScatterView } from "../chart/scatter/view";
+import { HighlightContext } from "../chart/highlight";
 import { STAR_CAP } from "../chart/star-menu";
 import { markColor, useChartPalette } from "../chart/echarts";
 import { GalleryChart, Panel } from "../page/MetricGallery";
@@ -80,7 +72,7 @@ export function BenchmarkPage({
   const snapshot = useAdjustedSnapshot(base);
   const b = snapshot.benchmarks.find((x) => x.id === benchmarkId)!;
   const [config, setConfig] = useState<IndexConfig>(() => initial ?? benchmarkIndex(snapshot, benchmarkId));
-  const patch = useCallback((p: Partial<IndexConfig>) => setConfig((c) => ({ ...c, ...p })), []);
+  const edit = useCallback<EditIndex>((to) => setConfig((now) => ({ ...now, ...to(now) })), []);
   const resetsOn = usePlanResetsOn(),
     plansPref = useSubscriptionPlansPref();
   const result = useMemo(() => {
@@ -112,73 +104,22 @@ export function BenchmarkPage({
   const [paretoView, setParetoView] = useScatterView("benchmark-pareto");
   const [highlight, setHighlight] = useState<string[]>(() => initial?.highlight ?? []);
   // Every model with a result, ranked first, then the ones hidden, so a hidden model can be shown again.
-  const pickerModels = useMemo(() => {
-    const col = new Map(snapshot.labs.map((l) => [l.id, markColor(l.color, pal, l.id)])),
-      labName = new Map(snapshot.labs.map((l) => [l.id, l.name]));
-    const seen = new Map<string, HighlightModel>();
-    const add = (id: string) => {
-      if (!seen.has(id)) {
-        const m = snapshot.models.find((x) => x.id === id);
-        if (m)
-          seen.set(id, {
-            id,
-            name: m.name,
-            color: col.get(m.labId),
-            open: m.openWeights,
-            lab: labName.get(m.labId),
-            labId: m.labId,
-          });
-      }
-    };
-    for (const r of result.ranked)
-      if (!seen.has(r.model.id))
-        seen.set(r.model.id, {
-          id: r.model.id,
-          name: r.model.name,
-          color: col.get(r.model.labId),
-          open: r.model.openWeights,
-          lab: labName.get(r.model.labId),
-          labId: r.model.labId,
-        });
-    for (const id of result.candidateModelIds) add(id);
-    for (const id of config.excludeModels ?? []) add(id);
-    return [...seen.values()];
-  }, [result, config.excludeModels, snapshot, pal]);
+  const listed = useMemo(
+    () => pickerModels(snapshot, result, config.excludeModels, (lab) => markColor(lab.color, pal, lab.id)),
+    [result, config.excludeModels, snapshot, pal],
+  );
   const rankedCount = useMemo(() => new Set(result.ranked.map((r) => r.model.id)).size, [result.ranked]);
-  const pickerIds = useMemo(() => pickerModels.map((m) => m.id), [pickerModels]);
-  const excludedIds = useMemo(
-    () => hiddenIds(config, pickerIds, result.autoHidden),
-    [config, pickerIds, result.autoHidden],
-  );
-  const setVisibility = useCallback((vis: Vis) => setConfig((c) => ({ ...c, ...vis })), []);
-  const toggleModel = useCallback(
-    (id: string) => setConfig((c) => ({ ...c, ...toggleVisibility(c, id, pickerIds, result.autoHidden) })),
-    [pickerIds, result.autoHidden],
-  );
-  const modelPicker = {
-    indexNotes: () => indexNotes(result, snapshot.benchmarks),
-    models: pickerModels,
-    excluded: excludedIds,
-    onToggleModel: toggleModel,
-    onShowAllModels: () => setVisibility(SHOW_ALL),
-    onHideAllModels: () => setVisibility({ excludeModels: pickerIds, onlyModels: undefined }),
-    onShowOnly: (ids: string[]) =>
-      setVisibility({ excludeModels: pickerIds.filter((id) => !ids.includes(id)), onlyModels: undefined }),
-  };
-  const releaseProps = {
-    releasedAfter: config.releasedAfter,
-    onChangeReleased: (v: string) => patch({ releasedAfter: v }),
-  };
+  const settings = indexChartSettings({ snapshot, config, result, models: listed, edit, plansPref, resetsOn });
   const highlightState = useMemo(
     () => ({
       items: highlight,
       set: (h: string[]) => setHighlight(h.slice(0, STAR_CAP)),
-      models: pickerModels,
+      models: listed,
       ranked: rankedCount,
       linkIndices: [{ ...config, highlight: highlight.length ? highlight : undefined }],
       curated: config.excludeModels !== undefined || config.onlyModels !== undefined,
     }),
-    [highlight, pickerModels, rankedCount, config],
+    [highlight, listed, rankedCount, config],
   );
   const host = (() => {
     try {
@@ -188,9 +129,6 @@ export function BenchmarkPage({
     }
   })();
   const table = result.ranked; // best first; scores already account for direction
-  const effortProps = {
-    efforts: { value: config.efforts ?? DEFAULT_EFFORTS, onChange: (efforts: string[]) => patch({ efforts }) },
-  };
   const title = (name: string) => <h2 className="text-[22px] sm:text-[26px]">{name}</h2>;
   // What this benchmark publishes beyond the score: per-task measurements, sub-scores and splits, series.
   const metrics = useMemo(() => benchmarkMetrics(snapshot, b), [snapshot, b]);
@@ -225,7 +163,6 @@ export function BenchmarkPage({
     [plotRaw],
   );
   const plotted = useMemo(() => asPublished(metricRanked), [asPublished, metricRanked]);
-  const gallerySettings = { ...releaseProps, ...effortProps, ...modelPicker };
   const ci = result.ranked.some((r) => apiObs.get(r.variant.id)?.ci),
     harness = result.ranked.some((r) => apiObs.get(r.variant.id)?.harness);
   // What a creator's embed reads with `priors.rows()`: the leaderboard as it stands under the visitor's settings.
@@ -304,25 +241,7 @@ export function BenchmarkPage({
                           })
                         : undefined
                     }
-                    actions={
-                      <ChartSettings
-                        label="Ranking"
-                        taskColumns={
-                          hasTask
-                            ? { value: !!config.taskColumns, onChange: (on) => patch({ taskColumns: on || undefined }) }
-                            : undefined
-                        }
-                        efforts={{
-                          value: config.rankingEfforts ?? [...EFFORT_CHOICES],
-                          onChange: (rankingEfforts) => patch({ rankingEfforts }),
-                          withMode: true,
-                        }}
-                        mode={rankingMode}
-                        onChange={(rankingVariants) => patch({ rankingVariants })}
-                        {...releaseProps}
-                        {...modelPicker}
-                      />
-                    }
+                    actions={<ChartSettings {...settings.ranking(hasTask)} />}
                   />
                 </section>
 
@@ -347,36 +266,10 @@ export function BenchmarkPage({
                       )}
                       actions={(barModels) => (
                         <ChartSettings
-                          anchor="cost"
-                          defaultScale="log"
-                          label="Pareto"
-                          mode={paretoMode}
-                          onChange={(paretoVariants) => patch({ paretoVariants })}
-                          view={paretoView}
-                          onView={setParetoView}
-                          {...releaseProps}
-                          {...effortProps}
-                          {...modelPicker}
-                          {...(barModels ?? {})}
-                          pricing={() => ({
-                            freeTiers: freeTierSettings(snapshot, config.freeTiers, (freeTiers) =>
-                              patch({ freeTiers }),
-                            ),
-                            planReading: planReadingSettings(snapshot, config.planReading, (planReading) =>
-                              patch({ planReading }),
-                            ),
-                            costBasis: plans
-                              ? {
-                                  value: effectiveBasis(config.costBasis),
-                                  onChange: (next: CostBasis) =>
-                                    patch({ costBasis: next === "subscription" ? undefined : next }),
-                                }
-                              : undefined,
-                            planResets: planResetsProps(snapshot, config, resetsOn, patch),
-                            subscriptionPlans: planPicker(snapshot, config, plansPref, (subscriptionPlans) =>
-                              patch({ subscriptionPlans }),
-                            ),
-                          })}
+                          {...settings.cost(barModels, { view: paretoView, onView: setParetoView })}
+                          // This benchmark's own costs: there is no other source to pick, and no speed tiers were run.
+                          dataSource={undefined}
+                          speedTiers={undefined}
                         />
                       )}
                     />
@@ -419,7 +312,7 @@ export function BenchmarkPage({
                           ranked={plotted}
                           defaultMode="all"
                           labs={snapshot.labs}
-                          settings={gallerySettings}
+                          settings={settings.chart}
                           inputs={inputs}
                         />
                       </Panel>
@@ -442,7 +335,7 @@ export function BenchmarkPage({
                             ranked={plotted}
                             defaultMode="all"
                             labs={snapshot.labs}
-                            settings={gallerySettings}
+                            settings={settings.chart}
                             inputs={inputs}
                           />
                         }
