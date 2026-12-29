@@ -8,38 +8,84 @@
 
 /** Priors' colors as the frame sees them: `--priors-<name>` on its root, and `priors.theme.colors.<name>`. Value: the site's own token. */
 export const EMBED_COLORS = {
-  bg: "--bone", surface: "--white", text: "--ink", "text-2": "--ink-2", muted: "--grey",
-  border: "--hair", "border-soft": "--hair-2", "border-strong": "--hair-3",
-  accent: "--indigo", "accent-soft": "--indigo-soft", "accent-fill": "--indigo-fill", "on-accent": "--on-accent",
-  good: "--good", warn: "--warn", danger: "--danger", shadow: "--shadow",
+  bg: "--bone",
+  surface: "--white",
+  text: "--ink",
+  "text-2": "--ink-2",
+  muted: "--grey",
+  border: "--hair",
+  "border-soft": "--hair-2",
+  "border-strong": "--hair-3",
+  accent: "--indigo",
+  "accent-soft": "--indigo-soft",
+  "accent-fill": "--indigo-fill",
+  "on-accent": "--on-accent",
+  good: "--good",
+  warn: "--warn",
+  danger: "--danger",
+  shadow: "--shadow",
 } as const;
 export type EmbedColor = keyof typeof EMBED_COLORS;
 
 /** The site's faces, loaded in the frame from Google Fonts (the page's own font files are not served to other origins). */
-export const EMBED_FONTS = { sans: `"Inter", system-ui, sans-serif`, serif: `"Newsreader", Georgia, serif`, mono: `"JetBrains Mono", Menlo, monospace` } as const;
-const FONT_CSS = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap";
+export const EMBED_FONTS = {
+  sans: `"Inter", system-ui, sans-serif`,
+  serif: `"Newsreader", Georgia, serif`,
+  mono: `"JetBrains Mono", Menlo, monospace`,
+} as const;
+const FONT_CSS =
+  "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap";
 
-export interface EmbedTheme { mode: "light" | "dark"; colors: Record<EmbedColor, string>; fonts: typeof EMBED_FONTS }
-export interface EmbedBenchmark { id: string; name: string; unit: string; higherIsBetter: boolean; url: string }
+export interface EmbedTheme {
+  mode: "light" | "dark";
+  colors: Record<EmbedColor, string>;
+  fonts: typeof EMBED_FONTS;
+}
+export interface EmbedBenchmark {
+  id: string;
+  name: string;
+  unit: string;
+  higherIsBetter: boolean;
+  url: string;
+}
 /** One leaderboard row as the frame receives it from `priors.rows()`: what the page shows, in its order. */
 export interface EmbedRow {
-  rank: number; model: string; modelId: string; lab: string; color?: string; effort?: string;
+  rank: number;
+  model: string;
+  modelId: string;
+  lab: string;
+  color?: string;
+  effort?: string;
   /** The benchmark's own published value (a percent, an Elo, dollars). */ value: number | null;
   /** Priors' 0 to 100 score for the row. */ score: number;
-  ci?: [number, number]; costUsd?: number; released?: string;
+  ci?: [number, number];
+  costUsd?: number;
+  released?: string;
   /** The model's page on Priors; `priors.open(url)` goes there. */ url: string;
 }
 
-export const MIN_EMBED_HEIGHT = 60, MAX_EMBED_HEIGHT = 4000, DEFAULT_EMBED_HEIGHT = 320;
+export const MIN_EMBED_HEIGHT = 60,
+  MAX_EMBED_HEIGHT = 4000,
+  DEFAULT_EMBED_HEIGHT = 320;
 
 /** Messages between page and frame. Every one carries `priors: 1`; the page checks `event.source` is its own frame. */
-export type FrameMessage = { priors: 1; type: "height"; height: number } | { priors: 1; type: "rows"; id: number } | { priors: 1; type: "open"; path: string } | { priors: 1; type: "link"; url: string };
-export type PageMessage = { priors: 1; type: "theme"; theme: EmbedTheme } | { priors: 1; type: "rows"; id: number; rows: EmbedRow[] };
+export type FrameMessage =
+  | { priors: 1; type: "height"; height: number }
+  | { priors: 1; type: "rows"; id: number }
+  | { priors: 1; type: "open"; path: string }
+  | { priors: 1; type: "link"; url: string };
+export type PageMessage =
+  { priors: 1; type: "theme"; theme: EmbedTheme } | { priors: 1; type: "rows"; id: number; rows: EmbedRow[] };
 
 export function isFrameMessage(x: unknown): x is FrameMessage {
   if (!x || typeof x !== "object" || (x as { priors?: unknown }).priors !== 1) return false;
   const m = x as Record<string, unknown>;
-  return (m.type === "height" && typeof m.height === "number" && Number.isFinite(m.height)) || (m.type === "rows" && typeof m.id === "number") || (m.type === "open" && typeof m.path === "string") || (m.type === "link" && typeof m.url === "string");
+  return (
+    (m.type === "height" && typeof m.height === "number" && Number.isFinite(m.height)) ||
+    (m.type === "rows" && typeof m.id === "number") ||
+    (m.type === "open" && typeof m.path === "string") ||
+    (m.type === "link" && typeof m.url === "string")
+  );
 }
 
 /**
@@ -50,15 +96,29 @@ const OPEN_PAGES = [/^\/models\/[A-Za-z0-9._:-]+$/, /^\/benchmarks\/[A-Za-z0-9._
 export function safeInternalPath(path: string): string | null {
   if (path.length > 500 || !path.startsWith("/") || /[\\\s]|%2e|(^|\/)\.\.?(\/|$)/i.test(path)) return null;
   let u: URL;
-  try { u = new URL(path, "https://mypriors.com"); } catch { return null; }
-  if (u.origin !== "https://mypriors.com" || !OPEN_PAGES.some((re) => re.test(u.pathname)) || u.pathname.split("/").some((seg) => seg === "." || seg === "..")) return null;
+  try {
+    u = new URL(path, "https://mypriors.com");
+  } catch {
+    return null;
+  }
+  if (
+    u.origin !== "https://mypriors.com" ||
+    !OPEN_PAGES.some((re) => re.test(u.pathname)) ||
+    u.pathname.split("/").some((seg) => seg === "." || seg === "..")
+  )
+    return null;
   return u.pathname + u.search;
 }
 
 /** A web address an embed's link may open in a new tab: http or https only. */
 export function safeExternalUrl(url: string): string | null {
   if (url.length > 2000) return null;
-  try { const u = new URL(url); return u.protocol === "https:" || u.protocol === "http:" ? u.href : null; } catch { return null; }
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" || u.protocol === "http:" ? u.href : null;
+  } catch {
+    return null;
+  }
 }
 
 /** True right after a real click or key press on the page or inside one of its frames (activation reaches the page from its frames). */
@@ -72,7 +132,9 @@ export const clampHeight = (h: number) => Math.min(MAX_EMBED_HEIGHT, Math.max(MI
 /** Reads the theme the page is showing now, from its own tokens (so site themes and custom page themes carry through). */
 export function readEmbedTheme(root: HTMLElement = document.documentElement): EmbedTheme {
   const style = getComputedStyle(root);
-  const colors = Object.fromEntries(Object.entries(EMBED_COLORS).map(([name, token]) => [name, style.getPropertyValue(token).trim()])) as Record<EmbedColor, string>;
+  const colors = Object.fromEntries(
+    Object.entries(EMBED_COLORS).map(([name, token]) => [name, style.getPropertyValue(token).trim()]),
+  ) as Record<EmbedColor, string>;
   return { mode: root.dataset.theme === "dark" ? "dark" : "light", colors, fonts: EMBED_FONTS };
 }
 
@@ -131,8 +193,15 @@ export function embedDocument(html: string, opts: { benchmark: EmbedBenchmark; t
     `<script>${bridgeScript(opts.benchmark, opts.theme)}</script>`,
   ].join("");
   const mode = opts.theme.mode;
-  if (/<head[\s>]/i.test(html)) return html.replace(/<head(\s[^>]*)?>/i, (m) => `${m}${head}`).replace(/<html(\s[^>]*)?>/i, (m) => /data-theme=/i.test(m) ? m : m.replace(/>$/, ` data-theme="${mode}">`));
-  if (/<html[\s>]/i.test(html)) return html.replace(/<html(\s[^>]*)?>/i, (m) => `${/data-theme=/i.test(m) ? m : m.replace(/>$/, ` data-theme="${mode}">`)}<head>${head}</head>`);
+  if (/<head[\s>]/i.test(html))
+    return html
+      .replace(/<head(\s[^>]*)?>/i, (m) => `${m}${head}`)
+      .replace(/<html(\s[^>]*)?>/i, (m) => (/data-theme=/i.test(m) ? m : m.replace(/>$/, ` data-theme="${mode}">`)));
+  if (/<html[\s>]/i.test(html))
+    return html.replace(
+      /<html(\s[^>]*)?>/i,
+      (m) => `${/data-theme=/i.test(m) ? m : m.replace(/>$/, ` data-theme="${mode}">`)}<head>${head}</head>`,
+    );
   return `<!doctype html><html lang="en" data-theme="${mode}"><head>${head}</head><body>${html}</body></html>`;
 }
 
@@ -145,16 +214,62 @@ export const EMBED_ALLOW = "fullscreen; autoplay; clipboard-write; gamepad; xr-s
 
 /** The site's default light and dark tokens (`src/app/globals.css`, checked by a test), for previews made away from a page. */
 export const DEFAULT_EMBED_THEMES: Record<"light" | "dark", EmbedTheme> = {
-  light: { mode: "light", fonts: EMBED_FONTS, colors: { bg: "#FBFBF9", surface: "#FFFFFF", text: "#1A1A1A", "text-2": "#4A4A46", muted: "#8A8A80", border: "#DDDBD4", "border-soft": "#ECEAE3", "border-strong": "#C9C8BF", accent: "#2F4FB0", "accent-soft": "#E8ECF8", "accent-fill": "#2F4FB0", "on-accent": "#FFFFFF", good: "#2E7A3C", warn: "#A96E24", danger: "#A0403A", shadow: "rgba(26, 26, 26, .22)" } },
-  dark: { mode: "dark", fonts: EMBED_FONTS, colors: { bg: "#141413", surface: "#1C1C1A", text: "#EDECE6", "text-2": "#C2C1B9", muted: "#8C8B83", border: "#34342F", "border-soft": "#242422", "border-strong": "#4A4A44", accent: "#9AABF5", "accent-soft": "#1F2643", "accent-fill": "#3E5BC2", "on-accent": "#FFFFFF", good: "#7CC68A", warn: "#E6B464", danger: "#F0907F", shadow: "rgba(0, 0, 0, .55)" } },
+  light: {
+    mode: "light",
+    fonts: EMBED_FONTS,
+    colors: {
+      bg: "#FBFBF9",
+      surface: "#FFFFFF",
+      text: "#1A1A1A",
+      "text-2": "#4A4A46",
+      muted: "#8A8A80",
+      border: "#DDDBD4",
+      "border-soft": "#ECEAE3",
+      "border-strong": "#C9C8BF",
+      accent: "#2F4FB0",
+      "accent-soft": "#E8ECF8",
+      "accent-fill": "#2F4FB0",
+      "on-accent": "#FFFFFF",
+      good: "#2E7A3C",
+      warn: "#A96E24",
+      danger: "#A0403A",
+      shadow: "rgba(26, 26, 26, .22)",
+    },
+  },
+  dark: {
+    mode: "dark",
+    fonts: EMBED_FONTS,
+    colors: {
+      bg: "#141413",
+      surface: "#1C1C1A",
+      text: "#EDECE6",
+      "text-2": "#C2C1B9",
+      muted: "#8C8B83",
+      border: "#34342F",
+      "border-soft": "#242422",
+      "border-strong": "#4A4A44",
+      accent: "#9AABF5",
+      "accent-soft": "#1F2643",
+      "accent-fill": "#3E5BC2",
+      "on-accent": "#FFFFFF",
+      good: "#7CC68A",
+      warn: "#E6B464",
+      danger: "#F0907F",
+      shadow: "rgba(0, 0, 0, .55)",
+    },
+  },
 };
 
 /**
  * A standalone page for checking an embed before it goes live: the creator's HTML in the real wrapper, on the site's background, with
  * the benchmark's real leaderboard rows built in and a light/dark switch that drives the bridge exactly as the page does.
  */
-export function embedPreviewDocument(html: string, opts: { benchmark: EmbedBenchmark; rows: EmbedRow[]; mode?: "light" | "dark" }): string {
-  const mode = opts.mode ?? "light", theme = DEFAULT_EMBED_THEMES[mode];
+export function embedPreviewDocument(
+  html: string,
+  opts: { benchmark: EmbedBenchmark; rows: EmbedRow[]; mode?: "light" | "dark" },
+): string {
+  const mode = opts.mode ?? "light",
+    theme = DEFAULT_EMBED_THEMES[mode];
   const inner = embedDocument(html, { benchmark: opts.benchmark, theme });
   const json = (x: unknown) => JSON.stringify(x).replace(/</g, "\\u003c");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Preview · ${opts.benchmark.name.replace(/[<&]/g, "")}</title>

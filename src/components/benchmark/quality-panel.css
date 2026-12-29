@@ -1,29 +1,134 @@
 /* A benchmark page's quality panel (QualityPanel.tsx): the overall dial, then one card per part of the score. */
-.quality-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px;padding-bottom:8px;border-bottom:1px solid var(--hair)}
+.quality-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--hair);
+}
 
-.quality-dial{position:relative;display:inline-grid;place-items:center;flex:none}
-.quality-dial svg{position:absolute;inset:0}
-.quality-dial-track,.quality-dial-arc{fill:none;stroke-width:5}
-.quality-dial-track{stroke:var(--hair)}
-.quality-dial-arc{stroke:var(--indigo);stroke-linecap:round}
-.quality-dial b{position:relative;font-weight:400;font-size:15px;color:var(--ink)}
-.is-total .quality-dial b{font-size:18px}
-.is-total{border-color:color-mix(in srgb,var(--indigo) 35%,var(--hair))}
-.is-total .quality-summary{font-size:15px}
-.quality-ask b{font-weight:400;color:var(--ink)}
+.quality-dial {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+.quality-dial svg {
+  position: absolute;
+  inset: 0;
+}
+.quality-dial-track,
+.quality-dial-arc {
+  fill: none;
+  stroke-width: 5;
+}
+.quality-dial-track {
+  stroke: var(--hair);
+}
+.quality-dial-arc {
+  stroke: var(--indigo);
+  stroke-linecap: round;
+}
+.quality-dial b {
+  position: relative;
+  font-weight: 400;
+  font-size: 15px;
+  color: var(--ink);
+}
+.is-total .quality-dial b {
+  font-size: 18px;
+}
+.is-total {
+  border-color: color-mix(in srgb, var(--indigo) 35%, var(--hair));
+}
+.is-total .quality-summary {
+  font-size: 15px;
+}
+.quality-ask b {
+  font-weight: 400;
+  color: var(--ink);
+}
 
-.quality-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
-.quality-card{display:grid;gap:10px;align-content:start;padding:12px 14px 14px;border:1px solid var(--hair);border-radius:6px;background:var(--white)}
-.quality-card-top{display:flex;align-items:center;gap:8px;min-width:0}
-.quality-icon{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:6px;background:var(--indigo-soft);color:var(--indigo)}
-.quality-name{font-size:13.5px;font-weight:500;color:var(--ink)}
-.quality-share{margin-left:auto;cursor:help}
-.quality-card-body{display:flex;align-items:center;gap:12px;min-width:0}
-.quality-summary{font-size:14px;line-height:1.3;color:var(--ink)}
-.quality-ask{margin-top:3px;font-size:12px;line-height:1.35;color:var(--grey)}
+.quality-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+.quality-card {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--hair);
+  border-radius: 6px;
+  background: var(--white);
+}
+.quality-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.quality-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--indigo-soft);
+  color: var(--indigo);
+}
+.quality-name {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.quality-share {
+  margin-left: auto;
+  cursor: help;
+}
+.quality-card-body {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.quality-summary {
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--ink);
+}
+.quality-ask {
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--grey);
+}
 
-
-.quality-more dl{display:grid;gap:10px;margin:12px 0;max-width:72ch;font-size:13px}
-.quality-more dt{color:var(--ink)}
-.quality-more dd{color:var(--ink-2);line-height:1.5}
-@media (max-width:520px){.quality-grid{grid-template-columns:minmax(0,1fr);gap:8px}.quality-card{gap:8px;padding:10px 12px 12px}}
+.quality-more dl {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+  max-width: 72ch;
+  font-size: 13px;
+}
+.quality-more dt {
+  color: var(--ink);
+}
+.quality-more dd {
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+@media (max-width: 520px) {
+  .quality-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .quality-card {
+    gap: 8px;
+    padding: 10px 12px 12px;
+  }
+}

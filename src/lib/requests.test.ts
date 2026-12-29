@@ -1,25 +1,73 @@
 import { describe, expect, it } from "vitest";
-import { anonCapOf, cleanFileName, cleanRequest, cleanUrl, clientKey, COOLDOWN_MS, DAILY_CAP, fileLimitOf, FILES_DAILY_BYTES, FILES_DAILY_CAP, FILES_PER_HOUR, isAccountKey, isText, LIMIT_MESSAGE, limitOf, MAX_CONTACT, MAX_CONTEXT, MAX_FILE_NAME, MAX_TEXT, MAX_URL, sniffFile, tokenMatches, relayedAddress, uploaderKey } from "../../convex/requestRules";
+import {
+  anonCapOf,
+  cleanFileName,
+  cleanRequest,
+  cleanUrl,
+  clientKey,
+  COOLDOWN_MS,
+  DAILY_CAP,
+  fileLimitOf,
+  FILES_DAILY_BYTES,
+  FILES_DAILY_CAP,
+  FILES_PER_HOUR,
+  isAccountKey,
+  isText,
+  LIMIT_MESSAGE,
+  limitOf,
+  MAX_CONTACT,
+  MAX_CONTEXT,
+  MAX_FILE_NAME,
+  MAX_TEXT,
+  MAX_URL,
+  sniffFile,
+  tokenMatches,
+  relayedAddress,
+  uploaderKey,
+} from "../../convex/requestRules";
 
 describe("cleanRequest", () => {
   it("keeps a plain request and drops empty optional fields", () => {
-    expect(cleanRequest({ kind: "benchmark", text: "  Vending-Bench 2  ", url: "  ", contact: "" })).toEqual({ ok: true, value: { kind: "benchmark", text: "Vending-Bench 2" } });
-    expect(cleanRequest({ kind: "feature", text: "Pin two models", url: "example.com/a", contact: " @someone " })).toEqual({ ok: true, value: { kind: "feature", text: "Pin two models", url: "https://example.com/a", contact: "@someone" } });
+    expect(cleanRequest({ kind: "benchmark", text: "  Vending-Bench 2  ", url: "  ", contact: "" })).toEqual({
+      ok: true,
+      value: { kind: "benchmark", text: "Vending-Bench 2" },
+    });
+    expect(
+      cleanRequest({ kind: "feature", text: "Pin two models", url: "example.com/a", contact: " @someone " }),
+    ).toEqual({
+      ok: true,
+      value: { kind: "feature", text: "Pin two models", url: "https://example.com/a", contact: "@someone" },
+    });
   });
   it("needs a known kind and some text", () => {
     expect(cleanRequest({ kind: "spam", text: "x" }).ok).toBe(false);
-    for (const text of ["", "   ", "\n\t\n", "\u0000\u0007"]) expect(cleanRequest({ kind: "feature", text }).ok).toBe(false);
+    for (const text of ["", "   ", "\n\t\n", "\u0000\u0007"])
+      expect(cleanRequest({ kind: "feature", text }).ok).toBe(false);
   });
   it("takes a bug report or anything else, and keeps what the form says about the sender's browser", () => {
-    expect(cleanRequest({ kind: "bug", text: "The line runs through the text", context: " Safari\u0000 17 ·  390x844 " })).toEqual({ ok: true, value: { kind: "bug", text: "The line runs through the text", context: "Safari 17 · 390x844" } });
+    expect(
+      cleanRequest({ kind: "bug", text: "The line runs through the text", context: " Safari\u0000 17 ·  390x844 " }),
+    ).toEqual({
+      ok: true,
+      value: { kind: "bug", text: "The line runs through the text", context: "Safari 17 · 390x844" },
+    });
     expect(cleanRequest({ kind: "other", text: "A question" }).ok).toBe(true);
     expect(cleanRequest({ kind: "bug", text: "  " })).toEqual({ ok: false, error: "Write what went wrong." });
-    expect((cleanRequest({ kind: "bug", text: "x", context: "a".repeat(MAX_CONTEXT + 50) }) as { value: { context: string } }).value.context).toHaveLength(MAX_CONTEXT);
+    expect(
+      (
+        cleanRequest({ kind: "bug", text: "x", context: "a".repeat(MAX_CONTEXT + 50) }) as {
+          value: { context: string };
+        }
+      ).value.context,
+    ).toHaveLength(MAX_CONTEXT);
   });
   it("caps the text at 5000 characters, counted after trimming", () => {
     expect(cleanRequest({ kind: "feature", text: "a".repeat(MAX_TEXT) }).ok).toBe(true);
     expect(cleanRequest({ kind: "feature", text: ` ${"a".repeat(MAX_TEXT)} ` }).ok).toBe(true);
-    expect(cleanRequest({ kind: "feature", text: "a".repeat(MAX_TEXT + 1) })).toEqual({ ok: false, error: "Keep it under 5000 characters." });
+    expect(cleanRequest({ kind: "feature", text: "a".repeat(MAX_TEXT + 1) })).toEqual({
+      ok: false,
+      error: "Keep it under 5000 characters.",
+    });
   });
   it("keeps line breaks and strips control characters", () => {
     const r = cleanRequest({ kind: "feature", text: "one\r\ntwo\u0000\u001b[31m\tthree" });
@@ -31,16 +79,24 @@ describe("cleanRequest", () => {
     expect(cleanRequest({ kind: "benchmark", text: "x", contact: "a".repeat(MAX_CONTACT) }).ok).toBe(true);
   });
   it("flattens a contact to one line", () => {
-    expect(cleanRequest({ kind: "feature", text: "x", contact: "me@example.com\n\u0000 @me" })).toMatchObject({ value: { contact: "me@example.com @me" } });
+    expect(cleanRequest({ kind: "feature", text: "x", contact: "me@example.com\n\u0000 @me" })).toMatchObject({
+      value: { contact: "me@example.com @me" },
+    });
   });
   it("gives back the same request when run on its own output, as the server does to what the form sends", () => {
-    const once = cleanRequest({ kind: "benchmark", text: " a\r\nb ", url: "Example.com/x?y=1#z", contact: "  @a   b " });
+    const once = cleanRequest({
+      kind: "benchmark",
+      text: " a\r\nb ",
+      url: "Example.com/x?y=1#z",
+      contact: "  @a   b ",
+    });
     expect(once.ok && cleanRequest(once.value)).toEqual(once);
   });
 });
 
 describe("attachments", () => {
-  const bytes = (...v: (number | string)[]) => new Uint8Array(v.flatMap((x) => (typeof x === "string" ? [...x].map((c) => c.charCodeAt(0)) : [x])));
+  const bytes = (...v: (number | string)[]) =>
+    new Uint8Array(v.flatMap((x) => (typeof x === "string" ? [...x].map((c) => c.charCodeAt(0)) : [x])));
   it("knows a picture, a PDF and a video from their first bytes, whatever they are called", () => {
     expect(sniffFile(bytes(0x89, "PNG", 0x0d, 0x0a, 0x1a, 0x0a))).toBe("image/png");
     expect(sniffFile(bytes(0xff, 0xd8, 0xff, 0xe0))).toBe("image/jpeg");
@@ -96,7 +152,23 @@ describe("cleanUrl", () => {
     expect(cleanUrl(" arxiv.org/abs/2501.00001 ")).toBe("https://arxiv.org/abs/2501.00001");
   });
   it("refuses other schemes, credentials, bare hosts and anything with spaces or control characters", () => {
-    for (const bad of ["", "javascript:alert(1)", "data:text/html,x", "file:///etc/passwd", "ftp://example.com/x", "mailto:a@b.co", "https://user:pw@example.com", "https://localhost/x", "localhost:3000/x", "not a url", "https://exa mple.com", "https://example.com/\nx", "https://", "example"]) expect(cleanUrl(bad), bad).toBeNull();
+    for (const bad of [
+      "",
+      "javascript:alert(1)",
+      "data:text/html,x",
+      "file:///etc/passwd",
+      "ftp://example.com/x",
+      "mailto:a@b.co",
+      "https://user:pw@example.com",
+      "https://localhost/x",
+      "localhost:3000/x",
+      "not a url",
+      "https://exa mple.com",
+      "https://example.com/\nx",
+      "https://",
+      "example",
+    ])
+      expect(cleanUrl(bad), bad).toBeNull();
   });
   it("caps the length", () => {
     const base = "https://example.com/";
@@ -118,7 +190,8 @@ describe("limits", () => {
     expect(limitOf({ now, dayCount: 3, anonCount: 3, cap: 4 })).toBe("full");
     expect(limitOf({ now, dayCount: 3, anonCount: 3, cap: 4, signedIn: true })).toBeNull();
     expect(isAccountKey(clientKey("user_1", "x"))).toBe(true);
-    for (const key of [clientKey(undefined, "0b1c2d3e-aaaa"), clientKey(undefined, undefined), undefined]) expect(isAccountKey(key)).toBe(false);
+    for (const key of [clientKey(undefined, "0b1c2d3e-aaaa"), clientKey(undefined, undefined), undefined])
+      expect(isAccountKey(key)).toBe(false);
   });
   it("holds one sender to a request per cooldown", () => {
     expect(limitOf({ now, lastAt: now - 1, dayCount: 1 })).toBe("cooldown");
@@ -132,22 +205,28 @@ describe("limits", () => {
     expect(limitOf({ now, lastAt: now - 5, dayCount: DAILY_CAP })).toBe("cooldown");
   });
   it("has a sentence for each refusal, with no em dash", () => {
-    for (const text of Object.values(LIMIT_MESSAGE)) { expect(text.length).toBeGreaterThan(10); expect(text).not.toMatch(/—/); }
+    for (const text of Object.values(LIMIT_MESSAGE)) {
+      expect(text.length).toBeGreaterThan(10);
+      expect(text).not.toMatch(/—/);
+    }
   });
   it("keys the cooldown on the account, then on a well-formed browser id, else one shared bucket", () => {
     expect(clientKey("user_123", "browser-id-1")).toBe("u:user_123");
     expect(clientKey(undefined, "0b1c2d3e-aaaa-bbbb-cccc-000000000000")).toBe("c:0b1c2d3e-aaaa-bbbb-cccc-000000000000");
-    for (const bad of [undefined, "", "short", "has space in it", "x".repeat(65), "u:user_123"]) expect(clientKey(undefined, bad)).toBe("anon");
+    for (const bad of [undefined, "", "short", "has space in it", "x".repeat(65), "u:user_123"])
+      expect(clientKey(undefined, bad)).toBe("anon");
   });
 });
 
 describe("tokenMatches", () => {
   it("takes only the exact token", () => {
     expect(tokenMatches("s3cret-token", "s3cret-token")).toBe(true);
-    for (const bad of ["", "s3cret-toke", "s3cret-token ", "S3cret-token", "x3cret-token", "s3cret-tokex"]) expect(tokenMatches(bad, "s3cret-token"), bad).toBe(false);
+    for (const bad of ["", "s3cret-toke", "s3cret-token ", "S3cret-token", "x3cret-token", "s3cret-tokex"])
+      expect(tokenMatches(bad, "s3cret-token"), bad).toBe(false);
   });
   it("refuses everything while no token is configured", () => {
-    for (const want of [undefined, ""]) for (const given of ["", "anything"]) expect(tokenMatches(given, want)).toBe(false);
+    for (const want of [undefined, ""])
+      for (const given of ["", "anything"]) expect(tokenMatches(given, want)).toBe(false);
   });
   it("takes a forwarded sender's address only with the server secret", () => {
     expect(relayedAddress("s3cret", "s3cret", "203.0.113.9")).toBe("203.0.113.9");

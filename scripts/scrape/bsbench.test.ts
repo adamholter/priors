@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { clearRate } from "./sources/bsbench";
 
-const row = (o: Record<string, string>) => ({ green_rate: "0.63", score_2: "63", nonsense_count: "100", refusal_count: "9", ...o });
+const row = (o: Record<string, string>) => ({
+  green_rate: "0.63",
+  score_2: "63",
+  nonsense_count: "100",
+  refusal_count: "9",
+  ...o,
+});
 
 describe("BullshitBench clear rate", () => {
   it("leaves refusals out, as the viewer ranks (Opus 5.5 low: 63 clear of 91 answered = 69.2%)", () => {

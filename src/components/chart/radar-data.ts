@@ -18,25 +18,63 @@ export const RADAR_MIN_AXES = 3;
 export type RadarNorm = "field" | "score" | "rank";
 const FLOOR = 0.1;
 
-export interface RadarAxis { id: string; label: string; name: string; description: string; share: number; category: BenchmarkCategory; unit: Benchmark["unit"]; min: number; max: number; median: number;
+export interface RadarAxis {
+  id: string;
+  label: string;
+  name: string;
+  description: string;
+  share: number;
+  category: BenchmarkCategory;
+  unit: Benchmark["unit"];
+  min: number;
+  max: number;
+  median: number;
   /** The line under the name in the hover card, in place of the spoke's share of the index. */
-  sub?: string }
-export interface RadarPoint { r: number | null; value?: number; raw?: number; estimated: boolean; estimateRange?: [number, number] }
+  sub?: string;
+}
+export interface RadarPoint {
+  r: number | null;
+  value?: number;
+  raw?: number;
+  estimated: boolean;
+  estimateRange?: [number, number];
+}
 /** One of a model's other efforts, drawn as a fill inside its best effort's outline. */
-export interface RadarLayer { effort: Effort; points: RadarPoint[] }
-export interface RadarModel { id: string; name: string; labId: string; score: number; rank: number; points: RadarPoint[]; layers?: RadarLayer[];
+export interface RadarLayer {
+  effort: Effort;
+  points: RadarPoint[];
+}
+export interface RadarModel {
+  id: string;
+  name: string;
+  labId: string;
+  score: number;
+  rank: number;
+  points: RadarPoint[];
+  layers?: RadarLayer[];
   /** The effort `points` are at, when the model's other efforts are drawn as layers. */
-  effort?: Effort }
-
+  effort?: Effort;
+}
 
 /** Spokes in category order so related benchmarks sit next to each other. */
 export function radarAxes(benchmarks: IndexBenchmarks, rows: RankedVariant[]): RadarAxis[] {
   return benchmarks
     .map(({ benchmark, share }) => {
-      const values = rows.map((r) => r.values.find((v) => v.benchmarkId === benchmark.id)?.value).filter((v): v is number => v != null).sort((a, b) => a - b);
+      const values = rows
+        .map((r) => r.values.find((v) => v.benchmarkId === benchmark.id)?.value)
+        .filter((v): v is number => v != null)
+        .sort((a, b) => a - b);
       return {
-        id: benchmark.id, name: benchmark.name, description: benchmark.description, label: benchmark.shortName ?? benchmark.name, share, category: benchmark.category, unit: benchmark.unit,
-        min: values[0] ?? 0, max: values.at(-1) ?? 100, median: values.length ? values[Math.floor(values.length / 2)] : 50,
+        id: benchmark.id,
+        name: benchmark.name,
+        description: benchmark.description,
+        label: benchmark.shortName ?? benchmark.name,
+        share,
+        category: benchmark.category,
+        unit: benchmark.unit,
+        min: values[0] ?? 0,
+        max: values.at(-1) ?? 100,
+        median: values.length ? values[Math.floor(values.length / 2)] : 50,
       };
     })
     .sort((a, b) => categoryOrder(a.category) - categoryOrder(b.category) || b.share - a.share);
@@ -53,7 +91,9 @@ const ZOOM_MARGIN = 0.3;
 export function zoomAxes(axes: RadarAxis[], rows: RankedVariant[], shown: string[]): RadarAxis[] {
   const drawn = rows.filter((r) => shown.includes(r.model.id));
   return axes.map((a) => {
-    const values = drawn.map((r) => r.values.find((v) => v.benchmarkId === a.id)?.value).filter((v): v is number => v != null);
+    const values = drawn
+      .map((r) => r.values.find((v) => v.benchmarkId === a.id)?.value)
+      .filter((v): v is number => v != null);
     const low = Math.min(...values);
     return values.length && low < a.max ? { ...a, min: Math.max(a.min, low - ZOOM_MARGIN * (a.max - low)) } : a;
   });
@@ -62,28 +102,54 @@ export function zoomAxes(axes: RadarAxis[], rows: RankedVariant[], shown: string
 export function normalize(value: number, axis: RadarAxis, norm: RadarNorm, pool: number[]): number {
   if (norm === "score") return Math.max(0, Math.min(1, value / 100));
   // A model below a zoomed spoke's bottom (the field median often is) sits at the center.
-  if (norm === "field") return axis.max === axis.min ? 1 : Math.max(0, FLOOR + (1 - FLOOR) * (value - axis.min) / (axis.max - axis.min));
-  const below = pool.filter((v) => v < value).length, ties = pool.filter((v) => v === value).length;
+  if (norm === "field")
+    return axis.max === axis.min ? 1 : Math.max(0, FLOOR + ((1 - FLOOR) * (value - axis.min)) / (axis.max - axis.min));
+  const below = pool.filter((v) => v < value).length,
+    ties = pool.filter((v) => v === value).length;
   // A value outside the pool (another effort's layer) ranks between its neighbors, and past either end it stays on the chart.
-  return FLOOR + (1 - FLOOR) * (pool.length > 1 ? Math.max(0, Math.min(1, (below + (ties - 1) / 2) / (pool.length - 1))) : 1);
+  return (
+    FLOOR + (1 - FLOOR) * (pool.length > 1 ? Math.max(0, Math.min(1, (below + (ties - 1) / 2) / (pool.length - 1))) : 1)
+  );
 }
 
 /** `field`: the rows that set each spoke's percentile pool (the ranked models, when `rows` are another effort's layers). */
-export function radarModels(rows: RankedVariant[], axes: RadarAxis[], norm: RadarNorm, field: RankedVariant[] = rows): RadarModel[] {
-  const pools = new Map(axes.map((a) => [a.id, field.map((r) => r.values.find((v) => v.benchmarkId === a.id)?.value).filter((v): v is number => v != null)]));
+export function radarModels(
+  rows: RankedVariant[],
+  axes: RadarAxis[],
+  norm: RadarNorm,
+  field: RankedVariant[] = rows,
+): RadarModel[] {
+  const pools = new Map(
+    axes.map((a) => [
+      a.id,
+      field.map((r) => r.values.find((v) => v.benchmarkId === a.id)?.value).filter((v): v is number => v != null),
+    ]),
+  );
   return rows.map((r) => ({
-    id: r.model.id, name: r.model.name, labId: r.model.labId, score: r.score, rank: r.rank,
+    id: r.model.id,
+    name: r.model.name,
+    labId: r.model.labId,
+    score: r.score,
+    rank: r.rank,
     points: axes.map((a) => {
       const v = r.values.find((x) => x.benchmarkId === a.id);
       if (!v) return { r: null, estimated: false };
-      return { r: normalize(v.value, a, norm, pools.get(a.id)!), value: v.value, raw: v.raw, estimated: v.estimated, estimateRange: v.estimateRange };
+      return {
+        r: normalize(v.value, a, norm, pools.get(a.id)!),
+        value: v.value,
+        raw: v.raw,
+        estimated: v.estimated,
+        estimateRange: v.estimateRange,
+      };
     }),
   }));
 }
 
 export function medianPoints(rows: RankedVariant[], axes: RadarAxis[], norm: RadarNorm): RadarPoint[] {
   return axes.map((a) => {
-    const pool = rows.map((r) => r.values.find((v) => v.benchmarkId === a.id)?.value).filter((v): v is number => v != null);
+    const pool = rows
+      .map((r) => r.values.find((v) => v.benchmarkId === a.id)?.value)
+      .filter((v): v is number => v != null);
     return { r: normalize(a.median, a, norm, pool), value: a.median, estimated: false };
   });
 }
@@ -92,7 +158,8 @@ export function medianPoints(rows: RankedVariant[], axes: RadarAxis[], norm: Rad
 export const medianShows = (median: RadarPoint[]) => median.some((p) => (p.r ?? 0) > 0.03);
 
 /** Where the rings sit. Percentiles start at the floor, so their rings are at the captioned percentiles' own radii. */
-export const ringRadii = (norm: RadarNorm) => [0.25, 0.5, 0.75, 1].map((p) => norm === "rank" ? FLOOR + (1 - FLOOR) * p : p);
+export const ringRadii = (norm: RadarNorm) =>
+  [0.25, 0.5, 0.75, 1].map((p) => (norm === "rank" ? FLOOR + (1 - FLOOR) * p : p));
 
 /** Ring captions, outermost last. None against the field, where the outer ring is simply the best. */
 export function ringLabels(norm: RadarNorm): string[] {
@@ -119,7 +186,12 @@ export function formatValue(p: RadarPoint, axis: RadarAxis): string {
  * strictness-0 run): same effort counts as measured; another effort is marked estimated.
  * Equally good variants go to the first in `siblings`; `onTie` hears of each such gap, the only case where their order matters.
  */
-export function fillFromSiblings(rows: RankedVariant[], siblings: RankedVariant[], benchmarkIds: string[], onTie?: () => void): RankedVariant[] {
+export function fillFromSiblings(
+  rows: RankedVariant[],
+  siblings: RankedVariant[],
+  benchmarkIds: string[],
+  onTie?: () => void,
+): RankedVariant[] {
   const byModel = new Map<string, RankedVariant[]>();
   for (const s of siblings) byModel.set(s.model.id, [...(byModel.get(s.model.id) ?? []), s]);
   const effortAt = (r: RankedVariant) => EFFORT_ORDER.indexOf(r.variant.effort as (typeof EFFORT_ORDER)[number]);
@@ -131,10 +203,23 @@ export function fillFromSiblings(rows: RankedVariant[], siblings: RankedVariant[
     const filled: BenchValue[] = [];
     for (const id of missing) {
       // Nearest effort first; at equal distance a direct measurement beats an effort-substituted one.
-      const order = (a: { sib: RankedVariant; v: BenchValue }, b: typeof a) => Math.abs(effortAt(a.sib) - target) - Math.abs(effortAt(b.sib) - target) || Number(a.v.estimated) - Number(b.v.estimated);
-      const [best, next] = pool.flatMap((sib) => sib.values.filter((x) => x.benchmarkId === id && (!x.estimated || x.estimateKind === "effort")).map((v) => ({ sib, v }))).sort(order);
+      const order = (a: { sib: RankedVariant; v: BenchValue }, b: typeof a) =>
+        Math.abs(effortAt(a.sib) - target) - Math.abs(effortAt(b.sib) - target) ||
+        Number(a.v.estimated) - Number(b.v.estimated);
+      const [best, next] = pool
+        .flatMap((sib) =>
+          sib.values
+            .filter((x) => x.benchmarkId === id && (!x.estimated || x.estimateKind === "effort"))
+            .map((v) => ({ sib, v })),
+        )
+        .sort(order);
       if (next && !order(best, next)) onTie?.();
-      if (best) filled.push({ ...best.v, estimated: best.v.estimated || best.sib.variant.effort !== row.variant.effort, sourceVariantId: best.v.sourceVariantId ?? best.sib.variant.id });
+      if (best)
+        filled.push({
+          ...best.v,
+          estimated: best.v.estimated || best.sib.variant.effort !== row.variant.effort,
+          sourceVariantId: best.v.sourceVariantId ?? best.sib.variant.id,
+        });
     }
     return filled.length ? { ...row, values: [...row.values, ...filled] } : row;
   });
