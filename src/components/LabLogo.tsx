@@ -28,7 +28,6 @@ export function LabLogo({ lab, name, color, size = 18 }: { lab: string; name: st
   // Eager and synchronous, with a preload hint React writes into the page head while rendering: a logo in the first paint is already
   // there, and rows that mount later (Show all, a menu) take it from cache. Lazy loading made them fill in after the row appeared.
   if (logo?.file) preload(`/logos/${logo.file}`, { as: "image", fetchPriority: "high" });
-  // eslint-disable-next-line @next/next/no-img-element
   if (logo?.file)
     return (
       <img

@@ -7,7 +7,7 @@ import { plotZoom, type EditorState, type EditorView } from "@/lib/export-editor
 import { ChartPaletteContext, paletteFor, useChartPalette } from "./echarts";
 import { ChartShare } from "./ChartShare";
 import type { ScatterView } from "./scatter-option";
-import type { ChartGeometry } from "./ScoreScatter";
+import type { ChartGeometry } from "./scatter/use-guides";
 import type { Layout, PosterRow } from "./poster";
 import DockEditor from "./DockEditor";
 import PhoneEditor from "./PhoneEditor";

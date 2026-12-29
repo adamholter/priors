@@ -391,7 +391,6 @@ function ShareCardsContent({
                     )}
                   </div>
                 )}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   key={selectedUrl}
                   src={selectedUrl}
@@ -540,7 +539,6 @@ function ShareCardsContent({
                   }}
                   className={`overflow-hidden border text-left ${design === item.id ? "border-ink ring-1 ring-ink" : "border-hairline hover:border-grey"}`}
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   {primed ? (
                     <img
                       src={imageUrl(item.id)}

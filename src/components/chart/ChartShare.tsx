@@ -1,5 +1,4 @@
 "use client";
-/* eslint-disable @next/next/no-img-element -- the drag ghost is a data URL of the chart itself */
 import {
   useCallback,
   useEffect,

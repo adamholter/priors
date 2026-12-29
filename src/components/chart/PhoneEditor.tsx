@@ -40,7 +40,7 @@ import { ChartShare } from "./ChartShare";
 import { TITLE_PITCH, placeGeometry, type ImagePlace } from "./export-frame";
 import { labelScale } from "./label-size";
 import type { LabelPlace, ScatterView } from "./scatter-option";
-import type { ChartGeometry } from "./ScoreScatter";
+import type { ChartGeometry } from "./scatter/use-guides";
 import type { EditorProps } from "./ExportEditor";
 import { SERIF } from "./poster";
 import { measure as lineWidth } from "./poster-parts";
