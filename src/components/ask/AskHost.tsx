@@ -108,8 +108,9 @@ export function AskHost() {
       /* storage blocked */
     }
     if (!draft?.text || Date.now() - (draft.at ?? 0) > DRAFT_LIFE) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSignal((s) => ({ n: (s?.n ?? 0) + 1, text: draft!.text, send: true }));
-    setOpen(true); // eslint-disable-line react-hooks/set-state-in-effect
+    setOpen(true);
   }, [isSignedIn]);
   return signal && <AskBar signal={signal} open={open} setOpen={setOpen} />;
 }

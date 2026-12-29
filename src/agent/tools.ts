@@ -125,15 +125,13 @@ export function describe(ctx: ToolContext, weights: Record<string, number>, top 
       after.map((r) => r.modelId),
       new Set(),
     ).toFixed(1),
-    ranking: after
-      .slice(0, top)
-      .map((r, i) => ({
-        rank: i + 1,
-        model: r.name,
-        lab: labName(snapshot, r.modelId),
-        score: +r.score.toFixed(1),
-        was: was.get(r.modelId) ?? null,
-      })),
+    ranking: after.slice(0, top).map((r, i) => ({
+      rank: i + 1,
+      model: r.name,
+      lab: labName(snapshot, r.modelId),
+      score: +r.score.toFixed(1),
+      was: was.get(r.modelId) ?? null,
+    })),
   };
 }
 
@@ -601,18 +599,16 @@ export async function runTool(ctx: ToolContext, name: string, args: Record<strin
         ...(found.length > SEARCH_LIMIT
           ? { note: `Only the best ${SEARCH_LIMIT} of ${found.length}. Use name or category for a complete list.` }
           : {}),
-        benchmarks: found
-          .slice(0, SEARCH_LIMIT)
-          .map(({ b }) => ({
-            id: b.id,
-            name: b.name,
-            category: b.category,
-            categories: categoriesOf(b),
-            quality: Math.round(q.get(b.id) ?? 50),
-            models: models.get(b.id)!.size,
-            inMix: !!original.weights[b.id],
-            measures: b.description.slice(0, 320),
-          })),
+        benchmarks: found.slice(0, SEARCH_LIMIT).map(({ b }) => ({
+          id: b.id,
+          name: b.name,
+          category: b.category,
+          categories: categoriesOf(b),
+          quality: Math.round(q.get(b.id) ?? 50),
+          models: models.get(b.id)!.size,
+          inMix: !!original.weights[b.id],
+          measures: b.description.slice(0, 320),
+        })),
       };
     }
     case "solve_edit": {

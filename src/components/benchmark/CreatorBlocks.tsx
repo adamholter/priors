@@ -195,7 +195,6 @@ export function CreatorCover() {
   const view = useContext(CreatorContext),
     session = controlsOf(view);
   if (session) return <EditCover session={session} benchmarkId={view!.benchmark.id} />;
-  // eslint-disable-next-line @next/next/no-img-element
   return view?.coverUrl ? <img src={view.coverUrl} alt="" className="creator-cover" data-creator-cover /> : null;
 }
 
@@ -273,7 +272,6 @@ export function CreatorByline() {
           <span key={c.handle} className="inline-flex items-center gap-1.5">
             {i > 0 && <span aria-hidden="true">·</span>}
             {c.avatarUrl && (
-              // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={avatarSrc(c.avatarUrl, 18)}
                 alt=""
@@ -350,7 +348,6 @@ export function BlockBody({ block: b, view }: { block: DraftBlock; view: Pick<Cr
           className="creator-video"
         />
       ) : (
-        // eslint-disable-next-line @next/next/no-img-element
         <img src={b.src} alt={b.body ?? b.title ?? ""} loading="lazy" />
       )}
       {b.body && <figcaption>{b.body}</figcaption>}
@@ -382,8 +379,8 @@ export function EmbedFrame({
   useEffect(() => {
     rowsRef.current = rows;
   }, [rows]);
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- the document needs the page's computed theme, which exists only in the browser
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the document needs the page's computed theme, which exists only in the browser
     setDoc(embedDocument(block.html ?? "", { benchmark, theme: readEmbedTheme() }));
   }, [block.html, benchmark]);
 

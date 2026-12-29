@@ -14,7 +14,6 @@ import type { Source, ScrapeResult, RawRow } from "../../../src/data/types";
 import { normalizeLabel } from "../../../src/data/normalize";
 import {
   blendedApiPrice,
-  offPeakOf,
   planDisplayName,
   SUBSCRIPTION_BENCHMARK,
   type PlanCaveat,
@@ -343,16 +342,14 @@ export function parseSubscriptions(
         ? { listPrice: { cached: list.cached / rate, input: list.input / rate, output: list.output / rate } }
         : {}),
       ...(until ? { listUntil: until.until } : {}),
-      plans: [...all]
-        .sort(cheaper)
-        .map((p) => ({
-          plan: name(p),
-          feeUsd: p.price_usd ?? undefined,
-          usdPerMtok: priceOf(p),
-          confidence: p.confidence,
-          ...(p.preliminary ? { preliminary: p.preliminary } : {}),
-          ...(p.halfCap ? { halfCap: true as const } : {}),
-        })),
+      plans: [...all].sort(cheaper).map((p) => ({
+        plan: name(p),
+        feeUsd: p.price_usd ?? undefined,
+        usdPerMtok: priceOf(p),
+        confidence: p.confidence,
+        ...(p.preliminary ? { preliminary: p.preliminary } : {}),
+        ...(p.halfCap ? { halfCap: true as const } : {}),
+      })),
     };
     const published = measured.get(pick.id),
       budget = published ? undefined : budgetOf(pick.id);

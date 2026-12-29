@@ -107,7 +107,6 @@ export function AccountMenuView({
       removeEventListener("keydown", close);
     };
   }, [open, onClose]);
-  // eslint-disable-next-line @next/next/no-img-element
   const face = (size: string) =>
     photo ? (
       <img src={avatarSrc(photo, 40)} alt="" className={`${size} rounded-full object-cover shrink-0`} />
