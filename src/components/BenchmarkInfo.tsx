@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useRef } from "react";
-import type { Benchmark, Snapshot } from "@/data/types";
+import type { Snapshot } from "@/data/types";
 import type { BenchmarkQuality } from "@/onboarding/quality";
 import { benchmarkInfo, type BenchmarkInfoData } from "@/lib/benchmark-info";
 import { formatBenchValue } from "@/lib/benchmark-format";

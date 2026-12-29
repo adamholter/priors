@@ -50,14 +50,6 @@ const ALONE: Record<string, Verb> = {
   rank: "rank",
   remove: "remove",
 };
-export const PROMPTS: { verb: Verb; text: string }[] = [
-  { verb: "add", text: "add " },
-  { verb: "only", text: "show only " },
-  { verb: "hide", text: "hide " },
-  { verb: "star", text: "star " },
-  { verb: "rank", text: "rank by " },
-];
-
 /* ---------- the changes ---------- */
 
 const hide =

@@ -33,7 +33,6 @@ const Avatar = ({
   loading?: "lazy" | "eager";
 }) =>
   src ? (
-    // eslint-disable-next-line @next/next/no-img-element
     <img
       loading={loading}
       decoding="async"

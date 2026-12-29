@@ -44,15 +44,13 @@ function snapshot(
     })),
     observations: [
       ...efforts.flatMap((e) =>
-        curves
-          .slice(0, boards[e] ?? curves.length)
-          .map((c) => ({
-            benchmarkId: c.benchmarkId,
-            variantId: `m@${e}`,
-            value: at(c, abilities[e]!),
-            observedAt: "",
-            sourceUrl: "",
-          })),
+        curves.slice(0, boards[e] ?? curves.length).map((c) => ({
+          benchmarkId: c.benchmarkId,
+          variantId: `m@${e}`,
+          value: at(c, abilities[e]!),
+          observedAt: "",
+          sourceUrl: "",
+        })),
       ),
       {
         benchmarkId: SI_ID,
