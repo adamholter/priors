@@ -8,6 +8,7 @@ import type { Snapshot } from "../data/types";
 import { computeIndex, PAGE_VIEW, type IndexConfig } from "../engine";
 import { fitPriors } from "../onboarding/optimizer";
 import { giveWay } from "../lib/give-way";
+import { mixEfforts } from "../lib/mix-efforts";
 import { benchmarkQuality } from "../onboarding/quality";
 import { FOCUS_IDS, type FocusId } from "../onboarding/focus";
 import { norm, resolveBenchmark, resolveLab, resolveModel, resolveVariant } from "./resolve";
@@ -57,7 +58,7 @@ const benchName = (snapshot: Snapshot, id: string) => { const b = snapshot.bench
 /** A mix's description: shares, metrics, and the ranking with movement versus the original. */
 export function describe(ctx: ToolContext, weights: Record<string, number>, top = 20) {
   const { snapshot, original } = ctx, q = qualityOf(snapshot);
-  const shares = toShares(weights), cfg = { ...original, weights, required: original.required.filter((id) => weights[id]) };
+  const shares = toShares(weights), cfg = mixEfforts(original, { ...original, weights, required: original.required.filter((id) => weights[id]) });
   const before = ctx.before ??= exactRanking(snapshot, original).rows, after = exactRanking(snapshot, cfg).rows;
   const was = new Map(before.map((r, i) => [r.modelId, i + 1]));
   const m = mixMetrics(snapshot, shares);
@@ -192,7 +193,7 @@ export async function runTool(ctx: ToolContext, name: string, args: Record<strin
       }
       const goal: Goal = { moves, exclude: ids(snapshot, args.exclude, resolveBenchmark), include: ids(snapshot, args.include, resolveBenchmark), keepTop: positive(args.keep_top), maxBenchmarks: positive(args.max_benchmarks), // Dropping or keeping benchmarks never brings in new ones unless asked; only a ranking move may need one.
       allowAdd: typeof args.allow_add === "boolean" ? args.allow_add : moves.length > 0 };
-      const r = solveEdit(snapshot, original, goal, { budgetMs: 9000 });
+      const r = solveEdit(snapshot, { ...mixEfforts(original, { ...original, weights: {} }), weights: original.weights }, goal, { budgetMs: 9000 });
       ctx.vetted = [...(ctx.vetted ?? []), ...r.candidates.filter((c) => c.satisfied).map((c) => toShares(c.weights))];
       ctx.unmet = !r.candidates.some((c) => c.satisfied);
       return { note: r.note || undefined, candidates: r.candidates.map((c) => ({ label: c.label, satisfied: c.satisfied, weights: Object.fromEntries(Object.entries(c.weights).map(([id, w]) => [benchName(snapshot, id), w])), ...describe(ctx, c.weights, 15) })) };
@@ -300,7 +301,7 @@ export async function runTool(ctx: ToolContext, name: string, args: Record<strin
       if (!Object.keys(weights).length) return { error: "No known benchmarks in that mix.", unknown };
       // Otherwise the reply would describe a change that never happened.
       if (distance(toShares(weights), toShares(original.weights)) < 0.005) return { error: "Not applied: this mix is the same as the current one, so nothing would change. A weight of 0 leaves a benchmark out: give each benchmark you mean to add a weight above 0.", unknown };
-      if (computeIndex(snapshot, { ...original, weights, required: original.required.filter((id) => weights[id]) }).ranked.length < 3) return { error: "That mix ranks fewer than three models. Pick benchmarks with wider coverage." };
+      if (computeIndex(snapshot, mixEfforts(original, { ...original, weights, required: original.required.filter((id) => weights[id]) })).ranked.length < 3) return { error: "That mix ranks fewer than three models. Pick benchmarks with wider coverage." };
       // After a search that found nothing meeting the request, only a mix the solver vetted, or an explicit `partial`, goes through.
       if (ctx.unmet && args.partial !== true && !ctx.vetted?.some((v) => distance(v, toShares(weights)) < 0.02)) return { error: "Not applied: the search found no mix that does what the user asked, and this one doesn't either. Tell the user plainly what can't be reached and what the closest mix achieves (ranks, not the goal). Only propose it with partial: true if you say in the summary that the goal is not met." };
       // Guard against hand-made mixes that "move" a model by pulling previously unranked models above it.

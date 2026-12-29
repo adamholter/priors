@@ -41,6 +41,7 @@ import { usePageMixes } from "./use-page-mixes";
 import { openCopyOf, openedFromPage, tabPageKey } from "@/lib/page-mixes";
 import { SourceLine } from "./SourceLine";
 import { derivedMixName, renamed, withHonestAA } from "@/lib/mix-name";
+import { FEATURED_EFFORTS_KEY, healFeatured, indexNotes, mixEfforts } from "@/lib/mix-efforts";
 import { leadersLeftOut, withLeaders } from "@/lib/leaders";
 import { REFERENCE_ID, REFERENCE_LABEL, indexNote, isAAWeights, isPristineDefault, scoreSource, restorable, withoutPristineDefault } from "@/lib/default-index";
 import { CalculationSettings } from "./CalculationSettings";
@@ -97,20 +98,21 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   const [start] = useState(() => ({ base, mix: defaultScoreMix(base) }));
   // Builder mounts only on the client. Restore before scoring and before the first save
   // replaces the visitor's indices. Links still win and never inherit another mix's notices.
-  const [{ own, restored }] = useState(() => {
+  const [{ own, restored, opened }] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem("priors:indices") ?? "[]") as string[];
       const linked = new URL(window.location.href).searchParams.getAll("i");
-      const own = restorableOwn(ownSavedIndices(saved, linked));
-      return { own, restored: !initialIndices.length && linked.length ? restorable(decodeIndices(saved)) : own };
-    } catch { return { own: null, restored: null }; }
+      const heal = (list: IndexConfig[] | null) => list && !localStorage.getItem(FEATURED_EFFORTS_KEY) ? healFeatured(list) : list;
+      const own = heal(restorableOwn(ownSavedIndices(saved, linked)));
+      return { own, restored: !initialIndices.length && linked.length ? heal(restorable(decodeIndices(saved))) : own, opened: own ? heal(initialIndices)! : initialIndices };
+    } catch { return { own: null, restored: null, opened: initialIndices }; }
   });
   const { value: indices, set: setIndices, undo, canUndo } = useUndoable<IndexConfig[]>(() => {
     // `own`: what is on screen is this visitor's, not a link someone sent, so a ranking whose name stopped fitting gets put right.
     const current = (list: IndexConfig[]) => withHonestAA(base, list.map((i) => onCurrentAA(base, i)), !!own);
-    if (!initialIndices.length) return restored?.length ? current(restored) : [start.mix];
+    if (!opened.length) return restored?.length ? current(restored) : [start.mix];
     // The first ranking in a shared link is the one the sender selected, even beside a custom mix.
-    return current(scoreSource(initialIndices[0]) ? initialIndices : withoutPristineDefault(initialIndices));
+    return current(scoreSource(opened[0]) ? opened : withoutPristineDefault(opened));
   });
   const notices = useMemo<BuilderNotices | null>(() => own && { indices: own, apply: (upgrades) => setIndices((list) => list.map((i) => upgrades.has(i.name) ? upgradeIndex(i, upgrades.get(i.name)!) : i)) }, [own, setIndices]);
   const [activeId, setActiveId] = useState(indices[0].id);
@@ -181,7 +183,7 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   // Legacy allowlists are converted when the user changes model visibility.
   // Back to the default view (top scores and cost frontier) after "Show all"; any other choice of models stays the visitor's.
   const defaultModels = active.excludeModels?.length === 0 && active.onlyModels === undefined ? () => setVisibility({ excludeModels: undefined, onlyModels: undefined }) : undefined;
-  const modelPicker = { models: pickerModels, excluded: excludedIds, onToggleModel: toggleModel, onShowAllModels: () => setVisibility(SHOW_ALL), onHideAllModels: () => setVisibility({ excludeModels: pickerIds, onlyModels: undefined }), onShowOnly: (ids: string[]) => setVisibility({ excludeModels: pickerIds.filter((id) => !ids.includes(id)), onlyModels: undefined }) };
+  const modelPicker = { indexNotes: () => indexNotes(result, snapshot.benchmarks), models: pickerModels, excluded: excludedIds, onToggleModel: toggleModel, onShowAllModels: () => setVisibility(SHOW_ALL), onHideAllModels: () => setVisibility({ excludeModels: pickerIds, onlyModels: undefined }), onShowOnly: (ids: string[]) => setVisibility({ excludeModels: pickerIds.filter((id) => !ids.includes(id)), onlyModels: undefined }) };
   const [paretoView, setParetoView] = useScatterView("pareto");
   const topNames = useMemo(() => [...new Set(rankingRows.map((r) => r.model.name))].slice(0, 3), [rankingRows]);
   // After a few real edits, one gentle hint beside Share. Never a pop-up, never twice.
@@ -236,6 +238,7 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
       url.search = prettyQuery(url.searchParams);
       if (!leaving() && url.href !== window.location.href) window.history.replaceState(null, "", url.href);
       try {
+        localStorage.setItem(FEATURED_EFFORTS_KEY, "1");
         if (plain) { localStorage.removeItem("priors:indices"); return; }
         localStorage.setItem("priors:indices", JSON.stringify(p.getAll("i")));
         // A published index is not a mix they made: the ranking flow still starts them at the beginning.
@@ -249,7 +252,7 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
   }, [indices, active, plain]);
 
   // The one way a ranking changes in place, so a name nobody typed always says what is under it.
-  const update = useCallback((c: IndexConfig) => setIndices((list) => list.map((i) => (i.id === c.id ? renamed(snapshot, i, c, list.map((x) => x.name)) : i))), [setIndices, snapshot]);
+  const update = useCallback((c: IndexConfig) => setIndices((list) => list.map((i) => (i.id === c.id ? renamed(snapshot, i, mixEfforts(i, c), list.map((x) => x.name)) : i))), [setIndices, snapshot]);
   /** Puts a new ranking beside the open one, which stays as it is. */
   const openBeside = (c: IndexConfig) => { const id = `i${Date.now().toString(36)}`, next: FromPage = { ...c, id, page: undefined }; setIndices((l) => [...l, next]); setActiveId(id); };
   const backTo = (was: IndexConfig) => {

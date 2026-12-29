@@ -61,10 +61,13 @@ export async function lookupModels(args: { models?: unknown; benchmarks?: unknow
       const key = Object.fromEntries(rows.filter((o) => KEY.test(o.benchmarkId) || extra(o.benchmarkId)).map((o) => [o.benchmarkId, describeRow(o, snapshot)]));
       const others = rows.filter((o) => !KEY.test(o.benchmarkId) && !extra(o.benchmarkId)).map((o) => o.benchmarkId);
       const t3 = rows.some((o) => o.benchmarkId === "t3-turn-time") ? undefined : "no T3 Code row at this effort (under 30 turns from 5 users), so no T3 Code time or cost";
+      delete key[SUBSCRIPTION_BENCHMARK];
       return { variant: v.id, effort: v.effort ?? null, ...(v.configuration ? { configuration: v.configuration } : {}), rows: key, ...(t3 ? { t3 } : {}), otherBenchmarks: { count: others.length, some: others.slice(0, 15) } };
     });
+    // Stored on one effort, but a plan's price is the model's: listed under that effort alone, it read as "only xhigh has plan prices".
+    const plan = snapshot.observations.find((o) => o.benchmarkId === SUBSCRIPTION_BENCHMARK && variants.some((v) => v.id === o.variantId));
     const lab = snapshot.labs.find((l) => l.id === model.labId)?.name ?? model.labId;
-    return { query: name, id: model.id, name: model.name, lab, released: model.releaseDate ?? null, openWeights: model.openWeights ?? null, variants: byVariant };
+    return { query: name, id: model.id, name: model.name, lab, released: model.releaseDate ?? null, openWeights: model.openWeights ?? null, subscription: plan ? { appliesTo: "every effort", ...describeRow(plan, snapshot) } : "no plan covers this model", variants: byVariant };
   });
   return JSON.stringify({ snapshot: snapshot.generatedAt, models: out }).slice(0, 30_000);
 }

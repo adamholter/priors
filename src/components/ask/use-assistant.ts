@@ -4,6 +4,7 @@ import type { IndexConfig } from "@/engine";
 import { track } from "@/lib/analytics";
 import type { AnswerChart } from "@/lib/answer-chart";
 import { useAuth } from "@/lib/auth";
+import { mixEfforts } from "@/lib/mix-efforts";
 import { renamed, replaces } from "@/lib/mix-name";
 import { encodeIndex } from "@/lib/url";
 import type { AnswerHighlight } from "../AssistantAnswer";
@@ -64,7 +65,7 @@ export function useAssistant({ home, openData, onChanged }: { home: () => { conf
    */
   function apply(change: Change, before?: (was: IndexConfig, next: IndexConfig, page: AskPage, beside: boolean) => void, swap = false) {
     withAskPage((p) => {
-      const was = p.config, next = { ...change(was, p), id: was.id }, other = swap && replaces(p.snapshot, was, next), open = other ? p.openBeside : undefined;
+      const was = p.config, next = mixEfforts(was, { ...change(was, p), id: was.id }), other = swap && replaces(p.snapshot, was, next), open = other ? p.openBeside : undefined;
       before?.(was, next, p, !!open);
       (open ?? p.onApply)(renamed(p.snapshot, was, next, p.names, other));
     }, openData);

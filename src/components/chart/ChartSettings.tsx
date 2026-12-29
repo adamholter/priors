@@ -54,7 +54,9 @@ type Pricing = {
   subscriptionPlans: PlanOptions;
 };
 
-export function ChartSettings({ pricing, speedTiers, label, mode, onChange, efforts, releasedAfter, onChangeReleased, models = [], excluded, onToggleModel, onShowAllModels, onHideAllModels, onShowOnly, view, onView, dataSource: source, defaultScale, anchor, formula, minUsers, taskColumns }: {
+export function ChartSettings({ pricing, speedTiers, label, mode, onChange, efforts, releasedAfter, onChangeReleased, models = [], excluded, onToggleModel, onShowAllModels, onHideAllModels, onShowOnly, view, onView, dataSource: source, defaultScale, anchor, formula, minUsers, taskColumns, indexNotes }: {
+  /** The index behind the scores in words, with the efforts it leaves out and why (`mix-efforts.ts`). Read only when someone asks the chart agent. */
+  indexNotes?: () => string;
   /** The leaderboard: whether its rows also show cost per task and time per task. */
   taskColumns?: { value: boolean; onChange: (on: boolean) => void };
   /** Data tab: a custom formula for this chart's metric. Omitted where a chart has no formula support. */
@@ -299,6 +301,7 @@ export function ChartSettings({ pricing, speedTiers, label, mode, onChange, effo
     const lines = [`Chart: ${label}${fullscreen ? " (full screen)" : ""}`, await readChart(root.current)];
     if (view) lines.push(`View: ${JSON.stringify({ kind: view.kind ?? "scatter", labelScale: view.labelScale ?? 1, dotScale: view.dotScale ?? 1, lineScale: view.lineScale ?? 1, density: view.density, frontier: view.frontier, links: view.links, guides: view.guides !== false, scale: view.scale ?? defaultScale, allModels: !!view.allModels, paretoOnly: !!view.paretoOnly, formula: view.formula || "", formulaBetter: view.formulaBetter ?? "higher" })}; background grid: ${gridOn ? "on" : "off"}`);
     lines.push(`Showing: ${mode === "all" ? "all efforts" : "best effort per model"}${efforts ? `; efforts on: ${efforts.value.join(", ") || "none"} (of ${EFFORT_CHOICES.join(", ")})` : ""}${releasedAfter !== undefined ? `; released after: ${releasedAfter || "all time"}` : onChangeReleased ? "; released: last 6 months (default)" : ""}`);
+    if (indexNotes) lines.push(indexNotes());
     if (costBasis) lines.push(`Pricing: ${costBasis.value}`);
     if (dataSource) lines.push(`Data source: ${dataSource.value} (options: ${dataSource.options.map((o) => `${o.id} = ${o.name}, ${o.modelCount} models`).join("; ")})`);
     if (minUsers) lines.push(`Minimum T3 Code users per point: ${minUsers.value ?? `any (data floor ${minUsers.floor})`}`);

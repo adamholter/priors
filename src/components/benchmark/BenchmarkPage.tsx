@@ -18,6 +18,7 @@ import { Rankings } from "../Rankings";
 import { ParetoChart } from "../chart/ParetoChart";
 import { freeTierSettings } from "@/data/free-tier";
 import { ChartSettings } from "../chart/ChartSettings";
+import { indexNotes } from "@/lib/mix-efforts";
 import { useScatterView } from "../chart/ScoreScatter";
 import { HighlightContext, type HighlightModel } from "../chart/highlight";
 import { STAR_CAP } from "../chart/star-menu";
@@ -76,7 +77,7 @@ export function BenchmarkPage({ snapshot: base, benchmarkId, models, relatives, 
   const excludedIds = useMemo(() => hiddenIds(config, pickerIds, result.autoHidden), [config, pickerIds, result.autoHidden]);
   const setVisibility = useCallback((vis: Vis) => setConfig((c) => ({ ...c, ...vis })), []);
   const toggleModel = useCallback((id: string) => setConfig((c) => ({ ...c, ...toggleVisibility(c, id, pickerIds, result.autoHidden) })), [pickerIds, result.autoHidden]);
-  const modelPicker = { models: pickerModels, excluded: excludedIds, onToggleModel: toggleModel, onShowAllModels: () => setVisibility(SHOW_ALL), onHideAllModels: () => setVisibility({ excludeModels: pickerIds, onlyModels: undefined }), onShowOnly: (ids: string[]) => setVisibility({ excludeModels: pickerIds.filter((id) => !ids.includes(id)), onlyModels: undefined }) };
+  const modelPicker = { indexNotes: () => indexNotes(result, snapshot.benchmarks), models: pickerModels, excluded: excludedIds, onToggleModel: toggleModel, onShowAllModels: () => setVisibility(SHOW_ALL), onHideAllModels: () => setVisibility({ excludeModels: pickerIds, onlyModels: undefined }), onShowOnly: (ids: string[]) => setVisibility({ excludeModels: pickerIds.filter((id) => !ids.includes(id)), onlyModels: undefined }) };
   const releaseProps = { releasedAfter: config.releasedAfter, onChangeReleased: (v: string) => patch({ releasedAfter: v }) };
   const highlightState = useMemo(() => ({ items: highlight, set: (h: string[]) => setHighlight(h.slice(0, STAR_CAP)), models: pickerModels, ranked: rankedCount, linkIndices: [{ ...config, highlight: highlight.length ? highlight : undefined }], curated: config.excludeModels !== undefined || config.onlyModels !== undefined }), [highlight, pickerModels, rankedCount, config]);
   const host = (() => { try { return new URL(b.url).hostname.replace(/^www\./, ""); } catch { return ""; } })();

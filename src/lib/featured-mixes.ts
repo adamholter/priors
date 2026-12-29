@@ -13,12 +13,13 @@ const MIXES: { id: string; name: string; weights: Record<string, number> }[] = [
 /** A mix that lost more than this share of its weight to renamed or retired benchmarks is no longer the mix it was. */
 const MIN_PRESENT = 80;
 
+// Few of these boards run every effort, so a hand-built mix estimates a missing one. On exact efforts alone most models kept a single effort (Dec 29).
 /** The starting points on Explore: Artificial Analysis' index as its own evaluations at its weights, then the hand-built mixes. */
 export function featuredMixes(snapshot: Pick<Snapshot, "benchmarks">): IndexConfig[] {
   const have = new Set(snapshot.benchmarks.map((b) => b.id)), index = aaComponentWeights(snapshot);
   const built = MIXES.flatMap(({ id, name, weights }): IndexConfig[] => {
     const present = Object.fromEntries(Object.entries(weights).filter(([b]) => have.has(b)));
-    return Object.values(present).reduce((n, w) => n + w, 0) >= MIN_PRESENT ? [{ ...AA_INDEX_SETTINGS, id: `featured-${id}`, name, weights: present, strictness: 70 }] : [];
+    return Object.values(present).reduce((n, w) => n + w, 0) >= MIN_PRESENT ? [{ ...AA_INDEX_SETTINGS, id: `featured-${id}`, name, weights: present, strictness: 70, effortMatching: "calibrated" }] : [];
   });
   return [...(index ? [{ ...AA_INDEX_SETTINGS, id: "featured-intelligence-index", name: "Intelligence Index", weights: index, strictness: 100 }] : []), ...built];
 }
