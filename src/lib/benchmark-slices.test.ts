@@ -4,8 +4,22 @@ import type { RankedVariant } from "@/engine";
 import type { BenchMetric } from "./benchmark-metrics";
 import { measureStat } from "./benchmark-slices";
 
-const metric = (key: string, group: string, values: Record<string, number>, better: "lower" | "higher" = "higher"): BenchMetric => ({ id: `d:${group ? `${group}.` : ""}${key}`, label: key, group, key, kind: "percent", better, values: new Map(Object.entries(values)) });
-const row = (variant: string, model: string, score: number) => ({ variant: { id: variant }, model: { id: model, labId: "lab", name: model }, score }) as unknown as RankedVariant;
+const metric = (
+  key: string,
+  group: string,
+  values: Record<string, number>,
+  better: "lower" | "higher" = "higher",
+): BenchMetric => ({
+  id: `d:${group ? `${group}.` : ""}${key}`,
+  label: key,
+  group,
+  key,
+  kind: "percent",
+  better,
+  values: new Map(Object.entries(values)),
+});
+const row = (variant: string, model: string, score: number) =>
+  ({ variant: { id: variant }, model: { id: model, labId: "lab", name: model }, score }) as unknown as RankedVariant;
 const labs = [{ id: "lab", color: "#123456" }] as Lab[];
 
 describe("measureStat", () => {

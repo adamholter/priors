@@ -7,7 +7,10 @@ import { MAP_HREFS, SHOT_PAGES, SHOT_THEMES, shotSrc } from "./pages";
 describe("sitemap pages", () => {
   it("lists every place the header and footer link to", () => {
     const listed = new Set(MAP_HREFS);
-    const linked = [...SITE_PLACES.map((p) => p.href), ...FOOT_GROUPS.flatMap((g) => g.links.map((l) => (l === "support" ? "/support" : l.href)))].filter((h) => h !== "/sitemap");
+    const linked = [
+      ...SITE_PLACES.map((p) => p.href),
+      ...FOOT_GROUPS.flatMap((g) => g.links.map((l) => (l === "support" ? "/support" : l.href))),
+    ].filter((h) => h !== "/sitemap");
     expect(linked.filter((h) => !listed.has(h))).toEqual([]);
   });
   it("has both screenshots of every page and no others (npx tsx scripts/verify/sitemap-shots.mts)", () => {

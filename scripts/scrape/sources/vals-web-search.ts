@@ -8,5 +8,6 @@ export default createValsSource({
   name: "Web Search Index",
   shortName: "Web Search",
   category: "agentic",
-  description: "Compares native model-provider search with independent web search tools on finance and legal research tasks.",
+  description:
+    "Compares native model-provider search with independent web search tools on finance and legal research tasks.",
 });

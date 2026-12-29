@@ -52,8 +52,26 @@ export const FOCUS_IDS: FocusId[] = ["capabilities", "knowledge", "problem-solvi
 export type BenchmarkUnit = "percent" | "score" | "elo" | "usd" | "seconds" | "count";
 /** What a benchmark tests; names and order are in categories.ts. */
 export type BenchmarkCategory =
-  | "coding" | "agentic" | "professional" | "science" | "math" | "reasoning" | "games" | "knowledge" | "vision" | "long-context"
-  | "creative" | "behavior" | "safety" | "multilingual" | "preference" | "composite" | "speed" | "cost" | "reliability" | "other";
+  | "coding"
+  | "agentic"
+  | "professional"
+  | "science"
+  | "math"
+  | "reasoning"
+  | "games"
+  | "knowledge"
+  | "vision"
+  | "long-context"
+  | "creative"
+  | "behavior"
+  | "safety"
+  | "multilingual"
+  | "preference"
+  | "composite"
+  | "speed"
+  | "cost"
+  | "reliability"
+  | "other";
 
 export interface Benchmark {
   id: string; // "frontierswe-v2"
@@ -133,19 +151,38 @@ export interface Observation {
 }
 
 /** One limit reset a lab gave its subscribers: everyone's weekly allowance refilled early. `banked` is a reset saved to use later, `both` a reset that also banked one. */
-export interface PlanResetEvent { at: string; kind: "reset" | "banked" | "both"; /** Who got it, when the source says ("all", "Max"). */ scope?: string; url?: string;
+export interface PlanResetEvent {
+  at: string;
+  kind: "reset" | "banked" | "both";
+  /** Who got it, when the source says ("all", "Max"). */ scope?: string;
+  url?: string;
   /** A banked reset that refills one model's limit only. "fable": Claude's Fable 5.2 grant, which restores the Fable usage on the weekly meter (at most half the week) and refills Fable's own cap; accounts hold 1 to 3 by paid tenure. */
-  refills?: "fable" }
+  refills?: "fable";
+}
 /** A lab's reset history (`src/data/plan-resets.ts` turns it into a plan-price adjustment). Not a benchmark: it prices plans, it never ranks. */
-export interface PlanResets { labId: string; plan: string; source: string; url: string; events: PlanResetEvent[]; promos?: PlanPromo[] }
+export interface PlanResets {
+  labId: string;
+  plan: string;
+  source: string;
+  url: string;
+  events: PlanResetEvent[];
+  promos?: PlanPromo[];
+}
 /** A stated period when a plan's usage goes further: `multiple` 2 is usage counting half toward the limits. */
-export interface PlanPromo { from: string; until: string; multiple: number; scope?: string; url: string }
+export interface PlanPromo {
+  from: string;
+  until: string;
+  multiple: number;
+  scope?: string;
+  url: string;
+}
 
 /** A way to run the same model faster or cheaper than standard. Same model, same scores: only cost and speed change. */
 export type SpeedTierId = "flex" | "fast" | "ultrafast";
 /** What one model's tier costs and how fast it runs, against that model's own standard tier (`scripts/scrape/speed-tiers.ts`). */
 export interface SpeedTierRate {
-  modelId: string; tier: SpeedTierId;
+  modelId: string;
+  tier: SpeedTierId;
   /** Tier list price ÷ standard list price, on the API. */
   priceMultiple: number;
   /** Tier output speed ÷ standard output speed, as measured. Absent when nobody has measured this tier. */
@@ -156,8 +193,17 @@ export interface SpeedTierRate {
   errorRate?: number;
 }
 /** A tier a lab's subscription covers, and how fast it spends the allowance against standard. A tier with no row here is billed at API rates whatever plan you hold. */
-export interface SpeedTierPlanRate { labId: string; tier: SpeedTierId; usageMultiple: number; /** The only plan that has it. Absent: whichever plan the model is priced at. */ plan?: string; source: string }
-export interface SpeedTierData { rates: SpeedTierRate[]; planRates: SpeedTierPlanRate[] }
+export interface SpeedTierPlanRate {
+  labId: string;
+  tier: SpeedTierId;
+  usageMultiple: number;
+  /** The only plan that has it. Absent: whichever plan the model is priced at. */ plan?: string;
+  source: string;
+}
+export interface SpeedTierData {
+  rates: SpeedTierRate[];
+  planRates: SpeedTierPlanRate[];
+}
 
 /** Time-series for benchmarks like VendingBench 2 (balance over time). */
 export interface Series {
@@ -199,7 +245,8 @@ export interface Snapshot {
     /** "effort-fit": a published per-model score refitted at one reasoning effort (`scripts/scrape/si-efforts.ts`), from `pairs` benchmarks, with its 90% `range`. "author": the benchmark's own author estimated it (`RawRow.estimated`); `evidence` says how. */
     estimateKind: "scaled" | "cross-effort" | "performance" | "effort-fit" | "author";
     /** "author" only: what the author estimates one task costs and takes. */
-    costUsd?: number; durationSec?: number;
+    costUsd?: number;
+    durationSec?: number;
     pairs?: number;
     range?: [number, number];
     sourceBenchmarkId?: string;
@@ -223,7 +270,16 @@ export interface Snapshot {
 export interface RawRow {
   benchmarkId: string;
   /** Authoritative structured source identity, bypassing heuristic label matching. */
-  identity?: { modelId: string; modelName: string; labId: string; effort: Effort; variantId: string; configuration?: string; sourceModelId: string; sourceSlug: string };
+  identity?: {
+    modelId: string;
+    modelName: string;
+    labId: string;
+    effort: Effort;
+    variantId: string;
+    configuration?: string;
+    sourceModelId: string;
+    sourceSlug: string;
+  };
   modelMetadata?: Record<string, unknown>;
   sourceModelId?: string;
   details?: Record<string, unknown>;
@@ -271,14 +327,27 @@ export interface RawSeries {
 }
 
 /** A benchmark's place on the Singularity Index scale: a model of capability `c` is expected to score 1 / (1 + e^(-slope × (c - difficulty))) of `scaleMax`. `weight` is its say in a model's fit. */
-export interface ScoreCurve { benchmarkId: string; slope: number; difficulty: number; scaleMax: number; weight: number }
+export interface ScoreCurve {
+  benchmarkId: string;
+  slope: number;
+  difficulty: number;
+  scaleMax: number;
+  weight: number;
+}
 
 export interface ScrapeResult {
   benchmarks: Benchmark[]; // definitions this source owns (may be several)
   rows: RawRow[];
   series?: RawSeries[];
   /** Any extra per-model metadata the source exposes (AA: speed, price, release dates). */
-  modelMeta?: { modelLabel: string; labHint?: string; releaseDateHint?: string; kind?: Model["kind"]; identity?: RawRow["identity"]; modelMetadata?: Record<string, unknown> }[];
+  modelMeta?: {
+    modelLabel: string;
+    labHint?: string;
+    releaseDateHint?: string;
+    kind?: Model["kind"];
+    identity?: RawRow["identity"];
+    modelMetadata?: Record<string, unknown>;
+  }[];
   /** Whether each model's weights are open, where the source records it (Epoch ECI, Benchmark Heaven). */
   modelFlags?: { modelLabel: string; labHint?: string; openWeights: boolean }[];
   /** The curves behind a published index, so the build can score each reasoning effort the same way (`scripts/scrape/si-efforts.ts`). */
@@ -299,7 +368,11 @@ export interface ScrapeContext {
   /** Render a page in headless Chromium and return the HTML after network idle, or run a callback. */
   /** `waitUntil` defaults to "networkidle"; pass "domcontentloaded" for pages that never go idle. `record: false` leaves what the
    *  page loads out of the run's recording (and skips waiting for its bodies): for pages the source's `watchUrls` leaves out anyway. */
-  withPage<T>(url: string, fn: (page: import("playwright").Page) => Promise<T>, opts?: { waitUntil?: "load" | "domcontentloaded" | "networkidle"; record?: boolean }): Promise<T>;
+  withPage<T>(
+    url: string,
+    fn: (page: import("playwright").Page) => Promise<T>,
+    opts?: { waitUntil?: "load" | "domcontentloaded" | "networkidle"; record?: boolean },
+  ): Promise<T>;
   now: string;
   log(msg: string): void;
 }

@@ -16,7 +16,10 @@ export const swapped = (before: Record<string, number>, after: Record<string, nu
 };
 
 /** "⌘Z" on Apple keyboards, "Ctrl+Z" elsewhere. */
-const undoKey = () => (typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "⌘Z" : "Ctrl+Z");
+const undoKey = () =>
+  typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
+    ? "⌘Z"
+    : "Ctrl+Z";
 
 /**
  * Taking a benchmark out of the mix (its × , its slider to 0%, unticking it, Clear all) drops it from the ranking, and finding
@@ -25,11 +28,16 @@ const undoKey = () => (typeof navigator !== "undefined" && /Mac|iPhone|iPad/.tes
  */
 export function useRemovalToast(config: IndexConfig, nameOf: (id: string) => string, undo: () => void) {
   const [removed, setRemoved] = useState<string[] | null>(null);
-  const prev = useRef(config), undoing = useRef(false);
+  const prev = useRef(config),
+    undoing = useRef(false);
   useEffect(() => {
     const before = prev.current;
     prev.current = config;
-    if (undoing.current) { undoing.current = false; setRemoved(null); return; }
+    if (undoing.current) {
+      undoing.current = false;
+      setRemoved(null);
+      return;
+    }
     if (before === config || before.id !== config.id || swapped(before.weights, config.weights)) return;
     const gone = removedBenchmarks(before.weights, config.weights);
     if (gone.length) setRemoved(gone);
@@ -42,13 +50,31 @@ export function useRemovalToast(config: IndexConfig, nameOf: (id: string) => str
     return () => clearTimeout(t);
   }, [removed]);
   // An undo with nothing to undo changes no config, so the flag is also dropped once this event is over.
-  const undoRemoval = useCallback(() => { undoing.current = true; undo(); setTimeout(() => { undoing.current = false; }); }, [undo]);
-  const text = removed && (removed.length === 1 ? <>Removed <b className="font-medium">{nameOf(removed[0])}</b> from your mix.</> : <>Removed {removed.length} benchmarks from your mix.</>);
+  const undoRemoval = useCallback(() => {
+    undoing.current = true;
+    undo();
+    setTimeout(() => {
+      undoing.current = false;
+    });
+  }, [undo]);
+  const text =
+    removed &&
+    (removed.length === 1 ? (
+      <>
+        Removed <b className="font-medium">{nameOf(removed[0])}</b> from your mix.
+      </>
+    ) : (
+      <>Removed {removed.length} benchmarks from your mix.</>
+    ));
   const toast = removed && (
     <div className="assistant-toast flex items-center gap-3" role="status" aria-live="polite">
       <span>{text}</span>
-      <button type="button" className="text-control text-indigo" onClick={undoRemoval}>Undo</button>
-      <span className="cap" aria-hidden="true">{undoKey()}</span>
+      <button type="button" className="text-control text-indigo" onClick={undoRemoval}>
+        Undo
+      </button>
+      <span className="cap" aria-hidden="true">
+        {undoKey()}
+      </span>
     </div>
   );
   return { toast, undo: undoRemoval };

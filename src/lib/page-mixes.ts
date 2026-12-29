@@ -8,15 +8,25 @@ export type PageMixes = { handle: string; indices: IndexConfig[] };
 export function tabPageKey(): string | null {
   try {
     let key = sessionStorage.getItem(PAGE_KEY);
-    if (!key) { key = crypto.randomUUID().replace(/-/g, ""); sessionStorage.setItem(PAGE_KEY, key); }
+    if (!key) {
+      key = crypto.randomUUID().replace(/-/g, "");
+      sessionStorage.setItem(PAGE_KEY, key);
+    }
     return key;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** The open mix that is this page mix: opened from it in this tab, or else of the same name (the rule "Save to my page" uses). */
-export function openCopyOf(open: FromPage[], page: PageMixes, mix: IndexConfig, key: string | null): FromPage | undefined {
+export function openCopyOf(
+  open: FromPage[],
+  page: PageMixes,
+  mix: IndexConfig,
+  key: string | null,
+): FromPage | undefined {
   return open.find((i) => pageIndexId(i, page.handle, key) === mix.id) ?? open.find((i) => sameName(i.name, mix.name));
 }
 

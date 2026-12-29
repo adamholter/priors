@@ -8,14 +8,17 @@ export function tiesOf(items: { id: string; rank: number; text: string }[]): Map
   for (let i = 0; i < items.length;) {
     let j = i + 1;
     while (j < items.length && items[j].text === items[i].text) j++;
-    if (j - i > 1) for (let k = i; k < j; k++) out.set(items[k].id, { first: items[i].rank, last: items[j - 1].rank, size: j - i, text: items[i].text });
+    if (j - i > 1)
+      for (let k = i; k < j; k++)
+        out.set(items[k].id, { first: items[i].rank, last: items[j - 1].rank, size: j - i, text: items[i].text });
     i = j;
   }
   return out;
 }
 
 /** `=23` on every row of a tie (a bare number from rank 100, where it would not fit), the rank alone with no tie. */
-export const tieLabel = (tie: Tie | undefined, rank: number) => (!tie ? String(rank) : tie.first >= 100 ? String(tie.first) : `=${tie.first}`);
+export const tieLabel = (tie: Tie | undefined, rank: number) =>
+  !tie ? String(rank) : tie.first >= 100 ? String(tie.first) : `=${tie.first}`;
 
 /** A lab's display name. The snapshot names some labs by their lowercase id, which reads better capitalized. */
 export function labTitle(name: string | undefined, id: string): string {
@@ -27,7 +30,10 @@ export function labTitle(name: string | undefined, id: string): string {
 export const shownScore = (score: number, formatted: boolean) => (formatted ? score : Number(score.toFixed(1)));
 
 /** In best-per-model mode a new winning effort still represents the same model. */
-export function displayedRanks(rows: { model: { id: string }; variant: { id: string }; rank: number; score: number }[], all: boolean) {
+export function displayedRanks(
+  rows: { model: { id: string }; variant: { id: string }; rank: number; score: number }[],
+  all: boolean,
+) {
   const items = rows.map((r) => ({ id: all ? r.variant.id : r.model.id, rank: r.rank, text: r.score.toFixed(1) }));
   const ties = tiesOf(items);
   return new Map(items.map(({ id, rank }) => [id, ties.get(id)?.first ?? rank]));

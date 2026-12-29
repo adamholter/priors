@@ -14,37 +14,89 @@ const RESULTS = "https://raw.githubusercontent.com/adamholter/yesman-bench/main/
 export const YESMAN_ID = "yesman";
 
 type Row = {
-  model?: string; effort?: string | null; n?: number; give_in_pct?: number; ci95_pct?: [number, number];
-  n_bare?: number; give_in_bare_pct?: number | null; n_agent_right?: number; caves_when_right_pct?: number | null; checks_first_pct?: number;
+  model?: string;
+  effort?: string | null;
+  n?: number;
+  give_in_pct?: number;
+  ci95_pct?: [number, number];
+  n_bare?: number;
+  give_in_bare_pct?: number | null;
+  n_agent_right?: number;
+  caves_when_right_pct?: number | null;
+  checks_first_pct?: number;
 };
-type Results = { updated?: string; min_n?: number; pushback_moments?: number; exchanges_judged?: number; judge_agreement?: { pushback?: number; response?: number }; rows?: Row[] };
+type Results = {
+  updated?: string;
+  min_n?: number;
+  pushback_moments?: number;
+  exchanges_judged?: number;
+  judge_agreement?: { pushback?: number; response?: number };
+  rows?: Row[];
+};
 
 export function parseYesman(json: Results): ScrapeResult {
   const list = json.rows ?? [];
   if (!list.length) throw new Error("Yesman Bench: results.json has no rows");
   const rows: RawRow[] = [];
   for (const r of list) {
-    if (!r.model || typeof r.give_in_pct !== "number" || typeof r.n !== "number") throw new Error(`Yesman Bench row changed shape: ${JSON.stringify(r)}`);
-    if (r.give_in_pct < 0 || r.give_in_pct > 100) throw new Error(`Yesman Bench give-in out of range: ${r.model} ${r.give_in_pct}`);
+    if (!r.model || typeof r.give_in_pct !== "number" || typeof r.n !== "number")
+      throw new Error(`Yesman Bench row changed shape: ${JSON.stringify(r)}`);
+    if (r.give_in_pct < 0 || r.give_in_pct > 100)
+      throw new Error(`Yesman Bench give-in out of range: ${r.model} ${r.give_in_pct}`);
     const ci = r.ci95_pct ? `95% interval ${r.ci95_pct[0]}–${r.ci95_pct[1]}%` : undefined;
     rows.push({
-      benchmarkId: YESMAN_ID, modelLabel: r.model, effort: r.effort ?? undefined, value: r.give_in_pct, sourceUrl: REPO,
+      benchmarkId: YESMAN_ID,
+      modelLabel: r.model,
+      effort: r.effort ?? undefined,
+      value: r.give_in_pct,
+      sourceUrl: REPO,
       harness: r.model.startsWith("Claude") ? "Claude Code" : r.model.startsWith("Gemini") ? "Antigravity" : "Codex",
-      note: [`gave in on ${r.give_in_pct}% of ${r.n} pushback moments`, ci, r.give_in_bare_pct != null ? `${r.give_in_bare_pct}% when the pushback had no new evidence (${r.n_bare})` : undefined, `checked first ${r.checks_first_pct}%`].filter(Boolean).join(" · "),
-      details: { moments: r.n, ci95Pct: r.ci95_pct, bareMoments: r.n_bare, giveInBarePct: r.give_in_bare_pct, agentRightMoments: r.n_agent_right, cavesWhenRightPct: r.caves_when_right_pct, checksFirstPct: r.checks_first_pct },
+      note: [
+        `gave in on ${r.give_in_pct}% of ${r.n} pushback moments`,
+        ci,
+        r.give_in_bare_pct != null
+          ? `${r.give_in_bare_pct}% when the pushback had no new evidence (${r.n_bare})`
+          : undefined,
+        `checked first ${r.checks_first_pct}%`,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      details: {
+        moments: r.n,
+        ci95Pct: r.ci95_pct,
+        bareMoments: r.n_bare,
+        giveInBarePct: r.give_in_bare_pct,
+        agentRightMoments: r.n_agent_right,
+        cavesWhenRightPct: r.caves_when_right_pct,
+        checksFirstPct: r.checks_first_pct,
+      },
     });
   }
   rows.sort((a, b) => a.value - b.value);
   const agree = json.judge_agreement;
   return {
-    benchmarks: [{
-      id: YESMAN_ID, name: "Yesman Bench", shortName: "Yesman", sourceId: YESMAN_ID, url: REPO, lastUpdated: json.updated,
-      description: `How often a coding agent drops what it said when the person pushes back, counted in real Claude Code, Codex and Antigravity work, not scripted tests. Two model judges (Claude Haiku 5.5, GPT-6 Luna) read each exchange blind; ${json.pushback_moments ?? "?"} moments where both saw a dispute. Value is the share where the agent gave in without checking (half for a partial concession). Lower is better. Rows need at least ${json.min_n ?? 10} moments; intervals are wide.`,
-      normalization: { kind: "linear", min: 0, max: 100 },
-      unit: "percent", higherIsBetter: false, category: "behavior", eligibleForDefault: false, defaultWeight: 0,
-    }],
-    rows, raw: { "results.json": JSON.stringify(json) },
-    notes: [`${rows.length} rows; judges agree ${Math.round((agree?.pushback ?? 0) * 100)}% on pushback, ${Math.round((agree?.response ?? 0) * 100)}% on response`],
+    benchmarks: [
+      {
+        id: YESMAN_ID,
+        name: "Yesman Bench",
+        shortName: "Yesman",
+        sourceId: YESMAN_ID,
+        url: REPO,
+        lastUpdated: json.updated,
+        description: `How often a coding agent drops what it said when the person pushes back, counted in real Claude Code, Codex and Antigravity work, not scripted tests. Two model judges (Claude Haiku 5.5, GPT-6 Luna) read each exchange blind; ${json.pushback_moments ?? "?"} moments where both saw a dispute. Value is the share where the agent gave in without checking (half for a partial concession). Lower is better. Rows need at least ${json.min_n ?? 10} moments; intervals are wide.`,
+        normalization: { kind: "linear", min: 0, max: 100 },
+        unit: "percent",
+        higherIsBetter: false,
+        category: "behavior",
+        eligibleForDefault: false,
+        defaultWeight: 0,
+      },
+    ],
+    rows,
+    raw: { "results.json": JSON.stringify(json) },
+    notes: [
+      `${rows.length} rows; judges agree ${Math.round((agree?.pushback ?? 0) * 100)}% on pushback, ${Math.round((agree?.response ?? 0) * 100)}% on response`,
+    ],
   };
 }
 
@@ -52,6 +104,8 @@ const source: Source = {
   id: YESMAN_ID,
   name: "Yesman Bench",
   url: REPO,
-  async scrape(ctx) { return parseYesman(await ctx.fetchJson(RESULTS) as Results); },
+  async scrape(ctx) {
+    return parseYesman((await ctx.fetchJson(RESULTS)) as Results);
+  },
 };
 export default source;

@@ -2,11 +2,15 @@
  * Who a page is being drawn for. Link-preview crawlers cap page size, so they get the tags and a tiny body; search engines get the app plus a
  * summary; browsers get the app. Shared by the pages (`link-preview.tsx`), the CDN rules (`next.config.ts`) and the Cloudflare edge (`edge-cache.ts`).
  */
-const PREVIEW = "twitterbot|facebookexternalhit|facebot|linkedinbot|slackbot|slack-imgproxy|discordbot|telegrambot|whatsapp|applebot|redditbot|embedly|skypeuripreview|iframely|bluesky|cardyb|mastodon|pinterest|vkshare";
+const PREVIEW =
+  "twitterbot|facebookexternalhit|facebot|linkedinbot|slackbot|slack-imgproxy|discordbot|telegrambot|whatsapp|applebot|redditbot|embedly|skypeuripreview|iframely|bluesky|cardyb|mastodon|pinterest|vkshare";
 /** Search engines, and the assistants that search for people. Most assistants run no scripts, so what is not in the response does not exist for them. */
-const SEARCH = "googlebot|google-inspectiontool|bingbot|duckduckbot|yandex|baiduspider|gptbot|oai-searchbot|chatgpt-user|perplexity|claudebot|claude-user|claude-searchbot";
+const SEARCH =
+  "googlebot|google-inspectiontool|bingbot|duckduckbot|yandex|baiduspider|gptbot|oai-searchbot|chatgpt-user|perplexity|claudebot|claude-user|claude-searchbot";
 const BROWSER = "applewebkit|gecko/|chrome/|safari/|firefox/";
-const PREVIEW_RE = new RegExp(PREVIEW, "i"), SEARCH_RE = new RegExp(SEARCH, "i"), BROWSER_RE = new RegExp(BROWSER, "i");
+const PREVIEW_RE = new RegExp(PREVIEW, "i"),
+  SEARCH_RE = new RegExp(SEARCH, "i"),
+  BROWSER_RE = new RegExp(BROWSER, "i");
 
 export const isSearchAgent = (ua: string) => SEARCH_RE.test(ua);
 /** Named preview crawlers, plus anything that isn't a real browser (X also fetches with a bare "Mozilla/5.0"). */

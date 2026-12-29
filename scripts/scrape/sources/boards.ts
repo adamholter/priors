@@ -10,15 +10,30 @@ import { boardSource } from "../boards/run";
 export const sources: Source[] = BOARDS.map(boardSource);
 
 const source: Source = {
-  id: "boards", name: "Config-only boards", url: "https://mypriors.com",
+  id: "boards",
+  name: "Config-only boards",
+  url: "https://mypriors.com",
   async scrape(ctx) {
-    const got = await Promise.all(sources.map(async (s) => {
-      try { return { id: s.id, r: await s.scrape(ctx) }; } catch (e) { return { id: s.id, error: e instanceof Error ? e.message : String(e) }; }
-    }));
-    const benchmarks: Benchmark[] = [], rows: RawRow[] = [], raw: Record<string, string> = {}, notes: string[] = [];
+    const got = await Promise.all(
+      sources.map(async (s) => {
+        try {
+          return { id: s.id, r: await s.scrape(ctx) };
+        } catch (e) {
+          return { id: s.id, error: e instanceof Error ? e.message : String(e) };
+        }
+      }),
+    );
+    const benchmarks: Benchmark[] = [],
+      rows: RawRow[] = [],
+      raw: Record<string, string> = {},
+      notes: string[] = [];
     for (const g of got) {
-      if (!g.r) { notes.push(`${g.id} FAILED: ${g.error}`); continue; }
-      benchmarks.push(...g.r.benchmarks); rows.push(...g.r.rows);
+      if (!g.r) {
+        notes.push(`${g.id} FAILED: ${g.error}`);
+        continue;
+      }
+      benchmarks.push(...g.r.benchmarks);
+      rows.push(...g.r.rows);
       for (const [k, v] of Object.entries(g.r.raw)) raw[`${g.id}-${k}`] = v;
       notes.push(`${g.id}: ${g.r.rows.length} rows`);
     }

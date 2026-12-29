@@ -4,7 +4,9 @@ import { boundsOf, grabCorner, intent, isHome, nearest, pinchBox, pxBox } from "
 
 const g = { x: 40, y: 20, width: 300, height: 300 };
 const home: ZoomBox = { x: [0.001, 1], y: [10, 70] };
-const near = (a: ZoomBox, b: ZoomBox) => { for (const k of ["x", "y"] as const) for (const i of [0, 1] as const) expect(a[k][i]).toBeCloseTo(b[k][i], 6); };
+const near = (a: ZoomBox, b: ZoomBox) => {
+  for (const k of ["x", "y"] as const) for (const i of [0, 1] as const) expect(a[k][i]).toBeCloseTo(b[k][i], 6);
+};
 
 describe("what a finger means", () => {
   const p = { x: 100, y: 100 };
@@ -32,14 +34,19 @@ describe("what a finger means", () => {
 });
 
 describe("pinch", () => {
-  const mid = { x: 190, y: 170 }, fingers = (d: number, dx = 0): [{ x: number; y: number }, { x: number; y: number }] => [{ x: mid.x - d + dx, y: mid.y }, { x: mid.x + d + dx, y: mid.y }];
+  const mid = { x: 190, y: 170 },
+    fingers = (d: number, dx = 0): [{ x: number; y: number }, { x: number; y: number }] => [
+      { x: mid.x - d + dx, y: mid.y },
+      { x: mid.x + d + dx, y: mid.y },
+    ];
   it("halves both axes around the fingers when they spread to twice as far", () => {
     const b = pinchBox(home, fingers(40), fingers(80), g, home, "log");
     near(b, { x: [10 ** -2.25, 10 ** -0.75], y: [25, 55] });
   });
   it("never leaves the whole chart, zooming out or panning", () => {
     near(pinchBox(home, fingers(80), fingers(40), g, home, "log"), home);
-    const zoomed: ZoomBox = { x: [0.1, 1], y: [50, 70] }, b = pinchBox(zoomed, fingers(40), fingers(40, -200), g, home, "log");
+    const zoomed: ZoomBox = { x: [0.1, 1], y: [50, 70] },
+      b = pinchBox(zoomed, fingers(40), fingers(40, -200), g, home, "log");
     expect(b.x[1]).toBeCloseTo(1, 6);
   });
   it("knows the whole chart from a window of it", () => {
@@ -48,8 +55,16 @@ describe("pinch", () => {
     expect(isHome(b, home, "log")).toBe(false);
   });
   it("frames a set of dots with room around them", () => {
-    const b = boundsOf([{ x: 0.01, y: 40 }, { x: 0.1, y: 60 }], "log")!;
-    expect(b.x[0]).toBeLessThan(0.01); expect(b.x[1]).toBeGreaterThan(0.1); expect(b.y[1]).toBeGreaterThan(60);
+    const b = boundsOf(
+      [
+        { x: 0.01, y: 40 },
+        { x: 0.1, y: 60 },
+      ],
+      "log",
+    )!;
+    expect(b.x[0]).toBeLessThan(0.01);
+    expect(b.x[1]).toBeGreaterThan(0.1);
+    expect(b.y[1]).toBeGreaterThan(60);
     expect(boundsOf([], "log")).toBeNull();
   });
 });

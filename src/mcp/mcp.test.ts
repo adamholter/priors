@@ -6,39 +6,93 @@ import { chartFromLink } from "@/agent/link-chart";
 import { FINISHED_DAY } from "@/data/finished-day";
 
 // The search route and the tools read the newest snapshot: give them a finished day.
-vi.mock("@/data/load", async (original) => { const m = await original<typeof import("@/data/load")>(); return { ...m, loadSnapshot: (date = FINISHED_DAY) => m.loadSnapshot(date) }; });
+vi.mock("@/data/load", async (original) => {
+  const m = await original<typeof import("@/data/load")>();
+  return { ...m, loadSnapshot: (date = FINISHED_DAY) => m.loadSnapshot(date) };
+});
 
 const env = { origin: "https://mypriors.com" };
-const rpc = (method: string, params?: Record<string, unknown>) => handle({ jsonrpc: "2.0", id: 1, method, params }, env);
+const rpc = (method: string, params?: Record<string, unknown>) =>
+  handle({ jsonrpc: "2.0", id: 1, method, params }, env);
 
 describe("MCP server", () => {
   it("initializes, echoing a protocol version it supports", async () => {
     const r = await rpc("initialize", { protocolVersion: "2025-06-18" });
-    expect(r?.result).toMatchObject({ protocolVersion: "2025-06-18", serverInfo: { name: "priors" }, capabilities: { tools: {} } });
-    expect((await rpc("initialize", { protocolVersion: "1999-01-01" }))?.result).toMatchObject({ protocolVersion: "2025-03-26" });
+    expect(r?.result).toMatchObject({
+      protocolVersion: "2025-06-18",
+      serverInfo: { name: "priors" },
+      capabilities: { tools: {} },
+    });
+    expect((await rpc("initialize", { protocolVersion: "1999-01-01" }))?.result).toMatchObject({
+      protocolVersion: "2025-03-26",
+    });
   });
   it("answers notifications with nothing and unknown methods with an error", async () => {
     expect(await handle({ jsonrpc: "2.0", method: "notifications/initialized" }, env)).toBeNull();
     expect((await rpc("nope"))?.error?.code).toBe(-32601);
   });
   it("lists every tool with a schema, and marks the ones that change a page", async () => {
-    const { tools } = (await rpc("tools/list"))!.result as { tools: { name: string; inputSchema: { type: string; properties: Record<string, unknown> }; annotations: { readOnlyHint: boolean } }[] };
+    const { tools } = (await rpc("tools/list"))!.result as {
+      tools: {
+        name: string;
+        inputSchema: { type: string; properties: Record<string, unknown> };
+        annotations: { readOnlyHint: boolean };
+      }[];
+    };
     expect(tools.length).toBe(TOOLS.length);
     expect(new Set(tools.map((t) => t.name)).size).toBe(tools.length);
     for (const t of tools) expect(t.inputSchema.type).toBe("object");
     const write = TOOLS.filter((t) => t.write).map((t) => t.name);
-    expect(write).toEqual(expect.arrayContaining(["whoami", "update_page", "upsert_index", "delete_index", "upsert_section", "remove_section", "set_theme", "import_benchmark"]));
-    expect(write).toEqual(expect.arrayContaining(["my_benchmarks", "get_benchmark_blocks", "upsert_benchmark_block", "remove_benchmark_block", "set_benchmark_blocks"]));
+    expect(write).toEqual(
+      expect.arrayContaining([
+        "whoami",
+        "update_page",
+        "upsert_index",
+        "delete_index",
+        "upsert_section",
+        "remove_section",
+        "set_theme",
+        "import_benchmark",
+      ]),
+    );
+    expect(write).toEqual(
+      expect.arrayContaining([
+        "my_benchmarks",
+        "get_benchmark_blocks",
+        "upsert_benchmark_block",
+        "remove_benchmark_block",
+        "set_benchmark_blocks",
+      ]),
+    );
     for (const t of tools) expect(t.annotations.readOnlyHint).toBe(!write.includes(t.name));
     // Every tool that ranks under an index takes one.
-    for (const n of ["rank_models", "get_mix", "explain_model", "compare_models", "try_mix", "solve_edit", "fit_ranking", "query_data", "make_chart", "get_model", "index_history", "index_link"]) expect(tools.find((t) => t.name === n)!.inputSchema.properties).toHaveProperty("index");
+    for (const n of [
+      "rank_models",
+      "get_mix",
+      "explain_model",
+      "compare_models",
+      "try_mix",
+      "solve_edit",
+      "fit_ranking",
+      "query_data",
+      "make_chart",
+      "get_model",
+      "index_history",
+      "index_link",
+    ])
+      expect(tools.find((t) => t.name === n)!.inputSchema.properties).toHaveProperty("index");
   });
   it("reports a failing tool as a result the model can read, not a protocol error", async () => {
-    const bad = (await rpc("tools/call", { name: "get_benchmark", arguments: { benchmark: "no such benchmark xyz" } }))!;
+    const bad = (await rpc("tools/call", {
+      name: "get_benchmark",
+      arguments: { benchmark: "no such benchmark xyz" },
+    }))!;
     expect(bad.error).toBeUndefined();
     expect(bad.result).toMatchObject({ isError: true });
     expect(JSON.stringify(bad.result)).toContain("Unknown benchmark");
-    expect(JSON.stringify((await rpc("tools/call", { name: "whoami", arguments: {} }))!.result)).toContain("agent token");
+    expect(JSON.stringify((await rpc("tools/call", { name: "whoami", arguments: {} }))!.result)).toContain(
+      "agent token",
+    );
     expect(JSON.stringify((await rpc("tools/call", { name: "nope" }))!.result)).toContain("Unknown tool");
   });
 });
@@ -76,37 +130,58 @@ describe("tools over the real snapshot", () => {
     expect(JSON.stringify(chart)).not.toContain("[[chart:");
   });
   it("turns an index into links and back", async () => {
-    const l = await callTool("index_link", { index: { name: "Mine", weights: { simplebench: 2, "arc-agi-3": 1 } } }, env);
+    const l = await callTool(
+      "index_link",
+      { index: { name: "Mine", weights: { simplebench: 2, "arc-agi-3": 1 } } },
+      env,
+    );
     if (!l.ok) throw new Error(l.error);
     const { builder, encoded } = l.result as { builder: string; encoded: string };
     expect(builder.startsWith("https://mypriors.com/builder?i=")).toBe(true);
     const back = await callTool("decode_index_link", { link: builder }, env);
     if (!back.ok) throw new Error(back.error);
-    expect((back.result as { index: { weights: Record<string, number> } }).index.weights).toEqual({ simplebench: 2, "arc-agi-3": 1 });
+    expect((back.result as { index: { weights: Record<string, number> } }).index.weights).toEqual({
+      simplebench: 2,
+      "arc-agi-3": 1,
+    });
     expect(encoded).toContain("simplebench:2");
   });
   it("reads a link whose index name holds a % or a |", async () => {
     for (const name of ["Top 50% coding", "Code | agents"]) {
       const l = await callTool("index_link", { index: { name, weights: { simplebench: 1 } } }, env);
-      const back = await callTool("decode_index_link", { link: (l as { result: { builder: string } }).result.builder }, env);
+      const back = await callTool(
+        "decode_index_link",
+        { link: (l as { result: { builder: string } }).result.builder },
+        env,
+      );
       expect(back).toMatchObject({ ok: true, result: { index: { name, weights: { simplebench: 1 } } } });
       const { encoded } = (l as { result: { encoded: string } }).result;
-      for (const index of [encoded, encodeURIComponent(encoded)]) expect(await callTool("get_mix", { index }, env), index).toMatchObject({ ok: true });
+      for (const index of [encoded, encodeURIComponent(encoded)])
+        expect(await callTool("get_mix", { index }, env), index).toMatchObject({ ok: true });
     }
   });
 });
 
 /** A fresh agent asked for a time-vs-score Pareto got a different model set from each tool and no reasons for who was missing. */
 describe("one ranking, explained", () => {
-  const ok = async (name: string, args: object) => { const r = await callTool(name, args, env); if (!r.ok) throw new Error(`${name}: ${r.error}`); return r.result as Record<string, any>; }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const ok = async (name: string, args: object) => {
+    const r = await callTool(name, args, env);
+    if (!r.ok) throw new Error(`${name}: ${r.error}`);
+    return r.result as Record<string, any>;
+  }; // eslint-disable-line @typescript-eslint/no-explicit-any
   it("query_data ranks exactly the models rank_models does, in the same order", async () => {
-    const r = await ok("rank_models", { top: 200 }), q = await ok("query_data", { metrics: ["index"], top: 200 });
+    const r = await ok("rank_models", { top: 200 }),
+      q = await ok("query_data", { metrics: ["index"], top: 200 });
     expect(q.rows.map((x: { model: string }) => x.model)).toEqual(r.rows.map((x: { model: string }) => x.model));
     expect(r.returned).toBe(r.rows.length);
   });
   it("says what decides who is ranked, and why a model is not", async () => {
     const r = await ok("rank_models", { top: 5 });
-    expect(r.settings).toMatchObject({ strictness: 50, costBasis: expect.any(String), releasedAfter: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+    expect(r.settings).toMatchObject({
+      strictness: 50,
+      costBasis: expect.any(String),
+      releasedAfter: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    });
     expect(r.excluded).toMatchObject({ count: expect.any(Number), models: expect.any(Array) });
     const older = r.settings.olderVersionsHidden?.[0];
     if (older) {
@@ -125,9 +200,16 @@ describe("one ranking, explained", () => {
     expect(p.x.better).toBe("lower");
     expect(p.efforts).toBe("all");
     expect(p.frontier.length).toBeGreaterThan(1);
-    for (const f of p.frontier) expect(p.points.some((q: { model: string; effort: string; onFrontier: boolean }) => q.model === f.model && q.effort === f.effort && q.onFrontier)).toBe(true);
+    for (const f of p.frontier)
+      expect(
+        p.points.some(
+          (q: { model: string; effort: string; onFrontier: boolean }) =>
+            q.model === f.model && q.effort === f.effort && q.onFrontier,
+        ),
+      ).toBe(true);
     // Nothing beats a frontier point on both axes.
-    for (const f of p.frontier) expect(p.points.some((q: { x: number; score: number }) => q.x < f.x && q.score > f.score)).toBe(false);
+    for (const f of p.frontier)
+      expect(p.points.some((q: { x: number; score: number }) => q.x < f.x && q.score > f.score)).toBe(false);
     expect(p.image).toMatch(/^https:\/\/mypriors\.com\/og\?i=.+&c=time-per-task/);
     const best = await ok("pareto_frontier", { x: "cost", efforts: "best" });
     expect(new Set(best.points.map((q: { model: string }) => q.model)).size).toBe(best.points.length);
@@ -143,13 +225,16 @@ describe("one ranking, explained", () => {
     expect(perModel((await ok("query_data", { metrics: ["index", "time"], top: 10, efforts: "best" })).rows)).toBe(0);
   });
   it("a make_chart link redraws in the view it was drawn in; the in-app assistant keeps older versions", async () => {
-    const r = await ok("rank_models", { top: 1 }), older: string | undefined = r.settings.olderVersionsHidden?.[0];
+    const r = await ok("rank_models", { top: 1 }),
+      older: string | undefined = r.settings.olderVersionsHidden?.[0];
     if (!older) return;
     const c = await ok("make_chart", { type: "bar", metric: "index", models: [older, r.rows[0].model] });
     const q = new URL(c.image).searchParams;
     expect(decodeSpec(q.get("chart")!)).toMatchObject({ view: "page" });
     const redrawn = await chartFromLink(q.get("i")!, q.get("chart")!);
-    expect("chart" in redrawn && redrawn.chart.kind === "bar" && redrawn.chart.items.map((i) => i.label)).toEqual(c.chartData.items.map((i: { label: string }) => i.label));
+    expect("chart" in redrawn && redrawn.chart.kind === "bar" && redrawn.chart.items.map((i) => i.label)).toEqual(
+      c.chartData.items.map((i: { label: string }) => i.label),
+    );
     const top = await ok("query_data", { metrics: ["index"], top: 200 });
     expect(top.rows.some((x: { model: string }) => x.model === older)).toBe(false);
   });

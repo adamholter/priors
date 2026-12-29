@@ -32,27 +32,42 @@ export interface StudentOffer {
 
 export const STUDENT_OFFERS: StudentOffer[] = [
   {
-    labId: "google", plan: "Google AI Pro", studentFeeUsd: 0, months: 12, regularFeeUsd: 19.99,
-    eligibility: "Students at a US college, 18 or older, verified through SheerID with a personal Google Account (no family group, supervised account or school-issued Workspace account). New users, or students whose 2025 AI Pro trial has expired. A payment method is required and it renews at $19.99/mo unless cancelled. Google's Offer Terms say usage limits may differ from a paid plan. In Antigravity the free year counts as a trial: Gemini 4 Helium and Hydrogen only, with no Neon, Carbon or Claude until a paid billing cycle starts, so only those two are priced at the student fee here. A paid, discounted student plan counts as regular Pro.",
-    url: "https://gemini.google/us/students", deadline: "2026-12-31", checked: "2026-12-26",
+    labId: "google",
+    plan: "Google AI Pro",
+    studentFeeUsd: 0,
+    months: 12,
+    regularFeeUsd: 19.99,
+    eligibility:
+      "Students at a US college, 18 or older, verified through SheerID with a personal Google Account (no family group, supervised account or school-issued Workspace account). New users, or students whose 2025 AI Pro trial has expired. A payment method is required and it renews at $19.99/mo unless cancelled. Google's Offer Terms say usage limits may differ from a paid plan. In Antigravity the free year counts as a trial: Gemini 4 Helium and Hydrogen only, with no Neon, Carbon or Claude until a paid billing cycle starts, so only those two are priced at the student fee here. A paid, discounted student plan counts as regular Pro.",
+    url: "https://gemini.google/us/students",
+    deadline: "2026-12-31",
+    checked: "2026-12-26",
     // In Antigravity the free year is "Pro (Trial)": antigravity.google/docs/models (Helium and Hydrogen on every plan, Neon and Carbon on paid ones, Claude 5.5 on non-trial ones)
     // and discuss.ai.google.dev/t/google-ai-pro-student-offer/199844 (unlocks "once a paid billing cycle is active").
     // A paid, discounted student plan is regular paid Pro, but Google publishes no price for it.
     models: ["gemini-4-helium", "gemini-4-hydrogen"],
   },
   {
-    labId: "mistral", plan: "Mistral Vibe Pro", studentFeeUsd: 5.99, months: 12, regularFeeUsd: 14.99,
-    eligibility: "Verified students at accredited higher-education institutions, for a maximum of 12 months, with an institutional email address (personal addresses, student IDs and enrollment letters do not count). Mistral's help page lets an existing account switch to the institutional email; its pricing page says the price is for people who have not used Vibe or Le Chat before, so a prior user may not qualify. Teachers can also verify for the Education plan, but Mistral publishes the $5.99 price only for students.",
-    url: "https://mistral.ai/pricing", checked: "2026-11-16",
+    labId: "mistral",
+    plan: "Mistral Vibe Pro",
+    studentFeeUsd: 5.99,
+    months: 12,
+    regularFeeUsd: 14.99,
+    eligibility:
+      "Verified students at accredited higher-education institutions, for a maximum of 12 months, with an institutional email address (personal addresses, student IDs and enrollment letters do not count). Mistral's help page lets an existing account switch to the institutional email; its pricing page says the price is for people who have not used Vibe or Le Chat before, so a prior user may not qualify. Teachers can also verify for the Education plan, but Mistral publishes the $5.99 price only for students.",
+    url: "https://mistral.ai/pricing",
+    checked: "2026-11-16",
   },
 ];
 
 /** The offers still open on `today` (`YYYY-MM-DD`). */
-export const activeStudentOffers = (today: string, offers: readonly StudentOffer[] = STUDENT_OFFERS) => offers.filter((o) => !o.deadline || o.deadline >= today);
+export const activeStudentOffers = (today: string, offers: readonly StudentOffer[] = STUDENT_OFFERS) =>
+  offers.filter((o) => !o.deadline || o.deadline >= today);
 
 /** What the student keeps over the offer. */
 export const studentSavingUsd = (o: StudentOffer) => +((o.regularFeeUsd - o.studentFeeUsd) * o.months).toFixed(2);
 /** How many times the plan's API value per dollar a student gets; absent when free. */
-export const studentValueMultiple = (o: StudentOffer) => o.studentFeeUsd > 0 ? +(o.regularFeeUsd / o.studentFeeUsd).toFixed(1) : undefined;
+export const studentValueMultiple = (o: StudentOffer) =>
+  o.studentFeeUsd > 0 ? +(o.regularFeeUsd / o.studentFeeUsd).toFixed(1) : undefined;
 /** Today as `YYYY-MM-DD` in UTC. */
 export const todayIso = () => new Date().toISOString().slice(0, 10);

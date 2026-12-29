@@ -9,7 +9,8 @@ vi.mock("./runtime-files", () => ({ readRuntimeFile: (file: string) => readFile(
 
 it("renders the same vendored fonts and pixels with WASM and native resvg", async () => {
   const { rasterize } = await import("./rasterize-cloudflare");
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"><text x="60" y="90" font-family="Inter" font-size="32">Priors 123.4</text><text x="60" y="150" font-family="Newsreader" font-size="40">Model ranking</text></svg>';
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"><text x="60" y="90" font-family="Inter" font-size="32">Priors 123.4</text><text x="60" y="150" font-family="Newsreader" font-size="40">Model ranking</text></svg>';
   const [expected, result] = await Promise.all([native(svg, "white"), rasterize(svg, "white")]);
   expect(result.equals(expected)).toBe(true);
   expect(result.readUInt32BE(16)).toBe(2400);

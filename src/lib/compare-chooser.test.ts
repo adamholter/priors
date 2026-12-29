@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import type { CompareOption } from "@/lib/model-view";
 import { bestOf, searchOptions, sortOptions } from "./compare-chooser";
 
-const o = (id: string, rest: Partial<CompareOption> = {}): CompareOption => ({ id, name: id, labId: "lab", labName: "Lab", ...rest });
+const o = (id: string, rest: Partial<CompareOption> = {}): CompareOption => ({
+  id,
+  name: id,
+  labId: "lab",
+  labName: "Lab",
+  ...rest,
+});
 
 describe("ordering", () => {
   it("sorts a column both ways and leaves missing values last", () => {
@@ -17,7 +23,12 @@ describe("ordering", () => {
 describe("the best number of each column", () => {
   const anchor = o("me", { score: 60, cost: 1, tpt: 600 });
   it("marks one model per column and only for a clear win", () => {
-    const list = [o("a", { score: 61, cost: 0.9, tpt: 590 }), o("b", { score: 63, cost: 0.5, tpt: 300 }), o("c", { score: 64, cost: 0.3, tpt: 200 }), o("d", { score: 70, cost: 2, tpt: 900 })];
+    const list = [
+      o("a", { score: 61, cost: 0.9, tpt: 590 }),
+      o("b", { score: 63, cost: 0.5, tpt: 300 }),
+      o("c", { score: 64, cost: 0.3, tpt: 200 }),
+      o("d", { score: 70, cost: 2, tpt: 900 }),
+    ];
     expect(bestOf(list, anchor)).toEqual({ score: "d", cost: "c", tpt: "c" });
   });
   it("marks nothing for near ties, missing numbers or no model to keep", () => {
@@ -28,7 +39,12 @@ describe("the best number of each column", () => {
 });
 
 describe("search", () => {
-  const list = [o("gpt-6.2-astra", { name: "GPT-6.2 Astra", labName: "OpenAI", rank: 2 }), o("gpt-6.2-sol", { name: "GPT-6.2 Sol", labName: "OpenAI", rank: 6 }), o("gem", { name: "Gemini 4 Neon", labName: "Google", rank: 3 }), o("mix", { name: "Mixtral 8x22B Instruct", labName: "Mistral", aka: ["mixtral"] })];
+  const list = [
+    o("gpt-6.2-astra", { name: "GPT-6.2 Astra", labName: "OpenAI", rank: 2 }),
+    o("gpt-6.2-sol", { name: "GPT-6.2 Sol", labName: "OpenAI", rank: 6 }),
+    o("gem", { name: "Gemini 4 Neon", labName: "Google", rank: 3 }),
+    o("mix", { name: "Mixtral 8x22B Instruct", labName: "Mistral", aka: ["mixtral"] }),
+  ];
   it("needs every typed word to start a word of the name or lab", () => {
     expect(searchOptions(list, "gem neon").map((x) => x.id)).toEqual(["gem"]);
     expect(searchOptions(list, "openai").map((x) => x.id)).toEqual(["gpt-6.2-astra", "gpt-6.2-sol"]);

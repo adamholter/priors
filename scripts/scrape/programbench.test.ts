@@ -15,7 +15,8 @@ const catalog = gunzipSync(fixture("programbench-model-catalog.js.gz")).toString
 function context(files: { module?: string; catalog?: string } = {}) {
   const calls: string[] = [];
   const ctx: ScrapeContext = {
-    now: "2026-09-23T00:00:00.000Z", log: () => undefined,
+    now: "2026-09-23T00:00:00.000Z",
+    log: () => undefined,
     fetchText: async (url) => {
       calls.push(url);
       if (url === source.url) return page;
@@ -25,8 +26,12 @@ function context(files: { module?: string; catalog?: string } = {}) {
       if (url.endsWith("constants.gpz99pa7.js")) return files.catalog ?? catalog;
       throw new Error("unexpected fetch " + url);
     },
-    fetchJson: async () => { throw new Error("fetchJson should not be used"); },
-    withPage: async () => { throw new Error("withPage should not be used"); },
+    fetchJson: async () => {
+      throw new Error("fetchJson should not be used");
+    },
+    withPage: async () => {
+      throw new Error("withPage should not be used");
+    },
   };
   return { ctx, calls };
 }
@@ -35,8 +40,10 @@ describe("VALS AI ProgramBench source", () => {
   it("reads the bundle when its strings are template literals", async () => {
     const backticked = (js: string) => js.replace(/label:"((?:[^"\\\\`$]|\\\\.)*)"/g, "label:`$1`");
     const analysisModule = moduleText.replace(/["'](\/_astro\/[^"']*results_analysis[^"']*\.json)["']/, "`$1`");
-    expect(analysisModule).not.toBe(moduleText); expect(backticked(catalog)).not.toBe(catalog);
-    const plain = await source.scrape(context().ctx), result = await source.scrape(context({ module: analysisModule, catalog: backticked(catalog) }).ctx);
+    expect(analysisModule).not.toBe(moduleText);
+    expect(backticked(catalog)).not.toBe(catalog);
+    const plain = await source.scrape(context().ctx),
+      result = await source.scrape(context({ module: analysisModule, catalog: backticked(catalog) }).ctx);
     expect(result.rows.map((r) => [r.modelLabel, r.value])).toEqual(plain.rows.map((r) => [r.modelLabel, r.value]));
   });
 
@@ -45,7 +52,9 @@ describe("VALS AI ProgramBench source", () => {
     const result = await source.scrape(ctx);
     expect(calls).toHaveLength(5);
     expect(result.benchmarks.map((b) => b.id)).toEqual([
-      "vals-programbench-v1", "vals-programbench-v1-almost-resolved", "vals-programbench-v1-raw-pass-rate",
+      "vals-programbench-v1",
+      "vals-programbench-v1-almost-resolved",
+      "vals-programbench-v1-raw-pass-rate",
     ]);
     expect(result.benchmarks[0].lastUpdated).toBe("2026-09-22");
     expect(result.benchmarks[0].defaultWeight).toBeGreaterThan(0);
@@ -54,7 +63,10 @@ describe("VALS AI ProgramBench source", () => {
     expect(new Set(result.rows.map((row) => row.sourceModelId)).size).toBe(51);
     expect(result.rows.every((row) => typeof row.modelLabel === "string" && row.modelLabel.length > 0)).toBe(true);
     expect(Object.keys(result.raw)).toEqual([
-      "page.html", "analysis-component.js", "task-analysis.json", "model-catalog-module.js",
+      "page.html",
+      "analysis-component.js",
+      "task-analysis.json",
+      "model-catalog-module.js",
     ]);
     expect(result.raw["page.html"]).toBe(page);
     expect(result.raw["task-analysis.json"]).toBe(analysis);
@@ -75,18 +87,28 @@ describe("VALS AI ProgramBench source", () => {
     expect((opus[0].details?.sourceScore as Record<string, unknown>).tie_breaker_score).toBe(65.009);
     expect((opus[0].details?.sourceScore as Record<string, unknown>).stderr).toBe(2.753);
     expect((opus[0].details?.taskAnalysis as Record<string, unknown>).totalTasks).toBe(200);
-    expect(((opus[0].details?.taskAnalysis as Record<string, unknown>).taskScores as number[])).toHaveLength(200);
-    const zero = result.rows.find((row) => row.benchmarkId === "vals-programbench-v1" && row.sourceModelId === "alibaba/qwen3.6-plus");
+    expect((opus[0].details?.taskAnalysis as Record<string, unknown>).taskScores as number[]).toHaveLength(200);
+    const zero = result.rows.find(
+      (row) => row.benchmarkId === "vals-programbench-v1" && row.sourceModelId === "alibaba/qwen3.6-plus",
+    );
     expect(zero?.value).toBe(0);
   });
 
   it("rejects pages and task-analysis payloads that no longer align", async () => {
     const { ctx } = context();
-    const broken = { ...ctx, fetchText: async (url: string) => url === source.url ? "<html>no table</html>" : ctx.fetchText(url) };
+    const broken = {
+      ...ctx,
+      fetchText: async (url: string) => (url === source.url ? "<html>no table</html>" : ctx.fetchText(url)),
+    };
     await expect(source.scrape(broken)).rejects.toThrow(/embedded benchmark table payload not found/);
     const { ctx: bad } = context();
-    const mismatched = { ...bad, fetchText: async (url: string) =>
-      url.endsWith("results_analysis.D_JihatQ.json") ? "{\"models\":[],\"heatmap\":{\"taskOrder\":[],\"models\":[]}}" : bad.fetchText(url) };
+    const mismatched = {
+      ...bad,
+      fetchText: async (url: string) =>
+        url.endsWith("results_analysis.D_JihatQ.json")
+          ? '{"models":[],"heatmap":{"taskOrder":[],"models":[]}}'
+          : bad.fetchText(url),
+    };
     await expect(source.scrape(mismatched)).rejects.toThrow(/task-analysis counts do not match table/);
   });
 });

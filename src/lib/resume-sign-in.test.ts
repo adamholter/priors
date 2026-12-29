@@ -4,11 +4,15 @@ import { RESUME_TRIED, resumeHint, resumeTarget, resumeWhileSignedIn, signedOutM
 describe("resuming an expired sign-in", () => {
   it("remembers nothing without one", () => {
     expect(resumeHint([])).toBeNull();
-    expect(resumeHint([{ provider: "google", providerUserId: "1234", verification: { status: "unverified" } }])).toBeNull();
+    expect(
+      resumeHint([{ provider: "google", providerUserId: "1234", verification: { status: "unverified" } }]),
+    ).toBeNull();
     expect(resumeHint([{ provider: "github", providerUserId: "9", verification: { status: "verified" } }])).toBeNull();
   });
   it("only resumes from a stored Google id", () => {
-    expect(resumeTarget(resumeHint([{ provider: "google", providerUserId: "1234", verification: { status: "verified" } }]))).toBe("1234");
+    expect(
+      resumeTarget(resumeHint([{ provider: "google", providerUserId: "1234", verification: { status: "verified" } }])),
+    ).toBe("1234");
     expect(resumeTarget(null)).toBeNull();
     expect(resumeTarget(RESUME_TRIED)).toBeNull();
     expect(resumeTarget("google:")).toBeNull();

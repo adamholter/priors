@@ -2,11 +2,20 @@ import { describe, expect, it } from "vitest";
 import { applyOpenWeights } from "./open-weights";
 import type { Snapshot } from "./types";
 
-const snapshot = (id: string, parameters: number, active: number) => ({
-  models: [{ id, name: id, labId: "other", kind: "llm", reasoning: true, aliases: [] }],
-  variants: [{ id: `${id}@high`, modelId: id, effort: "high", sourceModel: { id, slug: id, name: id, url: "", metadata: { parameters, activeParams: active } } }],
-}) as unknown as Snapshot;
-const model = (id: string, parameters: number, active: number) => applyOpenWeights(snapshot(id, parameters, active), new Map()).models[0];
+const snapshot = (id: string, parameters: number, active: number) =>
+  ({
+    models: [{ id, name: id, labId: "other", kind: "llm", reasoning: true, aliases: [] }],
+    variants: [
+      {
+        id: `${id}@high`,
+        modelId: id,
+        effort: "high",
+        sourceModel: { id, slug: id, name: id, url: "", metadata: { parameters, activeParams: active } },
+      },
+    ],
+  }) as unknown as Snapshot;
+const model = (id: string, parameters: number, active: number) =>
+  applyOpenWeights(snapshot(id, parameters, active), new Map()).models[0];
 
 describe("parameter counts", () => {
   it("use the lab's stated total over the safetensors count, and say so", () => {

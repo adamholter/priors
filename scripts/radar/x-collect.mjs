@@ -10,14 +10,25 @@ const [scrollsArg, ...handles] = process.argv.slice(2);
 const scrolls = Number(scrollsArg) || 3;
 
 /** Every article on the page now, read in the browser. Links keep the t.co href and the text X shows for it. */
-const readArticles = () => [...document.querySelectorAll("article")].map((a) => {
-  const time = a.querySelector("time");
-  const status = time?.closest("a")?.getAttribute("href") ?? "";
-  const text = [...a.querySelectorAll('[data-testid="tweetText"]')].map((t) => t.innerText).join("\n\n");
-  const links = [...a.querySelectorAll('a[href^="https://t.co/"]')].map((l) => ({ href: l.href, text: (l.innerText || l.getAttribute("aria-label") || "").trim() }));
-  const social = a.querySelector('[data-testid="socialContext"]')?.innerText ?? "";
-  return { status, time: time?.getAttribute("datetime") ?? "", text, links, social, images: a.querySelectorAll('[data-testid="tweetPhoto"]').length };
-});
+const readArticles = () =>
+  [...document.querySelectorAll("article")].map((a) => {
+    const time = a.querySelector("time");
+    const status = time?.closest("a")?.getAttribute("href") ?? "";
+    const text = [...a.querySelectorAll('[data-testid="tweetText"]')].map((t) => t.innerText).join("\n\n");
+    const links = [...a.querySelectorAll('a[href^="https://t.co/"]')].map((l) => ({
+      href: l.href,
+      text: (l.innerText || l.getAttribute("aria-label") || "").trim(),
+    }));
+    const social = a.querySelector('[data-testid="socialContext"]')?.innerText ?? "";
+    return {
+      status,
+      time: time?.getAttribute("datetime") ?? "",
+      text,
+      links,
+      social,
+      images: a.querySelectorAll('[data-testid="tweetPhoto"]').length,
+    };
+  });
 
 const browser = await chromium.connectOverCDP("http://localhost:9333");
 const page = await browser.contexts()[0].newPage();
@@ -31,7 +42,10 @@ try {
       await page.waitForTimeout(2500);
       for (let i = 0; i <= scrolls; i++) {
         for (const a of await page.evaluate(readArticles)) if (a.status && !seen.has(a.status)) seen.set(a.status, a);
-        if (i < scrolls) { await page.mouse.wheel(0, 2500); await page.waitForTimeout(1500); }
+        if (i < scrolls) {
+          await page.mouse.wheel(0, 2500);
+          await page.waitForTimeout(1500);
+        }
       }
     } catch (e) {
       // An empty, moved or missing account never shows an article: say which, so the account list can be fixed.

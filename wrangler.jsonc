@@ -10,10 +10,10 @@
     "binding": "ASSETS",
     "html_handling": "none",
     "not_found_handling": "none",
-    "run_worker_first": ["/intro/*"]
+    "run_worker_first": ["/intro/*"],
   },
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "priors" }],
   "vars": { "PRIORS_CLOUDFLARE": "1", "NEXT_PUBLIC_SITE_URL": "https://mypriors.com" },
   "limits": { "cpu_ms": 30000 },
-  "observability": { "enabled": true, "head_sampling_rate": 0.01 }
+  "observability": { "enabled": true, "head_sampling_rate": 0.01 },
 }

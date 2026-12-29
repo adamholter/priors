@@ -5,8 +5,22 @@ import { modelLine, supersededModelIds } from "./superseded";
 import type { RankedVariant } from "./index";
 import { FINISHED_DAY } from "@/data/finished-day";
 
-const row = (name: string, score: number, costUsd: number | undefined, onFrontier = false, labId = "lab", releaseDate?: string, effort = "high"): RankedVariant =>
-  ({ model: { id: `${labId}-${name}`, name, labId, releaseDate }, variant: { id: `${name}@${effort}`, effort }, score, costUsd, onFrontier }) as unknown as RankedVariant;
+const row = (
+  name: string,
+  score: number,
+  costUsd: number | undefined,
+  onFrontier = false,
+  labId = "lab",
+  releaseDate?: string,
+  effort = "high",
+): RankedVariant =>
+  ({
+    model: { id: `${labId}-${name}`, name, labId, releaseDate },
+    variant: { id: `${name}@${effort}`, effort },
+    score,
+    costUsd,
+    onFrontier,
+  }) as unknown as RankedVariant;
 const id = (name: string, labId = "lab") => `${labId}-${name}`;
 
 describe("modelLine", () => {
@@ -27,12 +41,20 @@ describe("supersededModelIds", () => {
     expect([...supersededModelIds(ranked)]).toEqual([id("GPT-6 Sol")]);
   });
   it("keeps an older model when its variant is on the frontier at any effort", () => {
-    const ranked = [row("GPT-6.1 Sol", 60, 2, true), row("GPT-6 Sol", 40, 3, false, "lab", undefined, "low"), row("GPT-6 Sol", 52, 0.5, true, "lab", undefined, "max")];
+    const ranked = [
+      row("GPT-6.1 Sol", 60, 2, true),
+      row("GPT-6 Sol", 40, 3, false, "lab", undefined, "low"),
+      row("GPT-6 Sol", 52, 0.5, true, "lab", undefined, "max"),
+    ];
     expect(supersededModelIds(ranked).size).toBe(0);
   });
   it("judges a model with no measured cost by score alone: it goes only when a newer version scores at least as well", () => {
-    expect([...supersededModelIds([row("GPT-6.1 Sol", 60, 1, true), row("GPT-6 Sol", 55, undefined)])]).toEqual([id("GPT-6 Sol")]);
-    expect([...supersededModelIds([row("GPT-6.1 Sol", 60, undefined), row("GPT-6 Sol", 55, undefined)])]).toEqual([id("GPT-6 Sol")]);
+    expect([...supersededModelIds([row("GPT-6.1 Sol", 60, 1, true), row("GPT-6 Sol", 55, undefined)])]).toEqual([
+      id("GPT-6 Sol"),
+    ]);
+    expect([...supersededModelIds([row("GPT-6.1 Sol", 60, undefined), row("GPT-6 Sol", 55, undefined)])]).toEqual([
+      id("GPT-6 Sol"),
+    ]);
     expect(supersededModelIds([row("GPT-6.1 Sol", 50, 1, true), row("GPT-6 Sol", 55, undefined)]).size).toBe(0);
   });
   it("leaves different lines and labs alone", () => {
@@ -50,10 +72,21 @@ describe("supersededModelIds", () => {
 });
 
 describe("filterEfforts", () => {
-  const rows = ["none", "minimal", "low", "medium", "high", "xhigh", "max", "persistent", "default"].map((e) => row("M", 1, 1, false, "l", undefined, e));
+  const rows = ["none", "minimal", "low", "medium", "high", "xhigh", "max", "persistent", "default"].map((e) =>
+    row("M", 1, 1, false, "l", undefined, e),
+  );
   const efforts = (list: RankedVariant[]) => list.map((r) => r.variant.effort);
   it("leaves out none by default and always keeps default", () => {
-    expect(efforts(filterEfforts(rows))).toEqual(["minimal", "low", "medium", "high", "xhigh", "max", "persistent", "default"]);
+    expect(efforts(filterEfforts(rows))).toEqual([
+      "minimal",
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max",
+      "persistent",
+      "default",
+    ]);
   });
   it("shows exactly the chosen efforts, minimal following low", () => {
     expect(efforts(filterEfforts(rows, ["none", "low"]))).toEqual(["none", "minimal", "low", "default"]);
@@ -85,13 +118,33 @@ describe("the default view on the real snapshot", () => {
 });
 
 describe("rankingRows", () => {
-  const rows = [row("A", 90, 1, false, "l", undefined, "high"), row("A", 80, 1, false, "l", undefined, "low"), row("B", 70, 1, false, "l", undefined, "none"), row("B", 60, 1, false, "l", undefined, "default")];
-  const config = (extra: Partial<IndexConfig>) => ({ id: "x", name: "x", weights: {}, required: [], cutoff: 5, estimateMissing: true, variants: "all", ...extra }) as IndexConfig;
+  const rows = [
+    row("A", 90, 1, false, "l", undefined, "high"),
+    row("A", 80, 1, false, "l", undefined, "low"),
+    row("B", 70, 1, false, "l", undefined, "none"),
+    row("B", 60, 1, false, "l", undefined, "default"),
+  ];
+  const config = (extra: Partial<IndexConfig>) =>
+    ({
+      id: "x",
+      name: "x",
+      weights: {},
+      required: [],
+      cutoff: 5,
+      estimateMissing: true,
+      variants: "all",
+      ...extra,
+    }) as IndexConfig;
   it("shows each model's best effort, none included, until efforts are chosen", () => {
     expect(rankingRows(rows, config({})).map((r) => r.variant.id)).toEqual(["A@high", "B@none"]);
   });
   it("limits the list to the chosen efforts, then picks the best of what is left", () => {
-    expect(rankingRows(rows, config({ rankingEfforts: ["low"] })).map((r) => r.variant.id)).toEqual(["A@low", "B@default"]);
-    expect(rankingRows(rows, config({ rankingEfforts: ["low"], rankingVariants: "all" })).map((r) => r.variant.id)).toEqual(["A@low", "B@default"]);
+    expect(rankingRows(rows, config({ rankingEfforts: ["low"] })).map((r) => r.variant.id)).toEqual([
+      "A@low",
+      "B@default",
+    ]);
+    expect(
+      rankingRows(rows, config({ rankingEfforts: ["low"], rankingVariants: "all" })).map((r) => r.variant.id),
+    ).toEqual(["A@low", "B@default"]);
   });
 });
