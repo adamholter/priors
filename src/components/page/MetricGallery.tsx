@@ -401,6 +401,7 @@ export function GalleryChart({
         cm?: string | null;
         cs?: string | null;
         labelScale?: number;
+        allModels?: boolean;
         formula?: ReturnType<typeof linkedFormula>;
       };
     const url = new URL(window.location.href);
@@ -411,6 +412,7 @@ export function GalleryChart({
           cm: url.searchParams.get("cm"),
           cs: url.searchParams.get("cs"),
           labelScale: linkedLabelScale(url.searchParams),
+          allModels: url.searchParams.get("cf") === "all",
           formula: linkedFormula(url.searchParams),
         }
       : { linked: false };
@@ -424,6 +426,7 @@ export function GalleryChart({
       {
         ...savedView,
         ...linked.formula,
+        ...(linked.allModels ? { allModels: true } : {}),
         ...(linked.labelScale != null ? { labelScale: linked.labelScale } : {}),
         kind: kind === "bars" && (linked.formula || base?.scale !== "time") ? "bars" : "scatter",
         kindChosen: true,
@@ -462,6 +465,7 @@ export function GalleryChart({
     defaultKind,
     formula.defaultScale,
     view.scale,
+    formula.link.fx,
     formula.link.cf,
     formula.link.cb,
   ]);

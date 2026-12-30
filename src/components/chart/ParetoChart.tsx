@@ -58,9 +58,11 @@ export function ParetoChart({
 }) {
   const [linkedKind, setLinkedKind] = useState<"bars" | "scatter">();
   // Read once: the effect below that mirrors the formula into the URL would otherwise erase a linked one before a remount reads it.
-  const [linkedCustom] = useState(() =>
-    typeof window === "undefined" ? undefined : linkedFormula(new URL(window.location.href).searchParams),
-  );
+  const [linkedCustom] = useState(() => {
+    if (typeof window === "undefined") return;
+    const params = new URL(window.location.href).searchParams;
+    return { ...linkedFormula(params), ...(params.get("cf") === "all" ? { allModels: true } : {}) };
+  });
   useEffect(() => {
     if (!anchor) return;
     const url = new URL(window.location.href);
@@ -172,7 +174,7 @@ export function ParetoChart({
       else url.searchParams.delete(key);
     }
     window.history.replaceState(null, "", url.toString());
-  }, [anchor, bars, view.scale, formula.link.cf, formula.link.cb]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [anchor, bars, view.scale, formula.link.fx, formula.link.cf, formula.link.cb]); // eslint-disable-line react-hooks/exhaustive-deps
   // How to read the chart sits behind the info icon with the method, so the chart itself carries no caption.
   const tierLegend = speedTierLegend(
     pts.map((p) => p.r),
