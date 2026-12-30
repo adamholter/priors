@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { benchmarkStats } from "../lib/benchmark-leaders";
 import type { Benchmark, Snapshot } from "../data/types";
+import { BENCHMARK_FACTS } from "../data/benchmark-facts";
 import { sizeOf } from "../data/benchmark-size";
 import {
   benchmarkQuality,
@@ -255,9 +256,24 @@ describe("benchmarkQuality", () => {
     expect(Math.abs(q.factors.reduce((sum, f) => sum + f.points, 0) + 15 - q.score)).toBeLessThan(1.5);
   });
 
+  it("keeps clipped sentences and research annotations out of test-set explanations", () => {
+    const unfinished =
+      /\.\.\.$|(?:changed|corrected) from (?:unknown|public|partial|private)|fetched copy|cached page|arena rule applied/i;
+    expect(Object.keys(BENCHMARK_FACTS).filter((id) => unfinished.test(BENCHMARK_FACTS[id].testNote ?? ""))).toEqual(
+      [],
+    );
+  });
+
   it("docks a public test set against a private one, and less when its questions are replaced on a schedule", () => {
     // Facts come from src/data/benchmark-facts.ts: Terminal-Bench 4 is public, CritPt v2 private, AA-Omniscience partly private.
-    const ids = ["aa-terminalbench-v4-0", "aa-critpt-v2", "aa-omniscience", "no-facts-yet"];
+    const ids = [
+      "aa-terminalbench-v4-0",
+      "aa-critpt-v2",
+      "aa-omniscience",
+      "penaltybench",
+      "hearingbench",
+      "no-facts-yet",
+    ];
     const result = benchmarkQuality(
       snapshot(
         ids.map((id) => benchmark(id)),
@@ -274,6 +290,8 @@ describe("benchmarkQuality", () => {
     expect(part("aa-terminalbench-v4-0")).toMatchObject({ testSet: "public", testSetScore: TEST_SET_SCORE.public });
     expect(part("aa-critpt-v2")).toMatchObject({ testSet: "private", testSetScore: TEST_SET_SCORE.private });
     expect(part("aa-omniscience")).toMatchObject({ testSet: "partial", testSetScore: TEST_SET_SCORE.partial });
+    expect(part("penaltybench")).toMatchObject({ testSet: "public", testSetScore: TEST_SET_SCORE.public });
+    expect(part("hearingbench")).toMatchObject({ testSet: "partial", testSetScore: TEST_SET_SCORE.partial });
     expect(part("no-facts-yet")).toMatchObject({ testSet: "unknown", testSetScore: TEST_SET_SCORE.unknown });
     expect(
       part("aa-critpt-v2").factors.find((f) => f.id === "testSet")!.points -

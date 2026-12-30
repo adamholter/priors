@@ -401,6 +401,271 @@ const RESEARCHED: Record<string, BenchmarkFacts> = {
 
 /** Hand corrections, which win over the researched table. */
 const OVERRIDES: Record<string, BenchmarkFacts> = {
+  // Shorten the original research notes for the test-set explanation. Where the publisher has since released data, update the classification too.
+  "aa-cybergym-e2e-refusal-rate": {
+    testNote: "All 920 CyberGym-E2E tasks are available on Hugging Face after you accept the dataset terms.",
+  },
+  "aa-enterprise-ops-gym-aa": {
+    testNote: "Artificial Analysis publishes examples and keeps part of its EnterpriseOps-Gym evaluation private.",
+  },
+  "aa-gdpval-aa": {
+    testNote: "OpenAI publishes the same 220 tasks and reference files in the gold subset of GDPval on Hugging Face.",
+  },
+  "aa-intelligence-index-v5.0": {
+    testUrl: "https://artificialanalysis.ai/articles/artificial-analysis-intelligence-index-v5/",
+    testNote: "Artificial Analysis says 60% of v5 uses private test sets or held-out answers.",
+  },
+  "aa-mlcr-aa": {
+    testNote:
+      "Artificial Analysis scores 60 private questions from the two hardest tiers, separate from the public Wisedocs dataset.",
+  },
+  "aa-omniscience": { testNote: "Artificial Analysis released a representative sample of 10% of the 6,000 questions." },
+  "aa-omniscience-v1-1": {
+    testNote:
+      "Artificial Analysis publishes a subset of the 3,000 questions on Hugging Face and reports separate public and private scores.",
+  },
+  "aa-scicode": { testNote: "SciCode publishes the problems, reference solutions, test cases and numerical results." },
+  "aa-terminalbench-v2-1": { testNote: "Version 2.1 updates the same 89 tasks published with Terminal-Bench 2.0." },
+  "arc-agi-3": {
+    testNote:
+      "Players can access the public games with a free API key, but the semi-private and private sets stay hidden.",
+  },
+  "arena-document": {
+    testUrl: "https://arena.ai/how-it-works",
+    testNote:
+      "Arena collects blind votes on pairs of responses to user prompts, so there is no fixed question set to download.",
+  },
+  "arena-search": {
+    testUrl: "https://arena.ai/how-it-works",
+    testNote:
+      "Arena collects blind votes on pairs of responses to user prompts, so there is no fixed question set to download.",
+  },
+  "arena-text": {
+    testUrl: "https://arena.ai/how-it-works",
+    testNote:
+      "Arena collects blind votes on pairs of responses to user prompts, so there is no fixed question set to download.",
+  },
+  "arena-vision": {
+    testUrl: "https://arena.ai/how-it-works",
+    testNote:
+      "Arena collects blind votes on pairs of responses to user prompts, so there is no fixed question set to download.",
+  },
+  babyvision: { testNote: "The BabyVision repository includes the evaluation data and grader code." },
+  "babyvision-tools": { testNote: "The BabyVision repository includes the evaluation data and grader code." },
+  "bg-cadbench": {
+    testNote:
+      "CADBench publishes 43 of 105 tasks with their Fusion references and withholds the verifiers and sandbox.",
+  },
+  "bg-complex-constraints": {
+    testNote: "Surge publishes two of the 75 prompts on Hugging Face and handles requests for the full evaluation.",
+  },
+  "bg-eqbench": {
+    testNote: "The EQ-Bench 3 repository includes scenario prompts, the rubric, judge prompts and results.",
+  },
+  "bg-frontierml": {
+    testNote:
+      "FrontierML publishes all 21 task specifications, evaluation code and examples, with a separate held-out set for scoring.",
+  },
+  "bg-gamedevbench": {
+    testNote: "The GameDevBench repository includes all 333 tasks as zip files, validation scripts and results.",
+  },
+  "bg-gdp-xlsx": {
+    testNote: "Only evaluation partners can access the full set of 70 tasks, but anyone can download three samples.",
+  },
+  "bg-handbook": { testNote: "Surge publishes three sample tasks and asks researchers to request the full set." },
+  "bg-hellaswag": {
+    testNote: "HellaSwag publishes validation labels and closed submissions to its test leaderboard in November 2024.",
+  },
+  "bg-helm-lite": {
+    testNote: "HELM Lite uses public datasets and publishes its evaluation code and model predictions.",
+  },
+  "bg-humaneval": { testNote: "OpenAI publishes HumanEval's 164 programming problems on GitHub." },
+  "bg-matharena": {
+    testNote: "MathArena publishes its problem sets on Hugging Face but withholds answers to Project Euler problems.",
+  },
+  "bg-perception-bench": { testNote: "Moonshot links the PerceptionBench dataset and evaluation code on GitHub." },
+  "bh-apprenticebench-api": {
+    testNote:
+      "The public runner omits the Odoo environment, ordered invoices, mentor simulation and grader, which require access from NeoCognition.",
+  },
+  "bh-apprenticebench-cua": {
+    testNote:
+      "The public runner omits the Odoo environment, ordered invoices, mentor simulation and grader, which require access from NeoCognition.",
+  },
+  "bh-bu-bench-v1": {
+    testNote:
+      "The public runner reads 100 tasks from an encrypted file in the repository that keeps their text out of web crawlers.",
+  },
+  "bh-livebench-2026-06-25": {
+    testNote: "LiveBench publishes questions, model answers and judgments for earlier releases on Hugging Face.",
+  },
+  "bh-long-horizon-terminal-bench-1.0": {
+    testNote: "The repository includes instructions, environments, solutions and tests for all 46 tasks.",
+  },
+  "bh-matharena-arxivmath-2026-08": {
+    testNote: "MathArena publishes all 57 August questions and their answers on Hugging Face after the evaluation.",
+  },
+  "bh-matharena-brokenarxiv-2026-06": {
+    testNote:
+      "The June dataset on Hugging Face includes 54 false statements and the original statements the judge uses.",
+  },
+  "bh-matharena-brokenarxiv-2026-08": {
+    testNote:
+      "The August dataset on Hugging Face includes 56 false statements and the original statements the judge uses.",
+  },
+  "bh-mls-bench-lite-30-tasks": {
+    testNote: "The 30 Lite tasks come from the 140 tasks with executable evaluation specifications on Hugging Face.",
+  },
+  "bh-researchclawbench-40-tasks": {
+    testNote:
+      "ResearchClawBench publishes each task's data, target paper and weighted grading checklist on Hugging Face.",
+  },
+  "bh-swe-bench-pro-public": {
+    testNote: "The public leaderboard covers 731 tasks, with another 276 on private codebases and 858 held out.",
+  },
+  chartography: { testNote: "The authors released all 100 tasks with images, metadata and evaluation code." },
+  "chess-llm-benchmark": {
+    testNote: "Models play live games against engines and other models, and the site publishes replays of saved games.",
+  },
+  "deepswe-1.1": {
+    testNote: "The GitHub repository includes instructions, tests, graders and reference solutions for all 113 tasks.",
+  },
+  "dronebench-v1": {
+    testNote: "DroneBench describes the tasks but withholds the 39 waypoints for Reconstruct and the Detect test set.",
+  },
+  "dubesor-chess-puzzles": { testNote: "Lichess publishes the puzzle database and ratings used for Puzzle Elo." },
+  "duellab-gamebench2": {
+    testNote: "DuelLab publishes the game data and derived chart data for games including Go, Chess and Shogi.",
+  },
+  enigmaeval: { testNote: "Scale released 1,161 puzzles, 23 fewer than the 1,184 in the original evaluation." },
+  "epoch-chess-puzzles": {
+    testNote: "Epoch publishes the 100 positions and best moves alongside the puzzle generator and evaluation code.",
+  },
+  "epoch-ebr-bench": {
+    testNote: "Epoch publishes charts of the results but withholds the Earthborne Rangers game content.",
+  },
+  "epoch-eci": {
+    testNote: "Epoch publishes the index code and model scores, but some underlying benchmarks use private questions.",
+  },
+  "epoch-gpqa-diamond": {
+    testNote: "The GPQA repository publishes all 198 Diamond questions and gives the archive password in its README.",
+  },
+  "epoch-mirrorcode": {
+    testNote: "Epoch publishes 22 of 25 target programs and holds back about 34% of end-to-end tests.",
+  },
+  "epoch-oeis-open": { testNote: "Epoch publishes 492 conjectures in Lean along with the evaluation code." },
+  "epoch-oeis-open-lite": {
+    testNote: "Lite uses 100 randomly selected conjectures from the public OEIS Open dataset.",
+  },
+  "epoch-otis-mock-aime": {
+    testNote: "Evan Chen publishes the 45 problems and solutions for the 2024 and two 2025 OTIS Mock AIME exams.",
+  },
+  "exploitbench-v0.1": { testNote: "ExploitBench publishes its evaluation environments and run transcripts." },
+  "frontierswe-v1": {
+    testUrl: "https://www.frontierswe.com/v1",
+    testNote: "FrontierSWE scores some tasks on hidden workloads and reports the fraction that each model passes.",
+  },
+  "frontierswe-v2": {
+    testNote: "All 34 task folders are public, but some evaluations use hidden inputs such as held-out spectra.",
+  },
+  gdpx: { testNote: "GDPx publishes sample tasks and keeps most of the evaluation private." },
+  "hle-text-only": {
+    testNote: "The leaderboard reports scores on the public text questions and excludes the separate private set.",
+  },
+  "honeybench-v0.2": {
+    testNote: "HoneyBench publishes examples and general task descriptions but keeps the full set private.",
+  },
+  "honeybench-v0.2.2": {
+    testNote: "HoneyBench publishes examples and general task descriptions but keeps the full set private.",
+  },
+  "humanitys-sixth-sense": {
+    grading: "llm-judge",
+    testNote: "Scale publishes 522 samples on Hugging Face and links the evaluation code.",
+  },
+  "julius-deepfinance": { testNote: "Julius shares an interactive sample task from its 21-task evaluation." },
+  "kernelbench-com-cuda": {
+    testNote:
+      "KernelBench publishes the problem definitions and evaluation code, with hard problems and run transcripts on Hugging Face.",
+  },
+  "kernelbench-com-hard": {
+    testNote:
+      "KernelBench publishes the problem definitions and evaluation code, with hard problems and run transcripts on Hugging Face.",
+  },
+  "nl2repo-bench": {
+    testNote:
+      "The repository includes test files and workspaces, and scoring uses the original projects' pytest suites.",
+  },
+  openttd: {
+    testNote:
+      "Every model plays the same map with identical instructions, and the results page offers game data as JSON.",
+  },
+  "osworld-2": { testNote: "The official task classes and assets require approval on Hugging Face." },
+  "osworld-verified": {
+    testNote: "OSWorld links its public evaluation examples and code for the 361-task evaluation.",
+  },
+  penaltybench: {
+    test: "public",
+    testNote: "The authors publish all 101 clips with the penalty or no-penalty verdict used to score each one.",
+  },
+  "posttrainbench-v1.1": {
+    testNote: "PostTrainBench publishes its code and evaluates models on seven public benchmarks.",
+  },
+  simplebench: { testNote: "The repository includes a public subset of questions and the script to run them." },
+  "simpleqa-verified": { testNote: "The paper links the dataset, evaluation code and leaderboard on Kaggle." },
+  "terminalbench-2.1": {
+    testNote: "The Harbor registry publishes the Terminal-Bench 2.1 tasks and the command to run them.",
+  },
+  "terminalbench-4": { testNote: "Harbor Hub publishes the tasks, and each task's README records what changed." },
+  "terminalbench-4.1": { testNote: "Harbor hosts the same 66 tasks as version 4.0, with revisions to every task." },
+  "vals-biomysterybench": { testNote: "Vals lists the BioMysteryBench dataset as public." },
+  "vals-code-migration": { testNote: "Vals lists the Code Migration dataset as private." },
+  "vals-code-migration-v1.1": {
+    testNote:
+      "Vals lists the original Code Migration dataset as private and does not specify a separate public release for v1.1.",
+  },
+  "vals-cua-bench": { testNote: "Vals says it holds back half of the set." },
+  "vals-cyberbench-v1.1": { testNote: "Vals lists the CyberBench v1.1 dataset as private." },
+  "vals-excel-modeling": { testNote: "Vals uses a proprietary dataset for the Excel Modeling Benchmark." },
+  "vals-excel-modeling-v1.1": { testNote: "Vals uses a proprietary dataset for the Excel Modeling Benchmark." },
+  "vals-finance-agent-v2": {
+    grading: "llm-judge",
+    testNote:
+      "The original Finance Agent paper describes public validation samples and private tests, without giving the split for v2.",
+  },
+  "vals-finance-agent-v2.1": {
+    testNote: "Vals describes Finance Agent as proprietary without giving a separate breakdown for v2.1.",
+  },
+  "vals-financial-coaching": {
+    testNote: "Vals shows two example scenarios from its private Financial Coaching dataset.",
+  },
+  "vals-index-v2": {
+    testNote:
+      "The index combines public tasks such as Terminal-Bench 2.1 with private ones from Finance Agent and TaxEval.",
+  },
+  "vals-legal-research": {
+    testNote:
+      "The authors publish five sample questions and the evaluation code, holding back 200 validation and 208 test questions.",
+  },
+  "vals-medcode": { testNote: "Vals lists the MedCode dataset as private." },
+  "vals-medscribe": { testNote: "Vals lists the MedScribe dataset as private." },
+  "vals-mysterymechanism": { testNote: "Vals lists the Mystery Mechanism dataset as private." },
+  "vals-poker-agent": { testNote: "Models play live against each other without a published set of hands." },
+  "vals-programbench-v1": {
+    testNote: "Vals lists the dataset as public but does not publish the hidden behavior tests on the benchmark page.",
+  },
+  "vals-proofbench-v1.1": { testNote: "Both Vals and the FormalProofBench paper describe the benchmark as private." },
+  "vals-public-benefits-v1.1": { testNote: "Vals lists the Public Benefits Bench v1.1 dataset as private." },
+  "vals-rsi-index-v1.1": { testNote: "Vals describes the RSI dataset as proprietary." },
+  "vals-skillsbench": { testNote: "Vals uses the public SkillsBench task definitions and evaluation protocol." },
+  "vals-tax-agent": { testNote: "Vals describes the Tax Agent dataset as proprietary." },
+  "vals-tax-eval-v2": { testNote: "Vals lists the TaxEval v2 dataset as private." },
+  "vals-terminal-bench-2-1": { testNote: "Vals lists the Terminal-Bench 2.1 tasks as public." },
+  "vals-vcb-1-100": { testNote: "The authors hold back 50 app specifications for validation and 50 for testing." },
+  "voxelbench-text": {
+    testNote: "People vote on pairs of builds, and the Explore page shows the prompts and what each model built.",
+  },
+  "zerobench-main": { testNote: "ZeroBench publishes its main questions, subquestions and answers on Hugging Face." },
+
   // Added 2026-11-27 by hand: launched 2026-11-24 on Kaggle; 112 of the 544 prompts (28 of 136 families) are public under CC BY 4.0, the rest held back.
   hfe: {
     test: "partial",
@@ -534,7 +799,7 @@ const OVERRIDES: Record<string, BenchmarkFacts> = {
   },
   // Corrected 2026-11-21 by hand, from a sweep of every human-graded, mixed, voted and unresearched board against its own pages.
   // One person grades: the author (Prinzbench's README; LLM2014's README calls it a personal project with derivations checked) or one named judge.
-  prinzbench: { grading: "author-judge" },
+  prinzbench: { grading: "author-judge", testNote: "The author keeps the questions and answers private." },
   "llm2014-logic": { grading: "author-judge" },
   khalilbench: { grading: "author-judge", gradingNote: "Every verdict is given by hand by one person, @kamkmgamer." },
   // A model judge or jury does the grading; people only wrote tasks or rubrics.
@@ -549,11 +814,9 @@ const OVERRIDES: Record<string, BenchmarkFacts> = {
       "aa-personality-transparency",
       "aa-personality-warmth",
       "vals-web-search-index",
-      "vals-finance-agent-v2",
       "vals-case-law-v2",
       "vals-voice-code-bench",
       "swe-atlas-qna",
-      "humanitys-sixth-sense",
       "bh-japanese-rp-bench-tegnike-2",
     ].map((id) => [id, { grading: "llm-judge" } as BenchmarkFacts]),
   ),
@@ -591,6 +854,7 @@ const OVERRIDES: Record<string, BenchmarkFacts> = {
       "All scoring is automatic. Tifinagh answers must match an accepted spelling after normalization. A model judge checks nonempty English answers that miss an exact match and can award half credit.",
   },
   hearingbench: {
+    testNote: "The results show the answers for all 100 sounds, and the quiz includes 25 playable clips.",
     grading: "mixed",
     gradingNote: "Word and sentence clips are scored by rule; the other tiers are read and scored by Claude Opus 5.5.",
   },
