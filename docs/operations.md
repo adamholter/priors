@@ -131,6 +131,10 @@ The job pushes to `main` all day, so do feature work in a worktree and expect `m
 - **Notifications.** One per new benchmark item, and one per flagged name and id the first time (`named` in `seen.json`; a known one such as Kimi K3.1 Pro on `kimi-k3.1` does not repeat on every post). More than five in a pass collapse into one.
 - **Accounts.** An account that shows no posts is logged with the reason the profile gives ("Moved to @arena", "This account doesn't exist", "0 posts"). LMArena moved to `@arena` and Vals AI posts as `@ValsAI`.
 
+## Stale tabs
+
+A deploy removes the script files of the build before it, so a tab left open could fail on its next page. `src/lib/stale-chunk.ts` spots that error and reloads the page, at most once a minute.
+
 ## Requests
 
 Visitors report a bug or ask for a feature, a benchmark or anything else on `/request`, and can attach files. Each one is a row in the Convex table `requests` (shape in `convex/validators.ts`): `kind` (`bug`, `feature`, `benchmark`, `other`, or `claim` from `/benchmarks/claim` with its `benchmarkId`), `text` (up to 5,000 characters), optional `url`, `contact`, `context` (on a bug report, written by the form: browser, window size, light or dark, and the Priors page the sender came from) and `handle` (set by the server when the sender is signed in and has a page), `createdAt`, `status` (`new`, `seen` or `done`; starts `new`), and `client`, the sender's cooldown key, which no function returns.

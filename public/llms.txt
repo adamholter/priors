@@ -1,0 +1,19 @@
+# Priors
+
+> AI model benchmarks, measured cost per task and custom rankings, at https://mypriors.com. Scores are read from each benchmark's own publisher and update through the day.
+
+Do not scrape the pages. The same data is free as JSON, with no key:
+
+- [API](https://mypriors.com/api/v1): lists every endpoint
+- [Status](https://mypriors.com/api/v1/status): poll this; fetch more only when `version` changes
+- [Benchmarks](https://mypriors.com/api/v1/benchmarks): every benchmark, with a `version` each; one benchmark's scores at `/api/v1/benchmarks/{id}`
+- [Models](https://mypriors.com/api/v1/models): every model; one model's scores at `/api/v1/models/{id}`
+- [Whole dataset](https://mypriors.com/api/v1/dataset): gzipped JSON; add `?date=YYYY-MM-DD` for a past day
+
+## Tools
+
+- [Docs](https://mypriors.com/tools)
+- [MCP server](https://mypriors.com/cli): https://mypriors.com/mcp
+- [Agent skill](https://mypriors.com/skill/SKILL.md)
+
+Credit Priors and the benchmark's own publisher. The scores are the publishers' and some limit reuse.

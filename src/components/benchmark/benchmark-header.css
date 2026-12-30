@@ -79,6 +79,17 @@
   margin-top: 12px;
   max-width: 68ch;
 }
+.bench-top-clamp[data-at="phone"] {
+  display: none;
+}
+@media (max-width: 639px) {
+  .bench-top-clamp[data-at="phone"] {
+    display: block;
+  }
+  .bench-top-clamp[data-at="wide"] {
+    display: none;
+  }
+}
 .bench-top-desc {
   font-size: 15px;
   line-height: 1.55;

@@ -47,6 +47,8 @@ export interface ModelView {
   total: number;
   models: number;
   place: number;
+  /** Who to compare it with: the leader and its nearest neighbours here, best first. Empty when this ranking does not rank it. */
+  rivals: { id: string; name: string; labId: string }[];
   /** Too little measured data at the ranking's strictness, so it ranks with estimates. */
   loose: boolean;
   weighted: number;
@@ -385,6 +387,15 @@ export function modelPlace(
       };
 }
 
+/** The places to compare a model at `place` with: first place, then the nearest above and below it, three in all. */
+export function rivalPlaces(place: number, models: number): number[] {
+  if (place < 0) return [];
+  const near = [0, place - 1, place + 1, place - 2, place + 2, place + 3].filter(
+    (i) => i >= 0 && i < models && i !== place,
+  );
+  return [...new Set(near)].slice(0, 3).sort((a, b) => a - b);
+}
+
 /** Each end of a model's places: shown at most this many. */
 const ENDS = 4;
 /** A ranking with fewer places than this cannot be split into best and worst, so every current benchmark is used. */
@@ -586,6 +597,7 @@ export function modelView(
       ? (shared.standing ??= standing(snapshot, perBench, fieldIds()))
       : standing(snapshot, perBench, fieldIds());
   const first = best[0]?.model,
+    place = best.findIndex((r) => r.model.id === modelId),
     barBase = scoreBarBase(shown.ranked[0]);
   const panels = () =>
     strict ? (shared.panels ??= panelValues(snapshot, shown.ranked, mix)) : panelValues(snapshot, shown.ranked, mix);
@@ -610,7 +622,11 @@ export function modelView(
     })),
     total: shown.ranked.length,
     models: best.length,
-    place: best.findIndex((r) => r.model.id === modelId),
+    place,
+    rivals: rivalPlaces(place, best.length).map((i) => {
+      const { id, name, labId } = best[i].model;
+      return { id, name, labId };
+    }),
     loose: !strict,
     weighted: Object.values(mix.weights).filter((w) => w > 0).length,
     outOf100: !barBase,

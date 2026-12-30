@@ -1,30 +1,3 @@
-.share-menu {
-  position: relative;
-  display: inline-flex;
-  text-align: left;
-}
-.share-trigger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--hair);
-  border-radius: 6px;
-  background: var(--bone);
-  color: var(--ink);
-}
-.share-trigger.with-label {
-  width: auto;
-  padding: 0 14px;
-  font-size: 12px;
-}
-.share-trigger:hover,
-.share-trigger[aria-expanded="true"] {
-  border-color: var(--ink);
-  background: var(--white);
-}
 .share-options {
   position: absolute;
   right: 0;
@@ -38,10 +11,6 @@
   box-shadow: 0 8px 28px var(--shadow);
   font: 12.5px var(--font-sans);
   color: var(--ink);
-}
-.share-menu:has(.with-label) > .share-options {
-  left: 0;
-  right: auto;
 }
 .share-options > button,
 .share-options > a {
@@ -78,28 +47,26 @@
   margin: 10px 0 0;
   color: var(--ink-2);
 }
-.finish-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: stretch;
-  margin-top: 20px;
-}
-.finish-actions .share-trigger.with-label {
-  height: auto;
-  min-height: 48px;
-  padding: 0 18px;
-  font-size: 14px;
-  border-color: var(--ink);
-}
-.finish-actions .share-menu > .share-options {
-  top: auto;
-  bottom: calc(100% + 6px);
-}
-.finish-cta {
-  flex: 1;
-  animation: none !important;
+.share-go {
+  display: inline-flex;
+  align-items: center;
   justify-content: space-between;
+  gap: 12px;
+}
+.finish-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.finish-actions > *,
+.finish-more > * {
+  min-height: 52px;
+  font-size: 15px;
+  animation: none !important;
+}
+.finish-actions > .ob-ghost {
+  justify-content: space-between;
+  font-size: 15px;
 }
 /* publishing is what finishing leads to: the name and one button, then quieter ways on */
 .publish-step {
@@ -173,34 +140,8 @@
   justify-content: space-between;
   gap: 16px;
   width: 100%;
-  margin-top: 16px;
   padding-top: 14px;
   border-top: 1px solid var(--hair);
-}
-.finish-more .share-trigger.with-label {
-  height: auto;
-  min-height: 40px;
-  padding: 0 14px;
-  font-size: 13.5px;
-}
-.finish-more .share-menu > .share-options {
-  top: auto;
-  bottom: calc(100% + 6px);
-}
-.finish-private {
-  display: inline-flex;
-  white-space: nowrap;
-  align-items: center;
-  gap: 6px;
-  font: 14px var(--font-sans);
-  color: var(--ink-2);
-  text-decoration: none;
-  padding: 11px 0;
-}
-.finish-private:hover {
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 @media (max-width: 480px) {
   .publish-step {
@@ -209,18 +150,9 @@
   .finish-more {
     gap: 10px;
   }
-  .finish-more .share-trigger.with-label {
-    min-height: 44px;
-    padding: 0 12px;
-    white-space: nowrap;
-  }
 }
 @media (max-width: 640px) {
-  .finish-actions > * {
-    flex: 1 1 100%;
-  }
-  .share-trigger {
-    width: 32px;
-    height: 32px;
+  .finish-actions {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -1,7 +1,14 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
-import { IconDownload, IconFileUpload, IconPlugConnected, IconSparkles, IconTerminal2 } from "@tabler/icons-react";
+import {
+  IconApi,
+  IconDownload,
+  IconFileUpload,
+  IconPlugConnected,
+  IconSparkles,
+  IconTerminal2,
+} from "@tabler/icons-react";
 import { CopyBlock } from "../cli/CopyBlock";
 
 const ORIGIN = "https://mypriors.com";
@@ -10,6 +17,8 @@ interface Part {
   name: string;
   icon: typeof IconDownload;
   text: ReactNode;
+  /** The addresses under `/api/v1`, with what each returns. */ list?: [string, string][];
+  note?: string;
   blocks?: { label: string; code: string }[];
   links: ReactNode;
 }
@@ -71,28 +80,58 @@ const parts = (tools: number): Part[] => [
     ),
   },
   {
+    id: "api",
+    name: "API",
+    icon: IconApi,
+    text: (
+      <>
+        Every benchmark, model and published score as JSON. No key and no sign-in. If you scrape these pages, read this
+        instead: ask for <code className="mono text-ink">/status</code> first, and when its{" "}
+        <code className="mono text-ink">version</code> has changed, fetch only the benchmarks or models whose own{" "}
+        <code className="mono text-ink">version</code> changed. Scores update through the day.
+      </>
+    ),
+    list: [
+      ["/status", "The date and version of the data"],
+      ["/benchmarks", "Every benchmark, with its version and number of scores"],
+      ["/benchmarks/{id}", "One benchmark's scores, best first, with cost, time and source"],
+      ["/models", "Every model, with its lab and release date"],
+      ["/models/{id}", "One model's scores on every benchmark"],
+      ["/dataset", "The whole dataset, gzipped"],
+      ["/dataset?date=2026-11-01", "The same as it was on a past day"],
+    ],
+    blocks: [
+      {
+        label: "Try it",
+        code: `curl -s ${ORIGIN}/api/v1/status\ncurl -s ${ORIGIN}/api/v1/benchmarks/terminal-bench-4\ncurl -sL ${ORIGIN}/api/v1/dataset | gunzip > priors.json`,
+      },
+    ],
+    note: "Credit Priors and the benchmark's own publisher. The scores are theirs, and some limit reuse.",
+    links: (
+      <>
+        <a href={`${ORIGIN}/api/v1`}>Open the API</a>
+        <Link href="/cli#rest">Rank models over HTTP</Link>
+      </>
+    ),
+  },
+  {
     id: "export",
     name: "Export data",
     icon: IconDownload,
     text: (
       <>
-        Every chart has an export button: PNG or SVG for the picture, CSV or JSON for the numbers behind it. The data
-        itself is open as JSON: the catalog of benchmarks and models, and the whole dataset behind the charts (about 18
-        MB) for today or any day since September 5, 2026. Any CLI command prints JSON with{" "}
+        Every chart has an export button: PNG or SVG for the picture, CSV or JSON for the numbers behind it. For the
+        data itself, today or any day since September 5, 2026, use the API. Any CLI command prints JSON with{" "}
         <code className="mono text-ink">--json</code>.
       </>
     ),
     blocks: [
       {
-        label: "Over HTTP",
-        code: `curl -s ${ORIGIN}/api/benchmarks        # every benchmark and model\ncurl -s --compressed ${ORIGIN}/api/snapshot -o snapshot.json\ncurl -s --compressed "${ORIGIN}/api/snapshot?date=2026-11-01"`,
-      },
-      {
         label: "With the CLI",
         code: "priors bench terminal-bench-4 --json > terminal-bench-4.json\npriors rank --top 50 --json > ranking.json",
       },
     ],
-    links: <Link href="/cli#rest">The HTTP API</Link>,
+    links: <a href="#api">The API</a>,
   },
 ];
 
@@ -167,6 +206,16 @@ export function ToolTabs({ tools }: { tools: number }) {
         >
           <h2 className="sr-only">{p.name}</h2>
           <p>{p.text}</p>
+          {p.list && (
+            <dl className="tools-api">
+              {p.list.map(([path, what]) => (
+                <div key={path}>
+                  <dt>{path}</dt>
+                  <dd>{what}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
           {p.blocks && (
             <div className="tools-term">
               {p.blocks.map((b) => (
@@ -174,6 +223,7 @@ export function ToolTabs({ tools }: { tools: number }) {
               ))}
             </div>
           )}
+          {p.note && <p>{p.note}</p>}
           <p className="stg-links">{p.links}</p>
         </section>
       ))}

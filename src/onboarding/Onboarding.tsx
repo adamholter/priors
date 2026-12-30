@@ -92,9 +92,9 @@ function useLineupRecorder() {
 }
 
 /**
- * The ranking onboarding: a short pairwise sprint, a review list to confirm (the sprint cannot ask
- * every matchup), then the search for the benchmark mix that agrees with the list. All the state lives
- * here; each step draws itself (`BracketDuel`, `Review`, `FitStage`, `Finish`).
+ * The ranking onboarding: a short pairwise sprint, then the search for the benchmark mix that agrees with it. The
+ * ranking can be reordered from the result, which searches again; asking first lost one phone visitor in four.
+ * "Rank a list instead" and a returning visitor open on the list. All the state lives here; each step draws itself (`BracketDuel`, `Review`, `FitStage`, `Finish`).
  */
 export function Onboarding({
   snapshot,
@@ -249,15 +249,18 @@ export function Onboarding({
     setStage("compare");
     window.scrollTo({ top: 0 });
   }
-  function finishBracket(step: BracketStep, answers: Answer[]) {
+  /** `listed`: the visitor asked for the list, or came from it for more pairs. Everyone else goes straight to their result. */
+  function finishBracket(step: BracketStep, answers: Answer[], listed: boolean) {
     setCalls(answers);
     setBracket(step);
     setOrder(step.order);
     orderRef.current = step.order;
     edited.current = true;
     track("onboarding_bracket_done", { calls: step.asked });
-    setStage("order");
-    window.scrollTo({ top: 0 });
+    if (listed || step.order.length < 3) {
+      setStage("order");
+      window.scrollTo({ top: 0 });
+    } else void start(step.order, "picks");
   }
   const [focus, setFocus] = useState<FocusId>(DEFAULT_FOCUS);
   const recordLineup = useLineupRecorder();
@@ -305,7 +308,7 @@ export function Onboarding({
     setFinish(false);
   }
   const worker = useRef<Worker | null>(null);
-  const calculationSnapshot = useRef<Snapshot | null>(null);
+  const calculation = useRef<Promise<Snapshot> | null>(null);
   const searchAttempt = useRef(0);
   const latest = useRef<FitUpdate | null>(null);
   const displayTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -345,6 +348,23 @@ export function Onboarding({
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
     });
   }
+  /** The day's whole dataset, which only a search reads. It starts downloading halfway through the picks, so the search has it when they end. */
+  function fullData() {
+    calculation.current ??= (async () => {
+      const at = `/api/snapshot?view=core&packed=2&date=${encodeURIComponent(snapshot.date)}`;
+      // A refresh published mid-ranking (same date) is fine to fit against; reloading would lose the calls made so far.
+      let response = await fetch(`${at}&version=${encodeURIComponent(snapshot.generatedAt)}`);
+      if (response.status === 409) response = await fetch(at);
+      if (!response.ok) throw new Error("Could not load benchmark data.");
+      const full = await readCoreSnapshot(response);
+      if (full.date !== snapshot.date) throw new Error("Benchmark data changed. Please reload the page.");
+      return full;
+    })();
+    calculation.current.catch(() => {
+      calculation.current = null;
+    });
+    return calculation.current;
+  }
   async function start(target: string[] = orderRef.current, from = "list") {
     const attempt = ++searchAttempt.current;
     track("onboarding_fit_started", { from, lineup_size: target.length });
@@ -372,24 +392,13 @@ export function Onboarding({
       .then((r) => (r.ok ? (r.json() as Promise<MixLibrary>) : null))
       .then((l) => (l?.date === snapshot.date ? l : null))
       .catch(() => null);
-    let fullSnapshot = calculationSnapshot.current;
-    if (!fullSnapshot || fullSnapshot.date !== snapshot.date) {
-      try {
-        // A refresh published mid-ranking (same date) is fine to fit against; reloading would lose the calls made so far.
-        let response = await fetch(
-          `/api/snapshot?view=core&packed=2&date=${encodeURIComponent(snapshot.date)}&version=${encodeURIComponent(snapshot.generatedAt)}`,
-        );
-        if (response.status === 409)
-          response = await fetch(`/api/snapshot?view=core&packed=2&date=${encodeURIComponent(snapshot.date)}`);
-        if (!response.ok) throw new Error("Could not load benchmark data.");
-        fullSnapshot = await readCoreSnapshot(response);
-        if (fullSnapshot.date !== snapshot.date) throw new Error("Benchmark data changed. Please reload the page.");
-        calculationSnapshot.current = fullSnapshot;
-      } catch (e) {
-        if (searchAttempt.current === attempt)
-          setError(e instanceof Error ? e.message : "Could not load benchmark data.");
-        return;
-      }
+    let fullSnapshot: Snapshot;
+    try {
+      fullSnapshot = await fullData();
+    } catch (e) {
+      if (searchAttempt.current === attempt)
+        setError(e instanceof Error ? e.message : "Could not load benchmark data.");
+      return;
     }
     const seeds = await library;
     if (searchAttempt.current !== attempt) return;
@@ -468,6 +477,7 @@ export function Onboarding({
     }
   }
   function edit() {
+    track("onboarding_edit_order", { from: finish ? "result" : "search" });
     ++searchAttempt.current;
     resetFinish();
     worker.current?.terminate();
@@ -478,6 +488,7 @@ export function Onboarding({
     setStage("order");
     setUpdate(null);
     setError("");
+    window.scrollTo({ top: 0 });
   }
   function openDialog(kind: "models" | "quality") {
     if (kind === "quality") loadReasons();
@@ -564,6 +575,7 @@ export function Onboarding({
             initial={extra ? calls : undefined}
             extra={extra}
             onFinish={finishBracket}
+            onHalfway={() => void fullData().catch(() => {})}
           />
           <div className="ob-under">
             {!extra && skipHref && (
@@ -663,6 +675,7 @@ export function Onboarding({
             baseline={original}
             baselineLabel={hasSavedMix ? "your last index" : "the benchmark consensus"}
             index={fittedIndex}
+            onEdit={edit}
             onClose={() => setFinish(false)}
           />
         )}

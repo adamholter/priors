@@ -154,7 +154,7 @@ Each file's origin. `lobehub` is `https://cdn.jsdelivr.net/npm/@lobehub/icons-st
 | lightricks | Lightricks | lightricks.svg | lobehub lightricks.svg |
 | hidream | HiDream | hidream.png | aa hidream.png |
 | recraft | Recraft | recraft.svg | lobehub recraft.svg |
-| ideogram | Ideogram | ideogram.svg | lobehub ideogram.svg |
+| ideogram | Ideogram | ideogram.svg | ideogram.ai/favicon.svg, the October 2026 mark (Ideogram asked for it on `/request`; background removed) |
 | krea | Krea | krea.svg | lobehub krea.svg |
 | pika | Pika | pika.svg | lobehub pika.svg |
 | pixverse | PixVerse | pixverse.svg | lobehub pixverse-color.svg |

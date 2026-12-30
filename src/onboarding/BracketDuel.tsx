@@ -2,6 +2,7 @@
 /** The matchups: one decision fills the screen, split down a seam. The bracket itself is a pure replay of the answers (`bracket.ts`, `adaptive.ts`). */
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -54,6 +55,7 @@ export function Bracket({
   models,
   info,
   onFinish,
+  onHalfway,
   options,
   adaptive,
   initial,
@@ -62,7 +64,9 @@ export function Bracket({
   seeds: string[];
   models: Map<string, Model>;
   info: Describe;
-  onFinish: (step: BracketStep, answers: Answer[]) => void;
+  /** `listed`: the visitor pressed the button for the list instead of making every call. */
+  onFinish: (step: BracketStep, answers: Answer[], listed: boolean) => void;
+  onHalfway?: () => void;
   options?: BracketOptions;
   adaptive?: AdaptiveOptions;
   initial?: Answer[];
@@ -70,6 +74,7 @@ export function Bracket({
 }) {
   const [answers, setAnswers] = useState<Answer[]>(initial ?? []);
   const [finishedEarly, setFinishedEarly] = useState(false);
+  const listed = useRef(!!extra);
   const cap = (adaptive?.cap ?? options?.cap ?? QUICK.cap) + extra;
   // Past the first sprint every unsettled pair is fair game, not only the high-value ones.
   const step = useMemo(
@@ -132,13 +137,13 @@ export function Bracket({
     },
     [],
   );
-  // A finished bracket goes straight to the full ranking for review.
   const finish = useRef(onFinish);
-  useEffect(() => {
+  useLayoutEffect(() => {
     finish.current = onFinish;
   }, [onFinish]);
-  useEffect(() => {
-    if (step.done && step.order.length) finish.current(step, answers);
+  // Before the browser paints: a frame without the matchup slid everything under it up the page.
+  useLayoutEffect(() => {
+    if (step.done && step.order.length) finish.current(step, answers, listed.current);
   }, [step, answers]);
 
   function choose(side: Side) {
@@ -151,6 +156,7 @@ export function Bracket({
       setLeaving(null);
       setTravel(null);
       if (!s.asked) track("onboarding_started", { mode: "pairs", first: winner ? "pick" : "unsure" });
+      if (s.asked + 1 === Math.ceil(cap / 2)) onHalfway?.();
       setAnswers((a) => [...a, { a: l, b: r, winner, check: s.check }]);
       setAnnouncement(winner ? `${models.get(winner)?.name} is better.` : "Not sure. The index decides this one.");
     };
@@ -167,6 +173,7 @@ export function Bracket({
     setAnnouncement("Last call undone.");
   }
   function finishRest() {
+    listed.current = true;
     if (adaptive) setFinishedEarly(true);
     else setAnswers((a) => finishWithIndex(seeds, a, options));
   }

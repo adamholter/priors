@@ -5,7 +5,7 @@
 }
 .tools-tabs {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
 }
 .tools-tabs button {
@@ -34,15 +34,11 @@
 }
 @media (max-width: 599px) {
   .tools-tabs {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .tools-tabs button {
-    grid-column: span 2;
     min-height: 72px;
     font-size: 12.5px;
-  }
-  .tools-tabs button:nth-child(n + 4) {
-    grid-column: span 3;
   }
 }
 .tools-panel {
@@ -64,6 +60,27 @@
 @media (min-width: 640px) {
   .tools-panel {
     padding: 30px;
+  }
+}
+.tools-api {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.tools-api > div {
+  display: grid;
+  gap: 0 16px;
+}
+.tools-api dt {
+  color: var(--ink);
+  font-weight: 600;
+}
+.tools-api dd {
+  margin: 0;
+}
+@media (min-width: 640px) {
+  .tools-api > div {
+    grid-template-columns: 210px minmax(0, 1fr);
   }
 }
 .tools-term {

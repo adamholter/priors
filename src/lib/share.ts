@@ -3,22 +3,6 @@ import type { IndexConfig } from "@/engine";
 import { clearIntent } from "./publish-intent";
 import { encodeIndices } from "./url";
 
-export async function copyCardImage(imageUrl: string): Promise<string> {
-  if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write)
-    return "Use Download card to save the image.";
-  const card = fetch(imageUrl).then((r) => {
-    if (!r.ok || !r.headers.get("content-type")?.includes("image/png")) throw new Error("Card could not load.");
-    return r.blob();
-  });
-  void card.catch(() => {});
-  try {
-    await navigator.clipboard.write([new ClipboardItem({ "image/png": card })]);
-    return "Card copied.";
-  } catch {
-    return "Couldn't copy the image. Use Download card.";
-  }
-}
-
 /** Post text that carries the result itself: a surprising #1 gets replies, "My priors on Priors" doesn't. */
 export function shareText(top: string[], owner?: string, note?: string) {
   const names = [...new Set(top)].slice(0, 3);

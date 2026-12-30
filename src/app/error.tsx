@@ -2,11 +2,12 @@
 import Link from "next/link";
 import { useEffect } from "react";
 import { reportError } from "@/lib/analytics";
+import { reloadIfStale } from "@/lib/stale-chunk";
 
 /** A page that crashed: say so plainly, offer a retry, and report it, because otherwise nobody hears about it. */
 export default function Error({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
   useEffect(() => {
-    reportError(error, "page");
+    if (!reloadIfStale(error)) reportError(error, "page");
   }, [error]);
   return (
     <main className="min-h-dvh grid place-items-center px-6 text-center">

@@ -69,7 +69,7 @@ export const MAP_GROUPS: MapGroup[] = [
     id: "build",
     title: "Build on Priors",
     pages: [
-      page("/tools", "Tools (MCP)", IconTool, [
+      page("/tools", "Tools and API", IconTool, [
         page("/skill", "Agent skill", IconSparkles),
         page("/cli", "CLI and MCP server", IconTerminal2),
         page("/import", "Import data", IconFileUpload),

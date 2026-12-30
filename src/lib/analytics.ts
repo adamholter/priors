@@ -20,6 +20,7 @@ export type AnalyticsEvent =
   | "publish_clicked"
   | "publish_declined"
   | "share_menu_opened"
+  | "onboarding_edit_order"
   | "remix_clicked"
   | "explore_x_clicked"
   | "dom_guarded"

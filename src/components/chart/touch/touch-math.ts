@@ -12,6 +12,8 @@ const TILT = 0.65;
 export const HOLD_MS = 240;
 /** How far from a dot a tap still means that dot. */
 export const TAP_REACH = 28;
+/** With nothing open a tap reaches further: people tap a model's name, or near a dot, and a tap that did nothing looked broken. With a reading open it closes it instead. */
+export const FIRST_TAP_REACH = 96;
 
 export const clampTo = (p: Pt, g: Rect): Pt => ({
   x: Math.min(g.x + g.width, Math.max(g.x, p.x)),

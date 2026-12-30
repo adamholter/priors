@@ -1586,7 +1586,7 @@ try {
   const toReview = async (r) => {
     await r.goto(`${BASE}/rank`, { waitUntil: "domcontentloaded" });
     await (await hydrated(r.getByRole("button", { name: "Rank a list instead" }))).click();
-    await r.getByRole("heading", { name: /Does this look right/ }).waitFor({ timeout: 15000 });
+    await r.getByRole("heading", { name: /What are your priors/ }).waitFor({ timeout: 15000 });
   };
   /** The review list's models, best first. */
   const listed = (r) =>

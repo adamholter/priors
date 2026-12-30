@@ -1,4 +1,7 @@
 import { startAnalytics } from "@/lib/analytics";
+import { watchStaleChunks } from "@/lib/stale-chunk";
+
+watchStaleChunks();
 
 // Product analytics start once the page has loaded and the browser is idle. Events go through the same-origin /ingest proxy (next.config rewrites) so blockers don't drop them.
 const start = () => {

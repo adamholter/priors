@@ -1,6 +1,7 @@
 import type { Benchmark } from "./types";
 
 export const cleanVersion = (v: string) => v.trim().replace(/^v(?=\d)/i, "");
+const AA_INDEX = /^aa-intelligence-index-v\d+(?:\.\d+)*$/;
 const baseId = (id: string) => id.replace(/-v\d+(?:\.\d+)*$/, "");
 export const versionedId = (id: string, version: string) =>
   `${baseId(id)}-v${cleanVersion(version)
@@ -38,5 +39,11 @@ export function chainVersions(benchmarks: Benchmark[]): Benchmark[] {
         changes.set(b.id, { ...b, versionPolicy: { kind: "fresh", supersedes: older } });
     }
   }
+  // Artificial Analysis files each release of its index under its own id and says only that it is fresh.
+  const aa = benchmarks
+    .filter((b) => AA_INDEX.test(b.id))
+    .sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true }));
+  for (let i = 1; i < aa.length; i++)
+    changes.set(aa[i].id, { ...aa[i], versionPolicy: { kind: "fresh", supersedes: aa[i - 1].id } });
   return changes.size ? benchmarks.map((b) => changes.get(b.id) ?? b) : benchmarks;
 }

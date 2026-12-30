@@ -59,7 +59,7 @@ export const PAGES: { href: string; label: string; icon: Icon; aka?: string }[] 
   { href: "/sitemap", label: "Sitemap", icon: IconSitemap, aka: "all pages" },
   { href: "/compare", label: "Compare rankings", icon: IconArrowsLeftRight },
   { href: "/priorsbench", label: "PriorsBench", icon: IconTrophy },
-  { href: "/tools", label: "Tools (MCP)", icon: IconTool, aka: "cli agent skill import export api" },
+  { href: "/tools", label: "Tools and API", icon: IconTool, aka: "cli agent skill import export api" },
   { href: "/3d", label: "3D view", icon: IconBox },
   { href: "/methods/scoring", label: "How scores work", icon: IconMathFunction, aka: "methodology" },
   { href: "/benchmarks/methodology", label: "Benchmark quality", icon: IconScale },

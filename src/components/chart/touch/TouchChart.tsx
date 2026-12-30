@@ -22,7 +22,19 @@ import { useKeyLabs } from "../ChartKey";
 import { isHighlighted, togglePoint, type HighlightState } from "../highlight";
 import { featuredPoints, type ScatterPoint } from "../scatter-option";
 import { STAR_CAP } from "../star-menu";
-import { HOLD_MS, boundsOf, grabCorner, intent, isHome, nearest, pinchBox, pxBox, type Pt } from "./touch-math";
+import {
+  FIRST_TAP_REACH,
+  HOLD_MS,
+  TAP_REACH,
+  boundsOf,
+  grabCorner,
+  intent,
+  isHome,
+  nearest,
+  pinchBox,
+  pxBox,
+  type Pt,
+} from "./touch-math";
 import "./touch.css";
 
 /**
@@ -105,7 +117,7 @@ export function useTouchChart(a: Args) {
     });
   };
   const tap = (p: Pt) => {
-    const i = nearest(p, a.shown.map(px)),
+    const i = nearest(p, a.shown.map(px), sel || a.pinned ? TAP_REACH : FIRST_TAP_REACH),
       hit = i < 0 ? null : a.shown[i];
     if (sel) {
       clear();

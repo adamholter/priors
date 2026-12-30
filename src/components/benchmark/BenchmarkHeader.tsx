@@ -32,7 +32,7 @@ import { Relatives } from "./BenchmarkExtras";
 import type { SlicePeers } from "@/lib/benchmark-slices";
 import type { QualityView } from "./QualityPanel";
 import { CreatorByline, CreatorDescription, CreatorLinks } from "./CreatorBlocks";
-import { Chevron, Glued, jumpToQuality, morph, Ring, Tip, usePhone } from "./header-ui";
+import { Chevron, Glued, jumpToQuality, morph, Ring, Tip } from "./header-ui";
 import "./benchmark-header.css";
 
 type Relative = { id: string; label: string };
@@ -165,15 +165,15 @@ function useFacts({
     }
     const adj = (id: QualityAdjustment["id"]) => q?.adjustments.find((a) => a.id === id);
     const sup = adj("superseded");
-    if (sup && !b.stoppedPublishing) {
-      // The newest version, when this board is not it: the replacement the penalty is about.
-      const next =
-        relatives.versions[0] && relatives.versions[0].id !== benchmarkId ? relatives.versions[0] : undefined;
+    // The newest version, when this board is not it. A search engine often sends people to an old one.
+    const newest = relatives.versions[0],
+      next = newest && newest.id !== (b.variantOf ?? benchmarkId) ? newest : undefined;
+    if ((sup || next) && !b.stoppedPublishing) {
       caveats.push({
         id: "superseded",
         icon: IconArchive,
         attr: { "data-superseded": true },
-        more: true,
+        more: !!sup,
         short: next ? (
           <>
             <b>Older version.</b> Replaced by{" "}
@@ -189,7 +189,7 @@ function useFacts({
         ),
         full: (
           <>
-            {sup.label}. Quality takes {signedPoints(sup.points)} points for it.
+            {sup && `${sup.label}. Quality takes ${signedPoints(sup.points)} points for it.`}
             {next && (
               <>
                 {" "}
@@ -270,35 +270,43 @@ function useFacts({
   }, [b, benchmarkId, view, relatives, models, results, date, failingSince]);
 }
 
-/** The description, closed to a sentence or so. A chevron trails the last word and opens the rest in place. Text that already fits gets none. */
+/** The description, closed to a sentence or so, shorter on a phone. Both lengths are in the page and the stylesheet shows one, so the page does not move when it wakes up. */
 function Description({ text }: { text: string }) {
-  const phone = usePhone();
-  const cut = useMemo(() => shorten(text, phone ? 120 : 175), [text, phone]);
+  const wide = useMemo(() => shorten(text, 175), [text]),
+    phone = useMemo(() => shorten(text, 120), [text]);
+  if (!wide && !phone) return <Closed text={text} cut={null} />;
+  return (
+    <>
+      <Closed text={text} cut={wide} at="wide" />
+      <Closed text={text} cut={phone} at="phone" />
+    </>
+  );
+}
+
+/** One closed length. A chevron trails the last word and opens the rest in place. Text that already fits gets none. */
+function Closed({ text, cut, at }: { text: string; cut: ReturnType<typeof shorten>; at?: "wide" | "phone" }) {
   const [open, setOpen] = useState(false);
   const el = useRef<HTMLParagraphElement>(null);
   const id = useId();
-  if (!cut)
-    return (
-      <div className="bench-top-clamp">
-        <p className="bench-top-desc">{text}</p>
-      </div>
-    );
-  const shown = open ? text : `${cut.lead}${cut.mid ? "…" : ""}`;
   return (
-    <div className="bench-top-clamp">
+    <div className="bench-top-clamp" data-at={at}>
       <p ref={el} id={id} className="bench-top-desc">
-        <Glued
-          after={
-            <Chevron
-              open={open}
-              controls={id}
-              label={open ? "Show less" : "Show more"}
-              onClick={() => morph(el.current, () => setOpen((v) => !v))}
-            />
-          }
-        >
-          {shown}
-        </Glued>
+        {cut ? (
+          <Glued
+            after={
+              <Chevron
+                open={open}
+                controls={id}
+                label={open ? "Show less" : "Show more"}
+                onClick={() => morph(el.current, () => setOpen((v) => !v))}
+              />
+            }
+          >
+            {open ? text : `${cut.lead}${cut.mid ? "…" : ""}`}
+          </Glued>
+        ) : (
+          text
+        )}
       </p>
     </div>
   );

@@ -47,6 +47,43 @@
   text-underline-offset: 3px;
 }
 
+/* The model's closest rivals, under its facts */
+.mp-rivals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 18px;
+  margin-top: 10px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.mp-rivals a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--hair-3);
+  text-underline-offset: 3px;
+}
+.mp-rivals a:hover {
+  color: var(--indigo);
+  text-decoration-color: currentColor;
+}
+@media (max-width: 639.98px) {
+  .mp-rivals {
+    order: 4;
+    margin-top: 0;
+  }
+  .mp-rivals > span {
+    width: 100%;
+  }
+  .mp-rivals a {
+    min-height: 44px;
+  }
+}
+
 /* Tabs */
 .mp-tabbar {
   position: sticky;

@@ -20,11 +20,24 @@ Use the read tools (`POST https://mypriors.com/api/tools/<name>`, schemas at `GE
 
 Tools that take `index` rank under the default General index unless you pass one: `@handle`, `@handle/index-id`, a mypriors.com link, or an object like `{ "weights": { "<benchmarkId>": 2 } }`.
 
+## Benchmarks and models as plain JSON
+
+`https://mypriors.com/api/v1` answers GET requests with no key:
+
+| Path | Returns |
+|---|---|
+| `/status` | the data's `date` and `version` |
+| `/benchmarks` | every benchmark: `id`, `name`, `unit`, `higherIsBetter`, `categories`, `source`, `scores` (how many), `version` |
+| `/benchmarks/{id}` | one benchmark with its scores, best first: `model`, `effort`, `score`, and when published `ci`, `costUsd` (measured cost per task), `seconds`, `outputTokens`, `harness`, `source` |
+| `/models`, `/models/{id}` | the same by model |
+| `/dataset` | sends you to the whole dataset, gzipped (`curl -L`); `?date=YYYY-MM-DD` for a past day |
+
+To keep a copy current, read `/status` and stop if `version` has not changed. Otherwise read the list and fetch only the items whose own `version` changed.
+
 ## The whole dataset
 
 - Latest, gzipped JSON, rebuilt every 15 minutes: `https://raw.githubusercontent.com/adamholter/priors/data-live/data/snapshots/latest.json.gz`
 - A past day: `https://raw.githubusercontent.com/adamholter/priors/main/data/snapshots/<YYYY-MM-DD>.json.gz`
-- Or plain JSON from the site, about 18 MB, wrapped as `{ "snapshot": ... }`: `https://mypriors.com/api/snapshot` (add `?date=YYYY-MM-DD` for a past day)
 
 A snapshot holds:
 

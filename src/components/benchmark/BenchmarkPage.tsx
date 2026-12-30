@@ -41,6 +41,9 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { CreatorBlocks, CreatorCover, CreatorPageProvider, type CreatorPage } from "./CreatorBlocks";
 import type { EmbedRow } from "@/lib/benchmark-embed";
 import { rankingTask } from "@/lib/ranking-task";
+import { categoryName } from "@/data/categories";
+import type { RelatedBenchmark } from "@/lib/related-benchmarks";
+import { RelatedBenchmarks } from "./RelatedBenchmarks";
 
 const fmt = formatBenchValue;
 
@@ -54,7 +57,9 @@ export function BenchmarkPage({
   quality,
   creator,
   failingSince,
+  related,
 }: {
+  /** Other boards of its kind, from the server. */ related: RelatedBenchmark[];
   /** Since when its source has failed to scrape (see `SourceRun.failingSince`). */ failingSince?: string;
   snapshot: Snapshot;
   benchmarkId: string;
@@ -246,6 +251,7 @@ export function BenchmarkPage({
                 </section>
 
                 <CreatorBlocks placement="below" />
+                <RelatedBenchmarks items={related} category={categoryName(b.category)} />
                 {quality && <QualityPanel view={quality} />}
 
                 {hasCost && (

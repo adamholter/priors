@@ -72,13 +72,7 @@ export function ModelHeader({
           {summary && <p className="text-[13.5px] text-ink-2 max-w-[70ch]">{summary}</p>}
           <Facts view={view} availability={availability} onShowAll={onShowAll} />
         </div>
-        <Link
-          href={`/models/${encodeURIComponent(model.id)}/compare` as "/"}
-          prefetch={false}
-          className="sm:hidden btn-quiet inline-flex items-center justify-self-start order-4 min-h-[44px]"
-        >
-          Compare
-        </Link>
+        <Rivals view={view} />
       </div>
       <div className="min-w-0 max-sm:order-2 grid gap-2 justify-items-end text-right max-sm:justify-items-start max-sm:text-left">
         {computing ? (
@@ -134,6 +128,25 @@ export function ModelHeader({
         )}
       </div>
     </section>
+  );
+}
+
+/** The comparisons most people came for, one tap each. */
+function Rivals({ view }: { view: ModelView }) {
+  const compare = `/models/${encodeURIComponent(view.model.id)}/compare`;
+  return (
+    <nav className="mp-rivals" aria-label="Compare">
+      {view.rivals.length > 0 && <span>Compare with</span>}
+      {view.rivals.map((m) => (
+        <Link key={m.id} href={`${compare}?with=${encodeURIComponent(m.id)}` as "/"} prefetch={false}>
+          <LabLogo lab={m.labId} name="" color={view.labColors[m.labId]} size={16} />
+          {m.name}
+        </Link>
+      ))}
+      <Link href={compare as "/"} prefetch={false}>
+        {view.rivals.length ? "Another model" : "Compare with another model"}
+      </Link>
+    </nav>
   );
 }
 

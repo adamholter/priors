@@ -147,7 +147,11 @@ const CLIENTS: { id: string; name: string; mark: ReactNode; body: (t: boolean) =
             <Link href="/skill" className="underline">
               skill
             </Link>{" "}
-            uses keeps working.
+            uses keeps working. To read benchmarks and scores as plain JSON, use the{" "}
+            <Link href="/tools#api" className="underline">
+              API
+            </Link>
+            .
           </p>
         </div>
       </>

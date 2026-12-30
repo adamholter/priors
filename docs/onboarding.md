@@ -1,14 +1,14 @@
 # Onboarding
 
-Visitors at `/rank` rank a lineup of models; the search then finds the benchmark mix that agrees with them. The lineup is the default index's top 16 (`defaultLineup(snapshot, 16)`). It has three stages: the calls, the review list, the search.
+Visitors at `/rank` rank a lineup of models; the search then finds the benchmark mix that agrees with them. The lineup is the default index's top 16 (`defaultLineup(snapshot, 16)`). The last call starts the search; the order can be changed from the result, or up front by ranking a list instead.
 
-**The look is the face-off** (Adam's pick from a three-variant lab, 2026-12-05): one decision fills the screen. The matchup is the page split down a seam, each half washed in its lab's color; the review list stacks the same washes as strips; the search draws a line from where you put each model to where the evidence puts it, and the lines flatten as it fits. Colors are site tokens or a lab color handed in as `--lab`, so site themes and dark mode need nothing extra.
+**The look is the face-off** (Adam's pick from a three-variant lab, 2026-12-05): one decision fills the screen. The matchup is the page split down a seam, each half washed in its lab's color; the order list stacks the same washes as strips; the search draws a line from where you put each model to where the evidence puts it, and the lines flatten as it fits. Colors are site tokens or a lab color handed in as `--lab`, so site themes and dark mode need nothing extra.
 
 | File | What it draws |
 | --- | --- |
 | `Onboarding.tsx` | All the state and actions: stages, saved progress, the search worker, the dialogs |
 | `BracketDuel.tsx` | The matchups (not `Bracket.tsx`: that clashes with `bracket.ts` on case-insensitive macOS) |
-| `Review.tsx` | The review list |
+| `Review.tsx` | The order list |
 | `FitStage.tsx`, `Slope.tsx`, `SearchMonitor.tsx` | The search and its result |
 | `Finish.tsx`, `PublishStep.tsx` | The finish |
 | `Intro.tsx`, `EvidenceDialog.tsx` | How it works; Choose models and About the evidence |
@@ -28,7 +28,9 @@ The UI for both is `BracketDuel.tsx`. Each call is one of the two halves or Not 
 
 ## The review list
 
-The sprint cannot ask every matchup, so finishing the calls stops at the review list under "Does this look right?". The primary button is "Looks right, find my index". "Compare more pairs" reopens the matchups with the earlier calls kept and up to 6 more (`MORE_CALLS`; any unsettled pair may be asked, and drag edits carry over as settled calls).
+Since 2026-12-30 the last call goes straight to the search (`finishBracket`). Before that every visitor stopped at a "Does this look right?" list first, and more people left there than at any other step. The list now opens two ways: "Rank a list instead" on the calls ("What are your priors?"), and "Change the order" under the result's card ("Change your order", with "Update my index" as its button). A sprint with fewer than three ranked models also stops here.
+
+"Compare more pairs" reopens the matchups with the earlier calls kept and up to 6 more (`MORE_CALLS`; any unsettled pair may be asked, and drag edits carry over as settled calls), then returns to the list. The full dataset the search needs is fetched halfway through the calls (`onHalfway`), so the last pick does not wait for it.
 
 Reorder models with pointer dragging, arrow controls, or keyboard arrows. From 900px the list is two columns, top to bottom then across, and left and right arrows move a model a whole column; the stylesheet places rows from each one's index, so the server draws it right. On touch screens, drag the grip; the rest of each row remains scrollable, and a tapped row shows its arrows. Choose models changes the lineup. Escape cancels a drag or dismisses a dialog. The way on (and Compare more pairs) stays pinned to the bottom of the window. A visitor with a saved order and no sprint gets Rank in pairs beside Focus.
 
@@ -89,7 +91,7 @@ Search pipeline per settings row (`SETTINGS`): build single-benchmark surrogate 
 
 ## The result
 
-The finish (`Finish.tsx`) takes the whole screen 0.9 s after the search ends: your number one on its lab's color with where you part from the baseline, beside the ranking card. Guests go straight to the fitted leaderboard with "Explore your index". Sharing the image or link needs no account. "Publish a page" opens the optional name field and "Sign in & publish". The chosen name waits in `priors:publish` for 15 minutes (`publish-intent.ts`). Only the sign-in started by that button carries the mark that lets `/claim` publish without asking again. Signing in for another reason publishes nothing. For signed-in visitors, "Publish & explore" remains first and "Explore privately" still opens the builder. An account with a page gets a tab on that page. Closing the finish leaves the same main action under the lines and in the phone dock, plus a way back to sharing and publishing. Without accounts configured, the publishing controls stay hidden. Visitors arriving from a published profile also see how similar their ranking is to that page's. Returning visitors at `/` go straight to the builder. "Just want the data?", a row with a See the data button under the matchup, opens the builder on the Artificial Analysis mix (`defaultPriorsMix`) without ranking; the builder then saves the mix cookie, so `/` skips the onboarding from then on.
+The finish (`Finish.tsx`) takes the whole screen 0.9 s after the search ends: your number one on its lab's color with where you part from the baseline, beside the ranking card. For guests the main button shares the ranking (`ShareActions.tsx`: the phone's share sheet, or a draft on X on a desktop) and "Explore your index" is beside it. Under the card are Change the order, Copy link and Download. None of it needs an account. "Publish a page" opens the optional name field and "Sign in & publish". The chosen name waits in `priors:publish` for 15 minutes (`publish-intent.ts`). Only the sign-in started by that button carries the mark that lets `/claim` publish without asking again. Signing in for another reason publishes nothing. For signed-in visitors, "Publish & explore" remains first and "Explore privately" still opens the builder. An account with a page gets a tab on that page. Closing the finish leaves the same main action under the lines and in the phone dock, plus a way back to sharing and publishing. Without accounts configured, the publishing controls stay hidden. Visitors arriving from a published profile also see how similar their ranking is to that page's. Returning visitors at `/` go straight to the builder. "Just want the data?", a row with a See the data button under the matchup, opens the builder on the Artificial Analysis mix (`defaultPriorsMix`) without ranking; the builder then saves the mix cookie, so `/` skips the onboarding from then on.
 
 ## The search panel
 

@@ -34,6 +34,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
       ? modelDescription(s)
       : `How ${m.name} scores on every benchmark Priors tracks, by reasoning effort.`,
     path: `/models/${id}`,
+    data: `models/${encodeURIComponent(id)}`,
     image: {
       url: `/models/${id}/opengraph-image?d=${snap.date}`,
       width: 1200,

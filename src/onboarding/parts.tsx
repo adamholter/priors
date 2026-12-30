@@ -69,23 +69,6 @@ export function Foot({ onEvidence }: { onEvidence: () => void }) {
     </footer>
   );
 }
-const STAGES = ["Your calls", "Your ranking", "The evidence"];
-export function StepLine({ at }: { at: number }) {
-  return (
-    <ol className="ob-steps" aria-label="Steps">
-      {STAGES.map((s, i) => (
-        <li
-          key={s}
-          data-state={i < at ? "done" : i === at ? "now" : "next"}
-          aria-current={i === at ? "step" : undefined}
-        >
-          <span className="num">0{i + 1}</span>
-          <span className="ob-step-name">{s}</span>
-        </li>
-      ))}
-    </ol>
-  );
-}
 
 /** A dialog that follows `open`, closed by Escape or a press outside it. */
 export function Modal({

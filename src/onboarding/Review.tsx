@@ -1,10 +1,10 @@
 "use client";
-/** The review list: the sprint cannot ask every matchup, so the ranking is confirmed, reordered or extended here before the search. */
+/** The ranking as a list: where "Rank a list instead" and a returning visitor start, and where a result is reordered or extended before searching again. */
 import { useRef, useState, type CSSProperties } from "react";
 import { IconArrowDown, IconArrowUp, IconGripVertical } from "@tabler/icons-react";
 import type { BracketStep } from "./bracket";
 import { FOCUSES, type FocusId } from "./focus";
-import { Arrow, Foot, Mark, StepLine, labStyle, type Describe } from "./parts";
+import { Arrow, Foot, Mark, labStyle, type Describe } from "./parts";
 import { useListDrag, useRowHeight, useSeenOrder } from "./list-hooks";
 
 type Props = {
@@ -47,15 +47,15 @@ export function Review({
   const row = useRowHeight(list, ".ob-row-name", 54, 16, [...order].sort().join());
   const { drag, down, nudge, keys } = useListDrag(list, { order, row, move, reordered, cancelled });
   const [selected, setSelected] = useState<string | null>(null);
-  const per = Math.ceil(order.length / 2);
+  const per = Math.ceil(order.length / 2),
+    called = bracket?.asked ?? 0;
   return (
     <main className="ob-review">
       <div className="ob-head">
-        <StepLine at={1} />
         <h1>
-          {bracket ? (
+          {called ? (
             <>
-              Does this look <em>right?</em>
+              Change your <em>order</em>
             </>
           ) : (
             <>
@@ -64,8 +64,8 @@ export function Review({
           )}
         </h1>
         <p>
-          {bracket
-            ? `${bracket.asked ? `Built from your ${bracket.asked} ${bracket.asked === 1 ? "call" : "calls"} and today's benchmarks.` : "Built from today's benchmarks."} Not every matchup came up, so check it before the search starts.`
+          {called
+            ? `Built from your ${called} ${called === 1 ? "pick" : "picks"} and today's benchmarks. Move any model that looks wrong.`
             : "You have a sense of which models are better. Put them in order."}
         </p>
       </div>
@@ -152,7 +152,7 @@ export function Review({
                   <IconArrowDown size={17} stroke={1.6} aria-hidden="true" />
                 </button>
               </span>
-              <span className="grip" aria-hidden="true">
+              <span className="grip" aria-hidden="true" onClick={() => setSelected((s) => (s === id ? null : id))}>
                 <IconGripVertical size={18} stroke={1.5} />
               </span>
             </div>
@@ -172,18 +172,11 @@ export function Review({
             </button>
           ))}
         <button type="button" className="primary-action ob-find" onClick={find} disabled={order.length < 3}>
-          {bracket ? "Looks right, find my index" : "Find my index"} <Arrow />
+          {called ? "Update my index" : "Find my index"} <Arrow />
         </button>
       </div>
       <div className="ob-after">
         <section className="ob-notes">
-          {bracket ? (
-            <p>
-              <strong>Something off?</strong> Or drag a model in the list.
-            </p>
-          ) : (
-            <h2>Intuition first. Evidence next.</h2>
-          )}
           <p>Your top choices lead the search. Changes you make and models you add get extra priority.</p>
           <p>
             <span className="preferred-star" aria-hidden="true">

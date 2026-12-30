@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { FitUpdate } from "@/onboarding/optimizer";
 import { rankingSimilarity } from "@/onboarding/ranking-metric";
-import { ShareMenu } from "@/components/ShareMenu";
+import { ShareButton, ShareLinks } from "@/components/ShareActions";
 import "@/components/share-menu.css";
 import { track } from "@/lib/analytics";
 import { clearIntent } from "@/lib/publish-intent";
@@ -75,6 +75,7 @@ export function Finish({
   baseline,
   baselineLabel,
   index,
+  onEdit,
   onClose,
 }: {
   update: FitUpdate;
@@ -88,6 +89,7 @@ export function Finish({
   baseline: string[];
   baselineLabel: string;
   /** The fitted index, to publish. */ index: IndexConfig;
+  /** Back to the list, to reorder it and search again. */ onEdit: () => void;
   onClose: () => void;
 }) {
   const [message, setMessage] = useState("");
@@ -105,7 +107,7 @@ export function Finish({
   const account = publishMode === "account";
   const explore = (
     <Link
-      className={account ? "finish-private" : "primary-action finish-cta"}
+      className="ob-ghost"
       href={resultUrl as "/builder"}
       onClick={() => {
         clearIntent();
@@ -115,16 +117,9 @@ export function Finish({
       {account ? "Explore privately" : "Explore your index"} <Arrow />
     </Link>
   );
+  const sharing = { imageUrl: cardUrl, link: publicUrl, from: "onboarding", onMessage: setMessage };
   const share = (
-    <ShareMenu
-      imageUrl={cardUrl}
-      link={publicUrl}
-      top={top}
-      note={take.hook}
-      label="Share image"
-      from="onboarding"
-      onMessage={setMessage}
-    />
+    <ShareButton {...sharing} top={top} note={take.hook} className={account ? "ob-ghost" : "primary-action"} />
   );
   return (
     <div className="ob-finish-grid">
@@ -155,6 +150,14 @@ export function Finish({
           </h2>
         </div>
         <Card url={cardUrl} top={top} />
+        <div className="finish-links">
+          <button type="button" className="text-control" onClick={onEdit}>
+            Change the order
+          </button>
+          <div>
+            <ShareLinks {...sharing} />
+          </div>
+        </div>
         {similarity !== null && reference && (
           <p className="finish-comparison">
             <strong>{Math.round(similarity)}% similarity</strong> to {referenceLabel}.
@@ -177,8 +180,8 @@ export function Finish({
         ) : (
           <>
             <div className="finish-actions">
-              {explore}
               {share}
+              {explore}
             </div>
             {publishMode === "guest" && (
               <div ref={optional} className="ob-optional-publish">

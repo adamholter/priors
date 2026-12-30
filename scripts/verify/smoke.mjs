@@ -171,24 +171,23 @@ try {
       await pick.click();
       await rank.waitForTimeout(650);
     }
-    await rank.getByRole("heading", { name: /Does this look right/ }).waitFor({ timeout: 10000 });
-    wanted = await rank.locator(".ob-row").count();
-    assert.ok(wanted >= 3, "review list has the lineup");
-    await rank.getByRole("button", { name: /Looks right, find my index/ }).click();
-    await rank.getByRole("region", { name: "Optimization monitor" }).waitFor();
-    assert.equal(await rank.locator(".ob-left li").count(), wanted, "the search shows your order");
+    // The last pick goes straight to the search.
+    await rank.getByRole("region", { name: "Optimization monitor" }).waitFor({ timeout: 10000 });
+    wanted = await rank.locator(".ob-left li").count();
+    assert.ok(wanted >= 3, "the search shows your order");
     assert.equal(await rank.locator(".ob-right [data-model]").count(), wanted, "and the fit, one line each");
     assert.equal(await rank.locator(".ob-slope-body path").count(), wanted);
     await rank.getByRole("status", { name: "Search complete", exact: true }).waitFor({ timeout: 90000 });
     const finish = rank.locator("dialog.ob-finish[open]");
     await finish.waitFor({ timeout: 5000 });
     await finish.locator(".ob-card[aria-busy=false] img").waitFor({ timeout: 30000 });
-    // A guest can take the main action without an account, even when publishing is configured.
-    const explore = finish.getByRole("link", { name: "Explore your index" });
+    // A guest can share, reorder and open the index without an account, even when publishing is configured.
     assert.ok(
-      await explore.evaluate((el) => el.classList.contains("primary-action")),
-      "the guest action opens the index",
+      await finish.locator("button.share-go").evaluate((el) => el.classList.contains("primary-action")),
+      "sharing is the main action",
     );
+    await finish.getByRole("button", { name: "Change the order" }).waitFor();
+    const explore = finish.getByRole("link", { name: "Explore your index" });
     assert.equal(await finish.locator("[data-publish-step]").count(), 0);
     const publish = finish.getByRole("button", { name: "Publish a page" });
     if (await publish.count()) {

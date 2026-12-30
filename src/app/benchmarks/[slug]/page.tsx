@@ -30,6 +30,7 @@ import { benchmarkSearchDescription, benchmarkTitle, otherNames, primaryBenchmar
 import { changeDates } from "@/lib/sitemap-dates";
 import { categoriesOf, categoryName } from "@/data/categories";
 import { slicePeers } from "@/lib/slice-peers";
+import { relatedBenchmarks } from "@/lib/related-benchmarks";
 
 export const dynamic = "force-dynamic";
 
@@ -113,6 +114,7 @@ export async function generateMetadata({
     description: describe(found.snapshot, b),
     searchDescription: benchmarkSearchDescription(b, benchmarkStanding(found.snapshot, b.id)),
     path: benchmarkPath(primaryBenchmark(found.snapshot.benchmarks, b).id),
+    data: `benchmarks/${encodeURIComponent(b.id)}`,
     share: `${benchmarkPath(b.id)}${c ? `?${q.toString()}` : ""}`,
     // `d` gives each day's data its own image address, so a cached preview never outlives the numbers.
     image: {
@@ -204,6 +206,7 @@ export default async function Page({
         quality={b.proxy ? undefined : quality}
         creator={creator}
         failingSince={stuckSince(snapshot, b.sourceId)}
+        related={b.proxy ? [] : relatedBenchmarks(snapshot, b)}
       />
     </>
   );

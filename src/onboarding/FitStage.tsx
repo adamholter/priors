@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import type { PublishMode } from "./Finish";
 import type { FitUpdate } from "./optimizer";
-import { Arrow, Foot, StepLine, type Describe } from "./parts";
+import { Arrow, Foot, type Describe } from "./parts";
 import { SearchMonitor } from "./SearchMonitor";
 import { Slope } from "./Slope";
 
@@ -131,7 +131,6 @@ export function FitStage({
   return (
     <main className="ob-fit" data-complete={complete || undefined}>
       <div className="ob-head">
-        <StepLine at={2} />
         <h1>
           {complete ? (
             update?.exactMatch ? (

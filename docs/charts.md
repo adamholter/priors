@@ -111,7 +111,7 @@ Every scatter (not the bare copy in the screenshot editor) zooms by dragging a b
 A scatter on a screen whose main pointer is a finger (`pointer: coarse`; `src/components/chart/touch/`, gesture rules in `touch-math.ts`, tested). Adam's pick on 2026-12-25 from a lab against a Select button and a full-screen chart.
 
 - A clear layer over the plot takes every touch, so scrolling past a chart opens nothing. Up and down scrolls the page. A sideways or diagonal swipe, or a 240ms hold and then a drag any way, draws a box over the models. Its corners can be dragged after.
-- A tap reads the nearest dot within 28px. Two fingers zoom and move the axes, never the page. A double tap steps back out of a zoom.
+- A tap reads the nearest dot: within 96px when nothing is open, so a tap on a name or near a dot works, and within 28px when something is, where any other tap closes it. Two fingers zoom and move the axes, never the page. A double tap steps back out of a zoom.
 - What is picked is described in a bar at the bottom of the screen (`TouchDock`), never over the plot: Zoom in, Keep only, Remove and Star for a box; the dot's numbers with Star, Remove effort, Remove model and Open model for one dot. The page scrolls, or the full-screen chart lifts, so the bar never covers what it is about. Android's back gesture closes the bar first, then full screen. Only one chart has a bar at a time.
 - The labs are one line under the plot (`TouchLabs`). A tap on one picks out its models.
 - Below 640px the chart names (`builder.css`) and each chart's tools (`chart-share.css`) take one sliding or fixed row each, not three and two.

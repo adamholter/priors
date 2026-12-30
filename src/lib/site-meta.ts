@@ -63,6 +63,7 @@ export function pageMeta({
   share = path,
   image = SITE_IMAGE,
   type = "website",
+  data,
 }: {
   title: string;
   /** Set when `title` already includes the site name, so the layout template does not append `· Priors`. */ absoluteTitle?: boolean;
@@ -72,11 +73,12 @@ export function pageMeta({
   /** The address a share should open, when it carries more than the canonical one. */ share?: string;
   image?: Card;
   type?: "website" | "profile";
+  /** The same page as JSON in the public API (`/api/v1`), for a reader that would otherwise scrape it. */ data?: string;
 }): Metadata {
   return {
     title: absoluteTitle ? { absolute: title } : title,
     description: searchDescription,
-    alternates: { canonical: path },
+    alternates: { canonical: path, ...(data && { types: { "application/json": `${SITE_URL}/api/v1/${data}` } }) },
     openGraph: { siteName: SITE_NAME, type, title, description, url: share, images: [image] },
     twitter: { card: "summary_large_image", title, description, images: [{ url: image.url, alt: image.alt }] },
   };

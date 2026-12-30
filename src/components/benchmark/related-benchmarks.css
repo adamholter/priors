@@ -1,0 +1,66 @@
+.related-boards {
+  display: grid;
+  gap: 16px;
+}
+.related-boards ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.related-boards a {
+  display: grid;
+  gap: 8px;
+  height: 100%;
+  align-content: space-between;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: var(--hair-2);
+  transition:
+    background 0.15s,
+    transform 0.15s;
+}
+.related-boards a:hover {
+  background: var(--indigo-soft);
+  transform: translateY(-2px);
+}
+.related-name {
+  font-size: 15px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.related-leader {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.related-leader > span:nth-of-type(1) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.related-leader .num {
+  margin-left: auto;
+  color: var(--ink);
+}
+@media (max-width: 899.98px) {
+  .related-boards ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 599.98px) {
+  .related-boards ul {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .related-boards a {
+    padding: 12px 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .related-boards a:hover {
+    transform: none;
+  }
+}

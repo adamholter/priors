@@ -1,11 +1,12 @@
 "use client";
 import { useEffect } from "react";
 import { reportError } from "@/lib/analytics";
+import { reloadIfStale } from "@/lib/stale-chunk";
 
 /** The root layout itself crashed, so nothing of the site's is available here, its stylesheet included. */
 export default function GlobalError({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
   useEffect(() => {
-    reportError(error, "root");
+    if (!reloadIfStale(error)) reportError(error, "root");
   }, [error]);
   return (
     <html lang="en">
