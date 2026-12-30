@@ -34,6 +34,7 @@
     "prepush:full": "next typegen && node scripts/ops/parallel.mjs check:unit check:types check:lint check:format build:e2e",
     "prepush:light": "next typegen && tsc-rs --noEmit -p .",
     "scrape:now": "bash scripts/ops/scrape-now.sh",
+    "analytics": "node scripts/ops/analytics.mjs",
     "scrape:health": "tsx scripts/ops/scrape-health.ts",
     "e2e": "node scripts/verify/e2e.mjs",
     "shot": "node scripts/verify/shot.mjs",

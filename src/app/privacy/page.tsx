@@ -8,7 +8,7 @@ export const metadata = pageMeta({
   image: pageCard("privacy", "Privacy at Priors"),
 });
 
-const UPDATED = "December 22, 2026";
+const UPDATED = "December 30, 2026";
 
 export default function PrivacyPage() {
   return (
@@ -74,10 +74,10 @@ export default function PrivacyPage() {
         <section className="grid gap-2">
           <h2 className="text-[22px] text-ink">Service providers</h2>
           <p>
-            We use Vercel (hosting), Clerk (authentication), Convex (database), and PostHog (product analytics). They
-            process data only to run Priors. The benchmarks directory loads publisher site icons from Google, which sees
-            your IP address when it serves them. We do not sell personal data, show ads, or use third-party advertising
-            trackers.
+            We use Vercel (hosting), Clerk (authentication), Convex (database), PostHog (product analytics), and
+            Cloudflare (our own copy of the analytics). They process data only to run Priors. The benchmarks directory
+            loads publisher site icons from Google, which sees your IP address when it serves them. We do not sell
+            personal data, show ads, or use third-party advertising trackers.
           </p>
         </section>
         <section className="grid gap-2">
@@ -86,8 +86,9 @@ export default function PrivacyPage() {
             We use PostHog to see how Priors is used: pages viewed, buttons clicked, page speed, errors, and recordings
             of some sessions (text you type is masked). We also count what people look up in search, so we can add what
             is missing. Questions to the assistant are not recorded. This tells us which features help and where people
-            get stuck. If you sign in, we link these to your account ID and name. We leave out your email address.
-            Blocking or clearing cookies for mypriors.com stops it.
+            get stuck. If you sign in, we link these to your account ID and name. We leave out your email address. We
+            also keep our own copy of these events, without the recordings, for 180 days. Blocking or clearing cookies
+            for mypriors.com stops it.
           </p>
         </section>
         <section className="grid gap-2">

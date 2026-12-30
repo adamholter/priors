@@ -1,0 +1,14 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "priors-analytics",
+  "account_id": "b38802397093b6d21eff2ac4c5159edd",
+  "main": "worker.ts",
+  "compatibility_date": "2026-10-21",
+  "workers_dev": true,
+  "d1_databases": [
+    { "binding": "DB", "database_name": "priors-analytics", "database_id": "ba2fe77d-b978-4046-8a9d-9f41145f982e" },
+  ],
+  // Rows older than 180 days are deleted once a day.
+  "triggers": { "crons": ["20 9 * * *"] },
+  "observability": { "enabled": true, "head_sampling_rate": 0.05 },
+}
