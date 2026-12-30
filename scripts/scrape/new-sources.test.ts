@@ -97,7 +97,7 @@ describe("Benchmark Heaven", () => {
     one_sentence_description: "Does a thing.",
     maintainer: "Some Lab",
     primary_url: `https://lab.example/${id}`,
-    scoring: { unit: "fraction", range: [0, 1], higher_better: true },
+    scoring: { unit: "fraction", range: [0, 1] as [number, number], higher_better: true },
     ...over,
   });
   const obs = (benchmark_id: string, name: string, value: number, basis = "measured") => ({
@@ -139,6 +139,28 @@ describe("Benchmark Heaven", () => {
     reg("cost::1", { category: "Efficiency" }),
   ];
   const r = buildBenchmarkHeaven(registry as never, data as never);
+  it("keeps PingPong base releases separate from fine-tunes with an abbreviated name", () => {
+    const id = "pingpong-english::2";
+    const labels = [
+      "gpt_45_preview",
+      "llama31_405b_it",
+      "llama31_70b_it",
+      "llama31_8b_it",
+      "llama31_nemotron_70b",
+      "qwen25_72b_it",
+    ];
+    const all = [
+      ...labels,
+      "eva_qwen25_14b",
+      "llama31_70b_arliai_rpmax_v1_1",
+      "mistral_nemo_gutenberg_12b_v2",
+      "gemma2_27b_dippy",
+    ];
+    const rows = buildBenchmarkHeaven([reg(id)], {
+      benchmark_results: { observations: all.map((name) => obs(id, name, 0.5)) },
+    }).rows;
+    expect(rows.map((r) => r.modelLabel)).toEqual(labels);
+  });
   it("reads independent boards, converts fractions to percent and links the maintainer", () => {
     const good = r.benchmarks.find((b) => b.id === "bh-good-1")!;
     expect(good).toMatchObject({

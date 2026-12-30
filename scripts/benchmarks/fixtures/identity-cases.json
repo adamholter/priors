@@ -2415,6 +2415,83 @@
         "canonical": true
       },
       "legacyVariantId": "mistral-medium-3.5@high"
+    },
+    {
+      "id": "label/gpt_45_preview",
+      "kind": "label",
+      "record": { "modelLabel": "gpt_45_preview" },
+      "expected": { "modelId": "gpt-4.5", "effort": "default", "canonical": true },
+      "legacyVariantId": "gpt-45@default"
+    },
+    {
+      "id": "label/llama31_405b_it",
+      "kind": "label",
+      "record": { "modelLabel": "llama31_405b_it" },
+      "expected": { "modelId": "llama-3.1-405b", "effort": "default", "canonical": true },
+      "legacyVariantId": "llama-31-405b@default"
+    },
+    {
+      "id": "label/llama31_70b_it",
+      "kind": "label",
+      "record": { "modelLabel": "llama31_70b_it" },
+      "expected": { "modelId": "llama-3.1-70b", "effort": "default", "canonical": true },
+      "legacyVariantId": "llama-31-70b@default"
+    },
+    {
+      "id": "label/llama31_8b_it",
+      "kind": "label",
+      "record": { "modelLabel": "llama31_8b_it" },
+      "expected": { "modelId": "llama-3.1-8b", "effort": "default", "canonical": true },
+      "legacyVariantId": "llama-31@default"
+    },
+    {
+      "id": "label/llama33_70b_it",
+      "kind": "label",
+      "record": { "modelLabel": "llama33_70b_it" },
+      "expected": { "modelId": "llama-3.3-70b", "effort": "default", "canonical": true },
+      "legacyVariantId": "llama-33-70b@default"
+    },
+    {
+      "id": "label/qwen25_72b_it",
+      "kind": "label",
+      "record": { "modelLabel": "qwen25_72b_it" },
+      "expected": { "modelId": "qwen-2.5-72b", "effort": "default", "canonical": true },
+      "legacyVariantId": "qwen-25-72b@default"
+    },
+    {
+      "id": "label/llama31_nemotron_70b",
+      "kind": "label",
+      "record": { "modelLabel": "llama31_nemotron_70b" },
+      "expected": { "modelId": "llama-3.1-nemotron-70b", "effort": "default", "canonical": true },
+      "legacyVariantId": "llama-31@default"
+    },
+    {
+      "id": "label/qwen2_7b_it",
+      "kind": "label",
+      "record": { "modelLabel": "qwen2_7b_it" },
+      "expected": { "modelId": "qwen-2-7b", "effort": "default", "canonical": true },
+      "legacyVariantId": "qwen-2@default"
+    },
+    {
+      "id": "label/mistral_nemo_12b",
+      "kind": "label",
+      "record": { "modelLabel": "mistral_nemo_12b" },
+      "expected": { "modelId": "mistral-nemo-12b", "effort": "default", "canonical": true },
+      "legacyVariantId": "mistral@default"
+    },
+    {
+      "id": "label/mistral_large_123b_2407",
+      "kind": "label",
+      "record": { "modelLabel": "mistral_large_123b_2407" },
+      "expected": { "modelId": "mistral-large-2407", "effort": "default", "canonical": true },
+      "legacyVariantId": "mistral-large@default"
+    },
+    {
+      "id": "label/mistral_small_24b_2501",
+      "kind": "label",
+      "record": { "modelLabel": "mistral_small_24b_2501" },
+      "expected": { "modelId": "mistral-small-3", "effort": "default", "canonical": true },
+      "legacyVariantId": "mistral-small@default"
     }
   ]
 }

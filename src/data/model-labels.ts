@@ -15,6 +15,23 @@ export interface LabeledModel {
 
 export const LABELED_MODELS: LabeledModel[] = [
   // Models no other source names yet.
+  // PingPong player configurations. NVIDIA uploaded the weights on October 12. Mistral announced NeMo on July 18.
+  {
+    id: "llama-3.1-nemotron-70b",
+    name: "Llama 3.1 Nemotron 70B",
+    lab: "nvidia",
+    reasoning: false,
+    releaseDate: "2024-10-12",
+    labels: ["llama31_nemotron_70b", "nvidia/llama-3.1-nemotron-70b-instruct"],
+  },
+  {
+    id: "mistral-nemo-12b",
+    name: "Mistral NeMo 12B",
+    lab: "mistral",
+    reasoning: false,
+    releaseDate: "2024-07-18",
+    labels: ["mistral_nemo_12b"],
+  },
   // Microsoft AI's coding models (Nov 17, 2026), first scored on Ramp's SWE-bench through GitHub Copilot.
   {
     id: "mai-code-2-flash",

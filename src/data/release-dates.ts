@@ -12,7 +12,7 @@ export const RELEASE_DATE_OVERRIDES: Record<string, string> = {
   "gpt-4.0314": "2023-03-14",
   "gpt-4.0613": "2023-06-13",
   "gpt-4.0125": "2024-01-25",
-  "gpt-45": "2025-02-27",
+  "gpt-4.5": "2025-02-27",
   "codestral-25.01": "2025-01-13",
   "gemini-1206": "2024-12-06",
   "gemma-1.1-2b-it": "2024-04-05",

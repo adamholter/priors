@@ -114,6 +114,22 @@ export const communityFinetune = (name: string) => {
   return !!m && !LAB_ACCOUNTS.has(m[1].toLowerCase());
 };
 
+// PingPong omits the publisher from its short names. These players are community fine-tunes,
+// as recorded under model_name at https://ilyagusev.github.io/ping_pong_bench/results/v2/en/<name>.
+const PINGPONG_TUNES = new Set([
+  "llama31_euryale_70b_v2_2",
+  "llama31_8b_stheno_v3_4",
+  "llama31_70b_arliai_rpmax_v1_1",
+  "llama3_lunaris_8b",
+  "gemma2_ataraxy_9b",
+  "gemma2_27b_dippy",
+  "eva_qwen25_14b",
+  "mistral_small_24b_2501_dippy_ai",
+  "mistral_nemo_gutenberg_12b_v2",
+  "mistral_nemo_rocinante_12b",
+  "mistral_nemo_starcannon_12b",
+]);
+
 interface RegistryEntry {
   id: string;
   name: string;
@@ -200,7 +216,12 @@ export function buildBenchmarkHeaven(
     const models = new Set(all.map((o) => o.subject.model_id ?? o.subject.name));
     const independent = all.filter((o) => o.basis !== "self_reported");
     const use = models.size >= MIN_MODELS_SELF_REPORTED ? all : independent;
-    const kept = use.filter((o) => Number.isFinite(o.value) && !communityFinetune(o.subject.name));
+    const kept = use.filter(
+      (o) =>
+        Number.isFinite(o.value) &&
+        !communityFinetune(o.subject.name) &&
+        !(id === "pingpong-english::2" && PINGPONG_TUNES.has(o.subject.name)),
+    );
     if (new Set(kept.map((o) => o.subject.model_id ?? o.subject.name)).size < MIN_MODELS) continue;
     const url = b.primary_url || `${ORIGIN}/benchmarks`;
     const bench: Benchmark = {

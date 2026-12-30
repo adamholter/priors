@@ -529,6 +529,17 @@ const FAMILIES: {
 
 /** Exact-label overrides for things the regexes cannot infer. lowercase label -> canonical id. */
 export const ALIASES: Record<string, string> = {
+  // PingPong English v2 uses compact player ids. Its result pages give the full model_name.
+  // Only match exact ids. The same first word also starts names of unrelated fine-tunes.
+  gpt_45_preview: "gpt-4.5",
+  llama31_405b_it: "llama 3.1 405b",
+  llama31_70b_it: "llama 3.1 70b",
+  llama31_8b_it: "llama 3.1 8b",
+  llama33_70b_it: "llama 3.3 70b",
+  qwen25_72b_it: "qwen 2.5 72b",
+  qwen2_7b_it: "qwen 2 7b",
+  mistral_large_123b_2407: "mistral large 2407",
+  mistral_small_24b_2501: "mistral small 3",
   // Artificial Analysis uses the legacy "Claude <version> <tier>" ordering for pre-4.5 Anthropic models.
   "claude 3 haiku": "claude haiku 3",
   "claude 3 opus": "claude opus 3",

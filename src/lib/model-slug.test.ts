@@ -34,3 +34,12 @@ it("follows an id a model used to have, kept among its aliases, when one model a
     modelAlias([...models, { id: "other", name: "Other", aliases: ["gemini helium"] }], "gemini-helium"),
   ).toBeUndefined();
 });
+
+it("redirects a retired PingPong id only to its exact release, never to a fine-tune's base", () => {
+  const models = ["gpt-4.5", "llama-3.1-70b", "qwen-2.5-14b"].map((id) => ({ id, name: id }));
+  expect(modelAlias(models, "gpt-45")).toBe("gpt-4.5");
+  expect(modelAlias(models, "llama-31-70b")).toBe("llama-3.1-70b");
+  expect(modelAlias(models, "llama-31")).toBeUndefined();
+  expect(modelAlias(models, "qwen-25-14b")).toBeUndefined();
+  expect(modelAlias([...models, { id: "gpt-45", name: "GPT-45" }], "gpt-45")).toBeUndefined();
+});
