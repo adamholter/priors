@@ -10,6 +10,8 @@ Do not scrape the pages. The same data is free as JSON, with no key:
 - [Models](https://mypriors.com/api/v1/models): every model; one model's scores at `/api/v1/models/{id}`
 - [Whole dataset](https://mypriors.com/api/v1/dataset): gzipped JSON; add `?date=YYYY-MM-DD` for a past day
 
+Limit: 3,000 requests per 10 minutes from one IP address, then 429 until the 10 minutes are up.
+
 ## Tools
 
 - [Docs](https://mypriors.com/tools)

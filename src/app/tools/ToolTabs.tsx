@@ -106,7 +106,7 @@ const parts = (tools: number): Part[] => [
         code: `curl -s ${ORIGIN}/api/v1/status\ncurl -s ${ORIGIN}/api/v1/benchmarks/terminal-bench-4\ncurl -sL ${ORIGIN}/api/v1/dataset | gunzip > priors.json`,
       },
     ],
-    note: "Credit Priors and the benchmark's own publisher. The scores are theirs, and some limit reuse.",
+    note: "Up to 3,000 requests per 10 minutes. Credit Priors and the benchmark's own publisher. The scores are theirs, and some limit reuse.",
     links: (
       <>
         <a href={`${ORIGIN}/api/v1`}>Open the API</a>

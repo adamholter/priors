@@ -15,6 +15,9 @@ export const dayFile = (date: string) => `${RAW}/main/data/snapshots/${date}.jso
 export const API_URL = `${SITE_URL}/api/v1`;
 const CREDIT =
   "Free to use, no key. Credit Priors (mypriors.com) and the benchmark's own publisher. The scores are the publishers' and some limit reuse: `license` is set where a publisher states an open one.";
+/** Set in Vercel's firewall, not here: docs/operations.md, "Rate limits". */
+const LIMIT =
+  "3,000 requests per 10 minutes from one IP address, then 429 until the 10 minutes are up. For everything at once, use /dataset.";
 
 export interface ApiScore {
   /** Reasoning effort; absent when the publisher does not say. */ effort?: string;
@@ -227,6 +230,7 @@ export function answer(s: Snapshot, path: string[], query = new URLSearchParams(
       ...stamp,
       terms: CREDIT,
       docs: `${SITE_URL}/tools#api`,
+      limit: LIMIT,
       polling:
         "Read /status, and stop if `version` is the one you have. Each item in a list has its own `version` too.",
       endpoints: {

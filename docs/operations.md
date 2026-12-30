@@ -48,6 +48,17 @@ Cloudflare serves static assets at their exact paths. Keep `html_handling` and `
 - If `CONVEX_DEPLOY_KEY` is set in Vercel, the build also deploys Convex functions. Until then, run `npx convex deploy` before pushing a schema change. `npx convex dev --once` pushes to the dev deployment. Every checkout shares that one dev deployment, and a push replaces all of its functions: it removes functions and indexes that only exist in another checkout's uncommitted work, until that checkout pushes again.
 - A fix or change Adam asks for ships without a second request: verify, push to `main`, confirm it live. See "Working here" in `AGENTS.md`.
 
+## Rate limits
+
+Two rules in Vercel's firewall (project `priors`, since 2026-12-30), counted per IP address over 10 minutes. They run before the CDN and the functions, so a blocked request costs nothing. An allowed one costs $0.50 per million.
+
+- **3,000** on `/api/v1`, `/api/tools` and `/mcp` together. Fetching every benchmark and model one by one is about 1,330 requests. In the day before the rule, the busiest address made 483 in an hour across every data route.
+- **100** on `/api/snapshot` without `?view=`, the 2.5 MB dataset that is never cached. The site always sends `view`, so visitors never meet this one.
+
+Over the limit the answer is a plain-text 429 with no `Retry-After`. The site's own routes are left out on purpose: an open tab polls `/api/snapshot?view=meta`, and an office shares one address. The assistant, ranking and feedback have limits of their own in code.
+
+See or change them with `npx vercel@latest firewall rules list --project priors`, and who was blocked with `npx vercel@latest firewall traffic list --project priors`. The number is also written in `src/lib/public-api.ts`, `src/app/tools/ToolTabs.tsx` and `public/llms.txt`.
+
 ## Cloudflare Workers migration
 
 Production is still served by Vercel, but the domain's DNS has moved to Cloudflare: account `b38802397093b6d21eff2ac4c5159edd`, zone `mypriors.com` on the Free website plan, nameservers `dolly.ns.cloudflare.com` and `mike.ns.cloudflare.com`. All 12 records were copied from Porkbun and are DNS only, so traffic still goes straight to Vercel (A apex `76.76.21.21`, CNAME `www` `cname.vercel-dns.com`, Clerk, mail).
