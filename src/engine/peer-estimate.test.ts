@@ -101,6 +101,18 @@ describe("peer estimates", () => {
       .values.find((x) => x.benchmarkId === "g")!;
     expect(v.value).toBeCloseTo(gOf({ peerMethod: "mix" }).value, 5);
   });
+  it("does not reuse panel matches when the next target has too little evidence", () => {
+    const s = fixture();
+    // T has a full panel. X1 also needs g, but shares only m1 and m2 with the donors.
+    s.observations = s.observations.filter((o) => o.variantId !== "x1@default" || o.benchmarkId.startsWith("m"));
+    const blended = computeIndex(s, config),
+      mix = computeIndex(s, config, { peerMethod: "mix" });
+    const estimate = (result: typeof blended, id: string) =>
+      result.ranked.find((r) => r.model.id === id)!.values.find((v) => v.benchmarkId === "g")!;
+    expect(estimate(blended, "t").value).not.toEqual(estimate(mix, "t").value);
+    expect(estimate(blended, "x1")).toMatchObject({ estimated: true, estimateKind: "peer" });
+    expect(estimate(blended, "x1")).toEqual(estimate(mix, "x1"));
+  });
   it("never estimates when strictness is 100", () => {
     const r = computeIndex(fixture(), { ...config, strictness: 100 }).ranked.find((x) => x.model.id === "t");
     expect(r?.values.some((x) => x.estimated) ?? false).toBe(false);
