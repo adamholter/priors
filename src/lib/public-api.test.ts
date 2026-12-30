@@ -128,6 +128,9 @@ describe("public API", () => {
       csv: "benchmark,name,topics,models measured,A,F\ncode,code,coding,5,1,\n",
     });
     expect(ask("top", "topic=nothing-like-it")).toMatchObject({ status: 400 });
+    expect(ask("top", "topic==1%2B1")).toMatchObject({ status: 400 });
+    expect(ask("top", `topic=${ids.join(",")},g,h,i,j,k`)).toMatchObject({ status: 400 });
+    expect(ask("top", "topic=code,coding")).toMatchObject({ body: { topics: [{ topic: "code" }] } });
     expect(ask("top", "category=coding")).toMatchObject({ status: 400 });
     expect(ask("top", "top=0")).toMatchObject({ status: 400 });
     expect(ask("top", "models=nope")).toMatchObject({ status: 404 });

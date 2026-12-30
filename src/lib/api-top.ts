@@ -18,6 +18,8 @@ export type Boards = Map<string, { model: string; score: number }[]>;
 export type Table = { body: object; csv: () => string } | { error: string; status: 400 | 404 };
 
 const MAX_TOP = 50;
+const MAX_TOPICS = 10;
+const TOPIC_WORD = /^[a-z0-9][a-z0-9 .&+_-]{0,39}$/;
 /** A model joins a topic's list when it has taken this share of the benchmarks its best-covered model has: three good results out of 70 are not a place. */
 const MIN_COVERAGE = 0.2;
 const PARAMS = ["topic", "top", "models", "maxCost", "open", "older", "sort", "format"];
@@ -35,7 +37,8 @@ export const TOP_HELP = {
 };
 
 const cell = (v: unknown) => {
-  const s = v == null ? "" : String(v);
+  // A spreadsheet runs text that starts like a formula.
+  const s = v == null ? "" : typeof v === "string" && /^\s*[=+\-@]/.test(v) ? `'${v}` : String(v);
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 export const toCsv = (rows: unknown[][]) => rows.map((r) => r.map(cell).join(",") + "\n").join("");
@@ -96,12 +99,16 @@ function pick(snapshot: Snapshot, query: URLSearchParams): Pick | { error: strin
   if (!SORTS.includes(sort)) return bad(`sort must be one of ${SORTS.join(", ")}.`);
   if (format !== "json" && format !== "csv") return bad("format must be json or csv.");
 
-  const topics: Topic[] = [];
-  for (const word of list(query.get("topic")?.toLowerCase() ?? null)) {
+  const topics: Topic[] = [],
+    words = list(query.get("topic")?.toLowerCase() ?? null);
+  if (words.length > MAX_TOPICS) return bad(`At most ${MAX_TOPICS} topics.`);
+  for (const word of words) {
+    if (!TOPIC_WORD.test(word)) return bad("A topic is a word or two, up to 40 letters and digits.");
     const t = readTopic(snapshot, word);
     if (!t)
       return bad(`No benchmarks for topic "${word}". Topics: ${TOPIC_NAMES.join(", ")}, or a word to search for.`);
-    topics.push(t);
+    // "code,coding" is one topic, not two.
+    if (!topics.some((x) => x.readAs === t.readAs)) topics.push(t);
   }
   const mix = defaultConfig(snapshot),
     { perBench, result } = rankingField(snapshot, mix, mix),
