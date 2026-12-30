@@ -23,6 +23,8 @@ export function modelAlias(
       .replace(/([a-z])(\d)/g, "$1-$2")
       .replace(/[. _-]+/g, "-");
   if (!/[a-z0-9]/i.test(slug) || models.some((m) => m.id === slug)) return;
+  // Artificial Analysis removed the date suffix on the same model record (18721247).
+  if (slug === "aa-k-exaone-2-0-0803" && models.some((m) => m.id === "aa-k-exaone-2-0")) return "aa-k-exaone-2-0";
   const keys = new Set([key(slug), key(slug.replace(/^aa-/, ""))]);
   // Artificial Analysis rows carry an "aa-" id prefix that a hand-typed address leaves off (muse-glimmer-1.5).
   const hits = models.filter(

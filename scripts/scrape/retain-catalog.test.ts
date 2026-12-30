@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { singularityMatch } from "./singularity-match";
+import { modelAlias } from "../../src/lib/model-slug";
 import type { Model, Snapshot, SourceRun, Variant } from "../../src/data/types";
 import {
   failingSince,
@@ -31,6 +33,40 @@ const variant: Variant = {
 };
 
 describe("partial scrape catalog retention", () => {
+  it("keeps the Singularity score with the current model when the publisher still uses the old AA id", () => {
+    for (const [oldId, id, name, labId] of [
+      ["aa-ling-3-0-flash", "ling-3.0-flash", "Ling 3.0 Flash", "ant-group"],
+      ["aa-nemotron-3-5-lightning", "nemotron-3.5-lightning", "Nemotron 3.5 Lightning", "nvidia"],
+    ]) {
+      const live = { ...model, id, name, labId, aliases: [name.toLowerCase()] };
+      const old = { ...live, id: oldId },
+        previous = new Map([[oldId, old]]),
+        current = new Map([[id, live]]);
+      expect(singularityMatch(oldId, name, labId, current, previous)).toBe(live);
+      expect(singularityMatch(oldId, name, "other", current, previous)).not.toBe(live);
+      expect(singularityMatch(oldId, name, labId, new Map(), previous)).toBe(old);
+      expect(singularityMatch(oldId, name, labId, new Map([...current, ...previous]), previous)).toBe(old);
+      expect(modelAlias([live], oldId)).toBe(id);
+    }
+  });
+
+  it("drops the empty K-EXAONE page when its dated slug and name both resolve to the same release", () => {
+    const current = {
+      ...model,
+      id: "aa-k-exaone-2-0",
+      name: "K-EXAONE 2.0",
+      labId: "lg-ai-research",
+      aliases: ["k-exaone 2.0"],
+    };
+    const old = { ...current, id: "aa-k-exaone-2-0-0803", aliases: ["k-exaone 2.0 0803", "k-exaone 2.0"] };
+    const { models } = retainCatalog(
+      { models: [old], variants: [] },
+      { models: [current], variants: [], observations: [] },
+    );
+    expect(models.map((m) => m.id)).toEqual([current.id]);
+    expect(modelAlias(models, old.id)).toBe(current.id);
+  });
+
   it("preserves release dates, price tiers, aliases and provenance on overlapping identities", () => {
     const sparse: Model = {
       id: model.id,

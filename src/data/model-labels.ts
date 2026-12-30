@@ -340,7 +340,13 @@ export const LABELED_MODELS: LabeledModel[] = [
     reasoning: true,
     labels: ["JT-4.1 Flash 236B A21B"],
   },
-  { id: "aa-k-exaone-2-0", name: "K-EXAONE 2.0", lab: "lg-ai-research", reasoning: true, labels: ["K-EXAONE 2.0"] },
+  {
+    id: "aa-k-exaone-2-0",
+    name: "K-EXAONE 2.0",
+    lab: "lg-ai-research",
+    reasoning: true,
+    labels: ["K-EXAONE 2.0", "K-EXAONE 2.0 0803"],
+  },
   { id: "aa-k2-horizon-7b", name: "K2 Horizon 7B", lab: "ifm", reasoning: true, labels: ["K2-Horizon-7B"] },
   {
     id: "aa-kat-coder-pro-v1",

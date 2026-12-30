@@ -25,6 +25,7 @@ import type {
   ScrapeResult,
   Variant,
 } from "../../src/data/types";
+import { singularityMatch } from "./singularity-match";
 import { SI_ID } from "../../src/data/singularity";
 import { EFFORT_WORDS, LABS, inferredEffort, normalizeLabel, variantId } from "../../src/data/normalize";
 import { closeBrowser, makeContext, saveRaw, sleep } from "./harness";
@@ -378,8 +379,8 @@ export async function buildSnapshot(o: BuildOptions): Promise<BuildResult> {
   const previousModels = new Map(lastSnap?.models.map((m) => [m.id, m]));
   for (const row of rows) {
     if (row.sourceId === SI_ID && row.sourceModelId) {
-      const m = models.get(row.sourceModelId) ?? previousModels.get(row.sourceModelId);
-      if (m && (m.name === row.modelLabel || m.aliases.includes(row.modelLabel.toLowerCase()))) {
+      const m = singularityMatch(row.sourceModelId, row.modelLabel, row.labHint, models, previousModels);
+      if (m) {
         if (!models.has(m.id)) models.set(m.id, { ...m, aliases: [...m.aliases] });
         pending.push({ row, modelId: m.id });
         continue;

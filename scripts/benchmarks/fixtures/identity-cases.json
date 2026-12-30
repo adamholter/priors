@@ -2389,6 +2389,13 @@
       "legacyVariantId": "mistral-5@max"
     },
     {
+      "id": "label/k-exaone-2-0-0803",
+      "kind": "label",
+      "record": { "modelLabel": "k-exaone 2.0 0803" },
+      "expected": { "modelId": "aa-k-exaone-2-0", "effort": "default", "canonical": true },
+      "legacyVariantId": "aa-k-exaone-2-0-0803@default~aa-k-exaone-2-0-0803-18721247"
+    },
+    {
       "id": "label/mistral-5-0-flash",
       "kind": "label",
       "record": {
