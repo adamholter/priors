@@ -1,5 +1,6 @@
 import { acceptExploration, explorationTemperature } from "./annealing";
-import type { Snapshot } from "../data/types";
+import { PRIORSBENCH_ID } from "../lib/priorsbench";
+import type { Benchmark, Snapshot } from "../data/types";
 import { columnsOf, observationsOf } from "../data/columns";
 import { computeIndex, mixScorer, type IndexConfig, type RankedVariant } from "../engine";
 import { PREFERRED, affinity, type BenchmarkQuality } from "./quality";
@@ -112,15 +113,20 @@ function config(snapshot: Snapshot, target: string[], raw: Record<string, number
 function publishable(cfg: IndexConfig): IndexConfig {
   return { ...cfg, excludeModels: undefined, onlyModels: undefined };
 }
+/** The live fit and its precomputed library must agree. A description can mention cost without measuring it. */
+export function fitBenchmark(b: Benchmark): boolean {
+  return (
+    !b.proxy &&
+    b.id !== PRIORSBENCH_ID &&
+    b.id !== "t3-usage-share" &&
+    !["cost", "speed", "composite", "reliability"].includes(b.category) &&
+    !/arena|image|subjective|price|cost|speed/i.test(`${b.id} ${b.name}`)
+  );
+}
+
 function eligible(snapshot: Snapshot, id: string, target: Set<string>) {
   const b = columnsOf(snapshot).bench[columnsOf(snapshot).benchIndex.get(id) ?? -1];
-  if (
-    !b ||
-    b.proxy ||
-    ["cost", "speed", "composite", "reliability"].includes(b.category) ||
-    /arena|image|subjective|price|cost|speed/i.test(`${b.id} ${b.name} ${b.description}`)
-  )
-    return false;
+  if (!b || !fitBenchmark(b)) return false;
   const modelByVariant = columnsOf(snapshot).modelOf;
   const seen = new Set(observationsOf(snapshot, id).map((o) => modelByVariant.get(o.variantId)));
   let n = 0;
@@ -489,7 +495,7 @@ export async function fitPriors(
   )
     throw new Error("Every preferred model must be a distinct known LLM in this snapshot.");
   if (wanted.length < 2) throw new Error("Choose at least two models to fit.");
-  const ids = snapshot.benchmarks.map((b) => b.id).filter((id) => eligible(snapshot, id, new Set(wanted)));
+  const ids = candidateIds(snapshot, wanted);
   if (!ids.length) throw new Error("No benchmark covers enough selected models.");
   ids.sort(
     (a, b) =>
@@ -518,7 +524,9 @@ export async function fitPriors(
     ids.map((id) => [id, affinity({ score: quality[id] ?? 50 } as BenchmarkQuality, focus, benches.get(id)!)]),
   );
   const wantedSet = new Set(ids);
-  const starter = Object.fromEntries(Object.entries(focus.starter).filter(([id]) => wantedSet.has(id)));
+  const eligibleWeights = (weights: Record<string, number>) =>
+    Object.fromEntries(Object.entries(weights).filter(([id]) => wantedSet.has(id)));
+  const starter = eligibleWeights(focus.starter);
   // Library mixes are scored by pair agreement of their stored ranking with the target;
   // the top three plus the focus starter seed the first restarts of every search.
   const libRanked = (library?.mixes?.[focus.id] ?? [])
@@ -529,10 +537,8 @@ export async function fitPriors(
     .sort((a, b) => compare(a.loss, b.loss));
   // Every focus starter seeds a basin: they are designed-diverse mixes, so a lineup whose
   // best mix sits outside the selected focus still has a nearby starting point.
-  const otherStarters = FOCUSES.filter((f) => f.id !== focus.id).map((f) =>
-    Object.fromEntries(Object.entries(f.starter).filter(([id]) => wantedSet.has(id))),
-  );
-  const seedMixes = [starter, ...otherStarters, ...libRanked.slice(0, 3).map((m) => m.weights)].filter(
+  const otherStarters = FOCUSES.filter((f) => f.id !== focus.id).map((f) => eligibleWeights(f.starter));
+  const seedMixes = [starter, ...otherStarters, ...libRanked.slice(0, 3).map((m) => eligibleWeights(m.weights))].filter(
     (m) => Object.keys(m).length > 0,
   );
   if (seedMixes.length < 4) {
@@ -580,12 +586,19 @@ export async function fitPriors(
   };
   best = run({ [ids[0]]: 100 }, SETTINGS[0], "preparing", iteration, tested, `Preparing ${ids.length} benchmarks.`);
   onUpdate(best.update);
-  // Offline fits for this exact lineup (the default, popular lineups) are verified first under their own settings.
+  // Check exact lineups first. After a reorder the previous mix is still a useful starting point
+  // with broad coverage. Score it against the new order before searching the wider candidate pool.
   const sameLineup = (l: string[]) => l.length === wanted.length && l.every((id, i) => id === wanted[i]);
   const storedFits = [...(library?.fits ?? []), ...(options.extraFits ?? [])]
-    .filter((f) => sameLineup(f.lineup))
+    .filter(
+      (f) =>
+        f.lineup.length === wanted.length &&
+        wanted.every((id) => f.lineup.includes(id)) &&
+        Object.keys(f.weights).every((id) => wantedSet.has(id)),
+    )
     .sort(
       (a, b) =>
+        Number(sameLineup(b.lineup)) - Number(sameLineup(a.lineup)) ||
         Number(b.focus === focus.id) - Number(a.focus === focus.id) ||
         Number(b.exact) - Number(a.exact) ||
         b.fitScore - a.fitScore,

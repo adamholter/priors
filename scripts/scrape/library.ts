@@ -13,7 +13,7 @@ import { benchmarkQuality, affinity } from "../../src/onboarding/quality";
 import { FOCUSES } from "../../src/onboarding/focus";
 import type { LibraryFit, MixLibrary } from "../../src/onboarding/library";
 import { defaultPriorsMix, defaultLineup } from "../../src/onboarding/defaults";
-import { settingsKey, LEVELS } from "../../src/onboarding/optimizer";
+import { fitBenchmark, settingsKey, LEVELS } from "../../src/onboarding/optimizer";
 import { fitInParallel, type FitTarget } from "./library-fits";
 
 const args = process.argv.slice(2);
@@ -30,14 +30,6 @@ const LIBRARY_SETTINGS = { strictness: 50, estimateMissing: true, effortMatching
 const rng = (seed: number) => () =>
   ((seed = Math.imul(seed ^ (seed >>> 15), 1 | seed)),
   ((seed + Math.imul(seed ^ (seed >>> 7), 61 | seed)) ^ seed) >>> 0) / 4294967296;
-
-function eligible(b: Benchmark): boolean {
-  return (
-    !b.proxy &&
-    !["cost", "speed", "composite", "reliability"].includes(b.category) &&
-    !/arena|priorsbench|image|subjective|price|cost|speed/i.test(`${b.id} ${b.name} ${b.description}`)
-  );
-}
 
 function indexConfig(weights: Record<string, number>): IndexConfig {
   return {
@@ -131,7 +123,7 @@ async function priorFits(): Promise<LibraryFit[]> {
  */
 async function fitFingerprint(snapshot: Snapshot): Promise<string> {
   const h = createHash("sha1");
-  const ids = new Set(snapshot.benchmarks.filter(eligible).map((b) => b.id));
+  const ids = new Set(snapshot.benchmarks.filter(fitBenchmark).map((b) => b.id));
   h.update([...ids].sort().join(","));
   for (const o of snapshot.observations)
     if (ids.has(o.benchmarkId)) h.update(`${o.benchmarkId}|${o.variantId}|${o.value}|${o.harness ?? ""}\n`);
@@ -224,7 +216,7 @@ export async function buildLibrary(date?: string): Promise<void> {
   );
   const quality = benchmarkQuality(snapshot);
   const qMap = new Map(quality.map((q) => [q.id, q]));
-  const benchmarks = snapshot.benchmarks.filter(eligible);
+  const benchmarks = snapshot.benchmarks.filter(fitBenchmark);
   const llmIds = new Set(snapshot.models.filter((m) => m.kind === "llm").map((m) => m.id));
 
   // Single-benchmark columns over the full pool — the surrogate's substrate.
