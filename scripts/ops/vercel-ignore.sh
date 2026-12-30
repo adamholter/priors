@@ -3,11 +3,16 @@
 # the site: data the site reads from data-live anyway, scrapers and the ops scripts that run on the Mac, model label rules, hooks, docs, and
 # benchmark descriptions that only add entries (a new benchmark's description already rides in the snapshot; changing an
 # existing one needs the app, which re-applies descriptions on load). Unknown history (no previous sha) always builds.
-# A pull request's first preview has no previous sha: it is compared with the commit it left main at.
-prev=${VERCEL_GIT_PREVIOUS_SHA:-}
-if [ -z "$prev" ] && [ "${VERCEL_ENV:-}" = preview ]; then
-  git fetch -q --depth=50 "${PRIORS_MAIN_URL:-https://github.com/adamholter/priors.git}" main 2>/dev/null && prev=$(git merge-base HEAD FETCH_HEAD 2>/dev/null)
+# A preview builds only when its commit message says [preview]: GitHub runs the same checks on every pull request, and in the last
+# week of December 2026 previews nobody asked for were 130 of 157 builds.
+if [ "${VERCEL_ENV:-}" = preview ]; then
+  case "${VERCEL_GIT_COMMIT_MESSAGE:-$(git log -1 --format=%B)}" in
+    *"[preview]"*) exit 1 ;;
+  esac
+  echo "Skipping the preview: put [preview] in the commit message to build one."
+  exit 0
 fi
+prev=${VERCEL_GIT_PREVIOUS_SHA:-}
 [ -n "$prev" ] && git cat-file -e "$prev^{commit}" 2>/dev/null || exit 1
 files=$(git diff --name-only "$prev" HEAD) || exit 1
 [ -n "$files" ] || exit 0
