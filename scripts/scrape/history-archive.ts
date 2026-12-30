@@ -20,7 +20,6 @@ import {
   HISTORY_ARCHIVE,
   type HistoryDigest,
 } from "../../src/lib/history-archive";
-import { splitHy4Preview } from "./retain-catalog";
 
 const SNAP_DIR = path.resolve("data/snapshots");
 /** Beside this checkout's copy of the archive: which finished days it was written from. */
@@ -132,7 +131,7 @@ export async function writeHistoryArchive(opts: { today?: string; always?: boole
     }
     let digest: HistoryDigest;
     try {
-      digest = historyDigest(splitHy4Preview(parseSnapshot(bytes)));
+      digest = historyDigest(parseSnapshot(bytes));
     } catch {
       return null;
     }

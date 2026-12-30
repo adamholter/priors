@@ -17,6 +17,32 @@ const weights = {
 };
 
 describe("canonical snapshot identities", () => {
+  it("attributes old Hy4 scores to the preview even before release dates were recorded", () => {
+    const hy = {
+      ...original.models[0],
+      id: "hy-4",
+      name: "Hy4",
+      aliases: ["hy4 preview", "hy4"],
+      releaseDate: undefined,
+    };
+    const row = { ...original.observations[0], variantId: "hy-4@high", sourceModelId: "hy-4" };
+    const before = {
+      ...original,
+      date: "2026-10-20",
+      models: [hy],
+      variants: [{ id: row.variantId, modelId: hy.id, effort: "high" as const }],
+      observations: [row],
+      series: [],
+    };
+    const after = canonicalizeSnapshot(before);
+    expect(after.models).toMatchObject([{ id: "hy-4-preview", name: "Hy4 preview", aliases: ["hy4 preview"] }]);
+    expect(after.variants).toMatchObject([{ id: "hy-4-preview@high", modelId: "hy-4-preview" }]);
+    expect(after.observations).toEqual([{ ...row, variantId: "hy-4-preview@high" }]);
+    expect(canonicalizeSnapshot(after)).toEqual(after);
+    const final = { ...before, date: "2026-11-04", models: [{ ...hy, releaseDate: "2026-11-03" }] };
+    expect(canonicalizeSnapshot(final).models).toEqual(final.models);
+  });
+
   it("keeps the old AA Persistent link and measurements without a second default variant", () => {
     const base = "gpt-6.3-astra",
       slug = "gpt-6-3-astra-persistent",

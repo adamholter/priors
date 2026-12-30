@@ -9,7 +9,7 @@ import type { Snapshot, Variant } from "./types";
  * Unknown configurations and conflicting same-benchmark measurements remain separate.
  */
 export function canonicalizeSnapshot(snapshot: Snapshot): Snapshot {
-  snapshot = splitEmber(snapshot);
+  snapshot = splitEmber(splitHy4Preview(snapshot));
   // Older AA snapshots may have matched the base model inside a derived release's
   // description. Repair those identities before merging ordinary source aliases.
   const repairs = new Map<string, string>();
@@ -177,6 +177,45 @@ export function canonicalizeSnapshot(snapshot: Snapshot): Snapshot {
 }
 /** Whether the repair changes nothing in this snapshot file. Compared with the file's own text, so any difference, even in key order, says no. */
 export const isRepaired = (json: string) => JSON.stringify(canonicalizeSnapshot(JSON.parse(json))) === json;
+/** The preview occupied hy-4 until the November 4 snapshot. The final model can have a November 3
+ * release date and older snapshots have no release dates, so check the file date and both identities. */
+export function splitHy4Preview(s: Snapshot): Snapshot {
+  if (!s.date || s.date >= "2026-11-04") return s;
+  const old = s.models?.find((m) => m.id === "hy-4");
+  if (!old || (old.releaseDate && old.releaseDate >= "2026-11-04") || s.models.some((m) => m.id === "hy-4-preview"))
+    return s;
+  const id = "hy-4-preview",
+    move = (v: string) => v.replace(/^hy-4@/, id + "@");
+  const row = <T extends { variantId: string }>(r: T) =>
+    r.variantId.startsWith("hy-4@") ? { ...r, variantId: move(r.variantId) } : r;
+  return {
+    ...s,
+    models: s.models.map((m) =>
+      m === old ? { ...m, id, name: "Hy4 preview", aliases: m.aliases.filter((a) => /preview/i.test(a)) } : m,
+    ),
+    variants: s.variants.map((v) =>
+      v.modelId === old.id ? { ...v, id: move(v.id), modelId: id, aliases: v.aliases?.map(move) } : v,
+    ),
+    observations: s.observations.map(row),
+    series: s.series.map(row),
+    ...(s.estimates
+      ? {
+          estimates: s.estimates.map((e) =>
+            e.sourceVariantId ? { ...row(e), sourceVariantId: move(e.sourceVariantId) } : row(e),
+          ),
+        }
+      : {}),
+    ...(s.speedTiers
+      ? {
+          speedTiers: {
+            ...s.speedTiers,
+            rates: s.speedTiers.rates.map((r) => (r.modelId === old.id ? { ...r, modelId: id } : r)),
+          },
+        }
+      : {}),
+  };
+}
+
 // Older scrapes discarded Ember's version before grouping by effort. A shared
 // effort can contain both releases, so only move rows carrying release evidence.
 function splitEmber(snapshot: Snapshot): Snapshot {
