@@ -7,6 +7,16 @@ import { factsOf } from "@/data/benchmark-facts";
 import { defaultQuality, type BenchmarkQuality } from "@/onboarding/quality";
 import { DEFAULT_CUTOFF, inferredObservation, type IndexConfig, type ViewOptions } from "@/engine";
 
+/** A source that has failed for half a day or more: its page says its results are the last Priors read. A run or two failing is routine and passes unmentioned. */
+export function stuckSince(snapshot: Pick<Snapshot, "sources" | "generatedAt">, sourceId: string): string | undefined {
+  const run = snapshot.sources.find((r) => r.sourceId === sourceId);
+  if (run?.status !== "failed") return undefined;
+  const since = run.failingSince;
+  // A later snapshot can carry the same failed run, including its original fetch time.
+  const asOf = Math.max(Date.parse(snapshot.generatedAt) || 0, Date.parse(run.fetchedAt) || 0);
+  return since && asOf - Date.parse(since) >= 12 * 3_600_000 ? since : undefined;
+}
+
 /**
  * A benchmark's page ranks models by this one benchmark alone, so the browser only needs its results and
  * what subscription prices are worked out from, not the whole snapshot. Plan pricing reads the plans, Codex's message

@@ -11,6 +11,7 @@ import {
   benchmarkView,
   qualityView,
   starIds,
+  stuckSince,
 } from "@/lib/benchmark-page";
 import { benchmarkCommunity } from "@/lib/benchmark-community";
 import { creatorPage } from "@/lib/benchmark-creator-page";
@@ -124,14 +125,6 @@ export async function generateMetadata({
   });
 }
 
-/** A source that has failed for half a day or more: its page says its results are the last Priors read. A run or two failing is routine and passes unmentioned. */
-function stuckSince(snapshot: Snapshot, b: Benchmark): string | undefined {
-  const run = snapshot.sources.find((r) => r.sourceId === b.sourceId);
-  if (run?.status !== "failed") return undefined;
-  const since = run.failingSince;
-  return since && Date.parse(run.fetchedAt) - Date.parse(since) >= 12 * 3_600_000 ? since : undefined;
-}
-
 export default async function Page({
   params,
   searchParams,
@@ -210,7 +203,7 @@ export default async function Page({
         initial={initial}
         quality={b.proxy ? undefined : quality}
         creator={creator}
-        failingSince={stuckSince(snapshot, b)}
+        failingSince={stuckSince(snapshot, b.sourceId)}
       />
     </>
   );
