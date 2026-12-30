@@ -1,5 +1,6 @@
+import { gzipSync } from "node:zlib";
 import { expect, it } from "vitest";
-import { backupRows, isEventPath, withoutQuota } from "./analytics-backup";
+import { backupRows, isEventPath, readCapped, withoutQuota } from "./analytics-backup";
 
 const NOW = Date.parse("2026-12-30T13:00:00Z");
 const event = (name: string, properties: Record<string, unknown> = {}, rest: Record<string, unknown> = {}) => ({
@@ -66,4 +67,12 @@ it("hides the quota signal that would make browsers stop sending", () => {
   expect(withoutQuota('{"status":1,"quota_limited":["events"]}')).toBe('{"status":1}');
   expect(withoutQuota('{"status":1}')).toBe('{"status":1}');
   expect(withoutQuota("quota_limited")).toBe("quota_limited");
+});
+
+it("stops a small zipped body that unzips to far more than the limit", async () => {
+  const unzip = (text: string) =>
+    new Response(new Uint8Array(gzipSync(text))).body!.pipeThrough(new DecompressionStream("gzip"));
+  expect(gzipSync("0".repeat(20_000_000)).length).toBeLessThan(50_000);
+  await expect(readCapped(unzip("0".repeat(20_000_000)), 1_000_000)).rejects.toThrow("too large");
+  expect(new TextDecoder().decode(await readCapped(unzip('{"a":1}'), 1_000_000))).toBe('{"a":1}');
 });

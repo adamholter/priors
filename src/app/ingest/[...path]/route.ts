@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { isEventPath, withoutQuota } from "@/lib/analytics-backup";
+import { isEventPath, MAX_COPY_BYTES, withoutQuota } from "@/lib/analytics-backup";
 
 /**
  * Same-origin PostHog proxy (/ingest/* → PostHog US) so blockers don't drop analytics.
@@ -12,7 +12,7 @@ const FORWARD = ["content-type", "content-encoding", "user-agent", "accept", "ac
 function copyEvents(body: ArrayBuffer, country: string | null) {
   const url = process.env.ANALYTICS_BACKUP_URL?.trim();
   const token = process.env.ANALYTICS_BACKUP_TOKEN?.trim();
-  if (!url || !token || !body.byteLength) return;
+  if (!url || !token || !body.byteLength || body.byteLength > MAX_COPY_BYTES) return;
   after(async () => {
     try {
       const res = await fetch(url, {

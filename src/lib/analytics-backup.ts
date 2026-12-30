@@ -7,6 +7,33 @@
 const EVENT_PATHS = new Set(["e", "i/v0/e", "batch", "capture", "track"]);
 export const isEventPath = (path: string[]) => EVENT_PATHS.has(path.join("/"));
 
+/** The largest request body we copy. Real batches are a few KB. */
+export const MAX_COPY_BYTES = 1_000_000;
+
+/** The whole stream, or an error as soon as it passes `max` bytes, before the rest is read into memory. */
+export async function readCapped(stream: ReadableStream<Uint8Array>, max: number): Promise<Uint8Array<ArrayBuffer>> {
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel().catch(() => {});
+      throw new Error("too large");
+    }
+    chunks.push(value);
+  }
+  const all = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    all.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return all;
+}
+
 /**
  * PostHog's answer without `quota_limited`. The browser library stops sending for a minute each time it sees that field, and the
  * events it holds back would be missing from our copy too.
