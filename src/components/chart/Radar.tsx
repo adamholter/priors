@@ -159,7 +159,7 @@ export function Radar({
 
   return (
     <div className="rl-radar" style={{ maxWidth: W }}>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={ariaLabel}>
+      <svg viewBox={`0 0 ${W} ${H}`} role={labels && onAxisClick ? "group" : "img"} aria-label={ariaLabel}>
         {rings.map((t, i) => (
           <circle
             key={t}
@@ -332,6 +332,7 @@ export function Radar({
                 >
                   {l.lines.map((line, k) => (
                     <tspan key={k} x={l.x} dy={k ? lay!.lineHeight : 0}>
+                      {k ? " " : ""}
                       {line}
                     </tspan>
                   ))}

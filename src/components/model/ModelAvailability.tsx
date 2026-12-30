@@ -31,9 +31,9 @@ export function BestValue({ data, onMore }: { data: ModelAvailability; onMore: (
   ].filter((c) => !!c);
   return (
     <section aria-label="Cheapest ways to run it" data-best-value className="border-t hairline pt-4">
-      <dl className="flex flex-wrap gap-x-12 gap-y-4">
+      <div className="flex flex-wrap gap-x-12 gap-y-4">
         {cells.map((c) => (
-          <div key={c.label} className="grid gap-0.5 min-w-0">
+          <dl key={c.label} className="grid gap-0.5 min-w-0">
             <dt className="text-[13px] text-ink-2">{c.label}</dt>
             <dd className="text-[16px] text-ink">{c.name}</dd>
             {c.value && (
@@ -42,7 +42,7 @@ export function BestValue({ data, onMore }: { data: ModelAvailability; onMore: (
                 {c.note && <span className="cap ml-2">{c.note}</span>}
               </dd>
             )}
-          </div>
+          </dl>
         ))}
         <button
           type="button"
@@ -51,7 +51,7 @@ export function BestValue({ data, onMore }: { data: ModelAvailability; onMore: (
         >
           All plans and providers
         </button>
-      </dl>
+      </div>
     </section>
   );
 }
