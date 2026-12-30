@@ -46,6 +46,23 @@ const index = (highlight: string[]): IndexConfig => ({
 });
 
 describe("share-card chart highlights", () => {
+  it("plots linked formulas with their scale and omits rows missing an input", () => {
+    const s = { date: "2026-12-26", benchmarks: [], observations: [], variants: [] } as unknown as Snapshot;
+    const rows = [...points, { ...ranked("gamma", "Gamma", "openai", "low", 99, 1), costUsd: undefined }];
+    const card = (formula: string) =>
+      scatterSpec(s, rows, index([]), "cost", "all", "log", undefined, undefined, true, [], {
+        formula,
+        formulaBetter: "lower",
+      })!;
+    const spec = card("value - score");
+    expect(spec.pts.map((p) => p.x)).toEqual(points.map((r) => r.costUsd! - r.score));
+    expect(spec.chart).toMatchObject({ better: "lower", scale: "linear", xName: "value - score" });
+    expect(spec.title).toContain("value - score");
+    expect(card("score / cost").pts.map((p) => p.x)).toEqual(points.map((r) => r.score / r.costUsd!));
+    expect(card("unknown").pts.map((p) => p.x)).toEqual(points.map((r) => r.costUsd));
+    expect(card("score / 0").pts).toEqual([]);
+  });
+
   it("uses the default chart models for scatter previews independently of metric bars", () => {
     const next = Array.from({ length: MIN_MODELS - 4 }, (_, i) => `next-${i}@high`);
     const candidates = [

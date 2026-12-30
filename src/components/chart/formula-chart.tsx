@@ -5,6 +5,7 @@ import { formulaChart, type FormulaChart, type FormulaInputs, type MetricChart }
 import { FORMULA_MAX } from "@/lib/formula";
 import type { ScatterView } from "./scatter-option";
 import styles from "./ChartSettings.module.css";
+export { linkedFormula } from "@/lib/formula";
 
 /** What a chart's settings need to offer the custom formula. */
 export interface FormulaSettings {
@@ -72,13 +73,6 @@ export function useFormulaChart(
       ? `Custom formula · ${better} is better · ${custom.count} of ${custom.total} models have every input`
       : undefined,
   };
-}
-
-/** Older links used cf for both formulas and "Include older models". */
-export function linkedFormula(params: URLSearchParams): Pick<ScatterView, "formula" | "formulaBetter"> | undefined {
-  const legacy = params.get("cf");
-  const formula = (params.get("fx") ?? (legacy === "all" ? null : legacy))?.trim().slice(0, FORMULA_MAX);
-  return formula ? { formula, formulaBetter: params.get("cb") === "lower" ? "lower" : "higher" } : undefined;
 }
 
 const FORMULA_EXAMPLES = [

@@ -7,6 +7,14 @@
 export const FORMULA_MAX = 200;
 const MAX_DEPTH = 40;
 
+export type LinkedFormula = { formula: string; formulaBetter: "lower" | "higher" };
+/** Older links used cf for both formulas and "Include older models". */
+export function linkedFormula(params: URLSearchParams): LinkedFormula | undefined {
+  const legacy = params.get("cf");
+  const formula = (params.get("fx") ?? (legacy === "all" ? null : legacy))?.trim().slice(0, FORMULA_MAX);
+  return formula ? { formula, formulaBetter: params.get("cb") === "lower" ? "lower" : "higher" } : undefined;
+}
+
 export type FormulaVars = Record<string, number | undefined>;
 export type Formula =
   | { ok: true; source: string; uses: string[]; evaluate: (vars: FormulaVars) => number | undefined }

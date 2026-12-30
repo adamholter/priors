@@ -6,6 +6,7 @@ import { loadSnapshot } from "@/data/load";
 import { decodeIndices } from "@/lib/url";
 import { linkedHighlights, linkedViews } from "@/lib/highlight-link";
 import { findTab } from "@/lib/page-layout";
+import { linkedFormula } from "@/lib/formula";
 import { renderShareCard } from "@/lib/og";
 import { renderSiteCard } from "@/lib/og-pages";
 import { profileCardLook } from "@/lib/og-chart";
@@ -84,6 +85,7 @@ export async function GET(req: Request) {
       ? { name: profile.displayName, handle: profile.handle, avatarUrl: profile.avatarUrl }
       : { name: u.searchParams.get("name") ?? "" },
     {
+      formula: linkedFormula(u.searchParams),
       allModels: u.searchParams.get("cf") === "all",
       frame: linkFrame(u.searchParams),
       labelScale: linkedLabelScale(u.searchParams),

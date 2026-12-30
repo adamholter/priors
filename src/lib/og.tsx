@@ -39,6 +39,7 @@ import type { ChartHidden } from "@/components/chart/chart-visibility";
 import QRCode from "qrcode";
 import { DARK_LAB_COLORS } from "@/components/chart/theme-tokens";
 import { cardPreset, cardTheme } from "@/lib/og-chart";
+import type { LinkedFormula } from "./formula";
 import { indexTask } from "@/lib/ranking-task";
 
 type Ctx = {
@@ -235,6 +236,7 @@ export async function renderShareCard(
     cv?: string;
     cm?: string;
     allModels?: boolean;
+    formula?: LinkedFormula;
     frame?: LinkFrame;
     cs?: string;
     hidden?: ChartHidden;
@@ -309,10 +311,12 @@ export async function renderShareCard(
       opts?.labelScale,
       opts?.allModels,
       c.estimated,
+      opts?.formula,
     );
     if (spec) {
       if (opts?.points) return Response.json({ title: spec.title, points: spec.pts.map((p) => p.r.variant.id).sort() });
       if (
+        !spec.custom &&
         opts?.frame?.view?.split &&
         opts.cv !== "bars" &&
         (opts.chart === "cost" || opts.chart === "time-per-task") &&

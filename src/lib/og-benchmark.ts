@@ -10,7 +10,8 @@ import { linkedLabelScale } from "@/components/chart/label-size";
 import { effectiveBasis } from "@/data/subscription";
 import { hasSubscriptionPrices } from "@/data/task-metrics";
 import { decodeIndices } from "./url";
-import { costChartFor } from "./metrics";
+import { linkedFormula } from "./formula";
+import { costChartFor, formulaInputs } from "./metrics";
 import { benchmarkMetrics } from "./benchmark-metrics";
 import { metricChartOf } from "./benchmark-chart";
 import { benchmarkIndex, benchmarkSnapshot, benchmarkView, hasOwnCost } from "./benchmark-page";
@@ -273,12 +274,16 @@ export async function renderBenchmarkChart(
     frame?.theme ? undefined : scheme === "dark" || scheme === "light" ? scheme : undefined,
   );
   const draw = (spec: ReturnType<typeof metricSpec>) =>
-    c === "cost" && frame?.view?.split && q.get("cv") !== "bars" && spec.pts.length
+    !spec.custom && c === "cost" && frame?.view?.split && q.get("cv") !== "bars" && spec.pts.length
       ? renderSplitPng(spec, snapshot.labs, pal, frame)
       : frame && q.get("cv") !== "bars"
         ? renderFramedPng(spec, snapshot.labs, pal, frame)
         : renderChartPng(spec, snapshot.labs, pal, q.get("cv") ?? undefined);
-  const ranked = computeIndex(snapshot, { ...config, variants: "all" }, benchmarkView(snapshot, benchmarkId)).ranked;
+  const { ranked, timeSource } = computeIndex(
+    snapshot,
+    { ...config, variants: "all" },
+    benchmarkView(snapshot, benchmarkId),
+  );
   if (!ranked.length) return null;
   const raw = (r: RankedVariant) => r.values[0]?.raw;
   // As on the page: plot the published value when higher is better there, else the Priors scale.
@@ -287,7 +292,9 @@ export async function renderBenchmarkChart(
     ? { name: b.shortName ?? b.name, format: (v) => formatBenchValue(b, v), fit: true }
     : { ...INDEX_SCORE_AXIS, name: "Score (Priors scale)" };
   const plotted = plotRaw ? ranked.map((r) => ({ ...r, score: raw(r)! })) : ranked;
+  const formula = linkedFormula(q);
   const opts = {
+    custom: formula && { ...formula, inputs: formulaInputs(snapshot, ranked, timeSource) },
     cm: q.get("cm") ?? undefined,
     cs: q.get("cs") ?? undefined,
     hidden: readChartHidden(q, c),

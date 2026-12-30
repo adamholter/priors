@@ -44,9 +44,20 @@ import type { AnswerChart } from "./answer-chart";
 import { effectiveBasis } from "../data/subscription";
 import { inBox, padBox } from "../components/chart/chart-zoom";
 import { splitSvg } from "../components/chart/split-svg";
-import { modelLabel } from "./metrics";
+import type { LinkedFormula } from "./formula";
 import { withSpeedTiers } from "../data/speed-tiers";
-import { chartKind, chartTitle, costChart, costChartFor, pickPoints, type MetricChart } from "./metrics";
+import {
+  modelLabel,
+  formulaChart,
+  formulaInputs,
+  type FormulaInputs,
+  chartKind,
+  chartTitle,
+  costChart,
+  costChartFor,
+  pickPoints,
+  type MetricChart,
+} from "./metrics";
 import { presetOf, themeById, type PagePreset } from "./page-presets";
 import { EMPTY_HIDDEN, visiblePoints, type ChartHidden } from "../components/chart/chart-visibility";
 
@@ -64,6 +75,7 @@ export interface ChartSpec {
   /** Vertical bars have separate model defaults from the scatter chart. */
   barPts?: ScatterPoint[];
   hasTitle: boolean;
+  custom?: boolean;
   /** Highlighted model ids or exact variant ids from the shared index URL. */
   highlight?: string[];
   /** What the score axis shows: a benchmark page plots the published value (dollars, Elo), not Priors' 0 to 100 score. */
@@ -86,9 +98,18 @@ export function scatterSpec(
   labelScale?: number,
   allModels = false,
   estimated: RankedVariant[] = [],
+  formula?: LinkedFormula,
 ): ChartSpec | null {
   // The page draws its cost, time and speed charts from the efforts the index shows; the card must start from the same set.
   // A scoring method other than the average names the score axis, and ECI-style fits it to the data (no 0 to 100 frame).
+  const custom = formula && {
+    ...formula,
+    inputs: formulaInputs(
+      snapshot,
+      c === "cost" ? ranked : filterEfforts(ranked, index.efforts),
+      timeSourceOf(snapshot, index.timeSource, ranked),
+    ),
+  };
   const from = (chart: MetricChart, title: string, hasTitle: boolean, rows = ranked) =>
     metricSpec(chart, rows, index, title, hasTitle, {
       cm,
@@ -96,6 +117,7 @@ export function scatterSpec(
       hidden,
       labelScale,
       allModels,
+      custom,
       axis: indexScoreAxis(index),
     });
   if (c === "cost")
@@ -140,10 +162,18 @@ export function metricSpec(
     labelScale?: number;
     axis?: ScoreAxis;
     allModels?: boolean;
+    custom?: LinkedFormula & { inputs: FormulaInputs };
   } = {},
 ): ChartSpec {
   // The page draws its cost, time and speed charts from the efforts the index shows; the card must start from the same set.
   ranked = filterEfforts(ranked, index.efforts);
+  // The formula may drop rows or reverse which end is best. Apply it before picking efforts and the frontier.
+  const custom = o.custom && formulaChart(chart, o.custom.formula, o.custom.formulaBetter, o.custom.inputs, ranked);
+  const valid = !!custom && !("error" in custom);
+  if (valid) {
+    chart = { ...custom, defaultKind: chart.defaultKind };
+    title = `${o.axis?.name ?? "Score"} vs ${custom.xName}`;
+  }
   const mode = o.cm === "best" || o.cm === "all" ? o.cm : chartVariantMode(index, "pareto"),
     hidden = o.hidden ?? EMPTY_HIDDEN;
   const metricPoints = chart.points(ranked),
@@ -156,6 +186,7 @@ export function metricSpec(
   return {
     title,
     hasTitle,
+    custom: valid,
     labelScale: normalizeLabelScale(o.labelScale),
     axis: o.axis,
     chart:
@@ -354,6 +385,7 @@ export async function renderChartPng(
     const modelCount = new Set(barPts.map((p) => p.r.model.id)).size;
     const bars = selectBars(barPts, spec.chart.better, Math.max(24, modelCount), highlight);
     if (!bars.length) return null;
+    if (spec.custom && spec.chart.better === "higher") bars.reverse();
     const opt = barsOption({
       bars,
       labs,
@@ -573,7 +605,7 @@ export async function renderFramedPng(
   };
   for (const [k, v] of Object.entries(over)) if (v !== undefined) (view as unknown as Record<string, unknown>)[k] = v;
   const chartSpec =
-    spec.chart.scale !== "time" && over.scale
+    spec.chart.scale !== "time" && over.scale && !(spec.custom && !spec.chart.logOk)
       ? {
           ...spec.chart,
           scale: over.scale,

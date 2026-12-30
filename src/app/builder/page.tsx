@@ -40,6 +40,8 @@ async function cardFor(sp: SP) {
     "ls",
     "ch",
     "cf",
+    "fx",
+    "cb",
     "xe",
     "xs",
     "xv",
@@ -54,7 +56,8 @@ async function cardFor(sp: SP) {
   const linked = decodeIndices(query)[0],
     snapshot = linked ? await loadSnapshot() : null;
   const index = linked && snapshot ? onCurrentAA(snapshot, linked) : linked;
-  const ct = chartTitle(typeof sp.c === "string" ? sp.c : undefined);
+  const chart = typeof sp.c === "string" ? sp.c : undefined;
+  const ct = chartTitle(chart, query);
   // An assistant chart's link: the card is that chart, titled for it.
   if (typeof sp.chart === "string" && typeof sp.i === "string") {
     const r = await chartFromLink(sp.i, sp.chart, typeof sp.date === "string" ? sp.date : undefined);

@@ -4,7 +4,7 @@ import { defaultTimeSource, taskMetricData, taskMetricDescription, type TaskMetr
 import { onAaPerformanceV3 } from "../data/series-breaks";
 import type { Observation, Snapshot } from "@/data/types";
 import type { RankedVariant } from "@/engine";
-import { compileFormula, type FormulaVars } from "./formula";
+import { compileFormula, linkedFormula, type FormulaVars } from "./formula";
 
 /** Anchor slug for chart titles — shared with ChartLink deep links. */
 export const anchorOf = (s: string) =>
@@ -369,8 +369,9 @@ export const CHART_TITLES: Record<string, string> = {
   strengths: "Strengths",
 };
 
-export function chartTitle(c: string | undefined): string | undefined {
-  return c !== undefined && c in CHART_TITLES ? CHART_TITLES[c] || undefined : undefined;
+export function chartTitle(c: string | undefined, query?: URLSearchParams): string | undefined {
+  const title = c !== undefined && c in CHART_TITLES ? CHART_TITLES[c] || undefined : undefined;
+  return title && query && c !== "strengths" ? (formulaTitle(query) ?? title) : title;
 }
 
 /** Resolve a chart param to its card kind: "rankings" | "cost" | a metric chart. */
@@ -387,6 +388,22 @@ export function chartKind(
   const panel = metricPanels(snapshot, ranked, timeSource, estimated).find((p) => anchorOf(p.title) === c && p.chart);
   return panel?.chart ? { kind: "metric", chart: panel.chart } : null;
 }
+
+/** Metadata is built before the chart has rows. Only name expressions the chart language accepts. */
+export function formulaTitle(query: URLSearchParams): string | undefined {
+  const link = linkedFormula(query);
+  if (!link) return;
+  const f = compileFormula(link.formula, [
+    "value",
+    "score",
+    "cost",
+    "speed",
+    "age",
+    ...PANEL_VARIABLES.map(([, name]) => name),
+  ]);
+  return f.ok ? `Score vs ${formulaLabel(f.source)}` : undefined;
+}
+const formulaLabel = (source: string) => (source.length > 48 ? `${source.slice(0, 47)}…` : source);
 
 /** What a custom formula can read for one ranked variant, and which of those this snapshot actually has. */
 export interface FormulaInputs {
@@ -512,7 +529,7 @@ export function formulaChart(
     better,
     points,
     xLabel: "",
-    xName: f.source.length > 48 ? `${f.source.slice(0, 47)}…` : f.source,
+    xName: formulaLabel(f.source),
     // A log axis only when it helps: positive values spread over more than a couple of orders of magnitude.
     scale: logOk && max / min >= 50 ? "log" : "linear",
     logOk,

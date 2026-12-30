@@ -78,7 +78,8 @@ function profileWithLink(p: Profile, sp: Record<string, string | string[] | unde
 function profileCard(p: Profile, sp: Record<string, string | string[] | undefined>, snapshot: Snapshot | null) {
   const chart = resolveProfileChart(p, typeof sp.c === "string" ? sp.c : undefined);
   const index = findTab(p.indices, typeof sp.hi === "string" ? sp.hi : undefined) ?? p.indices[0];
-  const sub = [index && index !== p.indices[0] ? index.name : undefined, chartTitle(chart)].filter(Boolean);
+  const metric = chartTitle(chart, shareQuery(sp));
+  const sub = [index && index !== p.indices[0] ? index.name : undefined, metric].filter(Boolean);
   const title = sub.length ? [p.displayName, ...sub].join(" · ") : `${p.displayName}'s AI rankings`;
   const summary = index && snapshot ? summaryOnce(mergeOnce(snapshot, p.imports ?? []).snapshot, index) : undefined;
   const description = previewText([
@@ -97,7 +98,7 @@ function fullHandleHref(handle: string, sp: Record<string, string | string[] | u
   }
   return `/${handle}${query.size ? `?${prettyQuery(query)}` : ""}`;
 }
-function shareHref(handle: string, sp: Record<string, string | string[] | undefined>) {
+function shareQuery(sp: Record<string, string | string[] | undefined>) {
   const query = new URLSearchParams();
   for (const key of [
     "c",
@@ -107,6 +108,8 @@ function shareHref(handle: string, sp: Record<string, string | string[] | undefi
     "ls",
     "ch",
     "cf",
+    "fx",
+    "cb",
     "xe",
     "xs",
     "xv",
@@ -120,6 +123,10 @@ function shareHref(handle: string, sp: Record<string, string | string[] | undefi
     const value = sp[key];
     for (const item of Array.isArray(value) ? value : typeof value === "string" ? [value] : []) query.append(key, item);
   }
+  return query;
+}
+function shareHref(handle: string, sp: Record<string, string | string[] | undefined>) {
+  const query = shareQuery(sp);
   return `/${handle}${query.size ? `?${prettyQuery(query)}` : ""}`;
 }
 
@@ -131,7 +138,7 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/[ha
   const p = profileWithLink(saved, sp);
   const { chart, index, title, description } = profileCard(p, sp, await loadSnapshot());
   // The view and look the chart was copied with (`xe` screenshot editor, `xs` plot size, `cf` all models, `scheme`), so the preview is that image.
-  const viewParams = ["cv", "cm", "cs", "ls", "cf", "xe", "xs", "xv", "pv", "scheme"]
+  const viewParams = ["cv", "cm", "cs", "ls", "cf", "fx", "cb", "xe", "xs", "xv", "pv", "scheme"]
     .map((key) => (typeof sp[key] === "string" ? `&${key}=${encodeURIComponent(sp[key] as string)}` : ""))
     .join("");
   const size = framedSize(
