@@ -26,11 +26,15 @@ Tools that take `index` rank under the default General index unless you pass one
 
 | Path | Returns |
 |---|---|
+| `/top?topic=finance,coding` | the 10 best models for those topics: `standing` (0 to 100, average place on the topics' benchmarks), `costUsd` (measured cost of a task at API prices), `planCostUsd` (on the lab's plan), `seconds` |
+| `/places?topic=finance,coding` | the same models with their place on every benchmark in the topics |
 | `/status` | the data's `date` and `version` |
 | `/benchmarks` | every benchmark: `id`, `name`, `unit`, `higherIsBetter`, `categories`, `source`, `scores` (how many), `version` |
 | `/benchmarks/{id}` | one benchmark with its scores, best first: `model`, `effort`, `score`, and when published `ci`, `costUsd` (measured cost per task), `seconds`, `outputTokens`, `harness`, `source` |
 | `/models`, `/models/{id}` | the same by model |
 | `/dataset` | sends you to the whole dataset, gzipped (`curl -L`); `?date=YYYY-MM-DD` for a past day |
+
+`/top` and `/places` take the same parameters: `topic` (`finance`, `legal`, `medical`, a category id, or any word to search benchmarks for; check `readAs` in the answer), `top` (up to 50), `models` (ids, instead of the top), `maxCost`, `open=1`, `older=1`, `sort` (`cost`, `planCost`, `speed`) and `format=csv`. To pick a model for a job, start with `/top`: the first row is the strongest, and `sort=cost` puts the cheapest of the top models first.
 
 To keep a copy current, read `/status` and stop if `version` has not changed. Otherwise read the list and fetch only the items whose own `version` changed.
 

@@ -24,9 +24,16 @@ export async function GET(req: Request, { params }: { params: Promise<{ path?: s
   const found = answer(snapshot, path, new URL(req.url).searchParams);
   if ("error" in found) return problem(found.error, found.status);
   if ("redirect" in found) return new Response(null, { status: 302, headers: { ...KEPT, Location: found.redirect } });
-  const body = JSON.stringify(found.body),
+  const csv = "csv" in found,
+    body = csv ? found.csv : JSON.stringify(found.body),
     etag = `"${createHash("sha256").update(body).digest("hex").slice(0, 16)}"`,
     headers = { ...KEPT, ETag: etag };
   if (matchesETag(req, etag)) return new Response(null, { status: 304, headers });
-  return new Response(body, { headers: { ...headers, "Content-Type": "application/json; charset=utf-8" } });
+  return new Response(body, {
+    headers: {
+      ...headers,
+      "Content-Type": `${csv ? "text/csv" : "application/json"}; charset=utf-8`,
+      ...(csv && { "Content-Disposition": `inline; filename="${found.name}"` }),
+    },
+  });
 }

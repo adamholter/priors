@@ -92,6 +92,47 @@ describe("public API", () => {
     expect(after.benchmark("two")).toMatchObject({ version: versions(after).two });
   });
 
+  it("ranks models for a topic and gives their places, as JSON or CSV", () => {
+    // Six models, best to worst on both benchmarks; f ties e on the first and has no result on the second.
+    const ids = ["a", "b", "c", "d", "e", "f"],
+      s = snapshot({
+        models: ids.map((id) => ({
+          ...{ id, name: id.toUpperCase(), labId: "lab", kind: "llm", reasoning: true, aliases: [] },
+          releaseDate: "2026-12-01",
+        })),
+        variants: ids.map((id) => ({ id: `${id}@high`, modelId: id, effort: "high" })),
+        benchmarks: [
+          bench("money", { category: "professional", description: "Work of a financial analyst." }),
+          bench("ward", { category: "professional", description: "Notes a doctor writes." }),
+          bench("code", { category: "coding", higherIsBetter: false }),
+        ],
+        observations: ids.flatMap((id, i) => [
+          row("money", `${id}@high`, 90 - Math.min(i, 4) * 10),
+          ...(id === "f" ? [] : [row("code", `${id}@high`, i + 1)]),
+        ]),
+      });
+    const ask = (path: string, query: string) => answer(s, [path], new URLSearchParams(query));
+    expect(ask("places", "topic=finance,coding&models=e,f")).toMatchObject({
+      body: {
+        topics: [
+          { topic: "finance", benchmarks: 1 },
+          { topic: "coding", benchmarks: 1 },
+        ],
+        benchmarks: [
+          { id: "money", models: 6, places: { e: 5, f: 5 } },
+          { id: "code", models: 5, places: { e: 5 } },
+        ],
+      },
+    });
+    expect(ask("places", "topic=coding&models=a,f&format=csv")).toMatchObject({
+      csv: "benchmark,name,topics,models measured,A,F\ncode,code,coding,5,1,\n",
+    });
+    expect(ask("top", "topic=nothing-like-it")).toMatchObject({ status: 400 });
+    expect(ask("top", "category=coding")).toMatchObject({ status: 400 });
+    expect(ask("top", "top=0")).toMatchObject({ status: 400 });
+    expect(ask("top", "models=nope")).toMatchObject({ status: 404 });
+  });
+
   it("sends whole copies to GitHub and explains a wrong address", () => {
     const s = snapshot(),
       day = (date: string) => answer(s, ["dataset"], new URLSearchParams({ date }));

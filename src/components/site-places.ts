@@ -1,4 +1,5 @@
 import {
+  IconApi,
   IconArrowsLeftRight,
   IconArrowsSort,
   IconBox,
@@ -97,7 +98,8 @@ export const FOOT_GROUPS: { title: string; links: (FootLink | "support")[] }[] =
   {
     title: "Build on Priors",
     links: [
-      { href: "/tools", label: "Tools and API", icon: IconTool },
+      { href: "/tools", label: "Tools", icon: IconTool },
+      { href: "/tools#api", label: "API docs", icon: IconApi },
       { href: "/benchmarks/claim", label: "Claim a benchmark", icon: IconUserCheck },
       { href: "/3d", label: "3D view", icon: IconBox },
     ],

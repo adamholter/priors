@@ -431,14 +431,19 @@ function ends(
  * Each model's average standing per category. On one benchmark a model's standing is its place among
  * the ranking's models measured there, from 1 (best) to 0 (worst), at its best setting; a category
  * averages that over its current benchmarks (older versions and sub-boards left out). A benchmark in
- * two categories counts in both.
+ * two categories counts in both. `groupsOf` swaps the categories for other groups of benchmarks (the API's topics).
  */
-function standing(snapshot: Snapshot, perBench: Map<string, BenchRow[]>, field: Set<string>): Standing {
+function standing(
+  snapshot: Snapshot,
+  perBench: Map<string, BenchRow[]>,
+  field: Set<string>,
+  groupsOf?: (b: Benchmark) => string[],
+): Standing {
   const older = olderIds(snapshot);
   const out: Standing = new Map();
   for (const b of snapshot.benchmarks) {
-    if (b.proxy || b.variantOf || b.stoppedPublishing || older.has(b.id)) continue;
-    const cats = categoriesOf(b).filter((c) => !NOT_A_DOMAIN.has(c));
+    if (b.proxy || (!groupsOf && isOld(b, older))) continue;
+    const cats = groupsOf ? groupsOf(b) : categoriesOf(b).filter((c) => !NOT_A_DOMAIN.has(c));
     if (!cats.length) continue;
     const order: string[] = [],
       seen = new Set<string>();

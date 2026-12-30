@@ -18,6 +18,7 @@ interface Part {
   icon: typeof IconDownload;
   text: ReactNode;
   /** The addresses under `/api/v1`, with what each returns. */ list?: [string, string][];
+  /** What `/top` and `/places` take. */ params?: [string, string][];
   note?: string;
   blocks?: { label: string; code: string }[];
   links: ReactNode;
@@ -92,6 +93,8 @@ const parts = (tools: number): Part[] => [
       </>
     ),
     list: [
+      ["/top?topic=finance,coding", "The 10 best models for those topics, with what a task costs on each"],
+      ["/places?topic=finance,coding", "Each of those models' place on every benchmark in the topics"],
       ["/status", "The date and version of the data"],
       ["/benchmarks", "Every benchmark, with its version and number of scores"],
       ["/benchmarks/{id}", "One benchmark's scores, best first, with cost, time and source"],
@@ -100,9 +103,23 @@ const parts = (tools: number): Part[] => [
       ["/dataset", "The whole dataset, gzipped"],
       ["/dataset?date=2026-11-01", "The same as it was on a past day"],
     ],
+    params: [
+      ["topic", "finance, legal, medical, coding, math, science or any other category, or a word to search for"],
+      ["top", "How many models, up to 50"],
+      ["models", "These model ids instead of the top ones"],
+      ["maxCost", "The most a task may cost, in dollars at API prices"],
+      ["open=1", "Open-weight models only"],
+      ["older=1", "Include models a newer version has replaced"],
+      ["sort", "cost, planCost or speed, to reorder the top models"],
+      ["format=csv", "CSV instead of JSON"],
+    ],
     blocks: [
       {
-        label: "Try it",
+        label: "Pick a model",
+        code: `# Top 10 for finance and coding: one row per benchmark, one column per model\ncurl -s "${ORIGIN}/api/v1/places?topic=finance,coding&format=csv"\n\n# The 10 best coding models, cheapest first\ncurl -s "${ORIGIN}/api/v1/top?topic=coding&sort=cost&format=csv"`,
+      },
+      {
+        label: "Read the scores",
         code: `curl -s ${ORIGIN}/api/v1/status\ncurl -s ${ORIGIN}/api/v1/benchmarks/terminal-bench-4\ncurl -sL ${ORIGIN}/api/v1/dataset | gunzip > priors.json`,
       },
     ],
@@ -151,8 +168,17 @@ export function ToolTabs({ tools }: { tools: number }) {
   const at = picked ?? (list.some((p) => p.id === linked) ? linked : "skill");
   useEffect(() => {
     const reset = () => setPicked(null);
+    // A `<Link>` to `/tools#api` on this page (the footer's) changes the address without a hashchange event.
+    const follow = (e: MouseEvent) => {
+      const link = (e.target as Element).closest?.<HTMLAnchorElement>('a[href^="/tools#"]');
+      if (link && !e.metaKey && !e.ctrlKey && !e.shiftKey) setPicked(link.hash.slice(1));
+    };
     addEventListener("hashchange", reset);
-    return () => removeEventListener("hashchange", reset);
+    addEventListener("click", follow, true);
+    return () => {
+      removeEventListener("hashchange", reset);
+      removeEventListener("click", follow, true);
+    };
   }, []);
   const pick = (id: string) => {
     setPicked(id);
@@ -215,6 +241,21 @@ export function ToolTabs({ tools }: { tools: number }) {
                 </div>
               ))}
             </dl>
+          )}
+          {p.params && (
+            <>
+              <p>
+                <code className="mono text-ink">/top</code> and <code className="mono text-ink">/places</code> take:
+              </p>
+              <dl className="tools-api">
+                {p.params.map(([name, what]) => (
+                  <div key={name}>
+                    <dt>{name}</dt>
+                    <dd>{what}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
           )}
           {p.blocks && (
             <div className="tools-term">

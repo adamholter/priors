@@ -9,7 +9,7 @@ describe("sitemap pages", () => {
     const listed = new Set(MAP_HREFS);
     const linked = [
       ...SITE_PLACES.map((p) => p.href),
-      ...FOOT_GROUPS.flatMap((g) => g.links.map((l) => (l === "support" ? "/support" : l.href))),
+      ...FOOT_GROUPS.flatMap((g) => g.links.map((l) => (l === "support" ? "/support" : l.href.split("#")[0]))),
     ].filter((h) => h !== "/sitemap");
     expect(linked.filter((h) => !listed.has(h))).toEqual([]);
   });

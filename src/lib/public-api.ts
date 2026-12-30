@@ -3,6 +3,7 @@ import { categoriesOf } from "@/data/categories";
 import { OPEN_BOARDS, OPEN_SOURCES } from "@/data/open-sources";
 import type { Benchmark, Snapshot } from "@/data/types";
 import { inferredObservation } from "@/engine";
+import { places, topModels, TOP_HELP, type Boards } from "@/lib/api-top";
 import { SITE_URL } from "@/lib/site-meta";
 
 /**
@@ -63,6 +64,7 @@ export interface PublicApi {
   models: Listed<ApiModel>[];
   benchmark: (id: string) => object | undefined;
   model: (id: string) => object | undefined;
+  /** Each benchmark's models at their best result, best first. */ best: Boards;
 }
 
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 12);
@@ -184,6 +186,13 @@ function build(s: Snapshot): PublicApi {
       return page && { version: versions.get(`${API_URL}/${kind}/${encodeURIComponent(id)}`), ...page };
     };
   };
+  const best: Boards = new Map(
+    [...byBoard].map(([id, list]) => {
+      const first = new Map<string, Row>();
+      for (const r of list) if (!r.estimated && !first.has(r.model)) first.set(r.model, r);
+      return [id, [...first.values()]];
+    }),
+  );
   return {
     date: s.date,
     version: hash([benchmarks, models]),
@@ -191,6 +200,7 @@ function build(s: Snapshot): PublicApi {
     models,
     benchmark: one("benchmarks", boardPages),
     model: one("models", modelPages),
+    best,
   };
 }
 
@@ -202,7 +212,8 @@ export function publicApi(s: Snapshot): PublicApi {
   return api;
 }
 
-export type ApiAnswer = { body: object } | { redirect: string } | { error: string; status: 400 | 404 };
+export type ApiAnswer =
+  { body: object } | { csv: string; name: string } | { redirect: string } | { error: string; status: 400 | 404 };
 /** What one address answers. `path` is what follows `/api/v1`. */
 export function answer(s: Snapshot, path: string[], query = new URLSearchParams()): ApiAnswer {
   const [kind = "", id, ...rest] = path;
@@ -221,6 +232,13 @@ export function answer(s: Snapshot, path: string[], query = new URLSearchParams(
       ? { error: `No ${kind.slice(0, -1)} "${id}". Ids are listed at ${API_URL}/${kind}`, status: 404 }
       : { error: `Nothing here. Start at ${API_URL}`, status: 404 };
   }
+  if (kind === "top" || kind === "places") {
+    const table = kind === "top" ? topModels(s, query) : places(s, query, api.best);
+    if ("error" in table) return table;
+    return query.get("format") === "csv"
+      ? { csv: table.csv(), name: `priors-${kind}-${api.date}.csv` }
+      : { body: { ...stamp, ...table.body } };
+  }
   if (kind === "benchmarks") return { body: { ...stamp, benchmarks: api.benchmarks } };
   if (kind === "models") return { body: { ...stamp, models: api.models } };
   if (kind === "status") return { body: { ...stamp, benchmarks: api.benchmarks.length, models: api.models.length } };
@@ -234,6 +252,8 @@ export function answer(s: Snapshot, path: string[], query = new URLSearchParams(
       polling:
         "Read /status, and stop if `version` is the one you have. Each item in a list has its own `version` too.",
       endpoints: {
+        top: `${API_URL}/top?topic=finance,coding&top=10`,
+        places: `${API_URL}/places?topic=finance,coding&top=10&format=csv`,
         status: `${API_URL}/status`,
         benchmarks: `${API_URL}/benchmarks`,
         benchmark: `${API_URL}/benchmarks/{id}`,
@@ -241,6 +261,18 @@ export function answer(s: Snapshot, path: string[], query = new URLSearchParams(
         model: `${API_URL}/models/{id}`,
         dataset: `${API_URL}/dataset`,
         datasetOnADay: `${API_URL}/dataset?date=YYYY-MM-DD`,
+      },
+      topAndPlaces: {
+        top: "The best models for some topics, with the measured cost of a task on each.",
+        places: "Where each of those models places on every benchmark in the topics, among all models measured on it.",
+        parameters: TOP_HELP,
+        fields: {
+          standing:
+            "0 to 100: the model's average place across the topic's benchmarks, 100 being first on all of them. The mean of the topics when there are several.",
+          score: "The site's default index.",
+          costUsd: "Measured cost of one task at API prices, at `effort`. Not from the topic's own benchmarks.",
+          planCostUsd: "The same task at what a subscriber to the lab's plan pays.",
+        },
       },
     },
   };
