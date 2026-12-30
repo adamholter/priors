@@ -1,4 +1,5 @@
 "use client";
+import { RADAR_PARAM_KEYS } from "./chart/radar-view";
 import { hashAnchor } from "@/lib/hash-anchor";
 import { startTransition, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { track } from "@/lib/analytics";
@@ -56,11 +57,13 @@ type Charts = ReturnType<typeof useCharts>;
 
 /** The chart a link points at (`?c=latency` or `#latency`), if it is one of these. */
 function linkedChart(entries: Entry[], resolve: (c: string) => string = (c) => c) {
-  const url = new URL(window.location.href),
-    want = url.searchParams.get("c") ?? hashAnchor(url.hash);
-  return want
-    ? entries.find((e) => e.anchor === want || e.anchor === resolve(want) || e.id === resolve(want))?.id
-    : undefined;
+  const url = new URL(window.location.href);
+  for (const want of [hashAnchor(url.hash), url.searchParams.get("c")]) {
+    if (!want) continue;
+    const id = resolve(want),
+      hit = entries.find((e) => e.anchor === want || e.anchor === id || e.id === id);
+    if (hit) return hit.id;
+  }
 }
 
 const sentence = (s: string) => (s ? `${s.charAt(0).toUpperCase()}${s.slice(1)}${/[.!?]$/.test(s) ? "" : "."}` : "");
@@ -101,7 +104,11 @@ export function ChartTabs({
     };
     follow();
     window.addEventListener("hashchange", follow);
-    return () => window.removeEventListener("hashchange", follow);
+    window.addEventListener("popstate", follow);
+    return () => {
+      window.removeEventListener("hashchange", follow);
+      window.removeEventListener("popstate", follow);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `ids` stands for the entries
   }, [ids]);
   const value = entries.some((e) => e.id === chosen) ? chosen : entries[0]?.id;
@@ -139,8 +146,25 @@ export function ChartTabs({
     if (list && tab && list.scrollWidth > list.clientWidth + 1)
       list.scrollTo({ left: tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2, behavior: "smooth" });
   }, [value]);
+  // Only a deliberate tab change extends a shared link's history. Let the new chart mount
+  // with its own settings first, so it neither inherits the old view nor scrolls like a page load.
+  const requested = useRef<string | null>(null);
+  useEffect(() => {
+    if (requested.current !== value) return;
+    requested.current = null;
+    const anchor = entries.find((e) => e.id === value)?.anchor;
+    if (!anchor) return;
+    const url = new URL(window.location.href);
+    for (const key of ["cv", "cm", "cs", "ls", "cf", "cb", "fx", "xe", "xs", "xv", ...RADAR_PARAM_KEYS])
+      url.searchParams.delete(key);
+    url.searchParams.set("c", anchor);
+    url.hash = anchor;
+    window.history.pushState(null, "", url);
+  }, [entries, value]);
   const selectTab = (id: string) => {
-    if (id !== value) track("chart_tab_changed", { tab: id });
+    if (id === value) return;
+    track("chart_tab_changed", { tab: id });
+    requested.current = linkedChart(entries, resolve) ? id : null;
     startTransition(() => setChosen(id));
   };
   const keys = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {

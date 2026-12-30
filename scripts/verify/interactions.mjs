@@ -1201,6 +1201,30 @@ try {
     },
   );
 
+  await check("a shared chart follows tab changes, back, forward and reload", async () => {
+    const p = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    try {
+      await p.goto(`${BASE}/builder?c=cost&ls=150&fx=score%2Fcost#cost`, { waitUntil: "domcontentloaded" });
+      const chosen = (id) => p.locator(`#chart-tab-${id}[aria-selected=true]`).waitFor();
+      await chosen("cost");
+      await p.locator("#chart-tab-tpt").click();
+      await chosen("tpt");
+      await p.waitForURL(/#time-per-task$/);
+      assert.equal(new URL(p.url()).searchParams.get("c"), "time-per-task");
+      assert.equal(new URL(p.url()).searchParams.has("ls"), false);
+      assert.equal(new URL(p.url()).searchParams.has("fx"), false);
+      await p.goBack();
+      await chosen("cost");
+      assert.equal(new URL(p.url()).searchParams.get("ls"), "150");
+      await p.goForward();
+      await chosen("tpt");
+      await p.reload({ waitUntil: "domcontentloaded" });
+      await chosen("tpt");
+    } finally {
+      await p.close();
+    }
+  });
+
   await check(
     "pinned chart settings stay open beside the page and through a reload, follow the chart tab or gear, and give way to the mix",
     async () => {
