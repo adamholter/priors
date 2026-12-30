@@ -39,6 +39,8 @@ On benchmark detail pages, a cold chart runtime starts when a plot comes within 
 
 ## Per-chart settings
 
+The Builder and profile chart tabs apply only the fields a control changed. Two edits before the next paint keep both settings, and separate weight sliders can move together.
+
 The Builder opens the linked chart on its first client render. Opening settings prepares prices and sources for the Data tab and chart assistant. Reopening the menu reuses them until the chart supplies new inputs.
 
 - Scatter marks have no floating tooltip. The mark under the cursor (or the one a click pinned) gets crosshair guides and a card in the chart's lower right (`scatter/PointCard.tsx`), so details never cover neighbouring marks. A window shorter than the chart lifts the card (`useKeepOnScreen`), moving it to the top of the plot when lifting would hide its own mark. A touch screen has no card: see Phone chart. The title's info popover (`ChartMethod.tsx`) shifts left to stay inside the screen.

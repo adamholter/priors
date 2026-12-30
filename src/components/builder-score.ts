@@ -33,3 +33,26 @@ export function defaultScoreCache<S extends object, T, R>(score: (snapshot: S, c
     return cache.get(snapshot)!;
   };
 }
+
+// Only fields changed since the render belong to this edit. An omitted field can be an intentional reset.
+function mergeFields<T extends object>(shown: T, current: T, next: T): T {
+  if (shown === current) return next;
+  if (shown === next) return current;
+  const result = { ...current };
+  for (const key of Object.keys(shown) as (keyof T)[]) if (!Object.hasOwn(next, key)) delete result[key];
+  for (const key of Object.keys(next) as (keyof T)[]) {
+    if (!Object.hasOwn(shown, key) || !Object.is(shown[key], next[key])) result[key] = next[key];
+  }
+  return result;
+}
+
+/** Two controls can send complete copies of the same render before either edit has painted.
+ * Each weight has its own slider. Other settings, including lists, change as a unit. */
+export function mergeEdit(shown: IndexConfig, current: IndexConfig, next: IndexConfig): IndexConfig {
+  if (shown === current) return next;
+  const result = mergeFields(shown, current, next);
+  if (next.weights !== shown.weights && current.weights !== shown.weights && Object.keys(next.weights).length) {
+    result.weights = mergeFields(shown.weights, current.weights, next.weights);
+  }
+  return result;
+}

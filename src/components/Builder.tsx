@@ -18,7 +18,7 @@ import { everyVersion } from "@/lib/model-lineage";
 import { HighlightContext } from "./chart/highlight";
 import { STAR_CAP } from "./chart/star-menu";
 import type { Snapshot } from "@/data/types";
-import { builderInputs, defaultScoreCache } from "./builder-score";
+import { builderInputs, defaultScoreCache, mergeEdit } from "./builder-score";
 import {
   chartVariantMode,
   computeIndex,
@@ -254,7 +254,13 @@ export function useBuilder(base: Snapshot, initialIndices: IndexConfig[]) {
       ),
     [setIndices, snapshot],
   );
-  const update = useCallback((next: IndexConfig) => change(next.id, () => next), [change]);
+  const update = useCallback(
+    (next: IndexConfig) => {
+      const shown = indices.find((i) => i.id === next.id);
+      if (shown) change(next.id, (now) => mergeEdit(shown, now, next));
+    },
+    [indices, change],
+  );
   const edit = useCallback<EditIndex>((to) => change(shownId, (now) => ({ ...now, ...to(now) })), [change, shownId]);
   const settings = useMemo(
     () =>
