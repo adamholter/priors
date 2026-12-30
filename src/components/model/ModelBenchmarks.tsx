@@ -127,14 +127,17 @@ export function ModelBenchmarks({
       ),
     [inScope, cat],
   );
+  const inCategory = useCallback((x: Item) => cat === "all" || categoriesOf(x.b).some((c) => c === cat), [cat]);
   const rows = useMemo(
     () =>
       inScope
-        .filter((x) => cat === "all" || categoriesOf(x.b).some((c) => c === cat))
+        .filter(inCategory)
         .sort((a, b) => (weakest ? -1 : 1) * (b.place - a.place || b.of - a.of) || a.name.localeCompare(b.name)),
-    [inScope, cat, weakest],
+    [inScope, inCategory, weakest],
   );
-  const key = `${scope}|${cat}|${weakest}|${charts}`;
+  const every = useMemo(() => items.filter(inCategory).length, [items, inCategory]);
+  const keyOf = (f: BenchFilter) => `${f.scope}|${f.cat}|${f.weakest}|${f.charts}`,
+    key = keyOf(filter);
   const [more, setMore] = useState({ key, n: 0 });
   if (more.key !== key) setMore({ key, n: 0 });
   const step = charts ? CARDS : ROWS,
@@ -168,7 +171,7 @@ export function ModelBenchmarks({
             >
               <option value="current">Current</option>
               <option value="mix">In this ranking</option>
-              <option value="all">All, with old versions</option>
+              <option value="all">All</option>
             </select>
             <select aria-label="Category" value={cat} onChange={(e) => set({ cat: e.target.value })}>
               <option value="all">Every category</option>
@@ -253,6 +256,20 @@ export function ModelBenchmarks({
             onClick={() => setMore({ key, n: (more.key === key ? more.n : 0) + (charts ? step * 2 : rows.length) })}
           >
             {charts ? "Show more" : `Show all ${rows.length}`}
+          </button>
+        )}
+        {/* Sub-scores and older versions start hidden. Without this the only way to them was the first menu. */}
+        {!loading && rows.length === shown.length && every > rows.length && (
+          <button
+            type="button"
+            className="btn-quiet eb-more"
+            onClick={() => {
+              const next: BenchFilter = { ...filter, scope: "all" };
+              setMore({ key: keyOf(next), n: charts ? more.n : every });
+              setFilter(next);
+            }}
+          >
+            Show all {every}
           </button>
         )}
       </section>
