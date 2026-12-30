@@ -6,9 +6,11 @@ import {
   parseClaudeResets,
   parseCodexResets,
   parseGeminiResets,
+  parseNewestResets,
   parsePromoEnd,
   PLAN_PROMOS,
   withKeptResets,
+  withNewest,
 } from "./plan-resets";
 import { planResetBoosts } from "../../src/data/plan-resets";
 import type { ScrapeContext, Snapshot } from "../../src/data/types";
@@ -17,14 +19,38 @@ const fixture = (f: string) => readFileSync(path.join(__dirname, "fixtures", f),
 
 describe("plan reset sources", () => {
   it("reads every Codex reset with its time and type", () => {
-    const events = parseCodexResets(fixture("opentherank-codex-reset.html"));
-    expect(events).toHaveLength(69);
-    expect(events.filter((e) => e.kind === "banked")).toHaveLength(8);
-    expect(events.filter((e) => e.kind === "reset")).toHaveLength(59);
-    expect(events.filter((e) => e.kind === "both")).toHaveLength(2);
-    expect(events[0]).toMatchObject({ at: "2025-09-17T04:02:52.000Z", kind: "reset" });
-    expect(events.at(-1)?.at).toBe("2026-10-28T06:29:38.078Z");
+    const events = parseCodexResets(JSON.parse(fixture("codex-resets.json")));
+    expect(events).toHaveLength(89);
+    expect(events.filter((e) => e.kind === "banked")).toHaveLength(15);
+    expect(events.at(-1)).toMatchObject({ at: "2026-12-30T01:37:03.000Z", kind: "reset", scope: "all" });
+    // OpenTheRank listed a post of this day that announces no reset.
+    expect(events.some((e) => e.at.startsWith("2026-12-14"))).toBe(false);
     expect(events.map((e) => e.at)).toEqual([...events.map((e) => e.at)].sort());
+  });
+
+  it("adds only the newest resets a history lacks: not the same post again, nor the same reset under another post", () => {
+    const history = [
+      { at: "2026-12-26T22:21:35.000Z", kind: "reset" as const, url: "https://x.com/a/status/1" },
+      { at: "2026-12-28T00:04:56.000Z", kind: "reset" as const, url: "https://x.com/a/status/2" },
+    ];
+    const newest = parseNewestResets({
+      data: [
+        { reset_type: "regular", announced_at: "2026-12-30T01:37:03Z", source: { url: "https://x.com/a/status/4" } },
+        { reset_type: "banked", announced_at: "2026-12-28T00:10:00Z", source: { url: "https://x.com/a/status/3" } },
+        { reset_type: "regular", announced_at: "2026-12-28T00:30:00Z", source: { url: "https://x.com/a/status/5" } },
+        { reset_type: "regular", announced_at: "2026-12-27T04:00:00Z", source: { url: "https://x.com/a/status/1" } },
+        { kind: "policy", announced_at: "2026-12-29T00:00:00Z", source: { url: "https://x.com/a/status/6" } },
+      ],
+    });
+    expect(
+      withNewest(history, newest)
+        .slice(2)
+        .map((e) => [e.at, e.kind]),
+    ).toEqual([
+      ["2026-12-28T00:10:00.000Z", "banked"],
+      ["2026-12-30T01:37:03.000Z", "reset"],
+    ]);
+    expect(withNewest(history, [])).toBe(history);
   });
 
   it("reads Claude's resets and leaves out policy changes", () => {
@@ -86,7 +112,8 @@ describe("plan reset sources", () => {
     expect(boost.resets).toBeGreaterThan(1);
   });
   it("refuses a page or file that no longer has the data, instead of reading it as 'no resets'", () => {
-    expect(() => parseCodexResets("<html>new design</html>")).toThrow(/page changed/);
+    expect(() => parseCodexResets({ providers: {} })).toThrow(/no Codex list/);
+    expect(() => parseCodexResets({ providers: { codex: { events: [] } } })).toThrow(/file changed/);
     expect(() => parseClaudeResets({ providers: {} })).toThrow(/unexpected/);
     expect(() => parseClaudeResets({ providers: { claude: { events: [] } } })).toThrow(/file changed/);
     expect(() => parseGeminiResets({})).toThrow(/no Gemini list/);
@@ -101,13 +128,14 @@ describe("plan reset sources", () => {
     expect(withKeptResets("openai", [old])).toEqual([old]);
   });
 
-  it("keeps the labs that worked and names the ones that failed, reading the Claude and Gemini file once", async () => {
+  it("keeps the labs that worked and names the ones that failed, reading the shared file once", async () => {
     let reads = 0;
     const both = JSON.stringify({
       ...JSON.parse(fixture("claude-resets.json")),
       providers: {
         ...JSON.parse(fixture("claude-resets.json")).providers,
         ...JSON.parse(fixture("gemini-resets.json")).providers,
+        ...JSON.parse(fixture("codex-resets.json")).providers,
       },
     });
     const ctx = (claude: () => string) =>
@@ -115,21 +143,22 @@ describe("plan reset sources", () => {
         now: "",
         log: () => {},
         fetchText: async (url: string) => {
-          if (url.includes("claude-resets")) {
+          if (url.includes("//claude-resets")) {
             reads++;
             return claude();
           }
-          return fixture("opentherank-codex-reset.html");
+          if (url.includes("//gemini-resets"))
+            return JSON.stringify({ data: [{ kind: "reset", announced_at: "2026-12-28T21:11:06Z" }] });
+          throw new Error("404"); // codex-resets.com down: OpenAI's full history still stands
         },
       }) as unknown as ScrapeContext;
     const ok = await fetchPlanResets(ctx(() => both));
     expect([ok.resets.map((x) => x.labId), ok.failed, reads]).toEqual([["anthropic", "google", "openai"], [], 1]);
-    const down = await fetchPlanResets(
-      ctx(() => {
-        throw new Error("down");
-      }),
+    expect(ok.resets.map((x) => x.events.at(-1)?.at.slice(0, 10)).slice(1)).toEqual(["2026-12-28", "2026-12-30"]);
+    const noCodex = await fetchPlanResets(
+      ctx(() => JSON.stringify({ providers: { ...JSON.parse(both).providers, codex: {} } })),
     );
-    expect([down.resets.map((x) => x.labId), down.failed.sort()]).toEqual([["openai"], ["anthropic", "google"]]);
+    expect([noCodex.resets.map((x) => x.labId), noCodex.failed]).toEqual([["anthropic", "google"], ["openai"]]);
     await expect(
       fetchPlanResets({
         ...ctx(() => ""),

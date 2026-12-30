@@ -16,7 +16,9 @@ import type { PlanPromo, PlanResetEvent, Snapshot } from "./types";
  * - **Google** (Antigravity's Gemini quota): each subscriber's weekly window starts at their own first use, and a reset
  *   restarts it (measured 2026-11-26: the weekly quota went to 0% used at the reset and the next reset date moved to 7 days
  *   after the next use). A reset restarts the week like OpenAI's, but everyone's week runs on its own clock, so the reset lands
- *   at a random point in each one: worth 0.5 of an allowance on average.
+ *   at a random point in each one: worth 0.5 of an allowance on average. From December 24, 2026 a reset leaves the weekly refresh
+ *   time alone ("if your quota was supposed to reset in a couple days, it still will", x.com/_mohansolo/status/2136233307503525904),
+ *   so each one since is a whole extra allowance, like Claude's.
  * Both assume the premise the plan prices already make ("at full use"): the subscriber spends each allowance.
  *
  * Banked resets (granted once, applied whenever the subscriber chooses within a month) count too, each once, on the day it was
@@ -47,9 +49,11 @@ export const MAX_FABLE_RESETS = 3;
 export const isFableModel = (modelId: string) => /^claude-fable-/.test(modelId);
 
 /** How a lab's reset treats the weekly clock. Labs not listed keep their clock (a reset is a bonus). */
-/** "rolling": the reset restarts a week that each subscriber started at their own first use, so it is worth half an allowance on average. */
+/** "rolling": the reset restarts a week that each subscriber started at their own first use, so it is worth half an allowance on average, until `WEEK_KEPT_FROM`. */
 export type ResetClock = "fixed" | "restart" | "rolling";
 export const RESET_CLOCKS: Record<string, ResetClock> = { openai: "restart", anthropic: "fixed", google: "rolling" };
+/** When Antigravity's resets stopped moving the weekly refresh time (the reset of that day included). */
+const WEEK_KEPT_FROM = Date.parse("2026-12-24T00:00:00Z");
 
 /** A reset that refills everyone on the plan, whatever the lab calls it. */
 const counts = (e: PlanResetEvent) => !/affected/i.test(e.scope ?? "");
@@ -130,7 +134,7 @@ export function extraWeeks(
       continue;
     }
     if (clock === "rolling") {
-      total += 0.5;
+      total += t >= WEEK_KEPT_FROM ? 1 : 0.5;
       continue;
     }
     const before = clockTimes.filter((u) => u < t).at(-1);
@@ -237,5 +241,5 @@ export function planResetRows(
 export function planResetNote(snapshot: Snapshot, opts: Pick<ResetOptions, "fableResets"> = {}): string | undefined {
   const rows = planResetRows(snapshot, opts);
   if (!rows.length) return undefined;
-  return `${rows.map((r) => `${r.lab}: ${r.text}`).join(" · ")}. Banked resets count once, when granted. A Claude reset is a bonus on top of its weekly limits; an OpenAI reset restarts the week, so it adds less the later in the week it lands (a banked one counts as half). A Google (Antigravity) reset restarts each subscriber's own week, so it counts as half an allowance. A Claude Fable grant restores Fable's half of the week, so it adds a whole allowance for Fable 5.2 and half of one for other Claude models.`;
+  return `${rows.map((r) => `${r.lab}: ${r.text}`).join(" · ")}. Banked resets count once, when granted. A Claude reset is a bonus on top of its weekly limits; an OpenAI reset restarts the week, so it adds less the later in the week it lands (a banked one counts as half). A Google (Antigravity) reset counts as a whole allowance since December 24, 2026, when it stopped moving the weekly refresh, and as half of one before. A Claude Fable grant restores Fable's half of the week, so it adds a whole allowance for Fable 5.2 and half of one for other Claude models.`;
 }

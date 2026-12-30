@@ -583,6 +583,14 @@ describe("plan limit resets", () => {
         "rolling",
       ),
     ).toBeCloseTo(1, 9);
+    // Since December 24, 2026 they leave the weekly refresh alone, so each is a whole allowance.
+    expect(
+      extraWeeks(
+        [ev("2026-12-05T22:05:00Z"), ev("2026-12-24T22:51:00Z"), ev("2026-12-28T21:11:00Z")],
+        Date.parse("2026-12-30T00:00:00Z"),
+        "rolling",
+      ),
+    ).toBeCloseTo(2.5, 9);
   });
 
   it("when turned on, makes the lab's plan cheaper by that factor, and leaves other labs, API pricing and the default alone", () => {

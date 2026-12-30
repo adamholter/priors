@@ -1,7 +1,9 @@
 import type { PlanPromo, PlanResetEvent, PlanResets, ScrapeContext } from "../../src/data/types";
 
-export const CODEX_RESETS_URL = "https://opentherank.com/codex-reset";
 export const CLAUDE_RESETS_URL = "https://claude-resets.com/data/resets.json";
+/** The newest resets from the trackers claude-resets.com copies its Codex and Gemini lists from, which it can trail by over a week. */
+export const CODEX_RESETS_URL = "https://codex-resets.com/api/v1/resets";
+export const GEMINI_RESETS_URL = "https://gemini-resets.com/api/v1/resets";
 
 /**
  * Anthropic's Holiday 2026 promotion, from its terms (checked 2026-12-21): usage counts half toward the 5-hour and weekly limits, Fable included
@@ -54,37 +56,82 @@ export function withKeptResets(labId: string, events: PlanResetEvent[]): PlanRes
   return missing.length ? [...events, ...missing].sort((a, b) => a.at.localeCompare(b.at)) : events;
 }
 
-const attr = (tag: string, name: string) => new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1];
+interface TrackerEvent {
+  date?: string;
+  kind?: string;
+  resetType?: string;
+  scope?: string;
+  url?: string;
+  note?: string;
+}
+/** One lab's list in claude-resets.com's file. `policy` entries (a limit change, no refill) are not resets. */
+function resetsIn(events: TrackerEvent[], scope?: string): PlanResetEvent[] {
+  return events
+    .filter((e) => e.kind === "reset" && e.date && Number.isFinite(Date.parse(e.date)))
+    .map((e): PlanResetEvent => ({
+      at: new Date(e.date!).toISOString(),
+      kind: e.resetType === "banked" ? "banked" : "reset",
+      scope: e.scope ?? scope,
+      url: e.url,
+    }))
+    .sort((a, b) => a.at.localeCompare(b.at));
+}
 
+interface CodexResetsFile {
+  providers?: { codex?: { events?: TrackerEvent[] } };
+}
 /**
- * OpenTheRank's Codex reset tracker (Tibo's, linked to his posts). Every reset is a `cx-stamp` element with an ISO
- * time (`data-at`), a type (`regular`, `banked` or `both`) and the X post id. Throws when the page has too few to be right.
+ * OpenAI's Codex and ChatGPT resets, from the `codex` list claude-resets.com keeps beside Claude's. It replaced OpenTheRank's
+ * page on 2026-12-30: that put a bot check in front of its reader on 29 December, which froze the history, and it listed a post of
+ * 14 December that announces no reset.
  */
-export function parseCodexResets(html: string): PlanResetEvent[] {
-  const seen = new Set<string>(),
-    events: PlanResetEvent[] = [];
-  for (const m of html.matchAll(/<(?:a|span)\b[^>]*class="cx-stamp"[^>]*>/g)) {
-    const at = attr(m[0], "data-at"),
-      type = attr(m[0], "data-type"),
-      id = attr(m[0], "data-id");
-    if (!at || !Number.isFinite(Date.parse(at)) || seen.has(id ?? at)) continue;
-    seen.add(id ?? at);
-    events.push({
-      at: new Date(at).toISOString(),
-      kind: type === "banked" ? "banked" : type === "both" ? "both" : "reset",
-      scope: "all",
-      url: id ? `https://x.com/thsottiaux/status/${id}` : undefined,
-    });
-  }
-  if (events.length < 30) throw new Error(`OpenTheRank: ${events.length} resets found; page changed?`);
-  return events.sort((a, b) => a.at.localeCompare(b.at));
+export function parseCodexResets(file: CodexResetsFile): PlanResetEvent[] {
+  const events = file.providers?.codex?.events;
+  if (!Array.isArray(events)) throw new Error("claude-resets.com: no Codex list in the file");
+  const out = resetsIn(events, "all");
+  if (out.length < 30) throw new Error(`claude-resets.com: ${out.length} Codex resets found; file changed?`);
+  return out;
+}
+
+interface NewestResets {
+  data?: {
+    kind?: string;
+    reset_type?: string;
+    scope?: string;
+    announced_at?: string;
+    source?: { url?: string };
+  }[];
+}
+/** The newest page of codex-resets.com's or gemini-resets.com's API (the same shape). */
+export function parseNewestResets(file: NewestResets): PlanResetEvent[] {
+  if (!Array.isArray(file.data)) throw new Error("unexpected shape");
+  return resetsIn(
+    file.data.map((e) => ({
+      date: e.announced_at,
+      kind: e.kind ?? "reset",
+      resetType: e.reset_type,
+      scope: e.scope,
+      url: e.source?.url,
+    })),
+    "all",
+  );
+}
+/** Adds the resets a lab's full history lacks. The same post, or one of the same kind within two hours, is the same reset. */
+export function withNewest(history: PlanResetEvent[], newest: PlanResetEvent[]): PlanResetEvent[] {
+  const missing = newest.filter(
+    (n) =>
+      !history.some(
+        (e) =>
+          (e.url && e.url === n.url) ||
+          (e.kind === n.kind && Math.abs(Date.parse(e.at) - Date.parse(n.at)) < 2 * 3_600_000),
+      ),
+  );
+  return missing.length ? [...history, ...missing].sort((a, b) => a.at.localeCompare(b.at)) : history;
 }
 
 interface ClaudeResetsFile {
   providers?: {
-    claude?: {
-      events?: { date?: string; kind?: string; resetType?: string; scope?: string; url?: string; note?: string }[];
-    };
+    claude?: { events?: TrackerEvent[] };
   };
 }
 /** The Nov 9, 2026 kind of grant: "Each restores only Fable usage on the weekly meter". */
@@ -109,27 +156,20 @@ export function parseClaudeResets(file: ClaudeResetsFile): PlanResetEvent[] {
 
 interface GeminiResetsFile {
   providers?: {
-    gemini?: { events?: { date?: string; kind?: string; resetType?: string; scope?: string; url?: string }[] };
+    gemini?: { events?: TrackerEvent[] };
   };
 }
 /**
  * Antigravity's Gemini quota resets, from the `gemini` list claude-resets.com keeps in the same file as Claude's (sourced from
  * gemini-resets.com, each checked against the X post that announced it, at that post's time). Read from that one file because
  * the scrape job replays side data between its twice-daily live reads, and a new address reads as missing until then: the first
- * day on gemini-resets.com's own file kept the hand-kept list's one reset live for hours (7 December 2026).
+ * day on gemini-resets.com's own file kept the hand-kept list's one reset live for hours (7 December 2026). That file ran five days
+ * behind over Christmas, so `fetchPlanResets` adds what gemini-resets.com lists and it lacks, when that answers.
  */
 export function parseGeminiResets(file: GeminiResetsFile): PlanResetEvent[] {
   const events = file.providers?.gemini?.events;
   if (!Array.isArray(events)) throw new Error("claude-resets.com: no Gemini list in the file");
-  const out = events
-    .filter((e) => e.kind === "reset" && e.date && Number.isFinite(Date.parse(e.date)))
-    .map((e): PlanResetEvent => ({
-      at: new Date(e.date!).toISOString(),
-      kind: e.resetType === "banked" ? "banked" : "reset",
-      scope: e.scope ?? "all",
-      url: e.url,
-    }))
-    .sort((a, b) => a.at.localeCompare(b.at));
+  const out = resetsIn(events, "all");
   if (out.length < 10) throw new Error(`claude-resets.com: ${out.length} Gemini resets found; file changed?`);
   return out;
 }
@@ -144,31 +184,39 @@ export async function fetchPlanResets(
   const resets: PlanResets[] = [],
     failed: string[] = [],
     raw: Record<string, string> = {};
-  // One file holds Claude's and Gemini's lists: read once for both.
+  // One file holds all three labs' lists: read once.
   let file: Promise<unknown> | undefined;
   const claudeFile = () =>
     (file ??= ctx.fetchText(CLAUDE_RESETS_URL).then((text) => {
       raw["claude-resets.json"] = text;
       return JSON.parse(text) as unknown;
-    })) as Promise<ClaudeResetsFile & GeminiResetsFile>;
+    })) as Promise<ClaudeResetsFile & GeminiResetsFile & CodexResetsFile>;
+  /** Never fails a lab: without it the full history stands. */
+  const newest = (url: string) =>
+    ctx
+      .fetchText(url)
+      .then((text) => {
+        raw[`${new URL(url).hostname}.json`] = text;
+        return parseNewestResets(JSON.parse(text) as NewestResets);
+      })
+      .catch((e: unknown): PlanResetEvent[] => {
+        ctx.log(`${url}: newest resets not read (${e instanceof Error ? e.message : String(e)})`);
+        return [];
+      });
   const jobs: { labId: string; plan: string; source: string; url: string; run: () => Promise<PlanResetEvent[]> }[] = [
     {
       labId: "openai",
       plan: "ChatGPT / Codex",
-      source: "OpenTheRank Codex reset tracker",
-      url: CODEX_RESETS_URL,
-      run: async () => {
-        const html = await ctx.fetchText(CODEX_RESETS_URL);
-        raw["codex-reset.html"] = html;
-        return parseCodexResets(html);
-      },
+      source: "claude-resets.com and codex-resets.com",
+      url: "https://codex-resets.com/",
+      run: async () => withNewest(parseCodexResets(await claudeFile()), await newest(CODEX_RESETS_URL)),
     },
     {
       labId: "google",
       plan: "Google AI (Antigravity)",
-      source: "claude-resets.com (from gemini-resets.com)",
-      url: CLAUDE_RESETS_URL,
-      run: async () => parseGeminiResets(await claudeFile()),
+      source: "claude-resets.com and gemini-resets.com",
+      url: "https://gemini-resets.com/",
+      run: async () => withNewest(parseGeminiResets(await claudeFile()), await newest(GEMINI_RESETS_URL)),
     },
     {
       labId: "anthropic",
