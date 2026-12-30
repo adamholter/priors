@@ -5,6 +5,14 @@ const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
 /** A benchmark's address is its id: `/benchmarks/frontiercode-2.0-main`. */
 export const benchmarkPath = (id: string) => `/benchmarks/${id}`;
 
+/** Boards that came back under another id, which no spelling rule connects. */
+const MOVED = new Map([
+  ["bg-frontier-rsi", "frontier-rsi"],
+  ...["business", "health", "humanities", "law", "science", "software-engineering"].map(
+    (part) => [`aa-omniscience-${part}`, `aa-omniscience-v1-1-${part}`] as const,
+  ),
+]);
+
 /**
  * Finds the benchmark an address means. The id is canonical, but people type what they'd say aloud
  * ("frontier-code-2"), so punctuation is ignored and a prefix of the id or name matches. When several
@@ -16,6 +24,8 @@ export function resolveBenchmark(
 ): { benchmark: Benchmark; canonical: boolean } | undefined {
   const exact = benchmarks.find((b) => b.id === slug);
   if (exact) return { benchmark: exact, canonical: true };
+  const moved = benchmarks.find((b) => b.id === MOVED.get(slug));
+  if (moved) return { benchmark: moved, canonical: false };
   const key = squash(slug);
   if (!key) return undefined;
   // Retired versions (4.3.2, 5.0.1) and the unversioned index should land on the latest score board; a version newer than it may be a

@@ -35,6 +35,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     convex ? new ConvexHttpClient(convex).query(api.profiles.explore, {}).catch(() => []) : Promise.resolve([]),
   ]);
   const dates = snapshot ? changeDates(snapshot, archive) : undefined;
+  // A name with no test result (a typo in someone's usage log once made a "GPT-9.9 Sol") may be dropped tomorrow, and then Google holds a dead address.
+  const tests = new Set(snapshot?.benchmarks.filter((b) => !b.proxy).map((b) => b.id)),
+    modelOf = new Map(snapshot?.variants.map((v) => [v.id, v.modelId])),
+    tested = new Set(
+      snapshot?.observations
+        .filter((o) => tests.has(o.benchmarkId))
+        .map((o) => modelOf.get(o.variantId) ?? modelOf.get(o.variantId.split("~")[0]) ?? o.variantId.split("@")[0]),
+    );
   const labDay = (id: string) =>
     (snapshot?.models ?? [])
       .filter((m) => m.labId === id)
@@ -68,11 +76,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "daily" as const,
       priority: 0.5,
     })),
-    ...(snapshot?.models ?? []).map((m) => ({
-      url: `${SITE_URL}/models/${encodeURIComponent(m.id)}`,
-      lastModified: dates?.models.get(m.id),
-      changeFrequency: "daily" as const,
-      priority: 0.5,
-    })),
+    ...(snapshot?.models ?? [])
+      .filter((m) => tested.has(m.id))
+      .map((m) => ({
+        url: `${SITE_URL}/models/${encodeURIComponent(m.id)}`,
+        lastModified: dates?.models.get(m.id),
+        changeFrequency: "daily" as const,
+        priority: 0.5,
+      })),
   ];
 }

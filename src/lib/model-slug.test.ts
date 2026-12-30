@@ -43,3 +43,12 @@ it("redirects a retired PingPong id only to its exact release, never to a fine-t
   expect(modelAlias(models, "qwen-25-14b")).toBeUndefined();
   expect(modelAlias([...models, { id: "gpt-45", name: "GPT-45" }], "gpt-45")).toBeUndefined();
 });
+
+it("sends a corrected id to the model it meant, and an invented one nowhere", () => {
+  const models = ["claude-sonnet-5", "gpt-4", "gpt-6-sol"].map((id) => ({ id, name: id }));
+  expect(modelAlias(models, "claude-sonnet-5.0")).toBe("claude-sonnet-5");
+  expect(modelAlias(models, "gpt-4.0613")).toBe("gpt-4");
+  expect(modelAlias(models, "gpt-6.0-sol")).toBe("gpt-6-sol");
+  for (const slug of ["gpt-9.9-sol", "claude-opus-99", "gpt-6.0", "gpt-4.05", "kimi-k2.0711"])
+    expect(modelAlias(models, slug)).toBeUndefined();
+});

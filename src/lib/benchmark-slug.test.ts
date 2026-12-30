@@ -57,6 +57,10 @@ describe("resolveBenchmark", () => {
     expect(resolveBenchmark(list, "frontiercode")?.benchmark.id).toBe("frontiercode-2.0-main");
     expect(resolveBenchmark(list, "frontier-code-1.1")?.benchmark.id).toBe("frontiercode-1.1-main");
   });
+  it("follows a board that came back under another id", () => {
+    const boards = [b("frontier-rsi", "FrontierRSI"), b("frontier-rsi-kernels", "FrontierRSI: Kernels")];
+    expect(resolveBenchmark(boards, "bg-frontier-rsi")).toEqual({ benchmark: boards[0], canonical: false });
+  });
   it("returns nothing for an unknown address", () => {
     expect(resolveBenchmark(list, "nope")).toBeUndefined();
     expect(resolveBenchmark(list, "--")).toBeUndefined();
