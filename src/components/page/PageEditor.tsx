@@ -420,7 +420,7 @@ function MediaFields({ profile, set }: { profile: Profile; set: (patch: Partial<
       <Field label="Agent access">
         <p className="text-ink-2 mb-1.5">
           Give your agent the{" "}
-          <Link href="/skill" className="text-indigo">
+          <Link href="/docs/skill" className="text-indigo">
             Priors skill
           </Link>{" "}
           and this token. It can add benchmarks, change weights, and edit this page for you.

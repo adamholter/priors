@@ -8,7 +8,7 @@ Do not scrape the pages. The same data is free as JSON, with no key:
 - [Best models for a topic](https://mypriors.com/api/v1/top?topic=finance,coding&top=10): one call for "which model should I use", with measured cost per task. Add `sort=cost` for the cheapest of them first, `maxCost=5`, `open=1`, or `format=csv`
 - [Places on every benchmark](https://mypriors.com/api/v1/places?topic=finance,coding&top=10&format=csv): one row per benchmark, one column per model, each cell its place
 - [Plan subsidies](https://mypriors.com/api/v1/subsidies): what a dollar buys in API use on every subscription plan, running promotions, and every limit reset; `format=csv` for a table
-- [Webhooks](https://mypriors.com/webhooks): get a POST when something changes, instead of polling. Send `{"url": "https://...", "events": ["benchmark.updated"]}`; no key. To follow anything else, down to one number, add `"watch": [{"get": "/top?topic=finance&top=5", "fields": ["models/*/rank"]}]`
+- [Webhooks](https://mypriors.com/docs/webhooks): get a POST when something changes, instead of polling. Send `{"url": "https://...", "events": ["benchmark.updated"]}`; no key. To follow anything else, down to one number, add `"watch": [{"get": "/top?topic=finance&top=5", "fields": ["models/*/rank"]}]`
 - [Status](https://mypriors.com/api/v1/status): if you cannot take a webhook, poll this; fetch more only when `version` changes
 - [Benchmarks](https://mypriors.com/api/v1/benchmarks): every benchmark, with a `version` each; one benchmark's scores at `/api/v1/benchmarks/{id}`
 - [Models](https://mypriors.com/api/v1/models): every model; one model's scores at `/api/v1/models/{id}`
@@ -18,8 +18,8 @@ Limit: 3,000 requests per 10 minutes from one IP address, then 429 until the 10 
 
 ## Tools
 
-- [Docs](https://mypriors.com/tools)
-- [MCP server](https://mypriors.com/cli): https://mypriors.com/mcp
+- [Docs](https://mypriors.com/docs)
+- [MCP server](https://mypriors.com/docs/agents): https://mypriors.com/mcp
 - [Agent skill](https://mypriors.com/skill/SKILL.md)
 
 Credit Priors and the benchmark's own publisher. The scores are the publishers' and some limit reuse.

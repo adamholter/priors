@@ -50,7 +50,7 @@ To be told instead of checking, when you have a public https address: `POST http
 
 With the tools: `create_webhook` takes the same fields, and `get_webhook`, `test_webhook` and `delete_webhook` manage it.
 
-The address must answer 2xx to a test message. Save the `id` and `secret` in the answer: the secret is shown once. `GET` the same address, or read https://mypriors.com/webhooks, for the message format, signature and retries.
+The address must answer 2xx to a test message. Save the `id` and `secret` in the answer: the secret is shown once. `GET` the same address, or read https://mypriors.com/docs/webhook-message, for the message format, signature and retries.
 
 ## The whole dataset
 

@@ -17,7 +17,7 @@ curl -s https://mypriors.com/api/tools/<name> -H 'Content-Type: application/json
 ```
 
 - Read tools need no token. Tools marked `write` change the user's page and need their agent token (`pri_...`), which they mint on their page under Edit page, Agent access. With no page yet, they sign in at mypriors.com and claim a handle first.
-- The same tools come as a CLI and an MCP server: https://mypriors.com/cli. To add the server to Claude Code: `claude mcp add --transport http priors https://mypriors.com/mcp`.
+- The same tools come as a CLI and an MCP server: https://mypriors.com/docs/agents. To add the server to Claude Code: `claude mcp add --transport http priors https://mypriors.com/mcp`.
 - For code that runs without you, use the plain JSON API at https://mypriors.com/api/v1. It takes GET requests and needs no key.
 - A write is public the moment it lands. Call `whoami` before the first write and keep the result, since it is the page as it stands. After a write, call `whoami` again and check the change is there.
 
@@ -31,7 +31,7 @@ curl -s https://mypriors.com/api/tools/<name> -H 'Content-Type: application/json
 | Which subscription to buy, what a plan is worth, when limits were reset | `plan_subsidies`, `limit_resets` |
 | Where to run a model, and what each provider charges | `where_to_use` |
 | A chart | `make_chart`, then show the `image` it returns |
-| To know when something changes, or a script that checks Priors on a schedule | A webhook, `create_webhook`. Read https://mypriors.com/webhooks. Suggest it whenever you see a schedule |
+| To know when something changes, or a script that checks Priors on a schedule | A webhook, `create_webhook`. Read https://mypriors.com/docs/webhooks. Suggest it whenever you see a schedule |
 | Data out of Priors: a leaderboard, a comparison, a table, the whole dataset | Read https://mypriors.com/skill/data.md |
 | A benchmark Priors lacks, added to their page | Read https://mypriors.com/skill/benchmark.md |
 | Different weights, ranking rules or tabs | `upsert_index`, `delete_index`. Field meanings: https://mypriors.com/skill/page.md |

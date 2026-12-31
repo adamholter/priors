@@ -113,6 +113,7 @@ const RESERVED = new Set([
   "settings",
   "tools",
   "webhooks",
+  "docs",
   "request",
   "subsidies",
   "subscriptions",

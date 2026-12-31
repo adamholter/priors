@@ -1,5 +1,6 @@
 import type { ComponentType, ReactElement } from "react";
 import {
+  IconApi,
   IconBook2,
   IconBrain,
   IconBriefcase,
@@ -8,7 +9,6 @@ import {
   IconCode,
   IconDots,
   IconEye,
-  IconFileImport,
   IconFileText,
   IconFlask,
   IconLanguage,
@@ -19,9 +19,9 @@ import {
   IconRobot,
   IconSearch,
   IconShieldCheck,
-  IconTableExport,
   IconTerminal2,
   IconThumbUp,
+  IconWebhook,
   IconBolt,
   IconReceipt,
   IconRepeat,
@@ -503,15 +503,15 @@ export async function renderRankCard(snapshot: Snapshot): Promise<Buffer> {
   return card(out.join(""), "/rank");
 }
 
-/** /tools: the five ways in, and the one line that hands an agent the skill. */
+/** /docs: the five ways in, and the one line that hands an agent the skill. */
 export async function renderToolsCard(): Promise<Buffer> {
-  const h = heading("Tools", "Use Priors from your own agent, a terminal, or plain HTTP");
+  const h = heading("Docs", "Use Priors in your own code, agent or terminal. Free, no key.");
   const tools: [Icon, string][] = [
-    [IconSparkles, "Agent skill"],
+    [IconApi, "API"],
+    [IconWebhook, "Webhooks"],
     [IconPlug, "MCP server"],
+    [IconSparkles, "Agent skill"],
     [IconTerminal2, "CLI"],
-    [IconFileImport, "Import a benchmark"],
-    [IconTableExport, "Export data"],
   ];
   const gap = 18,
     tw = (X1 - X0 - gap * 4) / 5,
@@ -531,12 +531,12 @@ export async function renderToolsCard(): Promise<Buffer> {
   });
   const cy = top + th + 34;
   out.push(
-    `<rect x="${X0}" y="${cy}" width="${X1 - X0}" height="76" rx="6" fill="${K.ink}"/><text x="${X0 + 30}" y="${cy + 46}" font-family="JetBrains Mono" font-size="24" fill="${K.bg}"><tspan fill="#8C8B83">$ </tspan>curl -s https://mypriors.com/skill/SKILL.md</text>`,
+    `<rect x="${X0}" y="${cy}" width="${X1 - X0}" height="76" rx="6" fill="${K.ink}"/><text x="${X0 + 30}" y="${cy + 46}" font-family="JetBrains Mono" font-size="24" fill="${K.bg}"><tspan fill="#8C8B83">$ </tspan>curl -s "https://mypriors.com/api/v1/top?topic=coding"</text>`,
   );
-  return card(out.join(""), "/tools");
+  return card(out.join(""), "/docs");
 }
 
-/** /webhooks: the command that makes one, and what comes back when a benchmark has a new leader. */
+/** /docs/webhooks: the command that makes one, and what comes back when a benchmark has a new leader. */
 export async function renderWebhooksCard(): Promise<Buffer> {
   const h = heading("Webhooks", "Get a message when a benchmark changes. Free, no key."),
     top = h.below + 26,
@@ -554,7 +554,7 @@ export async function renderWebhooksCard(): Promise<Buffer> {
         `<text xml:space="preserve" x="${X0 + 34}" y="${top + 58 + i * 46}" font-family="JetBrains Mono" font-size="27" fill="${K.bg}"><tspan fill="#8C8B83">${prompt}</tspan>${e(text)}</text>`,
     ),
   ];
-  return card(out.join(""), "/webhooks");
+  return card(out.join(""), "/docs/webhooks");
 }
 
 /** /benchmarks/claim: the boards a maker can claim, each with the model on top of it. */
@@ -763,12 +763,12 @@ export const PLAIN_CARDS: Record<string, { title: string; lead: string; path: st
   skill: {
     title: "Agent skill",
     lead: "One file your agent reads to pull Priors data, add benchmarks and edit your page.",
-    path: "/skill",
+    path: "/docs/skill",
   },
   cli: {
     title: "CLI and MCP server",
     lead: "Rank models, query benchmarks and manage your page from a terminal or any MCP client.",
-    path: "/cli",
+    path: "/docs/agents",
   },
   sitemap: {
     title: "Sitemap",

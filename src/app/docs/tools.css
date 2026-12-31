@@ -1,83 +1,4 @@
-/* The CLI and MCP docs (/cli). */
-.cli-page code,
-.cli-page pre {
-  font-family: var(--font-mono);
-}
-.cli-page [id] {
-  scroll-margin-top: 72px;
-}
-.cli-page ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.cli-page {
-  max-width: 1064px;
-  margin: 0 auto;
-  padding: 48px 32px 64px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 44px;
-}
-.cli-prose {
-  display: grid;
-  gap: 8px;
-  max-width: 68ch;
-  font-size: 14px;
-  line-height: 1.6;
-  color: var(--ink-2);
-  overflow-wrap: anywhere;
-}
-.cli-prose ul {
-  display: grid;
-  gap: 6px;
-  list-style: disc;
-  padding-left: 20px;
-}
-.cli-prose code {
-  font-size: 12.5px;
-  color: var(--ink);
-}
-
-/* a snippet */
-.cli-snip {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
-  min-width: 0;
-}
-.cli-snip-label {
-  font-size: 13px;
-  color: var(--ink-2);
-}
-.cli-snip-box {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 8px 8px 8px 16px;
-  border: 1px solid var(--hair);
-  border-radius: 6px;
-  background: var(--white);
-}
-.cli-snip pre {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  padding: 6px 0;
-  font-size: 12.5px;
-  line-height: 1.6;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.cli-snip[data-big] pre {
-  font-size: 14px;
-  padding: 8px 0;
-}
-.cli-copy {
-  flex: none;
-  min-width: 66px;
-  min-height: 32px;
-}
+/* The list of tools, the list of commands, and the token switch. */
 .cli-ex {
   display: grid;
 }
@@ -95,39 +16,6 @@
   color: var(--ink);
   overflow-wrap: anywhere;
 }
-
-/* folds */
-.cli-fold {
-  border-top: 1px solid var(--hair);
-}
-.cli-fold:last-child {
-  border-bottom: 1px solid var(--hair);
-}
-.cli-fold summary {
-  min-height: 56px;
-}
-.cli-fold h2 {
-  font-size: 20px;
-}
-.cli-fold h2 code {
-  font-size: 17px;
-}
-.cli-fold[open] {
-  padding-bottom: 20px;
-}
-.cli-inner summary {
-  min-height: 34px;
-  font-size: 13.5px;
-  color: var(--ink-2);
-}
-.cli-inner > div {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
-  padding: 8px 0 4px;
-}
-
-/* tools */
 .cli-find {
   display: flex;
   flex-wrap: wrap;
@@ -250,70 +138,6 @@
 .cli-tool-open dd {
   margin: 0;
 }
-
-/* pick your client */
-.cli-pick {
-  display: grid;
-  grid-template-columns: 224px minmax(0, 1fr);
-  gap: 0 40px;
-  align-items: start;
-  position: relative;
-}
-.cli-pick > span {
-  position: absolute;
-  top: 0;
-}
-.cli-clients {
-  display: grid;
-  gap: 2px;
-}
-.cli-clients button {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 46px;
-  padding: 0 14px;
-  border-radius: 6px;
-  font-size: 15px;
-  text-align: left;
-  color: var(--ink-2);
-}
-.cli-clients button svg {
-  flex: none;
-}
-.cli-clients button:hover {
-  background: var(--hair-2);
-  color: var(--ink);
-}
-.cli-clients button[aria-selected="true"] {
-  background: var(--ink);
-  color: var(--bone);
-}
-.cli-clients button[aria-selected="true"] .lab-logo-flip {
-  filter: invert(1);
-}
-[data-theme="dark"] .cli-clients button[aria-selected="true"] .lab-logo-flip {
-  filter: none;
-}
-.cli-panel {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
-  min-height: 384px;
-  align-content: start;
-}
-.cli-panel-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 20px;
-  min-height: 46px;
-}
-.cli-panel-head h2 {
-  font-size: 30px;
-  line-height: 1.15;
-}
 .cli-switch {
   position: relative;
   display: inline-flex;
@@ -358,42 +182,9 @@
   outline: 2px solid var(--indigo);
   outline-offset: 3px;
 }
-
-@media (max-width: 760px) {
-  .cli-page {
-    padding: 28px 16px 48px;
-    gap: 32px;
-  }
-  .cli-pick {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
-  }
-  .cli-clients {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-  }
-  .cli-clients button {
-    padding: 0 10px;
-    gap: 9px;
-    font-size: 14px;
-    border: 1px solid var(--hair);
-  }
-  .cli-panel {
-    min-height: 0;
-  }
-  .cli-panel-head h2 {
-    font-size: 26px;
-  }
-  .cli-snip-box {
-    padding-left: 12px;
-  }
-  .cli-snip[data-big] pre {
-    font-size: 13px;
-  }
-  .cli-copy,
+@media (max-width: 799px) {
   .cli-seg button,
-  .cli-search,
-  .cli-inner summary {
+  .cli-search {
     min-height: 44px;
   }
   .cli-search {

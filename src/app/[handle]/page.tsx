@@ -46,7 +46,7 @@ const aliases = new Map([
   ["cost", "builder"],
   ["usage", "builder"],
   ["home", ""],
-  ["api", "tools"],
+  ["api", "docs"],
   ["methods", "methods/scoring"],
   ["methodology", "methods/scoring"],
   ["scoring", "methods/scoring"],

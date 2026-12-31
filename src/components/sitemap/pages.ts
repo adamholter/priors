@@ -70,10 +70,10 @@ export const MAP_GROUPS: MapGroup[] = [
     id: "build",
     title: "Build on Priors",
     pages: [
-      page("/tools", "Tools and API", IconTool, [
-        page("/webhooks", "Webhooks", IconWebhook),
-        page("/skill", "Agent skill", IconSparkles),
-        page("/cli", "CLI and MCP server", IconTerminal2),
+      page("/docs", "Docs and API", IconTool, [
+        page("/docs/webhooks", "Webhooks", IconWebhook),
+        page("/docs/skill", "Agent skill", IconSparkles),
+        page("/docs/agents", "MCP server", IconTerminal2),
         page("/import", "Import data", IconFileUpload),
       ]),
       page("/benchmarks/claim", "Claim a benchmark", IconUserCheck),

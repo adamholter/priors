@@ -261,10 +261,12 @@ try {
         "/models/claude-opus-5.5",
         "/builder",
         "/privacy",
-        "/skill",
+        "/docs/skill",
         "/import",
-        "/cli",
-        "/tools",
+        "/docs/agents",
+        "/docs/top",
+        "/docs/webhooks",
+        "/docs",
         "/request",
         "/sitemap",
       ];
@@ -374,9 +376,9 @@ try {
       assert.equal(await listed.count(), 0, "Remove takes a file off");
       // A benchmark request points at importing it yourself; a feature request does not.
       await p.getByLabel("A benchmark").check();
-      assert.equal(await form.locator('a[href="/tools#import"]').count(), 1);
+      assert.equal(await form.locator('a[href="/docs/import"]').count(), 1);
       await p.getByLabel("A feature").check();
-      assert.equal(await form.locator('a[href="/tools#import"]').count(), 0);
+      assert.equal(await form.locator('a[href="/docs/import"]').count(), 0);
       assert.ok(await p.getByLabel(/What should Priors do/).isVisible());
       await p.getByLabel("A benchmark").check();
       const text = p.getByLabel(/The benchmark and its publisher/);

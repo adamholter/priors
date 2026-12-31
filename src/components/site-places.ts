@@ -95,13 +95,13 @@ export const FOOT_GROUPS: { title: string; links: (FootLink | "support")[] }[] =
       { href: "/priorsbench", label: "PriorsBench", icon: IconTrophy },
     ],
   },
-  // Tools is the one door to the agent skill, the MCP server, the CLI, import and export.
+  // The docs hold the API, webhooks, the MCP server, the agent skill, the CLI, import and export.
   {
     title: "Build on Priors",
     links: [
-      { href: "/tools", label: "Tools", icon: IconTool },
-      { href: "/tools#api", label: "API docs", icon: IconApi },
-      { href: "/webhooks", label: "Webhooks", icon: IconWebhook },
+      { href: "/docs", label: "API docs", icon: IconApi },
+      { href: "/docs/webhooks", label: "Webhooks", icon: IconWebhook },
+      { href: "/docs/agents", label: "MCP server", icon: IconTool },
       { href: "/benchmarks/claim", label: "Claim a benchmark", icon: IconUserCheck },
       { href: "/3d", label: "3D view", icon: IconBox },
     ],

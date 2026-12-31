@@ -7,16 +7,14 @@ import { loadHistoryArchive, loadSnapshot } from "@/data/load";
 import { primaryBenchmark } from "@/lib/benchmark-seo";
 import { changeDates } from "@/lib/sitemap-dates";
 import { SITEMAP_ROUTES, SITE_URL } from "@/lib/site-meta";
+import { TOPICS, topicPath } from "./docs/topics";
 
 // Rendered on request: new pages and models show up without a deploy, and the Workers build has no background revalidation.
 export const dynamic = "force-dynamic";
 
 /** Pages that say something about the code, not the data: they carry no date, because a new score does not change them. */
 const UNDATED = new Set([
-  "/tools",
-  "/webhooks",
-  "/skill",
-  "/cli",
+  "/docs",
   "/import",
   "/sitemap",
   "/request",
@@ -57,6 +55,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "daily" as const,
       priority,
     })),
+    ...TOPICS.map((t) => ({ url: `${SITE_URL}${topicPath(t.id)}`, changeFrequency: "weekly" as const, priority: 0.5 })),
     ...pages.map((p) => ({
       url: `${SITE_URL}/${p.handle}`,
       lastModified: new Date(p.updatedAt),

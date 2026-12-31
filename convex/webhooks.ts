@@ -59,7 +59,7 @@ import {
  * The routes are `src/app/api/v1/webhooks`; the rules and limits are in `webhookRules.ts`.
  */
 const API = () => `${process.env.PRIORS_SITE_URL ?? "https://mypriors.com"}/api/v1`;
-const AGENT = "Priors-Webhooks/1.0 (+https://mypriors.com/webhooks)";
+const AGENT = "Priors-Webhooks/1.0 (+https://mypriors.com/docs/webhooks)";
 const DAY_MS = 86_400_000;
 const PAGES_AT_ONCE = 8,
   PAGES_PER_WRITE = 100,

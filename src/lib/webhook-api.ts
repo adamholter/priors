@@ -17,7 +17,7 @@ export const backend = () => {
 export const bearer = (req: Request) => req.headers.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1] ?? "";
 
 export const HOW = {
-  docs: `${SITE_URL}/webhooks`,
+  docs: `${SITE_URL}/docs/webhooks`,
   about:
     "Priors sends a POST to your address when the data changes, so you do not have to poll. One message per publish, with every change you asked for.",
   create: `POST ${WEBHOOKS_URL} with {"url": "https://...", "events": [...], "watch": [...]}. Only url is required, and without events or watch you get every event. Your address gets a test message (type "ping") and has to answer 2xx. The answer holds an id and a secret, shown once.`,

@@ -86,6 +86,11 @@ const nextConfig: NextConfig = {
         permanent: true,
       })),
       { source: "/history", destination: "/", permanent: true },
+      // The docs replaced four pages. A browser keeps the `#` part, and `OLD_SECTIONS` in src/app/docs/topics.ts opens the right topic for it.
+      { source: "/tools", destination: "/docs", permanent: true },
+      { source: "/cli", destination: "/docs/agents", permanent: true },
+      { source: "/skill", destination: "/docs/skill", permanent: true },
+      { source: "/webhooks", destination: "/docs/webhooks", permanent: true },
       { source: "/model-finder", destination: "/explore", permanent: true },
       { source: "/subscriptions", destination: "/subsidies", permanent: true },
       { source: "/methods/subsidies", destination: "/subsidies", permanent: false },

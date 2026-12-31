@@ -39,6 +39,7 @@ const RESERVED = new Set([
   "ingest",
   "tools",
   "webhooks",
+  "docs",
   "request",
   "benchmarks",
   "labs",

@@ -75,7 +75,7 @@ export async function GET(req: Request) {
   if (req.headers.get("accept")?.includes("text/event-stream"))
     return new Response(null, { status: 405, headers: { ...CORS, allow: "POST, OPTIONS" } });
   return Response.json(
-    { ...SERVER_INFO, transport: "streamable-http", tools: TOOLS.length, docs: "https://mypriors.com/cli" },
+    { ...SERVER_INFO, transport: "streamable-http", tools: TOOLS.length, docs: "https://mypriors.com/docs/agents" },
     { headers: CORS },
   );
 }

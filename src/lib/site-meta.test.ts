@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { TOPICS, topicPath } from "@/app/docs/topics";
 import { MAP_HREFS } from "@/components/sitemap/pages";
 import { benchmarkJsonLd, homeJsonLd, labJsonLd, modelJsonLd, profileJsonLd, serializeJsonLd } from "./json-ld";
 import { BUILDER_DESCRIPTION, HOME_TITLE, pageMeta, SITEMAP_ROUTES, SITE_DESCRIPTION, SITE_NAME } from "./site-meta";
@@ -27,7 +28,7 @@ describe("site SEO metadata", () => {
   });
 
   it("includes every public page from the visual sitemap except /builder (canonicalized to /)", () => {
-    const paths = new Set(SITEMAP_ROUTES.map(([p]) => p));
+    const paths = new Set<string>([...SITEMAP_ROUTES.map(([p]) => p), ...TOPICS.map((t) => topicPath(t.id))]);
     expect(paths.has("/")).toBe(true);
     expect(paths.has("/builder")).toBe(false);
     const missing = MAP_HREFS.filter((h) => h !== "/builder" && !paths.has(h));

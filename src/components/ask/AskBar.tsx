@@ -1334,7 +1334,7 @@ function PlusMenu({
       <p className="cap">Benchmarks</p>
       {item("Compare two models", IconArrowsLeftRight, () => fill("compare "))}
       {item("Browse benchmarks", IconListCheck, () => go("/benchmarks"))}
-      {item("Import your own benchmark", IconUpload, () => go("/tools#import"))}
+      {item("Import your own benchmark", IconUpload, () => go("/docs/import"))}
     </div>
   );
 }

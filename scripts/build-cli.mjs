@@ -21,7 +21,7 @@ writeFileSync(
       type: "module",
       bin: { priors: "./priors.mjs" },
       engines: { node: ">=18" },
-      homepage: "https://mypriors.com/cli",
+      homepage: "https://mypriors.com/docs/terminal",
       license: "MIT",
     },
     null,
@@ -30,7 +30,7 @@ writeFileSync(
 );
 writeFileSync(
   join(pkg, "README.md"),
-  "# priors-cli\n\nCLI and MCP server for https://mypriors.com. Docs: https://mypriors.com/cli\n",
+  "# priors-cli\n\nCLI and MCP server for https://mypriors.com. Docs: https://mypriors.com/docs/terminal\n",
 );
 execFileSync("tar", ["-czf", join(src, "priors-cli.tgz"), "-C", tmp, "package"]);
 rmSync(tmp, { recursive: true });

@@ -302,7 +302,7 @@ function Form({ send, note }: { send: Send | null; note?: ReactNode }) {
       {kind === "benchmark" && (
         <p className="text-[13px] text-ink-2 -mt-2">
           Need it today? You can also{" "}
-          <Link href="/tools#import" className="text-indigo hover:underline">
+          <Link href="/docs/import" className="text-indigo hover:underline">
             import it for your own page
           </Link>
           .

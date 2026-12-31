@@ -256,7 +256,7 @@ export function answer(s: Snapshot, path: string[], query = new URLSearchParams(
       limit: LIMIT,
       polling:
         "Read /status, and stop if `version` is the one you have. Each item in a list has its own `version` too. `version` covers scores and models; `published` moves with every publish, plan data included.",
-      webhooks: `To be told instead of polling, POST {"url": "https://..."} to ${API_URL}/webhooks. How it works: ${SITE_URL}/webhooks`,
+      webhooks: `To be told instead of polling, POST {"url": "https://..."} to ${API_URL}/webhooks. How it works: ${SITE_URL}/docs/webhooks`,
       endpoints: {
         top: `${API_URL}/top?topic=finance,coding&top=10`,
         places: `${API_URL}/places?topic=finance,coding&top=10&format=csv`,

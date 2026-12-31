@@ -158,7 +158,7 @@ export function ExploreThemes({
           <p className="settings-note">
             Upload a Priors theme file, or have your agent make one: copy the prompt, tell it the look you want, and
             upload what it returns. With the{" "}
-            <Link href="/skill" className="underline">
+            <Link href="/docs/skill" className="underline">
               Priors skill
             </Link>{" "}
             installed it already knows the format.

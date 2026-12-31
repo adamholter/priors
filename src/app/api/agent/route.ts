@@ -49,6 +49,6 @@ export async function POST(req: Request) {
 export async function GET() {
   return NextResponse.json({
     ok: true,
-    usage: "POST with Authorization: Bearer <token> and { action, payload }. See /skill.",
+    usage: "POST with Authorization: Bearer <token> and { action, payload }. See /docs/skill.",
   });
 }

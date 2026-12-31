@@ -18,11 +18,11 @@ export default function ImportPage() {
     <PageTransition>
       <Stage
         title="Import a benchmark"
-        back={{ href: "/tools", label: "Tools" }}
+        back={{ href: "/docs", label: "Docs" }}
         lead={
           <>
             Paste the JSON your agent produced with the{" "}
-            <Link href="/skill" transitionTypes={["nav-forward"]}>
+            <Link href="/docs/skill" transitionTypes={["nav-forward"]}>
               Priors skill
             </Link>
             , or drop the file. Model names are matched to the models already on the site; anything unrecognized is

@@ -244,7 +244,7 @@ export const apiTools: Tool[] = [
       const { createWebhook } = await import("@/lib/webhook-create"),
         made = await createWebhook(env.headers, a);
       if (!made.ok) throw new ToolError(made.error, made.status);
-      return { ...made.webhook, docs: `${SITE_URL}/webhooks` };
+      return { ...made.webhook, docs: `${SITE_URL}/docs/webhooks` };
     },
   },
   {

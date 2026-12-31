@@ -433,7 +433,7 @@ export function WeightsPanel({
               )}
               <p className="text-[12px] text-ink-2 border-t hairline pt-3">
                 Missing one?{" "}
-                <Link className="text-indigo hover:underline" href="/skill" transitionTypes={["nav-forward"]}>
+                <Link className="text-indigo hover:underline" href="/docs/skill" transitionTypes={["nav-forward"]}>
                   Have your agent add it
                 </Link>
                 ,{" "}

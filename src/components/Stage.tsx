@@ -18,7 +18,7 @@ export function Stage({
 }: {
   title: string;
   lead?: ReactNode;
-  /** The page this one came from. */ back?: { href: "/tools"; label: string };
+  /** The page this one came from. */ back?: { href: "/docs"; label: string };
   current?: SiteId;
   wide?: boolean;
   account?: boolean;
