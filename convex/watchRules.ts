@@ -23,6 +23,8 @@ export interface FieldChange {
 
 export const MAX_WATCHES = 20,
   MAX_FIELDS = 50,
+  /** Characters in all the watches of one webhook. */
+  MAX_WATCH_TEXT = 8000,
   /** Different answers one address may have us read, and everyone together. */
   SENDER_WATCHES = 60,
   ALL_WATCHES = 500,
@@ -30,6 +32,7 @@ export const MAX_WATCHES = 20,
   MAX_CHANGES = 1000,
   MAX_VALUE = 400;
 const MAX_KEY = 1500,
+  MAX_STEPS = 20,
   MAX_PATTERN = 300,
   SITE = "https://mypriors.com";
 
@@ -79,6 +82,9 @@ function pathKey(raw: string): string | null {
   if (!URL.canParse(short, SITE)) return null;
   const url = new URL(short, SITE);
   if (url.origin !== SITE || !PAGES.test(url.pathname) || url.searchParams.has("format")) return null;
+  // Only these two take parameters. In order, so one question is one watch.
+  if (url.search && !/\/(top|places)$/.test(url.pathname)) return null;
+  url.searchParams.sort();
   return url.pathname + url.search;
 }
 
@@ -116,10 +122,10 @@ export function cleanWatch(raw: unknown): { ok: true; watch: Watch } | { ok: fal
       !Array.isArray(list) ||
       !list.length ||
       list.length > MAX_FIELDS ||
-      !list.every((f) => typeof f === "string" && f && f.length <= MAX_PATTERN)
+      !list.every((f) => typeof f === "string" && f && f.length <= MAX_PATTERN && f.split("/").length <= MAX_STEPS)
     )
       return no(`fields must be a list of 1 to ${MAX_FIELDS} field addresses, such as "models/*/rank".`);
-    watch.fields = list as string[];
+    watch.fields = [...new Set(list as string[])];
   }
   for (const [name, n] of [
     ["above", above],
@@ -152,7 +158,15 @@ function nameOf(row: unknown): string {
   return about ? [about, text(r.effort), text(r.harness)].filter(Boolean).join("@") : "";
 }
 /** Stamps that move with every publish whether or not anything else did. */
-const STAMPS = new Set(["date", "generatedAt", "version", "published", "index/snapshot", "settings/releasedAfter"]);
+const STAMPS = new Set([
+  "date",
+  "generatedAt",
+  "version",
+  "published",
+  "notice",
+  "index/snapshot",
+  "settings/releasedAfter",
+]);
 
 /** Every value in an answer by its field address. `/status` keeps its stamps, for whoever wants to hear about every publish. */
 export function flatten(answer: unknown, keepStamps = false): Map<string, Value> {

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { loadSnapshot } from "@/data/load";
+import { withNotice } from "@/lib/api-notice";
 import { planPrices } from "@/lib/plan-prices";
 import { DATA_TAG_HEADER, publishedHeader } from "@/lib/data-cache-tag";
 
@@ -13,5 +14,5 @@ const HEADERS = {
 export async function GET() {
   const s = await loadSnapshot();
   if (!s) return NextResponse.json({ error: "no snapshot" }, { status: 503 });
-  return NextResponse.json(planPrices(s), { headers: { ...HEADERS, ...publishedHeader(s) } });
+  return NextResponse.json(withNotice(planPrices(s)), { headers: { ...HEADERS, ...publishedHeader(s) } });
 }

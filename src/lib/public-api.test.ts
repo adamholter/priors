@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "@/data/types";
+import { withNotice } from "./api-notice";
 import { subsidySellers } from "./model-availability";
 import { answer, dayFile, LATEST_FILE, publicApi } from "./public-api";
 
@@ -176,6 +177,12 @@ describe("public API", () => {
       csv: expect.stringContaining("Anthropic,Claude Pro,20,10,,A,a,lab,10,,"),
     });
     expect(answer(s, ["subsidies"], new URLSearchParams("plan=x"))).toMatchObject({ status: 400 });
+  });
+
+  it("carries the webhook notice for a few days only, ahead of an unchanged answer", () => {
+    const body = { version: "x" };
+    expect(Object.keys(withNotice(body, Date.parse("2027-01-01")))).toEqual(["notice", "version"]);
+    expect(withNotice(body, Date.parse("2027-01-07"))).toBe(body);
   });
 
   it("sends whole copies to GitHub and explains a wrong address", () => {

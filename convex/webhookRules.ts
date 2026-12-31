@@ -3,6 +3,7 @@ import {
   addressOf,
   cleanWatch,
   MAX_CHANGES,
+  MAX_WATCH_TEXT,
   MAX_WATCHES,
   shownWatch,
   watched,
@@ -120,8 +121,10 @@ export function cleanHook(raw: unknown): CleanHook {
     for (const w of list) {
       const one = cleanWatch(w);
       if (!one.ok) return no(one.error);
-      watch.push(one.watch);
+      if (!watch.some((x) => JSON.stringify(x) === JSON.stringify(one.watch))) watch.push(one.watch);
     }
+    if (JSON.stringify(watch).length > MAX_WATCH_TEXT)
+      return no(`That is too much to watch in one webhook. The most is ${MAX_WATCH_TEXT} characters.`);
   }
   // Someone who only names what to watch gets only that.
   let events: WebhookEvent[] = watch && input.events === undefined ? [] : [...WEBHOOK_EVENTS];

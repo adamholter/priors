@@ -9,5 +9,6 @@ crons.interval("sweep unused benchmark images", { hours: 12 }, internal.benchmar
 // Tells webhooks what a data publish changed.
 crons.interval("webhooks: look for new data", { minutes: 2 }, internal.webhooks.check, {});
 crons.interval("webhooks: read watched answers", { minutes: 2 }, internal.webhooks.look, {});
+crons.interval("webhooks: forget unwatched answers", { hours: 12 }, internal.webhooks.prune, {});
 crons.interval("webhooks: drop old rows", { hours: 12 }, internal.webhooks.sweep, {});
 export default crons;

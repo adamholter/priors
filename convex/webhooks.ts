@@ -8,6 +8,7 @@ import {
   internalQuery,
   mutation,
   query,
+  type ActionCtx,
   type QueryCtx,
 } from "./_generated/server";
 import { sha256 } from "./agentToken";
@@ -275,26 +276,40 @@ const copyOf = (ctx: QueryCtx, watchId: Id<"webhookWatches">) =>
     .withIndex("by_watch", (q) => q.eq("watchId", watchId))
     .unique();
 
-/** Every answer an active webhook follows, with what each of them wants from it. */
-export const wanted = internalQuery({
-  args: {},
-  handler: async (ctx) => {
-    const byKey = new Map<string, Watch[]>();
-    for await (const h of ctx.db.query("webhooks").withIndex("by_status", (q) => q.eq("status", "active")))
-      for (const w of h.watch ?? []) byKey.set(w.key, [...(byKey.get(w.key) ?? []), w]);
-    return await Promise.all(
-      [...byKey].map(async ([key, watches]) => {
-        const row = await rowOf(ctx, key);
-        return { key, watches, published: row?.published, checkedAt: row?.checkedAt };
-      }),
-    );
+/** What some webhooks follow, a page of them at a time: with their filters, all of them can be more than one query may read. */
+export const following = internalQuery({
+  args: { status: v.union(v.literal("active"), v.literal("paused")), cursor: v.union(v.string(), v.null()) },
+  handler: async (ctx, { status, cursor }) => {
+    const hooks = await ctx.db
+      .query("webhooks")
+      .withIndex("by_status", (q) => q.eq("status", status))
+      .paginate({ cursor, numItems: 200 });
+    return { watches: hooks.page.flatMap((h) => h.watch ?? []), next: hooks.isDone ? null : hooks.continueCursor };
   },
 });
+/** Every followed answer, with what each webhook wants from it. */
+async function followed(ctx: ActionCtx, ...statuses: ("active" | "paused")[]) {
+  const byKey = new Map<string, Watch[]>();
+  for (const status of statuses) {
+    let cursor: string | null = null;
+    do {
+      const page: { watches: Watch[]; next: string | null } = await ctx.runQuery(internal.webhooks.following, {
+        status,
+        cursor,
+      });
+      for (const w of page.watches) byKey.set(w.key, [...(byKey.get(w.key) ?? []), w]);
+      cursor = page.next;
+    } while (cursor);
+  }
+  return byKey;
+}
+export const rows = internalQuery({ args: {}, handler: (ctx) => ctx.db.query("webhookWatches").collect() });
 export const copy = internalQuery({
   args: { key: v.string() },
   handler: async (ctx, { key }): Promise<string | null> => {
     const row = await rowOf(ctx, key);
-    return (row && (await copyOf(ctx, row._id))?.text) ?? null;
+    // One whose source is gone is read again, never answered from memory.
+    return (row && !row.error && (await copyOf(ctx, row._id))?.text) || null;
   },
 });
 
@@ -316,8 +331,10 @@ export const saw = internalMutation({
       now = { key, published, checkedAt: at, ...(error && { error }) };
     if (was) await ctx.db.replace(was._id, now);
     const watchId = was?._id ?? (await ctx.db.insert("webhookWatches", now));
+    const old = text === undefined && !error ? null : await copyOf(ctx, watchId);
+    // A deleted page or model leaves no copy of itself here.
+    if (error && old) await ctx.db.delete(old._id);
     if (text !== undefined) {
-      const old = await copyOf(ctx, watchId);
       if (old) await ctx.db.patch(old._id, { text });
       else await ctx.db.insert("webhookCopies", { watchId, text });
     }
@@ -329,12 +346,18 @@ export const saw = internalMutation({
   },
 });
 
-/** As many changes as one stored event can hold (Convex keeps a row under a megabyte). */
+const MAX_ROWS = 4000;
+/** As many changes as one stored event can hold: Convex keeps a row under a megabyte and a list under 8,192. */
 function fitting(fields: FieldChange[]) {
+  const bytes = new TextEncoder();
   let room = 700_000;
-  const n = fields.findIndex((f) => (room -= JSON.stringify(f).length * 1.2) < 0);
+  const n = fields.findIndex((f, i) => i >= MAX_ROWS || (room -= bytes.encode(JSON.stringify(f)).length + 20) < 0);
   return n < 0 ? { fields, cut: 0 } : { fields: fields.slice(0, n), cut: fields.length - n };
 }
+
+/** The changes somebody asked for, so an event is not stored for nobody. With very many patterns, all of them: `send` matches each webhook's own. */
+const asked = (changes: FieldChange[], watches: Watch[]) =>
+  watches.reduce((n, w) => n + (w.fields?.length ?? 1), 0) > 300 ? changes : watched(changes, watches);
 
 /**
  * Reads the watched answers again after a publish, and every hour besides, because a deploy or an edited page can change one too. An
@@ -345,43 +368,76 @@ export const look = internalAction({
   returns: v.null(),
   handler: async (ctx): Promise<null> => {
     if (process.env.WEBHOOKS_OFF) return null;
-    const all: { key: string; watches: Watch[]; published?: string; checkedAt?: number }[] = await ctx.runQuery(
-      internal.webhooks.wanted,
-      {},
-    );
-    if (!all.length) return null;
+    const all = await followed(ctx, "active");
+    if (!all.size) return null;
     const { date, version, published = "" } = await read<Stamp>("/status"),
-      due = all.filter(
-        (w) =>
-          (w.published ?? "") <= published &&
-          (w.published !== published || Date.now() - (w.checkedAt ?? 0) >= WATCH_AGAIN_MS),
-      );
+      known = new Map(
+        ((await ctx.runQuery(internal.webhooks.rows, {})) as Doc<"webhookWatches">[]).map((w) => [w.key, w]),
+      ),
+      due = [...all].filter(([key]) => {
+        const was = known.get(key);
+        return (
+          !was ||
+          (was.published <= published && (was.published !== published || Date.now() - was.checkedAt >= WATCH_AGAIN_MS))
+        );
+      });
+    const again = async (key: string, watches: Watch[]) => {
+      const got = await readAnswer(key);
+      if (!got) return;
+      if ("wrong" in got) {
+        await ctx.runMutation(internal.webhooks.saw, { key, published, error: got.wrong });
+        return;
+      }
+      if ((got.published ?? published) < published) return;
+      const old: string | null = await ctx.runQuery(internal.webhooks.copy, { key }),
+        changes =
+          old === null || old === got.text
+            ? []
+            : asked(diffFields(fieldsIn(key, old), fieldsIn(key, got.text)), watches);
+      await ctx.runMutation(internal.webhooks.saw, {
+        key,
+        published: got.published ?? published,
+        ...(old !== got.text && { text: got.text }),
+        ...(changes.length && { event: { date, version, ...fitting(changes) } }),
+      });
+    };
     let next = 0;
     await Promise.all(
       Array.from({ length: ANSWERS_AT_ONCE }, async () => {
         while (next < due.length) {
-          const { key, watches } = due[next++],
-            got = await readAnswer(key);
-          if (!got) continue;
-          if ("wrong" in got) {
-            await ctx.runMutation(internal.webhooks.saw, { key, published, error: got.wrong });
-            continue;
-          }
-          if ((got.published ?? published) < published) continue;
-          const old: string | null = await ctx.runQuery(internal.webhooks.copy, { key }),
-            changes =
-              old === null || old === got.text
-                ? []
-                : watched(diffFields(fieldsIn(key, old), fieldsIn(key, got.text)), watches);
-          await ctx.runMutation(internal.webhooks.saw, {
-            key,
-            published: got.published ?? published,
-            ...(old !== got.text && { text: got.text }),
-            ...(changes.length && { event: { date, version, ...fitting(changes) } }),
+          const [key, watches] = due[next++];
+          // One answer that goes wrong leaves the others alone, and waits for the next publish or hour.
+          await again(key, watches).catch(async (e: unknown) => {
+            console.error("webhooks: look", key.slice(0, 200), e);
+            await ctx.runMutation(internal.webhooks.saw, { key, published, error: "It could not be compared." });
           });
         }
       }),
     );
+    return null;
+  },
+});
+
+/** Forgets the answers nobody follows any more. A paused webhook keeps its own: a test can turn it back on. */
+export const prune = internalAction({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx): Promise<null> => {
+    const all = await followed(ctx, "active", "paused"),
+      rows: Doc<"webhookWatches">[] = await ctx.runQuery(internal.webhooks.rows, {});
+    for (const w of rows)
+      if (!all.has(w.key) && Date.now() - w.checkedAt >= DAY_MS)
+        await ctx.runMutation(internal.webhooks.forget, { id: w._id });
+    return null;
+  },
+});
+export const forget = internalMutation({
+  args: { id: v.id("webhookWatches") },
+  returns: v.null(),
+  handler: async (ctx, { id }) => {
+    const old = await copyOf(ctx, id);
+    if (old) await ctx.db.delete(old._id);
+    await ctx.db.delete(id);
     return null;
   },
 });
@@ -401,7 +457,8 @@ export const fan = internalMutation({
       .withIndex("by_status", (q) => q.eq("status", "active"))
       .paginate({ cursor, numItems: 200 });
     for (const h of hooks.page)
-      if (wants(event, h))
+      // A watch's field patterns are matched in `send`, one webhook at a time: nobody's can hold up anyone else's message.
+      if (event.watch === undefined ? wants(event, h) : h.watch?.some((w) => w.key === event.watch))
         await ctx.scheduler.runAfter(0, internal.webhooks.send, { hookId: h._id, eventId, attempt: 0 });
     if (!hooks.isDone)
       await ctx.scheduler.runAfter(0, internal.webhooks.fan, { eventId, cursor: hooks.continueCursor });
@@ -453,7 +510,7 @@ export const send = internalAction({
       internal.webhooks.outgoing,
       { hookId, eventId },
     );
-    if (!out) return null;
+    if (!out || !wants(out.event, out.hook)) return null;
     const status = await post(out.hook.url, out.hook.secret, webhookBody(eventOf(out.event), out.hook));
     await ctx.runMutation(internal.webhooks.sent, { hookId, eventId, attempt, status });
     return null;
@@ -529,12 +586,13 @@ export const reserve = internalMutation({
       return { error: `You have ${SENDER_ACTIVE} webhooks, the most from one address. Delete one first.` };
     if (mine.filter((h) => h.createdAt > since).length >= SENDER_DAILY)
       return { error: "Too many new webhooks from this address today. Try again tomorrow." };
+    // Failed and removed ones count until `sweep` takes them, or a loop of tries would use up everyone's share.
     const keys = new Set(hook.watch?.map((w) => w.key));
     if (keys.size) {
-      const held = new Set(mine.filter((h) => h.status === "active").flatMap((h) => h.watch?.map((w) => w.key) ?? []));
+      const held = new Set(mine.flatMap((h) => h.watch?.map((w) => w.key) ?? []));
       if (new Set([...held, ...keys]).size > SENDER_WATCHES)
         return {
-          error: `You watch ${held.size} addresses, and ${SENDER_WATCHES} is the most. Remove a webhook first.`,
+          error: `You watch ${held.size} addresses, and ${SENDER_WATCHES} is the most in a day. Try again tomorrow.`,
         };
       const known = new Set((await ctx.db.query("webhookWatches").take(ALL_WATCHES + 1)).map((w) => w.key));
       if (known.size + [...keys].filter((k) => !known.has(k)).length > ALL_WATCHES)
@@ -606,15 +664,16 @@ export const create = action({
       ...clean.filters,
     });
     if ("error" in place) return refusal(429, place.error);
-    const watching: Watching[] = [];
+    const watching: Watching[] = [],
+      copies = new Map<string, Answer>();
     for (const w of clean.filters.watch ?? []) {
-      let text: string | null = await ctx.runQuery(internal.webhooks.copy, { key: w.key });
+      let text: string | null = copies.get(w.key)?.text ?? (await ctx.runQuery(internal.webhooks.copy, { key: w.key }));
       if (text === null) {
         const got = await readAnswer(w.key);
         if (!got) return refusal(503, `${addressOf(w.key)} did not answer. Try again in a minute.`);
         if ("wrong" in got) return refusal(400, `Cannot watch ${addressOf(w.key)}: ${got.wrong}`);
         text = got.text;
-        await ctx.runMutation(internal.webhooks.saw, { key: w.key, published: got.published ?? "", text });
+        copies.set(w.key, got);
       }
       const covers = matcher(w.fields),
         now = [...fieldsIn(w.key, text)].filter(([field]) => covers(field));
@@ -625,6 +684,10 @@ export const create = action({
       });
     }
     const status = await post(clean.url, key, ping());
+    // Kept only once the address is real, so a failed try leaves nothing behind.
+    if (taken(status))
+      for (const [at, { text, published = "" }] of copies)
+        await ctx.runMutation(internal.webhooks.saw, { key: at, published, text });
     const made: Shown | null = await ctx.runMutation(internal.webhooks.settle, { id: place.id, status });
     if (!taken(status) || !made) return refusal(400, unanswered(status));
     return { ok: true, webhook: { ...made, watch: watching.length ? watching : undefined, secret: key } };
@@ -708,17 +771,6 @@ export const sweep = internalMutation({
         .withIndex("by_status", (q) => q.eq("status", status))
         .take(1000);
       for (const h of old) if (now - (h.removedAt ?? h.last?.at ?? h.createdAt) > age) await ctx.db.delete(h._id);
-    }
-    // Answers nobody follows any more. A paused webhook keeps its own: a test can turn it back on.
-    const followed = new Set<string>();
-    for (const status of ["active", "paused"] as const)
-      for await (const h of ctx.db.query("webhooks").withIndex("by_status", (q) => q.eq("status", status)))
-        for (const w of h.watch ?? []) followed.add(w.key);
-    for (const w of await ctx.db.query("webhookWatches").collect()) {
-      if (followed.has(w.key) || now - w.checkedAt < DAY_MS) continue;
-      const old = await copyOf(ctx, w._id);
-      if (old) await ctx.db.delete(old._id);
-      await ctx.db.delete(w._id);
     }
     const events = await ctx.db
       .query("webhookEvents")

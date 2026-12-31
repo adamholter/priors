@@ -298,6 +298,17 @@ it("reads a tool's answer too, and refuses to watch what is not there", async ()
   await expect(make(t, { watch: "/models/x" })).rejects.toThrow('No model "x".');
 });
 
+it("keeps nothing of a watch whose address never answered, and counts the try", async () => {
+  const t = database();
+  for (let i = 0; i < 70; i++) site.answers[`/api/v1/models/m${i}`] = { body: { id: `m${i}` } };
+  const watch = (from: number) => Array.from({ length: 20 }, (_, i) => `/models/m${from + i}`);
+  answers = 404;
+  for (const from of [0, 20, 40]) await expect(make(t, { watch: watch(from) })).rejects.toThrow("404");
+  expect(await t.run((ctx) => ctx.db.query("webhookWatches").collect())).toEqual([]);
+  answers = 200;
+  await expect(make(t, { watch: "/models/m65" })).rejects.toThrow("60 is the most");
+});
+
 it("names rows by what they are, so a new one on top changes only itself", () => {
   const list = (...ids: string[]) => ({ version: ids.join(), plans: ids.map((name) => ({ name, "a/b": 1 })) });
   const changes = diffFields(flatten(list("x", "y")), flatten(list("new", "x", "y")));
