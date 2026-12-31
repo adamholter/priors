@@ -32,11 +32,20 @@ export async function POST(req: Request) {
   const snapshot = await loadSnapshot();
   if (!snapshot) return closed();
   const data = publicApi(snapshot),
-    { benchmarks = [], models = [] } = clean.filters,
+    { benchmarks = [], models = [], labs = [], categories = [] } = clean.filters,
+    known = {
+      labs: new Set(data.models.map((m) => m.lab)),
+      categories: new Set(data.benchmarks.flatMap((b) => b.categories)),
+    },
     noBoard = benchmarks.find((id) => !data.benchmark(id)),
-    noModel = models.find((id) => !data.model(id));
+    noModel = models.find((id) => !data.model(id)),
+    noLab = labs.find((id) => !known.labs.has(id)),
+    noCategory = categories.find((id) => !known.categories.has(id));
   if (noBoard) return say({ error: `No benchmark "${noBoard}". Ids are listed at /api/v1/benchmarks` }, 400);
   if (noModel) return say({ error: `No model "${noModel}". Ids are listed at /api/v1/models` }, 400);
+  if (noLab) return say({ error: `No lab "${noLab}". Labs: ${[...known.labs].sort().join(", ")}` }, 400);
+  if (noCategory)
+    return say({ error: `No category "${noCategory}". Categories: ${[...known.categories].sort().join(", ")}` }, 400);
   try {
     const made = await convex.action(api.webhooks.create, { secret, sender, hook });
     if (!made.ok) return say({ error: made.error }, made.status);

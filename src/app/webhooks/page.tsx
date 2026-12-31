@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { PageTransition } from "@/components/PageTransition";
 import { Stage } from "@/components/Stage";
@@ -32,15 +33,55 @@ const MESSAGE = `{
       "model": "claude-fable-5.2",
       "modelName": "Fable 5.2",
       "score": 94.9,
+      "place": 1,
       "previousModel": "gemini-4-neon",
       "url": "${SITE_URL}/api/v1/benchmarks/simplebench"
     }
   ]
 }`;
+const WATCH = `curl -s ${HOOKS} -d '{
+  "url": "https://your-server.com/priors",
+  "watch": [
+    { "get": "/top?topic=finance&top=5", "fields": ["models/*/rank"] },
+    { "get": "/top?models=gpt-6.3-astra",
+      "fields": ["models/*/costUsd"], "below": 1 },
+    { "get": "/subsidies", "fields": ["resets"] },
+    { "tool": "pareto_frontier", "args": { "x": "cost" },
+      "fields": ["frontier/*/model"] }
+  ]
+}'`;
+const WATCH_MESSAGE = `{
+  "type": "watch.changed",
+  "watch": { "get": "/api/v1/top?topic=finance&top=5" },
+  "url": "${SITE_URL}/api/v1/top?topic=finance&top=5",
+  "changes": [
+    { "field": "models/MODEL_ID/rank", "before": 3, "after": 2 }
+  ],
+  ...
+}`;
 const MANAGE = `# Look at it, send a test, or remove it
 curl -s ${HOOKS}/ID -H "Authorization: Bearer SECRET"
 curl -s -X POST ${HOOKS}/ID/test -H "Authorization: Bearer SECRET"
 curl -s -X DELETE ${HOOKS}/ID -H "Authorization: Bearer SECRET"`;
+const FILTERS: [string, string][] = [
+  ["benchmarks", "Benchmark ids. Only changes on these"],
+  ["models", "Model ids. Only scores and leaders that name one of these"],
+  ["labs", 'Lab ids, such as "anthropic". Only their new models, scores and leaders'],
+  ["categories", 'Such as "coding". Only benchmarks in these'],
+  ["top", "A number, such as 3. Only results that place this high"],
+];
+const WATCH_KEYS: [string, string][] = [
+  [
+    "get",
+    "An address of the API with its parameters: /top, /places, /subsidies, /benchmarks, /models, one benchmark or model, /status, or /api/plan-prices",
+  ],
+  ["tool, args", "Or one of the tools, such as rank_models with your own index"],
+  [
+    "fields",
+    "Only these fields. Join the names with /, and name a row of a list by its id. * is any name, and ** any number of steps",
+  ],
+  ["above, below", "Only when a number crosses this"],
+];
 const EVENTS: [string, string][] = [
   ["benchmark.added", "A new benchmark"],
   ["benchmark.updated", "Anything on a benchmark changed, with its new version and address"],
@@ -90,13 +131,36 @@ export default function WebhooksPage() {
           </Part>
           <Part id="events" title="Events">
             <p>
-              Leave out <C>events</C> for all of them. Add <C>benchmarks</C> or <C>models</C>, lists of ids, for only
-              those.
+              Leave out <C>events</C> for all of them.
             </p>
             <Rows rows={EVENTS} />
+            <p>These narrow them down. A change has to pass every one you give.</p>
+            <Rows rows={FILTERS} />
+          </Part>
+          <Part id="watch" title="Watch anything else">
+            <p>
+              Name any answer of the{" "}
+              <Link className="underline" href="/tools#api">
+                API
+              </Link>
+              , and you get a message with each field that changed in it, before and after. This is how to hear that the
+              top 5 for finance moved, a task on a model got cheaper than $1, a lab reset its limits, or the Pareto
+              frontier changed. The reply shows how many fields each watch matches now, so a typo shows up as 0.
+            </p>
+            <div className="tools-term">
+              <CopyBlock label="Four watches" text={WATCH} />
+              <CopyBlock label="What one sends" text={WATCH_MESSAGE} />
+            </div>
+            <Rows rows={WATCH_KEYS} />
+            <p>
+              Up to 20 per webhook. We read each one again after every publish, and once an hour. If you give{" "}
+              <C>watch</C> without <C>events</C>, you get only the watches.
+            </p>
           </Part>
           <Part id="message" title="What you get">
-            <p>One POST per publish, within a few minutes, with every change you asked for.</p>
+            <p>
+              One POST per publish, within a few minutes, with every change you asked for. Each watch sends its own.
+            </p>
             <div className="tools-term">
               <CopyBlock label="Example" text={MESSAGE} />
             </div>

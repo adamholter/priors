@@ -39,7 +39,12 @@ Tools that take `index` rank under the default General index unless you pass one
 
 To keep a copy current, read `/status` and stop if `version` has not changed. Otherwise read the list and fetch only the items whose own `version` changed.
 
-To be told instead of checking, when you have a public https address: `POST https://mypriors.com/api/v1/webhooks` with `{"url": "https://..."}`, and optionally `events` (`benchmark.added`, `benchmark.updated`, `model.added`, `score.added`, `score.changed`, `leader.changed`), `benchmarks` and `models` (lists of ids). The address must answer 2xx to a test message. Save the `id` and `secret` in the answer: the secret is shown once. `GET` the same address for the message format, signature and retries.
+To be told instead of checking, when you have a public https address: `POST https://mypriors.com/api/v1/webhooks` with `{"url": "https://..."}` and either or both of:
+
+- `events`: `benchmark.added`, `benchmark.updated`, `model.added`, `score.added`, `score.changed`, `leader.changed`, narrowed by `benchmarks`, `models`, `labs`, `categories` (lists of ids) and `top` (a number: only results that place this high).
+- `watch`: up to 20 answers of this API to follow, for anything the events do not cover. `{"get": "/subsidies", "fields": ["companies/openai/plans/*/valuePerDollar"]}`, or `{"tool": "rank_models", "args": {...}, "fields": [...]}`. `fields` is optional; `*` is any name and `**` any number of steps, and a row of a list goes by its id. `above` or `below` waits for a number to cross it. The answer says how many fields match now: 0 means a typo.
+
+The address must answer 2xx to a test message. Save the `id` and `secret` in the answer: the secret is shown once. `GET` the same address, or read https://mypriors.com/webhooks, for the message format, signature and retries.
 
 ## The whole dataset
 

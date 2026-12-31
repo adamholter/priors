@@ -1,4 +1,15 @@
 /** Pure rules for webhooks (`webhooks.ts`), shared with the API routes and the tests. No Convex imports. */
+import {
+  addressOf,
+  cleanWatch,
+  MAX_CHANGES,
+  MAX_WATCHES,
+  shownWatch,
+  watched,
+  type FieldChange,
+  type Watch,
+} from "./watchRules";
+
 export const WEBHOOK_EVENTS = [
   "benchmark.added",
   "model.added",
@@ -14,23 +25,32 @@ export interface Change {
   event: WebhookEvent;
   benchmark?: string;
   benchmarkName?: string;
+  categories?: string[];
   /** The benchmark's new version, on benchmark events. */ version?: string;
   model?: string;
   modelName?: string;
+  lab?: string;
   effort?: string;
   harness?: string;
   score?: number;
   previousScore?: number;
+  /** Where the result puts the model among every model on the benchmark, 1 being first. */ place?: number;
   previousModel?: string;
+  previousLab?: string;
 }
 export interface Filters {
   events: WebhookEvent[];
   benchmarks?: string[];
   models?: string[];
+  /** Lab ids, such as "anthropic". */ labs?: string[];
+  categories?: string[];
+  /** Only results that place this high. */ top?: number;
+  /** Answers of the API to follow, field by field (`watchRules.ts`). */ watch?: Watch[];
 }
 export interface ScoreRow {
   model: string;
   name?: string;
+  lab?: string;
   effort?: string;
   harness?: string;
   score: number;
@@ -45,7 +65,7 @@ export interface Board {
 export const MAX_FILTER_IDS = 200,
   MAX_HOOK_URL = 500,
   /** Changes kept per publish and sent per message; a message says how many it left out. */
-  MAX_STORED = 2500,
+  MAX_STORED = 2000,
   MAX_SENT = 1000,
   SENDER_ACTIVE = 20,
   SENDER_DAILY = 30,
@@ -87,30 +107,57 @@ export function cleanHook(raw: unknown): CleanHook {
   const no = (error: string): CleanHook => ({ ok: false, error });
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return no('Send JSON like {"url": "https://..."}.');
   const input = raw as Record<string, unknown>,
-    known = ["url", "events", "benchmarks", "models"],
+    known = ["url", "events", "benchmarks", "models", "labs", "categories", "top", "watch"],
     extra = Object.keys(input).find((k) => !known.includes(k));
   if (extra) return no(`Unknown field "${extra.slice(0, 60)}". Fields: ${known.join(", ")}.`);
   const url = hookUrl(input.url);
   if (!url) return no("url must be a public https address on the usual port, up to 500 characters.");
-  let events: WebhookEvent[] = [...WEBHOOK_EVENTS];
+  let watch: Watch[] | undefined;
+  if (input.watch !== undefined) {
+    const list = Array.isArray(input.watch) ? input.watch : [input.watch];
+    if (!list.length || list.length > MAX_WATCHES) return no(`watch must be a list of 1 to ${MAX_WATCHES}.`);
+    watch = [];
+    for (const w of list) {
+      const one = cleanWatch(w);
+      if (!one.ok) return no(one.error);
+      watch.push(one.watch);
+    }
+  }
+  // Someone who only names what to watch gets only that.
+  let events: WebhookEvent[] = watch && input.events === undefined ? [] : [...WEBHOOK_EVENTS];
   if (input.events !== undefined) {
     const asked = ids(input.events);
     if (!asked || !asked.every((e) => (WEBHOOK_EVENTS as readonly string[]).includes(e)))
       return no(`events must be a list of: ${WEBHOOK_EVENTS.join(", ")}.`);
     events = asked as WebhookEvent[];
   }
-  const filters: Filters = { events };
-  for (const kind of ["benchmarks", "models"] as const) {
+  const filters: Filters = { events, ...(watch && { watch }) };
+  for (const kind of ["benchmarks", "models", "labs", "categories"] as const) {
     if (input[kind] === undefined) continue;
     const list = ids(input[kind]);
     if (!list) return no(`${kind} must be a list of 1 to ${MAX_FILTER_IDS} ids.`);
     filters[kind] = list;
   }
+  if (input.top !== undefined) {
+    if (typeof input.top !== "number" || !Number.isInteger(input.top) || input.top < 1)
+      return no("top must be a whole number from 1.");
+    filters.top = input.top;
+  }
+  const { benchmarks, models, labs, categories, top } = filters;
+  if (!events.length)
+    return benchmarks || models || labs || categories || top
+      ? no("benchmarks, models, labs, categories and top narrow events. Add events, or put fields in the watch.")
+      : { ok: true, url: url.href, host: url.hostname, filters };
   // A filter only keeps changes that name one of its ids, so some pairs could never send anything.
   const can = events.some(
-    (e) => (!filters.benchmarks || e !== "model.added") && (!filters.models || !e.startsWith("benchmark.")),
+    (e) =>
+      (!(benchmarks || categories || top) || e !== "model.added") &&
+      (!(models || labs || top) || !e.startsWith("benchmark.")),
   );
-  if (!can) return no("Those events never match that filter: model.added has no benchmark, benchmark.* has no model.");
+  if (!can)
+    return no(
+      "Those events never match those filters: model.added has no benchmark or place, benchmark.* has no model, lab or place.",
+    );
   return { ok: true, url: url.href, host: url.hostname, filters };
 }
 
@@ -123,9 +170,13 @@ const LIST_ORDER = new Map<string, number>(WEBHOOK_EVENTS.map((e, i) => [e, i]))
  */
 export function diffBoard(
   before: Board | undefined,
-  page: { id: string; name: string; version: string; rows: ScoreRow[] },
+  page: { id: string; name: string; version: string; categories?: string[]; rows: ScoreRow[] },
 ): { changes: Change[]; board: Board } {
-  const about = { benchmark: page.id, benchmarkName: page.name },
+  const about = {
+      benchmark: page.id,
+      benchmarkName: page.name,
+      ...(page.categories && { categories: page.categories }),
+    },
     top = page.rows.find((r) => !r.estimated),
     now = new Map<string, ScoreRow>();
   for (const r of page.rows) if (!now.has(keyOf(r))) now.set(keyOf(r), r);
@@ -135,8 +186,16 @@ export function diffBoard(
       before?.leader && page.rows.some((r) => r.model === before.leader && !r.estimated && r.score === top?.score),
     leader = leads ? before.leader : (top?.model ?? before?.leader),
     changes: Change[] = [];
+  // Each model's best measured score, best first. A result's place is one more than the models that beat it, so ties share it.
+  const best = new Map<string, number>();
+  for (const r of page.rows) if (!r.estimated && !best.has(r.model)) best.set(r.model, r.score);
+  const order = [...new Set(page.rows.map((r) => r.score))],
+    rankOf = new Map(order.map((score, i) => [score, i])),
+    placeOf = (r: ScoreRow) =>
+      1 + [...best].filter(([model, score]) => model !== r.model && rankOf.get(score)! < rankOf.get(r.score)!).length;
   if (!before) changes.push({ event: "benchmark.added", ...about, version: page.version });
   else {
+    const lost = page.rows.find((r) => r.model === before.leader);
     changes.push({ event: "benchmark.updated", ...about, version: page.version });
     if (top && before.leader && leader !== before.leader)
       changes.push({
@@ -144,8 +203,11 @@ export function diffBoard(
         ...about,
         model: top.model,
         ...(top.name && { modelName: top.name }),
+        ...(top.lab && { lab: top.lab }),
         score: top.score,
+        place: 1,
         previousModel: before.leader,
+        ...(lost?.lab && { previousLab: lost.lab }),
       });
     for (const [k, r] of now) {
       const was = seen.get(k);
@@ -155,10 +217,12 @@ export function diffBoard(
         ...about,
         model: r.model,
         ...(r.name && { modelName: r.name }),
+        ...(r.lab && { lab: r.lab }),
         ...(r.effort && { effort: r.effort }),
         ...(r.harness && { harness: r.harness }),
         score: r.score,
         ...(was !== undefined && { previousScore: was }),
+        ...(!r.estimated && { place: placeOf(r) }),
       });
     }
   }
@@ -173,20 +237,57 @@ export const inOrder = (changes: Change[]) =>
 export const matching = (changes: Change[], f: Filters) => {
   const events = new Set(f.events),
     boards = f.benchmarks && new Set(f.benchmarks),
-    models = f.models && new Set(f.models);
+    models = f.models && new Set(f.models),
+    labs = f.labs && new Set(f.labs),
+    categories = f.categories && new Set(f.categories);
   return changes.filter(
     (c) =>
       events.has(c.event) &&
       (!boards || boards.has(c.benchmark ?? "")) &&
-      (!models || models.has(c.model ?? "") || models.has(c.previousModel ?? "")),
+      (!models || models.has(c.model ?? "") || models.has(c.previousModel ?? "")) &&
+      (!labs || labs.has(c.lab ?? "") || labs.has(c.previousLab ?? "")) &&
+      (!categories || !!c.categories?.some((x) => categories.has(x))) &&
+      (!f.top || (c.place ?? Infinity) <= f.top),
   );
 };
 
 const API = "https://mypriors.com/api/v1";
-export function webhookBody(
-  event: { id: string; at: number; date: string; version: string; changes: Change[]; cut: number },
-  f: Filters,
-) {
+/** What a publish changed: benchmarks, models and scores, or (with `watch`, the key of a watch) the fields of one answer. */
+export interface HookEvent {
+  id: string;
+  at: number;
+  date: string;
+  version: string;
+  changes: Change[];
+  cut: number;
+  watch?: string;
+  fields?: FieldChange[];
+}
+const watchesOf = (event: Pick<HookEvent, "watch">, f: Filters) => f.watch?.filter((w) => w.key === event.watch) ?? [];
+/** Whether this event has anything for a webhook. */
+export const wants = (event: Pick<HookEvent, "changes" | "watch" | "fields">, f: Filters) =>
+  event.watch === undefined
+    ? matching(event.changes, f).length > 0
+    : watched(event.fields ?? [], watchesOf(event, f)).length > 0;
+
+export function webhookBody(event: HookEvent, f: Filters) {
+  if (event.watch !== undefined) {
+    const mine = watchesOf(event, f),
+      all = watched(event.fields ?? [], mine),
+      more = Math.max(0, all.length - MAX_CHANGES) + event.cut,
+      { fields: _, above: __, below: ___, ...watch } = shownWatch({ key: event.watch });
+    return {
+      type: "watch.changed",
+      id: event.id,
+      timestamp: new Date(event.at).toISOString(),
+      date: event.date,
+      version: event.version,
+      watch,
+      url: addressOf(event.watch),
+      changes: all.slice(0, MAX_CHANGES),
+      ...(more && { more }),
+    };
+  }
   const all = matching(event.changes, f),
     more = Math.max(0, all.length - MAX_SENT) + event.cut;
   return {

@@ -10,6 +10,7 @@ import {
   section,
   webhook,
   webhookChange,
+  fieldChange,
 } from "./validators";
 
 export default defineSchema({
@@ -154,7 +155,19 @@ export default defineSchema({
     version: v.string(),
     changes: v.array(webhookChange),
     cut: v.number(),
+    /** Set when this is about one watched answer: its key, and the fields that changed. */
+    watch: v.optional(v.string()),
+    fields: v.optional(v.array(fieldChange)),
   }).index("by_at", ["at"]),
+  /** Each answer someone watches. `published` and `checkedAt`: the publish it was last read from, and when. `error`: why the last read failed. */
+  webhookWatches: defineTable({
+    key: v.string(),
+    published: v.string(),
+    checkedAt: v.number(),
+    error: v.optional(v.string()),
+  }).index("by_key", ["key"]),
+  /** What a watched answer said last time, apart from the row above because it can be close to a megabyte. */
+  webhookCopies: defineTable({ watchId: v.id("webhookWatches"), text: v.string() }).index("by_watch", ["watchId"]),
   /** One row: the API versions already handled, each benchmark's version, and every model seen. `ready` once a first full copy is in. */
   webhookState: defineTable({
     ready: v.boolean(),

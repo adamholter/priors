@@ -25,6 +25,7 @@ import type * as requests from "../requests.js";
 import type * as shortLinkPath from "../shortLinkPath.js";
 import type * as shortLinks from "../shortLinks.js";
 import type * as validators from "../validators.js";
+import type * as watchRules from "../watchRules.js";
 import type * as webhookRules from "../webhookRules.js";
 import type * as webhooks from "../webhooks.js";
 
@@ -52,6 +53,7 @@ declare const fullApi: ApiFromModules<{
   shortLinkPath: typeof shortLinkPath;
   shortLinks: typeof shortLinks;
   validators: typeof validators;
+  watchRules: typeof watchRules;
   webhookRules: typeof webhookRules;
   webhooks: typeof webhooks;
 }>;

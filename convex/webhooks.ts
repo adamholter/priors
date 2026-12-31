@@ -12,14 +12,27 @@ import {
 } from "./_generated/server";
 import { sha256 } from "./agentToken";
 import { tokenMatches } from "./requestRules";
-import { webhookEvent } from "./validators";
+import { fieldChange, webhook } from "./validators";
+import {
+  ALL_WATCHES,
+  addressOf,
+  diffFields,
+  flatten,
+  matcher,
+  MAX_ANSWER_BYTES,
+  SENDER_WATCHES,
+  shownWatch,
+  targetOf,
+  watched,
+  type FieldChange,
+  type Watch,
+} from "./watchRules";
 import {
   cleanHook,
   DAILY_HOOKS,
   diffBoard,
   HOST_CAP,
   inOrder,
-  matching,
   MAX_STORED,
   newSecret,
   PAUSE_AFTER_MS,
@@ -28,6 +41,7 @@ import {
   SENDER_DAILY,
   signed,
   TEST_WAIT_MS,
+  wants,
   webhookBody,
   type Change,
   type ScoreRow,
@@ -39,14 +53,17 @@ import {
  * Every two minutes `check` reads the public API's `/status`. When its version is new, it fetches the benchmarks whose own version
  * changed, works out what is different (`diffBoard`), stores that as one event, and sends it to each webhook it matches. Reading our own
  * public API keeps this apart from the scrape job, and a message can never name data a reader cannot fetch yet.
+ * `look` does the same for watches: any answer of the API somebody follows is read once per publish, however many webhooks follow it.
  * The routes are `src/app/api/v1/webhooks`; the rules and limits are in `webhookRules.ts`.
  */
 const API = () => `${process.env.PRIORS_SITE_URL ?? "https://mypriors.com"}/api/v1`;
-const AGENT = "Priors-Webhooks/1.0 (+https://mypriors.com/tools#api)";
+const AGENT = "Priors-Webhooks/1.0 (+https://mypriors.com/webhooks)";
 const DAY_MS = 86_400_000;
 const PAGES_AT_ONCE = 8,
   PAGES_PER_WRITE = 100,
-  VERSIONS_KEPT = 30;
+  VERSIONS_KEPT = 30,
+  ANSWERS_AT_ONCE = 6,
+  WATCH_AGAIN_MS = 3_600_000;
 
 // ---- what changed
 
@@ -54,10 +71,12 @@ const page = v.object({
   id: v.string(),
   name: v.string(),
   version: v.string(),
+  categories: v.optional(v.array(v.string())),
   rows: v.array(
     v.object({
       model: v.string(),
       name: v.optional(v.string()),
+      lab: v.optional(v.string()),
       effort: v.optional(v.string()),
       harness: v.optional(v.string()),
       score: v.number(),
@@ -75,7 +94,7 @@ export const apply = internalMutation({
     date: v.string(),
     version: v.string(),
     pages: v.array(page),
-    models: v.array(v.object({ id: v.string(), name: v.string() })),
+    models: v.array(v.object({ id: v.string(), name: v.string(), lab: v.optional(v.string()) })),
     done: v.boolean(),
   },
   returns: v.null(),
@@ -88,7 +107,7 @@ export const apply = internalMutation({
     for (const m of models) {
       if (known.has(m.id)) continue;
       known.add(m.id);
-      changes.push({ event: "model.added", model: m.id, modelName: m.name });
+      changes.push({ event: "model.added", model: m.id, modelName: m.name, ...(m.lab && { lab: m.lab }) });
     }
     for (const p of pages) {
       const old = await ctx.db
@@ -131,6 +150,7 @@ async function read<T>(path: string): Promise<T> {
 interface Stamp {
   date: string;
   version: string;
+  published?: string;
 }
 
 export const check = internalAction({
@@ -145,14 +165,15 @@ export const check = internalAction({
     // A cached answer can briefly be older than one already handled, so any version seen lately counts as handled.
     if (was?.versions.includes(status.version)) return null;
     const [boards, models] = await Promise.all([
-      read<Stamp & { benchmarks: { id: string; version: string }[] }>("/benchmarks"),
-      read<Stamp & { models: { id: string; name: string }[] }>("/models"),
+      read<Stamp & { benchmarks: { id: string; version: string; categories?: string[] }[] }>("/benchmarks"),
+      read<Stamp & { models: { id: string; name: string; lab?: string }[] }>("/models"),
     ]);
     if (boards.version !== status.version || models.version !== status.version) return null; // mid-publish: next time
     const seen = new Map(was?.boards.map((b) => [b.id, b.version])),
       known = new Set(was?.models),
       todo = boards.benchmarks.filter((b) => seen.get(b.id) !== b.version),
-      fresh = models.models.filter((m) => !known.has(m.id)).map(({ id, name }) => ({ id, name })),
+      fresh = models.models.filter((m) => !known.has(m.id)).map(({ id, name, lab }) => ({ id, name, lab })),
+      labs = new Map(models.models.map((m) => [m.id, m.lab])),
       pages: Page[] = [];
     let next = 0;
     await Promise.all(
@@ -167,9 +188,11 @@ export const check = internalAction({
             id: got.id,
             name: got.name,
             version: got.version,
+            categories: want.categories,
             rows: got.scores.map(({ model, name, effort, harness, score, estimated }) => ({
               model,
               name,
+              lab: labs.get(model),
               effort,
               harness,
               score,
@@ -193,6 +216,176 @@ export const check = internalAction({
   },
 });
 
+// ---- watched answers
+
+interface Answer {
+  text: string;
+  /** The publish it was made from. */ published?: string;
+}
+/** Reads one watched answer. `wrong` is an answer that will not get better by itself: a model or address that is gone. */
+async function readAnswer(key: string): Promise<Answer | { wrong: string } | null> {
+  const target = targetOf(key),
+    stop = new AbortController(),
+    timer = setTimeout(() => stop.abort(), 30_000),
+    // `addressOf` names the public site; the dev deployment reads its own.
+    url = addressOf(key).replace("https://mypriors.com/api/v1", API()),
+    headers = { "user-agent": AGENT };
+  try {
+    const res = await fetch(
+      url,
+      "path" in target
+        ? { headers, signal: stop.signal }
+        : {
+            ...{ method: "POST", signal: stop.signal, body: JSON.stringify(target.args) },
+            headers: { ...headers, "content-type": "application/json" },
+          },
+    );
+    if (res.status >= 500 || res.status === 429) return null;
+    const text = await res.text();
+    if (!res.ok) {
+      const said = (() => {
+        try {
+          return (JSON.parse(text) as { error?: string }).error;
+        } catch {
+          return undefined;
+        }
+      })();
+      return { wrong: (said ?? `It answered ${res.status}.`).slice(0, 300) };
+    }
+    if (new TextEncoder().encode(text).length > MAX_ANSWER_BYTES)
+      return { wrong: "That answer is too big to watch. Ask for a smaller one." };
+    JSON.parse(text);
+    return { text, published: res.headers.get("x-priors-published") ?? undefined };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+const fieldsIn = (key: string, text: string) => flatten(JSON.parse(text), key === "/api/v1/status");
+
+const rowOf = (ctx: QueryCtx, key: string) =>
+  ctx.db
+    .query("webhookWatches")
+    .withIndex("by_key", (q) => q.eq("key", key))
+    .unique();
+const copyOf = (ctx: QueryCtx, watchId: Id<"webhookWatches">) =>
+  ctx.db
+    .query("webhookCopies")
+    .withIndex("by_watch", (q) => q.eq("watchId", watchId))
+    .unique();
+
+/** Every answer an active webhook follows, with what each of them wants from it. */
+export const wanted = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    const byKey = new Map<string, Watch[]>();
+    for await (const h of ctx.db.query("webhooks").withIndex("by_status", (q) => q.eq("status", "active")))
+      for (const w of h.watch ?? []) byKey.set(w.key, [...(byKey.get(w.key) ?? []), w]);
+    return await Promise.all(
+      [...byKey].map(async ([key, watches]) => {
+        const row = await rowOf(ctx, key);
+        return { key, watches, published: row?.published, checkedAt: row?.checkedAt };
+      }),
+    );
+  },
+});
+export const copy = internalQuery({
+  args: { key: v.string() },
+  handler: async (ctx, { key }): Promise<string | null> => {
+    const row = await rowOf(ctx, key);
+    return (row && (await copyOf(ctx, row._id))?.text) ?? null;
+  },
+});
+
+/** Records a read, and what changed in it as an event of its own. */
+export const saw = internalMutation({
+  args: {
+    key: v.string(),
+    published: v.string(),
+    text: v.optional(v.string()),
+    error: v.optional(v.string()),
+    event: v.optional(
+      v.object({ date: v.string(), version: v.string(), fields: v.array(fieldChange), cut: v.number() }),
+    ),
+  },
+  returns: v.null(),
+  handler: async (ctx, { key, published, text, error, event }) => {
+    const at = Date.now(),
+      was = await rowOf(ctx, key),
+      now = { key, published, checkedAt: at, ...(error && { error }) };
+    if (was) await ctx.db.replace(was._id, now);
+    const watchId = was?._id ?? (await ctx.db.insert("webhookWatches", now));
+    if (text !== undefined) {
+      const old = await copyOf(ctx, watchId);
+      if (old) await ctx.db.patch(old._id, { text });
+      else await ctx.db.insert("webhookCopies", { watchId, text });
+    }
+    if (event) {
+      const eventId = await ctx.db.insert("webhookEvents", { at, ...event, changes: [], watch: key });
+      await ctx.scheduler.runAfter(0, internal.webhooks.fan, { eventId, cursor: null });
+    }
+    return null;
+  },
+});
+
+/** As many changes as one stored event can hold (Convex keeps a row under a megabyte). */
+function fitting(fields: FieldChange[]) {
+  let room = 700_000;
+  const n = fields.findIndex((f) => (room -= JSON.stringify(f).length * 1.2) < 0);
+  return n < 0 ? { fields, cut: 0 } : { fields: fields.slice(0, n), cut: fields.length - n };
+}
+
+/**
+ * Reads the watched answers again after a publish, and every hour besides, because a deploy or an edited page can change one too. An
+ * answer made before the newest publish is a cached copy on its way out: it is left for the next look.
+ */
+export const look = internalAction({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx): Promise<null> => {
+    if (process.env.WEBHOOKS_OFF) return null;
+    const all: { key: string; watches: Watch[]; published?: string; checkedAt?: number }[] = await ctx.runQuery(
+      internal.webhooks.wanted,
+      {},
+    );
+    if (!all.length) return null;
+    const { date, version, published = "" } = await read<Stamp>("/status"),
+      due = all.filter(
+        (w) =>
+          (w.published ?? "") <= published &&
+          (w.published !== published || Date.now() - (w.checkedAt ?? 0) >= WATCH_AGAIN_MS),
+      );
+    let next = 0;
+    await Promise.all(
+      Array.from({ length: ANSWERS_AT_ONCE }, async () => {
+        while (next < due.length) {
+          const { key, watches } = due[next++],
+            got = await readAnswer(key);
+          if (!got) continue;
+          if ("wrong" in got) {
+            await ctx.runMutation(internal.webhooks.saw, { key, published, error: got.wrong });
+            continue;
+          }
+          if ((got.published ?? published) < published) continue;
+          const old: string | null = await ctx.runQuery(internal.webhooks.copy, { key }),
+            changes =
+              old === null || old === got.text
+                ? []
+                : watched(diffFields(fieldsIn(key, old), fieldsIn(key, got.text)), watches);
+          await ctx.runMutation(internal.webhooks.saw, {
+            key,
+            published: got.published ?? published,
+            ...(old !== got.text && { text: got.text }),
+            ...(changes.length && { event: { date, version, ...fitting(changes) } }),
+          });
+        }
+      }),
+    );
+    return null;
+  },
+});
+
 // ---- sending
 
 const eventOf = (e: Doc<"webhookEvents">) => ({ ...e, id: `evt_${e._id}` });
@@ -208,7 +401,7 @@ export const fan = internalMutation({
       .withIndex("by_status", (q) => q.eq("status", "active"))
       .paginate({ cursor, numItems: 200 });
     for (const h of hooks.page)
-      if (matching(event.changes, h).length)
+      if (wants(event, h))
         await ctx.scheduler.runAfter(0, internal.webhooks.send, { hookId: h._id, eventId, attempt: 0 });
     if (!hooks.isDone)
       await ctx.scheduler.runAfter(0, internal.webhooks.fan, { eventId, cursor: hooks.continueCursor });
@@ -305,6 +498,10 @@ const shown = (h: Doc<"webhooks">) => ({
   events: h.events,
   ...(h.benchmarks && { benchmarks: h.benchmarks }),
   ...(h.models && { models: h.models }),
+  ...(h.labs && { labs: h.labs }),
+  ...(h.categories && { categories: h.categories }),
+  ...(h.top && { top: h.top }),
+  ...(h.watch && { watch: h.watch.map(shownWatch) }),
   status: h.status,
   created: new Date(h.createdAt).toISOString(),
   ...(h.last && { lastDelivery: { ...h.last, at: new Date(h.last.at).toISOString() } }),
@@ -317,13 +514,8 @@ type Refusal = ReturnType<typeof refusal>;
 /** Takes a place before the test message goes out, so a failed try counts against the daily limits too. */
 export const reserve = internalMutation({
   args: {
-    url: v.string(),
-    host: v.string(),
-    secret: v.string(),
-    sender: v.string(),
-    events: v.array(webhookEvent),
-    benchmarks: v.optional(v.array(v.string())),
-    models: v.optional(v.array(v.string())),
+    ...webhook.pick("url", "host", "secret", "sender", "events").fields,
+    ...webhook.pick("benchmarks", "models", "labs", "categories", "top", "watch").fields,
   },
   returns: v.union(v.object({ id: v.id("webhooks") }), v.object({ error: v.string() })),
   handler: async (ctx, hook) => {
@@ -337,6 +529,17 @@ export const reserve = internalMutation({
       return { error: `You have ${SENDER_ACTIVE} webhooks, the most from one address. Delete one first.` };
     if (mine.filter((h) => h.createdAt > since).length >= SENDER_DAILY)
       return { error: "Too many new webhooks from this address today. Try again tomorrow." };
+    const keys = new Set(hook.watch?.map((w) => w.key));
+    if (keys.size) {
+      const held = new Set(mine.filter((h) => h.status === "active").flatMap((h) => h.watch?.map((w) => w.key) ?? []));
+      if (new Set([...held, ...keys]).size > SENDER_WATCHES)
+        return {
+          error: `You watch ${held.size} addresses, and ${SENDER_WATCHES} is the most. Remove a webhook first.`,
+        };
+      const known = new Set((await ctx.db.query("webhookWatches").take(ALL_WATCHES + 1)).map((w) => w.key));
+      if (known.size + [...keys].filter((k) => !known.has(k)).length > ALL_WATCHES)
+        return { error: "No more new addresses can be watched right now. Try again tomorrow, or use events." };
+    }
     const there = await ctx.db
       .query("webhooks")
       .withIndex("by_host", (q) => q.eq("host", hook.host))
@@ -378,13 +581,19 @@ const unanswered = (status: number) =>
     ? `Your address answered ${status} to a test message. It has to answer 2xx.`
     : "Your address did not answer a test message within 10 seconds.";
 
+/** What a watch covers at the moment, so a mistyped field shows up as 0 matches right away. */
+type Watching = ReturnType<typeof shownWatch> & {
+  matches: number;
+  examples: { field: string; value: FieldChange["after"] }[];
+};
+
 /** Called by the site's route only (`secret`), which knows the caller's IP address. The webhook is on once its address takes a test message. */
 export const create = action({
   args: { secret: v.string(), sender: v.string(), hook: v.any() },
   handler: async (
     ctx,
     { secret, sender, hook },
-  ): Promise<{ ok: true; webhook: Shown & { secret: string } } | Refusal> => {
+  ): Promise<{ ok: true; webhook: Omit<Shown, "watch"> & { watch?: Watching[]; secret: string } } | Refusal> => {
     if (!tokenMatches(secret, process.env.AGENT_SERVER_SECRET)) return refusal(403, "Not allowed.");
     const clean = cleanHook(hook);
     if (!clean.ok) return refusal(400, clean.error);
@@ -397,10 +606,28 @@ export const create = action({
       ...clean.filters,
     });
     if ("error" in place) return refusal(429, place.error);
+    const watching: Watching[] = [];
+    for (const w of clean.filters.watch ?? []) {
+      let text: string | null = await ctx.runQuery(internal.webhooks.copy, { key: w.key });
+      if (text === null) {
+        const got = await readAnswer(w.key);
+        if (!got) return refusal(503, `${addressOf(w.key)} did not answer. Try again in a minute.`);
+        if ("wrong" in got) return refusal(400, `Cannot watch ${addressOf(w.key)}: ${got.wrong}`);
+        text = got.text;
+        await ctx.runMutation(internal.webhooks.saw, { key: w.key, published: got.published ?? "", text });
+      }
+      const covers = matcher(w.fields),
+        now = [...fieldsIn(w.key, text)].filter(([field]) => covers(field));
+      watching.push({
+        ...shownWatch(w),
+        matches: now.length,
+        examples: now.slice(0, 5).map(([field, value]) => ({ field, value })),
+      });
+    }
     const status = await post(clean.url, key, ping());
     const made: Shown | null = await ctx.runMutation(internal.webhooks.settle, { id: place.id, status });
     if (!taken(status) || !made) return refusal(400, unanswered(status));
-    return { ok: true, webhook: { ...made, secret: key } };
+    return { ok: true, webhook: { ...made, watch: watching.length ? watching : undefined, secret: key } };
   },
 });
 
@@ -418,7 +645,15 @@ export const get = query({
   args: mine,
   handler: async (ctx, { id, secret }): Promise<Shown | null> => {
     const hook = await owned(ctx, id, secret);
-    return hook && shown(hook);
+    if (!hook) return null;
+    const now = shown(hook);
+    if (!hook.watch) return now;
+    // A watched model or address that is gone says so here.
+    const rows = await Promise.all(hook.watch.map((w) => rowOf(ctx, w.key)));
+    return {
+      ...now,
+      watch: hook.watch.map((w, i) => ({ ...shownWatch(w), ...(rows[i]?.error && { error: rows[i].error }) })),
+    };
   },
 });
 export const remove = mutation({
@@ -473,6 +708,17 @@ export const sweep = internalMutation({
         .withIndex("by_status", (q) => q.eq("status", status))
         .take(1000);
       for (const h of old) if (now - (h.removedAt ?? h.last?.at ?? h.createdAt) > age) await ctx.db.delete(h._id);
+    }
+    // Answers nobody follows any more. A paused webhook keeps its own: a test can turn it back on.
+    const followed = new Set<string>();
+    for (const status of ["active", "paused"] as const)
+      for await (const h of ctx.db.query("webhooks").withIndex("by_status", (q) => q.eq("status", status)))
+        for (const w of h.watch ?? []) followed.add(w.key);
+    for (const w of await ctx.db.query("webhookWatches").collect()) {
+      if (followed.has(w.key) || now - w.checkedAt < DAY_MS) continue;
+      const old = await copyOf(ctx, w._id);
+      if (old) await ctx.db.delete(old._id);
+      await ctx.db.delete(w._id);
     }
     const events = await ctx.db
       .query("webhookEvents")

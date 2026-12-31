@@ -234,6 +234,15 @@ export const webhookEvent = v.union(
   v.literal("score.added"),
   v.literal("score.changed"),
 );
+/** One answer of the API a webhook follows (`watchRules.ts`). */
+export const webhookWatch = v.object({
+  key: v.string(),
+  fields: v.optional(v.array(v.string())),
+  above: v.optional(v.number()),
+  below: v.optional(v.number()),
+});
+const value = v.union(v.string(), v.number(), v.boolean(), v.null());
+export const fieldChange = v.object({ field: v.string(), before: value, after: value });
 export const webhook = v.object({
   url: v.string(),
   host: v.string(),
@@ -242,6 +251,10 @@ export const webhook = v.object({
   events: v.array(webhookEvent),
   benchmarks: v.optional(v.array(v.string())),
   models: v.optional(v.array(v.string())),
+  labs: v.optional(v.array(v.string())),
+  categories: v.optional(v.array(v.string())),
+  top: v.optional(v.number()),
+  watch: v.optional(v.array(webhookWatch)),
   /** `failed`: its address never took the first test message. Nobody can see that one or a `removed` one, and both go after a day. */
   status: v.union(v.literal("active"), v.literal("paused"), v.literal("failed"), v.literal("removed")),
   createdAt: v.number(),
@@ -254,12 +267,16 @@ export const webhookChange = v.object({
   event: webhookEvent,
   benchmark: v.optional(v.string()),
   benchmarkName: v.optional(v.string()),
+  categories: v.optional(v.array(v.string())),
   version: v.optional(v.string()),
   model: v.optional(v.string()),
   modelName: v.optional(v.string()),
+  lab: v.optional(v.string()),
   effort: v.optional(v.string()),
   harness: v.optional(v.string()),
   score: v.optional(v.number()),
   previousScore: v.optional(v.number()),
+  place: v.optional(v.number()),
   previousModel: v.optional(v.string()),
+  previousLab: v.optional(v.string()),
 });
