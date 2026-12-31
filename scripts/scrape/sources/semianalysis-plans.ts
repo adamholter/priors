@@ -94,6 +94,7 @@ const MODELS: Record<string, { display: string; list: PlanMeasurement["list"]; h
   "muse-wonder": { display: "Muse Wonder", list: list(0.2, 4, 20) },
   "kimi-k3.1": { display: "Kimi K3.1 Pro", list: list(0.2, 2, 10) },
   "kimi-k3": { display: "Kimi K3", list: list(0.3, 3, 15) },
+  "glm-5.4": { display: "GLM 5.4", list: list(0.26, 1.4, 4.4) },
   "glm-5.3": { display: "GLM 5.3", list: list(0.26, 1.4, 4.4) },
   "glm-5.3-flash": { display: "GLM 5.3 Flash", list: list(0.03, 0.15, 0.5) },
   "minimax-m3": { display: "MiniMax M3", list: list(0.06, 0.3, 1.2) },
@@ -120,6 +121,22 @@ const ASTRA_63_GAIN = 10474 / 3538;
 
 /** Each plan and model appears once, at its newest figure. */
 const TABLES: Table[] = [
+  {
+    // Z.ai's own credit table at the off-peak rate, the way GLM 5.3's published figures below work out.
+    source: "https://docs.z.ai/devpack/overview",
+    checked: "2026-12-31",
+    confidence: "medium",
+    models: {
+      "glm-5.4": { glm_coding_lite_global: 11.8, glm_coding_pro_global: 15.9, glm_coding_max_global: 17.7 },
+    },
+    preliminary: {
+      label: "Estimated",
+      short:
+        "Worked out from Z.ai's credit rates at off-peak hours. Peak hours, 14:00 to 18:00 Singapore time on weekdays, give half.",
+      note: "The weekly credits on each plan, spent at Z.ai's rates for GLM 5.4 and priced at its API list price. The same sum gives SemiAnalysis' figures for GLM 5.3.",
+      source: "https://docs.z.ai/devpack/overview",
+    },
+  },
   { ...ASTRA_63, models: { "gpt-6.3-astra": { chatgpt_pro_20x: 52.4 } } },
   {
     ...ASTRA_63,
