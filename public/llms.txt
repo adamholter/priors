@@ -7,7 +7,8 @@ Do not scrape the pages. The same data is free as JSON, with no key:
 - [API](https://mypriors.com/api/v1): lists every endpoint
 - [Best models for a topic](https://mypriors.com/api/v1/top?topic=finance,coding&top=10): one call for "which model should I use", with measured cost per task. Add `sort=cost` for the cheapest of them first, `maxCost=5`, `open=1`, or `format=csv`
 - [Places on every benchmark](https://mypriors.com/api/v1/places?topic=finance,coding&top=10&format=csv): one row per benchmark, one column per model, each cell its place
-- [Webhooks](https://mypriors.com/api/v1/webhooks): get a POST when something changes, instead of polling. Send `{"url": "https://...", "events": ["benchmark.updated"]}`; no key
+- [Plan subsidies](https://mypriors.com/api/v1/subsidies): what a dollar buys in API use on every subscription plan, running promotions, and every limit reset; `format=csv` for a table
+- [Webhooks](https://mypriors.com/webhooks): get a POST when something changes, instead of polling. Send `{"url": "https://...", "events": ["benchmark.updated"]}`; no key
 - [Status](https://mypriors.com/api/v1/status): if you cannot take a webhook, poll this; fetch more only when `version` changes
 - [Benchmarks](https://mypriors.com/api/v1/benchmarks): every benchmark, with a `version` each; one benchmark's scores at `/api/v1/benchmarks/{id}`
 - [Models](https://mypriors.com/api/v1/models): every model; one model's scores at `/api/v1/models/{id}`

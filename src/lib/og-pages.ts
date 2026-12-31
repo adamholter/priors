@@ -536,6 +536,27 @@ export async function renderToolsCard(): Promise<Buffer> {
   return card(out.join(""), "/tools");
 }
 
+/** /webhooks: the command that makes one, and what comes back when a benchmark has a new leader. */
+export async function renderWebhooksCard(): Promise<Buffer> {
+  const h = heading("Webhooks", "Get a message when a benchmark changes. Free, no key."),
+    top = h.below + 26,
+    lines: [string, string][] = [
+      ["$ ", "curl https://mypriors.com/api/v1/webhooks -d '{"],
+      ["", '    "url": "https://your-server.com/priors",'],
+      ["", '    "events": ["leader.changed"]'],
+      ["", "  }'"],
+    ];
+  const out = [
+    h.svg,
+    `<rect x="${X0}" y="${top}" width="${X1 - X0}" height="${lines.length * 46 + 50}" rx="6" fill="${K.ink}"/>`,
+    ...lines.map(
+      ([prompt, text], i) =>
+        `<text xml:space="preserve" x="${X0 + 34}" y="${top + 58 + i * 46}" font-family="JetBrains Mono" font-size="27" fill="${K.bg}"><tspan fill="#8C8B83">${prompt}</tspan>${e(text)}</text>`,
+    ),
+  ];
+  return card(out.join(""), "/webhooks");
+}
+
 /** /benchmarks/claim: the boards a maker can claim, each with the model on top of it. */
 export async function renderClaimCard(snapshot: Snapshot): Promise<Buffer> {
   const items = directoryItems(snapshot, new Map(defaultQuality(snapshot).map((q) => [q.id, q])), {

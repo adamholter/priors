@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { loadSnapshot } from "@/data/load";
 import { planPrices } from "@/lib/plan-prices";
-import { DATA_TAG_HEADER } from "@/lib/data-cache-tag";
+import { DATA_TAG_HEADER, publishedHeader } from "@/lib/data-cache-tag";
 
 const HEADERS = {
   "access-control-allow-origin": "*",
@@ -13,5 +13,5 @@ const HEADERS = {
 export async function GET() {
   const s = await loadSnapshot();
   if (!s) return NextResponse.json({ error: "no snapshot" }, { status: 503 });
-  return NextResponse.json(planPrices(s), { headers: HEADERS });
+  return NextResponse.json(planPrices(s), { headers: { ...HEADERS, ...publishedHeader(s) } });
 }

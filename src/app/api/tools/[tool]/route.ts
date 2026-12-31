@@ -1,3 +1,5 @@
+import { loadSnapshot } from "@/data/load";
+import { publishedHeader } from "@/lib/data-cache-tag";
 import { callTool } from "@/mcp/tools";
 
 export const runtime = "nodejs";
@@ -26,9 +28,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ tool: s
       .get("authorization")
       ?.replace(/^Bearer\s+/i, "")
       .trim() || undefined;
+  // Read before the answer: if a publish lands in between, the answer is newer than it says, never older.
+  const published = publishedHeader(await loadSnapshot());
   const out = await callTool(tool, args, { token, origin: new URL(req.url).origin });
   return out.ok
-    ? Response.json(out.result, { headers: CORS })
+    ? Response.json(out.result, { headers: { ...CORS, ...published } })
     : Response.json({ error: out.error }, { status: out.status, headers: CORS });
 }
 export const OPTIONS = () => new Response(null, { status: 204, headers: CORS });

@@ -16,6 +16,7 @@ import {
   IconTool,
   IconTrophy,
   IconUserCheck,
+  IconWebhook,
 } from "@tabler/icons-react";
 
 export type SiteId = "builder" | "models" | "benchmarks" | "explore" | "rank";
@@ -100,6 +101,7 @@ export const FOOT_GROUPS: { title: string; links: (FootLink | "support")[] }[] =
     links: [
       { href: "/tools", label: "Tools", icon: IconTool },
       { href: "/tools#api", label: "API docs", icon: IconApi },
+      { href: "/webhooks", label: "Webhooks", icon: IconWebhook },
       { href: "/benchmarks/claim", label: "Claim a benchmark", icon: IconUserCheck },
       { href: "/3d", label: "3D view", icon: IconBox },
     ],

@@ -117,3 +117,8 @@
   color: var(--ink);
   border-color: var(--hair-3);
 }
+.tools-panel > h2:not(.sr-only) {
+  color: var(--ink);
+  font-size: 22px;
+  line-height: 1.25;
+}

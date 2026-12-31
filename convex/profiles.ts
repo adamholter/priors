@@ -38,6 +38,7 @@ const RESERVED = new Set([
   "model-finder",
   "ingest",
   "tools",
+  "webhooks",
   "request",
   "benchmarks",
   "labs",

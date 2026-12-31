@@ -17,6 +17,7 @@ import {
   IconScale,
   IconSparkles,
   IconTerminal2,
+  IconWebhook,
   IconTool,
   IconTrophy,
   IconUserCheck,
@@ -70,6 +71,7 @@ export const MAP_GROUPS: MapGroup[] = [
     title: "Build on Priors",
     pages: [
       page("/tools", "Tools and API", IconTool, [
+        page("/webhooks", "Webhooks", IconWebhook),
         page("/skill", "Agent skill", IconSparkles),
         page("/cli", "CLI and MCP server", IconTerminal2),
         page("/import", "Import data", IconFileUpload),

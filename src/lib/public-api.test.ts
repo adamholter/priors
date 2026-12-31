@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "@/data/types";
+import { subsidySellers } from "./model-availability";
 import { answer, dayFile, LATEST_FILE, publicApi } from "./public-api";
 
 const row = (benchmarkId: string, variantId: string, value: number, extra = {}) => ({
@@ -134,6 +135,47 @@ describe("public API", () => {
     expect(ask("top", "category=coding")).toMatchObject({ status: 400 });
     expect(ask("top", "top=0")).toMatchObject({ status: 400 });
     expect(ask("top", "models=nope")).toMatchObject({ status: 404 });
+  });
+
+  it("gives each plan's value per dollar as the page does, and names a reset by its time", () => {
+    const url = "https://example.com/reset";
+    const s = snapshot({
+      benchmarks: [
+        ...snapshot().benchmarks,
+        bench("subscription-token-price", { proxy: true, unit: "usd-per-mtok", higherIsBetter: false }),
+      ],
+      observations: [
+        ...snapshot().observations,
+        row("subscription-token-price", "a@high", 0.5, {
+          details: { plan: "Claude Pro", feeUsd: 20, ratio: 0.1, listPrice: 5, confidence: "measured", plans: [] },
+        }),
+      ],
+      planResets: [
+        {
+          ...{ labId: "anthropic", plan: "Claude", source: "x", url },
+          events: ["2026-12-01T00:00:00Z", "2026-12-20T00:00:00Z"].map((at) => ({ at, kind: "reset", url })),
+        },
+      ],
+    });
+    const seller = subsidySellers(s)[0],
+      found = answer(s, ["subsidies"]);
+    expect(found).toMatchObject({
+      body: {
+        version: publicApi(s).version,
+        companies: [
+          {
+            id: seller.id,
+            defaultPlan: seller.plans[0].plan,
+            plans: [{ feeUsd: 20, models: [{ id: "a", valuePerDollar: 10 }] }],
+          },
+        ],
+        resets: [{ id: "anthropic", events: [{ id: "2026-12-20T00:00:00Z" }, { id: "2026-12-01T00:00:00Z" }] }],
+      },
+    });
+    expect(answer(s, ["subsidies"], new URLSearchParams("format=csv"))).toMatchObject({
+      csv: expect.stringContaining("Anthropic,Claude Pro,20,10,,A,a,lab,10,,"),
+    });
+    expect(answer(s, ["subsidies"], new URLSearchParams("plan=x"))).toMatchObject({ status: 400 });
   });
 
   it("sends whole copies to GitHub and explains a wrong address", () => {

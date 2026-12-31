@@ -15,6 +15,7 @@ import {
   renderSubsidiesCard,
   renderSupportCard,
   renderToolsCard,
+  renderWebhooksCard,
 } from "@/lib/og-pages";
 import { priorsBenchBoard } from "@/lib/priorsbench-cached";
 
@@ -47,13 +48,15 @@ export async function GET(req: Request, { params }: { params: Promise<{ card: st
                     ? await renderRankCard(snapshot)
                     : card === "tools"
                       ? await renderToolsCard()
-                      : card === "claim"
-                        ? await renderClaimCard(snapshot)
-                        : card === "support"
-                          ? await renderSupportCard()
-                          : card === "model-compare"
-                            ? await renderModelCompareCard(snapshot, sp.get("a") ?? "", sp.get("b") ?? "")
-                            : null;
+                      : card === "webhooks"
+                        ? await renderWebhooksCard()
+                        : card === "claim"
+                          ? await renderClaimCard(snapshot)
+                          : card === "support"
+                            ? await renderSupportCard()
+                            : card === "model-compare"
+                              ? await renderModelCompareCard(snapshot, sp.get("a") ?? "", sp.get("b") ?? "")
+                              : null;
   if (!png) return new Response("not found", { status: 404 });
   return new Response(new Uint8Array(png), { headers: PNG_HEADERS });
 }

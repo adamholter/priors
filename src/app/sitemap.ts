@@ -14,6 +14,7 @@ export const dynamic = "force-dynamic";
 /** Pages that say something about the code, not the data: they carry no date, because a new score does not change them. */
 const UNDATED = new Set([
   "/tools",
+  "/webhooks",
   "/skill",
   "/cli",
   "/import",

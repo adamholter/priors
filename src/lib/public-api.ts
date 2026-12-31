@@ -3,6 +3,7 @@ import { categoriesOf } from "@/data/categories";
 import { OPEN_BOARDS, OPEN_SOURCES } from "@/data/open-sources";
 import type { Benchmark, Snapshot } from "@/data/types";
 import { inferredObservation } from "@/engine";
+import { SUBSIDY_HELP, subsidies } from "@/lib/api-subsidies";
 import { places, topModels, TOP_HELP, type Boards } from "@/lib/api-top";
 import { SITE_URL } from "@/lib/site-meta";
 
@@ -232,8 +233,9 @@ export function answer(s: Snapshot, path: string[], query = new URLSearchParams(
       ? { error: `No ${kind.slice(0, -1)} "${id}". Ids are listed at ${API_URL}/${kind}`, status: 404 }
       : { error: `Nothing here. Start at ${API_URL}`, status: 404 };
   }
-  if (kind === "top" || kind === "places") {
-    const table = kind === "top" ? topModels(s, query) : places(s, query, api.best);
+  if (kind === "top" || kind === "places" || kind === "subsidies") {
+    const table =
+      kind === "top" ? topModels(s, query) : kind === "places" ? places(s, query, api.best) : subsidies(s, query);
     if ("error" in table) return table;
     return query.get("format") === "csv"
       ? { csv: table.csv(), name: `priors-${kind}-${api.date}.csv` }
@@ -241,7 +243,10 @@ export function answer(s: Snapshot, path: string[], query = new URLSearchParams(
   }
   if (kind === "benchmarks") return { body: { ...stamp, benchmarks: api.benchmarks } };
   if (kind === "models") return { body: { ...stamp, models: api.models } };
-  if (kind === "status") return { body: { ...stamp, benchmarks: api.benchmarks.length, models: api.models.length } };
+  if (kind === "status")
+    return {
+      body: { ...stamp, published: s.generatedAt, benchmarks: api.benchmarks.length, models: api.models.length },
+    };
   if (kind) return { error: `Nothing here. Start at ${API_URL}`, status: 404 };
   return {
     body: {
@@ -250,11 +255,12 @@ export function answer(s: Snapshot, path: string[], query = new URLSearchParams(
       docs: `${SITE_URL}/tools#api`,
       limit: LIMIT,
       polling:
-        "Read /status, and stop if `version` is the one you have. Each item in a list has its own `version` too.",
-      webhooks: `To be told instead of polling, POST {"url": "https://..."} to ${API_URL}/webhooks. GET it for the events, filters and signature.`,
+        "Read /status, and stop if `version` is the one you have. Each item in a list has its own `version` too. `version` covers scores and models; `published` moves with every publish, plan data included.",
+      webhooks: `To be told instead of polling, POST {"url": "https://..."} to ${API_URL}/webhooks. How it works: ${SITE_URL}/webhooks`,
       endpoints: {
         top: `${API_URL}/top?topic=finance,coding&top=10`,
         places: `${API_URL}/places?topic=finance,coding&top=10&format=csv`,
+        subsidies: `${API_URL}/subsidies`,
         status: `${API_URL}/status`,
         benchmarks: `${API_URL}/benchmarks`,
         benchmark: `${API_URL}/benchmarks/{id}`,
@@ -263,6 +269,11 @@ export function answer(s: Snapshot, path: string[], query = new URLSearchParams(
         dataset: `${API_URL}/dataset`,
         datasetOnADay: `${API_URL}/dataset?date=YYYY-MM-DD`,
         webhooks: `${API_URL}/webhooks`,
+      },
+      subsidies: {
+        about:
+          "What a dollar buys on every subscription plan, in API use, with running promotions and every limit reset.",
+        fields: SUBSIDY_HELP,
       },
       topAndPlaces: {
         top: "The best models for some topics, with the measured cost of a task on each.",

@@ -28,6 +28,7 @@ Tools that take `index` rank under the default General index unless you pass one
 |---|---|
 | `/top?topic=finance,coding` | the 10 best models for those topics: `standing` (0 to 100, average place on the topics' benchmarks), `costUsd` (measured cost of a task at API prices), `planCostUsd` (on the lab's plan), `seconds` |
 | `/places?topic=finance,coding` | the same models with their place on every benchmark in the topics |
+| `/subsidies` | every subscription plan by company: `feeUsd`, `valuePerDollar` (API use one dollar of the plan buys at full use) for the plan and for each model, plus `promotions` and `resets` (days a lab refilled limits early). `format=csv` for a table |
 | `/status` | the data's `date` and `version` |
 | `/benchmarks` | every benchmark: `id`, `name`, `unit`, `higherIsBetter`, `categories`, `source`, `scores` (how many), `version` |
 | `/benchmarks/{id}` | one benchmark with its scores, best first: `model`, `effort`, `score`, and when published `ci`, `costUsd` (measured cost per task), `seconds`, `outputTokens`, `harness`, `source` |

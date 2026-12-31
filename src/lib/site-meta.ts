@@ -24,6 +24,7 @@ export const SITEMAP_ROUTES: readonly (readonly [string, number])[] = [
   ["/labs", 0.7],
   ["/compare", 0.6],
   ["/tools", 0.5],
+  ["/webhooks", 0.5],
   ["/skill", 0.4],
   ["/cli", 0.4],
   ["/benchmarks/methodology", 0.4],

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { loadSnapshot } from "@/data/load";
-import { DATA_TAG_HEADER } from "@/lib/data-cache-tag";
+import { DATA_TAG_HEADER, publishedHeader } from "@/lib/data-cache-tag";
 import { matchesETag } from "@/lib/etag";
 import { answer } from "@/lib/public-api";
 
@@ -27,7 +27,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ path?: s
   const csv = "csv" in found,
     body = csv ? found.csv : JSON.stringify(found.body),
     etag = `"${createHash("sha256").update(body).digest("hex").slice(0, 16)}"`,
-    headers = { ...KEPT, ETag: etag };
+    headers = { ...KEPT, ...publishedHeader(snapshot), ETag: etag };
   if (matchesETag(req, etag)) return new Response(null, { status: 304, headers });
   return new Response(body, {
     headers: {

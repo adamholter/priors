@@ -66,6 +66,7 @@ export const PAGES: { href: string; label: string; icon: Icon; aka?: string }[] 
   { href: "/benchmarks/methodology#cost", label: "How cost per task is measured", icon: IconScale, aka: "price token" },
   { href: "/methods/scoring#irt", label: "IRT ability scoring", icon: IconMathFunction, aka: "item response theory" },
   { href: "/methods/scoring#eci", label: "ECI-style scoring", icon: IconMathFunction, aka: "epoch capabilities" },
+  { href: "/webhooks", label: "Webhooks", icon: IconTool, aka: "api notify alert subscribe changes" },
   { href: "/tools#mcp", label: "MCP server", icon: IconTool, aka: "claude code connect agent" },
   { href: "/tools#cli", label: "CLI", icon: IconTool, aka: "command line terminal install" },
   { href: "/tools#skill", label: "Agent skill", icon: IconTool, aka: "skill.md codex" },
