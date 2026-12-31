@@ -216,3 +216,17 @@ it("keeps the leader through a tie", () => {
   const page = { id: "x", name: "X", version: "2", rows: [row("b", 9), row("a", 9)] };
   expect(diffBoard(before, page).changes.map((c) => c.event)).toEqual(["benchmark.updated", "score.added"]);
 });
+
+it("stays removed when it is removed while a message is on the way", async () => {
+  const t = database();
+  const { id, secret } = await make(t);
+  const place = await t.mutation(internal.webhooks.startTest, { id, secret });
+  await t.mutation(api.webhooks.remove, { id, secret });
+  if (!place || !("id" in place)) throw new Error("no test started");
+  expect(await t.mutation(internal.webhooks.settle, { id: place.id, status: 200 })).toBeNull();
+  expect(await t.query(api.webhooks.get, { id, secret })).toBeNull();
+  await look(t);
+  site = { ...site, version: "v2", models: ["a", "b", "c"] };
+  await look(t);
+  expect(posts).toEqual([]);
+});

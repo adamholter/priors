@@ -249,7 +249,7 @@ async function post(url: string, secret: string, body: { id: string }): Promise<
   }
 }
 /** A removed webhook: its row stays a day, so making and removing them in a loop still meets the daily limits. `sweep` then deletes it. */
-const gone = () => ({ status: "failed" as const, last: { at: Date.now(), ok: false, status: 410 } });
+const gone = () => ({ status: "removed" as const, removedAt: Date.now() });
 const taken = (status: number) => status >= 200 && status < 300;
 
 export const send = internalAction({
@@ -273,7 +273,7 @@ export const sent = internalMutation({
   returns: v.null(),
   handler: async (ctx, { hookId, eventId, attempt, status }) => {
     const hook = await ctx.db.get(hookId);
-    if (!hook) return null;
+    if (!hook || hook.status === "removed") return null;
     if (status === 410) {
       await ctx.db.patch(hookId, gone());
       return null;
@@ -341,7 +341,7 @@ export const reserve = internalMutation({
       .query("webhooks")
       .withIndex("by_host", (q) => q.eq("host", hook.host))
       .take(HOST_CAP + DAILY_HOOKS * 2);
-    if (there.filter((h) => h.status !== "failed").length >= HOST_CAP)
+    if (there.filter((h) => h.status === "active" || h.status === "paused").length >= HOST_CAP)
       return { error: `${hook.host} has the most webhooks one host may have.` };
     const day = await ctx.db
       .query("webhooks")
@@ -356,7 +356,8 @@ export const settle = internalMutation({
   args: { id: v.id("webhooks"), status: v.number() },
   handler: async (ctx, { id, status }): Promise<Shown | null> => {
     const hook = await ctx.db.get(id);
-    if (!hook) return null;
+    // Removed while its test message was on the way: it stays removed.
+    if (!hook || hook.status === "removed") return null;
     const ok = taken(status);
     await ctx.db.patch(id, {
       last: { at: Date.now(), ok, status },
@@ -407,7 +408,9 @@ export const create = action({
 async function owned(ctx: QueryCtx, id: string, secret: string) {
   const key = ctx.db.normalizeId("webhooks", id),
     hook = key && (await ctx.db.get(key));
-  return hook && hook.status !== "failed" && tokenMatches(secret, hook.secret) ? hook : null;
+  return hook && (hook.status === "active" || hook.status === "paused") && tokenMatches(secret, hook.secret)
+    ? hook
+    : null;
 }
 const mine = { id: v.string(), secret: v.string() };
 
@@ -449,7 +452,8 @@ export const test = action({
     if ("wait" in hook) return refusal(429, "One test every 10 seconds.");
     const status = await post(hook.url, secret, ping());
     const now: Shown | null = await ctx.runMutation(internal.webhooks.settle, { id: hook.id, status });
-    return taken(status) && now ? { ok: true, webhook: now } : refusal(400, unanswered(status));
+    if (!now) return refusal(404, "No webhook with that id and secret.");
+    return taken(status) ? { ok: true, webhook: now } : refusal(400, unanswered(status));
   },
 });
 
@@ -461,13 +465,14 @@ export const sweep = internalMutation({
     const now = Date.now();
     for (const [status, age] of [
       ["failed", DAY_MS],
+      ["removed", DAY_MS],
       ["paused", 60 * DAY_MS],
     ] as const) {
       const old = await ctx.db
         .query("webhooks")
         .withIndex("by_status", (q) => q.eq("status", status))
         .take(1000);
-      for (const h of old) if (now - (h.last?.at ?? h.createdAt) > age) await ctx.db.delete(h._id);
+      for (const h of old) if (now - (h.removedAt ?? h.last?.at ?? h.createdAt) > age) await ctx.db.delete(h._id);
     }
     const events = await ctx.db
       .query("webhookEvents")
