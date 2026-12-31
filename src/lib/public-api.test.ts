@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "@/data/types";
-import { withNotice } from "./api-notice";
+import { BATON_MESSAGE, FROM_BATON, withMessage, withNotice } from "./api-notice";
 import { subsidySellers } from "./model-availability";
 import { answer, dayFile, LATEST_FILE, publicApi } from "./public-api";
 
@@ -183,6 +183,22 @@ describe("public API", () => {
     const body = { version: "x" };
     expect(Object.keys(withNotice(body, Date.parse("2027-01-01")))).toEqual(["notice", "version"]);
     expect(withNotice(body, Date.parse("2027-01-07"))).toBe(body);
+  });
+
+  it("says hello to the app baton only, and only for a few days", () => {
+    const body = { version: "x" },
+      now = Date.parse("2027-01-01"),
+      agent = new RegExp(`^${FROM_BATON.has[0].value}$`);
+    expect(withMessage(body, true, now)).toEqual({ message: BATON_MESSAGE, version: "x" });
+    expect(withMessage(body, false, now)).toBe(body);
+    expect(withMessage(body, true, Date.parse("2027-01-07"))).toBe(body);
+    expect(["baton", "baton/1.2", "Mozilla/5.0", "baton-sdk", "curl/8"].map((a) => agent.test(a))).toEqual([
+      true,
+      true,
+      false,
+      false,
+      false,
+    ]);
   });
 
   it("sends whole copies to GitHub and explains a wrong address", () => {

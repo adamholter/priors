@@ -2,6 +2,7 @@ import { coreVersion } from "./scripts/core-version";
 import type { NextConfig } from "next";
 import { storageHosts } from "./src/lib/avatar";
 import { CORE_COOKIE, HASH_CHARS, HELD, WHOLE } from "./src/lib/core-delta";
+import { BATON_PATH, FROM_BATON } from "./src/lib/api-notice";
 import { CRAWLER_PARAM, FROM_BROWSER, FROM_CRAWLER } from "./src/lib/crawlers";
 
 /** Pages that answer a crawler with a smaller body or an added summary, and every browser alike. */
@@ -60,12 +61,14 @@ const nextConfig: NextConfig = {
       missing: [WHOLE, HELD, "date"].map((key) => ({ type: "query" as const, key })),
       destination: `/api/snapshot?${HELD}=:held`,
     };
+    const baton = { source: "/api/v1/status", ...FROM_BATON, destination: `/api/v1/status/${BATON_PATH}` };
     if (!process.env.VERCEL && process.env.PRIORS_CLOUDFLARE !== "1")
-      return { beforeFiles: [...crawlers, changes], afterFiles: [], fallback: [] };
+      return { beforeFiles: [...crawlers, changes, baton], afterFiles: [], fallback: [] };
     return {
       beforeFiles: [
         ...crawlers,
         changes,
+        baton,
         {
           source: "/intro/:file([a-z0-9-]+\\.png)",
           destination: "https://raw.githubusercontent.com/adamholter/priors/data-live/public/intro/:file",

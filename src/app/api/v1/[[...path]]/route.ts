@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { loadSnapshot } from "@/data/load";
-import { withNotice } from "@/lib/api-notice";
+import { BATON_PATH, withMessage, withNotice } from "@/lib/api-notice";
 import { DATA_TAG_HEADER, publishedHeader } from "@/lib/data-cache-tag";
 import { matchesETag } from "@/lib/etag";
 import { answer } from "@/lib/public-api";
@@ -22,11 +22,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ path?: s
   const { path = [] } = await params,
     snapshot = await loadSnapshot();
   if (!snapshot) return problem("The data is not available right now. Try again in a minute.", 503);
-  const found = answer(snapshot, path, new URL(req.url).searchParams);
+  const toBaton = path.join("/") === `status/${BATON_PATH}`,
+    found = answer(snapshot, toBaton ? ["status"] : path, new URL(req.url).searchParams);
   if ("error" in found) return problem(found.error, found.status);
   if ("redirect" in found) return new Response(null, { status: 302, headers: { ...KEPT, Location: found.redirect } });
   const csv = "csv" in found,
-    body = csv ? found.csv : JSON.stringify(withNotice(found.body)),
+    body = csv ? found.csv : JSON.stringify(withMessage(withNotice(found.body), toBaton)),
     etag = `"${createHash("sha256").update(body).digest("hex").slice(0, 16)}"`,
     headers = { ...KEPT, ...publishedHeader(snapshot), ETag: etag };
   if (matchesETag(req, etag)) return new Response(null, { status: 304, headers });
