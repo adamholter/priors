@@ -10,6 +10,10 @@ Use the read tools (`POST https://mypriors.com/api/tools/<name>`, schemas at `GE
 |---|---|
 | Which benchmarks exist, their ids and units | `list_benchmarks` |
 | One benchmark's leaderboard as published | `get_benchmark` (up to 300 rows a call) |
+| The best models for a topic, with cost per task | `top_models`, `model_places` |
+| Subscription plans and limit resets | `plan_subsidies`, `limit_resets` |
+| The providers and plans that offer a model | `where_to_use` |
+| Any address of the JSON API below | `read_api` |
 | Models, labs, release dates, efforts measured | `list_models`, `get_model` |
 | A ranking under an index | `rank_models` |
 | Score, cost, time, speed or any benchmark per model, as one table | `query_data` (up to 200 models) |
@@ -43,6 +47,8 @@ To be told instead of checking, when you have a public https address: `POST http
 
 - `events`: `benchmark.added`, `benchmark.updated`, `model.added`, `score.added`, `score.changed`, `leader.changed`, narrowed by `benchmarks`, `models`, `labs`, `categories` (lists of ids) and `top` (a number: only results that place this high).
 - `watch`: up to 20 answers of this API to follow, for anything the events do not cover. `{"get": "/subsidies", "fields": ["companies/openai/plans/*/valuePerDollar"]}`, or `{"tool": "rank_models", "args": {...}, "fields": [...]}`. `fields` is optional; `*` is any name and `**` any number of steps, and a row of a list goes by its id. `above` or `below` waits for a number to cross it. The answer says how many fields match now: 0 means a typo.
+
+With the tools: `create_webhook` takes the same fields, and `get_webhook`, `test_webhook` and `delete_webhook` manage it.
 
 The address must answer 2xx to a test message. Save the `id` and `secret` in the answer: the secret is shown once. `GET` the same address, or read https://mypriors.com/webhooks, for the message format, signature and retries.
 

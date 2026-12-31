@@ -27,6 +27,7 @@ import { chartTitle } from "@/lib/metrics";
 import { encodeIndex, encodeIndices, prettyQuery } from "@/lib/url";
 import { THEME_CHOICES, themeById } from "@/lib/page-presets";
 import type { Snapshot } from "@/data/types";
+import { apiTools } from "./api-tools";
 import { INDEX_PARAM, ToolError, applyFailure, convex, publicPage, resolveIndex } from "./index-ref";
 import { loadSnapshot } from "@/data/load";
 import { benchmarkIndex, benchmarkSnapshot, benchmarkView } from "@/lib/benchmark-page";
@@ -37,6 +38,7 @@ import { BLOCK_LIMITS } from "../../convex/benchmarkPageRules";
 export interface ToolEnv {
   token?: string;
   origin: string;
+  /** The caller's, for the limits on making webhooks. */ headers?: Headers;
 }
 export interface Tool {
   name: string;
@@ -44,6 +46,7 @@ export interface Tool {
   inputSchema: Record<string, unknown>;
   /** Needs the owner's agent token (`pri_...`); every other tool is public and read-only. */
   write?: boolean;
+  /** Changes something without the token: a webhook. */ changes?: boolean;
   run: (args: Record<string, unknown>, env: ToolEnv) => Promise<unknown>;
 }
 
@@ -1227,7 +1230,7 @@ const creatorTools: Tool[] = [
   },
 ];
 
-export const TOOLS: Tool[] = [...readTools, ...reusedTools, ...writeTools, ...creatorTools];
+export const TOOLS: Tool[] = [...readTools, ...reusedTools, ...apiTools, ...writeTools, ...creatorTools];
 export const toolByName = (name: string) => TOOLS.find((t) => t.name === name);
 
 /** One entry point for the MCP endpoint and the REST route: runs a tool and reports failures as { error }. */

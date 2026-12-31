@@ -32,7 +32,7 @@ export async function POST(req: Request) {
       { status: 400, headers: CORS },
     );
   }
-  const env = { token: tokenOf(req), origin: new URL(req.url).origin };
+  const env = { token: tokenOf(req), origin: new URL(req.url).origin, headers: req.headers };
   if (Array.isArray(body)) {
     // The optimizers take seconds of CPU each (fit_ranking about 10 to 20 s), so one batch runs at most one of them; the rest are refused.
     let heavy = 0;

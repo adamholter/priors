@@ -251,3 +251,22 @@ export function watched(changes: FieldChange[], watches: Watch[]): FieldChange[]
   const tests = watches.map((w) => ({ w, covers: matcher(w.fields) }));
   return changes.filter((c) => tests.some(({ w, covers }) => crossed(c, w) && covers(c.field)));
 }
+
+const MAX_ROWS = 4000,
+  MAX_EVENT_BYTES = 700_000;
+/** The changes in lists one stored event can hold: Convex keeps a row under a megabyte and a list under 8,192. None is dropped, or one webhook's many changes could hide another's. */
+export function inEvents(fields: FieldChange[]): FieldChange[][] {
+  const bytes = new TextEncoder(),
+    out: FieldChange[][] = [];
+  let room = 0;
+  for (const f of fields) {
+    const size = bytes.encode(JSON.stringify(f)).length + 20;
+    if (size > room || out.at(-1)!.length >= MAX_ROWS) {
+      out.push([]);
+      room = MAX_EVENT_BYTES;
+    }
+    out.at(-1)!.push(f);
+    room -= size;
+  }
+  return out;
+}

@@ -19,6 +19,7 @@ import {
   addressOf,
   diffFields,
   flatten,
+  inEvents,
   matcher,
   MAX_ANSWER_BYTES,
   SENDER_WATCHES,
@@ -64,6 +65,7 @@ const PAGES_AT_ONCE = 8,
   PAGES_PER_WRITE = 100,
   VERSIONS_KEPT = 30,
   ANSWERS_AT_ONCE = 6,
+  BEING_MADE_MS = 15 * 60_000,
   WATCH_AGAIN_MS = 3_600_000;
 
 // ---- what changed
@@ -320,12 +322,10 @@ export const saw = internalMutation({
     published: v.string(),
     text: v.optional(v.string()),
     error: v.optional(v.string()),
-    event: v.optional(
-      v.object({ date: v.string(), version: v.string(), fields: v.array(fieldChange), cut: v.number() }),
-    ),
+    change: v.optional(v.object({ date: v.string(), version: v.string(), events: v.array(v.array(fieldChange)) })),
   },
   returns: v.null(),
-  handler: async (ctx, { key, published, text, error, event }) => {
+  handler: async (ctx, { key, published, text, error, change }) => {
     const at = Date.now(),
       was = await rowOf(ctx, key),
       now = { key, published, checkedAt: at, ...(error && { error }) };
@@ -338,22 +338,16 @@ export const saw = internalMutation({
       if (old) await ctx.db.patch(old._id, { text });
       else await ctx.db.insert("webhookCopies", { watchId, text });
     }
-    if (event) {
-      const eventId = await ctx.db.insert("webhookEvents", { at, ...event, changes: [], watch: key });
-      await ctx.scheduler.runAfter(0, internal.webhooks.fan, { eventId, cursor: null });
+    if (change) {
+      const { events, ...stamp } = change;
+      for (const fields of events) {
+        const eventId = await ctx.db.insert("webhookEvents", { at, ...stamp, fields, changes: [], cut: 0, watch: key });
+        await ctx.scheduler.runAfter(0, internal.webhooks.fan, { eventId, cursor: null });
+      }
     }
     return null;
   },
 });
-
-const MAX_ROWS = 4000;
-/** As many changes as one stored event can hold: Convex keeps a row under a megabyte and a list under 8,192. */
-function fitting(fields: FieldChange[]) {
-  const bytes = new TextEncoder();
-  let room = 700_000;
-  const n = fields.findIndex((f, i) => i >= MAX_ROWS || (room -= bytes.encode(JSON.stringify(f)).length + 20) < 0);
-  return n < 0 ? { fields, cut: 0 } : { fields: fields.slice(0, n), cut: fields.length - n };
-}
 
 /** The changes somebody asked for, so an event is not stored for nobody. With very many patterns, all of them: `send` matches each webhook's own. */
 const asked = (changes: FieldChange[], watches: Watch[]) =>
@@ -398,7 +392,7 @@ export const look = internalAction({
         key,
         published: got.published ?? published,
         ...(old !== got.text && { text: got.text }),
-        ...(changes.length && { event: { date, version, ...fitting(changes) } }),
+        ...(changes.length && { change: { date, version, events: inEvents(changes) } }),
       });
     };
     let next = 0;
@@ -595,7 +589,13 @@ export const reserve = internalMutation({
           error: `You watch ${held.size} addresses, and ${SENDER_WATCHES} is the most in a day. Try again tomorrow.`,
         };
       const known = new Set((await ctx.db.query("webhookWatches").take(ALL_WATCHES + 1)).map((w) => w.key));
-      if (known.size + [...keys].filter((k) => !known.has(k)).length > ALL_WATCHES)
+      // Ones being made at this moment have no row yet.
+      for (const h of await ctx.db
+        .query("webhooks")
+        .withIndex("by_created", (q) => q.gt("createdAt", now - BEING_MADE_MS))
+        .take(DAILY_HOOKS))
+        for (const w of h.watch ?? []) known.add(w.key);
+      if (new Set([...known, ...keys]).size > ALL_WATCHES)
         return { error: "No more new addresses can be watched right now. Try again tomorrow, or use events." };
     }
     const there = await ctx.db

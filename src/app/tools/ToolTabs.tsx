@@ -28,7 +28,7 @@ const parts = (tools: number): Part[] => [
     id: "skill",
     name: "Agent skill",
     icon: IconSparkles,
-    text: "One file you give to Claude Code, Codex or any agent that reads skill files. It teaches the agent how to pull data out of Priors, how to add a benchmark to your page and how to edit the page when you ask. It is short, and fetches the detail for a task only when it needs it.",
+    text: "One file you give to Claude Code, Codex or any agent that reads skill files. It teaches the agent how to pick a model or a plan, how to pull data out of Priors, how to be told when it changes, how to add a benchmark to your page and how to edit the page when you ask. It is short, and fetches the detail for a task only when it needs it.",
     blocks: [{ label: "Raw file", code: `curl -s ${ORIGIN}/skill/SKILL.md` }],
     links: (
       <>
@@ -43,9 +43,9 @@ const parts = (tools: number): Part[] => [
     icon: IconPlugConnected,
     text: (
       <>
-        A hosted server at <code className="mono text-ink break-all">{ORIGIN}/mcp</code> with {tools} tools: rank models
-        under any index, read a benchmark, compare, chart. Nothing to install. Reading is public, and the tools that
-        change your page ask for your agent token.
+        A hosted server at <code className="mono text-ink break-all">{ORIGIN}/mcp</code> with {tools} tools: the best
+        model for a job, any ranking or benchmark, what plans are worth, charts and webhooks. Nothing to install.
+        Reading is public, and the tools that change your page ask for your agent token.
       </>
     ),
     blocks: [{ label: "Claude Code", code: `claude mcp add --transport http priors ${ORIGIN}/mcp` }],

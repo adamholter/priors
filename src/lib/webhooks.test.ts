@@ -3,7 +3,7 @@ import { convexTest } from "convex-test";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { api, internal } from "../../convex/_generated/api";
 import schema from "../../convex/schema";
-import { cleanWatch, diffFields, flatten, matcher, watched } from "../../convex/watchRules";
+import { cleanWatch, diffFields, flatten, inEvents, matcher, watched } from "../../convex/watchRules";
 import { cleanHook, diffBoard, hookUrl, matching, type Change, type Filters } from "../../convex/webhookRules";
 
 const row = (model: string, score: number, rest = {}) => ({ model, name: model.toUpperCase(), score, ...rest });
@@ -373,4 +373,21 @@ it("narrows events to a lab, a category or the top places", () => {
   expect(models({ labs: ["l2"] })).toEqual(["b", "d"]);
   expect(models({ top: 3 })).toEqual(["b", "c"]);
   expect(models({ categories: ["math"] })).toEqual([]);
+});
+
+it("splits a very large change into several events and drops nothing", () => {
+  const change = (i: number, text = "x") => ({ field: `rows/${i}/name`, before: text, after: `${text}y` });
+  const many = Array.from({ length: 9001 }, (_, i) => change(i)),
+    long = Array.from({ length: 30 }, (_, i) => change(i, "é".repeat(20_000)));
+  expect(inEvents([])).toEqual([]);
+  expect(inEvents(many.slice(0, 5))).toHaveLength(1);
+  for (const list of [many, long]) {
+    const events = inEvents(list);
+    expect(events.length).toBeGreaterThan(1);
+    expect(events.flat()).toEqual(list);
+    for (const e of events) {
+      expect(e.length).toBeLessThanOrEqual(4000);
+      expect(Buffer.byteLength(JSON.stringify(e))).toBeLessThan(1_000_000);
+    }
+  }
 });

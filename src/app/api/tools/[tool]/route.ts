@@ -30,7 +30,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ tool: s
       .trim() || undefined;
   // Read before the answer: if a publish lands in between, the answer is newer than it says, never older.
   const published = publishedHeader(await loadSnapshot());
-  const out = await callTool(tool, args, { token, origin: new URL(req.url).origin });
+  const out = await callTool(tool, args, { token, origin: new URL(req.url).origin, headers: req.headers });
   return out.ok
     ? Response.json(out.result, { headers: { ...CORS, ...published } })
     : Response.json({ error: out.error }, { status: out.status, headers: CORS });

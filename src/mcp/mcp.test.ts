@@ -64,7 +64,11 @@ describe("MCP server", () => {
         "set_benchmark_blocks",
       ]),
     );
-    for (const t of tools) expect(t.annotations.readOnlyHint).toBe(!write.includes(t.name));
+    // Webhooks need no sign-in, but making or deleting one changes something.
+    const changes = TOOLS.filter((t) => t.changes).map((t) => t.name);
+    expect(changes).toEqual(expect.arrayContaining(["create_webhook", "test_webhook", "delete_webhook"]));
+    for (const t of tools)
+      expect(t.annotations.readOnlyHint).toBe(!write.includes(t.name) && !changes.includes(t.name));
     // Every tool that ranks under an index takes one.
     for (const n of [
       "rank_models",
@@ -244,5 +248,36 @@ describe("one ranking, explained", () => {
     expect(d.index.weights).toBeTruthy();
     expect(d.settings.rule).toMatch(/measured results covering at least 50%/);
     expect((await ok("rank_models", { index: d, top: 1 })).index.name).toBe(d.index.name);
+  });
+
+  const call = async (name: string, args: object = {}) => {
+    const r = (await rpc("tools/call", { name, arguments: args }))!.result as {
+      isError?: boolean;
+      content: { text: string }[];
+    };
+    return { error: r.isError ? r.content[0].text : null, out: r.isError ? null : JSON.parse(r.content[0].text) };
+  };
+  it("answers which model, which plan, when limits reset and where to run a model", async () => {
+    const top = (await call("top_models", { topic: "legal", top: 3 })).out;
+    expect(top.models).toHaveLength(3);
+    const all = (await call("plan_subsidies")).out;
+    // Only the default plans, without their models: the whole list is too long for a chat.
+    for (const c of all.companies) {
+      expect(c.plans.map((p: { name: string }) => p.name)).toEqual([c.defaultPlan]);
+      expect(c.plans[0]).not.toHaveProperty("models");
+    }
+    const one = (await call("plan_subsidies", { company: "openai" })).out;
+    expect(one.companies.length).toBeGreaterThan(0);
+    expect(one.companies[0].plans[0].models.length).toBeGreaterThan(0);
+    expect((await call("plan_subsidies", { company: "nobody" })).error).toContain("Companies:");
+    expect((await call("limit_resets", { lab: "nobody" })).error).toContain("anthropic");
+    expect((await call("where_to_use", { model: top.models[0].id })).out.modelId).toBe(top.models[0].id);
+  });
+  it("reads any address of the API, and says so when an answer is too long", async () => {
+    expect((await call("read_api", { path: "/status" })).out).toHaveProperty("version");
+    expect((await call("read_api", { path: "https://mypriors.com/api/v1/status" })).out).toHaveProperty("version");
+    expect((await call("read_api", { path: "/benchmarks" })).error).toContain("too long");
+    expect((await call("read_api", { path: "/webhooks" })).error).toContain("create_webhook");
+    expect((await call("read_api", { path: "/nothing" })).error).toBeTruthy();
   });
 });

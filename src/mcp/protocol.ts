@@ -1,8 +1,9 @@
+import { API_URL } from "@/lib/public-api";
 import { TOOLS, callTool, type ToolEnv } from "./tools";
 
 export const PROTOCOL_VERSION = "2025-03-26";
 const SUPPORTED = ["2025-06-18", "2025-03-26", "2024-11-05"];
-export const SERVER_INFO = { name: "priors", title: "Priors", version: "1.0.0" };
+export const SERVER_INFO = { name: "priors", title: "Priors", version: "1.1.0" };
 const INSTRUCTIONS = `Priors (mypriors.com) ranks AI models by an index: a weighted mix of public benchmarks. The ranked unit is a model at one reasoning effort ("GPT-6 Sol max"). Benchmark values are scraped from their publishers about every 15 minutes and used as published: never estimate or invent a value.
 
 How a ranking is made (state these when you report one):
@@ -16,12 +17,17 @@ How a ranking is made (state these when you report one):
 So a model missing from a ranking is not missing from the data. rank_models lists the near misses in \`excluded\`; get_model's \`status\` says why one model is not ranked. Check before saying a model is absent.
 
 Which tool:
-- Leaderboard, best model: rank_models.
+- Anything you have not done with Priors before: guide, with its topic. It is the same as the Priors agent skill.
+- Which model for a kind of work (finance, legal, coding): top_models, then model_places for the benchmarks behind it.
+- Leaderboard under an index, best model overall: rank_models.
 - Best value, cost / time / speed vs score, Pareto: pareto_frontier. Show its \`image\` and list \`frontier\`.
 - Why a model ranks where it does: get_model, explain_model, compare_models.
 - One benchmark's own results (no index): get_benchmark.
+- Which subscription to buy, what a plan is worth: plan_subsidies. Limit resets: limit_resets. Where to run a model, and its API prices: where_to_use.
 - Any other chart: make_chart, then show its \`image\` URL (a PNG) and \`link\`.
 - Numbers for a table: query_data.
+- The public JSON API (free, no key, ${API_URL}): read_api. Give its addresses to a user who wants the data in their own code.
+- Being told when something changes: create_webhook. When a user checks Priors on a schedule, suggest this instead.
 - Building or tuning a mix: search_benchmarks, try_mix, solve_edit, fit_ranking; share it with index_link.
 
 When answering, name the index and the snapshot date, say which settings shaped the result (strictness, the release cutoff, models left out and why), and give the user the mypriors.com link or image. Tools that change a page need the owner's agent token (priors login <token>; mint it on the page under Edit page, Agent access).`;
@@ -70,7 +76,7 @@ export async function handle(msg: Req, env: ToolEnv): Promise<Reply | null> {
             name: t.name,
             description: t.write ? `${t.description} Needs your agent token.` : t.description,
             inputSchema: t.inputSchema,
-            annotations: { readOnlyHint: !t.write, openWorldHint: false },
+            annotations: { readOnlyHint: !t.write && !t.changes, openWorldHint: false },
           })),
         },
       };

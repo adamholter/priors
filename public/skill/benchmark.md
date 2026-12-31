@@ -31,7 +31,7 @@ Goal: a complete, honest dataset for one benchmark, imported with `import_benchm
    }
    ```
    - `unit`: `percent`, `score`, `elo`, `usd`, `seconds` or `count`.
-   - `category`: `coding`, `agentic`, `reasoning`, `knowledge`, `math`, `long-context`, `instruction`, `creative`, `safety`, `economics`, `composite` or `other`.
+   - `category`: `coding`, `agentic`, `professional`, `science`, `math`, `reasoning`, `games`, `knowledge`, `vision`, `long-context`, `creative`, `behavior`, `safety`, `multilingual`, `preference`, `composite`, `speed`, `cost`, `reliability` or `other`.
    - `id`: a lowercase slug. Importing the same id again replaces the old data.
 5. **Import** it with `import_benchmark`. The reply gives the accepted row count. Tell the user which model labels were not recognized.
 6. **Put it in an index** when asked: `upsert_index` with the benchmark id added to that index's `weights` (send the whole `weights` object, since it is replaced as one).

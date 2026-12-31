@@ -17,9 +17,17 @@ An index is one ranking: benchmark weights plus rules. A page with several shows
 | `rankingVariants` | `best` (one row per model) or `all` (every effort) |
 | `paretoVariants` | `all` (default) or `best`, for the cost chart only |
 | `excludeModels` | Model ids hidden from this index. Hide models this way, never by storing a list of the ones to show, so new models still appear |
+| `onlyModels` | Rank only these model ids. New models will not appear, so use it only for a fixed list |
+| `labs` | Only these labs |
+| `releasedAfter` | Only models released since this date (`YYYY-MM-DD`). `""` for all; left out, the last six months |
+| `costBasis` | `subscription` (default) prices a task on the lab's own plan, `api` at API prices |
+| `subscriptionPlans` | Lab id to plan name, to price that lab on one plan |
+| `planResets` | `true` counts the last 30 days' limit resets as extra usage. Off by default |
+| `freeTiers` | Left out: generous free tiers count as free. `"limited"` adds rate-limited ones, `false` counts none |
+| `scoring` | Left out: a weighted average. `irt` or `eci` fit a curve per benchmark, explained at https://mypriors.com/methods/scoring |
 | `variants`, `cutoff`, `optional` | Legacy. Keep them as they are |
 
-Other fields (`efforts`, `releasedAfter`, `costSource`, `costBasis`, `timeSource`, `highlight`, `labs`) are described in the `upsert_index` tool and in `docs/data.md` of https://github.com/adamholter/priors.
+Other fields (`efforts`, `rankingEfforts`, `speedTiers`, `costSource`, `timeSource`, `highlight`) are described in the `upsert_index` tool and in `docs/data.md` of https://github.com/adamholter/priors.
 
 ## Text and links
 
