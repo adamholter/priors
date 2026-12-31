@@ -1087,13 +1087,23 @@ async function fetchDecrypt(m: Manifest): Promise<{ json: Json; text: string }> 
         headers: { "user-agent": UA, accept: "*/*" },
       });
       if (!res.ok) throw new Error(`${res.status} ${m.path}`);
-      const content = unseal(Buffer.from(await res.arrayBuffer()), m.key);
+      const body = Buffer.from(await res.arrayBuffer());
+      let content: Buffer;
+      try {
+        content = unseal(body, m.key);
+      } catch (e) {
+        // The whole file came and the key does not open it: the site sealed it again after the page that named this key
+        // was rendered. The same key will not open it on another try, so this fails at once (it used to wait 4.2 s on
+        // three tries); the job then reads the source again from the site, with pages that name the new key.
+        throw Object.assign(e instanceof Error ? e : new Error(String(e)), { staleKey: true });
+      }
       // Compared by what it holds from now on: each render seals it again under a new key (sealed.ts).
       markSealed(ORIGIN + m.path, content);
       const text = content.toString("utf8");
       return { json: JSON.parse(text), text };
     } catch (e) {
       last = e;
+      if ((e as { staleKey?: boolean }).staleKey) break;
       await new Promise((r) => setTimeout(r, 700 * (i + 1)));
     }
   }
