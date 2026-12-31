@@ -271,7 +271,9 @@ it("follows any answer, and sends only the fields asked for", async () => {
   site.answers[at] = top(["c", 3], ["a", 0.5], ["b", 5]);
   await read(t);
   await read(t);
-  expect(posts.map((p) => [p.url, p.body.type, p.body.changes])).toEqual([
+  // Which webhook is sent first is not promised.
+  const sent = posts.map((p) => [p.url, p.body.type, p.body.changes]).sort((x, y) => (x[0] < y[0] ? -1 : 1));
+  expect(sent).toEqual([
     [cheap.url, "watch.changed", [{ field: "models/a/costUsd", before: 2, after: 0.5 }]],
     [
       order.url,
