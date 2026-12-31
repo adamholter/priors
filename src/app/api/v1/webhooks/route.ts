@@ -2,6 +2,7 @@ import { api } from "../../../../../convex/_generated/api";
 import { cleanHook } from "../../../../../convex/webhookRules";
 import { loadSnapshot } from "@/data/load";
 import { senderAddress } from "@/lib/extension-feedback";
+import { networkOf } from "@/lib/network-of";
 import { publicApi } from "@/lib/public-api";
 import { backend, closed, HOW, say, WEBHOOKS_URL } from "@/lib/webhook-api";
 
@@ -14,7 +15,8 @@ export const GET = () => say(HOW);
 export async function POST(req: Request) {
   const convex = backend(),
     secret = process.env.AGENT_SERVER_SECRET,
-    sender = senderAddress(req.headers, !!process.env.PRIORS_CLOUDFLARE) ?? (process.env.VERCEL ? null : "local");
+    sender =
+      networkOf(senderAddress(req.headers, !!process.env.PRIORS_CLOUDFLARE)) ?? (process.env.VERCEL ? null : "local");
   if (!convex || !secret || !sender) return closed();
   const text = await req.text();
   if (text.length > MAX_BODY) return say({ error: "That is too long." }, 400);

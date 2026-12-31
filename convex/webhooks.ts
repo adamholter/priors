@@ -248,6 +248,8 @@ async function post(url: string, secret: string, body: { id: string }): Promise<
     clearTimeout(timer);
   }
 }
+/** A removed webhook: its row stays a day, so making and removing them in a loop still meets the daily limits. `sweep` then deletes it. */
+const gone = () => ({ status: "failed" as const, last: { at: Date.now(), ok: false, status: 410 } });
 const taken = (status: number) => status >= 200 && status < 300;
 
 export const send = internalAction({
@@ -273,7 +275,7 @@ export const sent = internalMutation({
     const hook = await ctx.db.get(hookId);
     if (!hook) return null;
     if (status === 410) {
-      await ctx.db.delete(hookId);
+      await ctx.db.patch(hookId, gone());
       return null;
     }
     const at = Date.now(),
@@ -338,8 +340,9 @@ export const reserve = internalMutation({
     const there = await ctx.db
       .query("webhooks")
       .withIndex("by_host", (q) => q.eq("host", hook.host))
-      .take(HOST_CAP);
-    if (there.length >= HOST_CAP) return { error: `${hook.host} has the most webhooks one host may have.` };
+      .take(HOST_CAP + DAILY_HOOKS * 2);
+    if (there.filter((h) => h.status !== "failed").length >= HOST_CAP)
+      return { error: `${hook.host} has the most webhooks one host may have.` };
     const day = await ctx.db
       .query("webhooks")
       .withIndex("by_created", (q) => q.gt("createdAt", since))
@@ -420,7 +423,7 @@ export const remove = mutation({
   returns: v.boolean(),
   handler: async (ctx, { id, secret }) => {
     const hook = await owned(ctx, id, secret);
-    if (hook) await ctx.db.delete(hook._id);
+    if (hook) await ctx.db.patch(hook._id, gone());
     return !!hook;
   },
 });
@@ -450,7 +453,7 @@ export const test = action({
   },
 });
 
-/** Drops addresses that never took a test message (a day on), webhooks paused for 60 days, and events nobody is still being told about. */
+/** Drops removed webhooks and addresses that never took a test message (a day on), webhooks paused for 60 days, and events nobody is still being told about. */
 export const sweep = internalMutation({
   args: {},
   returns: v.null(),

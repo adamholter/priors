@@ -1,11 +1,11 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
-import { isIP } from "node:net";
 import { ConvexHttpClient } from "convex/browser";
 import { NextRequest, NextResponse } from "next/server";
 import { api } from "../../../../convex/_generated/api";
 import { loadSnapshot } from "@/data/load";
 import { FOCUS_IDS } from "@/data/types";
 import { senderAddress } from "@/lib/extension-feedback";
+import { networkOf } from "@/lib/network-of";
 
 const COOKIE = "__Host-priors-rank",
   DAY = 86_400_000,
@@ -25,17 +25,6 @@ function validTicket(ticket: string, secret: string, now: number) {
     age < DAY &&
     timingSafeEqual(Buffer.from(mac), Buffer.from(digest(secret, "ticket", issued + "." + nonce)))
   );
-}
-
-/** IPv6 devices can change addresses within a /64. Normalize compressed forms before taking that prefix. */
-function networkOf(ip: string | null): string | null {
-  if (!ip) return null;
-  if (isIP(ip) === 4) return ip;
-  if (isIP(ip) !== 6) return null;
-  const [start, end] = new URL(`http://[${ip}]`).hostname.slice(1, -1).split("::");
-  const left = start ? start.split(":") : [],
-    right = end ? end.split(":") : [];
-  return [...left, ...Array(8 - left.length - right.length).fill("0"), ...right].slice(0, 4).join(":");
 }
 
 async function readFit(request: NextRequest) {

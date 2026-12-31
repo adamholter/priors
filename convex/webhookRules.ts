@@ -56,7 +56,10 @@ export const MAX_FILTER_IDS = 200,
 /** The waits before each new try of a message nobody took. */
 export const RETRY_MS = [60_000, 600_000, 3_600_000, 6 * 3_600_000, 24 * 3_600_000];
 
-/** An address a message may go to: https on its usual port, a public domain name, and not this site. */
+/**
+ * An address a message may go to: https on its usual port, a public domain name, and not this site. A public name can still point at a
+ * private address, but messages leave from Convex's servers, which share no network with anything of ours.
+ */
 export function hookUrl(raw: unknown): URL | null {
   if (typeof raw !== "string" || !raw || raw.length > MAX_HOOK_URL || !URL.canParse(raw)) return null;
   const url = new URL(raw),

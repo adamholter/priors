@@ -242,7 +242,7 @@ export const webhook = v.object({
   events: v.array(webhookEvent),
   benchmarks: v.optional(v.array(v.string())),
   models: v.optional(v.array(v.string())),
-  /** `failed`: its address never took the first test message. */
+  /** `failed`: its address never took the first test message, or it was removed. Nobody can see it, and it goes after a day. */
   status: v.union(v.literal("active"), v.literal("paused"), v.literal("failed")),
   createdAt: v.number(),
   testedAt: v.optional(v.number()),

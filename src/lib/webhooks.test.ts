@@ -173,6 +173,20 @@ it("needs a taken test message to start, and the secret to manage", async () => 
   expect(await t.mutation(api.webhooks.remove, wrong)).toBe(false);
   expect(await t.query(api.webhooks.get, { id, secret })).not.toHaveProperty("secret");
   expect(await t.mutation(api.webhooks.remove, { id, secret })).toBe(true);
+  expect(await t.query(api.webhooks.get, { id, secret })).toBeNull();
+  expect(await t.mutation(api.webhooks.remove, { id, secret })).toBe(false);
+});
+
+it("counts removed webhooks against the daily limit", async () => {
+  const t = database();
+  for (let i = 0; i < 30; i++) {
+    const { id, secret } = await make(t);
+    await t.mutation(api.webhooks.remove, { id, secret });
+  }
+  await expect(make(t)).rejects.toThrow("Too many new webhooks");
+  vi.setSystemTime(Date.now() + 2 * 86_400_000);
+  await t.mutation(internal.webhooks.sweep, {});
+  await make(t);
 });
 
 it("only takes public https addresses", () => {
