@@ -224,3 +224,41 @@ export type BenchmarkBlock = Infer<typeof benchmarkBlock>;
 /** A link under a benchmark's title, added by its creator. */
 export const benchmarkLink = v.object({ label: v.string(), url: v.string() });
 export type BenchmarkLink = Infer<typeof benchmarkLink>;
+
+/** Webhooks (`webhooks.ts`): what one may be told about, and one thing that changed. The meanings are in `webhookRules.ts`. */
+export const webhookEvent = v.union(
+  v.literal("benchmark.added"),
+  v.literal("model.added"),
+  v.literal("leader.changed"),
+  v.literal("benchmark.updated"),
+  v.literal("score.added"),
+  v.literal("score.changed"),
+);
+export const webhook = v.object({
+  url: v.string(),
+  host: v.string(),
+  /** Signs each message and is the key to manage the webhook, so it is stored as it is. */ secret: v.string(),
+  /** A hash of the address that made it, for the limits. */ sender: v.string(),
+  events: v.array(webhookEvent),
+  benchmarks: v.optional(v.array(v.string())),
+  models: v.optional(v.array(v.string())),
+  /** `failed`: its address never took the first test message. */
+  status: v.union(v.literal("active"), v.literal("paused"), v.literal("failed")),
+  createdAt: v.number(),
+  testedAt: v.optional(v.number()),
+  last: v.optional(v.object({ at: v.number(), ok: v.boolean(), status: v.number() })),
+  failingSince: v.optional(v.number()),
+});
+export const webhookChange = v.object({
+  event: webhookEvent,
+  benchmark: v.optional(v.string()),
+  benchmarkName: v.optional(v.string()),
+  version: v.optional(v.string()),
+  model: v.optional(v.string()),
+  modelName: v.optional(v.string()),
+  effort: v.optional(v.string()),
+  harness: v.optional(v.string()),
+  score: v.optional(v.number()),
+  previousScore: v.optional(v.number()),
+  previousModel: v.optional(v.string()),
+});

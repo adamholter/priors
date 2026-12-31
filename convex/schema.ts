@@ -1,6 +1,16 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { benchmarkBlock, benchmarkLink, indexConfig, profileTheme, request, requestFile, section } from "./validators";
+import {
+  benchmarkBlock,
+  benchmarkLink,
+  indexConfig,
+  profileTheme,
+  request,
+  requestFile,
+  section,
+  webhook,
+  webhookChange,
+} from "./validators";
 
 export default defineSchema({
   profiles: defineTable({
@@ -130,4 +140,33 @@ export default defineSchema({
     .index("by_request", ["requestId"])
     .index("by_created", ["createdAt"])
     .index("by_client", ["client", "createdAt"]),
+
+  /** Addresses that get a POST when the data changes (webhooks.ts). */
+  webhooks: defineTable(webhook)
+    .index("by_status", ["status"])
+    .index("by_sender", ["sender"])
+    .index("by_host", ["host"])
+    .index("by_created", ["createdAt"]),
+  /** What each publish changed, kept a week. `cut`: changes past the most one event holds. */
+  webhookEvents: defineTable({
+    at: v.number(),
+    date: v.string(),
+    version: v.string(),
+    changes: v.array(webhookChange),
+    cut: v.number(),
+  }).index("by_at", ["at"]),
+  /** One row: the API versions already handled, each benchmark's version, and every model seen. `ready` once a first full copy is in. */
+  webhookState: defineTable({
+    ready: v.boolean(),
+    versions: v.array(v.string()),
+    boards: v.array(v.object({ id: v.string(), version: v.string() })),
+    models: v.array(v.string()),
+    checkedAt: v.number(),
+  }),
+  /** The last score seen for each entry (`k`: model, effort, harness) of each benchmark. */
+  webhookBoards: defineTable({
+    benchmarkId: v.string(),
+    leader: v.optional(v.string()),
+    scores: v.array(v.object({ k: v.string(), s: v.number() })),
+  }).index("by_benchmark", ["benchmarkId"]),
 });

@@ -19,6 +19,7 @@ interface Part {
   text: ReactNode;
   /** The addresses under `/api/v1`, with what each returns. */ list?: [string, string][];
   /** What `/top` and `/places` take. */ params?: [string, string][];
+  /** What a webhook can be told about. */ events?: [string, string][];
   note?: string;
   blocks?: { label: string; code: string }[];
   links: ReactNode;
@@ -89,7 +90,8 @@ const parts = (tools: number): Part[] => [
         Every benchmark, model and published score as JSON. No key and no sign-in. If you scrape these pages, read this
         instead: ask for <code className="mono text-ink">/status</code> first, and when its{" "}
         <code className="mono text-ink">version</code> has changed, fetch only the benchmarks or models whose own{" "}
-        <code className="mono text-ink">version</code> changed. Scores update through the day.
+        <code className="mono text-ink">version</code> changed. Scores update through the day, and a webhook can tell
+        you when.
       </>
     ),
     list: [
@@ -102,6 +104,7 @@ const parts = (tools: number): Part[] => [
       ["/models/{id}", "One model's scores on every benchmark"],
       ["/dataset", "The whole dataset, gzipped"],
       ["/dataset?date=2026-11-01", "The same as it was on a past day"],
+      ["/webhooks", "Get a message when something changes, instead of checking"],
     ],
     params: [
       ["topic", "finance, legal, medical, coding, math, science or any other category, or a word to search for"],
@@ -113,6 +116,14 @@ const parts = (tools: number): Part[] => [
       ["sort", "cost, planCost or speed, to reorder the top models"],
       ["format=csv", "CSV instead of JSON"],
     ],
+    events: [
+      ["benchmark.added", "A new benchmark"],
+      ["benchmark.updated", "Anything on a benchmark changed, with its new version and address"],
+      ["model.added", "A new model"],
+      ["score.added", "A model got a score on a benchmark"],
+      ["score.changed", "A score changed, with the old one"],
+      ["leader.changed", "Another model is first on a benchmark"],
+    ],
     blocks: [
       {
         label: "Pick a model",
@@ -122,11 +133,16 @@ const parts = (tools: number): Part[] => [
         label: "Read the scores",
         code: `curl -s ${ORIGIN}/api/v1/status\ncurl -s ${ORIGIN}/api/v1/benchmarks/terminal-bench-4\ncurl -sL ${ORIGIN}/api/v1/dataset | gunzip > priors.json`,
       },
+      {
+        label: "Get a message when a benchmark has a new leader",
+        code: `curl -s ${ORIGIN}/api/v1/webhooks -d '{\n  "url": "https://your-server.com/priors",\n  "events": ["leader.changed", "benchmark.added"]\n}'\n\n# Send a test, or remove it\ncurl -s -X POST ${ORIGIN}/api/v1/webhooks/ID/test -H "Authorization: Bearer SECRET"\ncurl -s -X DELETE ${ORIGIN}/api/v1/webhooks/ID -H "Authorization: Bearer SECRET"`,
+      },
     ],
     note: "Up to 3,000 requests per 10 minutes. Credit Priors and the benchmark's own publisher. The scores are theirs, and some limit reuse.",
     links: (
       <>
         <a href={`${ORIGIN}/api/v1`}>Open the API</a>
+        <a href={`${ORIGIN}/api/v1/webhooks`}>Webhook format and retries</a>
         <Link href="/cli#rest">Rank models over HTTP</Link>
       </>
     ),
@@ -249,6 +265,24 @@ export function ToolTabs({ tools }: { tools: number }) {
               </p>
               <dl className="tools-api">
                 {p.params.map(([name, what]) => (
+                  <div key={name}>
+                    <dt>{name}</dt>
+                    <dd>{what}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
+          )}
+          {p.events && (
+            <>
+              <p>
+                <code className="mono text-ink">/webhooks</code> sends one signed POST per publish, within a few
+                minutes, with the changes you ask for. Leave out <code className="mono text-ink">events</code> for all
+                of these, and add <code className="mono text-ink">benchmarks</code> or{" "}
+                <code className="mono text-ink">models</code>, a list of ids, for only those.
+              </p>
+              <dl className="tools-api">
+                {p.events.map(([name, what]) => (
                   <div key={name}>
                     <dt>{name}</dt>
                     <dd>{what}</dd>

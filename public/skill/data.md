@@ -38,6 +38,8 @@ Tools that take `index` rank under the default General index unless you pass one
 
 To keep a copy current, read `/status` and stop if `version` has not changed. Otherwise read the list and fetch only the items whose own `version` changed.
 
+To be told instead of checking, when you have a public https address: `POST https://mypriors.com/api/v1/webhooks` with `{"url": "https://..."}`, and optionally `events` (`benchmark.added`, `benchmark.updated`, `model.added`, `score.added`, `score.changed`, `leader.changed`), `benchmarks` and `models` (lists of ids). The address must answer 2xx to a test message. Save the `id` and `secret` in the answer: the secret is shown once. `GET` the same address for the message format, signature and retries.
+
 ## The whole dataset
 
 - Latest, gzipped JSON, rebuilt every 15 minutes: `https://raw.githubusercontent.com/adamholter/priors/data-live/data/snapshots/latest.json.gz`

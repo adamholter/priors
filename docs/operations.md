@@ -59,6 +59,8 @@ Over the limit the answer is a plain-text 429 with no `Retry-After`. The site's 
 
 See or change them with `npx vercel@latest firewall rules list --project priors`, and who was blocked with `npx vercel@latest firewall traffic list --project priors`. The number is also written in `src/lib/public-api.ts`, `src/app/tools/ToolTabs.tsx` and `public/llms.txt`.
 
+Making a webhook has its own limits in `convex/webhookRules.ts`: 20 active and 30 new a day per IP address, 200 per host, 500 new a day in all. To see how they are doing: `npx convex data webhooks --prod` (it prints secrets, so keep the output to yourself) or the function logs for `webhooks:check` and `webhooks:send`. `WEBHOOKS_OFF=1` in a deployment's environment stops the check; the dev deployment has it set.
+
 ## Cloudflare Workers migration
 
 Production is still served by Vercel, but the domain's DNS has moved to Cloudflare: account `b38802397093b6d21eff2ac4c5159edd`, zone `mypriors.com` on the Free website plan, nameservers `dolly.ns.cloudflare.com` and `mike.ns.cloudflare.com`. All 12 records were copied from Porkbun and are DNS only, so traffic still goes straight to Vercel (A apex `76.76.21.21`, CNAME `www` `cname.vercel-dns.com`, Clerk, mail).
