@@ -135,7 +135,7 @@ const parts = (tools: number): Part[] => [
       },
       {
         label: "Get a message when a benchmark has a new leader",
-        code: `curl -s ${ORIGIN}/api/v1/webhooks -d '{\n  "url": "https://your-server.com/priors",\n  "events": ["leader.changed", "benchmark.added"]\n}'\n\n# Send a test, or remove it\ncurl -s -X POST ${ORIGIN}/api/v1/webhooks/ID/test -H "Authorization: Bearer SECRET"\ncurl -s -X DELETE ${ORIGIN}/api/v1/webhooks/ID -H "Authorization: Bearer SECRET"`,
+        code: `curl -s ${ORIGIN}/api/v1/webhooks -d '{\n  "url": "https://your-server.com/priors",\n  "events": ["leader.changed", "benchmark.added"]\n}'\n\n# Send a test, or remove it\ncurl -s -X POST ${ORIGIN}/api/v1/webhooks/ID/test \\\n  -H "Authorization: Bearer SECRET"\ncurl -s -X DELETE ${ORIGIN}/api/v1/webhooks/ID \\\n  -H "Authorization: Bearer SECRET"`,
       },
     ],
     note: "Up to 3,000 requests per 10 minutes. Credit Priors and the benchmark's own publisher. The scores are theirs, and some limit reuse.",
