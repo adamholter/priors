@@ -1,5 +1,5 @@
 import type { AppliedSpeedTier, RankedVariant } from "@/engine";
-import { subscriptionPrices, type SubscriptionPrice } from "./subscription";
+import { currentPlanName, subscriptionPrices, type SubscriptionPrice } from "./subscription";
 import type { Snapshot, SpeedTierId, SpeedTierPlanRate, SpeedTierRate } from "./types";
 
 /**
@@ -11,8 +11,9 @@ import type { Snapshot, SpeedTierId, SpeedTierPlanRate, SpeedTierRate } from "./
  * Cost per task follows the price, since a tier spends the same tokens. Speed is measured on one effort and applied to
  * all: a model's output speed barely moves with effort. Time per task is tokens over speed, so it divides by the same ratio.
  *
- * Billing, on subscription pricing: a tier a plan covers spends the allowance at its usage rate, on the only plan that has
- * it if there is one (Ultrafast, Pro 500). Any other tier costs what the API charges whatever plan you hold (Flex, Opus Fast).
+ * Billing, on subscription pricing: a tier a plan covers spends the allowance at that model's usage rate, on the row's own plan
+ * if it has the tier, else on the smallest plan that does (Ultrafast: Pro $200 for GPT-6.2 Sol, Pro $500 for the rest). Any other
+ * tier costs what the API charges whatever plan you hold (Flex, Opus Fast, Fast on a model OpenAI's plans no longer carry).
  */
 export type SpeedTierChoice = "standard" | SpeedTierId;
 export const SPEED_TIERS: { id: SpeedTierChoice; name: string }[] = [
@@ -46,8 +47,16 @@ export interface SpeedTierOptions {
   chart: "cost" | "speed";
 }
 
-function planRateOf(snapshot: Snapshot, labId: string, tier: SpeedTierId): SpeedTierPlanRate | undefined {
-  return snapshot.speedTiers?.planRates.find((p) => p.labId === labId && p.tier === tier);
+/** A model's own rate, or its lab's in a snapshot from before rates were per model. */
+function planRateOf(
+  snapshot: Snapshot,
+  labId: string,
+  modelId: string,
+  tier: SpeedTierId,
+): SpeedTierPlanRate | undefined {
+  return snapshot.speedTiers?.planRates.find(
+    (p) => p.labId === labId && p.tier === tier && (!p.modelId || p.modelId === modelId),
+  );
 }
 
 /** A tier's cost, on the basis the row was priced at. Undefined when the row has no cost to scale, or is on a free plan with no API cost to work from. */
@@ -66,14 +75,17 @@ function tierCost(
     };
   if (!(plan.ratio > 0)) return undefined;
   const api = r.costUsd / plan.ratio;
-  const share = planRate && (planRate.plan ? planShare(planRate.plan) : plan.ratio);
+  const needs = planRate?.plan,
+    own = [needs, ...(planRate?.higherPlans ?? [])].some((p) => p && currentPlanName(p) === currentPlanName(plan.plan)),
+    planName = needs && !own ? needs : plan.plan;
+  const share = planRate && (needs && !own ? planShare(needs) : plan.ratio);
   if (planRate && share)
     return {
       usd: api * share * planRate.usageMultiple,
-      plan: { ...plan, plan: planRate.plan ?? plan.plan, ratio: (share * planRate.usageMultiple) / rate.priceMultiple },
-      source: `${r.costSource ?? ""} · ${TIER_NAME[rate.tier]}, ${planRate.usageMultiple}x usage on ${planRate.plan ?? plan.plan}`,
+      plan: { ...plan, plan: planName, ratio: (share * planRate.usageMultiple) / rate.priceMultiple },
+      source: `${r.costSource ?? ""} · ${TIER_NAME[rate.tier]}, ${planRate.usageMultiple}x usage on ${planName}`,
       usageMultiple: planRate.usageMultiple,
-      planName: planRate.plan ?? plan.plan,
+      planName,
     };
   return {
     usd: api * rate.priceMultiple,
@@ -118,7 +130,7 @@ export function withSpeedTiers(
     const rows: RankedVariant[] = [];
     for (const rate of rates.get(r.model.id) ?? []) {
       if (chart === "speed" && !rate.speedMultiple) continue;
-      const planRate = planRateOf(snapshot, r.model.labId, rate.tier),
+      const planRate = planRateOf(snapshot, r.model.labId, r.model.id, rate.tier),
         cost = tierCost(r, rate, planRate, (plan) => share(r, plan));
       if (r.costPlan && !cost) continue;
       const modelId = `${r.model.id}${SEP}${rate.tier}`;
@@ -156,25 +168,54 @@ export function withSpeedTiers(
 }
 
 const times = (n: number) => `${parseFloat(n.toFixed(2))}x`;
+const listed = (names: string[]) =>
+  names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : (names[0] ?? "");
+/** "2x" when every model has one rate, else "2x for GPT-6.2 Sol, 2.5x for GPT-6 Sol and GPT-6 Luna". */
+function ratesText(rates: { name: string; multiple: number }[], named = false, unit = ""): string {
+  const byRate = new Map<number, Set<string>>();
+  for (const r of rates) byRate.set(r.multiple, (byRate.get(r.multiple) ?? new Set()).add(r.name));
+  return [...byRate]
+    .sort((a, b) => a[0] - b[0])
+    .map(([n, names]) => `${times(n)}${unit}${byRate.size > 1 || named ? ` for ${listed([...names])}` : ""}`)
+    .join(", ");
+}
 
 /** One line per tier for chart settings: what it costs against standard, and how each lab bills it. */
 export function speedTierRows(snapshot: Snapshot): { tier: SpeedTierId; name: string; text: string }[] {
   const data = snapshot.speedTiers;
   if (!data) return [];
-  const labOf = new Map(snapshot.models.map((m) => [m.id, m.labId])),
+  const modelOf = new Map(snapshot.models.map((m) => [m.id, m])),
     labName = new Map(snapshot.labs.map((l) => [l.id, l.name]));
   return TIER_IDS.flatMap((tier) => {
-    const byLab = new Map<string, number[]>();
+    const byLab = new Map<string, SpeedTierRate[]>();
     for (const r of data.rates)
       if (r.tier === tier) {
-        const lab = labOf.get(r.modelId);
-        if (lab) (byLab.get(lab) ?? byLab.set(lab, []).get(lab)!).push(r.priceMultiple);
+        const lab = modelOf.get(r.modelId)?.labId;
+        if (lab) (byLab.get(lab) ?? byLab.set(lab, []).get(lab)!).push(r);
       }
     if (!byLab.size) return [];
-    const parts = [...byLab].map(([lab, prices]) => {
-      const price = [...prices].sort((a, b) => a - b)[prices.length >> 1],
-        plan = planRateOf(snapshot, lab, tier);
-      return `${byLab.size > 1 ? `${labName.get(lab) ?? lab}: ` : ""}${times(price)} API price${plan ? `, or ${times(plan.usageMultiple)} usage on ${plan.plan ?? "a plan"}` : ", billed at API rates"}`;
+    const parts = [...byLab].map(([lab, rates]) => {
+      const prices = rates.map((r) => r.priceMultiple).sort((a, b) => a - b),
+        low = prices[0],
+        high = prices[prices.length - 1];
+      // Newest first, one group per smallest plan that has the tier.
+      const byPlan = new Map<string, { name: string; multiple: number }[]>();
+      let covered = 0;
+      for (const r of [...rates].reverse()) {
+        const plan = planRateOf(snapshot, lab, r.modelId, tier);
+        if (!plan) continue;
+        covered++;
+        const key = plan.plan ? `${plan.plan}${plan.higherPlans?.length ? " and up" : ""}` : "a plan";
+        (byPlan.get(key) ?? byPlan.set(key, []).get(key)!).push({
+          name: modelOf.get(r.modelId)!.name,
+          multiple: plan.usageMultiple,
+        });
+      }
+      const named = byPlan.size > 1 || covered < rates.length;
+      const billing = covered
+        ? `, or on ${[...byPlan].map(([plan, models]) => `${plan} ${ratesText(models, named, " usage")}`).join("; on ")}${covered < rates.length ? "; other models are billed at API rates" : ""}`
+        : ", billed at API rates";
+      return `${byLab.size > 1 ? `${labName.get(lab) ?? lab}: ` : ""}${low === high ? times(low) : `${times(low)} to ${times(high)}`} API price${billing}`;
     });
     return [{ tier, name: TIER_NAME[tier], text: `${parts.join(". ")}.` }];
   });
@@ -199,11 +240,20 @@ export function speedTierLegend(rows: RankedVariant[], chart: "cost" | "speed"):
     return `Speed tiers are scaled by the speed ${sources.join(" or ")} measured for each tier on one effort, applied to every effort.`;
   }
   const notes: string[] = [];
-  const planned = new Map(tiers.filter((t) => t.usageMultiple).map((t) => [t.id, t]));
-  for (const t of planned.values())
-    notes.push(
-      `${t.name} spends ${t.id === "ultrafast" && t.plan ? `${t.plan}'s` : "the plan's"} allowance at ${times(t.usageMultiple!)}.`,
-    );
+  for (const id of TIER_IDS) {
+    const byPlan = new Map<string, { name: string; multiple: number }[]>();
+    for (const r of rows) {
+      const t = r.speedTier;
+      if (t?.id !== id || !t.usageMultiple) continue;
+      const plan = id === "ultrafast" && t.plan ? `${t.plan}'s` : "the plan's";
+      (byPlan.get(plan) ?? byPlan.set(plan, []).get(plan)!).push({
+        name: r.model.name.replace(` ${t.name}`, ""),
+        multiple: t.usageMultiple,
+      });
+    }
+    for (const [plan, models] of byPlan)
+      notes.push(`${TIER_NAME[id]} spends ${plan} allowance at ${ratesText(models, byPlan.size > 1)}.`);
+  }
   if (tiers.some((t) => t.apiRates))
     notes.push("Marks named API rates cost what the API charges, since no plan covers that tier.");
   return notes.join(" ");

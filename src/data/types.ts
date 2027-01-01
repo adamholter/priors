@@ -195,9 +195,14 @@ export interface SpeedTierRate {
 /** A tier a lab's subscription covers, and how fast it spends the allowance against standard. A tier with no row here is billed at API rates whatever plan you hold. */
 export interface SpeedTierPlanRate {
   labId: string;
+  /** The model this rate is for. Absent in snapshots up to January 1, 2027, which kept one rate for all of a lab's models. */
+  modelId?: string;
   tier: SpeedTierId;
   usageMultiple: number;
-  /** The only plan that has it. Absent: whichever plan the model is priced at. */ plan?: string;
+  /** The smallest plan that has it. Absent: every plan does. */
+  plan?: string;
+  /** The plans above `plan` that have it too. */
+  higherPlans?: string[];
   source: string;
 }
 export interface SpeedTierData {

@@ -377,7 +377,7 @@ export const PLAN_MULTIPLES: PlanMultiple[] = [
     checked: "2026-10-29",
   },
   // Launched 29 September 2026 at 25 times Plus; OpenAI doubled Pro 100 and Pro 500 on 29 October ("twice their previous Work and Codex allowance"), so 50 times. OpenAI states neither the launch figure nor 50 on the current page: 50 is that arithmetic.
-  // The only self-serve plan with Ultrafast, which is why it is listed. It competes for the default price like any other plan.
+  // The only self-serve plan with Ultrafast on every model that has it, which is why it is listed. It competes for the default price like any other plan.
   {
     base: "chatgpt_plus",
     planId: "chatgpt_pro_500",

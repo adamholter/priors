@@ -46,7 +46,7 @@ export const COST = {
   api: "The Pricing setting in a cost chart switches the whole chart to API prices.",
   free: "A model a provider serves free today costs nothing on subscription pricing. Turn off Count free tiers in a cost chart’s settings to price it on its paid plans instead, or at API price if it has none.",
   tiers:
-    "Speed tiers, under a cost chart’s settings, run the same model faster or cheaper. Cost moves by the tier’s price. Under subscription pricing, a tier a plan covers spends its allowance faster: Fast on OpenAI’s plans, and Ultrafast, which only ChatGPT Pro 500 has. Flex and Claude Opus Fast are outside every plan, so they cost what the API charges, even on a chart priced by subscription.",
+    "Speed tiers, under a cost chart’s settings, run the same model faster or cheaper. Cost moves by the tier’s price. Under subscription pricing, a tier a plan covers spends its allowance faster: Fast on OpenAI’s plans, and Ultrafast on ChatGPT Pro 500, or from Pro 20x for GPT-6.2 Sol. OpenAI sets the rate per model. Flex and Claude Opus Fast are outside every plan, so they cost what the API charges, even on a chart priced by subscription.",
 };
 
 export const SPEED = {

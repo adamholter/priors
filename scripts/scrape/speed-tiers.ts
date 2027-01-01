@@ -9,16 +9,18 @@ import { fetchProviderEndpoints } from "./sources/aa";
  *   directly with the standard endpoint it sits beside. It wins where it has a row.
  * - OpenRouter serves every tier as a first-party endpoint and publishes real-traffic throughput per endpoint. It fills what
  *   Artificial Analysis has not benchmarked, Opus Fast above all. The two can disagree a lot; a ratio is only taken within one source.
- * - OpenAI's Codex docs state how fast each tier spends a plan's allowance, and which plan has Ultrafast.
+ * - OpenAI's pricing page states how fast each tier spends a plan's allowance, per model, and its speed page which plans have Ultrafast.
  * - Anthropic's Claude Code docs state that Fast is billed from usage credits, outside the plan, so it has no plan rate.
  *   Flex is an API tier no plan covers. A tier with no plan rate is billed at API rates.
  */
+const PRICING_DOC = "https://learn.chatgpt.com/docs/pricing.md";
 const SPEED_DOC = "https://learn.chatgpt.com/docs/agent-configuration/speed.md";
 const CLAUDE_FAST_DOC = "https://code.claude.com/docs/en/fast-mode";
 const OR_MODELS = "https://openrouter.ai/api/v1/models";
 const OR_STATS = "https://openrouter.ai/api/frontend/v1/stats";
-/** The plan Ultrafast needs, named as `PLAN_MULTIPLES` lists it. */
-export const ULTRAFAST_PLAN = "ChatGPT Pro 500";
+/** The plans with Ultrafast, named as `PLAN_MULTIPLES` lists them. */
+const PRO_200 = "ChatGPT Pro 20x",
+  PRO_500 = "ChatGPT Pro 500";
 /** The labs a plan rate or a first-party tier is read for. */
 const LABS = ["openai", "anthropic"];
 /** A day of hourly throughput, and this many requests in OpenRouter's window, on both sides before a ratio means anything. */
@@ -166,18 +168,68 @@ export function mergeTierRates(aa: SpeedTierRate[], openRouter: SpeedTierRate[])
   return [...out.values()].sort((a, b) => a.modelId.localeCompare(b.modelId) || a.tier.localeCompare(b.tier));
 }
 
-/** OpenAI's allowance rates. Throws when the page no longer says them, so the caller keeps the last ones instead of guessing. */
-export function parseOpenAiPlanRates(doc: string): SpeedTierPlanRate[] {
-  const text = doc.replace(/\s+/g, " ");
-  const fast = /Fast mode uses included subscription limits at ([\d.]+)x/i.exec(text)?.[1],
-    ultra = /Ultrafast uses included subscription limits at ([\d.]+)x/i.exec(text)?.[1];
-  if (!positive(Number(fast)) || !positive(Number(ultra)))
-    throw new Error("OpenAI speed doc: allowance rates not found; page changed?");
-  if (!/Ultrafast is available in [^.]*Pro \$500/i.test(text))
-    throw new Error("OpenAI speed doc: Ultrafast no longer names Pro $500; page changed?");
+/** The model names in a table cell or sentence that Priors knows by exactly that name. Anything else is left out, never guessed. */
+const openAiModels = (text: string) =>
+  [...text.matchAll(/GPT-\d+(?:\.\d+)?(?: [A-Z][a-z]+)?/g)].flatMap(([name]) => {
+    const n = normalizeLabel(name);
+    return n.ok && n.labId === "openai" && n.modelName === name ? [n.modelId] : [];
+  });
+
+/** One speed's table on OpenAI's pricing page: how fast each model spends a plan's included usage. Purchased credits have their own column and rate. */
+function includedUsage(pricing: string, tier: "Fast" | "Ultrafast"): Map<string, number> {
+  const section = /^## Speed multipliers\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(pricing)?.[1] ?? "",
+    after = section.split(new RegExp(`^[#*\\s]*${tier}[*\\s]*$`, "m"))[1] ?? "",
+    table = /(?:^[ \t]*\|.*(?:\n|$))+/m.exec(after)?.[0] ?? "";
+  const [head, ...rows] = table
+    .trim()
+    .split("\n")
+    .map((line) =>
+      line
+        .trim()
+        .replace(/^\||\|$/g, "")
+        .split("|"),
+    );
+  const column = head.findIndex((cell) => /^\s*included usage\s*$/i.test(cell)),
+    out = new Map<string, number>();
+  for (const row of rows) {
+    const multiple = Number(/^\s*([\d.]+)x\s*$/i.exec(row[column] ?? "")?.[1]);
+    if (/^[\s:-]*$/.test(row[0])) continue;
+    if (!positive(multiple))
+      throw new Error(`OpenAI pricing page: no included usage for ${tier} in a row; page changed?`);
+    for (const id of openAiModels(row[0])) out.set(id, multiple);
+  }
+  if (!out.size) throw new Error(`OpenAI pricing page: ${tier} multipliers not found; page changed?`);
+  return out;
+}
+
+/**
+ * OpenAI's allowance rates, one per model: the multiples from its pricing page, and the plans with Ultrafast from its speed page.
+ * Throws when either page no longer says them, so the caller keeps the last ones instead of guessing.
+ */
+export function parseOpenAiPlanRates(pricing: string, speed: string): SpeedTierPlanRate[] {
+  const fast = includedUsage(pricing, "Fast"),
+    ultra = includedUsage(pricing, "Ultrafast");
+  const text = speed.replace(/\s+/g, " "),
+    on200 = /On Pro \$200, Ultrafast is available only with (.+?)\. (?=[A-Z])/.exec(text)?.[1],
+    from200 = new Set(openAiModels(on200 ?? ""));
+  if (!from200.size || [...from200].some((id) => !ultra.has(id)) || !/On Pro \$500, [^.]*available/.test(text))
+    throw new Error("OpenAI speed page: which Pro plans have Ultrafast not found; page changed?");
   return [
-    { labId: "openai", tier: "fast", usageMultiple: Number(fast), source: SPEED_DOC },
-    { labId: "openai", tier: "ultrafast", usageMultiple: Number(ultra), plan: ULTRAFAST_PLAN, source: SPEED_DOC },
+    ...[...fast].map(([modelId, usageMultiple]) => ({
+      labId: "openai",
+      modelId,
+      tier: "fast" as const,
+      usageMultiple,
+      source: PRICING_DOC,
+    })),
+    ...[...ultra].map(([modelId, usageMultiple]) => ({
+      labId: "openai",
+      modelId,
+      tier: "ultrafast" as const,
+      usageMultiple,
+      ...(from200.has(modelId) ? { plan: PRO_200, higherPlans: [PRO_500] } : { plan: PRO_500 }),
+      source: PRICING_DOC,
+    })),
   ];
 }
 
@@ -242,9 +294,10 @@ export async function fetchSpeedTiers(
 
   let planRates = previous?.planRates ?? [];
   try {
-    const doc = await ctx.fetchText(SPEED_DOC);
-    raw["openai-speed.md"] = doc;
-    planRates = parseOpenAiPlanRates(doc);
+    const [pricing, speed] = await Promise.all([ctx.fetchText(PRICING_DOC), ctx.fetchText(SPEED_DOC)]);
+    raw["openai-pricing.md"] = pricing;
+    raw["openai-speed.md"] = speed;
+    planRates = parseOpenAiPlanRates(pricing, speed);
   } catch (e) {
     ctx.log(`${e instanceof Error ? e.message : e}; kept the last plan rates`);
   }

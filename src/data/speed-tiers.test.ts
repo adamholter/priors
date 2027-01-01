@@ -3,7 +3,7 @@ import type { RankedVariant } from "@/engine";
 import { decodeIndex, encodeIndex } from "@/lib/url";
 import { metricPanels, chartLabel, modelLabel } from "@/lib/metrics";
 import { SUBSCRIPTION_BENCHMARK } from "./subscription";
-import { baseModelId, tierModelIds, withSpeedTiers } from "./speed-tiers";
+import { baseModelId, speedTierLegend, speedTierRows, tierModelIds, withSpeedTiers } from "./speed-tiers";
 import type { Snapshot } from "./types";
 
 const STANDARD_MIX = { cache: 0.97, input: 0.025, output: 0.005 };
@@ -196,6 +196,103 @@ describe("what a tier does to a model", () => {
   it("draws nothing for a free tier, which has no API cost to scale", () => {
     const free = row("gpt-6.1-sol", "openai", { costUsd: 0, costPlan: { ratio: 0, plan: "Free", confidence: "high" } });
     expect(withSpeedTiers([free], snapshot, ["fast"])).toEqual([free]);
+  });
+});
+
+describe("a plan rate per model", () => {
+  const models = [
+    { id: "gpt-6.1-sol", name: "GPT-6.1 Sol", labId: "openai" },
+    { id: "gpt-6.2-sol", name: "GPT-6.2 Sol", labId: "openai" },
+    { id: "gpt-5.6-sol", name: "GPT-5.6 Sol", labId: "openai" },
+  ];
+  const plan20 = "ChatGPT Pro 20x",
+    plan500 = "ChatGPT Pro 500";
+  const perModel = {
+    ...snapshot,
+    models,
+    variants: models.map((m) => ({ id: `${m.id}@high`, modelId: m.id, effort: "high" })),
+    observations: models.map((m) => ({
+      benchmarkId: SUBSCRIPTION_BENCHMARK,
+      variantId: `${m.id}@high`,
+      value: 0.02,
+      details: {
+        plan: "ChatGPT Pro 10x",
+        feeUsd: 100,
+        confidence: "high",
+        ...sol,
+        plans: [plans(100, 0.02, "ChatGPT Pro 10x"), plans(200, 0.015, plan20), plans(500, 0.01, plan500)],
+      },
+    })),
+    speedTiers: {
+      rates: [
+        { modelId: "gpt-5.6-sol", tier: "fast", priceMultiple: 2 },
+        { modelId: "gpt-6.1-sol", tier: "fast", priceMultiple: 2 },
+        { modelId: "gpt-6.1-sol", tier: "ultrafast", priceMultiple: 6 },
+        { modelId: "gpt-6.2-sol", tier: "fast", priceMultiple: 2 },
+        { modelId: "gpt-6.2-sol", tier: "ultrafast", priceMultiple: 3 },
+      ],
+      planRates: [
+        { labId: "openai", modelId: "gpt-6.2-sol", tier: "fast", usageMultiple: 2, source: "doc" },
+        { labId: "openai", modelId: "gpt-6.1-sol", tier: "fast", usageMultiple: 2.5, source: "doc" },
+        {
+          labId: "openai",
+          modelId: "gpt-6.2-sol",
+          tier: "ultrafast",
+          usageMultiple: 6,
+          plan: plan20,
+          higherPlans: [plan500],
+          source: "doc",
+        },
+        {
+          labId: "openai",
+          modelId: "gpt-6.1-sol",
+          tier: "ultrafast",
+          usageMultiple: 8,
+          plan: plan500,
+          source: "doc",
+        },
+      ],
+    },
+  } as unknown as Snapshot;
+  const on = (id: string, plan: string, ratio: number) => ({
+    ...row(id, "openai", { costUsd: ratio, costPlan: { ratio, plan, confidence: "high" } }),
+    model: models.find((m) => m.id === id)!,
+  });
+  const rows = models.map((m) => on(m.id, "ChatGPT Pro 10x", proShare)) as unknown as RankedVariant[];
+  const pro20Share = 0.015 / blended;
+  it("spends the allowance at each model's own rate, and bills a model with none at API rates", () => {
+    const [sol61, sol62, sol56] = withSpeedTiers(rows, perModel, ["fast"]);
+    close(sol61.costUsd, proShare * 2.5);
+    close(sol62.costUsd, proShare * 2);
+    close(sol56.costUsd, 2);
+    expect(sol56.speedTier?.apiRates).toBe(true);
+  });
+  it("prices a tier on the smallest plan that has it, or on the row's own plan when that has it too", () => {
+    const [sol61, sol62] = withSpeedTiers(rows, perModel, ["ultrafast"]);
+    close(sol61.costUsd, pro500Share * 8);
+    expect(sol61.costPlan?.plan).toBe(plan500);
+    close(sol62.costUsd, pro20Share * 6);
+    expect(sol62.costPlan?.plan).toBe(plan20);
+    const [own] = withSpeedTiers(
+      [on("gpt-6.2-sol", plan500, pro500Share) as unknown as RankedVariant],
+      perModel,
+      ["ultrafast"],
+      { openai: plan500 },
+    );
+    close(own.costUsd, pro500Share * 6);
+    expect(own.costPlan?.plan).toBe(plan500);
+  });
+  it("says which model has which rate in the settings and the legend", () => {
+    const text = Object.fromEntries(speedTierRows(perModel).map((r) => [r.tier, r.text]));
+    expect(text.fast).toBe(
+      "2x API price, or on a plan 2x usage for GPT-6.2 Sol, 2.5x usage for GPT-6.1 Sol; other models are billed at API rates.",
+    );
+    expect(text.ultrafast).toBe(
+      "3x to 6x API price, or on ChatGPT Pro 20x and up 6x usage for GPT-6.2 Sol; on ChatGPT Pro 500 8x usage for GPT-6.1 Sol.",
+    );
+    expect(speedTierLegend(withSpeedTiers(rows.slice(0, 2), perModel, ["fast", "ultrafast"]), "cost")).toBe(
+      "Fast spends the plan's allowance at 2x for GPT-6.2 Sol, 2.5x for GPT-6.1 Sol. Ultrafast spends ChatGPT Pro 500's allowance at 8x for GPT-6.1 Sol. Ultrafast spends ChatGPT Pro 20x's allowance at 6x for GPT-6.2 Sol.",
+    );
   });
 });
 

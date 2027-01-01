@@ -164,18 +164,62 @@ describe("merging sources", () => {
 });
 
 describe("plan rates", () => {
-  const doc = `For supported models, Fast mode uses included subscription limits at 2.5x the
-Standard rate. Ultrafast is available in Codex and ChatGPT Work on Pro $500 and eligible
-Enterprise and Edu plans. Ultrafast uses included subscription limits at 8x the Standard rate.`;
-  it("reads OpenAI's allowance rates across line breaks", () => {
-    expect(parseOpenAiPlanRates(doc).map((r) => [r.tier, r.usageMultiple, r.plan])).toEqual([
-      ["fast", 2.5, undefined],
-      ["ultrafast", 8, "ChatGPT Pro 500"],
+  // As the pages read on January 1, 2027.
+  const pricing = `## Speed multipliers
+
+<ContentSwitcher options={[
+    { label: "Fast", value: "fast" },
+    { label: "Ultrafast", value: "ultrafast" },
+  ]}
+>
+
+Fast
+
+
+On ChatGPT Business, Fast uses the Standard rate through December 31, 2026.
+
+| Model                            | Included usage | Credits / PAYG |
+| -------------------------------- | -------------- | -------------- |
+| GPT-6.3 Astra                    | 2x             | 2x             |
+| GPT-6.2 Astra<br />GPT-6.2 Sol   | 2x             | 2x             |
+| GPT-6 Sol<br />GPT-6 Luna        | 2.5x           | 2x             |
+| GPT-6.2 Unheardof                | 4x             | 2x             |
+
+
+Ultrafast
+
+
+| Model                          | Included usage | Credits / PAYG |
+| ------------------------------ | -------------- | -------------- |
+| GPT-6.2 Astra<br />GPT-6.2 Sol | 6x             | 3x\\* / 6x      |
+| GPT-6.1 Sol                    | 8x             | 6x             |
+
+## Token rates
+
+| GPT-6.1 Terra | 9x | 9x |`;
+  const speed = `- **Pro.** On Pro $200, Ultrafast is available only with GPT-6.2 Sol in Codex.
+  On Pro $500, both models are available. Ultrafast uses your included
+  allowance first, then any available credits.`;
+  it("reads each model's included usage, and the plans with Ultrafast", () => {
+    expect(
+      parseOpenAiPlanRates(pricing, speed).map((r) => [r.modelId, r.tier, r.usageMultiple, r.plan, r.higherPlans]),
+    ).toEqual([
+      ["gpt-6.3-astra", "fast", 2, undefined, undefined],
+      ["gpt-6.2-astra", "fast", 2, undefined, undefined],
+      ["gpt-6.2-sol", "fast", 2, undefined, undefined],
+      ["gpt-6-sol", "fast", 2.5, undefined, undefined],
+      ["gpt-6-luna", "fast", 2.5, undefined, undefined],
+      ["gpt-6.2-astra", "ultrafast", 6, "ChatGPT Pro 500", undefined],
+      ["gpt-6.2-sol", "ultrafast", 6, "ChatGPT Pro 20x", ["ChatGPT Pro 500"]],
+      ["gpt-6.1-sol", "ultrafast", 8, "ChatGPT Pro 500", undefined],
     ]);
   });
-  it("throws when the page stops saying them, so the last ones are kept", () => {
-    expect(() => parseOpenAiPlanRates("Fast mode is great.")).toThrow(/page changed/);
-    expect(() => parseOpenAiPlanRates(doc.replace("Pro $500", "Pro $200"))).toThrow(/Pro \$500/);
+  it("throws when a page stops saying them, so the last ones are kept", () => {
+    expect(() => parseOpenAiPlanRates("Fast mode is great.", speed)).toThrow(/page changed/);
+    expect(() => parseOpenAiPlanRates(pricing.replace("\nUltrafast\n", "\n"), speed)).toThrow(/Ultrafast/);
+    expect(() => parseOpenAiPlanRates(pricing.replaceAll("Included usage", "Usage"), speed)).toThrow(/page changed/);
+    expect(() => parseOpenAiPlanRates(pricing, speed.replace("Pro $200", "Pro"))).toThrow(/Pro plans/);
+    expect(() => parseOpenAiPlanRates(pricing, speed.replace("Pro $500", "Pro"))).toThrow(/Pro plans/);
   });
   it("sees whether Anthropic still bills Fast outside the plan", () => {
     expect(

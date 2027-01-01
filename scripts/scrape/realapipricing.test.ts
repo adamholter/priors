@@ -314,7 +314,7 @@ describe("ChatGPT Pro 500", () => {
     plan: string;
     plans: { plan: string; usdPerMtok: number; feeUsd: number }[];
   };
-  it("is listed at 50 times Plus, the only plan with Ultrafast", () => {
+  it("is listed at 50 times Plus", () => {
     const plan = details.plans.find((p) => p.plan === "ChatGPT Pro 500");
     expect(plan?.feeUsd).toBe(500);
     expect(plan?.usdPerMtok).toBeCloseTo((0.0325 * 25) / 50, 6);
