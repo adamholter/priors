@@ -89,7 +89,7 @@ export const LABELED_MODELS: LabeledModel[] = [
     lab: "baidu",
     reasoning: true,
     releaseDate: "2026-11-11",
-    labels: ["ERNIE 5.5 Flash Preview", "ERNIE-5.5-Flash-Preview", "Ernie-5.5 Flash Preview"],
+    labels: ["ERNIE 5.5 Flash Preview", "ERNIE-5.5-Flash-Preview", "Ernie-5.5 Flash Preview", "ERNIE 5.5 Flash"],
   },
   {
     id: "ernie-5.1",

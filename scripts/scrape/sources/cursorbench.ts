@@ -2,6 +2,7 @@
  * CursorBench (cursor.com/cursorbench): Cursor's evaluation of agents on ambiguous, multi-file tasks from real Cursor sessions. The page is
  * server-rendered with one table row per model and effort: score, average cost, tokens and steps per task. The page shows only the current
  * version, so the heading's number is the benchmark's `version` and the build freezes the old scores when it changes (version-splits.ts).
+ * Cursor renamed the page's heading to "CodeBench" on 2026-12-31; the id and name stay CursorBench.
  * v4.0 is frozen in sources/frozen/versions under the id it had when Benchmark Heaven supplied it.
  */
 import type { Benchmark, RawRow, ScrapeResult, Source } from "../../../src/data/types";
@@ -29,7 +30,7 @@ const cells = (row: string) => [...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh
 const number = (cell: string) => Number(cell.replace(/[$,%\s]/g, ""));
 
 export function parseCursorBench(html: string): { benchmark: Benchmark; rows: RawRow[] } {
-  const version = html.match(/<h1\b[^>]*>\s*CursorBench\s+(\d+(?:\.\d+)*)\s*<\/h1>/)?.[1];
+  const version = html.match(/<h1\b[^>]*>\s*(?:CursorBench|CodeBench)\s+(\d+(?:\.\d+)*)\s*<\/h1>/)?.[1];
   if (!version) throw new Error("CursorBench: no version in the page heading");
   const table = html.match(/<table\b[\s\S]*?<\/table>/)?.[0];
   if (!table) throw new Error("CursorBench: no results table");

@@ -21,6 +21,12 @@ const html = page(
 );
 
 describe("CursorBench", () => {
+  it("reads the heading after Cursor renamed it CodeBench", () => {
+    expect(
+      parseCursorBench(page(row(1, "Haiku 5.5 High", "37.5", "0.31", "77,196", "61"), "CodeBench 4.1")).benchmark
+        .version,
+    ).toBe("4.1");
+  });
   const { benchmark, rows } = parseCursorBench(html);
   it("reads the version and the changelog date", () => {
     expect(benchmark).toMatchObject({
