@@ -571,6 +571,25 @@ export const BUDGET_PLANS: BudgetPlan[] = [
     checked: "2026-11-04",
     note: "$300 a month of Vibe usage at Mistral's API rates, the budget a Pro account shows (Mistral does not publish it; reported by SSHCodes on X, 29 October 2026), plus the $15 of API credits the pricing page lists for Pro ($25.50 is the student plan), spendable on the same models. Rates from docs.mistral.ai/models.",
     models: [
+      // mistral.ai/pricing names both on Pro. Rates from docs.mistral.ai/inference/pricing.
+      {
+        model: "mistral-5-flash",
+        display: "Mistral 5 Flash",
+        vendor: "Mistral",
+        input: 0.21,
+        cached: 0.025,
+        output: 0.6,
+        checked: "2027-01-01",
+      },
+      {
+        model: "mistral-5-nano",
+        display: "Mistral 5 Nano",
+        vendor: "Mistral",
+        input: 0.105,
+        cached: 0.0125,
+        output: 0.3,
+        checked: "2027-01-01",
+      },
       { model: "mistral-medium-3.5", display: "Mistral Medium 3.5", vendor: "Mistral", input: 1.5, output: 7.5 },
       {
         model: "mistral-large-4",
