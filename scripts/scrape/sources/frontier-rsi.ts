@@ -1,7 +1,8 @@
 /**
  * FrontierRSI (Abundant, frontier-rsi.org): can an agent do the research and engineering that improves AI? 27 open-ended tasks on real GPUs
  * across pre-training, agentic post-training, inference and GPU kernels, four trials each since v1.01. A trial's reward is relative to the
- * best valid trial from any model on that task: the best scores 1 and 10% or more worse scores 0. The site's `data.js` holds every task's
+ * best valid trial from any model on that task: the best scores 1 and 10% or more worse scores 0. Since v1.2 (2026-12-31) a trial earns points
+ * instead: a fixed reference result earns 100, 30% or more worse earns 0, and the cap is 150 (`scaleOf`). The site's `data.js` holds every task's
  * results, and the score here is computed as its page does: the mean over tasks of each model's avg@N (N read from the trials). Each task area
  * is a variant. Published costs cover all trials, so `costUsd` is the cost per trial, given only when none of that model's cost is imputed or
  * estimated. A model missing a task is left out. The version label (v1.1 since 2026-11-30) and the last update come from the changelog in the
@@ -66,10 +67,16 @@ const trialsPerTask = (tasks: Task[]) => {
   return [...n].sort((a, b) => b[1] - a[1])[0]?.[0];
 };
 
-const scoreOf = (tasks: Task[], model: string) => {
+/** v1.2 publishes points (100 is the reference result, 150 the cap). Earlier versions publish a share of 1, shown as a percent. */
+const scaleOf = (tasks: Task[]) =>
+  tasks.some((t) => t.models.some((r) => (r.avg ?? 0) > 1.5))
+    ? { points: true, times: 1, max: 150 }
+    : { points: false, times: 100, max: 100 };
+
+const scoreOf = (tasks: Task[], model: string, times: number) => {
   const found = tasks.map((t) => t.models.find((r) => r.model === model));
   return found.every((r) => typeof r?.avg === "number")
-    ? +((found.reduce((sum, r) => sum + r!.avg!, 0) / tasks.length) * 100).toFixed(2)
+    ? +((found.reduce((sum, r) => sum + r!.avg!, 0) / tasks.length) * times).toFixed(2)
     : null;
 };
 
@@ -78,6 +85,7 @@ export function parseFrontierRsi(
   log?: { version?: string; lastUpdated?: string },
 ): { rows: RawRow[]; benchmarks: Benchmark[]; skipped: string[] } {
   const k = trialsPerTask(data.tasks),
+    scale = scaleOf(data.tasks),
     avg = k ? `avg@${k}` : "the average",
     models = [...new Set(data.tasks.flatMap((t) => t.models.map((r) => r.model)))],
     rows: RawRow[] = [],
@@ -85,11 +93,11 @@ export function parseFrontierRsi(
   const base = {
     sourceId: "frontier-rsi",
     url: SITE,
-    unit: "percent",
+    unit: scale.points ? "score" : "percent",
     higherIsBetter: true,
     category: "science",
     categories: ["science", "coding", "agentic"],
-    normalization: { kind: "linear", min: 0, max: 100 },
+    normalization: { kind: "linear", min: 0, max: scale.max },
     eligibleForDefault: false,
     defaultWeight: 0,
   } satisfies Partial<Benchmark>;
@@ -99,7 +107,7 @@ export function parseFrontierRsi(
       id: FRONTIER_RSI_ID,
       name: log?.version ? `FrontierRSI v${log.version}` : "FrontierRSI",
       shortName: "FrontierRSI",
-      description: `${data.tasks.length} open-ended AI research and engineering tasks on real GPUs, ${k ?? "several"} trials each. Each trial is scored against the best result any model reached on that task.`,
+      description: `${data.tasks.length} open-ended AI research and engineering tasks on real GPUs, ${k ?? "several"} trials each. ${scale.points ? "A trial earns 100 points for matching the task's reference result and at most 150." : "Each trial is scored against the best result any model reached on that task."}`,
       ...(log?.version ? { version: log.version } : {}),
       ...(log?.lastUpdated ? { lastUpdated: log.lastUpdated } : {}),
     },
@@ -123,7 +131,7 @@ export function parseFrontierRsi(
       variantLabel: a.name,
     });
   for (const model of models) {
-    const value = scoreOf(data.tasks, model),
+    const value = scoreOf(data.tasks, model, scale.times),
       first = data.tasks.flatMap((t) => t.models).find((r) => r.model === model)!;
     if (value == null) {
       skipped.push(model);
@@ -148,7 +156,7 @@ export function parseFrontierRsi(
       harness: first.harness,
       sourceUrl: SITE,
     };
-    const byArea = Object.fromEntries(areas.map((a) => [a.source, scoreOf(a.tasks, model)]));
+    const byArea = Object.fromEntries(areas.map((a) => [a.source, scoreOf(a.tasks, model, scale.times)]));
     rows.push({
       ...common,
       benchmarkId: FRONTIER_RSI_ID,

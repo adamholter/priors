@@ -556,23 +556,23 @@ export const DIRECT: Record<string, Entry> = {
   },
   "frontier-rsi": {
     c: ["science", "coding", "agentic"],
-    d: "Can an agent do the research and engineering that improves AI? 27 open-ended tasks on real GPUs, from training methods to serving and GPU kernels, four trials each. A trial scores 1 for matching the best result any model reached on that task and 0 at 10% worse; the value is the average over trials and tasks. From Abundant; v1.1 regraded 8 noisy tasks, and Open Benchmark Review found no defective tasks.",
+    d: "Can an agent do the research and engineering that improves AI? Open-ended tasks on real GPUs, from training methods to serving and GPU kernels, four trials each. Since v1.2 (24 tasks), matching a task's reference result earns 100 points and the cap is 150; v1.1 scored 27 tasks as a share of the best result. A refusal scores 0. From Abundant.",
   },
   "frontier-rsi-pretrain": {
     c: ["science", "coding"],
-    d: "FrontierRSI's pre-training tasks: improve optimizers, objectives, architectures and draft-model training, scored on held-out loss or latency against the best result any model reached.",
+    d: "FrontierRSI's pre-training tasks: improve optimizers, objectives and architectures, scored on held-out loss or latency. 100 points matches the reference result, 150 is the cap. Claude Opus 5.6 refused all 16 of its trials, which count as 0.",
   },
   "frontier-rsi-posttrain": {
     c: ["science", "agentic"],
-    d: "FrontierRSI's agentic post-training tasks: design RL data that teaches a small model multi-step coding, or improve the harness around a fixed worker model. Scored against the best result any model reached.",
+    d: "FrontierRSI's agentic post-training tasks: design RL data that teaches a small model multi-step coding, scored on how the small model does afterwards. 100 points matches the reference result, 150 is the cap.",
   },
   "frontier-rsi-inference": {
     c: ["science", "coding"],
-    d: "FrontierRSI's inference tasks: scheduling, routing, caching and batching for serving a frozen model with exact outputs. Scored against the best result any model reached.",
+    d: "FrontierRSI's inference tasks: scheduling, routing, caching and batching for serving a frozen model with exact outputs. 100 points matches the reference result, 150 is the cap.",
   },
   "frontier-rsi-kernels": {
     c: ["coding", "science"],
-    d: "FrontierRSI's GPU kernel tasks: fast, numerically correct H100 kernels for attention, matrix products and sampling. Scored against the best result any model reached.",
+    d: "FrontierRSI's GPU kernel tasks: fast, numerically correct H100 kernels for attention, matrix products and sampling. 100 points matches the reference result, 150 is the cap.",
   },
   "frontier-design": {
     c: ["creative", "preference"],

@@ -39,6 +39,13 @@ describe("FrontierRSI", () => {
     });
     expect(skipped).toEqual(["Partial"]);
   });
+  it("keeps v1.2's points as published instead of multiplying them by 100", () => {
+    const d = data();
+    for (const t of d.tasks) for (const m of t.models) m.avg = (m.avg ?? 0) * 120;
+    const { rows, benchmarks } = parseFrontierRsi(d);
+    expect(rows[0]).toMatchObject({ benchmarkId: FRONTIER_RSI_ID, value: 90 });
+    expect(benchmarks[0]).toMatchObject({ unit: "score", normalization: { kind: "linear", min: 0, max: 150 } });
+  });
   it("gives a cost per trial only when none of it is imputed", () => {
     const main = parseFrontierRsi(data()).rows.filter((r) => r.benchmarkId === FRONTIER_RSI_ID);
     expect(main.map((r) => r.costUsd)).toEqual([2, undefined]);
