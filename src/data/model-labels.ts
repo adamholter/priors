@@ -761,5 +761,11 @@ export const LABELED_MODELS: LabeledModel[] = [
   { id: "glm-5.2", name: "GLM 5.2", lab: "zhipu", reasoning: true, labels: ["glm-5p2"] },
   { id: "glm-5.4", name: "GLM 5.4", lab: "zhipu", reasoning: true, labels: ["glm-5p4"] },
   { id: "kimi-k2.5", name: "Kimi K2.5", lab: "moonshot", reasoning: true, labels: ["kimi-k2p5"] },
-  { id: "kimi-k3.1", name: "Kimi K3.1", lab: "moonshot", reasoning: true, labels: ["Kimi 3.1 Pro", "k3.1-pro"] },
+  {
+    id: "kimi-k3.1",
+    name: "Kimi K3.1",
+    lab: "moonshot",
+    reasoning: true,
+    labels: ["Kimi K3.1 Pro", "Kimi 3.1 Pro", "k3.1-pro"],
+  },
 ];
