@@ -182,6 +182,8 @@ describe("normalizeLabel", () => {
       labId: "ant-group",
     });
     expect(normalizeLabel("Hunyuan 4 Flash")).toMatchObject({ modelId: "hy-4-flash", labId: "tencent" });
+    for (const label of ["Hy4.1 flash", "tencent/hy4.1-flash", "Hy4.1 Flash (high)"])
+      expect(normalizeLabel(label)).toMatchObject({ modelId: "hy-4.1-flash", modelName: "Hy4.1 Flash" });
     expect(normalizeLabel("Nemotron 3 Ultra")).toMatchObject({ modelId: "nemotron-3-ultra", labId: "nvidia" });
     expect(normalizeLabel("Nemotron 3.5 Lightning")).toMatchObject({
       modelId: "nemotron-3.5-lightning",

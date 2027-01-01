@@ -40,13 +40,26 @@ export function freeKey(s: string): string {
   return squash(s.replace(/\((non-)?reasoning\)/gi, ""));
 }
 
-/** OpenCode Zen model ids that end in `-free`. A contributor tier is free in exchange for sharing prompts, and is noted as such. */
-export function parseZenFree(ids: string[]): FreeTierEntry[] {
+export interface ZenListing {
+  id: string;
+  name?: string;
+}
+
+/**
+ * OpenCode Zen models whose id ends in `-free`, named by the listing's own name. The id can outlive the model behind it:
+ * `hy4-flash-free` has served Hy4.1 Flash since 2026-12-24. The id only names a listing that has no name.
+ * A contributor tier is free in exchange for sharing prompts, and is noted as such.
+ */
+export function parseZenFree(list: ZenListing[]): FreeTierEntry[] {
   const out: FreeTierEntry[] = [];
-  for (const id of ids) {
+  for (const { id, name } of list) {
     if (!id.endsWith("-free")) continue;
     const contributor = id.endsWith("-contributor-free");
-    const base = id.replace(/-(contributor-)?free$/, "");
+    const base =
+      (name ?? "")
+        .replace(/\s*\bfree$/i, "")
+        .replace(contributor ? /\s*\bcontributor$/i : /$^/, "")
+        .trim() || id.replace(/-(contributor-)?free$/, "");
     if (!base) continue;
     out.push({
       provider: "opencode",

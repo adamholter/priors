@@ -820,11 +820,13 @@ export function normalizeLabel(label: string, effortHint?: string): Normalized |
       cleaned,
     };
   // Hy4 Flash (2026-11-16) is Tencent's cheaper, smaller Hy4, not Hy4 with a speed setting, so "flash" is not noise here either.
-  if (/\b(?:hy|hunyuan)[\s-]*4[\s-]*flash\b/.test(cleaned))
+  // Hy4.1 Flash (2026-12-24) is its update; there is no larger Hy4.1.
+  const hyFlash = cleaned.match(/\b(?:hy|hunyuan)[\s-]*(4(?:\.\d+)?)[\s-]*flash\b/);
+  if (hyFlash)
     return {
       ok: true,
-      modelId: "hy-4-flash",
-      modelName: "Hy4 Flash",
+      modelId: `hy-${hyFlash[1]}-flash`,
+      modelName: `Hy${hyFlash[1]} Flash`,
       labId: "tencent",
       effort,
       reasoningFamily: true,

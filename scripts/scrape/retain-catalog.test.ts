@@ -10,7 +10,7 @@ import {
   retainCarried,
   retainCatalog,
 } from "./retain-catalog";
-import { splitHy4Preview } from "../../src/data/canonical-snapshot";
+import { nameHy41Flash, splitHy4Preview } from "../../src/data/canonical-snapshot";
 
 const model: Model = {
   id: "gpt-6-astra",
@@ -479,5 +479,42 @@ describe("a model split in two while some sources were carried", () => {
       modelId: "mistral-5-nano",
       sourceModel: aaNano,
     });
+  });
+});
+
+describe("nameHy41Flash", () => {
+  const hy = (aliases: string[]): Snapshot => ({
+    date: "2026-12-30",
+    series: [],
+    version: 1,
+    generatedAt: "",
+    labs: [],
+    benchmarks: [],
+    sources: [],
+    models: [
+      { id: "hy-4.1", name: "Hy4.1", labId: "tencent", kind: "llm", reasoning: true, aliases },
+      { id: "hy-4", name: "Hy4", labId: "tencent", kind: "llm", reasoning: true, aliases: ["hy4"] },
+    ] as Model[],
+    variants: [
+      { id: "hy-4.1@max", modelId: "hy-4.1", effort: "max" },
+      { id: "hy-4@high", modelId: "hy-4", effort: "high" },
+    ] as Variant[],
+    observations: [
+      { variantId: "hy-4.1@max", value: 164, benchmarkId: "test", sourceUrl: "", observedAt: "" },
+      { variantId: "hy-4@high", value: 150, benchmarkId: "test", sourceUrl: "", observedAt: "" },
+    ],
+  });
+  it("moves the entry and its rows to the Flash id", () => {
+    const s = nameHy41Flash(hy(["hy4.1 flash", "tencent: hy4.1 flash"]));
+    expect(s.models.map((m) => [m.id, m.name])).toEqual([
+      ["hy-4.1-flash", "Hy4.1 Flash"],
+      ["hy-4", "Hy4"],
+    ]);
+    expect(s.observations.map((o) => o.variantId)).toEqual(["hy-4.1-flash@max", "hy-4@high"]);
+    expect(nameHy41Flash(s)).toBe(s);
+  });
+  it("leaves the id to a Hy4.1 that is not Flash", () => {
+    const s = hy(["hy4.1", "hy4.1 flash"]);
+    expect(nameHy41Flash(s)).toBe(s);
   });
 });
