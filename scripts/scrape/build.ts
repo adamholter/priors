@@ -35,7 +35,7 @@ import { inSide } from "./side-data";
 import { loadSources, scrapeOne } from "./source-run";
 import { buildLibrary } from "./library";
 import { writeHistoryArchive } from "./history-archive";
-import { canonicalizeSnapshot, splitHy4Preview } from "../../src/data/canonical-snapshot";
+import { canonicalizeSnapshot, nameHy41Flash, splitHy4Preview } from "../../src/data/canonical-snapshot";
 import { failingSince, firstCarry, retainCarried } from "./retain-catalog";
 import { fetchPlanResets } from "./plan-resets";
 import { fetchSpeedTiers } from "./speed-tiers";
@@ -642,7 +642,7 @@ export async function buildSnapshot(o: BuildOptions): Promise<BuildResult> {
   // merge with previous snapshot for failed sources so one outage doesn't blank a benchmark
   try {
     if (!prevJson) throw new Error("first run");
-    const prev: Snapshot = splitHy4Preview(JSON.parse(prevJson));
+    const prev: Snapshot = nameHy41Flash(splitHy4Preview(JSON.parse(prevJson)));
     const unselected = prev.sources.filter((r) => !runs.some((run) => run.sourceId === r.sourceId));
     const retained = [...runs.filter((r) => r.status === "failed"), ...(only ? unselected : [])];
     if (only) snap.sources.push(...unselected);

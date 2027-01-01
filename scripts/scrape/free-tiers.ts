@@ -20,7 +20,7 @@ export async function fetchFreeTiers(
   ctx: ScrapeContext,
 ): Promise<{ entries: FreeTierEntry[]; raw: Record<string, string> }> {
   const [zen, openrouter, google] = await Promise.all([
-    ctx.fetchJson<{ data?: { id?: unknown }[] }>(ZEN_MODELS),
+    ctx.fetchJson<{ data?: { id?: unknown; name?: unknown }[] }>(ZEN_MODELS),
     ctx.fetchJson<{ data?: OpenRouterListing[] }>(OPENROUTER_MODELS),
     // Optional: a changed Google page drops only its entries, never the other lists.
     ctx
@@ -31,16 +31,18 @@ export async function fetchFreeTiers(
         return [] as FreeTierEntry[];
       }),
   ]);
-  const ids = (zen.data ?? []).map((m) => m.id).filter((id): id is string => typeof id === "string");
-  if (ids.length < 10) throw new Error("OpenCode Zen: unexpected model list");
+  const listings = (zen.data ?? []).flatMap(({ id, name }) =>
+    typeof id === "string" ? [{ id, ...(typeof name === "string" ? { name } : {}) }] : [],
+  );
+  if (listings.length < 10) throw new Error("OpenCode Zen: unexpected model list");
   if (!openrouter.data || openrouter.data.length < 50) throw new Error("OpenRouter: unexpected model list");
-  const entries = [...parseZenFree(ids), ...parseOpenRouterFree(openrouter.data), ...google];
+  const entries = [...parseZenFree(listings), ...parseOpenRouterFree(openrouter.data), ...google];
   if (!entries.length) throw new Error("no free models found on OpenCode Zen or OpenRouter");
   ctx.log(
     `${entries.length} free listings (${entries.filter((e) => e.provider === "opencode").length} OpenCode Zen, ${entries.filter((e) => e.provider === "openrouter").length} OpenRouter, ${google.length} Gemini API; rate-limited: OpenRouter and Gemini API)`,
   );
   return {
     entries,
-    raw: { "zen-models.json": JSON.stringify(ids), "free-listings.json": JSON.stringify(entries, null, 1) },
+    raw: { "zen-models.json": JSON.stringify(listings), "free-listings.json": JSON.stringify(entries, null, 1) },
   };
 }

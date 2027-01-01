@@ -2,14 +2,14 @@ import { normalizeLabel } from "./normalize";
 import { isBaselineVariant } from "./variant-identity";
 import { withFamilies } from "./benchmark-families";
 import { chainVersions } from "./benchmark-versions";
-import type { Snapshot, Variant } from "./types";
+import type { Model, Snapshot, Variant } from "./types";
 
 /** Repair the source-scoped alias regression in both old snapshots and new scrape output.
  * All observations survive, with their source IDs, URLs, harnesses and measured costs.
  * Unknown configurations and conflicting same-benchmark measurements remain separate.
  */
 export function canonicalizeSnapshot(snapshot: Snapshot): Snapshot {
-  snapshot = splitEmber(splitHy4Preview(snapshot));
+  snapshot = splitEmber(nameHy41Flash(splitHy4Preview(snapshot)));
   // Older AA snapshots may have matched the base model inside a derived release's
   // description. Repair those identities before merging ordinary source aliases.
   const repairs = new Map<string, string>();
@@ -177,24 +177,17 @@ export function canonicalizeSnapshot(snapshot: Snapshot): Snapshot {
 }
 /** Whether the repair changes nothing in this snapshot file. Compared with the file's own text, so any difference, even in key order, says no. */
 export const isRepaired = (json: string) => JSON.stringify(canonicalizeSnapshot(JSON.parse(json))) === json;
-/** The preview occupied hy-4 until the November 4 snapshot. The final model can have a November 3
- * release date and older snapshots have no release dates, so check the file date and both identities. */
-export function splitHy4Preview(s: Snapshot): Snapshot {
-  if (!s.date || s.date >= "2026-11-04") return s;
-  const old = s.models?.find((m) => m.id === "hy-4");
-  if (!old || (old.releaseDate && old.releaseDate >= "2026-11-04") || s.models.some((m) => m.id === "hy-4-preview"))
-    return s;
-  const id = "hy-4-preview",
-    move = (v: string) => v.replace(/^hy-4@/, id + "@");
+/** Gives one model a new id and name, with every row that points at it. */
+function renameModel(s: Snapshot, old: Model, to: Pick<Model, "id" | "name"> & Partial<Model>): Snapshot {
+  const own = `${old.id}@`;
+  const move = (v: string) => (v.startsWith(own) ? `${to.id}@${v.slice(own.length)}` : v);
   const row = <T extends { variantId: string }>(r: T) =>
-    r.variantId.startsWith("hy-4@") ? { ...r, variantId: move(r.variantId) } : r;
+    r.variantId.startsWith(own) ? { ...r, variantId: move(r.variantId) } : r;
   return {
     ...s,
-    models: s.models.map((m) =>
-      m === old ? { ...m, id, name: "Hy4 preview", aliases: m.aliases.filter((a) => /preview/i.test(a)) } : m,
-    ),
+    models: s.models.map((m) => (m === old ? { ...m, ...to } : m)),
     variants: s.variants.map((v) =>
-      v.modelId === old.id ? { ...v, id: move(v.id), modelId: id, aliases: v.aliases?.map(move) } : v,
+      v.modelId === old.id ? { ...v, id: move(v.id), modelId: to.id, aliases: v.aliases?.map(move) } : v,
     ),
     observations: s.observations.map(row),
     series: s.series.map(row),
@@ -209,11 +202,34 @@ export function splitHy4Preview(s: Snapshot): Snapshot {
       ? {
           speedTiers: {
             ...s.speedTiers,
-            rates: s.speedTiers.rates.map((r) => (r.modelId === old.id ? { ...r, modelId: id } : r)),
+            rates: s.speedTiers.rates.map((r) => (r.modelId === old.id ? { ...r, modelId: to.id } : r)),
           },
         }
       : {}),
   };
+}
+
+/** The preview occupied hy-4 until the November 4 snapshot. The final model can have a November 3
+ * release date and older snapshots have no release dates, so check the file date and both identities. */
+export function splitHy4Preview(s: Snapshot): Snapshot {
+  if (!s.date || s.date >= "2026-11-04") return s;
+  const old = s.models?.find((m) => m.id === "hy-4");
+  if (!old || (old.releaseDate && old.releaseDate >= "2026-11-04") || s.models.some((m) => m.id === "hy-4-preview"))
+    return s;
+  return renameModel(s, old, {
+    id: "hy-4-preview",
+    name: "Hy4 preview",
+    aliases: old.aliases.filter((a) => /preview/i.test(a)),
+  });
+}
+
+/** Hy4.1 Flash was filed as hy-4.1 from its release on 2026-12-24 until 2027-01-01. Only an entry whose every label says Flash
+ * moves, so a larger Hy4.1 can take that id later. */
+export function nameHy41Flash(s: Snapshot): Snapshot {
+  const old = s.models?.find((m) => m.id === "hy-4.1");
+  if (!old?.aliases.length || !old.aliases.every((a) => /flash/i.test(a))) return s;
+  if (s.models.some((m) => m.id === "hy-4.1-flash")) return s;
+  return renameModel(s, old, { id: "hy-4.1-flash", name: "Hy4.1 Flash" });
 }
 
 // Older scrapes discarded Ember's version before grouping by effort. A shared

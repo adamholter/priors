@@ -47,14 +47,28 @@ const zero = { prompt: "0", completion: "0" };
 describe("parseZenFree", () => {
   it("keeps only -free ids and flags the contributor tier", () => {
     const e = parseZenFree([
-      "claude-opus-5-5",
-      "deepseek-v4.1-flash-free",
-      "muse-spark-1.3-contributor-free",
-      "big-pickle",
-      "test",
+      { id: "claude-opus-5-5" },
+      { id: "deepseek-v4.1-flash-free" },
+      { id: "muse-spark-1.3-contributor-free" },
+      { id: "big-pickle" },
+      { id: "test" },
     ]);
     expect(e.map((x) => x.name)).toEqual(["deepseek-v4.1-flash", "muse-spark-1.3"]);
     expect(e[1].note).toContain("shares your prompts");
+  });
+  it("goes by the listing's name when its id still names an older model", () => {
+    const e = parseZenFree([
+      { id: "hy4-flash-free", name: "Hy4.1 flash Free" },
+      { id: "muse-spark-1.3-contributor-free", name: "Muse Spark 1.3 Contributor Free" },
+    ]);
+    expect(e.map((x) => [x.slug, x.name])).toEqual([
+      ["hy4-flash-free", "Hy4.1 flash"],
+      ["muse-spark-1.3-contributor-free", "Muse Spark 1.3"],
+    ]);
+    const models = [model("hy-4-flash", "Hy4 Flash"), model("hy-4.1-flash", "Hy4.1 Flash")];
+    expect(modelsForFree(e[0], models).map((m) => m.id)).toEqual(["hy-4.1-flash"]);
+    // Until Hy4.1 Flash is in the index, nothing is free: the older model never takes its price.
+    expect(modelsForFree(e[0], models.slice(0, 1))).toEqual([]);
   });
 });
 
@@ -100,7 +114,7 @@ describe("applyFreeTiers", () => {
       model("deepseek-v4.1-flash-1017", "DeepSeek V4.1 Flash 1017"),
       model("deepseek-v4.1-flash-0920", "DeepSeek V4.1 Flash 0920"),
     ];
-    expect(modelsForFree(parseZenFree(["deepseek-v4.1-flash-free"])[0], ms).map((m) => m.id)).toEqual([
+    expect(modelsForFree(parseZenFree([{ id: "deepseek-v4.1-flash-free" }])[0], ms).map((m) => m.id)).toEqual([
       "deepseek-v4.1-flash-1017",
     ]);
   });
@@ -133,7 +147,7 @@ describe("applyFreeTiers", () => {
     const s = snap([model("glm-5.3-flash", "GLM 5.3 Flash")]);
     applyFreeTiers(
       s,
-      [...parseOpenRouterFree([or("z-ai/glm-5.3-flash:free", zero)]), ...parseZenFree(["glm-5.3-flash-free"])],
+      [...parseOpenRouterFree([or("z-ai/glm-5.3-flash:free", zero)]), ...parseZenFree([{ id: "glm-5.3-flash-free" }])],
       "2026-10-16",
     );
     const o = s.observations[0];
