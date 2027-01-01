@@ -21,6 +21,15 @@ export const PLAN_PROMOS: Record<string, PlanPromo[]> = {
       url: HOLIDAY_2026,
     },
   ],
+  // "We've doubled weekly limits for all Grok Bot users through January 4." Every X plan has one weekly pool for Grok, Grok Build and Grok Bot.
+  xai: [
+    {
+      from: "2026-12-22T23:02:58.000Z",
+      until: "2027-01-05T08:00:00.000Z",
+      multiple: 2,
+      url: "https://x.com/bot/status/2135511441415491678",
+    },
+  ],
 };
 /**
  * The end date on the promotion's own page ("From December 21, 2026 at 11am PT to January 3, 2027 at 4pm PT"), so an extension reaches plan
@@ -225,10 +234,14 @@ export async function fetchPlanResets(
       url: CLAUDE_RESETS_URL,
       run: async () => parseClaudeResets(await claudeFile()),
     },
+    // Nobody lists resets for the X plans: this row carries their promotion.
+    { labId: "xai", plan: "X", source: "x.com/bot", url: "https://x.com/bot", run: async () => [] },
   ];
   const promosOf = (labId: string) =>
     Promise.all(
       (PLAN_PROMOS[labId] ?? []).map(async (p): Promise<PlanPromo> => {
+        // Only Anthropic's terms page states an end this can read.
+        if (p.url !== HOLIDAY_2026) return p;
         const until = await ctx.fetchText(p.url).then(
           (html) => parsePromoEnd(html, p),
           () => undefined,
@@ -249,7 +262,7 @@ export async function fetchPlanResets(
       }
     }),
   );
-  if (!resets.length) throw new Error("no reset history could be read");
+  if (!resets.some((r) => r.events.length)) throw new Error("no reset history could be read");
   for (const r of resets)
     ctx.log(
       `${r.labId}: ${r.events.length} resets (${r.events.filter((e) => e.kind !== "banked").length} regular), latest ${r.events.at(-1)?.at}`,

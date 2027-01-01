@@ -153,12 +153,18 @@ describe("plan reset sources", () => {
         },
       }) as unknown as ScrapeContext;
     const ok = await fetchPlanResets(ctx(() => both));
-    expect([ok.resets.map((x) => x.labId), ok.failed, reads]).toEqual([["anthropic", "google", "openai"], [], 1]);
-    expect(ok.resets.map((x) => x.events.at(-1)?.at.slice(0, 10)).slice(1)).toEqual(["2026-12-28", "2026-12-30"]);
+    expect([ok.resets.map((x) => x.labId), ok.failed, reads]).toEqual([
+      ["anthropic", "google", "openai", "xai"],
+      [],
+      1,
+    ]);
+    expect(ok.resets.map((x) => x.events.at(-1)?.at.slice(0, 10)).slice(1, 3)).toEqual(["2026-12-28", "2026-12-30"]);
+    // The X plans have no reset list, only the promotion.
+    expect(ok.resets[3]).toMatchObject({ events: [], promos: PLAN_PROMOS.xai });
     const noCodex = await fetchPlanResets(
       ctx(() => JSON.stringify({ providers: { ...JSON.parse(both).providers, codex: {} } })),
     );
-    expect([noCodex.resets.map((x) => x.labId), noCodex.failed]).toEqual([["anthropic", "google"], ["openai"]]);
+    expect([noCodex.resets.map((x) => x.labId), noCodex.failed]).toEqual([["anthropic", "google", "xai"], ["openai"]]);
     await expect(
       fetchPlanResets({
         ...ctx(() => ""),

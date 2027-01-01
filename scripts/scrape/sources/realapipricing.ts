@@ -32,6 +32,7 @@ import {
   SUBSIDY_ASSUMPTIONS,
   planUsageEstimates,
 } from "./subscription-overrides";
+import { FIRST_GROK_METER, GROK_METER_URL, grokUltra, parseGrokMeter } from "./grok-plan-meter";
 import { PLAN_MEASUREMENTS, type PlanMeasurement } from "./semianalysis-plans";
 
 const SITE = "https://realapipricing.com";
@@ -358,7 +359,7 @@ export function parseSubscriptions(
       modelLabel: label,
       value: pick.real_usd_per_mtok,
       sourceUrl: published?.source ?? budget?.source ?? SITE,
-      note: `${name(pick)}${pick.price_usd ? `, $${pick.price_usd}/month` : ""}; ${pick.confidence} confidence; ${note}${published ? `; SemiAnalysis: ${published.multiple.toFixed(1)} times the fee` : ""}${pick.halfCap ? " on Fable's half of the weekly limit, priced here on the shared limit" : ""}${budget ? `; ${budget.note}` : ""}`,
+      note: `${name(pick)}${pick.price_usd ? `, $${pick.price_usd}/month` : ""}; ${pick.confidence} confidence; ${note}${published ? `; ${published.by ?? "SemiAnalysis"}: ${published.multiple.toFixed(1)} times the fee` : ""}${pick.halfCap ? " on Fable's half of the weekly limit, priced here on the shared limit" : ""}${budget ? `; ${budget.note}` : ""}`,
       details: details as unknown as Record<string, unknown>,
     });
   };
@@ -677,7 +678,19 @@ const source: Source = {
     } catch (e) {
       notes.push(`OpenCode Go: ${e instanceof Error ? e.message : e}`);
     }
-    const rows = parseSubscriptions(json, conv, JSON.parse(channels) as Channels, new Date(), stated);
+    let meter = FIRST_GROK_METER;
+    try {
+      const text = await ctx.fetchText(GROK_METER_URL),
+        read = parseGrokMeter(JSON.parse(text));
+      raw["grok-plan-meter.json"] = text;
+      if (read) meter = read;
+      else notes.push("Grok plan meter: unusable result, kept the first measurement");
+    } catch (e) {
+      notes.push(`Grok plan meter: ${e instanceof Error ? e.message : e}`);
+    }
+    const grok = grokUltra(meter),
+      measurements = PLAN_MEASUREMENTS.some((m) => m.id === grok.id) ? PLAN_MEASUREMENTS : [...PLAN_MEASUREMENTS, grok];
+    const rows = parseSubscriptions(json, conv, JSON.parse(channels) as Channels, new Date(), stated, measurements);
     if (!rows.length) throw new Error("Real API Pricing: no subscription rows");
     return {
       benchmarks: [

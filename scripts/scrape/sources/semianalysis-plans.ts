@@ -24,6 +24,8 @@ export interface PlanMeasurement {
   halfCap?: true;
   confidence: "high" | "medium";
   preliminary?: PlanCaveat;
+  /** Who measured it, when not SemiAnalysis. */
+  by?: string;
   source: string;
   checked: string;
 }

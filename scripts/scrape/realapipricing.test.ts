@@ -10,6 +10,7 @@ import source, {
 } from "./sources/realapipricing";
 import { blendedApiPrice, SUBSCRIPTION_BENCHMARK, type SubscriptionDetails } from "../../src/data/subscription";
 import { BUDGET_PLANS, G62_ASTRA_PER_PERCENT } from "./sources/subscription-overrides";
+import { FIRST_GROK_METER, grokUltra, parseGrokMeter, type GrokMeter } from "./sources/grok-plan-meter";
 import { PLAN_MEASUREMENTS } from "./sources/semianalysis-plans";
 import { normalizeLabel } from "../../src/data/normalize";
 
@@ -1019,6 +1020,33 @@ describe("The X Subscription", () => {
       expect.arrayContaining(["SuperGrok, legacy", "SuperGrok Plus, legacy", "SuperGrok Heavy, legacy"]),
     );
     expect((row.details as unknown as SubscriptionDetails).plan).toMatch(/^X /);
+  });
+});
+
+describe("Grok 5 on X Ultra, from the plan's meter", () => {
+  const on = (m: GrokMeter) => {
+    const rows = parseAll({ ...payload, points: [] }, conventions, channels, new Date(), [], [grokUltra(m)]);
+    const d = rows.find((r) => r.modelLabel === "Grok 5")!.details as unknown as SubscriptionDetails;
+    return { d, multiple: blendedApiPrice(d.listPrice!, d.mix) / d.plans[0].usdPerMtok };
+  };
+  it("prices the normal limit, without the promotion the week was measured in, and on Ultra only", () => {
+    const { d, multiple } = on(FIRST_GROK_METER);
+    expect(d.plans.map((p) => p.plan)).toEqual(["X Ultra"]);
+    expect(multiple).toBeCloseTo(22.75, 6);
+    expect(d.preliminary?.label).toBe("Preliminary");
+  });
+  it("takes a new run from the meter, and drops the label only for a clean one at normal limits", () => {
+    const run = { weekAtList: 1000, limitMultiple: 1, measured: "2027-01-07", clean: true },
+      label = (r: object) => on(parseGrokMeter({ ...run, ...r })!).d.preliminary?.label;
+    expect(on(parseGrokMeter(run)!).multiple).toBeCloseTo(1000 / 200 / (12 / 52), 6);
+    expect(label({})).toBeUndefined();
+    expect(label({ clean: false })).toBe("Preliminary");
+    expect(label({ weekAtList: 2000, limitMultiple: 2 })).toBe("Preliminary");
+  });
+  it("refuses a result that isn't one", () => {
+    const run = { weekAtList: 1000, limitMultiple: 1, measured: "2027-01-07", clean: true };
+    for (const bad of [null, {}, { ...run, weekAtList: 245 }, { ...run, limitMultiple: 3 }, { ...run, measured: "x" }])
+      expect(parseGrokMeter(bad)).toBeUndefined();
   });
 });
 
