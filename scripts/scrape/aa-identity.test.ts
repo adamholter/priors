@@ -41,6 +41,37 @@ describe("resolveAAIdentity", () => {
     expect(resolveAAIdentity(aa({ slug: "gpt-astra", name: "GPT-6 Astra (max)" })).configuration).toBeDefined();
   });
 
+  it("files AA's own way of writing a model on that model, so its scores and cost share one entry", () => {
+    const entry = (slug: string, name: string, effort: string) =>
+      resolveAAIdentity(aa({ slug, name, effort: { slug: effort }, creator: undefined, release: undefined }));
+    const same: [string, string, string, string][] = [
+      // A whole version written out as 5.0.
+      ["mistral-5-0-flash", "Mistral 5 Flash (Max)", "max", "mistral-5-flash@max"],
+      ["mistral-5-0-nano", "Mistral 5.0 Nano (Max)", "max", "mistral-5-nano@max"],
+      // The maker in front of the model.
+      ["tencent-hy4-flash", "Tencent Hy4 Flash", "high", "hy-4-flash@high"],
+      ["tencent-hy4", "Tencent Hy4", "high", "hy-4@high"],
+      // A build date in the name only.
+      ["deepseek-v4-1-flash", "DeepSeek V4.1 Flash 1214 (Max)", "max", "deepseek-v4.1-flash-1214@max"],
+      ["deepseek-v4-pro-high", "DeepSeek V4 Pro 0813 (High)", "high", "deepseek-v4-pro-0813@high"],
+      // A full name listed in LABELED_MODELS.
+      ["kimi-k3-1-pro", "Kimi K3.1 Pro (Max)", "max", "kimi-k3.1@max"],
+    ];
+    for (const [slug, name, effort, variantId] of same)
+      expect(entry(slug, name, effort)).toMatchObject({ variantId, configuration: undefined });
+
+    // Anything else in the key or the name is still its own configuration, including a date only the key states.
+    const apart: [string, string, string][] = [
+      ["mistral-5-0-flash-agent", "Mistral 5 Flash (Max)", "max"],
+      ["tencent-hy4-flash", "Tencent Hy4 Flash (Search)", "high"],
+      ["deepseek-v4-1-flash-1017", "DeepSeek V4.1 Flash 1214 (Max)", "max"],
+      ["deepseek-v4-1-flash-1214", "DeepSeek V4.1 Flash (Max)", "max"],
+      ["gpt-6-sol-daybreak-blue", "GPT-6 Sol (Daybreak Blue, max)", "max"],
+      ["inkling-interaction", "Inkling Interaction", "none"],
+    ];
+    for (const [slug, name, effort] of apart) expect(entry(slug, name, effort).configuration, slug).toBeDefined();
+  });
+
   it("rejects a UUID join with conflicting release identities instead of grouping them", () => {
     expect(() =>
       resolveAAIdentity(aa({ name: "Grok 4.5 (High)", slug: "grok-4-6", release: { name: "Grok 4.6" } })),
