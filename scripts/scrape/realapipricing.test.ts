@@ -764,6 +764,13 @@ describe("Real API Pricing subscriptions", () => {
     expect(
       row("Mistral Medium 3.5").value / blendedApiPrice({ input: 1.5, output: 7.5 }, conventions.standardTokenMix),
     ).toBeCloseTo(14.99 / 315, 10);
+    for (const [label, model] of [
+      ["Mistral 5 Flash", "mistral-5-flash"],
+      ["Mistral 5 Nano", "mistral-5-nano"],
+    ]) {
+      expect(row(label)).toMatchObject({ value: at(model), details: { plan: "Mistral Vibe Pro", feeUsd: 14.99 } });
+      expect(normalizeLabel(label)).toMatchObject({ modelId: model });
+    }
     expect(row("GLM 5.3")).toMatchObject({ value: at("glm-5.3"), details: { plan: "Mistral Vibe Pro" } });
     expect((row("GLM 5.3").details as { plans: { plan: string; usdPerMtok: number }[] }).plans).toContainEqual({
       plan: "Mistral Vibe Pro",
