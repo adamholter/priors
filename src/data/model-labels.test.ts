@@ -42,6 +42,9 @@ describe("labels matched by exact spelling", () => {
     expect(normalizeLabel("ERNIE 5.5 Flash Preview")).toMatchObject({ releaseDate: "2026-11-11" });
     expect(id("k3.1-pro")).toBe("kimi-k3.1");
     expect(id("Seed-2.2-turbo", "max")).toBe("seed-2.2-turbo");
+    expect(normalizeLabel("Spark X2.6")).toMatchObject({ modelId: "spark-x2.6", labId: "iflytek" });
+    expect(normalizeLabel("openPangu-2.1-Pro")).toMatchObject({ modelId: "openpangu-2.1-pro", labId: "huawei" });
+    expect(id("LongCat-2.6-Flash-Preview", "max")).toBe("longcat-2.6-flash-preview");
     expect(normalizeLabel("Coze-2.2-turbo", "max")).toMatchObject({
       modelId: "coze-2.2-turbo",
       labId: "bytedance",

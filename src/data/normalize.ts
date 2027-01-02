@@ -90,6 +90,8 @@ export const LABS: Lab[] = [
   { id: "spacexai", name: "SpaceXAI", color: "#7B4FD8" },
   { id: "google-cloud", name: "Google Cloud", color: "#3B78D8" },
   { id: "subquadratic", name: "Subquadratic", color: "#3F7D3C" },
+  { id: "huawei", name: "Huawei", color: "#C81405" },
+  { id: "iflytek", name: "iFlytek", color: "#3746CD" },
   { id: "other", name: "Other", color: "#A3A39B" },
 ];
 

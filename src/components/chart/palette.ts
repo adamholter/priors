@@ -144,6 +144,8 @@ export const DARK_LAB_COLORS: Record<string, string> = {
   spacexai: "#AF82F7",
   "google-cloud": "#67A7F8",
   subquadratic: "#6FB36B",
+  huawei: "#D26E73",
+  iflytek: "#28CDFF",
   other: "#66655F",
 };
 
