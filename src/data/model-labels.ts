@@ -170,6 +170,29 @@ export const LABELED_MODELS: LabeledModel[] = [
     labels: ["Doubao-Seed-1.6 (thinking)"],
   },
   {
+    id: "seed-2.2-turbo",
+    name: "Seed 2.2 Turbo",
+    lab: "bytedance",
+    reasoning: true,
+    releaseDate: "2026-12-16",
+    labels: [
+      "Seed-2.2-turbo",
+      "Seed 2.2 Turbo",
+      "Doubao Seed 2.2 Turbo",
+      "Doubao Seed 2.2 Turbo (high)",
+      "bytedance-seed/seed-2-2-turbo",
+    ],
+  },
+  // ByteDance's first Coze model, listed apart from Seed 2.2 Turbo in Volcano Ark's model list (coze-2-2-turbo-261215).
+  {
+    id: "coze-2.2-turbo",
+    name: "Coze 2.2 Turbo",
+    lab: "bytedance",
+    reasoning: true,
+    releaseDate: "2026-12-16",
+    labels: ["Coze-2.2-turbo", "Coze 2.2 Turbo", "bytedance/coze-2.2-turbo"],
+  },
+  {
     id: "seed-evolving-2026-11",
     name: "Seed Evolving (Nov 2026)",
     lab: "bytedance",

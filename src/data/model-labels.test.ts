@@ -41,6 +41,13 @@ describe("labels matched by exact spelling", () => {
     expect(beam).toMatchObject({ ok: true, modelId: "aa-reflection-beam", effort: "xhigh" });
     expect(normalizeLabel("ERNIE 5.5 Flash Preview")).toMatchObject({ releaseDate: "2026-11-11" });
     expect(id("k3.1-pro")).toBe("kimi-k3.1");
+    expect(id("Seed-2.2-turbo", "max")).toBe("seed-2.2-turbo");
+    expect(normalizeLabel("Coze-2.2-turbo", "max")).toMatchObject({
+      modelId: "coze-2.2-turbo",
+      labId: "bytedance",
+      effort: "max",
+      releaseDate: "2026-12-16",
+    });
   });
   it("reads Claude's older naming, and tells the two Claude 3.5 Sonnets apart only by a date", () => {
     expect(id("Claude 3 Opus (20240229)")).toBe("claude-opus-3");
